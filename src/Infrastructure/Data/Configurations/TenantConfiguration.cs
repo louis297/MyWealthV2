@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,15 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.RowVersion).IsRowVersion();
         builder.Ignore(tenant => tenant.AllowedCustodyModes);
         builder.Ignore(tenant => tenant.FirmDetails);
+        builder.Ignore(tenant => tenant.RiskRatings);
+        builder.HasMany(tenant => tenant.RiskRatingRows)
+            .WithOne()
+            .HasForeignKey(row => row.TenantId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_TenantRiskRatings_Tenants_TenantId");
+        builder.Navigation(tenant => tenant.RiskRatingRows)
+            .HasField("_riskRatingRows")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Property(tenant => tenant.FirmName).HasMaxLength(FirmDetails.NameMaxLength);
         builder.Property(tenant => tenant.FirmAddress).HasMaxLength(FirmDetails.AddressMaxLength);
         builder.Property(tenant => tenant.FirmContact).HasMaxLength(FirmDetails.ContactMaxLength);
@@ -31,5 +41,18 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .WithMany()
             .HasForeignKey(tenant => tenant.ReportingCurrency)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Due-diligence-decision §6: the risk ratings of a Tenant, by position (script 0084).</summary>
+public class TenantRiskRatingConfiguration : IEntityTypeConfiguration<TenantRiskRating>
+{
+    public void Configure(EntityTypeBuilder<TenantRiskRating> builder)
+    {
+        builder.ToTable("TenantRiskRatings");
+        builder.HasKey(row => new { row.TenantId, row.Position });
+        builder.Ignore(row => row.Rating);
+        builder.Property(row => row.Name).HasMaxLength(RiskRating.NameMaxLength).IsRequired();
+        builder.HasIndex(row => new { row.TenantId, row.Name }).IsUnique();
     }
 }

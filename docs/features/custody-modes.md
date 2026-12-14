@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-17
-last_updated: 2026-12-06
+last_updated: 2026-12-14
 related:
   - account-custody-mode.md
   - tenant-custody-modes.md
@@ -125,7 +125,7 @@ Three invariants hold:
 | R1 | Access rules come from the specs that own them: accounts R1–R6, posting R1–R4a, leg-accounts R6–R8, portfolios R1–R3 and R16. 401 / 403 / 404, PublicId only, `tenantId` rules for TenantAdmin / Adviser / SystemAdmin, Customer and tenant state. A Customer has no write. |
 | R2 | `POST /accounts` accepts `custodyMode: "Custodial"`. This supersedes account-custody-mode R4. The value is required, has no default, and is matched by exact enum name (account-custody-mode R3). |
 | R3 | A Custodial account has type `Brokerage`. `Custodial` with `Bank`, `Cash` or `Other` → 400 with `errors.Type` and the message `A Custodial account must be a Brokerage account.` Nothing is written. An External account may have any openable type. |
-| R4 | R2 and R3 apply to every caller that can create an account: TenantAdmin, Adviser, and SystemAdmin with `tenantId`. Two more checks on open belong to other specs and run in the handler after the validator rules of R2 and R3: the Tenant must allow the custody mode (tenant-custody-modes R7, R8), and a Custodial account needs an active client money account of its Tenant in its currency (client-money-accounts R11, R12). Every Custodial account gets a deposit reference; an External account has none (client-money-accounts R14). The Disabled-Customer rule (accounts R6), close, reopen and rename are the same for both modes. The custody mode stays immutable, and a PUT body that includes it → 400 (account-custody-mode R6). |
+| R4 | R2 and R3 apply to every caller that can create an account: TenantAdmin, Adviser, and SystemAdmin with `tenantId`. Two more checks on open belong to other specs and run in the handler after the validator rules of R2 and R3: the Tenant must allow the custody mode (tenant-custody-modes R7, R8), and a Custodial account needs an active client money account of its Tenant in its currency (client-money-accounts R11, R12). Two more follow them for a Custodial account: its Customer is not restricted, and the Customer's due diligence record is approved ([due-diligence-decision.md](due-diligence-decision.md) R26, R33; accepted 2026-12-14, landed 2026-12-14). Every Custodial account gets a deposit reference; an External account has none (client-money-accounts R14). The Disabled-Customer rule (accounts R6), close and rename are the same for both modes, and so is reopen but for those two checks, which a reopen of a Custodial account runs too (due-diligence-decision R27). The custody mode stays immutable, and a PUT body that includes it → 400 (account-custody-mode R6). |
 
 ### 4.2 Manual entry matrix
 
@@ -461,3 +461,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-30 | [outside-date-booking](outside-date-booking.md) | I3, R10, R12, R13 and "Why the server sets the time": a deposit, a payout, a fill and an in-kind transfer book on their outside date while that day is open |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §4.2 the matrix row `Fee`, refused on both modes; §4.2.1 its message |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R6, §4.2.1, §8.2: a refused type is answered at `errors.AccountId` on the type's own create route. "What follows from the matrix", R10, §7, §8: the 13 create routes in place of `POST /transactions` |
+| 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R4: the restriction and the due diligence gate on opening and reopening a Custodial account. Accepted, not landed |

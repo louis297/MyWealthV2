@@ -1,0 +1,431 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Application.Users.Restrictions;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Identity;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace MyWealthV2.Infrastructure.Data.RichSeeding;
+
+/// <summary>
+/// Due-diligence-decision §9.1: the due diligence records of the rich seed's Customers, written through the commands by
+/// the people the flow names. The Customer's Adviser writes the record, records a passport and a verification of it,
+/// and submits; the demo TenantAdmin approves or declines. Every person, document and number is invented (roadmap
+/// P12). On a host that takes copies, each document gets one: a generated picture that says it is a sample.
+/// </summary>
+public static class RichSeedDueDiligence
+{
+    private const string Purpose = "Long-term savings in a managed portfolio.";
+    private const string SourceOfFunds = "Salary and savings.";
+    private const string ExpectedActivity = "A first deposit, then a deposit each quarter.";
+    private const string FirstAddressLine = "Example Street";
+    private const string ChangedAddressLine = "Sample Road";
+
+    /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
+    /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none.</summary>
+    public static IReadOnlyList<string> OtherStateOrder { get; } = ["None", "InPreparation", "Ready", "Submitted", "Declined"];
+
+    /// <summary>The Customers the seed opens a Custodial account for: those of rich-demo-seed R19, and the two of the
+    /// firm work, in that order, each once.</summary>
+    public static IReadOnlyList<PlannedCustomer> CustodialCustomers(RichSeedSettings settings, PeoplePlan people)
+    {
+        var active = Active(people);
+        return Enumerable.Range(0, RichSeedCustodial.AccountCount(settings))
+            .Concat([3, 4])
+            .Select(index => active[index % active.Count])
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>The active Customers without a Custodial account, each with a state of <see cref="OtherStateOrder"/>.</summary>
+    public static IReadOnlyList<(PlannedCustomer Customer, string State)> OtherStates(RichSeedSettings settings, PeoplePlan people)
+    {
+        var custodial = CustodialCustomers(settings, people);
+        return Active(people)
+            .Where(customer => !custodial.Contains(customer))
+            .Zip(OtherStateOrder, (customer, state) => (customer, state))
+            .ToList();
+    }
+
+    /// <summary>The approved Customers whose change waits in preparation, and the one whose change is submitted.</summary>
+    public static (PlannedCustomer InPreparation, PlannedCustomer Submitted) ChangeCustomers(RichSeedSettings settings, PeoplePlan people)
+    {
+        var custodial = CustodialCustomers(settings, people);
+        return (custodial[1 % custodial.Count], custodial[2 % custodial.Count]);
+    }
+
+    /// <summary>The approved Customer the second demo TenantAdmin restricts, and the one restricted and lifted.</summary>
+    public static (PlannedCustomer Restricted, PlannedCustomer Lifted) RestrictedCustomers(RichSeedSettings settings, PeoplePlan people)
+    {
+        var custodial = CustodialCustomers(settings, people);
+        return (custodial[0], custodial[^1]);
+    }
+
+    /// <summary>
+    /// Every record of the plan: an approved one for each Customer of <see cref="CustodialCustomers"/> (mostly Low, some
+    /// Medium, one High), the two changes beside an approval, and the states of <see cref="OtherStates"/>. Runs before
+    /// the Custodial accounts are opened.
+    /// </summary>
+    public static async Task RunAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        var customers = CustodialCustomers(settings, people);
+        for (var index = 0; index < customers.Count; index++)
+        {
+            var rating = index == 2 ? "High" : index % 4 == 3 ? "Medium" : "Low";
+            await PrepareAsync(services, settings, directory, customers[index], complete: true, verify: true, cancellationToken);
+            await SubmitAsync(services, directory, customers[index], cancellationToken);
+            await DecideAsync(services, directory, customers[index], rating, cancellationToken);
+        }
+
+        var (inPreparation, submitted) = ChangeCustomers(settings, people);
+        await StartChangeAsync(services, directory, inPreparation, cancellationToken);
+        await StartChangeAsync(services, directory, submitted, cancellationToken);
+        await SubmitAsync(services, directory, submitted, cancellationToken);
+
+        foreach (var (customer, state) in OtherStates(settings, people))
+        {
+            if (state == "None")
+            {
+                continue;
+            }
+
+            await PrepareAsync(services, settings, directory, customer, complete: state != "InPreparation", verify: state != "InPreparation",
+                cancellationToken);
+            if (state is "Submitted" or "Declined")
+            {
+                await SubmitAsync(services, directory, customer, cancellationToken);
+            }
+
+            if (state == "Declined")
+            {
+                await DecideAsync(services, directory, customer, rating: null, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>The second demo TenantAdmin restricts one approved Customer who holds a Custodial account, and restricts
+    /// and lifts another. Runs after the work in progress of rich-demo-seed R24 and R25.</summary>
+    public static async Task RestrictAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var second = directory[DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail];
+        var (restricted, lifted) = RestrictedCustomers(settings, people);
+        await actor.SendAsync(second, new RestrictCustomerCommand
+        {
+            CustomerId = directory[restricted.Email],
+            Reason = "A large deposit from an account in another name; the firm is asking where it came from."
+        }, cancellationToken);
+        var liftedId = await actor.SendAsync(second, new RestrictCustomerCommand
+        {
+            CustomerId = directory[lifted.Email],
+            Reason = "The address on file came back as undeliverable."
+        }, cancellationToken);
+        await actor.SendAsync(second, new LiftCustomerRestrictionCommand
+        {
+            CustomerId = directory[lifted.Email],
+            RestrictionId = liftedId,
+            Note = "The Customer confirmed the new address by phone."
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The top-up run on a database the rich seed ran on before records existed: when no rich-seed Customer has a
+    /// record, it writes the records of <see cref="RunAsync"/>, once. A Customer of the plan that is not on the database
+    /// (another scale) has nothing written. Returns the number of records written.
+    /// </summary>
+    public static async Task<int> TopUpAsync(IServiceProvider services, RichSeedSettings settings, CancellationToken cancellationToken)
+    {
+        var people = RichSeedPeople.Plan(settings);
+        var directory = new RichSeedPeopleDirectory();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var demo = await db.Tenants.AsNoTracking()
+                .Where(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode)
+                .Select(tenant => (int?)tenant.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (demo is null)
+            {
+                return 0;
+            }
+
+            var rows = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+                .Where(person => person.TenantId == demo)
+                .Select(person => new { person.Id, person.Email, person.PublicId, person.Role })
+                .ToListAsync(cancellationToken);
+            var richCustomers = rows.Where(row => row.Email.StartsWith("rich-customer-", StringComparison.Ordinal))
+                .Select(row => row.Id)
+                .ToList();
+            if (richCustomers.Count == 0
+                || await db.DueDiligenceRecords.IgnoreQueryFilters().AnyAsync(record => richCustomers.Contains(record.CustomerId), cancellationToken)
+                || people.Customers.Any(customer => rows.All(row => row.Email != customer.Email)))
+            {
+                return 0;
+            }
+
+            foreach (var row in rows)
+            {
+                directory.Add(row.Email, row.PublicId);
+            }
+        }
+
+        await RunAsync(services, settings, people, directory, cancellationToken);
+        return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None");
+    }
+
+    /// <summary>The first write of a record by the Customer's Adviser: complete, or without the purpose; with a
+    /// passport and a verification of the name and the date of birth when <paramref name="verify"/>.</summary>
+    private static async Task PrepareAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        bool complete,
+        bool verify,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var adviser = directory[customer.AdviserEmail];
+        var customerId = directory[customer.Email];
+        await actor.SendAsync(adviser, Write(settings, customer, customerId, partyId: null, complete, FirstAddressLine, rowVersion: null),
+            cancellationToken);
+        if (!verify)
+        {
+            return;
+        }
+
+        var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+        var partyId = item.Parties[0].Id;
+        var passport = await actor.SendAsync(adviser, new RecordIdentityDocumentCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Type = "Passport",
+            IssuingCountry = "NZ",
+            Number = $"RS{NumberOf(customer)}{Random(settings, customer).Next(1000, 9999)}",
+            IssueDate = "2022-05-04",
+            ExpiryDate = "2032-05-04"
+        }, cancellationToken);
+        if (services.GetRequiredService<IOptions<IdentityDocumentStorageOptions>>().Value.UploadEnabled)
+        {
+            await actor.SendAsync(adviser, new UploadIdentityDocumentFileCommand
+            {
+                CustomerId = customerId,
+                DocumentId = passport,
+                ContentType = "image/png",
+                Content = new MemoryStream(SampleImage())
+            }, cancellationToken);
+        }
+
+        var today = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await actor.SendAsync(adviser, new RecordIdentityVerificationCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Verifies = ["Name", "DateOfBirth"],
+            Method = "InPerson",
+            Documents = [passport],
+            VerifiedOn = today.ToString("yyyy-MM-dd"),
+            RowVersion = item.RowVersion
+        }, cancellationToken);
+    }
+
+    /// <summary>The Customer's Adviser submits the record.</summary>
+    private static async Task SubmitAsync(
+        IServiceProvider services,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var adviser = directory[customer.AdviserEmail];
+        var customerId = directory[customer.Email];
+        await actor.SendAsync(adviser, new SubmitDueDiligenceCommand
+        {
+            CustomerId = customerId,
+            RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+        }, cancellationToken);
+    }
+
+    /// <summary>The demo TenantAdmin approves with <paramref name="rating"/>, or declines when it is null.</summary>
+    private static async Task DecideAsync(
+        IServiceProvider services,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        string? rating,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var customerId = directory[customer.Email];
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        var rowVersion = await RowVersionAsync(actor, tenantAdmin, customerId, cancellationToken);
+        if (rating is null)
+        {
+            await actor.SendAsync(tenantAdmin, new DeclineDueDiligenceCommand
+            {
+                CustomerId = customerId,
+                Note = "The source of funds is not shown. Please ask for a payslip or a bank statement.",
+                RowVersion = rowVersion
+            }, cancellationToken);
+            return;
+        }
+
+        await actor.SendAsync(tenantAdmin, new ApproveDueDiligenceCommand
+        {
+            CustomerId = customerId,
+            Level = "Standard",
+            RiskRating = rating,
+            RiskRatingReason = rating switch
+            {
+                "High" => "Source of funds from overseas; deposits larger than the stated purpose suggests.",
+                "Medium" => "Self-employed; deposits vary from month to month.",
+                _ => "New Zealand resident, salary earner, deposits as expected for the stated purpose."
+            },
+            RowVersion = rowVersion
+        }, cancellationToken);
+    }
+
+    /// <summary>The Customer's Adviser starts a new submission and writes a new address in it.</summary>
+    private static async Task StartChangeAsync(
+        IServiceProvider services,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var adviser = directory[customer.AdviserEmail];
+        var customerId = directory[customer.Email];
+        await actor.SendAsync(adviser, new StartDueDiligenceSubmissionCommand
+        {
+            CustomerId = customerId,
+            RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+        }, cancellationToken);
+        var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+        var person = item.Parties[0].Person;
+        await actor.SendAsync(adviser, new SaveCustomerDueDiligenceCommand
+        {
+            Path = customerId,
+            HolderKind = "Individual",
+            Parties =
+            [
+                new DueDiligencePartyBody
+                {
+                    Id = item.Parties[0].Id,
+                    Role = "Customer",
+                    Person = new DueDiligencePersonBody
+                    {
+                        FirstName = person.FirstName,
+                        FamilyName = person.FamilyName,
+                        DateOfBirth = person.DateOfBirth?.ToString("yyyy-MM-dd"),
+                        Address = new DueDiligenceAddressBody { Lines = [$"12 {ChangedAddressLine}", "Christchurch 8011"], Country = "NZ" }
+                    }
+                }
+            ],
+            Relationship = new DueDiligenceRelationshipBody
+            {
+                Purpose = Purpose,
+                SourceOfFunds = SourceOfFunds,
+                ExpectedActivity = ExpectedActivity
+            },
+            RowVersion = item.RowVersion
+        }, cancellationToken);
+    }
+
+    private static SaveCustomerDueDiligenceCommand Write(
+        RichSeedSettings settings,
+        PlannedCustomer customer,
+        Guid customerId,
+        Guid? partyId,
+        bool complete,
+        string street,
+        string? rowVersion)
+    {
+        var random = Random(settings, customer);
+        var (firstName, familyName) = Split(customer.Name);
+        return new SaveCustomerDueDiligenceCommand
+        {
+            Path = customerId,
+            HolderKind = "Individual",
+            Parties =
+            [
+                new DueDiligencePartyBody
+                {
+                    Id = partyId,
+                    Role = "Customer",
+                    Person = new DueDiligencePersonBody
+                    {
+                        FirstName = firstName,
+                        FamilyName = familyName,
+                        DateOfBirth = new DateOnly(1950, 1, 1).AddDays(random.Next(365 * 50)).ToString("yyyy-MM-dd"),
+                        Address = new DueDiligenceAddressBody
+                        {
+                            Lines = [$"{random.Next(1, 200)} {street}", "Wellington 6011"],
+                            Country = "NZ"
+                        }
+                    }
+                }
+            ],
+            Relationship = new DueDiligenceRelationshipBody
+            {
+                Purpose = complete ? Purpose : null,
+                SourceOfFunds = SourceOfFunds,
+                ExpectedActivity = ExpectedActivity
+            },
+            RowVersion = rowVersion
+        };
+    }
+
+    private static async Task<string?> RowVersionAsync(
+        IRichSeedActor actor, Guid person, Guid customerId, CancellationToken cancellationToken) =>
+        (await actor.SendAsync(person, new GetCustomerDueDiligenceQuery(customerId), cancellationToken)).RowVersion;
+
+    /// <summary>A picture of a card that says it is a sample, as a PNG.</summary>
+    private static byte[] SampleImage()
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        return Document.Create(document => document.Page(page =>
+            {
+                page.Size(new PageSize(320, 200));
+                page.Margin(16);
+                page.PageColor(Colors.Grey.Lighten4);
+                page.Content().Column(column =>
+                {
+                    column.Item().Text("SAMPLE").FontSize(36).Bold().FontColor(Colors.Red.Medium);
+                    column.Item().Text("Invented for the demo. Not an identity document.").FontSize(12);
+                });
+            }))
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 72 })
+            .First();
+    }
+
+    private static List<PlannedCustomer> Active(PeoplePlan people) =>
+        people.Customers.Where(customer => !customer.Disabled).ToList();
+
+    private static string NumberOf(PlannedCustomer customer) =>
+        customer.Email.Split('@')[0].Replace("rich-customer-", "", StringComparison.Ordinal);
+
+    private static Random Random(RichSeedSettings settings, PlannedCustomer customer) =>
+        RichSeedRandom.For(settings.Seed, "due-diligence", int.Parse(NumberOf(customer)));
+
+    /// <summary>The first word as the first name and the rest as the family name; a name of one word is a family
+    /// name.</summary>
+    private static (string? FirstName, string FamilyName) Split(string name)
+    {
+        var space = name.IndexOf(' ', StringComparison.Ordinal);
+        return space < 0 ? (null, name) : (name[..space], name[(space + 1)..]);
+    }
+}

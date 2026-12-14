@@ -1,0 +1,129 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Data.RichSeeding;
+using MyWealthV2.Infrastructure.Identity;
+
+namespace MyWealthV2.Application.FunctionalTests.RichSeed;
+
+// due-diligence-decision §9.1: the records of the rich seed's Customers.
+internal static class RichSeedDueDiligenceChecks
+{
+    internal static async Task Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customers = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .Where(person => person.Email.StartsWith("rich-customer-")
+                && db.Accounts.Any(account => account.CustomerId == person.Id && account.CustodyMode == CustodyMode.Custodial))
+            .ToListAsync();
+        customers.ShouldNotBeEmpty();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+
+        foreach (var customer in customers)
+        {
+            var record = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+                .Include(row => row.Submissions)
+                .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
+            record.ShouldNotBeNull(customer.Email);
+            record.Status.ShouldBe(DueDiligenceSubmissionStatus.Approved, customer.Email);
+            var approved = record.ApprovedSubmission!;
+            approved.SubmittedByUserId.ShouldBe(customer.AdviserId, customer.Email);
+            approved.DecidedByUserId.ShouldBe(tenantAdmin.Id, customer.Email);
+            approved.RiskRatingReason.ShouldNotBeNullOrWhiteSpace();
+        }
+    }
+
+    internal static async Task Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var (inPreparation, submitted) = RichSeedDueDiligence.ChangeCustomers(settings, RichSeedPeople.Plan(settings));
+
+        (await RecordOfAsync(inPreparation.Email)).ChangeStatus.ShouldBe(DueDiligenceSubmissionStatus.InPreparation);
+        var change = await RecordOfAsync(submitted.Email);
+        change.Status.ShouldBe(DueDiligenceSubmissionStatus.Approved);
+        change.ChangeStatus.ShouldBe(DueDiligenceSubmissionStatus.Submitted);
+    }
+
+    internal static async Task Run_RestrictsOneCustomer_AndRestrictsAndLiftsAnother_AsTheSecondTenantAdmin()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var (restricted, lifted) = RichSeedDueDiligence.RestrictedCustomers(settings, RichSeedPeople.Plan(settings));
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var second = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail);
+
+        var inForce = await RestrictionsOfAsync(db, restricted.Email);
+        inForce.ShouldHaveSingleItem().InForce.ShouldBeTrue();
+        inForce[0].SetByUserId.ShouldBe(second.Id);
+        var liftedOnes = await RestrictionsOfAsync(db, lifted.Email);
+        liftedOnes.ShouldHaveSingleItem().InForce.ShouldBeFalse();
+        liftedOnes[0].LiftedByUserId.ShouldBe(second.Id);
+    }
+
+    internal static async Task Run_GivesEachSeededDocumentOneCopy_OnAHostThatTakesThem()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var documents = await db.IdentityDocuments.AsNoTracking().IgnoreQueryFilters()
+            .Include(row => row.Files)
+            .Where(row => db.DueDiligenceRecords.IgnoreQueryFilters().Any(record =>
+                record.Parties.Any(party => party.Id == row.PartyId)
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-"))))
+            .ToListAsync();
+        documents.ShouldNotBeEmpty();
+        documents.ShouldAllBe(document => document.Files.Count == 1 && document.Files[0].ContentType == "image/png");
+    }
+
+    private static async Task<Domain.Entities.DueDiligenceRecord> RecordOfAsync(string email)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(record => db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email == email));
+    }
+
+    private static Task<List<Domain.Entities.CustomerRestriction>> RestrictionsOfAsync(ApplicationDbContext db, string email) =>
+        db.CustomerRestrictions.AsNoTracking().IgnoreQueryFilters()
+            .Where(row => db.DomainUsers.Any(person => person.Id == row.CustomerId && person.Email == email))
+            .ToListAsync();
+
+    /// <summary>Removes the due diligence records of the rich seed's Customers and their evidence, as on a database the
+    /// seed ran on before records existed.</summary>
+    internal static async Task RemoveTheRecordsOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @records TABLE ([Id] int);
+            INSERT INTO @records SELECT [r].[Id] FROM [DueDiligenceRecords] AS [r]
+                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DECLARE @parties TABLE ([Id] int);
+            INSERT INTO @parties SELECT [Id] FROM [DueDiligenceParties] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceSubmissionVerifications]
+                WHERE [SubmissionId] IN (SELECT [Id] FROM [DueDiligenceSubmissions] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceVerificationDocuments]
+                WHERE [VerificationId] IN (SELECT [Id] FROM [DueDiligenceVerifications] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
+            DELETE FROM [DueDiligenceVerifications] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligenceDocumentReads]
+                WHERE [DocumentId] IN (SELECT [Id] FROM [DueDiligenceDocuments] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
+            DELETE FROM [DueDiligenceDocumentFiles]
+                WHERE [DocumentId] IN (SELECT [Id] FROM [DueDiligenceDocuments] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
+            DELETE FROM [DueDiligenceDocuments] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligencePersonParticulars] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligenceSubmissions] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceParties] WHERE [Id] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligenceRecords] WHERE [Id] IN (SELECT [Id] FROM @records);
+            """);
+    }
+
+    internal static async Task<int> RecordCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceRecords.IgnoreQueryFilters().CountAsync();
+    }
+}

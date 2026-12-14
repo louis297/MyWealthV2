@@ -25,6 +25,9 @@ public class CreateTenantCommand : IRequest<Guid>
 
     /// <summary>Customer-statement R30: the firm details, or none.</summary>
     public FirmDetailsInput? FirmDetails { get; init; }
+
+    /// <summary>Due-diligence-decision R24: omitted or null gives the starting list.</summary>
+    public IReadOnlyList<RiskRatingInput>? RiskRatings { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -46,6 +49,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.ReportingCurrency).NotEmpty();
         RuleFor(command => command.AllowedCustodyModes).MustBeAllowedCustodyModes();
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
+        RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
     }
 }
 
@@ -92,6 +96,11 @@ public class CreateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         if (request.FirmDetails is not null)
         {
             tenant.SetFirmDetails(FirmDetailsRule.ToFirmDetails(request.FirmDetails));
+        }
+
+        if (request.RiskRatings is not null)
+        {
+            tenant.SetRiskRatings(RiskRatingsRule.Parse(request.RiskRatings));
         }
 
         db.Tenants.Add(tenant);

@@ -415,6 +415,7 @@ Beyond PK / unique constraints already listed:
 0081_custodian_reconciliation_report.sql    -- report custodian-reconciliation (one Reports row, scope Tenant); no table or index
 0082_due_diligence_records.sql              -- DueDiligenceRecords, DueDiligenceSubmissions, DueDiligenceParties, DueDiligencePersonParticulars
 0083_due_diligence_evidence.sql             -- DueDiligenceDocuments, DueDiligenceDocumentFiles, DueDiligenceVerifications, DueDiligenceVerificationDocuments, DueDiligenceDocumentReads
+0084_due_diligence_decision.sql             -- DueDiligenceRecords.Status / ChangeStatus / StatusAt; status, submit, return, decision and discard columns on DueDiligenceSubmissions; DueDiligenceSubmissionVerifications, TenantRiskRatings, CustomerRestrictions; CK_BankStatementLines_UnmatchedReason widened to 15
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -841,6 +842,19 @@ Feature spec: [features/due-diligence-evidence.md](features/due-diligence-eviden
 
 All FKs RESTRICT; every user column is a tenant composite FK to `Users`. No back-fill: no party has evidence. That a verification names only documents of its own party is held by the domain and the handler, not by the tables. The number of a document and the verified name are plain columns; nothing encrypts them in the application.
 
+### 11.28 Due diligence decision, risk ratings and restrictions (accepted 2026-12-14, landed 2026-12-14)
+
+Feature spec: [features/due-diligence-decision.md](features/due-diligence-decision.md) §6. Script `0084_due_diligence_decision.sql`:
+
+- `DueDiligenceRecords` — gains `Status int` (CHECK 0 to 3: `InPreparation`, `Submitted`, `Approved`, `Declined`; 0 for every row that exists), `ChangeStatus int NULL` (0, 1 or 3, and only when `Status = 2`) and `StatusAt datetimeoffset` (the row's last change for every row that exists). `Status` and `StatusAt` have defaults (0 and the time of the insert). Index `(TenantId, Status)`.
+- `DueDiligenceSubmissions` — gains `Status int` (CHECK 0 to 4, the four above and `Discarded`; 0 for every row that exists); `SubmittedByUserId`, `SubmittedByName nvarchar(200)`, `SubmittedAt` (all set when `Status` is 1, 2 or 3, all null otherwise); `ReturnedByUserId`, `ReturnedByName`, `ReturnedAt`, `ReturnNote nvarchar(1000)` (all set or all null); `DecidedByUserId`, `DecidedByName`, `DecidedAt`, `AdviserUserId`, `AdviserName` (set exactly when `Status` is 2 or 3), `DecisionNote nvarchar(1000) NULL` (set when `Status = 3`); `Level int` (CHECK `= 0`), `RiskRatingName nvarchar(50)`, `RiskRatingBand int` (CHECK 0 to 2), `RiskRatingReason nvarchar(1000)` (all set when `Status = 2`, all null otherwise); `DiscardedByUserId`, `DiscardedAt` (set exactly when `Status = 4`, and then `Number > 1`). Every user column is a tenant composite FK to `Users`. Unique filtered `(RecordId) WHERE Status IN (0, 1)`: one open submission per record.
+- `DueDiligenceSubmissionVerifications` — PK `(SubmissionId, VerificationId)`, `TenantId`, tenant composite FKs to the submission and to `DueDiligenceVerifications`. Index `(VerificationId)`. What a submission rests on.
+- `TenantRiskRatings` — PK `(TenantId, Position)` (CHECK `Position` 0 to 9), `Name nvarchar(50)` (UQ `(TenantId, Name)`), `Band int` (CHECK 0 to 2). FK `TenantId` → `Tenants`. Three rows for every Tenant that exists: `Low`, `Medium`, `High`.
+- `CustomerRestrictions` — `Id`, `PublicId` (unique), `TenantId`, `CustomerId` (tenant composite FK → `Users`), `Reason nvarchar(1000)`, `SetByUserId`, `SetByName nvarchar(200)`, `SetAt`, `LiftedByUserId NULL`, `LiftedByName NULL`, `LiftedAt NULL`, `LiftNote nvarchar(1000) NULL` (all four set or all null), audit, `RowVersion`. UQ `(TenantId, Id)`. Unique filtered `(CustomerId) WHERE LiftedAt IS NULL`: one restriction in force. Index `(CustomerId, SetAt)`.
+- `BankStatementLines` — `CK_BankStatementLines_UnmatchedReason` allows 15 (`CustomerRestricted`).
+
+All FKs RESTRICT. No Customer gets a record and no record gets a decision from the script. A discarded submission keeps its rows in `DueDiligencePersonParticulars` with every value null. A risk rating has no id: an approval copies its name and its band, so a change of the list touches no decision.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -895,7 +909,9 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-10 | `0079` | Funds under management report (§14): the catalog row `funds-under-management`, scope `Tenant`; nine demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/funds-under-management-report.md](features/funds-under-management-report.md) §6) |
 | 2026-12-10 | `0080` | Fee income report (§14): the catalog row `fee-income`, scope `Tenant`; ten demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/fee-income-report.md](features/fee-income-report.md) §6) |
 | 2026-12-12 | `0082` | Due diligence records (§11.26): tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars`. Accepted and landed on that day ([features/due-diligence-records.md](features/due-diligence-records.md) §6). §9 also lists `0080` and `0081`, which it had missed |
+| 2026-12-14 | `0084` | Due diligence decision (§11.28) landed: the script is written as §11.28 says, with `StatusAt` a `datetimeoffset`, defaults on `Status` and `StatusAt` (`DF_DueDiligenceRecords_Status`, `DF_DueDiligenceRecords_StatusAt`, `DF_DueDiligenceSubmissions_Status`), and the names `UX_DueDiligenceSubmissions_RecordId_Open` and `UX_CustomerRestrictions_CustomerId_InForce` for the two filtered unique indexes. No table changed |
 | 2026-12-14 | `0083` | Evidence of identity (§11.27) landed: the script is written as §11.27 says, with the names `IX_DueDiligenceDocuments_SameNumber` for the filtered index and `FK_DueDiligenceVerifications_DueDiligencePersonParticulars_SubmissionId_PartyId` for the key to the particulars. No table changed |
+| 2026-12-14 | `0084`, not written yet | Due diligence decision (§11.28): status columns on `DueDiligenceRecords`; status, submit, return, decision and discard columns on `DueDiligenceSubmissions`; tables `DueDiligenceSubmissionVerifications`, `TenantRiskRatings` and `CustomerRestrictions`; `CK_BankStatementLines_UnmatchedReason` 0–15. Accepted, not landed; the number is the next free one when it is written ([features/due-diligence-decision.md](features/due-diligence-decision.md)) |
 | 2026-12-13 | `0083`, not written yet | Evidence of identity (§11.27): tables `DueDiligenceDocuments`, `DueDiligenceDocumentFiles`, `DueDiligenceVerifications`, `DueDiligenceVerificationDocuments` and `DueDiligenceDocumentReads`. Accepted, not landed; the number is the next free one when it is built ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) §6) |
 | 2026-12-11 | `0081` | Custodian reconciliation report (§14): the catalog row `custodian-reconciliation`, scope `Tenant`; eleven demo grants. No table, column or index: the newest run of an account is read through the index of `0056`. Accepted, not landed; the number is the next free one when it is built ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md) §6) |
 

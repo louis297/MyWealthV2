@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Exceptions;
@@ -9,6 +10,8 @@ public class Tenant : BaseAuditableEntity
 {
     /// <summary>Period-close R8: a note that is present is 1 to 200 characters once trimmed.</summary>
     public const string NoteLengthMessage = "note must be 1 to 200 characters.";
+
+    private readonly List<TenantRiskRating> _riskRatingRows = [];
 
     private Tenant()
     {
@@ -51,6 +54,13 @@ public class Tenant : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
+    public IReadOnlyList<TenantRiskRating> RiskRatingRows => _riskRatingRows;
+
+    /// <summary>Due-diligence-decision R23: the risk ratings of the firm, in their order.</summary>
+    public IReadOnlyList<RiskRating> RiskRatings =>
+        _riskRatingRows.OrderBy(row => row.Position).Select(row => row.Rating).ToList();
+
     public static Tenant Create(string name, string code, Currency reportingCurrency, Guid? publicId = null)
     {
         EnsureReportingCurrency(reportingCurrency);
@@ -65,6 +75,7 @@ public class Tenant : BaseAuditableEntity
             AllowsCustodialAccounts = true,
             ReportingCurrency = reportingCurrency.Code
         };
+        tenant.SetRiskRatings(RiskRating.StartingList);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
     }
@@ -87,6 +98,25 @@ public class Tenant : BaseAuditableEntity
         FirmContact = details.Contact;
         FirmNote = details.Note;
     }
+
+    /// <summary>
+    /// Due-diligence-decision R23, R24: replaces the risk ratings with <paramref name="ratings"/>, each name trimmed.
+    /// Refuses a list of 0 or more than 10, a name that is empty, longer than 50 or used twice without regard to case,
+    /// and a band that is not defined.
+    /// </summary>
+    public void SetRiskRatings(IReadOnlyList<RiskRating> ratings)
+    {
+        var clean = RiskRating.Clean(ratings) ?? throw new DomainException(RiskRating.ListMessage);
+        _riskRatingRows.Clear();
+        _riskRatingRows.AddRange(clean.Select((rating, position) => TenantRiskRating.Create(position, rating)));
+    }
+
+    /// <summary>Due-diligence-decision R25: the rating of the list named <paramref name="name"/>, trimmed and without
+    /// regard to case, or null.</summary>
+    public RiskRating? RiskRatingNamed(string? name) =>
+        name?.Trim() is { Length: > 0 } trimmed
+            ? RiskRatings.FirstOrDefault(rating => string.Equals(rating.Name, trimmed, StringComparison.OrdinalIgnoreCase))
+            : null;
 
     public void SetReportingCurrency(Currency currency)
     {

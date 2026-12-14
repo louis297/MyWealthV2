@@ -177,9 +177,68 @@ public class GetMyDueDiligenceTests : TestBase
         (await EvidenceHttp.StoredDocumentAsync(document)).Files.ShouldHaveSingleItem().IsRemoved.ShouldBeFalse();
     }
 
+    [Test]
+    public async Task TheStatus_IsInProgress_UntilAnApproval_ThroughEveryStatusOfTheRecord()
+    {
+        var (world, _, _) = await DecisionHttp.ReadyWorldAsync();
+        var customer = world.CustomerToken.AccessToken;
+        var noRecord = await GetMineAsync(world.OtherCustomerToken.AccessToken);
+        noRecord.GetProperty("status").GetString().ShouldBe("InProgress");
+        (await GetMineAsync(customer)).GetProperty("status").GetString().ShouldBe("InProgress");
+
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        (await GetMineAsync(customer)).GetProperty("status").GetString().ShouldBe("InProgress");
+
+        await DecisionHttp.DeclineAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        (await GetMineAsync(customer)).GetProperty("status").GetString().ShouldBe("InProgress");
+
+        await DecisionHttp.StartAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        await DecisionHttp.ApproveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId, note: "Seen in person.");
+        (await GetMineAsync(customer)).GetProperty("status").GetString().ShouldBe("Approved");
+
+        await DecisionHttp.StartAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        var changing = await GetMineAsync(customer);
+        changing.GetProperty("status").GetString().ShouldBe("Approved");
+        ShouldHaveNoStaffFields(changing);
+        var text = changing.GetRawText();
+        foreach (var value in new[] { "Low", DecisionHttp.RatingReason, "Seen in person.", "Standard", "Tess", "Ann", "InPreparation" })
+        {
+            text.ShouldNotContain(value);
+        }
+    }
+
+    [Test]
+    public async Task EveryRouteOfTheDecision_Returns403ForACustomer_EvenTheirOwn()
+    {
+        var (world, _, _) = await DecisionHttp.ReadyWorldAsync();
+        var token = world.CustomerToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var body = new { rowVersion = StaleRowVersion };
+
+        var responses = new[]
+        {
+            await Send(HttpMethod.Post, DecisionHttp.ActionPath(customer, "submit"), token, body),
+            await Send(HttpMethod.Post, DecisionHttp.ActionPath(customer, "return"), token, body),
+            await Send(HttpMethod.Post, DecisionHttp.ActionPath(customer, "approve"), token, body),
+            await Send(HttpMethod.Post, DecisionHttp.ActionPath(customer, "decline"), token, body),
+            await Send(HttpMethod.Post, DecisionHttp.ActionPath(customer, "discard"), token, body),
+            await Send(HttpMethod.Post, DecisionHttp.SubmissionsPath(customer), token, body),
+            await Send(HttpMethod.Get, DecisionHttp.SubmissionsPath(customer), token),
+            await Send(HttpMethod.Get, $"{DecisionHttp.SubmissionsPath(customer)}/1", token),
+            await Send(HttpMethod.Get, Path(customer), token)
+        };
+
+        responses.Select(response => response.StatusCode).ShouldAllBe(status => status == HttpStatusCode.Forbidden);
+    }
+
     private static void ShouldHaveNoStaffFields(JsonElement mine)
     {
-        foreach (var field in new[] { "relationship", "updatedBy", "rowVersion" })
+        foreach (var field in new[]
+                 {
+                     "relationship", "updatedBy", "rowVersion", "change", "since", "ready", "submission", "approved",
+                     "restricted"
+                 })
         {
             mine.TryGetProperty(field, out _).ShouldBeFalse(field);
         }

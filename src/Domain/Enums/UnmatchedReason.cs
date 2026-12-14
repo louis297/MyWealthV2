@@ -34,5 +34,9 @@ public enum UnmatchedReason
     SettlementMismatch = 13,
 
     /// <summary>A receipt that names a dividend it does not fit (dividends R24).</summary>
-    DividendMismatch = 14
+    DividendMismatch = 14,
+
+    /// <summary>The reference names an Account of a restricted Customer (due-diligence-decision R33); tested directly
+    /// after <see cref="CustomerDisabled"/>.</summary>
+    CustomerRestricted = 15
 }

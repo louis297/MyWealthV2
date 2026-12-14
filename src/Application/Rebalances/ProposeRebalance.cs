@@ -2,6 +2,7 @@ using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Rebalances;
@@ -111,6 +112,9 @@ public sealed class ProposeRebalance(
         return await ProposeAsync(account, RebalanceTrigger.FollowUp, byUserId: null, publicId: null, cancellationToken);
     }
 
+    /// <summary>Due-diligence-decision R33: why the account of a restricted Customer is not eligible.</summary>
+    public const string RestrictedMessage = "The account's customer is restricted.";
+
     /// <summary>R6: the account, its Customer, its Tenant, the portfolio and the broker connection. Checked when a
     /// rebalance is proposed, when it is confirmed and before every wave.</summary>
     public async Task<(string Code, string Message)?> EligibilityProblemAsync(
@@ -130,6 +134,12 @@ public sealed class ProposeRebalance(
         if (customerStatus == UserStatus.Disabled)
         {
             return ("account_not_eligible", "The account's customer is disabled. Enable the customer first.");
+        }
+
+        // Due-diligence-decision R33, R36: a rebalance buys, so a restriction stops it at every step.
+        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId, cancellationToken))
+        {
+            return ("account_not_eligible", RestrictedMessage);
         }
 
         var tenant = await db.Tenants.IgnoreQueryFilters()

@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Migrations;
@@ -76,6 +77,8 @@ internal static class MigrationBatchValidator
                 instrument.IsActive, instrument.QuoteCurrency))
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var funding = await FundingAsync(db, batch, cancellationToken);
+        var restricted = await CustomerRestrictions.RestrictedAmongAsync(
+            db, accounts.Values.Select(row => row.CustomerId).Distinct().ToList(), cancellationToken);
 
         var inputs = new MigrationValidationInputs(
             batch.ControlTotals,
@@ -84,7 +87,8 @@ internal static class MigrationBatchValidator
                 .ToList(),
             accounts.ToDictionary(pair => pair.Key, pair => new MigrationAccountState(pair.Value.Id, pair.Value.Name,
                 pair.Value.CustodyMode, pair.Value.Status, pair.Value.CustomerStatus == UserStatus.Disabled, pair.Value.HasTransactions,
-                pair.Value.Currency, catalog.TryGet(pair.Value.Currency)?.DecimalPlaces ?? 2)),
+                pair.Value.Currency, catalog.TryGet(pair.Value.Currency)?.DecimalPlaces ?? 2,
+                restricted.Contains(pair.Value.CustomerId))),
             instruments.ToDictionary(pair => pair.Key, pair => new MigrationInstrumentState(pair.Value.Id, pair.Value.Symbol,
                 pair.Value.IsActive, pair.Value.QuoteCurrency.Trim())),
             funding.Select(line => new MigrationCurrencyAmount(line.Currency, line.Amount)).ToList());

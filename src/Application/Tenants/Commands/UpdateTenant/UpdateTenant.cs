@@ -26,6 +26,9 @@ public class UpdateTenantCommand : IRequest
     /// <summary>Customer-statement R30: omitted or null leaves the four as they are; sent, it replaces all four.</summary>
     public FirmDetailsInput? FirmDetails { get; init; }
 
+    /// <summary>Due-diligence-decision R24: omitted or null leaves the list; sent, it replaces the list.</summary>
+    public IReadOnlyList<RiskRatingInput>? RiskRatings { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }
@@ -46,6 +49,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
             .MustBeAllowedCustodyModes()
             .When(command => command.AllowedCustodyModes is not null);
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
+        RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
     }
 }
 
@@ -117,6 +121,19 @@ public class UpdateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
             tenant.SetFirmDetails(FirmDetailsRule.ToFirmDetails(request.FirmDetails));
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        if (request.RiskRatings is null)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        // Due-diligence-decision R24: the list replaces the stored rows. They are deleted first, since a name may move
+        // to another position; the rows were not loaded, so the tenant holds only the new ones.
+        tenant.SetRiskRatings(RiskRatingsRule.Parse(request.RiskRatings));
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            await db.TenantRiskRatings.Where(row => row.TenantId == tenant.Id).ExecuteDeleteAsync(token);
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
     }
 }

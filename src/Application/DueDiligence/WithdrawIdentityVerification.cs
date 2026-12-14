@@ -54,6 +54,14 @@ public class WithdrawIdentityVerificationCommandHandler(
                                    row => row.PublicId == request.VerificationId && partyIds.Contains(row.PartyId),
                                    cancellationToken)
                            ?? throw new NotFoundException("Verification", request.VerificationId);
+
+        // Due-diligence-decision R8: the evidence of a submitted record does not move.
+        var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: false, cancellationToken);
+        if (record?.EvidenceRefusal() is { } refusal)
+        {
+            throw DueDiligenceActions.StatusRefused(refusal);
+        }
+
         if (!verification.IsInForce)
         {
             throw new Common.Exceptions.ValidationException(

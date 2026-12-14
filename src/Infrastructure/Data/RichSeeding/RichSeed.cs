@@ -56,6 +56,11 @@ public static class RichSeed
                 logger.LogInformation(
                     "Rich seed: already seeded. Top-up: {PriceSeries} price series, {PriceRows} rows; {RateSeries} rate series, {RateRows} rows",
                     topUp.PriceSeries, topUp.PriceRows, topUp.RateSeries, topUp.RateRows);
+
+                // Due-diligence-decision §9.1: a database seeded before records existed gets them once.
+                step = "top-up due diligence";
+                var records = await RichSeedDueDiligence.TopUpAsync(services, settings, cancellationToken);
+                logger.LogInformation("Rich seed: top-up wrote {Records} due diligence records", records);
                 return RichSeedResult.AlreadySeeded;
             }
 
@@ -102,6 +107,11 @@ public static class RichSeed
                 "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
                 external.Accounts.Count, external.Entries.Count);
 
+            // Due-diligence-decision §9.1: a Custodial account opens only for a Customer whose record is approved.
+            step = "due diligence";
+            await RichSeedDueDiligence.RunAsync(services, settings, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: due diligence records approved for the Customers of the Custodial accounts, and the other states written");
+
             step = "Custodial accounts";
             var custodial = await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
@@ -117,6 +127,11 @@ public static class RichSeed
             step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);
             logger.LogInformation("Rich seed: migration batches, corporate actions, reports, an account closure and reconciliations done");
+
+            // Due-diligence-decision §9.1: after the work in progress, one Customer restricted and another restricted and lifted.
+            step = "restrictions";
+            await RichSeedDueDiligence.RestrictAsync(services, settings, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: restrictions done");
 
             step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);

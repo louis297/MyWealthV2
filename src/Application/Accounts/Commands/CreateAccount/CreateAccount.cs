@@ -2,6 +2,8 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -138,6 +140,13 @@ public class CreateAccountCommandHandler(
                 new ValidationFailure(nameof(CreateAccountCommand.Currency),
                     $"The tenant has no active client money account in {currency.Code}, so a Custodial account cannot be opened in {currency.Code}.")
             ]);
+        }
+
+        // Due-diligence-decision R26, R33: after the checks above, first the restriction, then the gate.
+        if (custodyMode == CustodyMode.Custodial)
+        {
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, customer.Id, "open a Custodial account", cancellationToken);
+            await DueDiligenceGate.EnsureApprovedAsync(db, customer.Id, cancellationToken);
         }
 
         var type = Enum.Parse<AccountType>(request.Type);

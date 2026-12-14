@@ -161,6 +161,12 @@ public class RecordIdentityVerificationCommandHandler(
             throw new ConcurrencyException();
         }
 
+        // Due-diligence-decision R8: the evidence of a submitted record does not move.
+        if (record.EvidenceRefusal() is { } refusal)
+        {
+            throw DueDiligenceActions.StatusRefused(refusal);
+        }
+
         VerificationBodies.TryParseVerifies(request.Verifies, out var verifies);
         EvidenceBodies.TryParseEnum<VerificationMethod>(request.Method, out var method);
         var ids = request.Documents ?? [];
@@ -168,7 +174,7 @@ public class RecordIdentityVerificationCommandHandler(
             .Where(document => ids.Contains(document.PublicId))
             .ToDictionaryAsync(document => document.PublicId, cancellationToken);
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var particulars = submission.ParticularsOf(party);
         if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents) is { Count: > 0 } refusals)
         {

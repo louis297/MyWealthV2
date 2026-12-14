@@ -14,6 +14,9 @@ public record GetMyDueDiligenceQuery : IRequest<MyDueDiligenceDto>;
 public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetMyDueDiligenceQuery, MyDueDiligenceDto>
 {
+    /// <summary>Due-diligence-decision R43: every status but <c>Approved</c>, a Customer with no record included.</summary>
+    public const string InProgress = "InProgress";
+
     public async Task<MyDueDiligenceDto> Handle(GetMyDueDiligenceQuery request, CancellationToken cancellationToken)
     {
         if (currentUser.Role != UserRole.Customer || currentUser.Person is not { } person)
@@ -24,10 +27,11 @@ public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUse
         var record = await DueDiligenceReader.RecordAsync(db, person.Id, tracked: false, cancellationToken);
         if (record is null)
         {
-            return new MyDueDiligenceDto(null, [], DueDiligenceReader.Names(DueDiligenceRecord.MissingWithoutRecord), null);
+            return new MyDueDiligenceDto(
+                InProgress, null, [], DueDiligenceReader.Names(DueDiligenceRecord.MissingWithoutRecord), null);
         }
 
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var partyIds = record.Parties.Select(party => party.Id).ToList();
         var verifications = await EvidenceReader.VerificationsAsync(db, partyIds, cancellationToken);
         var documents = await db.IdentityDocuments.AsNoTracking()
@@ -36,6 +40,7 @@ public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUse
             .Select(row => new { row.PartyId, row.Type, row.RecordedAt })
             .ToListAsync(cancellationToken);
         return new MyDueDiligenceDto(
+            record.Status == DueDiligenceSubmissionStatus.Approved ? nameof(DueDiligenceSubmissionStatus.Approved) : InProgress,
             record.HolderKind.ToString(),
             record.Parties
                 .Select(party => new MyDueDiligencePartyDto(

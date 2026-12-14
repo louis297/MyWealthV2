@@ -44,7 +44,7 @@ public class GetCustomerEvidenceQueryHandler(
             documents.SelectMany(EvidenceReader.PeopleOf).Concat(verifications.SelectMany(EvidenceReader.PeopleOf)),
             cancellationToken);
         var today = EvidenceReader.Today(timeProvider);
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var sameNumber = await EvidenceReader.SameNumberAsync(db, currentUser, customer, documents, cancellationToken);
 
         return new CustomerEvidenceDto(

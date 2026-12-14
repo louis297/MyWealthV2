@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -178,6 +179,8 @@ public class MatchStatementLineCommandHandler(
             await db.LockAccountAsync(account.Id, token);
             var locked = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == account.Id, token);
             await StatementLinePosting.EnsureCanPostAsync(db, locked, token);
+            await CustomerRestrictions.EnsureNotRestrictedAsync(
+                db, locked.CustomerId, "match a receipt to an account of the customer", token);
             if (!BankDeposits.AmountFits(catalog, line))
             {
                 throw AccountIdError($"This receipt has more decimal places than {line.Currency} allows.");

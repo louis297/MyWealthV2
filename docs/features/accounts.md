@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-21
-last_updated: 2026-12-05
+last_updated: 2026-12-14
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -111,7 +111,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | R4 | TenantAdmin / Adviser: tenant = current user’s `TenantId`. Create / list body or query must **not** include `tenantId` (400). Missing current tenant → 404. Current tenant disabled → 403 on every verb, reads included (identity-auth §4.5). SystemAdmin naming a disabled tenant on **create** → 400 `disabled` / `target=tenant`. |
 | R4a | SystemAdmin: no tenant on the token. Create **requires** `tenantId` (tenant PublicId). List **requires** `tenantId`. Omitted → 400. Unknown tenant → 404. Get / PUT / close / reopen use the account PublicId only and may cross tenants. |
 | R5 | An account belongs to one Customer in the same tenant. `customerId` is the Customer PublicId. Target must exist, Role = Customer, same tenant; else 404. Adviser: that Customer must be assigned to the caller; else 404. |
-| R6 | Create or reopen while the Customer is Disabled → 400 `disabled` / `target=user` (api-design §4.1). Close / rename / get / list of existing rows still work. |
+| R6 | Create or reopen while the Customer is Disabled → 400 `disabled` / `target=user` (api-design §4.1). Close / rename / get / list of existing rows still work. Create or reopen of a **Custodial** account also needs a Customer who is not restricted (400 `customer_restricted`) and whose due diligence record is approved (400 `due_diligence_not_approved`), in that order: on a create after the checks of R22, on a reopen after the Disabled-Customer check. An External account needs neither ([due-diligence-decision.md](due-diligence-decision.md) R26, R27, R33; accepted 2026-12-14, landed 2026-12-14). |
 | R7 | `Name` is the display name. Required, 1–200, trim, preserve caller casing. Duplicate names under one Customer are allowed. |
 | R8 | `Type` required on create. Phase 2 allowed: `Bank`, `Cash`, `Brokerage`, `Other`. `Property` or `Credit` → 400. Unknown value → 400. Immutable after create. Body on PUT that includes `type` → 400. `custodyMode` is required too (R22). |
 | R9 | `Currency` required on create. Must exist in `ICurrencyCatalog` and be **enabled**. Stored upper-case `char(3)`. Immutable after create. Body on PUT that includes `currency` → 400. This is the cash-book currency, not instrument quote currency. |
@@ -127,7 +127,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | R19 | Disable Customer (existing people route): if any Account for that Customer has `IsActive = true` → 400 ordinary `errors` (not §4.1). Closed-only Customers may be disabled. Do not bulk-close on disable. |
 | R20 | Bank / Cash (and reserved Credit) must not hold instruments **when holdings exist**. This slice does not create holdings and does not need a holdings guard. Brokerage / Other (and reserved Property) may hold later. |
 | R21 | Type is a capability gate, not a product module. Do not use Other as a stand-in for Property or Credit. |
-| R22 | **Custody mode.** `custodyMode` is required on create: `External` or `Custodial`, matched by exact enum name, no default. It is immutable like `Type` and `Currency` (script `0031`; existing accounts became `External`). A Custodial account has type `Brokerage`; `Custodial` with `Bank`, `Cash` or `Other` → 400 `errors.Type` (custody-modes R3). These two are validator rules. Then, in the handler after the Tenant, the Customer and the currency checks: a `custodyMode` the account's Tenant does not allow → 400 `errors.CustodyMode` (tenant-custody-modes R7, R8); directly after it, `Custodial` in a currency where the Tenant has no active client money account → 400 `errors.Currency` (client-money-accounts R11, R12). Close, reopen and rename do not read the Tenant's setting or its client money accounts: a Tenant that stops allowing a custody mode keeps its accounts of that mode, and they may still be reopened. `Account.Create` takes the custody mode and holds the Brokerage rule. |
+| R22 | **Custody mode.** `custodyMode` is required on create: `External` or `Custodial`, matched by exact enum name, no default. It is immutable like `Type` and `Currency` (script `0031`; existing accounts became `External`). A Custodial account has type `Brokerage`; `Custodial` with `Bank`, `Cash` or `Other` → 400 `errors.Type` (custody-modes R3). These two are validator rules. Then, in the handler after the Tenant, the Customer and the currency checks: a `custodyMode` the account's Tenant does not allow → 400 `errors.CustodyMode` (tenant-custody-modes R7, R8); directly after it, `Custodial` in a currency where the Tenant has no active client money account → 400 `errors.Currency` (client-money-accounts R11, R12); directly after it, for `Custodial`, the restriction and the due diligence gate of R6. Close, reopen and rename do not read the Tenant's setting or its client money accounts: a Tenant that stops allowing a custody mode keeps its accounts of that mode, and they may still be reopened. `Account.Create` takes the custody mode and holds the Brokerage rule. |
 | R23 | **Computed and server-set fields.** The item on list and get carries the fields of the table below. None is a body field. |
 
 | Field | On a Custodial account | On an External account | Field rules |
@@ -473,3 +473,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-03 | [accounts-list-filters.md](accounts-list-filters.md) | The account item: `customerName`. R17: the `status` filter, `search` by the Customer's name too, and the complete order. §7: `GetAccounts`. §8.1: the item |
 | 2026-12-03 | [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) | §9 and Still open: the accounts list of the Adviser Portal is that file |
 | 2026-12-05 | [account-performance.md](account-performance.md) | §8: the route under the Account |
+| 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R6, R22: a Custodial account is opened or reopened only for a Customer who is not restricted and whose due diligence record is approved. Accepted, not landed |

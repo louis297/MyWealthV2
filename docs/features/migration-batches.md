@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-06
+last_updated: 2026-12-14
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -185,6 +185,7 @@ The rule that distinguishes this slice: a migration batch posts all of its entri
 | `AccountNotCustodial` | Entry | The Account is External |
 | `AccountNotOpen` | Entry | The Account is Closed |
 | `CustomerDisabled` | Entry | The Account's Customer is Disabled |
+| `CustomerRestricted` | Entry | The Account's Customer is restricted ([due-diligence-decision.md](due-diligence-decision.md) R33; accepted 2026-12-14, landed 2026-12-14) |
 | `AccountNotEmpty` | Entry | The Account is not empty (R10) |
 | `CashPrecision` | Entry | `cash` has more decimal places than the Account currency's `DecimalPlaces` (posting R8) |
 | `InstrumentInactive` | Holding | The Instrument is disabled (holdings R7) |
@@ -631,3 +632,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R22: a note that the posting time stays |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R22: the two Transactions are external flows, a holding at its market value (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R26, §7, §8: a hand `Opening` / `OpeningHoldings` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/opening` and `/opening-holdings` |
+| 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R9: the issue `CustomerRestricted`, after `CustomerDisabled`. Accepted, not landed |

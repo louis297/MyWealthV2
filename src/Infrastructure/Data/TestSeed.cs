@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Domain.Common;
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -266,6 +267,7 @@ public static class TestSeed
         }
 
         await EnsureAccountsAsync(db, tenant.Id, firm.CustomerEmail, cancellationToken);
+        await EnsureDueDiligenceAsync(db, tenant, firm, cancellationToken);
         await SeedBase.EnsureTradeFeeScheduleAsync(db, tenant.Id, cancellationToken);
         await EnsureNominatedBankAccountAsync(db, tenant, firm, cancellationToken);
         if (firm.TenantCode == DevelopmentIdentitySeeder.DemoTenantCode)
@@ -300,6 +302,98 @@ public static class TestSeed
         schedule.CreatedBy = CreatedBy;
         db.InterestRateSchedules.Add(schedule);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Due-diligence-decision §9.1: the Customer of each demo firm gets an approved due diligence record, so the data
+    /// reads true beside the Custodial demo account, which is written through the Domain factory and does not pass the
+    /// gate. Invented particulars, one passport as fields with an invented number and no copy, a verification by the
+    /// firm's Adviser, submitted by the Adviser and approved by the firm's TenantAdmin with the rating Low. Idempotent on
+    /// the Customer having a record; skipped while a person is missing.
+    /// </summary>
+    private static async Task EnsureDueDiligenceAsync(
+        ApplicationDbContext db,
+        Tenant tenant,
+        SeedFirm firm,
+        CancellationToken cancellationToken)
+    {
+        var people = await db.DomainUsers
+            .Where(row => row.TenantId == tenant.Id
+                          && (row.Email == firm.TenantAdminEmail || row.Email == firm.AdviserEmail || row.Email == firm.CustomerEmail))
+            .ToListAsync(cancellationToken);
+        var admin = people.SingleOrDefault(row => row.Email == firm.TenantAdminEmail);
+        var adviser = people.SingleOrDefault(row => row.Email == firm.AdviserEmail);
+        var customer = people.SingleOrDefault(row => row.Email == firm.CustomerEmail);
+        if (admin is null || adviser is null || customer is null
+            || await db.DueDiligenceRecords.AnyAsync(row => row.CustomerId == customer.Id, cancellationToken))
+        {
+            return;
+        }
+
+        var at = TimeProvider.System.GetUtcNow();
+        var today = DateOnly.FromDateTime(at.UtcDateTime);
+        var space = customer.Name.IndexOf(' ', StringComparison.Ordinal);
+        var particulars = PersonParticulars.Create(
+            space < 0 ? null : customer.Name[..space],
+            null,
+            space < 0 ? customer.Name : customer.Name[(space + 1)..],
+            new DateOnly(1980, 6, 15),
+            Address.Create(["1 Demo Street", "Wellington 6011"], "NZ"),
+            today);
+        var record = DueDiligenceRecord.Open(tenant.Id, customer.Id, HolderKind.Individual, adviser.Id, at);
+        record.Prepare(
+            HolderKind.Individual,
+            particulars,
+            DueDiligenceRelationship.Create(
+                "Long-term savings in a managed portfolio.", "Salary and savings.", null, "A deposit each month."),
+            adviser.Id,
+            at);
+        StampRecord(record);
+        db.DueDiligenceRecords.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var party = record.CustomerParty;
+        var passport = IdentityDocument.Record(
+            tenant.Id, party.Id, IdentityDocumentType.Passport, null, "NZ", $"DM{customer.Id:000000}",
+            new DateOnly(2022, 5, 4), new DateOnly(2032, 5, 4), null, adviser.Id, at);
+        passport.Created = at;
+        passport.CreatedBy = CreatedBy;
+        db.IdentityDocuments.Add(passport);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var verification = IdentityVerification.Record(
+            tenant.Id, party.Id, record.CurrentSubmission.Id, particulars,
+            [VerifiedParticular.Name, VerifiedParticular.DateOfBirth], VerificationMethod.InPerson, [passport], today,
+            null, null, null, adviser.Id, adviser.Name, at);
+        verification.Created = at;
+        verification.CreatedBy = CreatedBy;
+        db.IdentityVerifications.Add(verification);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var submitter = new DueDiligenceActor(adviser.Id, adviser.Name);
+        record.Submit(submitter, at, anythingUnverified: false, [verification.Id]);
+        record.Approve(
+            new DueDiligenceActor(admin.Id, admin.Name), at, DueDiligenceLevel.Standard, RiskRating.StartingList[0],
+            "Demo Customer: New Zealand resident, salary earner, deposits as expected.", null, submitter);
+        db.MarkModified(record);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void StampRecord(DueDiligenceRecord record)
+    {
+        record.Created = TimeProvider.System.GetUtcNow();
+        record.CreatedBy = CreatedBy;
+        foreach (var submission in record.Submissions)
+        {
+            submission.Created = record.Created;
+            submission.CreatedBy = CreatedBy;
+        }
+
+        foreach (var party in record.Parties)
+        {
+            party.Created = record.Created;
+            party.CreatedBy = CreatedBy;
+        }
     }
 
     /// <summary>Interest run §9.1: the demo Customer's tax profile, IRD number held and 17.5 % chosen, saved by the demo

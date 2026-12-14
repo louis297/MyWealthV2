@@ -14,7 +14,7 @@ public class GetTenantByCodeQueryHandler(IApplicationDbContext db, ICurrentUser 
 {
     public async Task<TenantDto> Handle(GetTenantByCodeQuery request, CancellationToken cancellationToken)
     {
-        var query = db.Tenants.AsNoTracking().Where(tenant => tenant.Code == request.Code);
+        var query = db.Tenants.AsNoTracking().Include(tenant => tenant.RiskRatingRows).Where(tenant => tenant.Code == request.Code);
 
         if (currentUser.Role != UserRole.SystemAdmin)
         {

@@ -1,3 +1,4 @@
+using MyWealthV2.Application.FunctionalTests.DueDiligence;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,7 @@ public class CustodialOpenClientMoneyTests : TestBase
     public async Task TenantAdmin_OpensCustodialOnlyInACoveredCurrency()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         await ClientMoneyHttp.EnsureActiveAsync(tenant.Id, "USD");
 
         await AssertCoveredCurrencyOnlyAsync(tokens.AccessToken, customer.PublicId, customer.Id);
@@ -32,6 +34,7 @@ public class CustodialOpenClientMoneyTests : TestBase
     public async Task Adviser_OpensCustodialOnlyInACoveredCurrency()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         await ClientMoneyHttp.EnsureActiveAsync(tenant.Id, "USD");
 
         await AssertCoveredCurrencyOnlyAsync(tokens.AccessToken, customer.PublicId, customer.Id);
@@ -65,6 +68,7 @@ public class CustodialOpenClientMoneyTests : TestBase
     public async Task SystemAdmin_FollowsTheTargetTenantsClientMoneyAccounts()
     {
         var (north, _, northCustomer, _) = await AccountHttp.SignInAdviser();
+        await DueDiligenceFixture.ApproveAsync(northCustomer.PublicId);
         var (south, _, _, _) = await AccountHttp.SignInAdviser(
             "South Advisory", "south-advisory", "sam@south.example", customerEmail: "sue@south.example");
         await ClientMoneyHttp.EnsureActiveAsync(north.Id, "USD");
@@ -84,6 +88,7 @@ public class CustodialOpenClientMoneyTests : TestBase
     public async Task DisablingTheLastClientMoneyAccount_LeavesTheExistingAccountWorking_AndRefusesANewOpen()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         var system = await AccountHttp.SignInSystemAdmin();
         var row = await ClientMoneyHttp.CreateAsync(system.AccessToken, tenant.PublicId, ClientMoneyHttp.Body("USD"));
         var account = await CreatedIdAsync(await AccountHttp.Send(HttpMethod.Post, "/accounts", tokens.AccessToken,

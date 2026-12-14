@@ -58,7 +58,7 @@ internal static class AccountHttp
     /// Opens an account through <c>POST /accounts</c> and returns its PublicId. Every functional test that
     /// needs an account opens it here, so a change to the create body lands in one place. A Custodial account
     /// first gets an active client money account in its currency for the Customer's tenant
-    /// (client-money-accounts R11).
+    /// (client-money-accounts R11), and the Customer an approved due diligence record (due-diligence-decision R26).
     /// </summary>
     public static async Task<Guid> OpenAccountAsync(
         string accessToken,
@@ -71,6 +71,7 @@ internal static class AccountHttp
         if (string.Equals(custodyMode, "Custodial", StringComparison.Ordinal))
         {
             await ClientMoneyHttp.EnsureActiveForCustomerAsync(customerId, currency);
+            await DueDiligence.DueDiligenceFixture.ApproveAsync(customerId);
         }
 
         var response = await Send(HttpMethod.Post, "/accounts", accessToken, new

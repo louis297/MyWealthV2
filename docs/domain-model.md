@@ -110,6 +110,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - A tenant may be re-enabled. Login with that Code works again only if the person’s `Status` is still `Active`.
 - `RowVersion` conflict → HTTP 409.
 - `Rename` changes `Name` (non-empty; uniqueness is application). `Enable` / `Disable` flip `IsActive` and raise `TenantEnabled` / `TenantDisabled` only when the flag actually changes. `Create` raises `TenantCreated`.
+- A Tenant has 1 to 10 risk ratings with different names, each with a band of `Low`, `Medium` or `High`; `Create` gives `Low`, `Medium`, `High` (§8.33; accepted 2026-12-14, landed 2026-12-14).
 - A Tenant has **allowed custody modes**, `External`, `Custodial` or both, never none. `Create` allows both and keeps its signature. `SetAllowedCustodyModes` replaces the set and refuses an empty one; `Allows(CustodyMode)` reads it. No event. An account is opened only in a mode its Tenant allows at the time of open; Application holds that check, and narrowing the setting changes no existing account ([features/tenant-custody-modes.md](features/tenant-custody-modes.md)).
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
 - A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, a reopening to before `storedThrough` (the latest `ValuedThrough` of the Tenant's External accounts) or to none while it is set, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8; [features/closed-day-valuations.md](features/closed-day-valuations.md) R15). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
@@ -213,7 +214,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31 and the evidence of identity of §8.32: a status and a decision, screening, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32 and the decision of §8.33: the enhanced level, screening, a review, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -862,7 +863,7 @@ Invariants: a day has a factor if and only if it is complete and closes a sub-pe
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `DueDiligenceRecord` | Aggregate, at most one per Customer | Tenant, Customer, `HolderKind`, its submissions and its parties, `RowVersion`. `Open(tenant, customer, holderKind, by, at)` creates it with submission 1 and the Customer party. `Prepare(holderKind, customerParticulars, relationship, by, at)` replaces the content of the submission in preparation. `Missing()` lists what a complete record still lacks |
-| `DueDiligenceSubmission` | Entity, child | `Number`, the relationship (`Purpose`, `SourceOfFunds`, `ExpectedDeposits` as `Money?`, `ExpectedActivity`), the particulars of each party, who last wrote it and when. No status in this slice |
+| `DueDiligenceSubmission` | Entity, child | `Number`, the relationship (`Purpose`, `SourceOfFunds`, `ExpectedDeposits` as `Money?`, `ExpectedActivity`), the particulars of each party, who last wrote it and when. No status in this slice; the status and the decision are §8.33 |
 | `DueDiligenceParty` | Entity, child | `PublicId`, `Kind`, `Role`. A person the record is about, not an outside party |
 | `PersonParticulars` | Value object | `FirstName`, `MiddleNames`, `FamilyName`, `DateOfBirth`, `Address?`. Middle names need a first name; a date of birth is from 1900-01-01 to the current UTC day |
 | `Address` | Value object | 1 to 4 lines and a country code of `Countries` |
@@ -892,6 +893,22 @@ Invariants: a Customer has at most one record, of the Customer's Tenant; a recor
 | `DocumentReadKind` | Enum | `Number`, `Copy` |
 
 Invariants: a document, a verification and the party they name are of one Tenant and of one record; a removed document has no number, description, date or certification, and each of its files is removed; a document on which a verification rests is not removed and loses no file; a verification verifies at least one particular, keeps a family name when it verifies `Name` and a day when it verifies `DateOfBirth`, and rests only on documents of its own party; a withdrawn verification has who, when and why; `Covers` depends on the verification and the particulars it is given, on no clock and no store. No domain event.
+
+### 8.33 Due diligence decision, gate and restriction (accepted 2026-12-14, landed 2026-12-14 — due-diligence-decision slice)
+
+[features/due-diligence-decision.md](features/due-diligence-decision.md) §5. The decision of a second person on a due diligence record, what a Custodial account waits for, and the mark that stops a Customer. It gives the types of §8.31 a status and adds one aggregate.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DueDiligenceRecord` | Aggregate (changed) | Gains `Status`, `ChangeStatus` and `StatusAt`, and the actions `Submit`, `Return`, `Approve`, `Decline`, `StartSubmission` and `Discard`. `Prepare` refuses a current submission that is not in preparation. `CurrentSubmission` is the one with the highest number that is not discarded; `ApprovedSubmission` the approved one with the highest number. `IsReady(unverified)`: nothing missing and nothing unverified |
+| `DueDiligenceSubmission` | Entity (changed) | Gains `Status`; who submitted, returned, decided and discarded it, each with a kept name and a time; the notes; `Level`; the name, the band and the reason of the risk rating; the Adviser of the Customer at the decision; the verifications it rests on |
+| `DueDiligenceSubmissionStatus` | Enum | `InPreparation`, `Submitted`, `Approved`, `Declined`, `Discarded`. A record's `Status` uses the first four |
+| `DueDiligenceLevel` | Enum | `Standard`. Reserved, accepted by no write: `Enhanced`, `Simplified` |
+| `RiskRating`, `RiskBand` | Value object; enum | A name of 1 to 50 characters and a band of `Low`, `Medium` or `High`. `Tenant.RiskRatings` is an ordered list of them (§4.1); `SetRiskRatings` replaces it |
+| `CustomerRestriction` | Aggregate | Tenant, Customer, `Reason`, who set it and when, who lifted it, when and the note. `Set(…)`, `Lift(by, at, note)`, `InForce` |
+| `UnmatchedReason`, `MigrationIssueCode` | Enums (existing) | Each gains `CustomerRestricted` |
+
+Invariants: a record has at most one submission that is in preparation or submitted; a submitted or decided submission has who submitted it and when, and a decided one who decided and when; an approved submission has a level and a rating with its band and its reason, and a declined one a note and none of the three; the person who decided is not the person who submitted; a decided submission never changes; a discarded submission has empty content and a number above 1; a record is `Approved` exactly when it has an approved submission; a Customer has at most one restriction that is not lifted. The gate and the restriction check are Application services that the flows call; the domain of an Account, an order and a transfer does not change. No domain event.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1018,3 +1035,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-12 | Due diligence record (§7, §8.31): `DueDiligenceRecord` with `DueDiligenceSubmission` and `DueDiligenceParty`, `PersonParticulars`, `Address`, `HolderKind`, `PartyKind`, `PartyRole`, `DueDiligenceItem`. Accepted, and landed on that day with three more types: `DueDiligenceRelationship`, `DueDiligencePersonParticulars` and `DueDiligenceRefusal`. No event ([features/due-diligence-records.md](features/due-diligence-records.md)) |
 | 2026-12-13 | Evidence of identity (§7, §8.32): `IdentityDocument` with `IdentityDocumentFile` and `DocumentCertification`, `IdentityVerification`, `DocumentRead`, `IdentityDocumentType`, `VerificationMethod`, `VerifiedParticular`, `DocumentReadKind`. Accepted, not landed. No event ([features/due-diligence-evidence.md](features/due-diligence-evidence.md)) |
 | 2026-12-14 | Evidence of identity landed (§8.32). Two types more than the spec named: `IdentityVerificationDocument`, the row of a document a verification rests on, and `EvidenceDays`, the bounds of a typed day. No invariant changed |
+| 2026-12-14 | Due diligence decision (§4.1, §7, §8.33): the status and the actions of `DueDiligenceRecord` and `DueDiligenceSubmission`, `DueDiligenceSubmissionStatus`, `DueDiligenceLevel`, `RiskRating`, `RiskBand`, `Tenant.RiskRatings`, `CustomerRestriction`, and `CustomerRestricted` on two enums. Accepted, not landed. No event ([features/due-diligence-decision.md](features/due-diligence-decision.md)) |
+| 2026-12-14 | Due diligence decision landed (§8.33). Four types more than the spec named: `DueDiligenceActor`, a person with the name of that moment, which every action of a record takes; `DueDiligenceStatusException`, a refusal of the status; `DueDiligenceSubmissionVerification`, a verification a submission rests on; `TenantRiskRating`, a stored row of the list of a Tenant. `MigrationAccountState` gains `CustomerRestricted`. No invariant changed |

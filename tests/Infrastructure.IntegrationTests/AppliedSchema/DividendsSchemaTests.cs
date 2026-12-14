@@ -299,7 +299,7 @@ public class DividendsSchemaTests
     [TestCase("status: 1, method: 7, corporateAction: yes, account: yes", "CK_BankStatementLines_Match")]
     [TestCase("status: 2, corporateAction: yes", "CK_BankStatementLines_Match")]
     [TestCase("status: 1, method: 8, corporateAction: yes", "CK_BankStatementLines_MatchMethod")]
-    [TestCase("status: 2, unmatchedReason: 15", "CK_BankStatementLines_UnmatchedReason")]
+    [TestCase("status: 2, unmatchedReason: 16", "CK_BankStatementLines_UnmatchedReason")]
     public async Task ALineOutsideTheDividendChecks_Violates(string change, string constraint)
     {
         var values = change.Split(", ").Select(part => part.Split(": ")).ToDictionary(pair => pair[0], pair => pair[1]);

@@ -1,0 +1,139 @@
+using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ValueObjects;
+using NUnit.Framework;
+using Shouldly;
+
+namespace MyWealthV2.Domain.UnitTests.Entities;
+
+/// <summary>Due-diligence-decision R23, R24: the risk ratings of a Tenant.</summary>
+public class TenantRiskRatingsTests
+{
+    private static Currency Nzd() => Currency.Create("NZD", "New Zealand dollar", 2);
+
+    private static Tenant NewTenant() => Tenant.Create("Acme", "acme", Nzd());
+
+    [Test]
+    public void ANewTenant_HasTheStartingList()
+    {
+        NewTenant().RiskRatings.ShouldBe(
+        [
+            new RiskRating("Low", RiskBand.Low),
+            new RiskRating("Medium", RiskBand.Medium),
+            new RiskRating("High", RiskBand.High)
+        ]);
+    }
+
+    [Test]
+    public void ANewTenant_StoresTheStartingList_AtPositions0To2()
+    {
+        NewTenant().RiskRatingRows.Select(row => (row.Position, row.Name, row.Band)).ShouldBe(
+        [
+            (0, "Low", RiskBand.Low),
+            (1, "Medium", RiskBand.Medium),
+            (2, "High", RiskBand.High)
+        ]);
+    }
+
+    [Test]
+    public void SetRiskRatings_ReplacesTheList_InItsOrder_WithEachNameTrimmed()
+    {
+        var tenant = NewTenant();
+
+        tenant.SetRiskRatings([new RiskRating("  Standard ", RiskBand.Low), new RiskRating("Elevated", RiskBand.High)]);
+
+        tenant.RiskRatings.ShouldBe([new RiskRating("Standard", RiskBand.Low), new RiskRating("Elevated", RiskBand.High)]);
+        tenant.RiskRatingRows.Select(row => row.Position).ShouldBe([0, 1]);
+    }
+
+    [Test]
+    public void SetRiskRatings_TakesOneRating()
+    {
+        var tenant = NewTenant();
+
+        tenant.SetRiskRatings([new RiskRating("Only", RiskBand.Medium)]);
+
+        tenant.RiskRatings.ShouldHaveSingleItem().ShouldBe(new RiskRating("Only", RiskBand.Medium));
+    }
+
+    [Test]
+    public void SetRiskRatings_TakesTenRatings()
+    {
+        var tenant = NewTenant();
+        var ten = Enumerable.Range(1, 10).Select(i => new RiskRating($"R{i}", RiskBand.Low)).ToList();
+
+        tenant.SetRiskRatings(ten);
+
+        tenant.RiskRatings.Count.ShouldBe(10);
+    }
+
+    [Test]
+    public void SetRiskRatings_RefusesNoRating()
+    {
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings([])).Message.ShouldBe(RiskRating.ListMessage);
+    }
+
+    [Test]
+    public void SetRiskRatings_RefusesElevenRatings()
+    {
+        var eleven = Enumerable.Range(1, 11).Select(i => new RiskRating($"R{i}", RiskBand.Low)).ToList();
+
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings(eleven)).Message.ShouldBe(RiskRating.ListMessage);
+    }
+
+    [Test]
+    public void SetRiskRatings_RefusesANameUsedTwice_InAnotherCase()
+    {
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings(
+            [new RiskRating("Low", RiskBand.Low), new RiskRating(" LOW", RiskBand.Medium)]));
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public void SetRiskRatings_RefusesAnEmptyName(string name)
+    {
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings([new RiskRating(name, RiskBand.Low)]));
+    }
+
+    [Test]
+    public void SetRiskRatings_TakesANameOf50_AndRefusesOneOf51()
+    {
+        var tenant = NewTenant();
+        tenant.SetRiskRatings([new RiskRating(new string('a', 50), RiskBand.Low)]);
+
+        Should.Throw<DomainException>(() => tenant.SetRiskRatings([new RiskRating(new string('a', 51), RiskBand.Low)]));
+    }
+
+    [Test]
+    public void SetRiskRatings_RefusesAnUnknownBand()
+    {
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings([new RiskRating("Low", (RiskBand)3)]));
+    }
+
+    [Test]
+    public void SetRiskRatings_ThatIsRefused_LeavesTheList()
+    {
+        var tenant = NewTenant();
+
+        Should.Throw<DomainException>(() => tenant.SetRiskRatings([]));
+
+        tenant.RiskRatings.ShouldBe(RiskRating.StartingList);
+    }
+
+    [TestCase("medium")]
+    [TestCase("  MEDIUM ")]
+    public void RiskRatingNamed_MatchesTrimmed_WithoutRegardToCase_AndReturnsItAsTheListHasIt(string name)
+    {
+        NewTenant().RiskRatingNamed(name).ShouldBe(new RiskRating("Medium", RiskBand.Medium));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("Extreme")]
+    public void RiskRatingNamed_IsNull_ForANameNotOnTheList(string? name)
+    {
+        NewTenant().RiskRatingNamed(name).ShouldBeNull();
+    }
+}

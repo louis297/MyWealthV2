@@ -13,7 +13,7 @@ public class GetTenantByIdQueryHandler(IApplicationDbContext db)
 {
     public async Task<TenantDto> Handle(GetTenantByIdQuery request, CancellationToken cancellationToken)
     {
-        var tenant = await db.Tenants.AsNoTracking()
+        var tenant = await db.Tenants.AsNoTracking().Include(tenant => tenant.RiskRatingRows)
                          .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                      ?? throw new NotFoundException("Tenant", request.Id);
 
