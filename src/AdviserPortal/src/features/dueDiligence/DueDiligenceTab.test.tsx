@@ -1,0 +1,433 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  admin,
+  adviserMe,
+  approval,
+  approvalForAdviser,
+  approved,
+  approvedWithChange,
+  customerId,
+  declined,
+  evidence,
+  licence,
+  noEvidence,
+  noRecord,
+  passport,
+  passportId,
+  record,
+  renderDueDiligence,
+  sent,
+  submissionLine,
+  submitted,
+  verification,
+  world,
+} from "@/test/dueDiligence";
+import { stubBrowser } from "@/test/fees";
+
+vi.mock("@/features/session/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/session/session")>();
+  return { ...actual, startLogin: vi.fn() };
+});
+
+const tabPath = `/customers/${customerId}/due-diligence`;
+
+function card(title: string) {
+  return screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
+}
+
+describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  describe("routes and reads (DD1, DD2)", () => {
+    it.each([
+      ["a TenantAdmin", admin()],
+      ["an Adviser", adviserMe()],
+    ])("is the second of six tabs for %s, current on its route under the header", async (_who, me) => {
+      renderDueDiligence(me, tabPath);
+
+      const nav = await screen.findByRole("navigation", { name: "Customer pages" });
+      expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Accounts", `/customers/${customerId}`],
+        ["Due diligence", tabPath],
+        ["Performance", `/customers/${customerId}/performance`],
+        ["Tax details", `/customers/${customerId}/tax`],
+        ["Bank accounts", `/customers/${customerId}/bank-accounts`],
+        ["Reports", `/customers/${customerId}/reports`],
+      ]);
+      expect(within(nav).getByRole("link", { name: "Due diligence" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Particulars" })).toBeInTheDocument();
+    });
+
+    it("shows Not found for a Customer the caller cannot read", async () => {
+      renderDueDiligence(admin(), tabPath, world(), (request) =>
+        new URL(request.url).pathname === `/api/users/customers/${customerId}`
+          ? new Response(JSON.stringify({ status: 404 }), { status: 404, headers: { "Content-Type": "application/json" } })
+          : undefined,
+      );
+
+      expect(await screen.findByText("Not found")).toBeInTheDocument();
+    });
+
+    it("reads the record, the evidence and the first page of the submissions, and no full number or copy", async () => {
+      const { requests } = renderDueDiligence(adviserMe(), tabPath, world({ submissions: [submissionLine()] }));
+
+      await screen.findByRole("heading", { name: "Particulars" });
+      await waitFor(() =>
+        expect(sent(requests)).toEqual(
+          expect.arrayContaining([
+            `GET /users/customers/${customerId}/due-diligence`,
+            `GET /users/customers/${customerId}/due-diligence/evidence`,
+            `GET /users/customers/${customerId}/due-diligence/submissions`,
+          ]),
+        ),
+      );
+      const submissions = requests.find((request) => request.url.includes("/submissions"))!;
+      expect(new URL(submissions.url).searchParams.get("page")).toBe("1");
+      expect(new URL(submissions.url).searchParams.get("pageSize")).toBe("20");
+      expect(sent(requests).filter((line) => line.includes("/documents/"))).toEqual([]);
+      expect(sent(requests).filter((line) => line.includes("/restrictions"))).toEqual([]);
+    });
+
+    it("is not read by the tab Accounts (PS35)", async () => {
+      stubBrowser(`/customers/${customerId}`);
+      const { requests } = renderDueDiligence(admin(), `/customers/${customerId}`);
+
+      await screen.findByRole("heading", { name: "Accounts" });
+      expect(sent(requests).filter((line) => line.includes("/due-diligence"))).toEqual([]);
+    });
+  });
+
+  describe("the status card (DD3, DD8)", () => {
+    it("shows the badges, since, and who changed a record in preparation", async () => {
+      renderDueDiligence(admin(), tabPath);
+
+      const status = await screen.findByRole("heading", { name: "Status" });
+      const section = status.closest("section") as HTMLElement;
+      expect(within(section).getByText("In preparation")).toHaveAttribute("data-tone", "neutral");
+      expect(within(section).getByText("Since 2026-12-16 14:00")).toBeInTheDocument();
+      expect(within(section).getByText("Last changed by Alex Adviser on 2026-12-16 15:10")).toBeInTheDocument();
+    });
+
+    it("shows who submitted, and a return with its note", async () => {
+      renderDueDiligence(
+        adviserMe(),
+        tabPath,
+        world({
+          record: record({
+            submission: {
+              number: 1,
+              status: "InPreparation",
+              submittedBy: null,
+              submittedAt: null,
+              returned: { by: { id: "x", name: "Taylor Admin" }, at: "2026-12-16T04:00:00Z", note: "Please check the address." },
+              decision: null,
+            },
+          }),
+        }),
+      );
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(screen.getByText("Returned by Taylor Admin on 2026-12-16 17:00")).toBeInTheDocument();
+      expect(screen.getByText("Please check the address.")).toBeInTheDocument();
+    });
+
+    it("shows a submitted record waiting for a decision", async () => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: submitted() }));
+
+      const status = await screen.findByRole("heading", { name: "Status" });
+      const section = status.closest("section") as HTMLElement;
+      expect(within(section).getByText("Waiting for a decision")).toHaveAttribute("data-tone", "attention");
+      expect(within(section).getByText("Submitted by Alex Adviser on 2026-12-16 16:00")).toBeInTheDocument();
+      expect(within(section).queryByText(/^Last changed by/)).not.toBeInTheDocument();
+    });
+
+    it("shows an approval with the rating, its reason and the note to a TenantAdmin", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: approved() }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("Approved")).toHaveAttribute("data-tone", "done");
+      expect(within(section).getByText("Approved by Taylor Admin on 2026-12-17 14:20")).toBeInTheDocument();
+      expect(within(section).getByText("Standard due diligence")).toBeInTheDocument();
+      expect(within(section).getByText("Adviser at the decision: Alex Adviser")).toBeInTheDocument();
+      expect(within(section).getByText("Risk rating: Low")).toBeInTheDocument();
+      expect(within(section).getByText(`Reason for the rating: ${approval.riskRatingReason}`)).toBeInTheDocument();
+      expect(within(section).getByText(`Note: ${approval.note}`)).toBeInTheDocument();
+    });
+
+    it("draws no row and no placeholder for the rating, its reason or the note on an Adviser's page", async () => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: approved(approvalForAdviser) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("Approved by Taylor Admin on 2026-12-17 14:20")).toBeInTheDocument();
+      expect(within(section).getByText("Adviser at the decision: Alex Adviser")).toBeInTheDocument();
+      expect(within(section).queryByText(/Risk rating/)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/Reason for the rating/)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/^Note/)).not.toBeInTheDocument();
+    });
+
+    it("shows a decline and its note to an Adviser", async () => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: declined() }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("Declined")).toHaveAttribute("data-tone", "failed");
+      expect(within(section).getByText("Declined by Taylor Admin on 2026-12-17 14:20")).toBeInTheDocument();
+      expect(within(section).getByText("Note: The source of funds is not shown.")).toBeInTheDocument();
+    });
+
+    it("shows the change beside the approval that stands, with a link to its submission", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: approvedWithChange("Submitted") }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("Approved")).toHaveAttribute("data-tone", "done");
+      expect(within(section).getByText("Change waiting for a decision")).toHaveAttribute("data-tone", "attention");
+      expect(section).toHaveTextContent(
+        "Approved on 2026-12-17 14:20 by Taylor Admin (submission 1). It stands until the change is decided.",
+      );
+      expect(within(section).getByRole("link", { name: "submission 1" })).toHaveAttribute(
+        "href",
+        `/customers/${customerId}/due-diligence/submissions/1`,
+      );
+    });
+
+    it("shows the notice when evidence an approval rests on was withdrawn", async () => {
+      const base = approved();
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({ record: { ...base, approved: { ...base.approved!, evidenceWithdrawn: true } } }),
+      );
+
+      expect(
+        await screen.findByText(
+          "A verification that the approved record rests on was withdrawn since. Nothing is stopped by this.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("shows no since for a Customer with no record", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("No record")).toHaveAttribute("data-tone", "neutral");
+      expect(within(section).queryByText(/^Since/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("particulars and relationship (DD10)", () => {
+    it("shows the current submission, with the newest verification in force beside the name and the date of birth", async () => {
+      renderDueDiligence(admin(), tabPath);
+
+      const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+      expect(within(particulars).getByText("Individual")).toBeInTheDocument();
+      expect(within(particulars).getByText("Jordan Mere Lee")).toBeInTheDocument();
+      expect(within(particulars).getByText("1984-03-17")).toBeInTheDocument();
+      expect(within(particulars).getByText("12 Kelburn Parade")).toBeInTheDocument();
+      expect(within(particulars).getByText("Wellington 6012")).toBeInTheDocument();
+      expect(within(particulars).getByText("New Zealand")).toBeInTheDocument();
+      expect(within(particulars).getAllByText("verified by Alex Adviser on 2026-12-16")).toHaveLength(2);
+
+      const relationship = card("Relationship");
+      expect(within(relationship).getByText("Savings for retirement in a managed portfolio.")).toBeInTheDocument();
+      expect(within(relationship).getByText("Salary as a nurse.")).toBeInTheDocument();
+      expect(await within(relationship).findByText("60,000.00 NZD")).toBeInTheDocument();
+      expect(within(relationship).getByText("Monthly deposits and a rebalance each quarter.")).toBeInTheDocument();
+    });
+
+    it("reads Not provided for a null and Not verified for what unverified names", async () => {
+      const base = record();
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({
+          record: record({
+            parties: [{ ...base.parties[0], person: { ...base.parties[0].person, dateOfBirth: null, address: null }, unverified: ["Name"] }],
+            relationship: { ...base.relationship, sourceOfFunds: null, expectedDeposits: null },
+            missing: ["DateOfBirth", "Address"],
+            ready: false,
+          }),
+          evidence: evidence([passport()], [], ["Name"]),
+        }),
+      );
+
+      const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+      expect(within(particulars).getAllByText("Not provided")).toHaveLength(2);
+      expect(within(particulars).getByText("Not verified")).toHaveClass("text-status-attention-foreground");
+      expect(within(card("Relationship")).getAllByText("Not provided")).toHaveLength(2);
+    });
+
+    it("says that the blocks are the change, with a link to the approved submission", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: approvedWithChange("InPreparation") }));
+
+      await screen.findByRole("heading", { name: "Particulars" });
+      const line = screen.getByText(/^This is the change, not the approved record\./);
+      expect(line).toHaveTextContent("This is the change, not the approved record. The approved record is submission 1.");
+      expect(within(line).getByRole("link", { name: "submission 1" })).toHaveAttribute(
+        "href",
+        `/customers/${customerId}/due-diligence/submissions/1`,
+      );
+    });
+
+    it("says No due diligence record yet with no record", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      expect(await screen.findByText("No due diligence record yet.")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Relationship" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("evidence of identity (DD11)", () => {
+    it("lists the documents with the masked number, the expiry, the copies, in evidence and the same number", async () => {
+      renderDueDiligence(admin(), tabPath, world({ evidence: evidence([passport(), licence()]) }));
+
+      const table = (await screen.findByRole("heading", { name: "Identity documents" })).closest("section")!.querySelector("table")!;
+      const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+      expect(headers).toEqual(["Document", "Issued by", "Number", "Expires", "Copies", "In evidence", "Same number"]);
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(within(rows[0]).getByRole("link", { name: "Passport" })).toHaveAttribute(
+        "href",
+        `/customers/${customerId}/due-diligence/documents/${passportId}`,
+      );
+      expect(within(rows[0]).getByText("*****4567")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("2030-05-01")).toBeInTheDocument();
+      expect(within(rows[0]).getByText("Yes")).toBeInTheDocument();
+      expect(within(rows[1]).getByRole("link", { name: "Driver licence" })).toBeInTheDocument();
+      expect(within(rows[1]).getByText("Class 1")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("2026-01-10 (expired)")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("0")).toBeInTheDocument();
+      expect(within(rows[1]).getByText("Also recorded for another customer")).toHaveClass("text-status-attention-foreground");
+      expect(within(rows[0]).queryByText("Also recorded for another customer")).not.toBeInTheDocument();
+    });
+
+    it("lists the verifications with what each kept, its method, documents, day, person and state", async () => {
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({
+          evidence: evidence(
+            [passport()],
+            [
+              verification({ note: "Seen at the office." }),
+              verification({
+                id: "7e700000-0000-0000-0000-000000000002",
+                method: "Electronic",
+                verifies: ["Name"],
+                documents: [],
+                source: "Example Identity Service",
+                sourceReference: "CHK-0000123",
+                matchesParticulars: false,
+              }),
+              verification({
+                id: "7e700000-0000-0000-0000-000000000003",
+                withdrawn: { by: { id: "x", name: "Taylor Admin" }, at: "2026-12-18T00:00:00Z", reason: "Wrong Customer." },
+              }),
+            ],
+          ),
+        }),
+      );
+
+      const table = (await screen.findByRole("heading", { name: "Verifications" })).closest("section")!.querySelector("table")!;
+      expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent).slice(0, 6)).toEqual([
+        "Verified",
+        "Method",
+        "Documents",
+        "On",
+        "By",
+        "State",
+      ]);
+      expect(within(table).getAllByText("Name: Jordan Mere Lee")).toHaveLength(3);
+      expect(within(table).getAllByText("Date of birth: 1984-03-17")).toHaveLength(2);
+      expect(within(table).getAllByText("In person")).toHaveLength(2);
+      expect(within(table).getByText("Electronic check")).toBeInTheDocument();
+      expect(within(table).getByText("Example Identity Service, CHK-0000123")).toBeInTheDocument();
+      expect(within(table).getAllByRole("link", { name: "Passport" })[0]).toHaveAttribute(
+        "href",
+        `/customers/${customerId}/due-diligence/documents/${passportId}`,
+      );
+      expect(within(table).getAllByText("recorded 2026-12-16 15:05")).toHaveLength(3);
+      expect(within(table).getByText("In force")).toBeInTheDocument();
+      expect(within(table).getByText("In force, for particulars that were changed since")).toBeInTheDocument();
+      expect(within(table).getByText("Withdrawn by Taylor Admin on 2026-12-18 13:00: Wrong Customer.")).toBeInTheDocument();
+      expect(within(table).getByText("Seen at the office.")).toBeInTheDocument();
+    });
+
+    it("shows neither table with no record, and says why", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      expect(await screen.findByText("Record the particulars first. Evidence belongs to a record.")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Identity documents" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Verifications" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("submissions (DD8)", () => {
+    const lines = [
+      submissionLine({ number: 3, status: "InPreparation", submittedBy: null, submittedAt: null, decision: null }),
+      submissionLine({
+        number: 2,
+        status: "Discarded",
+        decision: null,
+        submittedBy: null,
+        submittedAt: null,
+        discarded: { by: { id: "x", name: "Alex Adviser" }, at: "2026-12-19T00:00:00Z" },
+      }),
+      submissionLine(),
+    ];
+
+    it("lists the submissions newest first with the rating for a TenantAdmin", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: approvedWithChange("InPreparation"), submissions: lines }));
+
+      const table = (await screen.findByRole("heading", { name: "Submissions" })).closest("section")!.querySelector("table")!;
+      expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+        "Number",
+        "Status",
+        "Submitted",
+        "Decided",
+        "Risk rating",
+      ]);
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows.map((row) => within(row).getAllByRole("cell")[0].textContent)).toEqual(["3", "2", "1"]);
+      expect(within(rows[0]).getByRole("link", { name: "3" })).toHaveAttribute(
+        "href",
+        `/customers/${customerId}/due-diligence/submissions/3`,
+      );
+      expect(within(rows[1]).getByText("Discarded")).toHaveAttribute("data-tone", "neutral");
+      expect(within(rows[1]).getByText("Discarded by Alex Adviser on 2026-12-19 13:00")).toBeInTheDocument();
+      expect(within(rows[2]).getByText("Alex Adviser, 2026-12-16 16:00")).toBeInTheDocument();
+      expect(within(rows[2]).getByText("Approved by Taylor Admin on 2026-12-17 14:20")).toBeInTheDocument();
+      expect(within(rows[2]).getByText("Low")).toBeInTheDocument();
+    });
+
+    it("has no column Risk rating for an Adviser", async () => {
+      renderDueDiligence(
+        adviserMe(),
+        tabPath,
+        world({ record: approvedWithChange("InPreparation", approvalForAdviser), submissions: [submissionLine({ decision: approvalForAdviser })] }),
+      );
+
+      const table = (await screen.findByRole("heading", { name: "Submissions" })).closest("section")!.querySelector("table")!;
+      expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+        "Number",
+        "Status",
+        "Submitted",
+        "Decided",
+      ]);
+    });
+
+    it("is not shown with no record", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      await screen.findByText("No due diligence record yet.");
+      expect(screen.queryByRole("heading", { name: "Submissions" })).not.toBeInTheDocument();
+    });
+  });
+});

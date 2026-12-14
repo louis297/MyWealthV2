@@ -3,7 +3,7 @@ title: Adviser Portal — Page pass
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-14
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -108,6 +108,14 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 | A person: the customers list and page, the advisers list and page, Profile | `Active` | Active | `done` |
 | | `PendingActivation` | PendingActivation | `progress` |
 | | `Disabled` | Disabled | `neutral` |
+| The due diligence record of a Customer: the customers list, the tab Due diligence and the page of a submission ([adviser-portal-due-diligence.md](adviser-portal-due-diligence.md), "Words and tones"; accepted 2026-12-14, landed 2026-12-14) | `None` | No record | `neutral` |
+| | `InPreparation` | In preparation | `neutral` |
+| | `Submitted` | Waiting for a decision | `attention` |
+| | `Declined` | Declined | `failed` |
+| | `Approved` | Approved | `done` |
+| | a `change` | Change in preparation / Change waiting for a decision / Change declined | as the status of the same name |
+| | a submission that is `Discarded` | Discarded | `neutral` |
+| A restricted Customer: the customers list and the header of the customer page | `restricted` | Restricted | `attention` |
 | An account: the account page, the accounts table of the customer page | `Open` | Open | `done` |
 | | `Closed` | Closed | `neutral` |
 | A portfolio: the portfolios list and page | active | Active | `done` |

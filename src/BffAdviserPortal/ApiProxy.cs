@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authentication;
@@ -17,6 +18,7 @@ public static class ApiProxy
         "/users",
         "/tenants",
         "/currencies",
+        "/countries",
         "/accounts",
         "/instruments",
         "/transactions",
@@ -95,18 +97,43 @@ public static class ApiProxy
         var baseAddress = http.RequestServices.GetRequiredService<IConfiguration>()["Api:BaseAddress"]
             ?? "https+http://webapi";
         var target = baseAddress.TrimEnd('/') + path + http.Request.QueryString;
-        http.Request.EnableBuffering();
         var accessToken = await http.GetTokenAsync("access_token");
+
+        // R25: a body that is a file is forwarded as a stream and sent once. Buffering it for a retry would put it in a
+        // temporary file of this host above 30 KiB, so the token is refreshed before the send when it is near its end.
+        var fileBody = IsFileBody(http.Request);
+        if (fileBody)
+        {
+            if (await ExpiresWithinAMinuteAsync(http))
+            {
+                accessToken = await TryRefreshAsync(http);
+                if (accessToken is null)
+                {
+                    await SignOutAsync(http);
+                    return;
+                }
+            }
+        }
+        else
+        {
+            http.Request.EnableBuffering();
+        }
+
         var inbound = await SendAsync(http, transport, target, accessToken);
+        if (inbound.StatusCode == HttpStatusCode.Unauthorized && fileBody)
+        {
+            inbound.Dispose();
+            await SignOutAsync(http);
+            return;
+        }
+
         if (inbound.StatusCode == HttpStatusCode.Unauthorized)
         {
             inbound.Dispose();
             var refreshed = await TryRefreshAsync(http);
             if (refreshed is null)
             {
-                await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                await WriteProblem(http, StatusCodes.Status401Unauthorized, "Unauthorized",
-                    "https://tools.ietf.org/html/rfc9110#section-15.5.2");
+                await SignOutAsync(http);
                 return;
             }
 
@@ -126,11 +153,48 @@ public static class ApiProxy
                 http.Response.ContentType = contentType.ToString();
             }
 
+            // R26: the Cache-Control of webapi reaches the browser; none is added where webapi sent none.
+            if (inbound.Headers.CacheControl is { } cacheControl)
+            {
+                http.Response.Headers.CacheControl = cacheControl.ToString();
+            }
+
             if (inbound.StatusCode is not (HttpStatusCode.NoContent or HttpStatusCode.ResetContent or HttpStatusCode.NotModified))
             {
                 await inbound.Content.CopyToAsync(http.Response.Body, http.RequestAborted);
             }
         }
+    }
+
+    /// <summary>R25: a request with a body whose media type is not <c>application/json</c>.</summary>
+    private static bool IsFileBody(HttpRequest request)
+    {
+        if (request.ContentLength is not > 0 && !request.Headers.ContainsKey("Transfer-Encoding"))
+        {
+            return false;
+        }
+
+        return !MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
+            || !string.Equals(mediaType.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether the access token has expired or expires within one minute; a session with no expiry kept is
+    /// taken as expiring.</summary>
+    private static async Task<bool> ExpiresWithinAMinuteAsync(HttpContext http)
+    {
+        var expiresText = await http.GetTokenAsync("expires_at");
+        var now = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+        return !DateTimeOffset.TryParse(
+                   expiresText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresAt)
+               || expiresAt <= now.AddMinutes(1);
+    }
+
+    /// <summary>Clears the session cookie and answers 401, as when a refresh fails.</summary>
+    private static async Task SignOutAsync(HttpContext http)
+    {
+        await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        await WriteProblem(http, StatusCodes.Status401Unauthorized, "Unauthorized",
+            "https://tools.ietf.org/html/rfc9110#section-15.5.2");
     }
 
     private static async Task<HttpResponseMessage> SendAsync(

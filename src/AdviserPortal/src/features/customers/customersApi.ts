@@ -10,6 +10,16 @@ export type Customer = {
   status: string;
   rowVersion: string;
   created: string;
+  /** due-diligence-decision R42: the state of the due diligence record. */
+  dueDiligence: CustomerDueDiligence;
+  /** due-diligence-decision R42: a restriction is in force. */
+  restricted: boolean;
+};
+
+export type CustomerDueDiligence = {
+  status: string;
+  change: string | null;
+  since: string | null;
 };
 
 export type CustomerListArgs = {
@@ -19,6 +29,11 @@ export type CustomerListArgs = {
   search?: string;
   enabledOnly?: boolean;
   adviserId?: string;
+  /** due-diligence-decision R48: names of the status of the current submission, comma-separated. */
+  dueDiligenceSubmissionStatus?: string;
+  /** due-diligence-decision R42: names of the status of the record, comma-separated. */
+  dueDiligenceStatus?: string;
+  restricted?: boolean;
 };
 
 export type CreateCustomerBody = {
@@ -43,6 +58,15 @@ export const customersApi = api.injectEndpoints({
         }
         if (args?.adviserId) {
           params.set("adviserId", args.adviserId);
+        }
+        if (args?.dueDiligenceSubmissionStatus) {
+          params.set("dueDiligenceSubmissionStatus", args.dueDiligenceSubmissionStatus);
+        }
+        if (args?.dueDiligenceStatus) {
+          params.set("dueDiligenceStatus", args.dueDiligenceStatus);
+        }
+        if (args?.restricted) {
+          params.set("restricted", "true");
         }
         return `/users/customers?${params.toString()}`;
       },

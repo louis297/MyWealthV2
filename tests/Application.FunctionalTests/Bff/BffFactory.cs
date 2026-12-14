@@ -26,6 +26,7 @@ public sealed class BffFactory : WebApplicationFactory<BffHost::Program>
     private readonly ILoggerProvider? _logs;
     private readonly string? _webRoot;
     private readonly TimeProvider? _time;
+    private readonly Action<IServiceCollection>? _services;
 
     public BffFactory(
         string authority,
@@ -37,7 +38,8 @@ public sealed class BffFactory : WebApplicationFactory<BffHost::Program>
         string? publicOrigin = null,
         ILoggerProvider? logs = null,
         string? webRoot = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Action<IServiceCollection>? services = null)
     {
         _authority = authority.TrimEnd('/');
         _identityHandler = identityHandler;
@@ -52,6 +54,7 @@ public sealed class BffFactory : WebApplicationFactory<BffHost::Program>
         _logs = logs;
         _webRoot = webRoot;
         _time = time;
+        _services = services;
     }
 
     // Extra configuration applied when the host starts. Outside Development it starts with the
@@ -108,6 +111,7 @@ public sealed class BffFactory : WebApplicationFactory<BffHost::Program>
             }
 
             services.AddTransient<IStartupFilter, KestrelBodyRules>();
+            _services?.Invoke(services);
         });
     }
 

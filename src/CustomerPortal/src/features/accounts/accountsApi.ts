@@ -269,6 +269,11 @@ export const accountsApi = api.injectEndpoints({
       query: (custodyMode) => `/accounts?custodyMode=${encodeURIComponent(custodyMode)}&page=1&pageSize=100`,
       providesTags: ["Account"],
     }),
+    // customer-portal-due-diligence C106: whether the Customer has an account at all, of any status.
+    getAccountCount: builder.query<PagedList<Account>, void>({
+      query: () => "/accounts?page=1&pageSize=1",
+      providesTags: ["Account"],
+    }),
     getAccount: builder.query<Account, string>({
       query: (id) => `/accounts/${id}`,
       providesTags: ["Account"],
@@ -350,6 +355,7 @@ export const {
   useGetAccountWithdrawalsQuery,
   useGetAccountInKindTransfersQuery,
   useGetAccountsQuery,
+  useGetAccountCountQuery,
   useGetAccountQuery,
   useGetAccountValuationsQuery,
   useGetAccountValuationOfDayQuery,

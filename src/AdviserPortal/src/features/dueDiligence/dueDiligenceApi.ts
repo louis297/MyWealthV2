@@ -1,0 +1,329 @@
+import { api } from "@/shared/api/api";
+import type { PagedList } from "@/shared/types/page";
+
+/** A person of the firm as a read names them: the name the record kept. */
+export type PersonRef = { id: string; name: string };
+
+export type Address = { lines: string[]; country: string; countryName: string };
+
+export type Person = {
+  firstName: string | null;
+  middleNames: string | null;
+  familyName: string | null;
+  dateOfBirth: string | null;
+  address: Address | null;
+};
+
+export type Party = {
+  id: string;
+  kind: string;
+  role: string;
+  person: Person;
+  unverified?: string[];
+};
+
+export type Amount = { amount: number; currency: string };
+
+export type Relationship = {
+  purpose: string | null;
+  sourceOfFunds: string | null;
+  expectedDeposits: Amount | null;
+  expectedActivity: string | null;
+};
+
+export type RiskRating = { name: string; band: string };
+
+/** A decision; the rating, its reason and the note of an approval are left out for an Adviser (due-diligence-decision R40). */
+export type Decision = {
+  outcome: string;
+  by: PersonRef;
+  at: string;
+  adviser: PersonRef;
+  level: string | null;
+  note?: string | null;
+  riskRating?: RiskRating | null;
+  riskRatingReason?: string | null;
+};
+
+export type Returned = { by: PersonRef; at: string; note: string };
+
+export type Discarded = { by: PersonRef; at: string };
+
+export type CurrentSubmission = {
+  number: number;
+  status: string;
+  submittedBy: PersonRef | null;
+  submittedAt: string | null;
+  returned: Returned | null;
+  decision: Decision | null;
+};
+
+/** due-diligence-records R20, due-diligence-decision R39: the staff read of a record. */
+export type DueDiligenceRecord = {
+  holderKind: string | null;
+  parties: Party[];
+  relationship: Relationship;
+  missing: string[];
+  status: string;
+  change: string | null;
+  since: string | null;
+  ready: boolean;
+  submission: CurrentSubmission | null;
+  approved: { number: number; decision: Decision; evidenceWithdrawn: boolean } | null;
+  updatedBy: PersonRef | null;
+  updatedAt: string | null;
+  rowVersion: string | null;
+};
+
+export type Certification = { certifierName: string; capacity: string; certifiedOn: string };
+
+export type DocumentCopy = {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  uploadedBy: PersonRef;
+  uploadedAt: string;
+};
+
+export type IdentityDocument = {
+  id: string;
+  type: string;
+  description: string | null;
+  issuingCountry: string | null;
+  issuingCountryName: string | null;
+  number: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  expired: boolean | null;
+  certification: Certification | null;
+  inEvidence: boolean;
+  sameNumber: { customers: PersonRef[]; elsewhere: boolean };
+  copies: DocumentCopy[];
+  recordedBy: PersonRef;
+  recordedAt: string;
+};
+
+export type Verification = {
+  id: string;
+  method: string;
+  verifies: string[];
+  verified: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null };
+  matchesParticulars: boolean;
+  documents: string[];
+  verifiedOn: string;
+  source: string | null;
+  sourceReference: string | null;
+  note: string | null;
+  verifiedBy: PersonRef;
+  recordedAt: string;
+  withdrawn: { by: PersonRef; at: string; reason: string } | null;
+};
+
+export type EvidenceParty = {
+  id: string;
+  kind: string;
+  role: string;
+  unverified: string[];
+  documents: IdentityDocument[];
+  verifications: Verification[];
+};
+
+/** due-diligence-evidence R31: the evidence read. */
+export type Evidence = {
+  parties: EvidenceParty[];
+  upload: { enabled: boolean; maxFileBytes: number; contentTypes: string[] };
+};
+
+export type Submission = {
+  number: number;
+  status: string;
+  submittedBy: PersonRef | null;
+  submittedAt: string | null;
+  returned: Returned | null;
+  decision: Decision | null;
+  discarded: Discarded | null;
+};
+
+/** due-diligence-decision R41: one submission, as it was. */
+export type SubmissionItem = Submission & {
+  parties: { id: string; kind: string; role: string; person: Person }[];
+  relationship: Relationship;
+  restsOn: string[];
+};
+
+export type Restriction = {
+  id: string;
+  reason: string;
+  setBy: PersonRef;
+  setAt: string;
+  lifted: { by: PersonRef; at: string; note: string } | null;
+};
+
+export type DocumentRead = { kind: string; fileId: string | null; readBy: PersonRef; readAt: string };
+
+/** C of adviser-portal-due-diligence "Calls". */
+export function customerPath(customerId: string) {
+  return `/users/customers/${customerId}`;
+}
+
+export function dueDiligencePath(customerId: string) {
+  return `${customerPath(customerId)}/due-diligence`;
+}
+
+/** The tags every write of a record changes: the record, its evidence and submissions, and the Customer's item and
+ * list, which carry the state of the record (and the count of what waits). */
+function recordTags(customerId: string) {
+  return [
+    { type: "DueDiligence" as const, id: customerId },
+    { type: "DueDiligenceEvidence" as const, id: customerId },
+    { type: "DueDiligenceSubmission" as const, id: customerId },
+    { type: "Customer" as const, id: customerId },
+    "Customer" as const,
+  ];
+}
+
+/** A restriction changes the restrictions and the Customer's item and list, which carry `restricted`. */
+function restrictionTags(customerId: string) {
+  return [{ type: "Restriction" as const, id: customerId }, { type: "Customer" as const, id: customerId }, "Customer" as const];
+}
+
+/** The body of the record form, due-diligence-records R22. */
+export type SaveRecordBody = {
+  holderKind: string;
+  parties: { id?: string; role: string; person: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null; address: { lines: string[]; country: string | null } | null } }[];
+  relationship: Relationship;
+  rowVersion: string | null;
+};
+
+/** The body of the form of a document, due-diligence-evidence R7 to R9. */
+export type RecordDocumentBody = {
+  type: string;
+  description: string | null;
+  issuingCountry: string | null;
+  number: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  certification: Certification | null;
+};
+
+/** The body of the form of a verification, due-diligence-evidence R23: no name and no date of birth. */
+export type RecordVerificationBody = {
+  verifies: string[];
+  method: string;
+  documents: string[];
+  verifiedOn: string;
+  source: string | null;
+  sourceReference: string | null;
+  note: string | null;
+  rowVersion: string | null;
+};
+
+/** The actions of a record: `submissions` starts a change. */
+export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
+
+export const dueDiligenceApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getDueDiligence: builder.query<DueDiligenceRecord, string>({
+      query: (customerId) => dueDiligencePath(customerId),
+      providesTags: (_result, _error, customerId) => [{ type: "DueDiligence", id: customerId }],
+    }),
+    getEvidence: builder.query<Evidence, string>({
+      query: (customerId) => `${dueDiligencePath(customerId)}/evidence`,
+      providesTags: (_result, _error, customerId) => [{ type: "DueDiligenceEvidence", id: customerId }],
+    }),
+    getSubmissions: builder.query<PagedList<Submission>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${dueDiligencePath(customerId)}/submissions?page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => [{ type: "DueDiligenceSubmission", id: args.customerId }],
+    }),
+    getSubmission: builder.query<SubmissionItem, { customerId: string; number: number }>({
+      query: ({ customerId, number }) => `${dueDiligencePath(customerId)}/submissions/${number}`,
+      providesTags: (_result, _error, args) => [{ type: "DueDiligenceSubmission", id: args.customerId }],
+    }),
+    getRestrictions: builder.query<PagedList<Restriction>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${customerPath(customerId)}/restrictions?page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => [{ type: "Restriction", id: args.customerId }],
+    }),
+    getDocumentReads: builder.query<PagedList<DocumentRead>, { customerId: string; documentId: string; page: number }>({
+      query: ({ customerId, documentId, page }) =>
+        `${dueDiligencePath(customerId)}/documents/${documentId}/reads?page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => [{ type: "DueDiligenceEvidence", id: args.customerId }],
+    }),
+    saveDueDiligence: builder.mutation<void, { customerId: string; body: SaveRecordBody }>({
+      query: ({ customerId, body }) => ({ url: dueDiligencePath(customerId), method: "PUT", body }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    recordAction: builder.mutation<unknown, { customerId: string; action: RecordAction; body: Record<string, unknown> }>({
+      query: ({ customerId, action, body }) => ({ url: `${dueDiligencePath(customerId)}/${action}`, method: "POST", body }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    recordDocument: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: RecordDocumentBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/documents`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    removeDocument: builder.mutation<void, { customerId: string; documentId: string }>({
+      query: ({ customerId, documentId }) => ({
+        url: `${dueDiligencePath(customerId)}/documents/${documentId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    removeCopy: builder.mutation<void, { customerId: string; documentId: string; fileId: string }>({
+      query: ({ customerId, documentId, fileId }) => ({
+        url: `${dueDiligencePath(customerId)}/documents/${documentId}/files/${fileId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    recordVerification: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: RecordVerificationBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/verifications`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    withdrawVerification: builder.mutation<void, { customerId: string; verificationId: string; reason: string }>({
+      query: ({ customerId, verificationId, reason }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/withdraw`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    restrictCustomer: builder.mutation<{ id: string }, { customerId: string; reason: string }>({
+      query: ({ customerId, reason }) => ({ url: `${customerPath(customerId)}/restrictions`, method: "POST", body: { reason } }),
+      invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
+    }),
+    liftRestriction: builder.mutation<void, { customerId: string; restrictionId: string; note: string }>({
+      query: ({ customerId, restrictionId, note }) => ({
+        url: `${customerPath(customerId)}/restrictions/${restrictionId}/lift`,
+        method: "POST",
+        body: { note },
+      }),
+      invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
+    }),
+  }),
+});
+
+export const {
+  useGetDueDiligenceQuery,
+  useGetEvidenceQuery,
+  useGetSubmissionsQuery,
+  useGetSubmissionQuery,
+  useGetRestrictionsQuery,
+  useGetDocumentReadsQuery,
+  useSaveDueDiligenceMutation,
+  useRecordActionMutation,
+  useRecordDocumentMutation,
+  useRemoveDocumentMutation,
+  useRemoveCopyMutation,
+  useRecordVerificationMutation,
+  useWithdrawVerificationMutation,
+  useRestrictCustomerMutation,
+  useLiftRestrictionMutation,
+} = dueDiligenceApi;

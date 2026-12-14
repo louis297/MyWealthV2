@@ -3,8 +3,9 @@ title: Adviser Portal — Page structure
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-09
+updated: 2026-12-14
 related:
+  - adviser-portal-due-diligence.md
   - README.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
@@ -204,6 +205,7 @@ No route is removed, and every address of today opens what it opened. A route in
 | **`/accounts/:id/settings`** | as `/accounts/:id` | The tab Settings, for a Custodial account |
 | `/customers/:id` | as today | The tab Accounts |
 | `/customers/:id/performance` | as `/customers/:id` | The tab Performance, added by [adviser-portal-performance.md](adviser-portal-performance.md) (RT14) |
+| `/customers/:id/due-diligence`, and under it `/edit`, `/documents/new`, `/documents/:documentId`, `/verifications/new` and `/submissions/:number` | as `/customers/:id` | The tab Due diligence, its three forms and its two pages, added by [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1). The forms and the pages show the header and the tabs, with Due diligence current |
 | **`/customers/:id/tax`** | as `/customers/:id` | The tab Tax details |
 | **`/customers/:id/bank-accounts`** | as `/customers/:id` | The tab Bank accounts. `/customers/:id/bank-accounts/new` is its form, as today |
 | **`/customers/:id/reports`** | as `/customers/:id` | The tab Reports |
@@ -289,7 +291,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 
 | ID | Rule |
 | --- | --- |
-| PS16 | The customer page has the tabs **Accounts**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order. Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17). An Adviser and a TenantAdmin see all five. |
+| PS16 | The customer page has the tabs **Accounts**, **Due diligence**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order: six, the most a page has (PS7). Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17); Due diligence is the tab of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1–DD22; accepted 2026-12-14, landed 2026-12-14). An Adviser and a TenantAdmin see all six. |
 | PS17 | **The header** holds the name, a line with the email and the status, and "Edit" and "Disable" or "Enable" as today. "Created" and "Id" are a line of small text under it. |
 | PS18 | "New account" is on Accounts and "Add bank account" on Bank accounts. Each form returns to its tab. The Reports tab is PS25. |
 
@@ -524,3 +526,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-05 | [frontend-conventions](frontend-conventions.md) | PS10: the header shows the account's own id, labelled "Id", with the button that copies it |
 | 2026-12-06 | [adviser-portal-performance.md](adviser-portal-performance.md) | Routes: `/customers/:id/performance`. PS11: the section "Value and return" of a Custodial account. PS16: the tab Performance, second of five |
 | 2026-12-08 | [report-batches](../features/report-batches.md) | PS19, PS25: a fourth tab on `/reports` for a TenantAdmin, and a third value of the column **For**. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Routes: `/customers/:id/due-diligence` and the five routes under it. PS16: the tab Due diligence, second of six. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the routes of the tab Due diligence and PS16 (six tabs) as built. No rule changed |

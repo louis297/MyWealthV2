@@ -1,3 +1,5 @@
+import { useGetCustomerQuery } from "@/features/customers/customersApi";
+import { custodialGate, CustodialGateSentence } from "@/features/dueDiligence/CustodialGate";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
@@ -50,6 +52,7 @@ function problemMessages(error: unknown): ProblemMessages {
 }
 
 export function CreateAccountPage() {
+  // adviser-portal-due-diligence DD25: the Customer item says whether a Custodial account can be opened.
   const { id: customerId } = useParams();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -60,13 +63,16 @@ export function CreateAccountPage() {
   const [createAccount] = useCreateAccountMutation();
   const { data: currencies } = useGetCurrenciesQuery();
   const firm = useAppSelector((state) => state.session.tenant);
+  const customer = useGetCustomerQuery(customerId ?? "", { skip: !customerId });
+  const gate = custodialGate(customer.data);
 
   // Until the tenant item has loaded, no custody option is offered.
   const options = firm ? custodyOptions.filter((option) => firm.allowedCustodyModes.includes(option.value)) : [];
-  const [onlyOption] = options.length === 1 ? options : [];
+  const open = (option: { value: CustodyMode }) => option.value !== "Custodial" || gate === null;
+  const [onlyOption] = options.length === 1 && open(options[0]) ? options : [];
   const selectedCustody: CustodyMode | "" = onlyOption
     ? onlyOption.value
-    : options.some((option) => option.value === custodyMode)
+    : options.some((option) => option.value === custodyMode && open(option))
       ? custodyMode
       : "";
   const selectedType = selectedCustody === "Custodial" ? "Brokerage" : type;
@@ -114,6 +120,7 @@ export function CreateAccountPage() {
                       type="radio"
                       name="account-custody"
                       value={option.value}
+                      disabled={!open(option)}
                       checked={selectedCustody === option.value}
                       onChange={() => {
                         setCustodyMode(option.value);
@@ -126,6 +133,9 @@ export function CreateAccountPage() {
                   </label>
                 ))}
               </div>
+              {options.some((option) => option.value === "Custodial") && customerId ? (
+                <CustodialGateSentence gate={gate} customerId={customerId} />
+              ) : null}
               <Messages messages={messages.custody} />
             </fieldset>
             <SelectField

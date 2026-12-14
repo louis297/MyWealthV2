@@ -6,6 +6,8 @@ owner: ""
 created: 2026-12-13
 last_updated: 2026-12-14
 related:
+  - ../customer-portal/customer-portal-due-diligence.md
+  - ../adviser-portal/adviser-portal-due-diligence.md
   - ../roadmaps/kyc-roadmap.md
   - ../function-plan.md
   - ../future-plans.md
@@ -147,7 +149,7 @@ What the example shows:
 **Out**
 
 - The status of a record, the approval of a second person, the risk rating and the gate on Custodial accounts: KY3. Whether a record with something unverified can be submitted is decided there.
-- A page: KY4. That item also decides how a copy is shown so that it does not stay in a browser.
+- A page: KY4. That item also decides how a copy is shown so that it does not stay in a browser. The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14).
 - A check that the evidence adds up to a pathway of the identity verification code of practice (R6). The pathways may become a help text in KY4 and a check later.
 - A call to a provider of electronic identity checks: KY9. This slice lets a person record a check that was made outside the platform (R24).
 - A verification of an address or of a source of funds: KY5. `Address` is a reserved name of what a verification verifies (R23).
@@ -591,7 +593,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The evidence in the section "Due diligence" of the Customer page of the Adviser Portal, with the upload and the view of a copy, and the Customer's own lines on the Profile page of the Customer Portal, are KY4. That item decides whether a copy is shown in the page or only downloaded; the server sends `no-store` either way (R20).
+None in this slice. The evidence in the section "Due diligence" of the Customer page of the Adviser Portal, with the upload and the view of a copy, and the Customer's own lines on the Profile page of the Customer Portal, are KY4. That item decides whether a copy is shown in the page or only downloaded; the server sends `no-store` either way (R20). The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14): the documents and the verifications on the tab Due diligence, a page for one document with the upload, and a copy that is shown in the page from memory and is not downloaded. The full number and a copy are fetched only when a person asks, since each call is recorded (R34). The Customer's page is [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14): the type and the day of each document, and what is not verified as a document the adviser still needs to see.
 
 ### 9.1 Seeds and hosting
 
@@ -735,7 +737,7 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Evidence of ide
 Still open, not this slice:
 
 - The status, the decision, the risk rating and the gate (KY3: [due-diligence-decision.md](due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14; something unverified stops a submit)
-- The pages, the help text on the pathways, and how a copy is shown (KY4)
+- A help text on the pathways. The staff pages landed with their spec, [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14); it shows a copy in the page and leaves the help text out (its point 13)
 - The verification of an address and of a source of funds (KY5)
 - A line on a list for an expired document (KY7)
 - Evidence of the people behind a company or a trust, and reduced steps for them (KY8)
@@ -744,7 +746,7 @@ Still open, not this slice:
 - The end of retention (KY16)
 - A scan of uploaded files for malware
 - Encryption of the copies and the numbers at rest, and a backup of the folder (with deployment.md, roadmap Q7)
-- A copy uploaded through a BFF is buffered in a temporary file of the BFF host for the length of the request (KY4)
+- The Customer Portal BFF still buffers a request body. On the Adviser Portal BFF, which is the one that uploads, a file is forwarded without the buffer ([bff-adviser-portal.md](bff-adviser-portal.md) R25; accepted 2026-12-14, landed 2026-12-14)
 - A match on the same name and date of birth
 - Removing a copy from a document on which a verification rests, for a copy that should never have been stored
 - A time zone of a Tenant
@@ -822,3 +824,6 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R23, R28: the current submission, in place of the submission in preparation. R22, R27: no verification is recorded or withdrawn while the record is submitted. R29: something unverified stops a submit. "Still open": KY3 has its spec. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | §2, §9: the staff pages, and how a copy is shown. "Still open": the pages and the buffer of the Adviser Portal BFF leave it; the help text stays. No rule changed. Accepted, not landed |
+| 2026-12-14 | [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | §9: the Customer's page. No rule changed. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | Landed: the staff pages, the upload without the buffer of the Adviser Portal BFF (R25) and the Customer's page as built; §2, §9 and "Still open" say so. No rule changed |

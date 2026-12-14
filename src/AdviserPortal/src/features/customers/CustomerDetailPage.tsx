@@ -30,6 +30,7 @@ import { personStatusTone } from "@/shared/status/personStatus";
 import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatAmount } from "@/shared/format/money";
+import { restrictedWord } from "@/features/dueDiligence/dueDiligenceLabels";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -37,9 +38,9 @@ function isStatus(error: unknown, status: number) {
 
 /**
  * adviser-portal-page-structure PS16, PS17: the page of a Customer. The header (the name, the email and the status,
- * Edit and Disable or Enable, and Created and Id under them) is on every tab; the tabs Accounts, Performance
- * (adviser-portal-performance), Tax details, Bank accounts and Reports each hold their blocks, and each reads what it
- * shows (PS5).
+ * Edit and Disable or Enable, and Created and Id under them) is on every tab; the tabs Accounts, Due diligence
+ * (adviser-portal-due-diligence), Performance (adviser-portal-performance), Tax details, Bank accounts and Reports each
+ * hold their blocks, and each reads what it shows (PS5).
  */
 export function CustomerDetailPage() {
   const { id } = useParams();
@@ -90,6 +91,7 @@ export function CustomerDetailPage() {
             <span className="inline-flex flex-wrap items-center gap-2">
               <span>{data.email}</span>
               <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
+              {data.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
             </span>
           }
           actions={
@@ -119,6 +121,7 @@ export function CustomerDetailPage() {
         label="Customer pages"
         tabs={[
           { to: base, label: "Accounts", end: true },
+          { to: `${base}/due-diligence`, label: "Due diligence" },
           { to: `${base}/performance`, label: "Performance" },
           { to: `${base}/tax`, label: "Tax details" },
           { to: `${base}/bank-accounts`, label: "Bank accounts" },

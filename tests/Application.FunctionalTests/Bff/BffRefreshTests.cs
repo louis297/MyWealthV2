@@ -231,7 +231,7 @@ public class BffRefreshTests
             ? string.Join("; ", values.Select(value => value.Split(';', 2)[0]))
             : "";
 
-    private sealed class TokenExchangeCounter(HttpMessageHandler inner) : DelegatingHandler(inner)
+    internal sealed class TokenExchangeCounter(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         private int _refreshGrants;
 

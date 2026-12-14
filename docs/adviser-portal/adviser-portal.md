@@ -3,7 +3,7 @@ title: Adviser Portal
 status: accepted
 language: en
 created: 2026-09-12
-updated: 2026-12-03
+updated: 2026-12-14
 related:
   - README.md
   - frontend-conventions.md
@@ -66,7 +66,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 
 - Role-filtered shell. Default home = `/customers`.
 - Profile: `PUT /users/me`, `PUT /users/me/password`.
-- Customers: list / detail / new / edit / disable / enable. Visibility follows the Feature Spec (TenantAdmin = firm; Adviser = assigned).
+- Customers: list / detail / new / edit / disable / enable. Visibility follows the Feature Spec (TenantAdmin = firm; Adviser = assigned). The list also has a column for the state of the due diligence record, the mark "Restricted" and three filters, and the detail page a tab Due diligence: [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14).
 - Advisers: list / detail / new / edit / disable / enable. TenantAdmin only.
 - After `/users/me`, load `GET /tenants/by-code/{tenantCode}` for the shell name when the caller has a tenant.
 - TenantAdmin customer list joins adviser names from `GET /users/advisers` (no `adviserName` on the customers item).

@@ -1,3 +1,5 @@
+import { useGetCustomerQuery } from "@/features/customers/customersApi";
+import { custodialGate, CustodialGateSentence } from "@/features/dueDiligence/CustodialGate";
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
 import { canAccessAccounts, roles } from "@/features/session/roles";
@@ -146,6 +148,10 @@ export function AccountDetailPage() {
   );
   const [closeAccount] = useCloseAccountMutation();
   const [reopenAccount] = useReopenAccountMutation();
+  // adviser-portal-due-diligence DD25: the Customer item is read for a Closed Custodial account only.
+  const closedCustodial = account.data?.status === "Closed" && account.data.custodyMode === "Custodial";
+  const customer = useGetCustomerQuery(account.data?.customerId ?? "", { skip: !closedCustodial });
+  const gate = closedCustodial ? custodialGate(customer.data) : null;
   const currencies = useGetCurrenciesQuery();
   const [messages, setMessages] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
@@ -226,6 +232,8 @@ export function AccountDetailPage() {
               <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
                 Close
               </Button>
+            ) : gate ? (
+              <CustodialGateSentence gate={gate} customerId={data.customerId} />
             ) : (
               <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
                 Reopen

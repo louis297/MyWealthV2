@@ -51,8 +51,8 @@ import {
   canReadLedgerCheck,
 } from "@/features/session/roles";
 
-/** The three counts of the nav (Dashboard contract D88, D90, D103). */
-export type NavCount = "transfers" | "custodyMovements" | "adjustments";
+/** The four counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24). */
+export type NavCount = "dueDiligence" | "transfers" | "custodyMovements" | "adjustments";
 
 export type NavItem = {
   to: string;
@@ -88,7 +88,7 @@ export const navGroups: NavGroup[] = [
     id: "customers",
     label: "Customers and accounts",
     items: [
-      { to: "/customers", label: "Customers", icon: UsersIcon, visible: canAccessCustomers },
+      { to: "/customers", label: "Customers", icon: UsersIcon, visible: canAccessCustomers, count: "dueDiligence" },
       { to: "/accounts", label: "Accounts", icon: WalletIcon, visible: canAccessAccounts },
       { to: "/portfolios", label: "Portfolios", icon: BriefcaseIcon, visible: canAccessPortfolios },
     ],

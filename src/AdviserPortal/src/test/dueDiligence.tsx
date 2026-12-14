@@ -1,0 +1,452 @@
+import { configureStore } from "@reduxjs/toolkit";
+import { render } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
+import { vi } from "vitest";
+import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
+import { customerPageRoutes } from "@/features/customers/customerPageRoutes";
+import type {
+  Decision,
+  DueDiligenceRecord,
+  Evidence,
+  IdentityDocument,
+  Restriction,
+  Submission,
+  SubmissionItem,
+  Verification,
+} from "@/features/dueDiligence/dueDiligenceApi";
+import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
+import { api } from "@/shared/api/api";
+import type { Tenant } from "@/shared/types/tenant";
+import { currencies, feeUser, json, type Handler } from "@/test/fees";
+
+// adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1.
+
+export const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+export const partyId = "0b9f0000-0000-0000-0000-000000008d90";
+export const passportId = "d0c00000-0000-0000-0000-000000000001";
+export const licenceId = "d0c00000-0000-0000-0000-000000000002";
+export const verificationId = "7e700000-0000-0000-0000-000000000001";
+export const copyId = "f1100000-0000-0000-0000-000000000001";
+
+export const alex = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", name: "Alex Adviser" };
+export const taylor = { id: "11111111-1111-1111-1111-111111111111", name: "Taylor Admin" };
+export const morgan = { id: "33333333-3333-3333-3333-333333333333", name: "Morgan Admin" };
+
+/** Taylor, a TenantAdmin who submitted nothing. */
+export function admin(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  return feeUser({ id: taylor.id, name: taylor.name, ...overrides });
+}
+
+/** Alex, the Adviser of the Customer. */
+export function adviserMe(): CurrentUser {
+  return feeUser({ id: alex.id, name: alex.name, role: "adviser" });
+}
+
+export const customer = {
+  id: customerId,
+  tenantId: "22222222-2222-2222-2222-222222222222",
+  adviserId: alex.id,
+  name: "Jordan Lee",
+  email: "jordan@north.example",
+  status: "active",
+  rowVersion: "AAAA",
+  created: "2026-09-14T00:00:00+00:00",
+  dueDiligence: { status: "InPreparation", change: null as string | null, since: "2026-12-16T01:00:00Z" as string | null },
+  restricted: false,
+};
+
+export const person = {
+  firstName: "Jordan",
+  middleNames: "Mere",
+  familyName: "Lee",
+  dateOfBirth: "1984-03-17",
+  address: { lines: ["12 Kelburn Parade", "Kelburn", "Wellington 6012"], country: "NZ", countryName: "New Zealand" },
+};
+
+export const relationship = {
+  purpose: "Savings for retirement in a managed portfolio.",
+  sourceOfFunds: "Salary as a nurse.",
+  expectedDeposits: { amount: 60000, currency: "NZD" },
+  expectedActivity: "Monthly deposits and a rebalance each quarter.",
+};
+
+/** A record in preparation with nothing missing and nothing unverified. */
+export function record(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
+  return {
+    holderKind: "Individual",
+    parties: [{ id: partyId, kind: "Person", role: "Customer", person, unverified: [] }],
+    relationship,
+    missing: [],
+    status: "InPreparation",
+    change: null,
+    since: "2026-12-16T01:00:00Z",
+    ready: true,
+    submission: { number: 1, status: "InPreparation", submittedBy: null, submittedAt: null, returned: null, decision: null },
+    approved: null,
+    updatedBy: alex,
+    updatedAt: "2026-12-16T02:10:00Z",
+    rowVersion: "AAAAAAAAB9E=",
+    ...overrides,
+  };
+}
+
+export const noRecord: DueDiligenceRecord = {
+  holderKind: null,
+  parties: [],
+  relationship: { purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null },
+  missing: ["FamilyName", "DateOfBirth", "Address", "Purpose"],
+  status: "None",
+  change: null,
+  since: null,
+  ready: false,
+  submission: null,
+  approved: null,
+  updatedBy: null,
+  updatedAt: null,
+  rowVersion: null,
+};
+
+export const submittedAt = "2026-12-16T03:00:00Z";
+export const decidedAt = "2026-12-17T01:20:00Z";
+
+/** An approval as a TenantAdmin reads it. */
+export const approval: Decision = {
+  outcome: "Approved",
+  by: taylor,
+  at: decidedAt,
+  adviser: alex,
+  level: "Standard",
+  note: "Seen in person at the office.",
+  riskRating: { name: "Low", band: "Low" },
+  riskRatingReason: "New Zealand resident, salary earner, deposits as expected.",
+};
+
+/** The same approval as an Adviser reads it (due-diligence-decision R40). */
+export const approvalForAdviser: Decision = {
+  outcome: "Approved",
+  by: taylor,
+  at: decidedAt,
+  adviser: alex,
+  level: "Standard",
+};
+
+export const decline: Decision = {
+  outcome: "Declined",
+  by: taylor,
+  at: decidedAt,
+  adviser: alex,
+  level: null,
+  note: "The source of funds is not shown.",
+};
+
+export function submitted(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
+  return record({
+    status: "Submitted",
+    since: submittedAt,
+    submission: { number: 1, status: "Submitted", submittedBy: alex, submittedAt, returned: null, decision: null },
+    ...overrides,
+  });
+}
+
+export function approved(decision: Decision = approval): DueDiligenceRecord {
+  return record({
+    status: "Approved",
+    since: decidedAt,
+    submission: { number: 1, status: "Approved", submittedBy: alex, submittedAt, returned: null, decision },
+    approved: { number: 1, decision, evidenceWithdrawn: false },
+  });
+}
+
+/** An approval of submission 1 with a change, submission 2, in `change`. */
+export function approvedWithChange(change: string, decision: Decision = approval): DueDiligenceRecord {
+  return record({
+    status: "Approved",
+    change,
+    since: "2026-12-20T00:00:00Z",
+    submission: {
+      number: 2,
+      status: change,
+      submittedBy: change === "InPreparation" ? null : alex,
+      submittedAt: change === "InPreparation" ? null : "2026-12-20T00:00:00Z",
+      returned: null,
+      decision: change === "Declined" ? { ...decline, at: "2026-12-21T00:00:00Z" } : null,
+    },
+    approved: { number: 1, decision, evidenceWithdrawn: false },
+  });
+}
+
+export function declined(): DueDiligenceRecord {
+  return record({
+    status: "Declined",
+    since: decidedAt,
+    submission: { number: 1, status: "Declined", submittedBy: alex, submittedAt, returned: null, decision: decline },
+  });
+}
+
+export function passport(overrides: Partial<IdentityDocument> = {}): IdentityDocument {
+  return {
+    id: passportId,
+    type: "Passport",
+    description: null,
+    issuingCountry: "NZ",
+    issuingCountryName: "New Zealand",
+    number: "*****4567",
+    issueDate: "2020-05-01",
+    expiryDate: "2030-05-01",
+    expired: false,
+    certification: null,
+    inEvidence: true,
+    sameNumber: { customers: [], elsewhere: false },
+    copies: [
+      {
+        id: copyId,
+        contentType: "image/jpeg",
+        sizeBytes: 2483112,
+        sha256: "a".repeat(64),
+        uploadedBy: alex,
+        uploadedAt: "2026-12-16T02:01:00Z",
+      },
+    ],
+    recordedBy: alex,
+    recordedAt: "2026-12-16T02:00:00Z",
+    ...overrides,
+  };
+}
+
+export function licence(overrides: Partial<IdentityDocument> = {}): IdentityDocument {
+  return passport({
+    id: licenceId,
+    type: "DriverLicence",
+    description: "Class 1",
+    number: "****1234",
+    issueDate: "2016-01-10",
+    expiryDate: "2026-01-10",
+    expired: true,
+    certification: { certifierName: "Pat Lawyer", capacity: "Lawyer", certifiedOn: "2026-12-10" },
+    inEvidence: false,
+    sameNumber: { customers: [{ id: "99999999-9999-9999-9999-999999999999", name: "Morgan Reid" }], elsewhere: false },
+    copies: [],
+    recordedAt: "2026-12-16T02:30:00Z",
+    ...overrides,
+  });
+}
+
+export function verification(overrides: Partial<Verification> = {}): Verification {
+  return {
+    id: verificationId,
+    method: "InPerson",
+    verifies: ["Name", "DateOfBirth"],
+    verified: { firstName: "Jordan", middleNames: "Mere", familyName: "Lee", dateOfBirth: "1984-03-17" },
+    matchesParticulars: true,
+    documents: [passportId],
+    verifiedOn: "2026-12-16",
+    source: null,
+    sourceReference: null,
+    note: null,
+    verifiedBy: alex,
+    recordedAt: "2026-12-16T02:05:00Z",
+    withdrawn: null,
+    ...overrides,
+  };
+}
+
+export const upload = {
+  enabled: true,
+  maxFileBytes: 10485760,
+  contentTypes: ["image/jpeg", "image/png", "application/pdf"],
+};
+
+export function evidence(
+  documents: IdentityDocument[] = [passport()],
+  verifications: Verification[] = [verification()],
+  unverified: string[] = [],
+): Evidence {
+  return {
+    parties: [{ id: partyId, kind: "Person", role: "Customer", unverified, documents, verifications }],
+    upload,
+  };
+}
+
+export const noEvidence: Evidence = { parties: [], upload };
+
+export function submissionLine(overrides: Partial<Submission> = {}): Submission {
+  return {
+    number: 1,
+    status: "Approved",
+    submittedBy: alex,
+    submittedAt,
+    returned: null,
+    decision: approval,
+    discarded: null,
+    ...overrides,
+  };
+}
+
+export function submissionItem(overrides: Partial<SubmissionItem> = {}): SubmissionItem {
+  return {
+    ...submissionLine(),
+    parties: [{ id: partyId, kind: "Person", role: "Customer", person }],
+    relationship,
+    restsOn: [verificationId],
+    ...overrides,
+  };
+}
+
+export function restriction(overrides: Partial<Restriction> = {}): Restriction {
+  return {
+    id: "5e500000-0000-0000-0000-000000000001",
+    reason: "The firm is looking at a deposit before it takes more money.",
+    setBy: taylor,
+    setAt: "2026-12-18T00:30:00Z",
+    lifted: null,
+    ...overrides,
+  };
+}
+
+export const riskRatings = [
+  { name: "Low", band: "Low" },
+  { name: "Medium", band: "Medium" },
+  { name: "Family trust", band: "High" },
+];
+
+export const countries = [
+  { code: "AU", name: "Australia" },
+  { code: "NZ", name: "New Zealand" },
+];
+
+/** What the stub API answers for the Customer; each read can be replaced. */
+export type World = {
+  customer: typeof customer;
+  record: DueDiligenceRecord;
+  evidence: Evidence;
+  submissions: Submission[];
+  items: SubmissionItem[];
+  restrictions: Restriction[];
+};
+
+export function world(overrides: Partial<World> = {}): World {
+  return {
+    customer,
+    record: record(),
+    evidence: evidence(),
+    submissions: [],
+    items: [],
+    restrictions: [],
+    ...overrides,
+  };
+}
+
+function page<T>(items: T[]) {
+  return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+}
+
+/** The answers of the reads of "Calls" from `w`, for GET only. */
+export function readsOf(w: World): Handler {
+  const base = `/api/users/customers/${customerId}`;
+  return (request) => {
+    if (request.method !== "GET") {
+      return undefined;
+    }
+    const path = new URL(request.url).pathname;
+    if (path === base) {
+      return json(w.customer);
+    }
+    if (path === `${base}/due-diligence`) {
+      return json(w.record);
+    }
+    if (path === `${base}/due-diligence/evidence`) {
+      return json(w.evidence);
+    }
+    if (path === `${base}/due-diligence/submissions`) {
+      return page(w.submissions);
+    }
+    const number = path.match(/\/due-diligence\/submissions\/(\d+)$/)?.[1];
+    if (number) {
+      const item = w.items.find((candidate) => candidate.number === Number(number));
+      return item ? json(item) : json({ status: 404, title: "Not Found" }, 404);
+    }
+    if (path === `${base}/restrictions`) {
+      return page(w.restrictions);
+    }
+    if (path === "/api/countries") {
+      return json(countries);
+    }
+    if (path.startsWith("/api/accounts")) {
+      return page([]);
+    }
+    return undefined;
+  };
+}
+
+/** The customer page with its tabs and the pages under the tab Due diligence (customerPageRoutes). */
+export const customerRoutes: RouteObject[] = [
+  { path: "/customers", element: <p>customers list</p> },
+  { path: "/customers/:id", element: <CustomerDetailPage />, children: customerPageRoutes },
+  { path: "/customers/:id/edit", element: <p>edit customer</p> },
+];
+
+export const tenant: Tenant = {
+  id: "22222222-2222-2222-2222-222222222222",
+  name: "North Advisory",
+  code: "north-advisory",
+  reportingCurrency: "NZD",
+  allowedCustodyModes: ["External", "Custodial"],
+  clientMoneyCurrencies: ["NZD"],
+  isActive: true,
+  rowVersion: "AAAA",
+  created: "2026-01-01T00:00:00Z",
+  riskRatings,
+};
+
+/**
+ * Renders `routes` at `path` for `me` and the signed-in firm `signedInTenant`; `handler` answers each fetch, then
+ * `GET /currencies`, else a 404. Every request is recorded.
+ */
+export function renderPortal(
+  me: CurrentUser,
+  routes: RouteObject[],
+  path: string,
+  handler: Handler,
+  signedInTenant: Tenant | null = tenant,
+) {
+  const store = configureStore({
+    reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+    middleware: (getDefault) => getDefault().concat(api.middleware),
+  });
+  store.dispatch(setCurrentUser(me));
+  store.dispatch(setTenant(signedInTenant));
+
+  const requests: Request[] = [];
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(new URL(String(input), location.origin), init);
+    requests.push(request.clone());
+    const answer = await handler(request);
+    if (answer) {
+      return answer;
+    }
+    if (request.url.includes("/currencies") && request.method === "GET") {
+      return json(currencies);
+    }
+    return new Response("", { status: 404 });
+  });
+
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const view = render(
+    <Provider store={store}>
+      <RouterProvider router={router} />
+    </Provider>,
+  );
+  return { router, requests, store, unmount: view.unmount };
+}
+
+/** Renders the customer page at `path` for `me`, with `w` answering the reads and `handler` anything before them. */
+export function renderDueDiligence(me: CurrentUser, path: string, w: World = world(), handler: Handler = () => undefined) {
+  const reads = readsOf(w);
+  return renderPortal(me, customerRoutes, path, async (request) => (await handler(request)) ?? reads(request));
+}
+
+/** The paths, under /api, of the requests sent, with their methods. */
+export function sent(requests: Request[]) {
+  return requests.map((request) => `${request.method} ${new URL(request.url).pathname.replace(/^\/api/, "")}`);
+}
