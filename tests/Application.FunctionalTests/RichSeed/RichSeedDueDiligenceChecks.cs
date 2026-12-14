@@ -230,11 +230,14 @@ internal static class RichSeedDueDiligenceChecks
             """);
     }
 
+    /// <summary>The screenings of the rich seed's Customers.</summary>
     internal static async Task<int> ScreeningCountAsync()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.DueDiligenceScreenings.IgnoreQueryFilters().CountAsync();
+        return await db.DueDiligenceScreenings.IgnoreQueryFilters()
+            .CountAsync(screening => db.DueDiligenceRecords.Any(record => record.Id == screening.RecordId
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-"))));
     }
 
     private static Task<List<Domain.Entities.ScreeningHit>> HitsOfAsync(ApplicationDbContext db, string email) =>

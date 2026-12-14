@@ -77,6 +77,10 @@ services:
       BrokerConnections__simulator__BankAccounts__NZD__AccountName: ${BROKER_BANK_ACCOUNT_NAME:-Simulator Broker Settlement Account}
       # Custodian connection `simulator` (docs/features/in-kind-transfers.md R1): webapi knows only its name and adapter.
       CustodianConnections__simulator__Adapter: Simulator
+      # Screening connection `simulator` (docs/features/due-diligence-screening.md R5): webapi knows its name, its
+      # adapter and the country where its provider holds what it is sent.
+      ScreeningConnections__simulator__Adapter: Simulator
+      ScreeningConnections__simulator__Country: ${SCREENING_SIMULATOR_COUNTRY:-NZ}
       # Market data connection `simulator` (docs/features/simulated-instruments.md R1): an instrument whose symbol
       # ends with .SIM is priced by the simulator market, never by EODHD.
       MarketDataConnections__simulator__Adapter: Simulator
@@ -167,6 +171,13 @@ services:
       CustodianConnections__simulator__BaseUrl: http://simulator:8082
       CustodianConnections__simulator__ApiKey: ${SIMULATOR_PARTY_API_KEY:?}
       CustodianConnections__simulator__PollMinutes: ${CUSTODIAN_SIMULATOR_POLL_MINUTES:-1}
+      # Screening connection `simulator` (due-diligence-screening R5, R17): worker sends the checks on queue
+      # `screening`. With the simulator's profile off, each run fails with Unreachable and every screening waits.
+      ScreeningConnections__simulator__Adapter: Simulator
+      ScreeningConnections__simulator__Country: ${SCREENING_SIMULATOR_COUNTRY:-NZ}
+      ScreeningConnections__simulator__BaseUrl: http://simulator:8082
+      ScreeningConnections__simulator__ApiKey: ${SIMULATOR_PARTY_API_KEY:?}
+      ScreeningConnections__simulator__PollMinutes: ${SCREENING_SIMULATOR_POLL_MINUTES:-1}
       # Market data connection `simulator` (simulated-instruments R1, R7): with the simulator off, each run of the
       # market data job fails with Unreachable and the last stored prices stay.
       MarketDataConnections__simulator__Adapter: Simulator

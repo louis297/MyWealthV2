@@ -6,6 +6,7 @@ using MyWealthV2.Simulator.Broker;
 using MyWealthV2.Simulator.Custodian;
 using MyWealthV2.Simulator.Data;
 using MyWealthV2.Simulator.Market;
+using MyWealthV2.Simulator.Screening;
 using MyWealthV2.Simulator.Worlds;
 
 namespace MyWealthV2.Simulator.Seeding;
@@ -75,6 +76,7 @@ public static class SimulatorRichSeed
             await BankAsync(services, today, cancellationToken);
             await CustodianAsync(services, cancellationToken);
             await MarketAsync(services, today, cancellationToken);
+            await ScreeningAsync(services, cancellationToken);
             await LogRunAsync(services, world.WorldId, cancellationToken);
             logger.LogInformation("Rich seed: simulator done for world {WorldId}", world.WorldId);
             return SimulatorRichSeedResult.Seeded;
@@ -120,6 +122,28 @@ public static class SimulatorRichSeed
             await SendAsync(services, (http, db, time) => BankControlEndpoints.AddInterestAsync(
                 new AddInterestRequest(number, 42.17m, "CREDIT INTEREST", today.AddDays(-1), "PT0S", OmitFromFeed: false),
                 http, db, time), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Due-diligence-screening §9.1: three invented entries on invented lists. The first has the legal name of a rich-seed
+    /// Customer, Siobhán O'Connor of the seed's edge names (rich-demo-seed R11), with another date of birth, so that the
+    /// provider's first answer for that Customer carries a hit to dismiss. Every person is invented (R55).
+    /// </summary>
+    private static async Task ScreeningAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        AddScreeningEntryRequest[] entries =
+        [
+            new("PoliticallyExposedPerson", "O'Connor", "Siobhán", "1948-03-03", null, "Sample list of prominent public functions",
+                "Sample entry: an invented former mayor of an invented city."),
+            new("Sanctions", "Halvorsen-Pike", "Dorian", "1962-07-19", "NZ", "Sample consolidated sanctions list",
+                "Sample entry: an invented designation of an invented person."),
+            new("PoliticallyExposedPerson", "Fairweather-Lusk", "Imogen", null, null, "Sample list of prominent public functions",
+                "Sample entry: an invented close associate of an invented minister.")
+        ];
+        foreach (var entry in entries)
+        {
+            await SendAsync(services, (http, db, time) => ScreeningControlEndpoints.AddEntryAsync(entry, http, db, time), cancellationToken);
         }
     }
 

@@ -24,9 +24,31 @@ public class RichSeedDueDiligencePlanTests
     }
 
     [Test]
-    public void TheLastState_IsARecordAtTheEnhancedLevel_ThatIsNotReady()
+    public void TheLastStates_AreARecordAtTheEnhancedLevel_ThatIsNotReady_ThenTheHitsOfTheScreening()
     {
-        RichSeedDueDiligence.OtherStateOrder[^1].ShouldBe("EnhancedNotReady");
+        // Due-diligence-enhanced §9.1, due-diligence-screening §9.1: what only a large scale reaches comes last.
+        RichSeedDueDiligence.OtherStateOrder.TakeLast(4).ShouldBe(["EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch"]);
+    }
+
+    [Test]
+    public void TheCustomerOfAMatchAsAPoliticallyExposedPerson_HasACustodialAccount_AndIsNeitherAChangeNorTheRestriction()
+    {
+        // Due-diligence-screening §9.1: its own change and the match on a sanctions list are on other Customers at every
+        // scale; at the full scale it is also not the Customer restricted and lifted, whom a small scale may share.
+        foreach (var settings in new[] { Full, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m) })
+        {
+            var people = RichSeedPeople.Plan(settings);
+            var exposed = RichSeedDueDiligence.PoliticallyExposedCustomer(settings, people);
+            var (inPreparation, submitted) = RichSeedDueDiligence.ChangeCustomers(settings, people);
+            var (restricted, lifted) = RichSeedDueDiligence.RestrictedCustomers(settings, people);
+
+            RichSeedDueDiligence.CustodialCustomers(settings, people).ShouldContain(exposed);
+            new[] { inPreparation, submitted, restricted }.ShouldNotContain(exposed);
+            if (settings == Full)
+            {
+                lifted.ShouldNotBe(exposed);
+            }
+        }
     }
 
     [Test]

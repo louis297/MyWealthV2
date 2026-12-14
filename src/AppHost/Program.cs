@@ -297,6 +297,25 @@ for (var i = 0; i < standingInstruments.Length; i++)
         .WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Price", standingInstruments[i][3]);
 }
 
+// Due-diligence-screening R48, §9.1: two standing list entries of the simulator's screening provider, one of each kind,
+// both invented, with a family name no seeded Customer has.
+string[][] standingScreeningEntries =
+[
+    ["PoliticallyExposedPerson", "Pat", "Exampleton", "1958-02-11", "Sample list of prominent public functions",
+        "Sample entry: an invented former minister of an invented country."],
+    ["Sanctions", "Morgan", "Samplestone", "1971-09-30", "Sample consolidated sanctions list",
+        "Sample entry: an invented designation of an invented person."]
+];
+for (var i = 0; i < standingScreeningEntries.Length; i++)
+{
+    foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Screening__StandingEntries__{i}__Kind", standingScreeningEntries[i][0])
+        .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__FirstName", standingScreeningEntries[i][1])
+        .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__FamilyName", standingScreeningEntries[i][2])
+        .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__DateOfBirth", standingScreeningEntries[i][3])
+        .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__ListName", standingScreeningEntries[i][4])
+        .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__Detail", standingScreeningEntries[i][5]);
+}
+
 // Simulator spec R12: the host tells the party port from the control ports by the port Kestrel listens on.
 simulator.WithEnvironment("Simulator__PartyPort", simulator.GetEndpoint("party").Property(EndpointProperty.TargetPort));
 simulator.WithEnvironment("Authentication__PublicOrigin", simulator.GetEndpoint("https"));
@@ -314,6 +333,11 @@ web.WithEnvironment("BrokerConnections__simulator__Adapter", "Simulator");
 // In-kind transfers R1, §9.1: the same pattern for the custodian connection. worker sends the transfers and reads the
 // custody feed.
 web.WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator");
+
+// Due-diligence-screening R5, §9.1: the same pattern for the screening connection, with the country of its provider.
+// worker sends the checks.
+web.WithEnvironment("ScreeningConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("ScreeningConnections__simulator__Country", "NZ");
 foreach (var account in brokerBankAccounts)
 {
     web.WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountNumber", account[1])
@@ -338,6 +362,8 @@ var seedRich = builder.AddProject<Projects.Web>("seed-rich", launchProfileName: 
     .WithEnvironment("BankConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("BrokerConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("ScreeningConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("ScreeningConnections__simulator__Country", "NZ")
     .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
     .WithExplicitStart();
@@ -362,6 +388,10 @@ IResourceBuilder<ProjectResource> WithWorkerSettings(IResourceBuilder<ProjectRes
         .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
         .WithEnvironment("CustodianConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
         .WithEnvironment("CustodianConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithEnvironment("ScreeningConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("ScreeningConnections__simulator__Country", "NZ")
+        .WithEnvironment("ScreeningConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("ScreeningConnections__simulator__ApiKey", simulatorPartyApiKey)
         .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
         .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
         .WithEnvironment("MarketDataConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))

@@ -35,6 +35,11 @@ public static class RichSeedDueDiligence
     private const string EnhancedReason =
         "A first deposit far above the firm's usual range, from the sale of a business. The firm's programme asks for enhanced due diligence above this amount.";
 
+    /// <summary>Due-diligence-screening §9.1: the reason of the enhanced part of the Customer matched as a politically
+    /// exposed person; every person and list is invented.</summary>
+    private const string PoliticallyExposedReason =
+        "A screening hit on an invented sample list was marked as a match: the Customer is an invented former mayor of an invented city.";
+
     private const string SourcesNote =
         "The sale agreement shows a sale to an unrelated buyer. The bank statement shows the proceeds arriving in an account in the Customer's name. Both agree with what the Customer told us.";
 
@@ -42,7 +47,7 @@ public static class RichSeedDueDiligence
     /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none. Due-diligence-enhanced
     /// §9.1: the last is a record at the enhanced level whose sources are not verified yet.</summary>
     public static IReadOnlyList<string> OtherStateOrder { get; } =
-        ["None", "InPreparation", "Ready", "Submitted", "Declined", "EnhancedNotReady"];
+        ["None", "InPreparation", "Ready", "Submitted", "Declined", "EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch"];
 
     /// <summary>The Customers the seed opens a Custodial account for: those of rich-demo-seed R19, and the two of the
     /// firm work, in that order, each once.</summary>
@@ -75,8 +80,11 @@ public static class RichSeedDueDiligence
 
     /// <summary>Due-diligence-screening §9.1: the approved Customer whose hit as a politically exposed person is marked
     /// as a match, and who is approved again at the enhanced level with that circumstance.</summary>
-    public static PlannedCustomer PoliticallyExposedCustomer(RichSeedSettings settings, PeoplePlan people) =>
-        throw new NotImplementedException();
+    public static PlannedCustomer PoliticallyExposedCustomer(RichSeedSettings settings, PeoplePlan people)
+    {
+        var custodial = CustodialCustomers(settings, people);
+        return custodial[3 % custodial.Count];
+    }
 
     /// <summary>The approved Customer the second demo TenantAdmin restricts, and the one restricted and lifted.</summary>
     public static (PlannedCustomer Restricted, PlannedCustomer Lifted) RestrictedCustomers(RichSeedSettings settings, PeoplePlan people)
@@ -113,6 +121,9 @@ public static class RichSeedDueDiligence
             await DecideAsync(services, directory, customers[index], rating, cancellationToken);
         }
 
+        // Due-diligence-screening §9.1: a match as a politically exposed person, approved again at the enhanced level.
+        await PoliticallyExposedAsync(services, settings, directory, PoliticallyExposedCustomer(settings, people), cancellationToken);
+
         var (inPreparation, submitted) = ChangeCustomers(settings, people);
         await StartChangeAsync(services, directory, inPreparation, cancellationToken);
         await StartChangeAsync(services, directory, submitted, cancellationToken);
@@ -132,9 +143,14 @@ public static class RichSeedDueDiligence
                 await PrepareEnhancedAsync(services, settings, directory, customer, verifySources: false, cancellationToken);
             }
 
-            if (state is "Submitted" or "Declined")
+            if (state is "Submitted" or "Declined" or "HitOpen" or "HitProposed" or "HitNotAMatch")
             {
                 await SubmitAsync(services, directory, customer, cancellationToken);
+            }
+
+            if (state.StartsWith("Hit", StringComparison.Ordinal))
+            {
+                await HitStateAsync(services, directory, customer, state, cancellationToken);
             }
 
             if (state == "Declined")
@@ -156,10 +172,17 @@ public static class RichSeedDueDiligence
         var actor = services.GetRequiredService<IRichSeedActor>();
         var second = directory[DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail];
         var (restricted, lifted) = RestrictedCustomers(settings, people);
-        await actor.SendAsync(second, new RestrictCustomerCommand
+
+        // Due-diligence-screening §9.1: the restriction is set by a match on a sanctions list, marked by the second demo
+        // TenantAdmin.
+        var sanctions = await SearchWithHitAsync(services, directory, restricted, Namesake(restricted, ScreeningHitKind.Sanctions),
+            cancellationToken);
+        await actor.SendAsync(second, new MatchScreeningHitCommand
         {
             CustomerId = directory[restricted.Email],
-            Reason = "A large deposit from an account in another name; the firm is asking where it came from."
+            HitId = sanctions.Id,
+            Note = "Sample data: the firm found that the entry is the Customer.",
+            RowVersion = (await HitAsync(actor, second, directory[restricted.Email], sanctions.Id, cancellationToken)).RowVersion
         }, cancellationToken);
         var liftedId = await actor.SendAsync(second, new RestrictCustomerCommand
         {
@@ -214,7 +237,9 @@ public static class RichSeedDueDiligence
 
             if (await db.DueDiligenceRecords.IgnoreQueryFilters().AnyAsync(record => richCustomers.Contains(record.CustomerId), cancellationToken))
             {
-                return await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
+                // Due-diligence-screening §9.1: the own searches first, as the enhanced top-up records one of its own.
+                var screened = await TopUpScreeningAsync(services, people, directory, cancellationToken);
+                return screened + await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
             }
         }
 
@@ -360,7 +385,8 @@ public static class RichSeedDueDiligence
         RichSeedPeopleDirectory directory,
         PlannedCustomer customer,
         bool verifySources,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        EnhancedCircumstance circumstance = EnhancedCircumstance.AssessedRisk)
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
         var adviser = directory[customer.AdviserEmail];
@@ -368,7 +394,7 @@ public static class RichSeedDueDiligence
         var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
         var partyId = item.Parties[0].Id;
         await actor.SendAsync(adviser, Write(settings, customer, customerId, partyId, complete: true, FirstAddressLine, item.RowVersion,
-            enhanced: true), cancellationToken);
+            enhanced: true, circumstance), cancellationToken);
 
         var agreement = await RecordSupportingAsync(services, actor, adviser, customerId, partyId, new RecordIdentityDocumentCommand
         {
@@ -502,6 +528,169 @@ public static class RichSeedDueDiligence
         }, cancellationToken);
     }
 
+    /// <summary>Due-diligence-screening §9.1: an entry a person of the firm found, of an invented namesake of
+    /// <paramref name="customer"/> on an invented list.</summary>
+    private static OwnSearchHitBody Namesake(PlannedCustomer customer, ScreeningHitKind kind) => new()
+    {
+        Kind = kind.ToString(),
+        Name = customer.Name,
+        ListName = kind == ScreeningHitKind.Sanctions ? "Sample consolidated sanctions list" : "Sample list of prominent public functions",
+        Detail = kind == ScreeningHitKind.Sanctions
+            ? "Sample entry: an invented designation of an invented person."
+            : "Sample entry: an invented namesake, a former mayor of an invented city.",
+        DateOfBirth = "1948-03-03"
+    };
+
+    /// <summary>Due-diligence-screening §9.1: the demo TenantAdmin records an own search of the Customer party that found
+    /// <paramref name="found"/>; returns the hit it opened.</summary>
+    private static async Task<ScreeningHitDto> SearchWithHitAsync(
+        IServiceProvider services,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        OwnSearchHitBody found,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        var customerId = directory[customer.Email];
+        var item = await actor.SendAsync(tenantAdmin, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+        await OwnSearchAsync(services, tenantAdmin, customerId, item.Parties[0].Id, item.RowVersion, [found], cancellationToken);
+        return await OpenHitAsync(actor, tenantAdmin, customerId, cancellationToken);
+    }
+
+    private static async Task<ScreeningHitDto> OpenHitAsync(IRichSeedActor actor, Guid person, Guid customerId, CancellationToken cancellationToken)
+    {
+        var read = await actor.SendAsync(person, new GetCustomerScreeningQuery(customerId), cancellationToken);
+        return read.Parties.SelectMany(party => party.Hits).First(hit => hit.Status == nameof(ScreeningHitStatus.Open));
+    }
+
+    /// <summary>The hit as it is now, for its row version.</summary>
+    private static async Task<ScreeningHitDto> HitAsync(IRichSeedActor actor, Guid person, Guid customerId, Guid hitId, CancellationToken cancellationToken)
+    {
+        var read = await actor.SendAsync(person, new GetCustomerScreeningQuery(customerId), cancellationToken);
+        return read.Parties.SelectMany(party => party.Hits).Single(hit => hit.Id == hitId);
+    }
+
+    /// <summary>
+    /// Due-diligence-screening §9.1: the demo TenantAdmin finds an invented namesake as a politically exposed person and
+    /// marks the hit as a match; the Customer's Adviser prepares a change at the enhanced level with that circumstance,
+    /// and the demo TenantAdmin approves it.
+    /// </summary>
+    private static async Task PoliticallyExposedAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        var customerId = directory[customer.Email];
+        var hit = await SearchWithHitAsync(services, directory, customer, Namesake(customer, ScreeningHitKind.PoliticallyExposedPerson),
+            cancellationToken);
+        await actor.SendAsync(tenantAdmin, new MatchScreeningHitCommand
+        {
+            CustomerId = customerId,
+            HitId = hit.Id,
+            Note = "Sample data: the firm confirmed with the Customer that the entry is them.",
+            RowVersion = hit.RowVersion
+        }, cancellationToken);
+
+        var adviser = directory[customer.AdviserEmail];
+        await actor.SendAsync(adviser, new StartDueDiligenceSubmissionCommand
+        {
+            CustomerId = customerId,
+            RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+        }, cancellationToken);
+        await PrepareEnhancedAsync(services, settings, directory, customer, verifySources: true, cancellationToken,
+            EnhancedCircumstance.PoliticallyExposedPerson);
+        await SubmitAsync(services, directory, customer, cancellationToken);
+        await DecideAsync(services, directory, customer, "Medium", cancellationToken);
+    }
+
+    /// <summary>
+    /// Due-diligence-screening §9.1: an own search of a submitted record with a hit, left Open, proposed as not a match,
+    /// or made NotAMatch by the two demo TenantAdmins and approved after it.
+    /// </summary>
+    private static async Task HitStateAsync(
+        IServiceProvider services,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        string state,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        var second = directory[DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail];
+        var customerId = directory[customer.Email];
+        var hit = await SearchWithHitAsync(services, directory, customer, Namesake(customer, ScreeningHitKind.PoliticallyExposedPerson),
+            cancellationToken);
+        if (state == "HitOpen")
+        {
+            return;
+        }
+
+        await actor.SendAsync(tenantAdmin, new DismissScreeningHitCommand
+        {
+            CustomerId = customerId,
+            HitId = hit.Id,
+            Note = "Sample data: the entry was born in 1948; the passport we saw gives another year.",
+            RowVersion = hit.RowVersion
+        }, cancellationToken);
+        if (state == "HitProposed")
+        {
+            return;
+        }
+
+        await actor.SendAsync(second, new ConfirmScreeningHitCommand
+        {
+            CustomerId = customerId,
+            HitId = hit.Id,
+            RowVersion = (await HitAsync(actor, second, customerId, hit.Id, cancellationToken)).RowVersion
+        }, cancellationToken);
+        await DecideAsync(services, directory, customer, "Low", cancellationToken);
+    }
+
+    /// <summary>
+    /// Due-diligence-screening §9.1: on a database the seed ran on before screening existed, each rich-seed Customer with
+    /// an approved record gets an own search with no hit by the demo TenantAdmin, once: nothing when a rich-seed Customer
+    /// has a screening. Returns the number of own searches it wrote.
+    /// </summary>
+    private static async Task<int> TopUpScreeningAsync(
+        IServiceProvider services,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        List<string> emails;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var records = db.DueDiligenceRecords.IgnoreQueryFilters()
+                .Where(record => db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-")));
+            if (await db.DueDiligenceScreenings.IgnoreQueryFilters()
+                    .AnyAsync(screening => records.Any(record => record.Id == screening.RecordId), cancellationToken))
+            {
+                return 0;
+            }
+
+            emails = await records.Where(record => record.Status == DueDiligenceSubmissionStatus.Approved)
+                .Join(db.DomainUsers.IgnoreQueryFilters(), record => record.CustomerId, person => person.Id, (_, person) => person.Email)
+                .ToListAsync(cancellationToken);
+        }
+
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        foreach (var customer in people.Customers.Where(customer => emails.Contains(customer.Email)))
+        {
+            var customerId = directory[customer.Email];
+            var item = await actor.SendAsync(tenantAdmin, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+            await OwnSearchAsync(services, tenantAdmin, customerId, item.Parties[0].Id, item.RowVersion, [], cancellationToken);
+        }
+
+        return emails.Count;
+    }
+
     /// <summary>Due-diligence-screening §9.1: the text of every own search the seed records.</summary>
     public const string OwnSearchText = "Sample data: an invented search of invented lists.";
 
@@ -616,7 +805,8 @@ public static class RichSeedDueDiligence
         bool complete,
         string street,
         string? rowVersion,
-        bool enhanced = false)
+        bool enhanced = false,
+        EnhancedCircumstance circumstance = EnhancedCircumstance.AssessedRisk)
     {
         var random = Random(settings, customer);
         var (firstName, familyName) = Split(customer.Name);
@@ -653,8 +843,8 @@ public static class RichSeedDueDiligence
             Enhanced = enhanced
                 ? new DueDiligenceEnhancedBody
                 {
-                    Circumstances = [nameof(EnhancedCircumstance.AssessedRisk)],
-                    Reason = EnhancedReason,
+                    Circumstances = [circumstance.ToString()],
+                    Reason = circumstance == EnhancedCircumstance.PoliticallyExposedPerson ? PoliticallyExposedReason : EnhancedReason,
                     Examines = [nameof(ExaminedSource.SourceOfWealth), nameof(ExaminedSource.SourceOfFunds)]
                 }
                 : null,
