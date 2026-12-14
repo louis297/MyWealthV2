@@ -1,10 +1,12 @@
 namespace MyWealthV2.Domain.Enums;
 
 /// <summary>
-/// Due-diligence-decision R18: the level of due diligence a firm applied, kept on every approval. <c>Enhanced</c> and
-/// <c>Simplified</c> are reserved names that no write accepts; KY5 opens <c>Enhanced</c>.
+/// Due-diligence-decision R18; due-diligence-enhanced R4, R5: the level of due diligence a submission is prepared at and
+/// an approval keeps. <c>Simplified</c> is a reserved name that no write accepts.
 /// </summary>
 public enum DueDiligenceLevel
 {
-    Standard = 0
+    Standard = 0,
+
+    Enhanced = 1
 }

@@ -74,6 +74,9 @@ public class DueDiligenceRecord : BaseAuditableEntity
         _submissions.Where(submission => submission.Status != DueDiligenceSubmissionStatus.Discarded)
             .MaxBy(submission => submission.Number)!;
 
+    /// <summary>Due-diligence-enhanced R4.</summary>
+    public DueDiligenceLevel LevelOfCurrentSubmission => DueDiligenceLevel.Standard;
+
     /// <summary>R5: the approved submission with the highest number, or null.</summary>
     public DueDiligenceSubmission? ApprovedSubmission =>
         _submissions.Where(submission => submission.Status == DueDiligenceSubmissionStatus.Approved)
@@ -140,7 +143,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         PersonParticulars customerParticulars,
         DueDiligenceRelationship relationship,
         int updatedByUserId,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        EnhancedDueDiligence? enhanced = null)
     {
         EnsureDefined(holderKind);
         if (WriteRefusal() is { } refusal)

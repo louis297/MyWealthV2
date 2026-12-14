@@ -38,6 +38,9 @@ public sealed class DueDiligenceRelationship : ValueObject
 
     public string? ExpectedActivity { get; }
 
+    /// <summary>Due-diligence-enhanced R10.</summary>
+    public string? SourceOfWealth => null;
+
     /// <summary>R14, R15, R17: the refusal of one text of the relationship, at <paramref name="field"/>, or <c>null</c>.</summary>
     public static DueDiligenceRefusal? TextRefusalOf(string field, string? text) =>
         PersonParticulars.Normalise(text) is { Length: > TextMaxLength }
@@ -56,7 +59,8 @@ public sealed class DueDiligenceRelationship : ValueObject
         string? purpose,
         string? sourceOfFunds,
         Money? expectedDeposits,
-        string? expectedActivity)
+        string? expectedActivity,
+        string? sourceOfWealth = null)
     {
         var refusal = TextRefusalOf(nameof(Purpose), purpose)
                       ?? TextRefusalOf(nameof(SourceOfFunds), sourceOfFunds)

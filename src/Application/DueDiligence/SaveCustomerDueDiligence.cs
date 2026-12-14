@@ -32,6 +32,9 @@ public class SaveCustomerDueDiligenceCommand : IRequest
 
     public DueDiligenceRelationshipBody? Relationship { get; init; }
 
+    /// <summary>Due-diligence-enhanced R6: the enhanced part, or <c>null</c> for the standard level.</summary>
+    public DueDiligenceEnhancedBody? Enhanced { get; init; }
+
     /// <summary>R23: the row version the read returned, <c>null</c> while the Customer has no record.</summary>
     public string? RowVersion
     {
@@ -98,6 +101,20 @@ public class DueDiligenceRelationshipBody
     public DueDiligenceAmountBody? ExpectedDeposits { get; init; }
 
     public string? ExpectedActivity { get; init; }
+
+    /// <summary>Due-diligence-enhanced R10.</summary>
+    public string? SourceOfWealth { get; init; }
+}
+
+/// <summary>Due-diligence-enhanced R6 to R9: the enhanced part as sent.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class DueDiligenceEnhancedBody
+{
+    public List<string?>? Circumstances { get; init; }
+
+    public string? Reason { get; init; }
+
+    public List<string?>? Examines { get; init; }
 }
 
 /// <summary>R16: an amount in a currency as sent.</summary>

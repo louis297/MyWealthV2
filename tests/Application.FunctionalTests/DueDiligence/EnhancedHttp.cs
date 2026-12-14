@@ -1,0 +1,35 @@
+using System.Text.Json;
+
+namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
+
+/// <summary>The bodies and reads of enhanced due diligence (docs/features/due-diligence-enhanced.md §8).</summary>
+internal static class EnhancedHttp
+{
+    public const string Reason =
+        "Non-resident, and a first deposit of about NZD 1.5 million from the sale of a business.";
+
+    public const string SourceOfWealth =
+        "Founded and ran a freight business for twenty years and sold it in 2026. Owns a home in Sydney.";
+
+    public static Dictionary<string, object?> EnhancedPart(params string[] examines) => new()
+    {
+        ["circumstances"] = new List<object?> { "AssessedRisk" },
+        ["reason"] = Reason,
+        ["examines"] = (examines.Length == 0 ? ["SourceOfWealth", "SourceOfFunds"] : examines).Cast<object?>().ToList()
+    };
+
+    /// <summary>The whole document of KY1 with a source of wealth and, unless <paramref name="enhanced"/> is false, the
+    /// enhanced part examining both sources.</summary>
+    public static Dictionary<string, object?> Body(bool enhanced = true)
+    {
+        var body = DueDiligenceHttp.Body();
+        DueDiligenceHttp.RelationshipOf(body)["sourceOfWealth"] = SourceOfWealth;
+        body["enhanced"] = enhanced ? EnhancedPart() : null;
+        return body;
+    }
+
+    public static string Level(JsonElement item) => item.GetProperty("level").GetString()!;
+
+    public static string[] Names(JsonElement array) =>
+        array.EnumerateArray().Select(entry => entry.GetString()!).ToArray();
+}

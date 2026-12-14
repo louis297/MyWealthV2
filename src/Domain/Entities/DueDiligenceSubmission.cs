@@ -36,6 +36,12 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public string? ExpectedActivity { get; private set; }
 
+    /// <summary>Due-diligence-enhanced R10.</summary>
+    public string? SourceOfWealth { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R6.</summary>
+    public EnhancedDueDiligence? Enhanced => null;
+
     public int UpdatedByUserId { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
