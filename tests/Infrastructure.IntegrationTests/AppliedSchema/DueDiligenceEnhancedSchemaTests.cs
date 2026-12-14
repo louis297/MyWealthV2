@@ -147,7 +147,7 @@ public class DueDiligenceEnhancedSchemaTests
     [Test]
     public async Task AVerificationOfASourceWithoutANote_ViolatesTheCheck()
     {
-        await ShouldViolate($"{World()}{Verification(sources: "0, 1, NULL, N'Savings.'")}",
+        await ShouldViolate($"{World()}{Verification(sources: "0, 1, NULL, N'Savings.'", note: "NULL", method: "0")}",
             "CK_DueDiligenceVerifications_SourceNote");
     }
 
@@ -264,20 +264,21 @@ public class DueDiligenceEnhancedSchemaTests
             """;
     }
 
-    /// <summary>A verification by the method <c>Other</c> of <c>@party</c>. <paramref name="address"/> is the bit, the
+    /// <summary>A verification of <c>@party</c>, by the method <c>Other</c> unless <paramref name="method"/> says. <paramref name="address"/> is the bit, the
     /// four lines and the country; <paramref name="sources"/> the two bits and the two texts.</summary>
     private static string Verification(
         string name = "0",
         string address = "0, NULL, NULL, NULL, NULL, NULL",
         string sources = "0, 0, NULL, NULL",
-        string note = "N'Received by email.'") => $"""
+        string note = "N'Received by email.'",
+        string method = "3") => $"""
         INSERT INTO [DueDiligenceVerifications]
             ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
              [FamilyName],
              [VerifiesAddress], [AddressLine1], [AddressLine2], [AddressLine3], [AddressLine4], [AddressCountry],
              [VerifiesSourceOfWealth], [VerifiesSourceOfFunds], [SourceOfWealth], [SourceOfFunds],
              [VerifiedOn], [Note], [VerifiedByUserId], [VerifiedByName], [RecordedAt], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, @party, @submission, 3, {name}, 0,
+        VALUES (NEWID(), @a_tenant, @party, @submission, {method}, {name}, 0,
                 {(name == "1" ? "N'Tan'" : "NULL")},
                 {address},
                 {sources},
