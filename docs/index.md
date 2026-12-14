@@ -42,6 +42,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-14 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-14 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
+| 2026-12-14 | [Enhanced due diligence](features/due-diligence-enhanced.md) | review | features |
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-14 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |

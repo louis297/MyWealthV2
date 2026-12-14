@@ -12,6 +12,7 @@ related:
   - ../features/due-diligence-records.md
   - ../features/due-diligence-evidence.md
   - ../features/due-diligence-decision.md
+  - ../features/due-diligence-enhanced.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -329,6 +330,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** KY3. It is better after KY6, whose hits are among its facts, but does not wait for it.
 - **Also decide:** which facts only inform and which require the enhanced level before approval; what evidence of a source of wealth is, as fields or as a document with a note; who the senior person is while every approver is a TenantAdmin (Q6); whether simplified due diligence is offered at all (recommended: no; §2 says whom it is for, and a person or a family trust is not among them. The bill of §2 would let a firm apply it where its own risk assessment finds low risk; read again if it passes).
 - **Reads before the spec:** S3 in full.
+- **Spec:** [due-diligence-enhanced.md](../features/due-diligence-enhanced.md) (`review`, 2026-12-14). What it proposes: a submission is prepared at the level `Standard` or `Enhanced`, and an approval is at the level of its submission; a person says that the enhanced level applies, with one or more circumstances of the law (`HighRiskCountry`, `PoliticallyExposedPerson`, `UnusualTransactions`, `AssessedRisk`) and a reason; the source of wealth as a text beside the source of funds, and the firm says which of the two it examines; seven more types of document, the supporting documents, recorded and stored as the documents of KY2; a verification of the address and of a source, which keeps what it verified and carries a note; a record at the enhanced level is ready only when each examined source is stated and verified and the address is verified, with no waiver; three indicators (an address abroad, an overseas tax residency, an earlier rating of the band `High`) that inform and that each decision keeps; one thing that requires the level, a rating the Tenant's list marks with `requiresEnhanced`, which starts as the band `High`; the approval at the enhanced level under a permission of its own, `due-diligence.approve-enhanced`, held by the TenantAdmin, since the platform cannot tell a senior manager from another TenantAdmin; simplified due diligence not offered; nothing new for a Customer to read; no flow, route, table or page. S3 was read in full for it on 2026-12-14. Its twenty-two points wait for confirmation. The pages are a portal spec that follows.
 
 ### KY6. Screening for politically exposed persons and sanctions
 
@@ -445,7 +447,7 @@ Each step depends only on earlier steps.
 | 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | accepted (2026-12-13); landed 2026-12-14 |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | [features/due-diligence-decision.md](../features/due-diligence-decision.md) | accepted (2026-12-14); landed 2026-12-14. It refines Q4: a restriction refuses a buy order and not a sell order |
 | 4 | KY4 pages for the first three items | — | [adviser-portal/adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), [customer-portal/customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | both accepted (2026-12-14); landed 2026-12-14. The first has three small server changes in its "Server part"; the second has none |
-| 5 | KY5 enhanced due diligence | — | — | not started |
+| 5 | KY5 enhanced due diligence | — | [features/due-diligence-enhanced.md](../features/due-diligence-enhanced.md) | spec in review (2026-12-14). Its twenty-two points wait for confirmation. The pages need a portal spec of their own |
 | 6 | KY6 screening | — | — | not started |
 | 7 | KY7 ongoing due diligence | — | — | not started |
 | 8 | KY8 companies, trusts and the people behind them | "The legal structure of the holder" (ADR 0020); "trusts" of function-plan §7, for due diligence only | — | not started |
