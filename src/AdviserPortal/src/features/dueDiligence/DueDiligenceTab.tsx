@@ -39,6 +39,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
+import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
 import { roles } from "@/features/session/roles";
@@ -75,6 +76,7 @@ export function CustomerDueDiligenceTab() {
   const hasRecord = data.status !== "None";
   return (
     <div className="flex flex-col gap-6">
+      <RestrictionNotice customerId={id} />
       {actions.conflict ? <ConflictNotice /> : null}
       <Messages messages={actions.messages} />
       <StatusCard
@@ -137,6 +139,7 @@ export function CustomerDueDiligenceTab() {
           <Pager page={submissionsPage} pageSize={20} totalCount={submissions.data.totalCount} onPage={setSubmissionsPage} />
         </Section>
       ) : null}
+      {isTenantAdmin ? <RestrictionSection customerId={id} /> : null}
     </div>
   );
 }

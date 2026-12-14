@@ -30,6 +30,7 @@ import { personStatusTone } from "@/shared/status/personStatus";
 import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatAmount } from "@/shared/format/money";
+import { restrictedWord } from "@/features/dueDiligence/dueDiligenceLabels";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -90,6 +91,7 @@ export function CustomerDetailPage() {
             <span className="inline-flex flex-wrap items-center gap-2">
               <span>{data.email}</span>
               <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
+              {data.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
             </span>
           }
           actions={

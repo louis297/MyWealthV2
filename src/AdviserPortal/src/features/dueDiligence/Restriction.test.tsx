@@ -82,8 +82,9 @@ describe("the restriction (adviser-portal-due-diligence DD22, DD2)", () => {
     );
 
     await screen.findByRole("heading", { name: "Restriction" });
+    const restrict = await within(section()).findByRole("button", { name: "Restrict this customer" });
     const customerReads = requestsTo(requests, "GET", `/users/customers/${customerId}`).length;
-    fireEvent.click(within(section()).getByRole("button", { name: "Restrict this customer" }));
+    fireEvent.click(restrict);
     const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByText(
