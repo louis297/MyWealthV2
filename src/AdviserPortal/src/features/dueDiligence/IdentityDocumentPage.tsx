@@ -13,6 +13,8 @@ import {
   type DocumentCopy,
   type IdentityDocument,
 } from "@/features/dueDiligence/dueDiligenceApi";
+import { CopyUpload } from "@/features/dueDiligence/CopyUpload";
+import { CopyViewer } from "@/features/dueDiligence/CopyViewer";
 import { fetchFullDocument } from "@/features/dueDiligence/documentFiles";
 import { documentTypeLabel, fileKindLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { AttentionText, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
@@ -46,6 +48,7 @@ export function IdentityDocumentPage() {
   const [removeDocument] = useRemoveDocumentMutation();
   const [removeCopy] = useRemoveCopyMutation();
   const [messages, setMessages] = useState<string[]>([]);
+  const [viewing, setViewing] = useState<DocumentCopy | null>(null);
 
   if (evidence.isError) {
     return <Muted>The evidence could not be read.</Muted>;
@@ -132,6 +135,9 @@ export function IdentityDocumentPage() {
       </Section>
       <Section title="Copies">
         {document.copies.length === 0 ? <Muted>No copy added.</Muted> : null}
+        {document.copies.length > 0 ? (
+          <p className="text-xs text-muted-foreground">Opening a copy is recorded with your name.</p>
+        ) : null}
         <ul className="flex flex-col gap-2">
           {document.copies.map((copy) => (
             <li key={copy.id} className="flex flex-wrap items-center gap-3 text-sm">
@@ -140,6 +146,9 @@ export function IdentityDocumentPage() {
               <span className="text-muted-foreground">
                 Added by {copy.uploadedBy.name} on {formatInstant(copy.uploadedAt)}
               </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setViewing(copy)}>
+                Open
+              </Button>
               {document.inEvidence ? null : (
                 <Button type="button" variant="outline" size="sm" onClick={() => onRemoveCopy(copy)}>
                   Remove
@@ -148,6 +157,21 @@ export function IdentityDocumentPage() {
             </li>
           ))}
         </ul>
+        {!evidence.data.upload.enabled ? (
+          <p className="text-sm text-muted-foreground">
+            This site does not take copies of documents. Record the document here and keep the copy in your firm's own files.
+          </p>
+        ) : document.copies.length < 10 ? (
+          <CopyUpload
+            customerId={id}
+            documentId={document.id}
+            upload={evidence.data.upload}
+            onStored={() => void evidence.refetch()}
+          />
+        ) : null}
+        {viewing ? (
+          <CopyViewer customerId={id} documentId={document.id} copy={viewing} onClose={() => setViewing(null)} />
+        ) : null}
       </Section>
       {isTenantAdmin ? <DocumentReads customerId={id} document={document} /> : null}
     </div>
