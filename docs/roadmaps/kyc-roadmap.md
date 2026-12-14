@@ -13,6 +13,7 @@ related:
   - ../features/due-diligence-evidence.md
   - ../features/due-diligence-decision.md
   - ../features/due-diligence-enhanced.md
+  - ../features/due-diligence-screening.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -341,6 +342,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** KY1 and KY3.
 - **Also decide:** Q10 (which lists, and whether a provider is needed for them); what is sent to the provider (a name and a date of birth, and to which country: Privacy Act principle 12); what approval does while the answer is missing or the provider is down (§2 lets the check follow the start of the relationship; recommended: a Tenant setting, which starts as "approval waits", and the approver always sees whether an answer is there; a missing party is a normal state, ADR 0021 rule 15); how often the screening is repeated; who may read a hit (Q9).
 - **Amends:** simulator, with a new party; ADR 0021 needs no change.
+- **Spec:** [due-diligence-screening.md](../features/due-diligence-screening.md) (`review`, 2026-12-14). What it proposes: a screening provider as a new outside party role behind the port `IScreeningChecks`, reached through a screening connection that a Tenant names, with a simulator party whose operator fills two lists; a screening of a party as one call of the `worker`, which sends the name and the date of birth and nothing else, with the response stored as the answer; a screening on submit, every so many days while a record is approved (a Tenant setting that starts at 30) and when a person asks; an own search that a person records, for a firm without a provider and for a provider that is down; a hit of the kind `PoliticallyExposedPerson` or `Sanctions` that belongs to the party and is decided once, and again only when the list entry or the screened name changed; a match by one person and not a match by two; a hit that is not decided holds an approval, and a missing answer holds it by a Tenant setting that starts as "approval waits"; a match as a politically exposed person needs an approval at the level `Enhanced` with that circumstance, and a match on a sanctions list sets a restriction, with no freeze and no report; hits read by a TenantAdmin only, under the permission `due-diligence.screen`, while an Adviser reads whether an answer is there and a Customer reads nothing; a connection that says the country of its provider, for principle 12 of the Privacy Act; two indicators, kept on each decision; no page. Section 26 of the Act and Part 6 of the enhanced due diligence guidance were read again for it on 2026-12-14, with section 11 and principles 11 and 12 of the Privacy Act and sections 15 and 16 of the Russia Sanctions Act. Its twenty-five points wait for confirmation. It would write Q10 as rules, and Q9 for a hit. The pages are a portal spec that follows.
 
 ### KY7. Ongoing due diligence: reasons to look again
 
@@ -450,7 +452,7 @@ Each step depends only on earlier steps.
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | [features/due-diligence-decision.md](../features/due-diligence-decision.md) | accepted (2026-12-14); landed 2026-12-14. It refines Q4: a restriction refuses a buy order and not a sell order |
 | 4 | KY4 pages for the first three items | — | [adviser-portal/adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), [customer-portal/customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | both accepted (2026-12-14); landed 2026-12-14. The first has three small server changes in its "Server part"; the second has none |
 | 5 | KY5 enhanced due diligence | — | [features/due-diligence-enhanced.md](../features/due-diligence-enhanced.md) | accepted (2026-12-14); landed 2026-12-14. The pages need a portal spec of their own |
-| 6 | KY6 screening | — | — | not started |
+| 6 | KY6 screening | — | [features/due-diligence-screening.md](../features/due-diligence-screening.md) | spec in review (2026-12-14). Its twenty-five points wait for confirmation. The pages need a portal spec of their own |
 | 7 | KY7 ongoing due diligence | — | — | not started |
 | 8 | KY8 companies, trusts and the people behind them | "The legal structure of the holder" (ADR 0020); "trusts" of function-plan §7, for due diligence only | — | not started |
 | 9 | KY9 electronic identity verification | — | — | not started |
