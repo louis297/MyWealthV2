@@ -170,4 +170,61 @@ public class DueDiligenceLevelTests
         Should.Throw<DomainException>(() =>
             Prepared(Enhanced, Relationship(sourceOfFunds: null)).Submit(Adviser, At, anythingUnverified: false, []));
     }
+
+    private static readonly RiskRating High = new("High", RiskBand.High);
+
+    private static DueDiligenceRecord Submitted(EnhancedDueDiligence? enhanced)
+    {
+        var record = Prepared(enhanced);
+        record.Submit(Adviser, At, anythingUnverified: false, []);
+        return record;
+    }
+
+    [Test]
+    public void Approve_AtTheOtherLevel_IsRefused_InBothDirections()
+    {
+        Should.Throw<DomainException>(() =>
+                Submitted(null).Approve(Taylor, At, DueDiligenceLevel.Enhanced, High, "Reason.", null, Adviser))
+            .Message.ShouldBe("Level must be Standard, the level the record was prepared at.");
+        Should.Throw<DomainException>(() =>
+                Submitted(Enhanced).Approve(Taylor, At, DueDiligenceLevel.Standard, High, "Reason.", null, Adviser))
+            .Message.ShouldBe("Level must be Enhanced, the level the record was prepared at.");
+    }
+
+    [Test]
+    public void Approve_AtTheLevelOfTheSubmission_KeepsTheLevel_AndTheIndicatorsItIsGiven()
+    {
+        var record = Submitted(Enhanced);
+
+        record.Approve(Taylor, At, DueDiligenceLevel.Enhanced, High, "Reason.", null, Adviser,
+            [DueDiligenceIndicator.AddressOverseas, DueDiligenceIndicator.TaxResidencyOverseas]);
+
+        var approved = record.ApprovedSubmission!;
+        approved.Level.ShouldBe(DueDiligenceLevel.Enhanced);
+        approved.ShownIndicators.ShouldBe([DueDiligenceIndicator.AddressOverseas, DueDiligenceIndicator.TaxResidencyOverseas]);
+        approved.ShownAddressOverseas.ShouldBe(true);
+        approved.ShownHighRiskRating.ShouldBe(false);
+    }
+
+    [Test]
+    public void Decline_KeepsTheIndicatorsItIsGiven_AndADecisionWithoutThemKeepsNone()
+    {
+        var declined = Submitted(null);
+        declined.Decline(Taylor, At, "The source of funds is not shown.", Adviser, [DueDiligenceIndicator.HighRiskRating]);
+        declined.CurrentSubmission.ShownIndicators.ShouldBe([DueDiligenceIndicator.HighRiskRating]);
+
+        var empty = Submitted(null);
+        empty.Approve(Taylor, At, DueDiligenceLevel.Standard, High, "Reason.", null, Adviser, []);
+        empty.ApprovedSubmission!.ShownIndicators.ShouldBeEmpty();
+
+        var none = Submitted(null);
+        none.Approve(Taylor, At, DueDiligenceLevel.Standard, High, "Reason.", null, Adviser);
+        none.ApprovedSubmission!.ShownIndicators.ShouldBeNull();
+    }
+
+    [Test]
+    public void ASubmissionNotDecided_KeepsNoIndicator()
+    {
+        Prepared(Enhanced).CurrentSubmission.ShownIndicators.ShouldBeNull();
+    }
 }

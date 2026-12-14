@@ -59,6 +59,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedExternalChecks.Run_TransactionsAreEnteredByTheAccountsAdviser();
 
         await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
+        await RichSeedDueDiligenceChecks.Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel();
         await RichSeedDueDiligenceChecks.Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals();
         await RichSeedDueDiligenceChecks.Run_RestrictsOneCustomer_AndRestrictsAndLiftsAnother_AsTheSecondTenantAdmin();
         await RichSeedDueDiligenceChecks.Run_GivesEachSeededDocumentOneCopy_OnAHostThatTakesThem();
@@ -106,6 +107,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedDueDiligenceChecks.RemoveTheRecordsOfTheRichCustomersAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
+        await RichSeedDueDiligenceChecks.Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel();
         await RichSeedDueDiligenceChecks.Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals();
         (await RichSeedDueDiligenceChecks.RecordCountAsync()).ShouldBe(records);
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);

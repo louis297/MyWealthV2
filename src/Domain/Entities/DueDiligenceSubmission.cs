@@ -145,6 +145,16 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public string? RiskRatingReason { get; private set; }
 
+    /// <summary>Due-diligence-enhanced R29.</summary>
+    public bool? ShownAddressOverseas { get; private set; }
+
+    public bool? ShownTaxResidencyOverseas { get; private set; }
+
+    public bool? ShownHighRiskRating { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R29.</summary>
+    public IReadOnlyList<DueDiligenceIndicator>? ShownIndicators => null;
+
     /// <summary>R20: the Adviser of the Customer at the decision.</summary>
     public int? AdviserUserId { get; private set; }
 

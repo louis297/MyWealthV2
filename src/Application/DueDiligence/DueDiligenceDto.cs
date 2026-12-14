@@ -112,7 +112,11 @@ public record DueDiligenceDecisionDto(
     DueDiligencePersonRefDto By,
     DateTimeOffset At,
     DueDiligencePersonRefDto Adviser,
-    string? Level);
+    string? Level)
+{
+    /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, as the reader may read them.</summary>
+    public IReadOnlyList<string>? Indicators { get; init; }
+}
 
 /// <summary>R40: a decline, whose note everyone who reads the record reads.</summary>
 public sealed record DueDiligenceDeclineDto(

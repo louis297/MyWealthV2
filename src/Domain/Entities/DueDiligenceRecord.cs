@@ -248,7 +248,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         RiskRating rating,
         string? reason,
         string? note,
-        DueDiligenceActor adviser)
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "approved");
         EnsureFourEyes(submission, by);
@@ -269,7 +270,12 @@ public class DueDiligenceRecord : BaseAuditableEntity
     }
 
     /// <summary>R16, R17, R20: declines the current submission with a note.</summary>
-    public void Decline(DueDiligenceActor by, DateTimeOffset at, string? note, DueDiligenceActor adviser)
+    public void Decline(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        string? note,
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "declined");
         EnsureFourEyes(submission, by);

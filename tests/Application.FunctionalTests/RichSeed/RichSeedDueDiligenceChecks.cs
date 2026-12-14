@@ -36,6 +36,42 @@ internal static class RichSeedDueDiligenceChecks
         }
     }
 
+    // due-diligence-enhanced §9.1: the Customer rated High is prepared and approved at the enhanced level, with a sale
+    // agreement and a bank statement, a verification of the address and one of both sources.
+    internal static async Task Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var richCustomers = db.DomainUsers.IgnoreQueryFilters()
+            .Where(person => person.Email.StartsWith("rich-customer-"))
+            .Select(person => person.Id);
+        var records = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions)
+            .Where(row => richCustomers.Contains(row.CustomerId))
+            .ToListAsync();
+        var high = records.Where(row => row.Submissions.Any(submission => submission.RiskRatingBand == RiskBand.High)).ToList();
+        var record = high.ShouldHaveSingleItem();
+        var approved = record.Submissions.Single(submission => submission.RiskRatingBand == RiskBand.High);
+        approved.Level.ShouldBe(DueDiligenceLevel.Enhanced);
+        approved.Enhanced.ShouldNotBeNull().Circumstances.ShouldBe([EnhancedCircumstance.AssessedRisk]);
+        approved.Enhanced!.Examines.ShouldBe([ExaminedSource.SourceOfWealth, ExaminedSource.SourceOfFunds]);
+        approved.SourceOfWealth.ShouldNotBeNullOrWhiteSpace();
+        approved.ShownIndicators.ShouldNotBeNull();
+        var party = record.Parties.Single().Id;
+        var types = await db.IdentityDocuments.AsNoTracking().IgnoreQueryFilters()
+            .Where(document => document.PartyId == party)
+            .Select(document => document.Type)
+            .ToListAsync();
+        types.ShouldContain(IdentityDocumentType.SaleAgreement);
+        types.ShouldContain(IdentityDocumentType.BankDocument);
+        var verifications = await db.IdentityVerifications.AsNoTracking().IgnoreQueryFilters()
+            .Where(verification => verification.PartyId == party)
+            .ToListAsync();
+        verifications.ShouldContain(verification => verification.VerifiesAddress);
+        verifications.ShouldContain(verification => verification.VerifiesSourceOfWealth && verification.VerifiesSourceOfFunds);
+    }
+
     internal static async Task Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals()
     {
         var settings = RichSeedWholeRunTests.Settings;

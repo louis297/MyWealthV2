@@ -115,6 +115,17 @@ internal static class EnhancedHttp
         return onRecord;
     }
 
+    public const string HighReason = "Non-resident and a large single deposit. The source is a documented sale to an unrelated buyer.";
+
+    /// <summary>§8.1: the body of an approval at <paramref name="level"/>.</summary>
+    public static Dictionary<string, object?> ApproveBody(string level = "Enhanced", string rating = "High") => new()
+    {
+        ["level"] = level,
+        ["riskRating"] = rating,
+        ["riskRatingReason"] = HighReason,
+        ["note"] = null
+    };
+
     public static string Level(JsonElement item) => item.GetProperty("level").GetString()!;
 
     public static string[] Names(JsonElement array) =>
