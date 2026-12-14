@@ -4,7 +4,7 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Users;
 
 /// <summary>Due-diligence-decision R42: what the Customer item and list carry of a Customer's due diligence record, and
-/// the filter by its status.</summary>
+/// the filters by its status and by the status of its current submission (R48).</summary>
 internal static class CustomerStates
 {
     public const string NoneName = "None";
@@ -21,6 +21,9 @@ internal static class CustomerStates
 
     public static readonly string DueDiligenceStatusMessage =
         $"DueDiligenceStatus must be one or more of {string.Join(", ", DueDiligenceStatusNames)}, comma-separated.";
+
+    public static readonly string DueDiligenceSubmissionStatusMessage =
+        $"DueDiligenceSubmissionStatus must be one or more of {string.Join(", ", DueDiligenceStatusNames)}, comma-separated.";
 
     /// <summary>The names of a comma-separated filter, each trimmed; none when the filter is not sent.</summary>
     public static IReadOnlyList<string> Names(string? filter) =>

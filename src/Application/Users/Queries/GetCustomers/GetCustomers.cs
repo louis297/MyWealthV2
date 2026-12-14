@@ -28,6 +28,9 @@ public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
         RuleFor(query => query.DueDiligenceStatus)
             .Must(CustomerStates.IsDueDiligenceFilter)
             .WithMessage(CustomerStates.DueDiligenceStatusMessage);
+        RuleFor(query => query.DueDiligenceSubmissionStatus)
+            .Must(CustomerStates.IsDueDiligenceFilter)
+            .WithMessage(CustomerStates.DueDiligenceSubmissionStatusMessage);
         RuleFor(query => query.Restricted)
             .Must(value => value is null or "true" or "false")
             .WithMessage("Restricted must be true or false.");
@@ -95,6 +98,17 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
             query = query.Where(row =>
                 (includeNone && !records.Any(record => record.CustomerId == row.user.Id))
                 || records.Any(record => record.CustomerId == row.user.Id && statuses.Contains(record.Status)));
+        }
+
+        // Due-diligence-decision R48: the status of the current submission, which is the change when there is one.
+        if (request.DueDiligenceSubmissionStatus is { } submissionFilter)
+        {
+            var (includeNone, statuses) = CustomerStates.ParseDueDiligence(submissionFilter);
+            var records = db.DueDiligenceRecords.AsNoTracking();
+            query = query.Where(row =>
+                (includeNone && !records.Any(record => record.CustomerId == row.user.Id))
+                || records.Any(record =>
+                    record.CustomerId == row.user.Id && statuses.Contains(record.ChangeStatus ?? record.Status)));
         }
 
         // Due-diligence-decision R42: a restriction in force.
