@@ -38,7 +38,7 @@ public class GetDueDiligenceSubmissionsQueryHandler(IApplicationDbContext db, IC
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToList();
-        var view = await SubmissionView.CreateAsync(db, page, DueDiligenceReader.ReadsRating(currentUser), cancellationToken);
+        var view = await SubmissionView.CreateAsync(db, page, DueDiligenceReader.ReadsRating(currentUser), ScreeningReader.ReadsScreening(currentUser), cancellationToken);
         return new PagedList<DueDiligenceSubmissionDto>
         {
             Items = page.Select(view.Line).ToList(),
@@ -60,7 +60,7 @@ public class GetDueDiligenceSubmissionQueryHandler(IApplicationDbContext db, ICu
         var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: false, cancellationToken);
         var submission = record?.Submissions.SingleOrDefault(row => row.Number == request.Number)
                          ?? throw new NotFoundException("Submission", request.Number);
-        var view = await SubmissionView.CreateAsync(db, [submission], DueDiligenceReader.ReadsRating(currentUser), cancellationToken);
+        var view = await SubmissionView.CreateAsync(db, [submission], DueDiligenceReader.ReadsRating(currentUser), ScreeningReader.ReadsScreening(currentUser), cancellationToken);
         var restsOnIds = submission.RestsOn.Select(row => row.VerificationId).ToList();
         var restsOn = await db.IdentityVerifications.AsNoTracking()
             .Where(row => restsOnIds.Contains(row.Id))

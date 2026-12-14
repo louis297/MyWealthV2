@@ -49,11 +49,12 @@ internal static class DueDiligenceReader
         IApplicationDbContext db,
         int customerId,
         bool readsRating,
+        bool readsScreening,
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
         var indicators = DueDiligenceIndicators.Names(
-            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating);
+            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating, readsScreening);
         if (record is null)
         {
             return new DueDiligenceDto(
@@ -93,7 +94,7 @@ internal static class DueDiligenceReader
                 EvidenceReader.Unverified(party, submission, verifications)))
             .ToList();
         var approved = record.ApprovedSubmission;
-        var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, cancellationToken);
+        var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, readsScreening, cancellationToken);
         var withdrawn = verifications.Where(row => !row.IsInForce).Select(row => row.Id).ToHashSet();
         return new DueDiligenceDto(
             record.HolderKind.ToString(),

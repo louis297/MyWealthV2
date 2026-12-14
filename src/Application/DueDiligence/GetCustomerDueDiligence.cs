@@ -14,6 +14,6 @@ public class GetCustomerDueDiligenceQueryHandler(IApplicationDbContext db, ICurr
     {
         var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
         return await DueDiligenceReader.ItemAsync(
-            db, customer.Id, DueDiligenceReader.ReadsRating(currentUser), cancellationToken);
+            db, customer.Id, DueDiligenceReader.ReadsRating(currentUser), ScreeningReader.ReadsScreening(currentUser), cancellationToken);
     }
 }

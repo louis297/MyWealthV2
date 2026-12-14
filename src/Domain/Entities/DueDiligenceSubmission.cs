@@ -170,7 +170,9 @@ public class DueDiligenceSubmission : BaseAuditableEntity
                 {
                     (address, DueDiligenceIndicator.AddressOverseas),
                     (residency, DueDiligenceIndicator.TaxResidencyOverseas),
-                    (rating, DueDiligenceIndicator.HighRiskRating)
+                    (rating, DueDiligenceIndicator.HighRiskRating),
+                    (ShownPoliticallyExposedPersonMatch == true, DueDiligenceIndicator.PoliticallyExposedPersonMatch),
+                    (ShownSanctionsMatch == true, DueDiligenceIndicator.SanctionsMatch)
                 }
                 .Where(entry => entry.Shown).Select(entry => entry.Indicator).ToList()
             : null;

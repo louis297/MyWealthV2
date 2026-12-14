@@ -119,8 +119,12 @@ public class ScreeningApprovalTests : TestBase
         var hit = await OpenHitAsync(world, party);
         var item = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId)).Single();
         await DecisionHttp.ShouldBeNoContent(await DueDiligenceHttp.Send(HttpMethod.Post,
-            ScreeningHttp.HitPath(world.Customer.PublicId, hit, "match"), world.TenantAdmin.AccessToken,
-            new { note = "Our customer, a former deputy minister.", rowVersion = item.GetProperty("rowVersion").GetString() }));
+            ScreeningHttp.HitPath(world.Customer.PublicId, hit, "dismiss"), world.TenantAdmin.AccessToken,
+            new { note = "Born 1961, our customer 1984.", rowVersion = item.GetProperty("rowVersion").GetString() }));
+        item = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId)).Single();
+        await DecisionHttp.ShouldBeNoContent(await DueDiligenceHttp.Send(HttpMethod.Post,
+            ScreeningHttp.HitPath(world.Customer.PublicId, hit, "confirm"), world.SecondTenantAdmin.AccessToken,
+            new { rowVersion = item.GetProperty("rowVersion").GetString() }));
 
         await DecisionHttp.ShouldBeNoContent(await ApproveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId));
     }

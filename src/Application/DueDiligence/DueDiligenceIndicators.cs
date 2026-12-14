@@ -34,16 +34,30 @@ public static class DueDiligenceIndicators
             indicators.Add(DueDiligenceIndicator.HighRiskRating);
         }
 
+        // Due-diligence-screening R38: after the three, in this order.
+        if (matches?.Contains(ScreeningHitKind.PoliticallyExposedPerson) == true)
+        {
+            indicators.Add(DueDiligenceIndicator.PoliticallyExposedPersonMatch);
+        }
+
+        if (matches?.Contains(ScreeningHitKind.Sanctions) == true)
+        {
+            indicators.Add(DueDiligenceIndicator.SanctionsMatch);
+        }
+
         return indicators;
     }
 
-    /// <summary>R15: the names a caller reads; <c>HighRiskRating</c> only for one who reads a rating.</summary>
+    /// <summary>R15: the names a caller reads; <c>HighRiskRating</c> only for one who reads a rating, and (due-diligence-
+    /// screening R38) the two matches only for one who holds <c>due-diligence.screen</c>.</summary>
     public static IReadOnlyList<string> Names(
         IReadOnlyList<DueDiligenceIndicator> indicators,
         bool readsRating,
         bool readsScreening = false) =>
         indicators
             .Where(indicator => readsRating || indicator != DueDiligenceIndicator.HighRiskRating)
+            .Where(indicator => readsScreening
+                                || indicator is not (DueDiligenceIndicator.PoliticallyExposedPersonMatch or DueDiligenceIndicator.SanctionsMatch))
             .Select(indicator => indicator.ToString())
             .ToList();
 
@@ -59,6 +73,7 @@ public static class DueDiligenceIndicators
             .Where(profile => profile.UserId == customerId)
             .Select(profile => (TaxResidency?)profile.TaxResidency)
             .SingleOrDefaultAsync(cancellationToken);
-        return Of(record, residency);
+        var screening = await ScreeningReader.LoadAsync(db, record, cancellationToken);
+        return Of(record, residency, screening.Matches);
     }
 }
