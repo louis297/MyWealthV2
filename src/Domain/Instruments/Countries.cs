@@ -271,4 +271,7 @@ public static class Countries
 
     /// <summary>True for an assigned code written exactly as listed: two upper-case letters, no spaces.</summary>
     public static bool IsKnown(string? code) => code is not null && Codes.Contains(code);
+
+    /// <summary>The name of an assigned code, or null for a code that is not one.</summary>
+    public static string? NameOf(string? code) => All.FirstOrDefault(country => country.Code == code)?.Name;
 }

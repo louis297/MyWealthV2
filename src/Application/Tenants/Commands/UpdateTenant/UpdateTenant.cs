@@ -1,8 +1,11 @@
+using System.Text.Json;
 using FluentValidation.Results;
 using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.DueDiligence;
 using Microsoft.EntityFrameworkCore;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -29,6 +32,9 @@ public class UpdateTenantCommand : IRequest
     /// <summary>Due-diligence-decision R24: omitted or null leaves the list; sent, it replaces the list.</summary>
     public IReadOnlyList<RiskRatingInput>? RiskRatings { get; init; }
 
+    /// <summary>Due-diligence-screening R6: omitted or null leaves the settings; sent, it replaces all three.</summary>
+    public JsonElement? Screening { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }
@@ -50,10 +56,15 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
             .When(command => command.AllowedCustodyModes is not null);
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
+        RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
     }
 }
 
-public class UpdateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatalog catalog, IBrokerConnections brokerConnections)
+public class UpdateTenantCommandHandler(
+    IApplicationDbContext db,
+    ICurrencyCatalog catalog,
+    IBrokerConnections brokerConnections,
+    IScreeningConnections screeningConnections)
     : IRequestHandler<UpdateTenantCommand>
 {
     public async Task Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
@@ -119,6 +130,12 @@ public class UpdateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         if (request.FirmDetails is not null)
         {
             tenant.SetFirmDetails(FirmDetailsRule.ToFirmDetails(request.FirmDetails));
+        }
+
+        // Due-diligence-screening R6: omitted or null leaves the settings; sent, it replaces all three.
+        if (ScreeningRule.Parse(request.Screening, screeningConnections) is { } screening)
+        {
+            tenant.SetScreening(screening);
         }
 
         if (request.RiskRatings is null)

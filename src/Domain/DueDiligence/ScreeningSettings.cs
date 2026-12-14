@@ -1,3 +1,6 @@
+using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ValueObjects;
+
 namespace MyWealthV2.Domain.DueDiligence;
 
 /// <summary>
@@ -7,12 +10,22 @@ namespace MyWealthV2.Domain.DueDiligence;
 /// </summary>
 public sealed record ScreeningSettings(string? Connection, bool ApprovalWaits, int? RepeatDays)
 {
+    public const int RepeatDaysMax = 366;
+
     public const string ShapeMessage =
         "Screening must give a connection or null, approvalWaits as true or false, and repeatDays as null or a number from 1 to 366.";
 
-    /// <summary>R6: no connection, "approval waits" and 30 days.</summary>
+    /// <summary>R6: no connection, "approval waits" and 30 days. Starting values, not rules of law.</summary>
     public static ScreeningSettings Starting { get; } = new(null, true, 30);
 
-    public static ScreeningSettings Create(string? connection, bool approvalWaits, int? repeatDays) =>
-        new(connection, approvalWaits, repeatDays);
+    /// <summary>R6: a connection that is a connection name or none, and a repeat of 1 to 366 days or none.</summary>
+    public static ScreeningSettings Create(string? connection, bool approvalWaits, int? repeatDays)
+    {
+        if ((connection is not null && !BankConnectionName.IsValid(connection)) || repeatDays is < 1 or > RepeatDaysMax)
+        {
+            throw new DomainException(ShapeMessage);
+        }
+
+        return new ScreeningSettings(connection, approvalWaits, repeatDays);
+    }
 }

@@ -1,3 +1,4 @@
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -24,7 +25,7 @@ public class GetTenantsQueryValidator : AbstractValidator<GetTenantsQuery>
     }
 }
 
-public class GetTenantsQueryHandler(IApplicationDbContext db)
+public class GetTenantsQueryHandler(IApplicationDbContext db, IScreeningConnections screeningConnections)
     : IRequestHandler<GetTenantsQuery, PagedList<TenantDto>>
 {
     public async Task<PagedList<TenantDto>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
@@ -68,7 +69,7 @@ public class GetTenantsQueryHandler(IApplicationDbContext db)
 
         return new PagedList<TenantDto>
         {
-            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id])).ToList(),
+            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id], screeningConnections)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

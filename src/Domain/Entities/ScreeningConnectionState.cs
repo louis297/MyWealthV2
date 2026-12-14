@@ -25,11 +25,13 @@ public class ScreeningConnectionState
     /// <summary>A connection before its first send.</summary>
     public static ScreeningConnectionState Start(string connection) => new() { Connection = connection };
 
-    public void Succeeded(DateTimeOffset at)
-    {
-    }
+    /// <summary>R23: a send was answered and stored. The last failure stays, so a reader can tell which came later.</summary>
+    public void Succeeded(DateTimeOffset at) => LastSucceededAt = at.ToUniversalTime();
 
+    /// <summary>R23: a send failed. The last success stays.</summary>
     public void Failed(ScreeningFailure failure, DateTimeOffset at)
     {
+        LastFailure = failure;
+        LastFailedAt = at.ToUniversalTime();
     }
 }
