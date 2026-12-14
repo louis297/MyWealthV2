@@ -258,6 +258,22 @@ public static class DependencyInjection
             MyWealthV2.Infrastructure.Screening.ScreeningConnectionsConfiguration.Read(builder.Configuration, host));
         builder.Services.AddSingleton(connections);
         builder.Services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(connections);
+        // ADR 0021 rule 3: the check goes to the adapter its connection names.
+        builder.Services.AddHttpClient(MyWealthV2.Infrastructure.Screening.SimulatorScreeningChecks.HttpClientName);
+        builder.Services.AddSingleton<MyWealthV2.Infrastructure.Screening.IScreeningChecksAdapter, MyWealthV2.Infrastructure.Screening.SimulatorScreeningChecks>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.IScreeningChecks, MyWealthV2.Infrastructure.Screening.ScreeningChecksDispatcher>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.SendScreenings>();
+        if (host == MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker)
+        {
+            // R17: one run of a connection at a time; another sync registers the same lock when it runs first.
+            builder.Services.TryAddSingleton(sp =>
+            {
+                var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(Services.Database);
+                Guard.Against.Null(connectionString, message: $"Connection string '{Services.Database}' not found.");
+                return new SqlRunLock(connectionString);
+            });
+            builder.Services.AddScoped<MyWealthV2.Infrastructure.Screening.ScreeningSyncJob>();
+        }
     }
 
     /// <summary>
