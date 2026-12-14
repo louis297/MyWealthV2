@@ -52,6 +52,8 @@ internal static class DueDiligenceReader
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
+        var indicators = DueDiligenceIndicators.Names(
+            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating);
         if (record is null)
         {
             return new DueDiligenceDto(
@@ -69,7 +71,8 @@ internal static class DueDiligenceReader
                 null,
                 null)
             {
-                Level = nameof(DueDiligenceLevel.Standard)
+                Level = nameof(DueDiligenceLevel.Standard),
+                Indicators = indicators
             };
         }
 
@@ -113,7 +116,8 @@ internal static class DueDiligenceReader
             Convert.ToBase64String(record.RowVersion ?? []))
         {
             Level = submission.PreparedLevel.ToString(),
-            Enhanced = Enhanced(submission.Enhanced)
+            Enhanced = Enhanced(submission.Enhanced),
+            Indicators = indicators
         };
     }
 
