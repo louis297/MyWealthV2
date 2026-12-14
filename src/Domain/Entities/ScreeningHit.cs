@@ -82,6 +82,17 @@ public class ScreeningHit : BaseAuditableEntity
         Record(ScreeningHitActionKind.Matched, ScreeningHitStatus.Match, by, at, RequiredNote(note));
     }
 
+    /// <summary>R36: the restriction a match on a sanctions list set.</summary>
+    public void RecordRestriction(int restrictionId)
+    {
+        if (Kind != ScreeningHitKind.Sanctions || Status != ScreeningHitStatus.Match || RestrictionId is not null)
+        {
+            throw new DomainException("Only a hit on a sanctions list that is a match names the restriction it set, and once.");
+        }
+
+        RestrictionId = restrictionId;
+    }
+
     /// <summary>R27: a person proposes that the entry is not the party, and writes why.</summary>
     public void Dismiss(DueDiligenceActor by, DateTimeOffset at, string? note)
     {

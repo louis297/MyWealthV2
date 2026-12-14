@@ -9,5 +9,6 @@ public static class SanctionsMatchPermission
 {
     /// <summary>True when a caller who holds what <paramref name="holds"/> says may not mark a hit of
     /// <paramref name="kind"/> as a match.</summary>
-    public static bool Refuses(ScreeningHitKind kind, Func<string, bool> holds) => false;
+    public static bool Refuses(ScreeningHitKind kind, Func<string, bool> holds) =>
+        kind == ScreeningHitKind.Sanctions && !holds(Policies.CustomersRestrict);
 }

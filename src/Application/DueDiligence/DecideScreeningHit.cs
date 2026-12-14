@@ -4,6 +4,9 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Application.Users;
+using ForbiddenAccessException = MyWealthV2.Application.Common.Exceptions.ForbiddenAccessException;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.DueDiligence;
@@ -141,8 +144,38 @@ internal static class ScreeningHitActions
 public class MatchScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<MatchScreeningHitCommand>
 {
-    public Task Handle(MatchScreeningHitCommand request, CancellationToken cancellationToken) =>
-        ScreeningHitActions.ActAsync(db, currentUser, time, request, (hit, by, at) => hit.Match(by, at, request.Note), cancellationToken);
+    /// <summary>R36: the reason of the restriction a match on a sanctions list sets.</summary>
+    public const string RestrictionReason = "A screening hit on a sanctions list was marked as a match.";
+
+    public async Task Handle(MatchScreeningHitCommand request, CancellationToken cancellationToken)
+    {
+        var (customer, hit) = await ScreeningHitActions.LoadAsync(db, currentUser, request, cancellationToken);
+
+        // R1: after the hit was found in the caller's scope, from the caller and the kind of the hit.
+        if (SanctionsMatchPermission.Refuses(hit.Kind, policy => currentUser.Role is { } role && RolePermissions.Has(role, policy)))
+        {
+            throw new ForbiddenAccessException();
+        }
+
+        var caller = DueDiligenceActions.Caller(currentUser);
+        var at = time.GetUtcNow();
+        DueDiligenceActions.Act(() => hit.Match(caller, at, request.Note));
+        if (hit.Kind != ScreeningHitKind.Sanctions || await CustomerRestrictions.IsRestrictedAsync(db, customer.Id, cancellationToken))
+        {
+            await ScreeningHitActions.SaveAsync(db, cancellationToken);
+            return;
+        }
+
+        // R36: in the same transaction, a restriction set by the person who marked the match; the hit keeps it.
+        var restriction = CustomerRestriction.Set(customer.TenantId!.Value, customer.Id, RestrictionReason, caller.UserId, caller.Name, at);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.CustomerRestrictions.Add(restriction);
+            await ScreeningHitActions.SaveAsync(db, token);
+            hit.RecordRestriction(restriction.Id);
+            await ScreeningHitActions.SaveAsync(db, token);
+        }, cancellationToken);
+    }
 }
 
 public class DismissScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
