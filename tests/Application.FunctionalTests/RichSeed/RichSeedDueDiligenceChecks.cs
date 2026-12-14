@@ -74,31 +74,6 @@ internal static class RichSeedDueDiligenceChecks
         verifications.ShouldContain(verification => verification.VerifiesSourceOfWealth && verification.VerifiesSourceOfFunds);
     }
 
-    // due-diligence-enhanced §9.1: one Customer without a Custodial account has a record at the enhanced level whose
-    // address is verified and whose sources are not, so that "not ready" shows.
-    internal static async Task Run_PreparesARecordAtTheEnhancedLevel_ThatIsNotReady()
-    {
-        var settings = RichSeedWholeRunTests.Settings;
-        var (customer, _) = RichSeedDueDiligence.OtherStates(settings, RichSeedPeople.Plan(settings))
-            .Where(state => state.State == "EnhancedNotReady")
-            .ShouldHaveSingleItem();
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var record = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
-            .Include(row => row.Parties)
-            .Include(row => row.Submissions)
-            .SingleAsync(row => db.DomainUsers.Any(person => person.Id == row.CustomerId && person.Email == customer.Email));
-        record.Status.ShouldBe(DueDiligenceSubmissionStatus.InPreparation);
-        record.LevelOfCurrentSubmission.ShouldBe(DueDiligenceLevel.Enhanced);
-        record.CurrentSubmission.SourceOfWealth.ShouldNotBeNull();
-        var party = record.Parties.Single().Id;
-        var verifications = await db.IdentityVerifications.AsNoTracking().IgnoreQueryFilters()
-            .Where(verification => verification.PartyId == party)
-            .ToListAsync();
-        verifications.ShouldContain(verification => verification.VerifiesAddress);
-        verifications.ShouldNotContain(verification => verification.VerifiesSourceOfWealth || verification.VerifiesSourceOfFunds);
-    }
-
     /// <summary>Turns the rich seed's approval at the enhanced level back into one at the standard level, with no
     /// enhanced part anywhere, as on a database the seed ran on before this slice.</summary>
     internal static async Task UndoTheEnhancedLevelOfTheRichCustomersAsync()

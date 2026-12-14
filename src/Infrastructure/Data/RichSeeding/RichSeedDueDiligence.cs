@@ -12,8 +12,9 @@ using QuestPDF.Infrastructure;
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
 /// <summary>
-/// Due-diligence-decision §9.1: the due diligence records of the rich seed's Customers, written through the commands by
-/// the people the flow names. The Customer's Adviser writes the record, records a passport and a verification of it,
+/// Due-diligence-decision §9.1, due-diligence-enhanced §9.1: the due diligence records of the rich seed's Customers,
+/// written through the commands by the people the flow names. The Customer rated High is prepared and approved at the
+/// enhanced level, and one more record at that level is not ready. The Customer's Adviser writes the record, records a passport and a verification of it,
 /// and submits; the demo TenantAdmin approves or declines. Every person, document and number is invented (roadmap
 /// P12). On a host that takes copies, each document gets one: a generated picture that says it is a sample.
 /// </summary>
@@ -38,8 +39,10 @@ public static class RichSeedDueDiligence
         "The sale agreement shows a sale to an unrelated buyer. The bank statement shows the proceeds arriving in an account in the Customer's name. Both agree with what the Customer told us.";
 
     /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
-    /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none.</summary>
-    public static IReadOnlyList<string> OtherStateOrder { get; } = ["None", "InPreparation", "Ready", "Submitted", "Declined"];
+    /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none. Due-diligence-enhanced
+    /// §9.1: the last is a record at the enhanced level whose sources are not verified yet.</summary>
+    public static IReadOnlyList<string> OtherStateOrder { get; } =
+        ["None", "InPreparation", "Ready", "Submitted", "Declined", "EnhancedNotReady"];
 
     /// <summary>The Customers the seed opens a Custodial account for: those of rich-demo-seed R19, and the two of the
     /// firm work, in that order, each once.</summary>
@@ -119,6 +122,11 @@ public static class RichSeedDueDiligence
 
             await PrepareAsync(services, settings, directory, customer, complete: state != "InPreparation", verify: state != "InPreparation",
                 cancellationToken);
+            if (state == "EnhancedNotReady")
+            {
+                await PrepareEnhancedAsync(services, settings, directory, customer, verifySources: false, cancellationToken);
+            }
+
             if (state is "Submitted" or "Declined")
             {
                 await SubmitAsync(services, directory, customer, cancellationToken);
@@ -189,9 +197,7 @@ public static class RichSeedDueDiligence
             var richCustomers = rows.Where(row => row.Email.StartsWith("rich-customer-", StringComparison.Ordinal))
                 .Select(row => row.Id)
                 .ToList();
-            if (richCustomers.Count == 0
-                || await db.DueDiligenceRecords.IgnoreQueryFilters().AnyAsync(record => richCustomers.Contains(record.CustomerId), cancellationToken)
-                || people.Customers.Any(customer => rows.All(row => row.Email != customer.Email)))
+            if (richCustomers.Count == 0 || people.Customers.Any(customer => rows.All(row => row.Email != customer.Email)))
             {
                 return 0;
             }
@@ -200,10 +206,84 @@ public static class RichSeedDueDiligence
             {
                 directory.Add(row.Email, row.PublicId);
             }
+
+            if (await db.DueDiligenceRecords.IgnoreQueryFilters().AnyAsync(record => richCustomers.Contains(record.CustomerId), cancellationToken))
+            {
+                return await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
+            }
         }
 
         await RunAsync(services, settings, people, directory, cancellationToken);
         return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None");
+    }
+
+    /// <summary>
+    /// Due-diligence-enhanced §9.1: on a database the seed ran on before the enhanced level existed, the Customer whose
+    /// record is approved with a rating of the band High gets a submission at the enhanced level, approved by the demo
+    /// TenantAdmin. A submission that waits is returned first, and one in preparation is written over. It writes nothing
+    /// when a rich-seed Customer has an approval at the enhanced level. Returns the number of records it changed.
+    /// </summary>
+    private static async Task<int> TopUpEnhancedAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        PlannedCustomer? high = null;
+        DueDiligenceSubmissionStatus current;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var records = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+                .Include(record => record.Submissions)
+                .Where(record => db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-")))
+                .ToListAsync(cancellationToken);
+            if (records.Any(record => record.Submissions.Any(submission => submission.Level == DueDiligenceLevel.Enhanced)))
+            {
+                return 0;
+            }
+
+            var record = records.FirstOrDefault(row => row.ApprovedSubmission?.RiskRatingBand == RiskBand.High);
+            if (record is null)
+            {
+                return 0;
+            }
+
+            var email = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+                .Where(person => person.Id == record.CustomerId)
+                .Select(person => person.Email)
+                .SingleAsync(cancellationToken);
+            high = people.Customers.Single(customer => customer.Email == email);
+            current = record.CurrentSubmission.Status;
+        }
+
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var customerId = directory[high.Email];
+        if (current == DueDiligenceSubmissionStatus.Submitted)
+        {
+            var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+            await actor.SendAsync(tenantAdmin, new ReturnDueDiligenceCommand
+            {
+                CustomerId = customerId,
+                Note = "The rating High needs the enhanced level. Please prepare the record at that level.",
+                RowVersion = await RowVersionAsync(actor, tenantAdmin, customerId, cancellationToken)
+            }, cancellationToken);
+        }
+        else if (current is DueDiligenceSubmissionStatus.Approved or DueDiligenceSubmissionStatus.Declined)
+        {
+            var adviser = directory[high.AdviserEmail];
+            await actor.SendAsync(adviser, new StartDueDiligenceSubmissionCommand
+            {
+                CustomerId = customerId,
+                RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+            }, cancellationToken);
+        }
+
+        await PrepareEnhancedAsync(services, settings, directory, high, verifySources: true, cancellationToken);
+        await SubmitAsync(services, directory, high, cancellationToken);
+        await DecideAsync(services, directory, high, "High", cancellationToken);
+        return 1;
     }
 
     /// <summary>The first write of a record by the Customer's Adviser: complete, or without the purpose; with a
@@ -430,6 +510,7 @@ public static class RichSeedDueDiligence
         }, cancellationToken);
         var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
         var person = item.Parties[0].Person;
+        var relationship = item.Relationship;
         await actor.SendAsync(adviser, new SaveCustomerDueDiligenceCommand
         {
             Path = customerId,
@@ -451,12 +532,45 @@ public static class RichSeedDueDiligence
             ],
             Relationship = new DueDiligenceRelationshipBody
             {
-                Purpose = Purpose,
-                SourceOfFunds = SourceOfFunds,
-                ExpectedActivity = ExpectedActivity
+                Purpose = relationship.Purpose,
+                SourceOfFunds = relationship.SourceOfFunds,
+                ExpectedActivity = relationship.ExpectedActivity,
+                SourceOfWealth = relationship.SourceOfWealth
             },
+            Enhanced = item.Enhanced is { } enhanced
+                ? new DueDiligenceEnhancedBody
+                {
+                    Circumstances = [.. enhanced.Circumstances],
+                    Reason = enhanced.Reason,
+                    Examines = [.. enhanced.Examines]
+                }
+                : null,
             RowVersion = item.RowVersion
         }, cancellationToken);
+
+        // Due-diligence-enhanced R17: at the enhanced level the new address is verified again before a submit.
+        if (item.Enhanced is not null)
+        {
+            var partyId = item.Parties[0].Id;
+            var bill = await RecordSupportingAsync(services, actor, adviser, customerId, partyId, new RecordIdentityDocumentCommand
+            {
+                CustomerId = customerId,
+                PartyId = partyId,
+                Type = nameof(IdentityDocumentType.UtilityDocument),
+                Description = "Electricity bill at the new address"
+            }, cancellationToken);
+            await actor.SendAsync(adviser, new RecordIdentityVerificationCommand
+            {
+                CustomerId = customerId,
+                PartyId = partyId,
+                Verifies = [nameof(VerifiedParticular.Address)],
+                Method = nameof(VerificationMethod.Other),
+                Documents = [bill],
+                VerifiedOn = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd"),
+                Note = "Bill received by email from the Customer at the new address.",
+                RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+            }, cancellationToken);
+        }
     }
 
     private static SaveCustomerDueDiligenceCommand Write(
