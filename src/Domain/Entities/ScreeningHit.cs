@@ -12,6 +12,10 @@ public class ScreeningHit : BaseAuditableEntity
 {
     public const int OutsideIdMaxLength = 100;
 
+    public const string EntryChangedNote = "The list entry changed.";
+
+    public const string ParticularsChangedNote = "The screened name or date of birth changed.";
+
     public const string FourEyesMessage =
         "A hit must be confirmed as not a match by someone other than the person who proposed it.";
 
@@ -63,7 +67,7 @@ public class ScreeningHit : BaseAuditableEntity
 
     /// <summary>R24: the result of the latest screening.</summary>
     public ScreeningResult Latest =>
-        _results.SingleOrDefault(result => result.ScreeningId == LatestScreeningId) ?? _results[^1];
+        _results.LastOrDefault(result => result.ScreeningId == LatestScreeningId) ?? _results[^1];
 
     /// <summary>R24: what the hit says, as its latest result gave it.</summary>
     public ScreeningEntry Content => Latest.Entry;
@@ -110,12 +114,46 @@ public class ScreeningHit : BaseAuditableEntity
         Record(ScreeningHitActionKind.Reopened, ScreeningHitStatus.Open, by, at, RequiredNote(note));
     }
 
-    /// <summary>R31: an answer of <paramref name="screening"/> returned the entry of the hit again.</summary>
+    /// <summary>R31: an answer of <paramref name="screening"/> returned the entry of the hit again.
+    /// It gets the new result. It keeps its status when the content (everything but the score) and the screened name
+    /// and date of birth are as they were with its result before (<paramref name="previous"/>); otherwise it becomes
+    /// <c>Open</c> with a reopening that names no person. A hit that is <c>Open</c> already gets no action. A score that
+    /// changed reopens nothing.</summary>
     public void SeenAgain(
         DueDiligenceScreening screening,
         ScreeningEntry entry,
         ScreenedParticulars previous,
-        DateTimeOffset at) => throw new NotImplementedException();
+        DateTimeOffset at)
+    {
+        if (screening.Kind != ScreeningKind.Provider || screening.Status != ScreeningStatus.Answered
+            || screening.PartyId != PartyId || screening.Connection != Connection)
+        {
+            throw new DomainException("A hit is seen again by an answered screening of its party on its connection.");
+        }
+
+        if (!entry.IsValid)
+        {
+            throw new DomainException(ScreeningEntry.Message);
+        }
+
+        var note = !entry.SameContentAs(Content) ? EntryChangedNote
+            : screening.Particulars != previous ? ParticularsChangedNote
+            : null;
+        _results.Add(ScreeningResult.Create(screening, OutsideId, entry));
+        LatestScreeningId = screening.Id;
+        LastSeenAt = at;
+
+        // R36: a hit that set a restriction stays of the kind Sanctions.
+        if (RestrictionId is null)
+        {
+            Kind = entry.Kind;
+        }
+
+        if (note is not null && Status != ScreeningHitStatus.Open)
+        {
+            Record(ScreeningHitActionKind.Reopened, ScreeningHitStatus.Open, null, at, note);
+        }
+    }
 
     /// <summary>
     /// R21, R24: a new hit of <paramref name="partyId"/>, <c>Open</c>, with the result <paramref name="screening"/>

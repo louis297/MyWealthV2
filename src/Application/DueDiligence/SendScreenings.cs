@@ -122,11 +122,17 @@ public class SendScreenings(
                           && hit.OutsideId != null
                           && outsideIds.Contains(hit.OutsideId))
             .ToDictionaryAsync(hit => hit.OutsideId!, cancellationToken);
+        var latestIds = existing.Values.Select(hit => hit.LatestScreeningId).Distinct().ToList();
+        var previous = await db.DueDiligenceScreenings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => latestIds.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => row.Particulars, cancellationToken);
         screening.Answer(stored.Reference, stored.More, at);
         foreach (var (outsideId, entry) in stored.Hits)
         {
-            if (existing.ContainsKey(outsideId))
+            // R31: an entry the party has a hit of gets a new result, not a second hit.
+            if (existing.TryGetValue(outsideId, out var seen))
             {
+                seen.SeenAgain(screening, entry, previous[seen.LatestScreeningId], at);
                 continue;
             }
 
