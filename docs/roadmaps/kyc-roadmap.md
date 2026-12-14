@@ -34,6 +34,7 @@ related:
   - ../features/rich-seed-outside-development.md
   - ../customer-portal/customer-portal.md
   - ../adviser-portal/adviser-portal.md
+  - ../adviser-portal/adviser-portal-due-diligence.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
   - ../adr/0012-user-activation-invite-deferred.md
@@ -317,7 +318,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Why its own item:** the project writes the server first and the pages from a portal spec; and the first three items are not usable by a firm without a page.
 - **Depends on:** KY1 to KY3.
 - **Also decide:** Q13 (what a Customer sees); whether the list is a page of its own or a card on the Dashboard beside "Waiting for someone"; how a copy of a document is shown (in the page, or as a download only) so that it does not stay in a browser cache.
-- **Specs:** one in `adviser-portal/` and one in `customer-portal/`.
+- **Specs:** one in `adviser-portal/` and one in `customer-portal/`. The first is [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (`review`, 2026-12-14). What it proposes: a tab Due diligence on the customer page, second of six, with the state of the record and its actions, the particulars, the evidence, the submissions and the restriction; a decision card on the tab for a TenantAdmin who did not submit; forms as pages for the record, a document and a verification; a page for one document, where the full number and a copy are fetched only when asked for; a copy shown in the page from memory and not downloaded; the list of what waits as the Customers list with a filter, a count on the nav item Customers and a line in "Waiting for someone", and no page of its own; no count of records in preparation for longer than a number of days, which waits for the settings of KY7; the reason beside a Custodial account that cannot be opened, before the form is sent; no help text on the pathways of the code of practice. It needs three small server changes: a filter of the Customer list by the current submission, because the filter of KY3 does not list a change that waits beside an approval; the prefix `/countries` on the Adviser Portal BFF; and two rules of that BFF's proxy, so that a copy is forwarded without the retry buffer and `no-store` reaches the browser. Its eighteen points wait for confirmation.
 
 ### KY5. Enhanced due diligence
 
@@ -441,7 +442,7 @@ Each step depends only on earlier steps.
 | 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); landed 2026-12-12. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
 | 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | accepted (2026-12-13); landed 2026-12-14 |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | [features/due-diligence-decision.md](../features/due-diligence-decision.md) | accepted (2026-12-14); landed 2026-12-14. It refines Q4: a restriction refuses a buy order and not a sell order |
-| 4 | KY4 pages for the first three items | — | — | not started |
+| 4 | KY4 pages for the first three items | — | [adviser-portal/adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | spec in review (2026-12-14), for the Adviser Portal. Its eighteen points wait for confirmation |
 | 5 | KY5 enhanced due diligence | — | — | not started |
 | 6 | KY6 screening | — | — | not started |
 | 7 | KY7 ongoing due diligence | — | — | not started |

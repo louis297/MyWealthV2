@@ -14,6 +14,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-14 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | review | adviser-portal |
+| 2026-12-14 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-14 | [API design](api-design.md) | accepted | . |
 | 2026-12-14 | [Architecture](architecture.md) | draft | . |
 | 2026-12-14 | [Database design](database-design.md) | draft | . |
@@ -110,7 +112,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adviser Portal — Performance pages](adviser-portal/adviser-portal-performance.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Valuation of a day](adviser-portal/adviser-portal-valuation-of-a-day.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
-| 2026-12-06 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-06 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal — Performance pages](customer-portal/customer-portal-performance.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
