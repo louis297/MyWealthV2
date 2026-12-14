@@ -183,6 +183,11 @@ function recordTags(customerId: string) {
   ];
 }
 
+/** A restriction changes the restrictions and the Customer's item and list, which carry `restricted`. */
+function restrictionTags(customerId: string) {
+  return [{ type: "Restriction" as const, id: customerId }, { type: "Customer" as const, id: customerId }, "Customer" as const];
+}
+
 /** The body of the record form, due-diligence-records R22. */
 export type SaveRecordBody = {
   holderKind: string;
@@ -290,6 +295,18 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    restrictCustomer: builder.mutation<{ id: string }, { customerId: string; reason: string }>({
+      query: ({ customerId, reason }) => ({ url: `${customerPath(customerId)}/restrictions`, method: "POST", body: { reason } }),
+      invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
+    }),
+    liftRestriction: builder.mutation<void, { customerId: string; restrictionId: string; note: string }>({
+      query: ({ customerId, restrictionId, note }) => ({
+        url: `${customerPath(customerId)}/restrictions/${restrictionId}/lift`,
+        method: "POST",
+        body: { note },
+      }),
+      invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
+    }),
   }),
 });
 
@@ -307,4 +324,6 @@ export const {
   useRemoveCopyMutation,
   useRecordVerificationMutation,
   useWithdrawVerificationMutation,
+  useRestrictCustomerMutation,
+  useLiftRestrictionMutation,
 } = dueDiligenceApi;
