@@ -14,7 +14,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-14 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | review | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2026-12-14 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-14 | [API design](api-design.md) | accepted | . |
 | 2026-12-14 | [Architecture](architecture.md) | draft | . |
@@ -37,6 +43,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-14 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
+| 2026-12-14 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-14 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
@@ -57,7 +64,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-12 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
-| 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
@@ -84,7 +90,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
@@ -101,7 +106,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [FX Rates](features/fx-rates.md) | accepted | features |
 | 2026-12-07 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-07 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
-| 2026-12-07 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-07 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-07 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-07 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
@@ -146,8 +150,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-04 | [Adviser Portal — Control widths](adviser-portal/adviser-portal-control-widths.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Ledger check](adviser-portal/adviser-portal-ledger-check.md) | accepted | adviser-portal |
-| 2026-12-04 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
-| 2026-12-04 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
 | 2026-12-04 | [Frontend implementation notes](adviser-portal/frontend-implementation-notes.md) | review | adviser-portal |
@@ -155,9 +157,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-04 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-04 | [Fix - Names in place of PublicIds on the Adviser Portal pages](fixes/names-not-ids.md) | accepted | fixes |
 | 2026-12-03 | [Adviser Portal — Dashboard, net worth in two parts, customers and holdings](adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted | adviser-portal |
-| 2026-12-03 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-03 | [Adviser Portal — Period close](adviser-portal/adviser-portal-period-close.md) | accepted | adviser-portal |
-| 2026-12-03 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-03 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-02 | [Back Office — Advisory fee runs](backoffice/back-office-advisory-fees.md) | accepted | backoffice |
 | 2026-12-02 | [Back Office](backoffice/README.md) | accepted | backoffice |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-27
-last_updated: 2026-12-07
+last_updated: 2026-12-14
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -166,7 +166,7 @@ What the rows mean for other tax years (R10, R11). The first three lines are the
 | --- | --- |
 | R4 | **Meaning.** `issuerCountry` is the country the issuer of the Instrument is tax resident in, after any double tax agreement. For a fund or a unit trust it is the country of the fund. It is not the country of the exchange, not the quote currency, and not always the country of incorporation. It is optional: `null` means not stated. An Instrument has one issuer country, not one per tax year. |
 | R5 | **Shape.** An ISO 3166-1 alpha-2 code: two letters, trimmed and stored upper case. It must be a code of `Countries` (R6), else 400 `errors.IssuerCountry`, `IssuerCountry must be an ISO 3166-1 alpha-2 country code.` So `GB` is accepted and `UK` is refused. |
-| R6 | **`Countries`.** A constant list in Domain of the officially assigned ISO 3166-1 alpha-2 codes, each with its English short name, taken from the standard when this slice is built. It changes only with an amendment to this spec, as `WithholdingRates` does. There is no table, no flag and no write route. `GET /countries` returns every entry as `{ code, name }`, sorted by name, without paging. |
+| R6 | **`Countries`.** A constant list in Domain of the officially assigned ISO 3166-1 alpha-2 codes, each with its English short name, taken from the standard when this slice is built. It changes only with an amendment to this spec, as `WithholdingRates` does. There is no table, no flag and no write route. `GET /countries` returns every entry as `{ code, name }`, sorted by name, without paging. The Adviser Portal calls it for the forms of a due diligence record and of an identity document, through a prefix of its BFF ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) DD14; accepted 2026-12-14, not landed). |
 
 ### 4.3 FIF treatment
 
@@ -601,3 +601,4 @@ Earlier changes to this spec since its acceptance are in git.
 | Date | Spec | Rules touched |
 | --- | --- | --- |
 | 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | R24, R25, §1.1, §5.1, §10, §11 (lock row "Seeds", points 9 and 10) |
+| 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | R6: the Adviser Portal calls `GET /countries`. No rule changed. Accepted, not landed |

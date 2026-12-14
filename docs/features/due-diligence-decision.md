@@ -6,6 +6,7 @@ owner: ""
 created: 2026-12-14
 last_updated: 2026-12-14
 related:
+  - ../adviser-portal/adviser-portal-due-diligence.md
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
   - ../function-plan.md
@@ -282,9 +283,10 @@ Every action is a `POST` under `/users/customers/{customerId}/due-diligence` and
 | R39 | **The staff read.** `GET /users/customers/{customerId}/due-diligence` (due-diligence-records R20) returns the content of the current submission and gains: `status` and `change` (R5); `since`; `ready` (R7); `submission`, `{ number, status, submittedBy, submittedAt, returned, decision }` of the current submission, where `returned` is `null` or `{ by, at, note }` and `decision` is `null` or the object below; and `approved`, `null` or `{ number, decision, evidenceWithdrawn }` of the approved submission. A decision is `{ outcome, by, at, adviser, level, note, riskRating, riskRatingReason }`: `outcome` is `Approved` or `Declined`; `riskRating` is `{ name, band }`. `evidenceWithdrawn` is `true` when a verification the approved submission rests on has been withdrawn since. A person is `{ id, name }` with the name the submission kept. For a Customer with no record: `"status": "None"`, `false` for `ready`, and `null` for the rest. |
 | R40 | **What only the people who decide read.** `riskRating`, `riskRatingReason` and the `note` of an approval are returned to a caller who holds `due-diligence.approve`. For any other caller the three fields are left out of the decision. The level, who decided and when, and the note of a decline or of a return are read by everyone who reads the record: the person who prepared a record must know why it came back (roadmap Q9). |
 | R41 | **The submissions.** `GET …/due-diligence/submissions` → the submissions of the record in the list envelope, newest number first: `number`, `status`, `submittedBy`, `submittedAt`, `returned`, `decision`, and `discarded` (`null` or `{ by, at }`). `GET …/due-diligence/submissions/{number}` → one, with its content (`parties` with `id`, `kind`, `role` and `person`; `relationship`) and `restsOn`, the ids of the verifications it rests on; the evidence read returns each of them (due-diligence-evidence R31). A discarded submission has empty content. R40 holds for both. |
-| R42 | **The Customer item and list.** The item of `GET /users/customers/{id}` and each item of `GET /users/customers` gain `dueDiligence`, `{ "status", "change", "since" }`, and `restricted` (`true` or `false`). The list gains two filters: `dueDiligenceStatus`, one or more names of `None`, `InPreparation`, `Submitted`, `Declined` and `Approved`, comma-separated (an unknown name → 400 `errors.DueDiligenceStatus`), and `restricted` (`true` or `false`; any other value → 400 `errors.Restricted`). They combine with the other filters by "and", inside the caller's scope. This is the list of the Customers with no record that due-diligence-records R25 left to this item. The item gains no rating, no level and no name of a person. |
+| R42 | **The Customer item and list.** The item of `GET /users/customers/{id}` and each item of `GET /users/customers` gain `dueDiligence`, `{ "status", "change", "since" }`, and `restricted` (`true` or `false`). The list gains two filters: `dueDiligenceStatus`, one or more names of `None`, `InPreparation`, `Submitted`, `Declined` and `Approved`, comma-separated (an unknown name → 400 `errors.DueDiligenceStatus`), and `restricted` (`true` or `false`; any other value → 400 `errors.Restricted`). They combine with the other filters by "and", inside the caller's scope. This is the list of the Customers with no record that due-diligence-records R25 left to this item. The item gains no rating, no level and no name of a person. A third filter, by the current submission, is R48. |
 | R43 | **The Customer's own read.** `GET /users/me/due-diligence` (due-diligence-records R24) gains `status`: `Approved` when the record is `Approved`, else `InProgress`. It returns the particulars of the current submission, as today. Nothing else of this spec reaches a Customer: no `change`, no level, no rating, no note, no name of who submitted or decided, no restriction (roadmap P8, Q13). The words a page shows for the two values are KY4's. |
 | R44 | **The tenant item** carries `riskRatings` (R24). |
+| R48 | **A filter by the current submission.** `GET /users/customers` takes an optional `dueDiligenceSubmissionStatus`: one or more names of `None`, `InPreparation`, `Submitted`, `Declined` and `Approved`, comma-separated; an unknown name → 400 `errors.DueDiligenceSubmissionStatus`. It keeps the Customers whose record has a current submission (R4) of one of those statuses, and with `None` the Customers with no record. For a record that is the `change` of R5 when it is not `null`, and the `status` otherwise. It combines with the other filters by "and", inside the caller's scope, before paging, and `totalCount` counts the filtered set. The Customer item does not change. `dueDiligenceStatus` (R42) filters by the status of the record, so it does not list a change that waits beside an approval; this filter does. Added by [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), "Server part" S1 (accepted 2026-12-14, not landed). |
 
 ### 4.9 What never leaves, and what stays
 
@@ -416,7 +418,7 @@ Changed:
 | GET, PUT | `/users/customers/{customerId}/due-diligence` | The read gains the fields of R39; the write is refused outside preparation (R6) |
 | GET | `/users/me/due-diligence` | `status` (R43) |
 | POST | `…/due-diligence/parties/{partyId}/verifications`, `…/due-diligence/verifications/{verificationId}/withdraw` | Refused while the record is submitted (R8) |
-| GET | `/users/customers`, `/users/customers/{id}` | `dueDiligence` and `restricted`; two filters on the list (R42) |
+| GET | `/users/customers`, `/users/customers/{id}` | `dueDiligence` and `restricted`; two filters on the list (R42), and a third, `dueDiligenceSubmissionStatus` (R48; accepted 2026-12-14, not landed) |
 | POST, PUT, GET | `/tenants`, `/tenants/{id}`, `/tenants/by-code/{code}` | `riskRatings` (R24, R44) |
 | POST | `/accounts`, `/accounts/{id}/reopen` | The gate and the restriction for a Custodial account (R26, R27, R33) |
 | POST | `/orders`, `/in-kind-transfers`, `/in-kind-transfers/{id}/approve`, `/statement-lines/{id}/match`; the rebalance routes | The restriction (R33) |
@@ -562,6 +564,7 @@ The tenant item gains:
 | A lift of a lifted restriction | 400 `errors.Restriction` |
 | `riskRatings` of a wrong shape on a tenant write | 400 `errors.RiskRatings` |
 | An unknown name in `dueDiligenceStatus`; a `restricted` that is not `true` or `false` | 400 `errors.DueDiligenceStatus` / `errors.Restricted` |
+| An unknown name in `dueDiligenceSubmissionStatus` (R48) | 400 `errors.DueDiligenceSubmissionStatus` |
 | A Custodial account opened or reopened for a Customer whose record is not approved | 400 `due_diligence_not_approved` |
 | A flow of R33 for a restricted Customer, but a rebalance | 400 `customer_restricted` |
 | A rebalance for a restricted Customer | `account_not_eligible` |
@@ -585,11 +588,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The section "Due diligence" of the Customer page, the list of what waits, the mark of a restricted Customer and the Customer's own status are KY4, with a spec in `adviser-portal/` and one in `customer-portal/`.
+None in this slice. The section "Due diligence" of the Customer page, the list of what waits, the mark of a restricted Customer and the Customer's own status are KY4, with a spec in `adviser-portal/` and one in `customer-portal/`. The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed): the tab Due diligence of the customer page, the decision card, the restriction, the column and the filters of the Customers list, the count of what waits for a decision, and the reason beside a Custodial account that cannot be opened.
 
 Three pages that exist meet a value they do not know:
 
-- The Bank receipts page labels each unmatched reason (deposit-matching D34), and the migration batch page labels each issue. Their labels for `CustomerRestricted` are written in KY4's portal spec. To check when building: what each page shows for a name it has no label for.
+- The Bank receipts page labels each unmatched reason (deposit-matching D34), and the migration batch page labels each issue. The label of `CustomerRestricted` on the Bank receipts pages is "Customer restricted", and the migration batch page shows the message of an issue and needs none ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) DD26). To check when building: what each page shows for a name it has no label for.
 - The Back Office tenant form does not send `riskRatings`, so a Tenant made there gets the starting list and an update leaves the list alone. A form for it is a Back Office spec of its own.
 
 ### 9.1 Seeds, fixtures and hosting
@@ -744,7 +747,7 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Due diligence st
 Still open, not this slice:
 
 - The states of a Customer without a Custodial account in the rich seed at a scale too small to have such Customers
-- The pages, the labels of the new reasons and the Back Office form for the risk ratings (KY4, and a Back Office spec)
+- The Back Office form for the risk ratings (a Back Office spec). The staff pages and the labels of the new reasons have their spec: [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed)
 - The enhanced level and an approval reserved for a senior person (KY5)
 - Whether an approval waits for a screening answer (KY6)
 - A reason to look again, a review date per rating, withdrawn evidence as a reason, and a record that names a rating the list no longer has (KY7)
@@ -831,3 +834,9 @@ Each doc was changed in place when this spec was accepted (2026-12-14), except t
 | What a restriction never refuses (R34, R35) | — | functional `DueDiligence/RestrictionWayOutTests.cs` |
 | Nothing in a log, an event or another item (R45, R46) | the `ToString()` of the command classes | functional `DueDiligencePrivacyTests.cs` |
 | Seeds (§9.1) | `src/Infrastructure/Data/TestSeed.cs`; `src/Infrastructure/Data/RichSeeding/RichSeedDueDiligence.cs`, `RichSeed.cs` | integration `AppliedSchema/TestSeedDueDiligenceTests.cs`; unit `tests/Application.UnitTests/RichSeeding/RichSeedDueDiligencePlanTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs` |
+---
+## 15. History
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/features/due-diligence-decision.md`).
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | A new rule, R48: the filter `dueDiligenceSubmissionStatus` of the Customer list. R42, §8 and §8.2 point to it. §9: the staff pages and the label of `CustomerRestricted`. "Still open": the pages leave it. Accepted, not landed |

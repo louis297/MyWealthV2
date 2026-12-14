@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Due diligence pages
-status: review
+status: accepted
 language: en
 created: 2026-12-14
 updated: 2026-12-14
@@ -40,7 +40,7 @@ This cut writes the roadmap's **Q13** as page rules, as far as it concerns the s
 
 It needs **three small server changes**, all in "Server part": one optional filter on the list of Customers, one prefix on the allow-list of this portal's BFF, and two rules of the BFF's proxy for the upload and the view of a copy. No table, script, permission, problem code, Domain type or job.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-14), not landed. It is the build contract of this cut. The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that a Customer "is verified", "is compliant" or "passed" anything (roadmap P9). A page says what a person of the firm did, with their name and the day.
 
@@ -490,13 +490,13 @@ The record of a Customer is the most personal thing the portal shows (roadmap P5
 
 ## Server part
 
-Three changes. Each belongs to the Feature Spec that owns the rule, and is added there in place when this file is accepted. The text is repeated here so that the cut can be read from one file. If the two differ, the Feature Spec is right.
+Three changes. Each belongs to the Feature Spec that owns the rule, and was added there in place when this file was accepted (2026-12-14). The text is repeated here so that the cut can be read from one file. If the two differ, the Feature Spec is right.
 
 **Why changes in place and not a Feature Spec of their own.** Together they are one optional parameter on one read, one prefix, and two rules of a proxy. None adds a route, a table, a script, a permission, a problem code or a Domain type, and none changes an answer for a caller of today. The page structure cut added a parameter to two reads the same way ([adviser-portal-page-structure.md](adviser-portal-page-structure.md), "Server part").
 
 ### S1. A filter by the current submission
 
-A new rule of [due-diligence-decision.md](../features/due-diligence-decision.md), **R48**, to which its R42 and [customers.md](../features/customers.md) R18 point:
+Rule **R48** of [due-diligence-decision.md](../features/due-diligence-decision.md), to which its R42 and [customers.md](../features/customers.md) R18 point:
 
 > `GET /users/customers` takes an optional `dueDiligenceSubmissionStatus`: one or more names of `None`, `InPreparation`, `Submitted`, `Declined` and `Approved`, comma-separated; an unknown name → 400 `errors.DueDiligenceSubmissionStatus`. It keeps the Customers whose record has a **current submission** (R4) of one of those statuses, and with `None` the Customers with no record. For a record that is the `change` of R5 when it is not `null`, and the `status` otherwise. It combines with the other filters by "and", inside the caller's scope, before paging, and `totalCount` counts the filtered set. The Customer item does not change.
 
@@ -515,7 +515,7 @@ Tests, written first, in `Application.FunctionalTests`, `Users/Customers/Custome
 
 ### S3. A copy through the proxy
 
-Two new rules of [bff-adviser-portal.md](../features/bff-adviser-portal.md), **R25** and **R26**:
+Rules **R25** and **R26** of [bff-adviser-portal.md](../features/bff-adviser-portal.md):
 
 > **R25. A body that is a file is sent once.** A proxied request that has a body whose media type is not `application/json` is forwarded as a stream, without the buffer that lets a request be sent again (R7). Before it is forwarded, an access token that has expired, or expires within one minute, is refreshed under §4.1. A 401 from `webapi` is then not retried: the BFF clears its cookie and answers 401, as when a refresh fails.
 >
@@ -661,9 +661,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Accepted 2026-12-14 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **Two portal specs, with the server part in this one; the ids here are `DD`.** Recommended: roadmap Q18 asks for two portal specs, and the three server changes fit in one section, as the one of the page structure cut did. Alternative: a Feature Spec for the filter and the two proxy rules, accepted before this file, as the accounts list had.
 2. **The list of what waits is the Customers list with a filter, not a page of its own** (roadmap KY4 "Also decide"). Recommended: due-diligence-decision point 20 already put the state of a record on the Customer list "with two filters", so that the list is in the scope the Customers list has. A record is reached through its Customer, and a second list of the same people would need the same search, the same Adviser filter and the same paging. It adds no nav item to a nav of 24. Alternative: a page "Due diligence" with a nav item in "Customers and accounts", which gives KY7 a place for the reasons to look again; KY7 can add it when it knows its columns.
@@ -696,7 +696,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **The submissions table needs the earlier submissions to know whether Discard is offered.** The staff read does not say whether the current submission has a decided one before it; the first page of the submissions does.
 - **A firm with a renamed or removed risk rating** still shows the old name on the approvals that carry it (due-diligence-decision R25). The select offers the list of today.
 - **The tenant type of the portal has no `riskRatings` yet.** The read carries it since KY3; the type gains it in this cut.
-- **`customers.md` and the page contract give a Customer page of five tabs.** PS16 is changed in place when this file is accepted.
+- **`customers.md` and the page contract gave a Customer page of five tabs.** PS16 and D5 were changed in place when this file was accepted.
 
 ---
 
@@ -717,25 +717,25 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed rule says that it is accepted and not landed. The rows marked "with the code" change when the cut lands.
 
 | Doc | Change |
 | --- | --- |
 | [adviser-portal-page-structure.md](adviser-portal-page-structure.md) | Routes: the six routes. PS16: the tab Due diligence, second of six. History row |
-| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | Routes. D17, D21, D33: the Custodial option for a Customer who is restricted or not approved (DD25). D34, D35: the label of `CustomerRestricted` (DD26). A section "Due diligence pages" that points here. History row |
-| [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) | "Waiting for someone": the line Due diligence, first; four counts. WF6. History row |
+| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | Routes. D5: six tabs. D17, D21: the Custodial option for a Customer who is restricted or not approved (DD25); D33 is unchanged. D34: the label of `CustomerRestricted` (DD26), which D35 shows by the same function. A section "Due diligence pages" that points here. History row |
+| [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) | "Waiting for someone": the line Due diligence, first; four counts. WF6, WF7, WF8, WF15. A new section, History |
 | [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | "Groups": the count of Customers, for a TenantAdmin. "Counts" and NG7: four calls. History row |
 | [adviser-portal-page-pass.md](adviser-portal-page-pass.md) | "Tones", People and accounts: the states of a due diligence record and the mark Restricted |
 | [adviser-portal.md](adviser-portal.md) | Cut C, the Customers list: the column, the mark and the filters, with a pointer here |
-| [README.md](README.md) | The row of this file: accepted |
-| [features/due-diligence-decision.md](../features/due-diligence-decision.md) | A new rule R48 (S1), with R42, §8 and §8.2 pointing to it. §9: the pages are this file and the Customer Portal file. "Still open": the pages and the labels leave it. History row |
+| [README.md](README.md) | The row of this file: accepted, not landed |
+| [features/due-diligence-decision.md](../features/due-diligence-decision.md) | A new rule R48 (S1), with R42, §8 and §8.2 pointing to it. §9: the staff pages are this file, and the label of `CustomerRestricted`. "Still open": the pages and the labels leave it. A new section, History |
 | [features/customers.md](../features/customers.md) | R18 and §8.2: `dueDiligenceSubmissionStatus`. History row |
-| [features/due-diligence-records.md](../features/due-diligence-records.md), [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | §9: the pages are this file and the Customer Portal file. "Still open": the pages and the buffer of the BFF leave it; the help text on the pathways stays. History rows |
-| [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | R20 and §8.3: the prefix `/countries`; the `/users` row names the pages. New rules R25 and R26 (S3). History row |
-| [features/bff-customer-portal.md](../features/bff-customer-portal.md) | A line: R25 and R26 are not this BFF's |
+| [features/due-diligence-records.md](../features/due-diligence-records.md), [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | §9: the staff pages are this file. "Still open": the pages and the buffer of the Adviser Portal BFF leave it; the help text on the pathways stays. History rows |
+| [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3, the table R20 points to: the prefix `/countries`; the `/users` row names the pages. New rules R25 and R26 (S3). History row |
+| [features/bff-customer-portal.md](../features/bff-customer-portal.md) | A History row: R25, R26 and the prefix are not this BFF's |
 | [features/instrument-tax-attributes.md](../features/instrument-tax-attributes.md) | R6: a portal page calls `GET /countries` |
 | [features/tenants.md](../features/tenants.md) | The risk ratings: the decision card of the Adviser Portal reads them |
-| [api-design.md](../api-design.md) | The Customers row: the parameter. Change log |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules. §1.1 and §3: a page shows the record |
+| [api-design.md](../api-design.md) | §7.4: the parameter. Change log |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules, for the staff. With the code: §1.1 and §3, a page shows the record |
 | [glossary.md](../glossary.md) | "Waiting for someone": four counts. "Due diligence status": the words a page shows |
-| [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | The roadmap row; §7, the row "KYC / AML" |
+| [docs/README.md](../README.md), [function-plan.md](../function-plan.md), [features/README.md](../features/README.md) | "Current work" names this file as open; the roadmap row; §7, the row "KYC / AML"; the paragraph on the roadmap |
