@@ -13,10 +13,12 @@ public sealed record EvidencePartyDto(
     IReadOnlyList<IdentityDocumentDto> Documents,
     IReadOnlyList<IdentityVerificationDto> Verifications);
 
-/// <summary>R31, R32: an identity document; <see cref="Number"/> is masked but on the read of R32.</summary>
+/// <summary>R31, R32: a document; <see cref="Number"/> is masked but on the read of R32. Due-diligence-enhanced R20:
+/// with its group, <c>Identity</c> or <c>Supporting</c>.</summary>
 public sealed record IdentityDocumentDto(
     Guid Id,
     string Type,
+    string Group,
     string? Description,
     string? IssuingCountry,
     string? IssuingCountryName,

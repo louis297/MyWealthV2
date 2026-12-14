@@ -154,6 +154,7 @@ internal static class EvidenceReader
         DateOnly today) => new(
         document.PublicId,
         document.Type.ToString(),
+        document.Group.ToString(),
         document.Description,
         document.IssuingCountry,
         document.IssuingCountry is { } code ? CountryName(code) : null,
