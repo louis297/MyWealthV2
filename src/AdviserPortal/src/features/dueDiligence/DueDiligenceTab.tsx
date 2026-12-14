@@ -38,6 +38,7 @@ import {
   VerificationsTable,
 } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
+import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
 import { roles } from "@/features/session/roles";
@@ -81,6 +82,7 @@ export function CustomerDueDiligenceTab() {
         record={data}
         actions={<RecordActions customerId={id} record={data} submissions={submissions.data?.items ?? []} actions={actions} />}
       />
+      <DecisionCard customerId={id} record={data} refetch={record.refetch} />
       <Particulars customerId={id} record={data} evidence={evidence.data} />
       <EvidenceSection customerId={id} record={data} evidence={evidence.data} />
       {hasRecord && submissions.data ? (
