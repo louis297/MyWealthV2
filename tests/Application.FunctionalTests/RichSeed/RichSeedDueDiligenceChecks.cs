@@ -54,7 +54,8 @@ internal static class RichSeedDueDiligenceChecks
         var record = high.ShouldHaveSingleItem();
         var approved = record.ApprovedSubmission.ShouldNotBeNull();
         approved.RiskRatingBand.ShouldBe(RiskBand.High);
-        records.SelectMany(row => row.Submissions).Count(submission => submission.Level == DueDiligenceLevel.Enhanced).ShouldBe(1);
+        records.SelectMany(row => row.Submissions)
+            .Count(submission => submission.Level == DueDiligenceLevel.Enhanced && submission.CircumstanceAssessedRisk).ShouldBe(1);
         approved.Level.ShouldBe(DueDiligenceLevel.Enhanced);
         approved.Enhanced.ShouldNotBeNull().Circumstances.ShouldBe([EnhancedCircumstance.AssessedRisk]);
         approved.Enhanced!.Examines.ShouldBe([ExaminedSource.SourceOfWealth, ExaminedSource.SourceOfFunds]);
@@ -128,6 +129,119 @@ internal static class RichSeedDueDiligenceChecks
         liftedOnes.ShouldHaveSingleItem().InForce.ShouldBeFalse();
         liftedOnes[0].LiftedByUserId.ShouldBe(second.Id);
     }
+
+    // due-diligence-screening §9.1: every approved rich-seed Customer has a screening that covers the approved submission.
+    internal static async Task Run_GivesEveryApprovedRichCustomerAScreeningThatCoversIt()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var richCustomers = db.DomainUsers.IgnoreQueryFilters()
+            .Where(person => person.Email.StartsWith("rich-customer-"))
+            .Select(person => person.Id);
+        var records = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Where(row => richCustomers.Contains(row.CustomerId) && row.Status == DueDiligenceSubmissionStatus.Approved)
+            .ToListAsync();
+        records.ShouldNotBeEmpty();
+        foreach (var record in records)
+        {
+            var screenings = await db.DueDiligenceScreenings.AsNoTracking().IgnoreQueryFilters()
+                .Where(screening => screening.RecordId == record.Id)
+                .ToListAsync();
+            screenings.ShouldContain(screening => screening.Kind == ScreeningKind.OwnSearch
+                                                  && screening.Searched == RichSeedDueDiligence.OwnSearchText
+                                                  && screening.Covers(record.ApprovedSubmission!.ParticularsOf(record.CustomerParty)),
+                record.CustomerId.ToString());
+        }
+    }
+
+    // due-diligence-screening §9.1: the restricted Customer's restriction is set by a match on a sanctions list, and the
+    // Customer of a match as a politically exposed person is approved at the enhanced level with that circumstance.
+    internal static async Task Run_MatchesAHitOnASanctionsList_ThatSetsTheRestriction_AndApprovesAPoliticallyExposedPersonAtTheEnhancedLevel()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var plan = RichSeedPeople.Plan(settings);
+        var (restricted, _) = RichSeedDueDiligence.RestrictedCustomers(settings, plan);
+        var exposed = RichSeedDueDiligence.PoliticallyExposedCustomer(settings, plan);
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var restriction = (await RestrictionsOfAsync(db, restricted.Email)).ShouldHaveSingleItem();
+        restriction.Reason.ShouldBe("A screening hit on a sanctions list was marked as a match.");
+        var sanctions = (await HitsOfAsync(db, restricted.Email)).Single(hit => hit.Kind == ScreeningHitKind.Sanctions);
+        (sanctions.Status, sanctions.RestrictionId).ShouldBe((ScreeningHitStatus.Match, (int?)restriction.Id));
+
+        var match = (await HitsOfAsync(db, exposed.Email)).Single(hit => hit.Kind == ScreeningHitKind.PoliticallyExposedPerson);
+        match.Status.ShouldBe(ScreeningHitStatus.Match);
+        var record = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+            .Include(row => row.Submissions)
+            .SingleAsync(row => row.Id == match.RecordId);
+        var approved = record.ApprovedSubmission.ShouldNotBeNull();
+        approved.Number.ShouldBe(2);
+        approved.Level.ShouldBe(DueDiligenceLevel.Enhanced);
+        approved.CircumstancePoliticallyExposedPerson.ShouldBeTrue();
+        approved.ShownPoliticallyExposedPersonMatch.ShouldBe(true);
+    }
+
+    // due-diligence-screening §9.1: among the Customers without a Custodial account, as far as the scale has them, a hit
+    // that is Open, one proposed as not a match, and one the two demo TenantAdmins made NotAMatch, approved after it.
+    internal static async Task Run_LeavesHitsInEachStatus_AsFarAsTheScaleHasTheCustomers()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        foreach (var (customer, state) in RichSeedDueDiligence.OtherStates(settings, RichSeedPeople.Plan(settings)))
+        {
+            var expected = state switch
+            {
+                "HitOpen" => ScreeningHitStatus.Open,
+                "HitProposed" => ScreeningHitStatus.NotAMatchProposed,
+                "HitNotAMatch" => ScreeningHitStatus.NotAMatch,
+                _ => (ScreeningHitStatus?)null
+            };
+            if (expected is null)
+            {
+                continue;
+            }
+
+            (await HitsOfAsync(db, customer.Email)).ShouldHaveSingleItem().Status.ShouldBe(expected.Value, state);
+            (await RecordOfAsync(customer.Email)).Status.ShouldBe(
+                state == "HitNotAMatch" ? DueDiligenceSubmissionStatus.Approved : DueDiligenceSubmissionStatus.Submitted, state);
+        }
+    }
+
+    /// <summary>Removes the screenings and the hits of the rich seed's Customers, as on a database the seed ran on before
+    /// screening existed.</summary>
+    internal static async Task RemoveTheScreeningsOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @records TABLE ([Id] int);
+            INSERT INTO @records SELECT [r].[Id] FROM [DueDiligenceRecords] AS [r]
+                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DELETE FROM [DueDiligenceScreeningHitActions]
+                WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceScreeningResults]
+                WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceScreenings] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            """);
+    }
+
+    internal static async Task<int> ScreeningCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceScreenings.IgnoreQueryFilters().CountAsync();
+    }
+
+    private static Task<List<Domain.Entities.ScreeningHit>> HitsOfAsync(ApplicationDbContext db, string email) =>
+        db.ScreeningHits.AsNoTracking().IgnoreQueryFilters()
+            .Where(hit => db.DueDiligenceRecords.Any(record => record.Id == hit.RecordId
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email == email)))
+            .ToListAsync();
 
     internal static async Task Run_GivesEachSeededDocumentOneCopy_OnAHostThatTakesThem()
     {

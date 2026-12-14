@@ -73,6 +73,11 @@ public static class RichSeedDueDiligence
         return (custodial[1 % custodial.Count], custodial[2 % custodial.Count]);
     }
 
+    /// <summary>Due-diligence-screening §9.1: the approved Customer whose hit as a politically exposed person is marked
+    /// as a match, and who is approved again at the enhanced level with that circumstance.</summary>
+    public static PlannedCustomer PoliticallyExposedCustomer(RichSeedSettings settings, PeoplePlan people) =>
+        throw new NotImplementedException();
+
     /// <summary>The approved Customer the second demo TenantAdmin restricts, and the one restricted and lifted.</summary>
     public static (PlannedCustomer Restricted, PlannedCustomer Lifted) RestrictedCustomers(RichSeedSettings settings, PeoplePlan people)
     {

@@ -48,6 +48,33 @@ public class TestSeedDueDiligenceTests
         document.Files.ShouldBeEmpty();
     }
 
+    // Due-diligence-screening §9.1: the demo Customer gets one own search by the firm's TenantAdmin with no hit, so that
+    // the data reads true; idempotent on the Customer having a screening.
+    [Test]
+    public async Task SeedTwice_GivesTheDemoCustomerOneOwnSearchWithNoHit_ByTheTenantAdmin()
+    {
+        await using var db = OpenDb();
+        var tenant = await EnsureTenantAsync(db, DevelopmentIdentitySeeder.DemoTenantCode, DevelopmentIdentitySeeder.DemoTenantName);
+        var admin = await EnsurePersonAsync(db, tenant, UserRole.TenantAdmin, "Demo Admin", DevelopmentIdentitySeeder.TenantAdminEmail);
+        var adviser = await EnsurePersonAsync(db, tenant, UserRole.Adviser, "Demo Adviser", DevelopmentIdentitySeeder.AdviserEmail);
+        var customer = await EnsurePersonAsync(db, tenant, UserRole.Customer, "Demo Customer", "customer@localhost", adviser.Id);
+
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+
+        var record = await db.DueDiligenceRecords.AsNoTracking()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(row => row.Particulars)
+            .SingleAsync(row => row.CustomerId == customer.Id);
+        var screening = (await db.DueDiligenceScreenings.AsNoTracking().Where(row => row.RecordId == record.Id).ToListAsync())
+            .ShouldHaveSingleItem();
+        (screening.Kind, screening.Status, screening.RequestedByUserId)
+            .ShouldBe((ScreeningKind.OwnSearch, ScreeningStatus.Answered, (int?)admin.Id));
+        screening.Searched.ShouldBe("Sample data: an invented search of invented lists.");
+        screening.Covers(record.CurrentSubmission.ParticularsOf(record.CustomerParty)).ShouldBeTrue();
+        (await db.ScreeningHits.AsNoTracking().CountAsync(row => row.RecordId == record.Id)).ShouldBe(0);
+    }
+
     private static async Task<Tenant> EnsureTenantAsync(ApplicationDbContext db, string code, string name)
     {
         var existing = await db.Tenants.SingleOrDefaultAsync(row => row.Code == code);
