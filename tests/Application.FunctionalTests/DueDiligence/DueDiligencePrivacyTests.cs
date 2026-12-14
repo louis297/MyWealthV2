@@ -455,6 +455,151 @@ public class DueDiligencePrivacyTests : TestBase
         }
     }
 
+    private static readonly string[] ScreeningValues =
+    [
+        "SEARCH-TEXT-SECRET", "HIT-NAME-SECRET", "HIT-LIST-SECRET", "HIT-DETAIL-SECRET", "ANSWER-NAME-SECRET",
+        "ANSWER-LIST-SECRET", "ANSWER-DETAIL-SECRET", "MATCH-NOTE-SECRET", "DISMISS-NOTE-SECRET", "CONFIRM-NOTE-SECRET",
+        "REOPEN-NOTE-SECRET", "1961-05-02"
+    ];
+
+    private static void ShouldHoldNoScreeningValue(IReadOnlyList<string> lines)
+    {
+        ShouldHoldNoValue(lines);
+        foreach (var value in ScreeningValues)
+        {
+            lines.ShouldAllBe(line => !line.Contains(value), value);
+        }
+    }
+
+    private static Dictionary<string, object?> SecretEntry(string kind = "PoliticallyExposedPerson")
+    {
+        var entry = ScreeningHttp.Entry(kind, "HIT-NAME-SECRET", "HIT-LIST-SECRET", "HIT-DETAIL-SECRET");
+        entry["dateOfBirth"] = "1961-05-02";
+        return entry;
+    }
+
+    private static async Task<HttpResponseMessage> HitActionAsync(
+        string token, Guid customer, Guid hit, string action, string? note, string? rowVersion = null)
+    {
+        rowVersion ??= ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(token, customer))
+            .Single(item => item.GetProperty("id").GetGuid() == hit).GetProperty("rowVersion").GetString();
+        return await Send(HttpMethod.Post, ScreeningHttp.HitPath(customer, hit, action), token, new { note, rowVersion });
+    }
+
+    [Test]
+    public async Task ScreeningWritesAndASendThatSucceed_LogTheCommandAndTheCustomer_AndNoText_AndRaiseNoOutboxMessage()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        await ScreeningHttp.SetTenantAsync(world.Tenant.Id);
+        var admin = world.TenantAdmin.AccessToken;
+        var second = world.SecondTenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        FunctionalTestSetup.WebApiServices.GetRequiredService<InMemoryScreeningChecks>().Script(FamilyName,
+            MyWealthV2.Application.DueDiligence.ScreeningCheckResult.Answered(new MyWealthV2.Application.DueDiligence.ScreeningAnswer(
+                "w-SC1",
+                [new MyWealthV2.Application.DueDiligence.ScreeningAnswerHit(
+                    "w-SE1", "Sanctions", "ANSWER-NAME-SECRET", "1961-05-02", null, "ANSWER-LIST-SECRET", "ANSWER-DETAIL-SECRET", 40)],
+                false)));
+        var before = await OutboxCountAsync();
+        Logs().Clear();
+
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, customer);
+        await ScreeningHttp.SendAsync();
+        var search = await ScreeningHttp.PostOwnSearchAsync(admin, customer, party, [SecretEntry(), SecretEntry()]);
+        search.StatusCode.ShouldBe(HttpStatusCode.Created, await search.Content.ReadAsStringAsync());
+        var request = await Send(HttpMethod.Post, ScreeningHttp.RequestPath(customer, party), admin,
+            new { rowVersion = RowVersionOf(await GetAsync(admin, customer)) });
+        request.StatusCode.ShouldBe(HttpStatusCode.Created, await request.Content.ReadAsStringAsync());
+        var hits = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(admin, customer))
+            .Where(hit => hit.GetProperty("source").GetString() == "OwnSearch").Select(hit => hit.GetProperty("id").GetGuid()).ToArray();
+        await DecisionHttp.ShouldBeNoContent(await HitActionAsync(admin, customer, hits[0], "match", "MATCH-NOTE-SECRET"));
+        await DecisionHttp.ShouldBeNoContent(await HitActionAsync(admin, customer, hits[1], "dismiss", "DISMISS-NOTE-SECRET"));
+        await DecisionHttp.ShouldBeNoContent(await HitActionAsync(second, customer, hits[1], "confirm", "CONFIRM-NOTE-SECRET"));
+        await DecisionHttp.ShouldBeNoContent(await HitActionAsync(admin, customer, hits[0], "reopen", "REOPEN-NOTE-SECRET"));
+
+        var lines = Logs().Lines;
+        foreach (var command in new[]
+                 {
+                     "RecordOwnSearchCommand", "RequestPartyScreeningCommand", "MatchScreeningHitCommand", "DismissScreeningHitCommand",
+                     "ConfirmScreeningHitCommand", "ReopenScreeningHitCommand"
+                 })
+        {
+            lines.ShouldContain(line => line.Contains(command) && line.Contains(customer.ToString()), command);
+        }
+
+        ShouldHoldNoScreeningValue(lines);
+        (await OutboxCountAsync()).ShouldBe(before);
+        foreach (var (path, token) in new[]
+                 {
+                     ("/users/customers", admin), ($"/users/customers/{customer}", admin), ("/users/me", world.CustomerToken.AccessToken),
+                     (MePath, world.CustomerToken.AccessToken), ($"/accounts?customerId={customer}", admin),
+                     (Path(customer), admin), (Path(customer), world.AdviserToken.AccessToken),
+                     ($"{Path(customer)}/submissions", admin), ($"{Path(customer)}/evidence", admin)
+                 })
+        {
+            var response = await Send(HttpMethod.Get, path, token);
+            var content = await response.Content.ReadAsStringAsync();
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, content);
+            foreach (var value in ScreeningValues)
+            {
+                content.ShouldNotContain(value, customMessage: path);
+            }
+        }
+    }
+
+    [Test]
+    public async Task ScreeningWritesAndASendThatFail_LogNoText_AndTheirProblemsHoldNone()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        await ScreeningHttp.SetTenantAsync(world.Tenant.Id);
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await ScreeningHttp.OwnSearchAsync(admin, customer, party, [SecretEntry()]);
+        var hit = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(admin, customer)).Single().GetProperty("id").GetGuid();
+        await DecisionHttp.ShouldBeNoContent(await HitActionAsync(admin, customer, hit, "dismiss", "DISMISS-NOTE-SECRET"));
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, customer);
+        await ScreeningHttp.AddPendingAsync(customer, MyWealthV2.Domain.Enums.ScreeningTrigger.Request);
+        FunctionalTestSetup.WebApiServices.GetRequiredService<InMemoryScreeningChecks>().Failure =
+            MyWealthV2.Domain.Enums.ScreeningFailure.Unavailable;
+        Logs().Clear();
+        var rowVersion = RowVersionOf(await GetAsync(admin, customer));
+        var longEntry = SecretEntry();
+        longEntry["detail"] = "HIT-DETAIL-SECRET " + new string('d', 1000);
+
+        var responses = new[]
+        {
+            await Send(HttpMethod.Post, ScreeningHttp.OwnSearchPath(customer, party), admin, new Dictionary<string, object?>
+            {
+                ["searched"] = "SEARCH-TEXT-SECRET " + new string('s', 1000), ["searchedOn"] = ScreeningHttp.Today,
+                ["hits"] = new[] { longEntry }, ["rowVersion"] = rowVersion
+            }),
+            await Send(HttpMethod.Post, ScreeningHttp.OwnSearchPath(customer, party), admin, new Dictionary<string, object?>
+            {
+                ["searched"] = "SEARCH-TEXT-SECRET", ["searchedOn"] = ScreeningHttp.Today, ["hits"] = new[] { SecretEntry() },
+                ["rowVersion"] = StaleRowVersion
+            }),
+            await HitActionAsync(admin, customer, hit, "match", "MATCH-NOTE-SECRET " + new string('n', 1000)),
+            await HitActionAsync(admin, customer, hit, "confirm", "CONFIRM-NOTE-SECRET"),
+            await HitActionAsync(admin, customer, hit, "reopen", "REOPEN-NOTE-SECRET", StaleRowVersion),
+            await DecisionHttp.PostAsync(world.SecondTenantAdmin.AccessToken, customer, "approve", DecisionHttp.ApproveBody())
+        };
+        await ScreeningHttp.SendAsync();
+
+        responses.Select(response => (int)response.StatusCode).ShouldBe([400, 409, 400, 400, 409, 400]);
+        foreach (var response in responses)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+            foreach (var value in ScreeningValues)
+            {
+                content.ShouldNotContain(value);
+            }
+        }
+
+        var lines = Logs().Lines;
+        lines.ShouldContain(line => line.Contains("Unavailable"));
+        ShouldHoldNoScreeningValue(lines);
+    }
+
     private static CapturedWebApiLogs Logs() => FunctionalTestSetup.WebApiServices.GetRequiredService<CapturedWebApiLogs>();
 
     private static void ShouldHoldNoValue(IReadOnlyList<string> lines)
