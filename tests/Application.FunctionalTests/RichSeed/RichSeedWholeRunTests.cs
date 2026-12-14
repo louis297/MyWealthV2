@@ -60,6 +60,7 @@ public class RichSeedWholeRunTests : TestBase
 
         await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
         await RichSeedDueDiligenceChecks.Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel();
+        await RichSeedDueDiligenceChecks.Run_PreparesARecordAtTheEnhancedLevel_ThatIsNotReady();
         await RichSeedDueDiligenceChecks.Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals();
         await RichSeedDueDiligenceChecks.Run_RestrictsOneCustomer_AndRestrictsAndLiftsAnother_AsTheSecondTenantAdmin();
         await RichSeedDueDiligenceChecks.Run_GivesEachSeededDocumentOneCopy_OnAHostThatTakesThem();
@@ -100,6 +101,16 @@ public class RichSeedWholeRunTests : TestBase
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
+
+        // Due-diligence-enhanced §9.1: on a database the seed ran on before the enhanced level existed, the top-up run
+        // gives the Customer rated High an approval at that level, once.
+        await RichSeedDueDiligenceChecks.UndoTheEnhancedLevelOfTheRichCustomersAsync();
+        (await RichSeedDueDiligenceChecks.EnhancedApprovalCountAsync()).ShouldBe(0);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel();
+        (await RichSeedDueDiligenceChecks.EnhancedApprovalCountAsync()).ShouldBe(1);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.EnhancedApprovalCountAsync()).ShouldBe(1);
 
         // Due-diligence-decision §9.1: on a database the seed ran on before records existed, the top-up run gives the
         // rich seed's Customers their records once.
