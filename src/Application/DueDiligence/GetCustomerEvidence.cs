@@ -67,7 +67,11 @@ public class GetCustomerEvidenceQueryHandler(
                     verifications
                         .Where(verification => verification.PartyId == party.Id)
                         .Select(verification => EvidenceReader.Verification(
-                            verification, submission.ParticularsOf(party), documentIds, people))
+                            verification,
+                            submission.ParticularsOf(party),
+                            EvidenceReader.RelationshipOf(party, submission),
+                            documentIds,
+                            people))
                         .ToList()))
                 .ToList(),
             upload);

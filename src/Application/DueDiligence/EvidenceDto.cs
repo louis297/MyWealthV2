@@ -71,7 +71,14 @@ public sealed record IdentityVerificationDto(
     VerificationWithdrawalDto? Withdrawn);
 
 /// <summary>R23: what a verification kept.</summary>
-public sealed record VerifiedParticularsDto(string? FirstName, string? MiddleNames, string? FamilyName, DateOnly? DateOfBirth);
+public sealed record VerifiedParticularsDto(
+    string? FirstName,
+    string? MiddleNames,
+    string? FamilyName,
+    DateOnly? DateOfBirth,
+    DueDiligenceAddressDto? Address,
+    string? SourceOfWealth,
+    string? SourceOfFunds);
 
 /// <summary>R27.</summary>
 public sealed record VerificationWithdrawalDto(EvidencePersonDto By, DateTimeOffset At, string Reason);

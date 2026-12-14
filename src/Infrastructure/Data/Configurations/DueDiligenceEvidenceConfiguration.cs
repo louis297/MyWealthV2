@@ -86,6 +86,14 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.ToTable("DueDiligenceVerifications");
         builder.Ignore(verification => verification.IsInForce);
         builder.Ignore(verification => verification.Verifies);
+        builder.Ignore(verification => verification.VerifiedAddress);
+        builder.Property(verification => verification.AddressLine1).HasMaxLength(Address.LineMaxLength);
+        builder.Property(verification => verification.AddressLine2).HasMaxLength(Address.LineMaxLength);
+        builder.Property(verification => verification.AddressLine3).HasMaxLength(Address.LineMaxLength);
+        builder.Property(verification => verification.AddressLine4).HasMaxLength(Address.LineMaxLength);
+        builder.Property(verification => verification.AddressCountry).HasColumnType("char(2)").IsFixedLength();
+        builder.Property(verification => verification.SourceOfWealth).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
+        builder.Property(verification => verification.SourceOfFunds).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
         builder.Property(verification => verification.PublicId).IsRequired();
         builder.HasIndex(verification => verification.PublicId).IsUnique();
         builder.Property(verification => verification.FirstName).HasMaxLength(PersonParticulars.NameMaxLength);

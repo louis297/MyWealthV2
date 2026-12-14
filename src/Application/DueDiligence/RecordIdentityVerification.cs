@@ -10,8 +10,9 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>
-/// Due-diligence-evidence R1 to R4, R22 to R26: <c>POST …/due-diligence/parties/{partyId}/verifications</c>. The body
-/// carries no name and no date of birth: the platform copies them from the record. A class whose
+/// Due-diligence-evidence R1 to R4, R22 to R26; due-diligence-enhanced R23, R24, R26:
+/// <c>POST …/due-diligence/parties/{partyId}/verifications</c>. The body carries no name, no date of birth, no address
+/// and no source: the platform copies them from the record. A class whose
 /// <see cref="ToString"/> names the Customer and the party only (R38).
 /// </summary>
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
@@ -120,7 +121,7 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
 /// <summary>Reads the body of a verification.</summary>
 internal static class VerificationBodies
 {
-    /// <summary>R23: the names of <c>verifies</c>; <c>Address</c>, an unknown name or <c>null</c> → false.</summary>
+    /// <summary>R23: the names of <c>verifies</c>; an unknown name or <c>null</c> → false.</summary>
     public static bool TryParseVerifies(List<string?>? names, out IReadOnlyList<VerifiedParticular> verifies)
     {
         var parsed = new List<VerifiedParticular>();
@@ -176,7 +177,9 @@ public class RecordIdentityVerificationCommandHandler(
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
         var submission = record.CurrentSubmission;
         var particulars = submission.ParticularsOf(party);
-        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents) is { Count: > 0 } refusals)
+        var relationship = EvidenceReader.RelationshipOf(party, submission);
+        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship)
+            is { Count: > 0 } refusals)
         {
             throw new Common.Exceptions.ValidationException(
                 refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
@@ -197,7 +200,8 @@ public class RecordIdentityVerificationCommandHandler(
             request.Note,
             caller.Id,
             caller.Name,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            relationship: relationship);
         db.IdentityVerifications.Add(verification);
         await db.SaveChangesAsync(cancellationToken);
         return verification.PublicId;
