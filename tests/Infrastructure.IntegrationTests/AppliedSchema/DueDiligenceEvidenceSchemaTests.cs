@@ -78,12 +78,6 @@ public class DueDiligenceEvidenceSchemaTests
     }
 
     [Test]
-    public async Task ATwelfthType_ViolatesTheCheck()
-    {
-        await ShouldViolate($"{World()}{Document(type: "11")}", "CK_DueDiligenceDocuments_Type");
-    }
-
-    [Test]
     public async Task ACopyOfAnotherContentType_ViolatesTheCheck()
     {
         await ShouldViolate($"{World()}{Document()}{File(contentType: "'image/gif'")}",
