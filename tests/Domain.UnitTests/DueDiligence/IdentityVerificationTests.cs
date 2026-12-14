@@ -7,7 +7,8 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-evidence R23 to R28: a verification, what it keeps, its withdrawal and what it covers.</summary>
+/// <summary>Due-diligence-evidence R23 to R28; due-diligence-enhanced R23 to R25: a verification, what it keeps, its
+/// withdrawal and what it covers.</summary>
 public class IdentityVerificationTests
 {
     private const int Party = 3;
@@ -80,12 +81,115 @@ public class IdentityVerificationTests
     }
 
     [Test]
-    public void Verifies_IsOneOrTwo_WithoutARepeat()
+    public void Verifies_IsOneToFive_WithoutARepeat()
     {
         Fields(Shape([], VerificationMethod.Other, note: "n")).ShouldBe(["Verifies"]);
         Fields(Shape([VerifiedParticular.Name, VerifiedParticular.Name], VerificationMethod.Other, note: "n"))
             .ShouldBe(["Verifies"]);
+        Fields(Shape([(VerifiedParticular)5], VerificationMethod.Other, note: "n")).ShouldBe(["Verifies"]);
         Shape(Both, VerificationMethod.Other, note: "n").ShouldBeEmpty();
+        Shape(Enum.GetValues<VerifiedParticular>(), VerificationMethod.Other, note: "n").ShouldBeEmpty();
+        Shape([VerifiedParticular.Address], VerificationMethod.InPerson, documents: 1).ShouldBeEmpty();
+    }
+
+    [TestCase(VerifiedParticular.SourceOfWealth)]
+    [TestCase(VerifiedParticular.SourceOfFunds)]
+    public void ASource_NeedsANote_WhateverTheMethod(VerifiedParticular source)
+    {
+        var refusals = Shape([source], VerificationMethod.CertifiedCopy, documents: 1);
+
+        Fields(refusals).ShouldBe(["Note"]);
+        refusals[0].Message.ShouldBe("Note is required when a source of wealth or of funds is verified.");
+        Shape([source], VerificationMethod.CertifiedCopy, documents: 1, note: "The agreement shows a sale.").ShouldBeEmpty();
+    }
+
+    [Test]
+    public void TheAddress_CopiesItsLinesAndCountry_AndCoversThemWhileEqual()
+    {
+        var verification = Record([VerifiedParticular.Address]);
+
+        verification.Verifies.ShouldBe([VerifiedParticular.Address]);
+        verification.VerifiesAddress.ShouldBeTrue();
+        verification.VerifiedAddress.ShouldBe(Morgan.Address);
+        verification.FamilyName.ShouldBeNull();
+        verification.SourceOfWealth.ShouldBeNull();
+        verification.Covers(VerifiedParticular.Address, Morgan, Sources).ShouldBeTrue();
+        verification.MatchesParticulars(Morgan, Sources).ShouldBeTrue();
+    }
+
+    [Test]
+    public void TheAddress_IsNotCovered_WhenALineOrTheCountryDiffers_OrWhenWithdrawn()
+    {
+        var verification = Record([VerifiedParticular.Address]);
+        var otherLine = MorganAt(["2 Example Street", "Sydney"], "AU");
+        var moreLines = MorganAt(["1 Example Street", "Sydney", "NSW 2000"], "AU");
+        var otherCountry = MorganAt(["1 Example Street", "Sydney"], "NZ");
+
+        foreach (var now in new[] { otherLine, moreLines, otherCountry })
+        {
+            verification.Covers(VerifiedParticular.Address, now, Sources).ShouldBeFalse();
+            verification.MatchesParticulars(now, Sources).ShouldBeFalse();
+        }
+
+        verification.Withdraw(6, At, "Wrong bill.");
+        verification.Covers(VerifiedParticular.Address, Morgan, Sources).ShouldBeFalse();
+    }
+
+    [Test]
+    public void TheSources_CopyTheirTexts_AndAreNotCoveredOnceOneCharacterDiffers()
+    {
+        var verification = Record([VerifiedParticular.SourceOfWealth, VerifiedParticular.SourceOfFunds], note: "Seen the agreement.");
+
+        verification.Verifies.ShouldBe([VerifiedParticular.SourceOfWealth, VerifiedParticular.SourceOfFunds]);
+        verification.SourceOfWealth.ShouldBe(Sources.SourceOfWealth);
+        verification.SourceOfFunds.ShouldBe(Sources.SourceOfFunds);
+        verification.VerifiedAddress.ShouldBeNull();
+        verification.Covers(VerifiedParticular.SourceOfWealth, Morgan, Sources).ShouldBeTrue();
+        verification.Covers(VerifiedParticular.SourceOfFunds, Morgan, Sources).ShouldBeTrue();
+
+        var comma = DueDiligenceRelationship.Create(null, Sources.SourceOfFunds, null, null, Sources.SourceOfWealth + ",");
+        verification.Covers(VerifiedParticular.SourceOfWealth, Morgan, comma).ShouldBeFalse();
+        verification.Covers(VerifiedParticular.SourceOfFunds, Morgan, comma).ShouldBeTrue();
+        verification.MatchesParticulars(Morgan, comma).ShouldBeFalse();
+    }
+
+    [Test]
+    public void SomethingTheRecordDoesNotHold_IsRefusedAtVerifies()
+    {
+        var noAddress = PersonParticulars.Create("Morgan", null, "Tan", Born, null, Today);
+        var noSources = DueDiligenceRelationship.Create("Savings.", null, null, null);
+
+        foreach (var (particulars, relationship, verifies) in new (PersonParticulars, DueDiligenceRelationship, VerifiedParticular)[]
+                 {
+                     (noAddress, Sources, VerifiedParticular.Address),
+                     (Morgan, noSources, VerifiedParticular.SourceOfWealth),
+                     (Morgan, noSources, VerifiedParticular.SourceOfFunds)
+                 })
+        {
+            var refusals = IdentityVerification.EvidenceRefusalsOf(
+                Party, particulars, [verifies], VerificationMethod.Other, [], relationship);
+            Fields(refusals).ShouldBe(["Verifies"]);
+            refusals[0].Message.ShouldBe("Verifies names something the record does not hold.");
+        }
+    }
+
+    [Test]
+    public void ASource_OfAPartyThatIsNotTheCustomer_IsRefusedAtVerifies()
+    {
+        var refusals = IdentityVerification.EvidenceRefusalsOf(
+            Party, Morgan, [VerifiedParticular.SourceOfFunds], VerificationMethod.Other, [], relationship: null);
+
+        Fields(refusals).ShouldBe(["Verifies"]);
+        refusals[0].Message.ShouldBe("SourceOfWealth and SourceOfFunds are verified on the customer party.");
+        IdentityVerification.EvidenceRefusalsOf(Party, Morgan, [VerifiedParticular.Address], VerificationMethod.Other, [], null)
+            .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Record_RefusesASourceWithoutANote()
+    {
+        Should.Throw<DomainException>(() => Record([VerifiedParticular.SourceOfWealth], method: VerificationMethod.InPerson, note: null))
+            .Message.ShouldBe("Note is required when a source of wealth or of funds is verified.");
     }
 
     [Test]
@@ -239,6 +343,26 @@ public class IdentityVerificationTests
         IdentityVerification.Unverified([], Jordan).ShouldBe(Both);
         IdentityVerification.Unverified([], PersonParticulars.Empty).ShouldBe(Both);
     }
+
+    private static readonly PersonParticulars Morgan = MorganAt(["1 Example Street", "Sydney"], "AU");
+
+    private static readonly DueDiligenceRelationship Sources = DueDiligenceRelationship.Create(
+        "Investing the proceeds of a sale.",
+        "Proceeds of the sale of Tan Freight Pty Ltd in March 2026.",
+        null,
+        null,
+        "Founded and ran a freight business for twenty years and sold it in 2026.");
+
+    private static PersonParticulars MorganAt(IReadOnlyList<string> lines, string country) =>
+        PersonParticulars.Create("Morgan", null, "Tan", Born, Address.Create(lines.Cast<string?>().ToList(), country), Today);
+
+    private static IdentityVerification Record(
+        IReadOnlyList<VerifiedParticular> verifies,
+        VerificationMethod method = VerificationMethod.Other,
+        string? note = "Bill received by email.") =>
+        IdentityVerification.Record(
+            7, Party, 11, Morgan, verifies, method, [Passport()], Today, null, null, note, 5, "Alex Adviser", At,
+            relationship: Sources);
 
     private static IdentityVerification Verify(IReadOnlyList<VerifiedParticular> verifies) =>
         IdentityVerification.Record(

@@ -52,12 +52,14 @@ internal static class DueDiligenceReader
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
+        var indicators = DueDiligenceIndicators.Names(
+            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating);
         if (record is null)
         {
             return new DueDiligenceDto(
                 null,
                 [],
-                new DueDiligenceRelationshipDto(null, null, null, null),
+                new DueDiligenceRelationshipDto(null, null, null, null, null),
                 Names(DueDiligenceRecord.MissingWithoutRecord),
                 NoneStatus,
                 null,
@@ -67,7 +69,11 @@ internal static class DueDiligenceReader
                 null,
                 null,
                 null,
-                null);
+                null)
+            {
+                Level = nameof(DueDiligenceLevel.Standard),
+                Indicators = indicators
+            };
         }
 
         var submission = record.CurrentSubmission;
@@ -107,8 +113,22 @@ internal static class DueDiligenceReader
                     approved.RestsOn.Any(row => withdrawn.Contains(row.VerificationId))),
             updatedBy,
             submission.UpdatedAt,
-            Convert.ToBase64String(record.RowVersion ?? []));
+            Convert.ToBase64String(record.RowVersion ?? []))
+        {
+            Level = submission.PreparedLevel.ToString(),
+            Enhanced = Enhanced(submission.Enhanced),
+            Indicators = indicators
+        };
     }
+
+    /// <summary>Due-diligence-enhanced R6, R34, R35: the enhanced part as a read returns it.</summary>
+    public static DueDiligenceEnhancedDto? Enhanced(EnhancedDueDiligence? enhanced) =>
+        enhanced is null
+            ? null
+            : new DueDiligenceEnhancedDto(
+                enhanced.Circumstances.Select(circumstance => circumstance.ToString()).ToList(),
+                enhanced.Reason,
+                enhanced.Examines.Select(source => source.ToString()).ToList());
 
     public static DueDiligencePersonDto Person(PersonParticulars person) => new(
         person.FirstName,
@@ -123,7 +143,8 @@ internal static class DueDiligenceReader
         relationship.Purpose,
         relationship.SourceOfFunds,
         relationship.ExpectedDeposits is { } deposits ? new DueDiligenceAmountDto(deposits.Amount, deposits.Currency) : null,
-        relationship.ExpectedActivity);
+        relationship.ExpectedActivity,
+        relationship.SourceOfWealth);
 
     public static IReadOnlyList<string> Names(IReadOnlyList<DueDiligenceItem> items) =>
         items.Select(item => item.ToString()).ToList();

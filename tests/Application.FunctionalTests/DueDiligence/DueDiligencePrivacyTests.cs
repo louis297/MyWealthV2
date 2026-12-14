@@ -7,8 +7,8 @@ using static MyWealthV2.Application.FunctionalTests.DueDiligence.DueDiligenceHtt
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
 
-/// <summary>Due-diligence-records R27, R28, due-diligence-evidence R37, R38: nothing of a record or of its evidence in a
-/// log, an event or another item.</summary>
+/// <summary>Due-diligence-records R27, R28, due-diligence-evidence R37, R38, due-diligence-enhanced R38, R40: nothing of
+/// a record or of its evidence in a log, an event or another item.</summary>
 [Parallelizable]
 public class DueDiligencePrivacyTests : TestBase
 {
@@ -348,6 +348,108 @@ public class DueDiligencePrivacyTests : TestBase
     private static void ShouldHoldNoEvidenceValue(IReadOnlyList<string> lines)
     {
         foreach (var value in EvidenceValues)
+        {
+            lines.ShouldAllBe(line => !line.Contains(value), value);
+        }
+    }
+
+    private static readonly string[] EnhancedValues =
+        [EnhancedHttp.Reason, EnhancedHttp.SourceOfWealth, EnhancedHttp.SourcesNote, "Bill received by email", EnhancedHttp.HighReason];
+
+    [Test]
+    public async Task EnhancedWritesThatSucceed_LogNoReasonSourceOrNote_AndRaiseNoOutboxMessage()
+    {
+        var enhanced = await EnhancedHttp.PreparedWorldAsync();
+        var world = enhanced.World;
+        var customer = world.Customer.PublicId;
+        var before = await OutboxCountAsync();
+        Logs().Clear();
+
+        await SaveAsync(world.AdviserToken.AccessToken, customer, EnhancedHttp.Body());
+        await EnhancedHttp.VerifyAddressAndSourcesAsync(enhanced);
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, customer);
+        await DecisionHttp.ShouldBeNoContent(
+            await DecisionHttp.PostAsync(world.TenantAdmin.AccessToken, customer, "approve", EnhancedHttp.ApproveBody()));
+        await GetAsync(world.TenantAdmin.AccessToken, customer);
+        await EvidenceHttp.GetEvidenceAsync(world.TenantAdmin.AccessToken, customer);
+
+        var lines = Logs().Lines;
+        lines.ShouldContain(line => line.Contains("RecordIdentityVerificationCommand") && line.Contains(customer.ToString()));
+        ShouldHoldNoEnhancedValue(lines);
+        (await OutboxCountAsync()).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task EnhancedWritesThatFail_LogNoText_AndTheirProblemsHoldNone()
+    {
+        var enhanced = await EnhancedHttp.PreparedWorldAsync();
+        var world = enhanced.World;
+        var customer = world.Customer.PublicId;
+        var token = world.AdviserToken.AccessToken;
+        Logs().Clear();
+        var tooLong = EnhancedHttp.Body();
+        tooLong["rowVersion"] = RowVersionOf(await GetAsync(token, customer));
+        ((Dictionary<string, object?>)tooLong["enhanced"]!)["reason"] = EnhancedHttp.Reason + new string('r', 1000);
+        RelationshipOf(tooLong)["sourceOfWealth"] = EnhancedHttp.SourceOfWealth + new string('w', 1000);
+        var withoutNote = EnhancedHttp.SourcesVerification(enhanced.Agreement);
+        withoutNote["method"] = "InPerson";
+        withoutNote["note"] = null;
+        var notOnRecord = EnhancedHttp.Verification(["SourceOfWealth"], enhanced.Agreement);
+        notOnRecord["documents"] = new[] { Guid.NewGuid() };
+
+        var responses = new List<HttpResponseMessage>
+        {
+            await PutAsync(token, customer, tooLong),
+            await EvidenceHttp.PostVerificationAsync(token, customer, enhanced.Party, withoutNote),
+            await EvidenceHttp.PostVerificationAsync(token, customer, enhanced.Party, notOnRecord)
+        };
+        await EnhancedHttp.VerifyAddressAndSourcesAsync(enhanced);
+        await DecisionHttp.SubmitAsync(token, customer);
+        responses.Add(await DecisionHttp.PostAsync(world.TenantAdmin.AccessToken, customer, "approve", EnhancedHttp.ApproveBody(level: "Standard")));
+
+        foreach (var response in responses)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, content);
+            foreach (var value in EnhancedValues)
+            {
+                content.ShouldNotContain(value);
+            }
+        }
+
+        var lines = Logs().Lines;
+        lines.ShouldNotBeEmpty();
+        ShouldHoldNoEnhancedValue(lines);
+    }
+
+    [Test]
+    public async Task TheCustomerListAndTheCustomerItem_HoldNothingOfTheEnhancedLevel()
+    {
+        var enhanced = await EnhancedHttp.SubmittedWorldAsync();
+        var world = enhanced.World;
+        var customer = world.Customer.PublicId;
+        var admin = world.TenantAdmin.AccessToken;
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(admin, customer, "approve", EnhancedHttp.ApproveBody()));
+
+        foreach (var (path, token) in new[]
+                 {
+                     ("/users/customers", admin), ($"/users/customers/{customer}", admin),
+                     ($"/users/customers/{customer}", world.AdviserToken.AccessToken), ("/users/me", world.CustomerToken.AccessToken)
+                 })
+        {
+            var response = await Send(HttpMethod.Get, path, token);
+            var content = await response.Content.ReadAsStringAsync();
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, content);
+            foreach (var value in EnhancedValues.Append("Enhanced").Append("AssessedRisk"))
+            {
+                content.ShouldNotContain(value, customMessage: path);
+            }
+        }
+    }
+
+    private static void ShouldHoldNoEnhancedValue(IReadOnlyList<string> lines)
+    {
+        foreach (var value in EnhancedValues)
         {
             lines.ShouldAllBe(line => !line.Contains(value), value);
         }

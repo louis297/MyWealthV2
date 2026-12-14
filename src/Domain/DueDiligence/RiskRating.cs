@@ -2,18 +2,24 @@ namespace MyWealthV2.Domain.DueDiligence;
 
 /// <summary>
 /// Due-diligence-decision R23: one risk rating of a Tenant, a name of the firm's scale and the band of the code it maps
-/// to. An approval keeps both as they were (R20, R25).
+/// to. An approval keeps both as they were (R20, R25). Due-diligence-enhanced R33: whether it needs the level
+/// Enhanced, which an approval does not keep.
 /// </summary>
 public sealed record RiskRating(string Name, RiskBand Band)
 {
     public const int NameMaxLength = 50;
+
+    /// <summary>Due-diligence-enhanced R33: whether an approval with this rating needs the level Enhanced. Left out,
+    /// it is the value of the band: true for High, false for the others.</summary>
+    public bool RequiresEnhanced { get; init; } = Band == RiskBand.High;
 
     public const int MaxCount = 10;
 
     public const string ListMessage =
         "RiskRatings must list 1 to 10 ratings, each with a name of 1 to 50 characters used once and a band of Low, Medium or High.";
 
-    /// <summary>R23: the starting list, Low, Medium and High, each with its own band.</summary>
+    /// <summary>R23: the starting list, Low, Medium and High, each with its own band; only High needs the level
+    /// Enhanced (due-diligence-enhanced R33).</summary>
     public static IReadOnlyList<RiskRating> StartingList { get; } =
     [
         new("Low", RiskBand.Low),
@@ -38,7 +44,7 @@ public sealed record RiskRating(string Name, RiskBand Band)
                 return null;
             }
 
-            clean.Add(new RiskRating(name, rating.Band));
+            clean.Add(new RiskRating(name, rating.Band) { RequiresEnhanced = rating.RequiresEnhanced });
         }
 
         return clean.Select(rating => rating.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == clean.Count

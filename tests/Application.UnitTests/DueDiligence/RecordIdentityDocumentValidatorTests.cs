@@ -159,6 +159,36 @@ public class RecordIdentityDocumentValidatorTests
     }
 
     /// <summary>§8.1: a certified copy of a driver licence.</summary>
+    [TestCase("InvestmentStatement")]
+    [TestCase("IncomeDocument")]
+    [TestCase("FinancialAccounts")]
+    [TestCase("SaleAgreement")]
+    [TestCase("EstateDocument")]
+    [TestCase("ProfessionalLetter")]
+    [TestCase("UtilityDocument")]
+    public void ASupportingDocument_WithADescription_IsValid_AndWithANumber_IsRefused_AtNumber(string type)
+    {
+        var body = new JsonObject
+        {
+            ["type"] = type,
+            ["description"] = "Statement of April 2026 showing the proceeds of the sale",
+            ["issuingCountry"] = null,
+            ["issueDate"] = "2026-04-30"
+        };
+        Validate(body).IsValid.ShouldBeTrue();
+
+        body["number"] = "12-3456-7890123-00";
+        Errors(body).ShouldBe([("Number", "A supporting document takes no number.")]);
+    }
+
+    [Test]
+    public void ASupportingDocument_WithoutADescription_IsRefused_AtDescription()
+    {
+        var body = new JsonObject { ["type"] = "SaleAgreement", ["issuingCountry"] = "AU" };
+
+        Errors(body).ShouldBe([("Description", "Description is required for a supporting document.")]);
+    }
+
     private static JsonObject Body() => new()
     {
         ["type"] = "DriverLicence",

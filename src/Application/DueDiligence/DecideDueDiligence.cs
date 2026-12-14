@@ -4,12 +4,14 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using ForbiddenAccessException = MyWealthV2.Application.Common.Exceptions.ForbiddenAccessException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>
-/// Due-diligence-decision R15, R17 to R20: <c>POST /users/customers/{customerId}/due-diligence/approve</c>. A class
+/// Due-diligence-decision R15, R17 to R20; due-diligence-enhanced R1, R5, R27 to R29:
+/// <c>POST /users/customers/{customerId}/due-diligence/approve</c>. A class
 /// whose <see cref="ToString"/> names the Customer only, never the rating, its reason or the note (R46).
 /// </summary>
 [Authorize(Policy = Policies.DueDiligenceApprove)]
@@ -56,9 +58,9 @@ public class ApproveDueDiligenceCommandValidator : AbstractValidator<ApproveDueD
 
     public ApproveDueDiligenceCommandValidator()
     {
-        // R18: Standard is the only level a write accepts; Enhanced and Simplified are reserved.
+        // R18; due-diligence-enhanced R5: Standard or Enhanced; Simplified is reserved.
         RuleFor(command => command.Level)
-            .Must(level => level == nameof(DueDiligenceLevel.Standard))
+            .Must(level => level is nameof(DueDiligenceLevel.Standard) or nameof(DueDiligenceLevel.Enhanced))
             .WithMessage(DueDiligenceRecord.LevelMessage);
         RuleFor(command => command.RiskRating)
             .Must(rating => !string.IsNullOrWhiteSpace(rating))
@@ -88,6 +90,13 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
 {
     public async Task Handle(ApproveDueDiligenceCommand request, CancellationToken cancellationToken)
     {
+        // Due-diligence-enhanced R1: from the caller and the body, before the Customer is loaded.
+        if (ApproveEnhancedPermission.Refuses(
+                request.Level, policy => currentUser.Role is { } role && RolePermissions.Has(role, policy)))
+        {
+            throw new ForbiddenAccessException();
+        }
+
         var (customer, record) = await DueDiligenceActions.LoadAsync(
             db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
 
@@ -98,18 +107,37 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
                      ?? throw new ValidationException(
                          [new ValidationFailure(nameof(request.RiskRating), ApproveDueDiligenceCommandValidator.RiskRatingMessage)]);
 
+        // Due-diligence-enhanced R5, R28: the level of the submission, and a rating the list marks only at the level
+        // Enhanced; both before the status and the four-eyes rule. The message names no rating.
+        var level = Enum.Parse<DueDiligenceLevel>(request.Level!);
+        var prepared = record.LevelOfCurrentSubmission;
+        if (level != prepared)
+        {
+            throw LevelRefused(DueDiligenceRecord.LevelOfSubmissionMessage(prepared));
+        }
+
+        if (rating.RequiresEnhanced && level == DueDiligenceLevel.Standard)
+        {
+            throw LevelRefused(DueDiligenceRecord.RequiresEnhancedMessage);
+        }
+
         var caller = DueDiligenceActions.Caller(currentUser);
         var adviser = await DueDiligenceActions.AdviserAsync(db, customer, cancellationToken);
+        var shown = await DueDiligenceIndicators.LoadAsync(db, customer.Id, record, cancellationToken);
         DueDiligenceActions.Act(() => record.Approve(
             caller,
             timeProvider.GetUtcNow(),
-            DueDiligenceLevel.Standard,
+            level,
             rating,
             request.RiskRatingReason,
             request.Note,
-            adviser));
+            adviser,
+            shown));
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
+
+    private static ValidationException LevelRefused(string message) =>
+        new([new ValidationFailure(nameof(ApproveDueDiligenceCommand.Level), message)]);
 }
 
 public class DeclineDueDiligenceCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
@@ -121,7 +149,8 @@ public class DeclineDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
             db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
         var caller = DueDiligenceActions.Caller(currentUser);
         var adviser = await DueDiligenceActions.AdviserAsync(db, customer, cancellationToken);
-        DueDiligenceActions.Act(() => record.Decline(caller, timeProvider.GetUtcNow(), request.Note, adviser));
+        var shown = await DueDiligenceIndicators.LoadAsync(db, customer.Id, record, cancellationToken);
+        DueDiligenceActions.Act(() => record.Decline(caller, timeProvider.GetUtcNow(), request.Note, adviser, shown));
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
 }

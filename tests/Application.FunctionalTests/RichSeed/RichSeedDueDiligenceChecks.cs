@@ -36,6 +36,71 @@ internal static class RichSeedDueDiligenceChecks
         }
     }
 
+    // due-diligence-enhanced §9.1: the Customer rated High is prepared and approved at the enhanced level, with a sale
+    // agreement and a bank statement, a verification of the address and one of both sources.
+    internal static async Task Run_ApprovesTheCustomerRatedHigh_AtTheEnhancedLevel()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var richCustomers = db.DomainUsers.IgnoreQueryFilters()
+            .Where(person => person.Email.StartsWith("rich-customer-"))
+            .Select(person => person.Id);
+        var records = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions)
+            .Where(row => richCustomers.Contains(row.CustomerId))
+            .ToListAsync();
+        var high = records.Where(row => row.Submissions.Any(submission => submission.RiskRatingBand == RiskBand.High)).ToList();
+        var record = high.ShouldHaveSingleItem();
+        var approved = record.ApprovedSubmission.ShouldNotBeNull();
+        approved.RiskRatingBand.ShouldBe(RiskBand.High);
+        records.SelectMany(row => row.Submissions).Count(submission => submission.Level == DueDiligenceLevel.Enhanced).ShouldBe(1);
+        approved.Level.ShouldBe(DueDiligenceLevel.Enhanced);
+        approved.Enhanced.ShouldNotBeNull().Circumstances.ShouldBe([EnhancedCircumstance.AssessedRisk]);
+        approved.Enhanced!.Examines.ShouldBe([ExaminedSource.SourceOfWealth, ExaminedSource.SourceOfFunds]);
+        approved.SourceOfWealth.ShouldNotBeNullOrWhiteSpace();
+        approved.ShownIndicators.ShouldNotBeNull();
+        var party = record.Parties.Single().Id;
+        var types = await db.IdentityDocuments.AsNoTracking().IgnoreQueryFilters()
+            .Where(document => document.PartyId == party)
+            .Select(document => document.Type)
+            .ToListAsync();
+        types.ShouldContain(IdentityDocumentType.SaleAgreement);
+        types.ShouldContain(IdentityDocumentType.BankDocument);
+        var verifications = await db.IdentityVerifications.AsNoTracking().IgnoreQueryFilters()
+            .Where(verification => verification.PartyId == party)
+            .ToListAsync();
+        verifications.ShouldContain(verification => verification.VerifiesAddress);
+        verifications.ShouldContain(verification => verification.VerifiesSourceOfWealth && verification.VerifiesSourceOfFunds);
+    }
+
+    /// <summary>Turns the rich seed's approval at the enhanced level back into one at the standard level, with no
+    /// enhanced part anywhere, as on a database the seed ran on before this slice.</summary>
+    internal static async Task UndoTheEnhancedLevelOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            UPDATE [s] SET [Level] = CASE WHEN [s].[Level] IS NULL THEN NULL ELSE 0 END, [EnhancedReason] = NULL,
+                [CircumstanceHighRiskCountry] = 0, [CircumstancePoliticallyExposedPerson] = 0,
+                [CircumstanceUnusualTransactions] = 0, [CircumstanceAssessedRisk] = 0,
+                [ExaminesSourceOfWealth] = 0, [ExaminesSourceOfFunds] = 0, [SourceOfWealth] = NULL,
+                [ShownAddressOverseas] = NULL, [ShownTaxResidencyOverseas] = NULL, [ShownHighRiskRating] = NULL
+            FROM [DueDiligenceSubmissions] AS [s]
+            JOIN [DueDiligenceRecords] AS [r] ON [r].[Id] = [s].[RecordId]
+            JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId]
+            WHERE [u].[Email] LIKE N'rich-customer-%';
+            """);
+    }
+
+    internal static async Task<int> EnhancedApprovalCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Set<Domain.Entities.DueDiligenceSubmission>().IgnoreQueryFilters()
+            .CountAsync(submission => submission.Level == DueDiligenceLevel.Enhanced);
+    }
+
     internal static async Task Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals()
     {
         var settings = RichSeedWholeRunTests.Settings;

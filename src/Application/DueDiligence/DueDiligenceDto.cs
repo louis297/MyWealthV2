@@ -16,7 +16,23 @@ public sealed record DueDiligenceDto(
     DueDiligenceApprovedDto? Approved,
     DueDiligenceUpdatedByDto? UpdatedBy,
     DateTimeOffset? UpdatedAt,
-    string? RowVersion);
+    string? RowVersion)
+{
+    /// <summary>Due-diligence-enhanced R4, R34: the level of the current submission.</summary>
+    public string? Level { get; init; }
+
+    /// <summary>Due-diligence-enhanced R6, R34: the enhanced part of the current submission, or <c>null</c>.</summary>
+    public DueDiligenceEnhancedDto? Enhanced { get; init; }
+
+    /// <summary>Due-diligence-enhanced R13, R15, R34: the indicators the caller reads.</summary>
+    public IReadOnlyList<string> Indicators { get; init; } = [];
+}
+
+/// <summary>Due-diligence-enhanced R6: the enhanced part of a submission.</summary>
+public sealed record DueDiligenceEnhancedDto(
+    IReadOnlyList<string> Circumstances,
+    string Reason,
+    IReadOnlyList<string> Examines);
 
 /// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
 /// (due-diligence-evidence R36).</summary>
@@ -43,7 +59,8 @@ public sealed record DueDiligenceRelationshipDto(
     string? Purpose,
     string? SourceOfFunds,
     DueDiligenceAmountDto? ExpectedDeposits,
-    string? ExpectedActivity);
+    string? ExpectedActivity,
+    string? SourceOfWealth);
 
 /// <summary>R16: an amount in a currency.</summary>
 public sealed record DueDiligenceAmountDto(decimal Amount, string Currency);
@@ -95,7 +112,11 @@ public record DueDiligenceDecisionDto(
     DueDiligencePersonRefDto By,
     DateTimeOffset At,
     DueDiligencePersonRefDto Adviser,
-    string? Level);
+    string? Level)
+{
+    /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, as the reader may read them.</summary>
+    public IReadOnlyList<string>? Indicators { get; init; }
+}
 
 /// <summary>R40: a decline, whose note everyone who reads the record reads.</summary>
 public sealed record DueDiligenceDeclineDto(
@@ -137,7 +158,11 @@ public record DueDiligenceSubmissionDto(
     DateTimeOffset? SubmittedAt,
     DueDiligenceReturnedDto? Returned,
     DueDiligenceDecisionDto? Decision,
-    DueDiligenceDiscardedDto? Discarded);
+    DueDiligenceDiscardedDto? Discarded)
+{
+    /// <summary>Due-diligence-enhanced R35: the level the submission is prepared at.</summary>
+    public string? Level { get; init; }
+}
 
 /// <summary>Due-diligence-decision R41: a party of a submission, with its content.</summary>
 public sealed record DueDiligenceSubmissionPartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
@@ -153,4 +178,11 @@ public sealed record DueDiligenceSubmissionItemDto(
     DueDiligenceDiscardedDto? Discarded,
     IReadOnlyList<DueDiligenceSubmissionPartyDto> Parties,
     DueDiligenceRelationshipDto Relationship,
-    IReadOnlyList<Guid> RestsOn);
+    IReadOnlyList<Guid> RestsOn)
+{
+    /// <summary>Due-diligence-enhanced R35: the level the submission is prepared at.</summary>
+    public string? Level { get; init; }
+
+    /// <summary>Due-diligence-enhanced R35: the enhanced part of the submission, or <c>null</c>.</summary>
+    public DueDiligenceEnhancedDto? Enhanced { get; init; }
+}

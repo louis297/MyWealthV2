@@ -8,7 +8,7 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.Entities;
 
-/// <summary>Due-diligence-decision R23, R24: the risk ratings of a Tenant.</summary>
+/// <summary>Due-diligence-decision R23, R24; due-diligence-enhanced R33: the risk ratings of a Tenant.</summary>
 public class TenantRiskRatingsTests
 {
     private static Currency Nzd() => Currency.Create("NZD", "New Zealand dollar", 2);
@@ -35,6 +35,39 @@ public class TenantRiskRatingsTests
             (1, "Medium", RiskBand.Medium),
             (2, "High", RiskBand.High)
         ]);
+    }
+
+    [Test]
+    public void TheStartingList_RequiresTheEnhancedLevel_ForHighOnly()
+    {
+        RiskRating.StartingList.Select(rating => (rating.Name, rating.RequiresEnhanced)).ShouldBe(
+            [("Low", false), ("Medium", false), ("High", true)]);
+        NewTenant().RiskRatingRows.Select(row => row.RequiresEnhanced).ShouldBe([false, false, true]);
+    }
+
+    [TestCase(RiskBand.Low, false)]
+    [TestCase(RiskBand.Medium, false)]
+    [TestCase(RiskBand.High, true)]
+    public void AFlagLeftOut_IsTheValueOfTheBand(RiskBand band, bool expected)
+    {
+        new RiskRating("Any", band).RequiresEnhanced.ShouldBe(expected);
+    }
+
+    [Test]
+    public void SetRiskRatings_KeepsAFlagStatedAgainstTheBand()
+    {
+        var tenant = NewTenant();
+
+        tenant.SetRiskRatings(
+        [
+            new RiskRating("Watch", RiskBand.Medium) { RequiresEnhanced = true },
+            new RiskRating(" High ", RiskBand.High) { RequiresEnhanced = false }
+        ]);
+
+        tenant.RiskRatings.Select(rating => (rating.Name, rating.Band, rating.RequiresEnhanced)).ShouldBe(
+            [("Watch", RiskBand.Medium, true), ("High", RiskBand.High, false)]);
+        tenant.RiskRatingRows.Select(row => row.RequiresEnhanced).ShouldBe([true, false]);
+        tenant.RiskRatingNamed("watch")!.RequiresEnhanced.ShouldBeTrue();
     }
 
     [Test]

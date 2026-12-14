@@ -55,6 +55,17 @@ public class RolePermissionsTests
     [TestCase(UserRole.Adviser, false)]
     [TestCase(UserRole.Customer, false)]
     [TestCase(UserRole.SimulatorOperator, false)]
+    public void DueDiligenceApproveEnhanced_IsTheTenantAdminsOnly(UserRole role, bool expected)
+    {
+        Policies.DueDiligenceApproveEnhanced.ShouldBe("due-diligence.approve-enhanced");
+        RolePermissions.Has(role, Policies.DueDiligenceApproveEnhanced).ShouldBe(expected);
+    }
+
+    [TestCase(UserRole.SystemAdmin, false)]
+    [TestCase(UserRole.TenantAdmin, true)]
+    [TestCase(UserRole.Adviser, false)]
+    [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.SimulatorOperator, false)]
     public void CustomersRestrict_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
         RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBe(expected);

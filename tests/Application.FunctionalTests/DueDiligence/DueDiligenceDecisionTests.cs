@@ -85,11 +85,11 @@ public class DueDiligenceDecisionTests : TestBase
             .ShouldBe(new RiskRating("Medium", RiskBand.Medium));
     }
 
-    [TestCase(null)]
-    [TestCase("Enhanced")]
-    [TestCase("Simplified")]
-    [TestCase("standard")]
-    public async Task ALevelThatIsNotStandard_IsRefusedAtLevel(string? level)
+    [TestCase(null, "Level must be Standard or Enhanced.")]
+    [TestCase("Simplified", "Level must be Standard or Enhanced.")]
+    [TestCase("standard", "Level must be Standard or Enhanced.")]
+    [TestCase("Enhanced", "Level must be Standard, the level the record was prepared at.")]
+    public async Task ALevelThatIsNotTheLevelOfTheSubmission_IsRefusedAtLevel(string? level, string message)
     {
         var (world, _, _) = await ReadyWorldAsync();
         await SubmitAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
@@ -97,7 +97,7 @@ public class DueDiligenceDecisionTests : TestBase
         body["level"] = level;
 
         (await ErrorsAtAsync(await PostAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", body), "Level"))
-            .ShouldBe(["Level must be Standard."]);
+            .ShouldBe([message]);
     }
 
     [Test]

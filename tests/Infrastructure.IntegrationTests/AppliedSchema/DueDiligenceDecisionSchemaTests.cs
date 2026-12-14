@@ -88,12 +88,6 @@ public class DueDiligenceDecisionSchemaTests
     }
 
     [Test]
-    public async Task AnEnhancedLevel_ViolatesTheCheck()
-    {
-        await ShouldViolate($"{World()}{Approve(level: "1")}", "CK_DueDiligenceSubmissions_Level");
-    }
-
-    [Test]
     public async Task AChangeOnARecordThatIsNotApproved_ViolatesTheCheck()
     {
         await ShouldViolate($"""

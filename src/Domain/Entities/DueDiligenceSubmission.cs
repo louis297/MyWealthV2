@@ -36,6 +36,81 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public string? ExpectedActivity { get; private set; }
 
+    /// <summary>Due-diligence-enhanced R10.</summary>
+    public string? SourceOfWealth { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R8: the reason of the enhanced part; set exactly when there is one.</summary>
+    public string? EnhancedReason { get; private set; }
+
+    public bool CircumstanceHighRiskCountry { get; private set; }
+
+    public bool CircumstancePoliticallyExposedPerson { get; private set; }
+
+    public bool CircumstanceUnusualTransactions { get; private set; }
+
+    public bool CircumstanceAssessedRisk { get; private set; }
+
+    public bool ExaminesSourceOfWealth { get; private set; }
+
+    public bool ExaminesSourceOfFunds { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R6: the enhanced part, or null.</summary>
+    public EnhancedDueDiligence? Enhanced => EnhancedReason is { } reason
+        ? EnhancedDueDiligence.Create(
+            new (bool Set, EnhancedCircumstance Circumstance)[]
+                {
+                    (CircumstanceHighRiskCountry, EnhancedCircumstance.HighRiskCountry),
+                    (CircumstancePoliticallyExposedPerson, EnhancedCircumstance.PoliticallyExposedPerson),
+                    (CircumstanceUnusualTransactions, EnhancedCircumstance.UnusualTransactions),
+                    (CircumstanceAssessedRisk, EnhancedCircumstance.AssessedRisk)
+                }
+                .Where(entry => entry.Set).Select(entry => entry.Circumstance).ToList(),
+            reason,
+            new (bool Set, ExaminedSource Source)[]
+                {
+                    (ExaminesSourceOfWealth, ExaminedSource.SourceOfWealth),
+                    (ExaminesSourceOfFunds, ExaminedSource.SourceOfFunds)
+                }
+                .Where(entry => entry.Set).Select(entry => entry.Source).ToList())
+        : null;
+
+    /// <summary>Due-diligence-enhanced R17: what this submission's level asks to be verified on
+    /// <paramref name="party"/>, in the order of <see cref="VerifiedParticular"/>. Every level asks for the name and the
+    /// date of birth; the enhanced level also for the address of a person and, on the Customer party, for each examined
+    /// source.</summary>
+    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party)
+    {
+        var asks = new List<VerifiedParticular>(5) { VerifiedParticular.Name, VerifiedParticular.DateOfBirth };
+        if (Enhanced is not { } enhanced)
+        {
+            return asks;
+        }
+
+        if (party.Kind == PartyKind.Person)
+        {
+            asks.Add(VerifiedParticular.Address);
+        }
+
+        if (party.Role == PartyRole.Customer)
+        {
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth))
+            {
+                asks.Add(VerifiedParticular.SourceOfWealth);
+            }
+
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds))
+            {
+                asks.Add(VerifiedParticular.SourceOfFunds);
+            }
+        }
+
+        return asks;
+    }
+
+    /// <summary>Due-diligence-enhanced R4: <c>Enhanced</c> when it has an enhanced part, else <c>Standard</c>.</summary>
+    public DueDiligenceLevel PreparedLevel =>
+        EnhancedReason is null ? DueDiligenceLevel.Standard : DueDiligenceLevel.Enhanced;
+
     public int UpdatedByUserId { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -70,6 +145,26 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public string? RiskRatingReason { get; private set; }
 
+    /// <summary>Due-diligence-enhanced R29: whether the decision showed <c>AddressOverseas</c>; null for a submission
+    /// not decided and for a decision from before the slice. The three are set together.</summary>
+    public bool? ShownAddressOverseas { get; private set; }
+
+    public bool? ShownTaxResidencyOverseas { get; private set; }
+
+    public bool? ShownHighRiskRating { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, in their order, or null.</summary>
+    public IReadOnlyList<DueDiligenceIndicator>? ShownIndicators =>
+        ShownAddressOverseas is { } address && ShownTaxResidencyOverseas is { } residency && ShownHighRiskRating is { } rating
+            ? new (bool Shown, DueDiligenceIndicator Indicator)[]
+                {
+                    (address, DueDiligenceIndicator.AddressOverseas),
+                    (residency, DueDiligenceIndicator.TaxResidencyOverseas),
+                    (rating, DueDiligenceIndicator.HighRiskRating)
+                }
+                .Where(entry => entry.Shown).Select(entry => entry.Indicator).ToList()
+            : null;
+
     /// <summary>R20: the Adviser of the Customer at the decision.</summary>
     public int? AdviserUserId { get; private set; }
 
@@ -90,7 +185,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         Purpose,
         SourceOfFunds,
         ExpectedDepositsAmount is { } amount && ExpectedDepositsCurrency is { } currency ? Money.Create(amount, currency) : null,
-        ExpectedActivity);
+        ExpectedActivity,
+        SourceOfWealth);
 
     /// <summary>R20: the rating an approval gave, as the list had it, or null.</summary>
     public RiskRating? RiskRating =>
@@ -116,21 +212,25 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     internal void AddParticularsOf(DueDiligenceParty party) =>
         _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
 
-    /// <summary>R22: replaces the particulars of <paramref name="party"/> and the relationship.</summary>
+    /// <summary>R22: replaces the particulars of <paramref name="party"/>, the relationship and (due-diligence-enhanced
+    /// R6, R12) the enhanced part.</summary>
     internal void Replace(
         DueDiligenceParty party,
         PersonParticulars particulars,
         DueDiligenceRelationship relationship,
+        EnhancedDueDiligence? enhanced,
         int updatedByUserId,
         DateTimeOffset updatedAt)
     {
         RowOf(party).Set(particulars);
         SetRelationship(relationship);
+        SetEnhanced(enhanced);
         UpdatedByUserId = updatedByUserId;
         UpdatedAt = updatedAt;
     }
 
-    /// <summary>R11: the content of <paramref name="source"/>, for each party.</summary>
+    /// <summary>R11: the content of <paramref name="source"/>, for each party, the enhanced part included
+    /// (due-diligence-enhanced R6).</summary>
     internal void CopyFrom(DueDiligenceSubmission source, IEnumerable<DueDiligenceParty> parties)
     {
         foreach (var party in parties)
@@ -139,6 +239,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         }
 
         SetRelationship(source.Relationship);
+        SetEnhanced(source.Enhanced);
     }
 
     internal void Submit(DueDiligenceActor by, DateTimeOffset at, IEnumerable<int> restsOn)
@@ -171,17 +272,23 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         RiskRating rating,
         string reason,
         string? note,
-        DueDiligenceActor adviser)
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown)
     {
-        Decide(DueDiligenceSubmissionStatus.Approved, by, at, note, adviser);
+        Decide(DueDiligenceSubmissionStatus.Approved, by, at, note, adviser, shown);
         Level = level;
         RiskRatingName = rating.Name;
         RiskRatingBand = rating.Band;
         RiskRatingReason = reason;
     }
 
-    internal void Decline(DueDiligenceActor by, DateTimeOffset at, string note, DueDiligenceActor adviser) =>
-        Decide(DueDiligenceSubmissionStatus.Declined, by, at, note, adviser);
+    internal void Decline(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        string note,
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown) =>
+        Decide(DueDiligenceSubmissionStatus.Declined, by, at, note, adviser, shown);
 
     /// <summary>R12: discarded with who and when; what it held is cleared.</summary>
     internal void Discard(DueDiligenceActor by, DateTimeOffset at, IEnumerable<DueDiligenceParty> parties)
@@ -195,6 +302,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         }
 
         SetRelationship(DueDiligenceRelationship.Empty);
+        SetEnhanced(null);
     }
 
     private void Decide(
@@ -202,9 +310,13 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         DueDiligenceActor by,
         DateTimeOffset at,
         string? note,
-        DueDiligenceActor adviser)
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown)
     {
         Status = outcome;
+        ShownAddressOverseas = shown?.Contains(DueDiligenceIndicator.AddressOverseas);
+        ShownTaxResidencyOverseas = shown?.Contains(DueDiligenceIndicator.TaxResidencyOverseas);
+        ShownHighRiskRating = shown?.Contains(DueDiligenceIndicator.HighRiskRating);
         DecidedByUserId = by.UserId;
         DecidedByName = by.Name;
         DecidedAt = at;
@@ -220,5 +332,18 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         ExpectedDepositsAmount = relationship.ExpectedDeposits?.Amount;
         ExpectedDepositsCurrency = relationship.ExpectedDeposits?.Currency;
         ExpectedActivity = relationship.ExpectedActivity;
+        SourceOfWealth = relationship.SourceOfWealth;
+    }
+
+    private void SetEnhanced(EnhancedDueDiligence? enhanced)
+    {
+        EnhancedReason = enhanced?.Reason;
+        var circumstances = enhanced?.Circumstances ?? [];
+        CircumstanceHighRiskCountry = circumstances.Contains(EnhancedCircumstance.HighRiskCountry);
+        CircumstancePoliticallyExposedPerson = circumstances.Contains(EnhancedCircumstance.PoliticallyExposedPerson);
+        CircumstanceUnusualTransactions = circumstances.Contains(EnhancedCircumstance.UnusualTransactions);
+        CircumstanceAssessedRisk = circumstances.Contains(EnhancedCircumstance.AssessedRisk);
+        ExaminesSourceOfWealth = enhanced?.ExaminesSource(ExaminedSource.SourceOfWealth) ?? false;
+        ExaminesSourceOfFunds = enhanced?.ExaminesSource(ExaminedSource.SourceOfFunds) ?? false;
     }
 }

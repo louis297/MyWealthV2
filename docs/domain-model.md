@@ -214,7 +214,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32 and the decision of §8.33: the enhanced level, screening, a review, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33 and the enhanced level of §8.34: screening, a review, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -878,7 +878,7 @@ Invariants: a Customer has at most one record, of the Customer's Tenant; a recor
 
 ### 8.32 Evidence of identity (accepted 2026-12-13, landed 2026-12-14 — due-diligence-evidence slice)
 
-[features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version.
+[features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version. Seven more document types and three more names of what a verification verifies are §8.34.
 
 | Type | Kind | Notes |
 | --- | --- | --- |
@@ -903,12 +903,32 @@ Invariants: a document, a verification and the party they name are of one Tenant
 | `DueDiligenceRecord` | Aggregate (changed) | Gains `Status`, `ChangeStatus` and `StatusAt`, and the actions `Submit`, `Return`, `Approve`, `Decline`, `StartSubmission` and `Discard`. `Prepare` refuses a current submission that is not in preparation. `CurrentSubmission` is the one with the highest number that is not discarded; `ApprovedSubmission` the approved one with the highest number. `IsReady(unverified)`: nothing missing and nothing unverified |
 | `DueDiligenceSubmission` | Entity (changed) | Gains `Status`; who submitted, returned, decided and discarded it, each with a kept name and a time; the notes; `Level`; the name, the band and the reason of the risk rating; the Adviser of the Customer at the decision; the verifications it rests on |
 | `DueDiligenceSubmissionStatus` | Enum | `InPreparation`, `Submitted`, `Approved`, `Declined`, `Discarded`. A record's `Status` uses the first four |
-| `DueDiligenceLevel` | Enum | `Standard`. Reserved, accepted by no write: `Enhanced`, `Simplified` |
+| `DueDiligenceLevel` | Enum | `Standard`. Reserved, accepted by no write: `Enhanced`, `Simplified`. §8.34 opens `Enhanced` |
 | `RiskRating`, `RiskBand` | Value object; enum | A name of 1 to 50 characters and a band of `Low`, `Medium` or `High`. `Tenant.RiskRatings` is an ordered list of them (§4.1); `SetRiskRatings` replaces it |
 | `CustomerRestriction` | Aggregate | Tenant, Customer, `Reason`, who set it and when, who lifted it, when and the note. `Set(…)`, `Lift(by, at, note)`, `InForce` |
 | `UnmatchedReason`, `MigrationIssueCode` | Enums (existing) | Each gains `CustomerRestricted` |
 
 Invariants: a record has at most one submission that is in preparation or submitted; a submitted or decided submission has who submitted it and when, and a decided one who decided and when; an approved submission has a level and a rating with its band and its reason, and a declined one a note and none of the three; the person who decided is not the person who submitted; a decided submission never changes; a discarded submission has empty content and a number above 1; a record is `Approved` exactly when it has an approved submission; a Customer has at most one restriction that is not lifted. The gate and the restriction check are Application services that the flows call; the domain of an Account, an order and a transfer does not change. No domain event.
+
+### 8.34 Enhanced due diligence (accepted 2026-12-14, landed 2026-12-14 — due-diligence-enhanced slice)
+
+[features/due-diligence-enhanced.md](features/due-diligence-enhanced.md) §5. The second level of a due diligence record: what a submission holds beyond the standard level, what a verification may verify, and what an approval states. It changes the types of §8.31 to §8.33 and adds no aggregate.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DueDiligenceSubmission` | Entity (changed) | Gains `SourceOfWealth`, `Enhanced` (`EnhancedDueDiligence?`, read from one bit column per name) and, on a decision, `ShownIndicators`, null for a decision from before the slice. `PreparedLevel` is `Enhanced` when it has an enhanced part, else `Standard`. `AsksFor(party)` is what its level asks to be verified on a party, which the readers of the current submission call |
+| `EnhancedDueDiligence` | Value object | One to four `Circumstances`, a `Reason` of 1 to 1,000 characters, and `Examines`, one or two `ExaminedSource` |
+| `EnhancedCircumstance` | Enum | `HighRiskCountry`, `PoliticallyExposedPerson`, `UnusualTransactions`, `AssessedRisk`. Reserved, accepted by no write: `Trust`, `NomineeArrangement` |
+| `ExaminedSource` | Enum | `SourceOfWealth`, `SourceOfFunds` |
+| `DueDiligenceIndicator` | Enum | `AddressOverseas`, `TaxResidencyOverseas`, `HighRiskRating`. Worked out by a reader in Application; the aggregate keeps the ones it is given at a decision |
+| `DueDiligenceLevel` | Enum (changed) | Gains `Enhanced`. `Simplified` stays reserved |
+| `DueDiligenceItem` | Enum (changed) | Gains `SourceOfWealth` and `SourceOfFunds`, after `Purpose` |
+| `DueDiligenceRecord` | Aggregate (changed) | `Prepare` takes the enhanced part and the source of wealth. `Missing()` names an examined source that is not stated. `AsksFor(party)`: what the level of the current submission asks to be verified. `Approve` refuses a level that is not the level of the submission. `StartSubmission` copies the enhanced part and `Discard` clears it |
+| `IdentityDocument`, `IdentityDocumentType`, `DocumentGroup` | Aggregate; enum (changed); enum | Seven more types, the supporting documents: `InvestmentStatement`, `IncomeDocument`, `FinancialAccounts`, `SaleAgreement`, `EstateDocument`, `ProfessionalLetter`, `UtilityDocument`. `Group` is the `DocumentGroup` `Identity` or `Supporting`, from the type (`GroupOf`). A supporting document has a description and no number; its issuing country may be left out |
+| `IdentityVerification`, `VerifiedParticular` | Aggregate; enum (changed) | May verify `Address`, `SourceOfWealth` and `SourceOfFunds`; keeps the address and the texts it verified; one that verifies a source has a note. A source is verified only when it is given the relationship, which the handler gives for the Customer party only. `Covers` compares what it kept with the particulars and the relationship it is given; `Unverified` lists, of what a level asks for, what nothing covers |
+| `RiskRating` | Value object (changed) | Gains `RequiresEnhanced`, which is the value of the band when it is not stated (`true` for `High` only), so the starting list of `Tenant.Create` has it on `High` only. An approval keeps the name and the band, not the flag |
+
+Invariants: a submission has an enhanced part with at least one circumstance, a reason and at least one examined source, or none; an approved submission has the level `Enhanced` exactly when it has an enhanced part; a verification keeps an address exactly when it verifies `Address` and each source text exactly when it verifies that source; a supporting document that is not removed has a description and no number. Which rating needs the enhanced level and who may approve at it are checked in Application (`ApproveEnhancedPermission`), and the indicators are worked out there (`DueDiligenceIndicators`, from the record and the tax residency). No domain event.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1037,3 +1057,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-14 | Evidence of identity landed (§8.32). Two types more than the spec named: `IdentityVerificationDocument`, the row of a document a verification rests on, and `EvidenceDays`, the bounds of a typed day. No invariant changed |
 | 2026-12-14 | Due diligence decision (§4.1, §7, §8.33): the status and the actions of `DueDiligenceRecord` and `DueDiligenceSubmission`, `DueDiligenceSubmissionStatus`, `DueDiligenceLevel`, `RiskRating`, `RiskBand`, `Tenant.RiskRatings`, `CustomerRestriction`, and `CustomerRestricted` on two enums. Accepted, not landed. No event ([features/due-diligence-decision.md](features/due-diligence-decision.md)) |
 | 2026-12-14 | Due diligence decision landed (§8.33). Four types more than the spec named: `DueDiligenceActor`, a person with the name of that moment, which every action of a record takes; `DueDiligenceStatusException`, a refusal of the status; `DueDiligenceSubmissionVerification`, a verification a submission rests on; `TenantRiskRating`, a stored row of the list of a Tenant. `MigrationAccountState` gains `CustomerRestricted`. No invariant changed |
+| 2026-12-14 | Enhanced due diligence (§7, §8.32, §8.33, §8.34): the enhanced part of a `DueDiligenceSubmission`, `EnhancedDueDiligence`, `EnhancedCircumstance`, `ExaminedSource`, `DueDiligenceIndicator`, `DueDiligenceLevel.Enhanced`, seven more `IdentityDocumentType` values, three more `VerifiedParticular` values, `RiskRating.RequiresEnhanced`. Accepted, not landed. No aggregate and no event ([features/due-diligence-enhanced.md](features/due-diligence-enhanced.md)) |
+| 2026-12-14 | Enhanced due diligence landed (§8.34): `DocumentGroup` and `PreparedLevel`, `AsksFor` and `ShownIndicators` on `DueDiligenceSubmission`, the relationship a verification of a source is given, and the flag of a risk rating that is the value of its band when not stated, as built |

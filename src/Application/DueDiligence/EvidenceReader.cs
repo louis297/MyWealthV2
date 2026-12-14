@@ -154,6 +154,7 @@ internal static class EvidenceReader
         DateOnly today) => new(
         document.PublicId,
         document.Type.ToString(),
+        document.Group.ToString(),
         document.Description,
         document.IssuingCountry,
         document.IssuingCountry is { } code ? CountryName(code) : null,
@@ -190,29 +191,48 @@ internal static class EvidenceReader
             .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
 
-    /// <summary>R28: the names of what no verification of <paramref name="party"/> covers in
-    /// <paramref name="submission"/>, the submission in preparation.</summary>
+    /// <summary>Due-diligence-enhanced R23: the relationship a verification of <paramref name="party"/> reads, which is
+    /// the Customer party's only.</summary>
+    public static DueDiligenceRelationship? RelationshipOf(DueDiligenceParty party, DueDiligenceSubmission submission) =>
+        party.Role == PartyRole.Customer ? submission.Relationship : null;
+
+    /// <summary>R28; due-diligence-enhanced R17: the names of what the level of <paramref name="submission"/>, the
+    /// current one, asks for on <paramref name="party"/> and no verification covers.</summary>
     public static IReadOnlyList<string> Unverified(
         DueDiligenceParty party,
         DueDiligenceSubmission submission,
         IEnumerable<IdentityVerification> verifications) =>
         IdentityVerification
-            .Unverified(verifications.Where(row => row.PartyId == party.Id), submission.ParticularsOf(party))
+            .Unverified(
+                verifications.Where(row => row.PartyId == party.Id),
+                submission.ParticularsOf(party),
+                submission.AsksFor(party),
+                RelationshipOf(party, submission))
             .Select(particular => particular.ToString())
             .ToList();
 
-    /// <summary>R31: a verification as it was written.</summary>
+    /// <summary>R31; due-diligence-enhanced R36: a verification as it was written, with the address and the sources it
+    /// kept.</summary>
     public static IdentityVerificationDto Verification(
         IdentityVerification verification,
         PersonParticulars now,
+        DueDiligenceRelationship? relationship,
         IReadOnlyDictionary<int, Guid> documentIds,
         IReadOnlyDictionary<int, EvidencePersonDto> people) => new(
         verification.PublicId,
         verification.Method.ToString(),
         verification.Verifies.Select(particular => particular.ToString()).ToList(),
         new VerifiedParticularsDto(
-            verification.FirstName, verification.MiddleNames, verification.FamilyName, verification.DateOfBirth),
-        verification.MatchesParticulars(now),
+            verification.FirstName,
+            verification.MiddleNames,
+            verification.FamilyName,
+            verification.DateOfBirth,
+            verification.VerifiedAddress is { } address
+                ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
+                : null,
+            verification.SourceOfWealth,
+            verification.SourceOfFunds),
+        verification.MatchesParticulars(now, relationship),
         verification.Documents.Select(document => documentIds[document.DocumentId]).ToList(),
         verification.VerifiedOn,
         verification.Source,

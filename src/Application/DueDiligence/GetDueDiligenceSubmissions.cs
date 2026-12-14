@@ -85,6 +85,10 @@ public class GetDueDiligenceSubmissionQueryHandler(IApplicationDbContext db, ICu
                     DueDiligenceReader.Person(submission.ParticularsOf(party))))
                 .ToList(),
             DueDiligenceReader.Relationship(relationship),
-            restsOn);
+            restsOn)
+        {
+            Level = line.Level,
+            Enhanced = DueDiligenceReader.Enhanced(submission.Enhanced)
+        };
     }
 }

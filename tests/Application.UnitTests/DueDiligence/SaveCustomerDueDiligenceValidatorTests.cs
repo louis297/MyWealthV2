@@ -9,7 +9,8 @@ using Shouldly;
 
 namespace MyWealthV2.Application.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-records R5, R9 to R11, R14 to R17, R22, R23: the 400s of §8.2, each at its field.</summary>
+/// <summary>Due-diligence-records R5, R9 to R11, R14 to R17, R22, R23; due-diligence-enhanced R6 to R10: the 400s of
+/// §8.2, each at its field.</summary>
 public class SaveCustomerDueDiligenceValidatorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 2, 10, 0, TimeSpan.Zero);
@@ -266,6 +267,150 @@ public class SaveCustomerDueDiligenceValidatorTests
 
         messages.Count.ShouldBe(6);
         messages.ShouldAllBe(message => !message.Contains("zz") && !message.Contains("QQ") && !message.Contains("2099"));
+    }
+
+    private const string CircumstancesMessage =
+        "Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions and AssessedRisk, without a repeat.";
+
+    private const string ExaminesMessage = "Examines must name SourceOfWealth, SourceOfFunds or both.";
+
+    private const string ReasonMessage = "Reason is required and must be at most 1000 characters.";
+
+    private static JsonObject Enhanced() => new()
+    {
+        ["circumstances"] = new JsonArray("AssessedRisk"),
+        ["reason"] = "Non-resident, and a first deposit of about NZD 1.5 million.",
+        ["examines"] = new JsonArray("SourceOfWealth", "SourceOfFunds")
+    };
+
+    [Test]
+    public void TheEnhancedPart_AndTheSourceOfWealth_AreValid()
+    {
+        var body = Body();
+        body["enhanced"] = Enhanced();
+        Relationship(body)["sourceOfWealth"] = "Founded and sold a business.";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AnEnhancedPartThatIsNull_IsValid()
+    {
+        var body = Body();
+        body["enhanced"] = null;
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AllFourCircumstances_AreValid()
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["circumstances"] = new JsonArray("HighRiskCountry", "PoliticallyExposedPerson", "UnusualTransactions", "AssessedRisk");
+        body["enhanced"] = enhanced;
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    private static IEnumerable<TestCaseData> WrongCircumstances()
+    {
+        yield return new TestCaseData((JsonNode?)null).SetName("NoCircumstancesField");
+        yield return new TestCaseData((JsonNode)new JsonArray()).SetName("NoCircumstance");
+        yield return new TestCaseData((JsonNode)new JsonArray("AssessedRisk", "AssessedRisk")).SetName("ARepeat");
+        yield return new TestCaseData((JsonNode)new JsonArray("Trust")).SetName("TheReservedTrust");
+        yield return new TestCaseData((JsonNode)new JsonArray("NomineeArrangement")).SetName("TheReservedNomineeArrangement");
+        yield return new TestCaseData((JsonNode)new JsonArray("assessedRisk")).SetName("AnotherCase");
+        yield return new TestCaseData((JsonNode)new JsonArray("Suspicion")).SetName("AnUnknownName");
+        yield return new TestCaseData((JsonNode)new JsonArray((JsonNode?)null)).SetName("ANullName");
+    }
+
+    [TestCaseSource(nameof(WrongCircumstances))]
+    public void WrongCircumstances_AreRefused_AtCircumstances(JsonNode? circumstances)
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["circumstances"] = circumstances;
+        body["enhanced"] = enhanced;
+
+        Errors(body).ShouldBe([("Circumstances", CircumstancesMessage)]);
+    }
+
+    private static IEnumerable<TestCaseData> WrongSources()
+    {
+        yield return new TestCaseData((JsonNode?)null).SetName("NoExaminesField");
+        yield return new TestCaseData((JsonNode)new JsonArray()).SetName("NoSource");
+        yield return new TestCaseData((JsonNode)new JsonArray("SourceOfFunds", "SourceOfFunds")).SetName("ARepeat");
+        yield return new TestCaseData((JsonNode)new JsonArray("SourceOfIncome")).SetName("AnUnknownName");
+    }
+
+    [TestCaseSource(nameof(WrongSources))]
+    public void WrongSources_AreRefused_AtExamines(JsonNode? examines)
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["examines"] = examines;
+        body["enhanced"] = enhanced;
+
+        Errors(body).ShouldBe([("Examines", ExaminesMessage)]);
+    }
+
+    [TestCase(null)]
+    [TestCase("  ")]
+    public void NoReason_IsRefused_AtReason(string? reason)
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["reason"] = reason;
+        body["enhanced"] = enhanced;
+
+        Errors(body).ShouldBe([("Reason", ReasonMessage)]);
+    }
+
+    [Test]
+    public void AReasonOf1001_IsRefused_AtReason_AndOneOf1000IsValid()
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["reason"] = new string('r', 1000);
+        body["enhanced"] = enhanced;
+        Validate(body).IsValid.ShouldBeTrue();
+
+        enhanced["reason"] = new string('r', 1001);
+        Errors(body).ShouldBe([("Reason", ReasonMessage)]);
+    }
+
+    [Test]
+    public void AnEmptyEnhancedPart_IsRefused_AtEachOfItsThreeFields()
+    {
+        var body = Body();
+        body["enhanced"] = new JsonObject();
+
+        Errors(body).Select(error => error.Field).ShouldBe(["Circumstances", "Reason", "Examines"]);
+    }
+
+    [Test]
+    public void ASourceOfWealthOf1001_IsRefused_AtSourceOfWealth()
+    {
+        var body = Body();
+        Relationship(body)["sourceOfWealth"] = new string('w', 1001);
+
+        Errors(body).ShouldBe([("SourceOfWealth", "SourceOfWealth must be at most 1000 characters.")]);
+    }
+
+    [Test]
+    public void NoMessage_RepeatsAReasonOrASourceOfWealthThatWasSent()
+    {
+        var body = Body();
+        var enhanced = Enhanced();
+        enhanced["reason"] = "Q" + new string('z', 1000);
+        body["enhanced"] = enhanced;
+        Relationship(body)["sourceOfWealth"] = "Q" + new string('z', 1000);
+
+        var messages = Validate(body).Errors.Select(error => error.ErrorMessage).ToList();
+
+        messages.Count.ShouldBe(2);
+        messages.ShouldAllBe(message => !message.Contains("zz"));
     }
 
     private static JsonObject Body() => new()

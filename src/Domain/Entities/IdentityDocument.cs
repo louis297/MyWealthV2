@@ -37,6 +37,10 @@ public class IdentityDocument : BaseAuditableEntity
 
     public const string BankDocumentNumberMessage = "A bank document takes no number.";
 
+    public const string SupportingNumberMessage = "A supporting document takes no number.";
+
+    public const string SupportingDescriptionMessage = "Description is required for a supporting document.";
+
     public const string ExpiryDateRequiredMessage = "ExpiryDate is required for this type.";
 
     public const string ExpiryDateMessage = "ExpiryDate must be a date from 1900-01-01 to 2200-12-31, not before IssueDate.";
@@ -113,6 +117,14 @@ public class IdentityDocument : BaseAuditableEntity
 
     public bool IsRemoved => RemovedAt is not null;
 
+    /// <summary>Due-diligence-enhanced R20: worked out from the type.</summary>
+    public DocumentGroup Group => GroupOf(Type);
+
+    /// <summary>Due-diligence-enhanced R20: the eleven types of KY2 are identity documents, the seven that follow
+    /// supporting documents.</summary>
+    public static DocumentGroup GroupOf(IdentityDocumentType type) =>
+        type >= IdentityDocumentType.InvestmentStatement ? DocumentGroup.Supporting : DocumentGroup.Identity;
+
     /// <summary>R12: the certification, or <c>null</c>.</summary>
     public DocumentCertification? Certification =>
         CertifierName is { } name && CertifierCapacity is { } capacity && CertifiedOn is { } on
@@ -120,7 +132,8 @@ public class IdentityDocument : BaseAuditableEntity
             : null;
 
     /// <summary>The refusals of R9 to R11 for the values as sent (the certification is R12's); empty when they can be
-    /// stored. <paramref name="today"/> is the current UTC day.</summary>
+    /// stored. Due-diligence-enhanced R21: a supporting document needs a description and takes no number; its country
+    /// may be left out. <paramref name="today"/> is the current UTC day.</summary>
     public static IReadOnlyList<DueDiligenceRefusal> RefusalsOf(
         IdentityDocumentType type,
         string? description,
@@ -137,10 +150,14 @@ public class IdentityDocument : BaseAuditableEntity
             return refusals;
         }
 
+        var supporting = GroupOf(type) == DocumentGroup.Supporting;
         switch (PersonParticulars.Normalise(description))
         {
             case null when type == IdentityDocumentType.Other:
                 refusals.Add(new DueDiligenceRefusal(nameof(Description), DescriptionRequiredMessage));
+                break;
+            case null when supporting:
+                refusals.Add(new DueDiligenceRefusal(nameof(Description), SupportingDescriptionMessage));
                 break;
             case { Length: > DescriptionMaxLength }:
                 refusals.Add(new DueDiligenceRefusal(nameof(Description), DescriptionLengthMessage));
@@ -149,7 +166,7 @@ public class IdentityDocument : BaseAuditableEntity
 
         switch (PersonParticulars.Normalise(issuingCountry))
         {
-            case null when type != IdentityDocumentType.Other:
+            case null when type != IdentityDocumentType.Other && !supporting:
                 refusals.Add(new DueDiligenceRefusal(nameof(IssuingCountry), IssuingCountryRequiredMessage));
                 break;
             case { } code when !Instruments.Countries.All.Any(country => country.Code == code.ToUpperInvariant()):
@@ -161,6 +178,9 @@ public class IdentityDocument : BaseAuditableEntity
         {
             case { } when type == IdentityDocumentType.BankDocument:
                 refusals.Add(new DueDiligenceRefusal(nameof(Number), BankDocumentNumberMessage));
+                break;
+            case { } when supporting:
+                refusals.Add(new DueDiligenceRefusal(nameof(Number), SupportingNumberMessage));
                 break;
             case null when NumberRequired.Contains(type):
                 refusals.Add(new DueDiligenceRefusal(nameof(Number), NumberRequiredMessage));

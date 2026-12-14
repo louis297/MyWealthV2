@@ -18,8 +18,11 @@ public class TenantRiskRating
 
     public RiskBand Band { get; private set; }
 
-    public RiskRating Rating => new(Name, Band);
+    /// <summary>Due-diligence-enhanced R33.</summary>
+    public bool RequiresEnhanced { get; private set; }
+
+    public RiskRating Rating => new(Name, Band) { RequiresEnhanced = RequiresEnhanced };
 
     internal static TenantRiskRating Create(int position, RiskRating rating) =>
-        new() { Position = position, Name = rating.Name, Band = rating.Band };
+        new() { Position = position, Name = rating.Name, Band = rating.Band, RequiresEnhanced = rating.RequiresEnhanced };
 }

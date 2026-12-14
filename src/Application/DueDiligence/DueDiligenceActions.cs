@@ -91,7 +91,7 @@ internal static class DueDiligenceActions
     public static ValidationException StatusRefused(string message) => new([new ValidationFailure("Status", message)]);
 
     /// <summary>R7, R9: whether anything of a party is unverified in the current submission, and the verifications in
-    /// force that cover a particular of it, which a submission rests on.</summary>
+    /// force that cover something its level asks for, which a submission rests on.</summary>
     public static async Task<(bool AnythingUnverified, IReadOnlyList<int> Covering)> EvidenceAsync(
         IApplicationDbContext db,
         DueDiligenceRecord record,
@@ -105,11 +105,15 @@ internal static class DueDiligenceActions
         foreach (var party in record.Parties)
         {
             var particulars = submission.ParticularsOf(party);
+            var relationship = EvidenceReader.RelationshipOf(party, submission);
+            var asksFor = submission.AsksFor(party);
             anythingUnverified |= EvidenceReader.Unverified(party, submission, verifications).Count > 0;
+
+            // Due-diligence-enhanced R19: what covers something the level asks for, the address and the sources at
+            // the enhanced level among them.
             covering.AddRange(verifications
                 .Where(row => row.PartyId == party.Id
-                              && (row.Covers(VerifiedParticular.Name, particulars)
-                                  || row.Covers(VerifiedParticular.DateOfBirth, particulars)))
+                              && asksFor.Any(particular => row.Covers(particular, particulars, relationship)))
                 .Select(row => row.Id));
         }
 

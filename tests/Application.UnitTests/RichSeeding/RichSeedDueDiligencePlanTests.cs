@@ -4,7 +4,8 @@ using Shouldly;
 
 namespace MyWealthV2.Application.UnitTests.RichSeeding;
 
-/// <summary>Due-diligence-decision §9.1: which Customers of the rich seed get which state of a due diligence record.</summary>
+/// <summary>Due-diligence-decision §9.1, due-diligence-enhanced §9.1: which Customers of the rich seed get which state of a
+/// due diligence record.</summary>
 public class RichSeedDueDiligencePlanTests
 {
     private static readonly RichSeedSettings Full = new(RichSeedSettings.DefaultSeed, 1m);
@@ -20,6 +21,12 @@ public class RichSeedDueDiligencePlanTests
         states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.OtherStateOrder);
         states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(states.Count);
         states.ShouldAllBe(state => !state.Customer.Disabled && !custodial.Contains(state.Customer));
+    }
+
+    [Test]
+    public void TheLastState_IsARecordAtTheEnhancedLevel_ThatIsNotReady()
+    {
+        RichSeedDueDiligence.OtherStateOrder[^1].ShouldBe("EnhancedNotReady");
     }
 
     [Test]

@@ -33,13 +33,19 @@ public class DecisionValidatorTests
     }
 
     [TestCase(null)]
-    [TestCase("Enhanced")]
     [TestCase("Simplified")]
     [TestCase("Unknown")]
+    [TestCase("enhanced")]
     [TestCase(" Standard")]
-    public void ALevelThatIsNotStandard_IsRefusedAtLevel(string? level)
+    public void ALevelThatIsNotStandardOrEnhanced_IsRefusedAtLevel(string? level)
     {
-        ShouldFailAt(new ApproveDueDiligenceCommandValidator(), Approve(level: level), "Level", "Level must be Standard.");
+        ShouldFailAt(new ApproveDueDiligenceCommandValidator(), Approve(level: level), "Level", "Level must be Standard or Enhanced.");
+    }
+
+    [Test]
+    public void TheLevelEnhanced_IsValid()
+    {
+        new ApproveDueDiligenceCommandValidator().Validate(Approve(level: "Enhanced")).IsValid.ShouldBeTrue();
     }
 
     [TestCase(null)]

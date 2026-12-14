@@ -35,7 +35,14 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     public const string RiskRatingReasonMessage = "RiskRatingReason is required and must be at most 1000 characters.";
 
-    public const string LevelMessage = "Level must be Standard.";
+    public const string LevelMessage = "Level must be Standard or Enhanced.";
+
+    public const string RequiresEnhancedMessage =
+        "This risk rating needs the level Enhanced. Return the record so that it is prepared at that level.";
+
+    /// <summary>Due-diligence-enhanced R5: the refusal of an approval at another level than the submission's.</summary>
+    public static string LevelOfSubmissionMessage(DueDiligenceLevel prepared) =>
+        $"Level must be {prepared}, the level the record was prepared at.";
 
     private readonly List<DueDiligenceSubmission> _submissions = [];
     private readonly List<DueDiligenceParty> _parties = [];
@@ -73,6 +80,9 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public DueDiligenceSubmission CurrentSubmission =>
         _submissions.Where(submission => submission.Status != DueDiligenceSubmissionStatus.Discarded)
             .MaxBy(submission => submission.Number)!;
+
+    /// <summary>Due-diligence-enhanced R4: the level the current submission is prepared at.</summary>
+    public DueDiligenceLevel LevelOfCurrentSubmission => CurrentSubmission.PreparedLevel;
 
     /// <summary>R5: the approved submission with the highest number, or null.</summary>
     public DueDiligenceSubmission? ApprovedSubmission =>
@@ -134,13 +144,15 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public string? EvidenceRefusal() =>
         CurrentSubmission.Status == DueDiligenceSubmissionStatus.Submitted ? SubmittedEvidenceMessage : null;
 
-    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation.</summary>
+    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation. Due-diligence-
+    /// enhanced R6, R12: with an enhanced part it is prepared at the level Enhanced; without one, at Standard.</summary>
     public void Prepare(
         HolderKind holderKind,
         PersonParticulars customerParticulars,
         DueDiligenceRelationship relationship,
         int updatedByUserId,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        EnhancedDueDiligence? enhanced = null)
     {
         EnsureDefined(holderKind);
         if (WriteRefusal() is { } refusal)
@@ -149,7 +161,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         HolderKind = holderKind;
-        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
+        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, enhanced, updatedByUserId, updatedAt);
     }
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
@@ -163,7 +175,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         throw new DomainException("A due diligence record has no party of that role.");
     }
 
-    /// <summary>R18: what the current submission still lacks, in the order of <see cref="DueDiligenceItem"/>.</summary>
+    /// <summary>R18; due-diligence-enhanced R16: what the current submission still lacks, in the order of
+    /// <see cref="DueDiligenceItem"/>.</summary>
     public IReadOnlyList<DueDiligenceItem> Missing()
     {
         var submission = CurrentSubmission;
@@ -189,8 +202,26 @@ public class DueDiligenceRecord : BaseAuditableEntity
             missing.Add(DueDiligenceItem.Purpose);
         }
 
+        // Due-diligence-enhanced R16: at the enhanced level, each examined source that is not stated.
+        if (submission.Enhanced is { } enhanced)
+        {
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth) && submission.SourceOfWealth is null)
+            {
+                missing.Add(DueDiligenceItem.SourceOfWealth);
+            }
+
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds) && submission.SourceOfFunds is null)
+            {
+                missing.Add(DueDiligenceItem.SourceOfFunds);
+            }
+        }
+
         return missing;
     }
+
+    /// <summary>Due-diligence-enhanced R17: what the level of the current submission asks to be verified on
+    /// <paramref name="party"/>.</summary>
+    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party) => CurrentSubmission.AsksFor(party);
 
     /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
     public bool IsReady(bool anythingUnverified) => !anythingUnverified && Missing().Count == 0;
@@ -216,7 +247,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         Refresh(at);
     }
 
-    /// <summary>R15, R17 to R20: approves the current submission.</summary>
+    /// <summary>R15, R17 to R20: approves the current submission. Due-diligence-enhanced R5, R29: at the level it was
+    /// prepared at, keeping the indicators <paramref name="shown"/> to the person who decided (none when null).</summary>
     public void Approve(
         DueDiligenceActor by,
         DateTimeOffset at,
@@ -224,13 +256,20 @@ public class DueDiligenceRecord : BaseAuditableEntity
         RiskRating rating,
         string? reason,
         string? note,
-        DueDiligenceActor adviser)
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "approved");
         EnsureFourEyes(submission, by);
         if (!Enum.IsDefined(level))
         {
             throw new DomainException(LevelMessage);
+        }
+
+        // Due-diligence-enhanced R5: the level the submission was prepared at, and no other.
+        if (level != submission.PreparedLevel)
+        {
+            throw new DomainException(LevelOfSubmissionMessage(submission.PreparedLevel));
         }
 
         if (rating is null || !Enum.IsDefined(rating.Band) || string.IsNullOrWhiteSpace(rating.Name))
@@ -240,16 +279,22 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
         var cleanReason = Text(reason, ReasonMaxLength) ?? throw new DomainException(RiskRatingReasonMessage);
         var cleanNote = note is null ? null : Text(note, NoteMaxLength) ?? throw new DomainException(OptionalNoteMessage);
-        submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser);
+        submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser, shown);
         Refresh(at);
     }
 
-    /// <summary>R16, R17, R20: declines the current submission with a note.</summary>
-    public void Decline(DueDiligenceActor by, DateTimeOffset at, string? note, DueDiligenceActor adviser)
+    /// <summary>R16, R17, R20: declines the current submission with a note; due-diligence-enhanced R29: keeping the
+    /// indicators <paramref name="shown"/>.</summary>
+    public void Decline(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        string? note,
+        DueDiligenceActor adviser,
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "declined");
         EnsureFourEyes(submission, by);
-        submission.Decline(by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage), adviser);
+        submission.Decline(by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage), adviser, shown);
         Refresh(at);
     }
 

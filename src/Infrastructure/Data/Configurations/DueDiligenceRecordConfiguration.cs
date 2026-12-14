@@ -48,6 +48,11 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
         builder.ToTable("DueDiligenceSubmissions");
         builder.Ignore(submission => submission.Relationship);
         builder.Ignore(submission => submission.RiskRating);
+        builder.Ignore(submission => submission.Enhanced);
+        builder.Ignore(submission => submission.PreparedLevel);
+        builder.Ignore(submission => submission.ShownIndicators);
+        builder.Property(submission => submission.SourceOfWealth).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
+        builder.Property(submission => submission.EnhancedReason).HasMaxLength(EnhancedDueDiligence.ReasonMaxLength);
         builder.Property(submission => submission.SubmittedByName).HasMaxLength(200);
         builder.Property(submission => submission.ReturnedByName).HasMaxLength(200);
         builder.Property(submission => submission.ReturnNote).HasMaxLength(DueDiligenceRecord.NoteMaxLength);
