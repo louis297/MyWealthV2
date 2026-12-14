@@ -377,7 +377,21 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
     <Section title="Evidence of identity">
       {evidence.parties.map((party) => (
         <div key={party.id} className="flex flex-col gap-4">
-          <Section title="Identity documents">
+          <Section
+            title="Identity documents"
+            actions={
+              party.documents.length >= 20 ? (
+                <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>
+              ) : (
+                <Link
+                  to={dueDiligenceRoute(customerId, "/documents/new")}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                >
+                  Record a document
+                </Link>
+              )
+            }
+          >
             <DocumentsTable customerId={customerId} documents={party.documents} />
           </Section>
           <Section title="Verifications">
