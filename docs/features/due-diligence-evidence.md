@@ -6,6 +6,7 @@ owner: ""
 created: 2026-12-13
 last_updated: 2026-12-14
 related:
+  - ../customer-portal/customer-portal-due-diligence.md
   - ../adviser-portal/adviser-portal-due-diligence.md
   - ../roadmaps/kyc-roadmap.md
   - ../function-plan.md
@@ -592,7 +593,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The evidence in the section "Due diligence" of the Customer page of the Adviser Portal, with the upload and the view of a copy, and the Customer's own lines on the Profile page of the Customer Portal, are KY4. That item decides whether a copy is shown in the page or only downloaded; the server sends `no-store` either way (R20). The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed): the documents and the verifications on the tab Due diligence, a page for one document with the upload, and a copy that is shown in the page from memory and is not downloaded. The full number and a copy are fetched only when a person asks, since each call is recorded (R34).
+None in this slice. The evidence in the section "Due diligence" of the Customer page of the Adviser Portal, with the upload and the view of a copy, and the Customer's own lines on the Profile page of the Customer Portal, are KY4. That item decides whether a copy is shown in the page or only downloaded; the server sends `no-store` either way (R20). The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed): the documents and the verifications on the tab Due diligence, a page for one document with the upload, and a copy that is shown in the page from memory and is not downloaded. The full number and a copy are fetched only when a person asks, since each call is recorded (R34). The Customer's page is [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) (accepted 2026-12-14, not landed): the type and the day of each document, and what is not verified as a document the adviser still needs to see.
 
 ### 9.1 Seeds and hosting
 
@@ -824,3 +825,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R23, R28: the current submission, in place of the submission in preparation. R22, R27: no verification is recorded or withdrawn while the record is submitted. R29: something unverified stops a submit. "Still open": KY3 has its spec. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | §2, §9: the staff pages, and how a copy is shown. "Still open": the pages and the buffer of the Adviser Portal BFF leave it; the help text stays. No rule changed. Accepted, not landed |
+| 2026-12-14 | [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | §9: the Customer's page. No rule changed. Accepted, not landed |

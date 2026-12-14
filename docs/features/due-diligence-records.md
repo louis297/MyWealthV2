@@ -6,6 +6,7 @@ owner: ""
 created: 2026-12-12
 last_updated: 2026-12-14
 related:
+  - ../customer-portal/customer-portal-due-diligence.md
   - ../adviser-portal/adviser-portal-due-diligence.md
   - ../roadmaps/kyc-roadmap.md
   - due-diligence-evidence.md
@@ -482,7 +483,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The section "Due diligence" of the Customer page in the Adviser Portal, and the Customer's own particulars on the Profile page of the Customer Portal, are KY4, with a spec in `adviser-portal/` and one in `customer-portal/`. The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed): the tab Due diligence with the particulars and the relationship, and the form of the record at `/customers/:id/due-diligence/edit`.
+None in this slice. The section "Due diligence" of the Customer page in the Adviser Portal, and the Customer's own particulars on the Profile page of the Customer Portal, are KY4, with a spec in `adviser-portal/` and one in `customer-portal/`. The staff pages are [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed): the tab Due diligence with the particulars and the relationship, and the form of the record at `/customers/:id/due-diligence/edit`. The Customer's page is [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) (accepted 2026-12-14, not landed): their own particulars and what is still needed, on the Profile page.
 
 ### 9.1 Seeds and hosting
 
@@ -601,7 +602,7 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Due diligence r
 Still open, not this slice:
 
 - The status, the decision, the risk rating and the gate (KY3: [due-diligence-decision.md](due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14)
-- The pages (KY4): the staff pages have their spec, [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed)
+- The pages (KY4): the staff pages have their spec, [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, not landed), and so has the Customer's page, [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) (the same)
 - Companies, trusts and further parties (KY8)
 - A page for the list of the Customers with no record or an incomplete one: it is the Customers list with its filters ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), "The Customers list"; the filters are due-diligence-decision R42 and R48)
 - A list of purposes or of sources of funds to choose from, as a Tenant setting
@@ -656,6 +657,7 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-14 | [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | §9: the Customer's page. "Still open": the pages have their specs. No rule changed. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | §9: the staff pages. "Still open": the pages and the list have their spec. The BFF of the Adviser Portal gains the prefix `/countries`, which "Found while writing" left to KY4. No rule changed. Accepted, not landed |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R6: the status of a submission and the actions on it. R19: an incomplete record is not submitted. R20, R24: the new fields of the two reads. R22: the write is refused outside preparation. R25, R26: the state of a record on the Customer item and list. "Still open": KY3 has its spec. Accepted, not landed |
 | 2026-12-14 | [due-diligence-evidence.md](due-diligence-evidence.md) | That spec landed: R20, R23, R24 and R27 say so. §8.1: the two items show `unverified` and `documents`. "Still open": KY2 leaves it. No rule changed |

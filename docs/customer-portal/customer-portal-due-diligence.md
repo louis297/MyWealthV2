@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Due diligence
-status: review
+status: accepted
 language: en
 created: 2026-12-14
 updated: 2026-12-14
@@ -28,7 +28,7 @@ This cut writes the roadmap's **Q13** as page rules: a Customer reads their own 
 
 It needs **no server change**: no route, field, permission or BFF prefix. The one read is `GET /users/me/due-diligence`, under `/users`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20). It stays read only.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted.
+**Status is `accepted`** (2026-12-14), not landed. It is the build contract of this cut. The eight points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -195,9 +195,9 @@ Each a failing-tests commit and then its code.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Accepted 2026-12-14 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A section of the Profile page, not a page of its own** (roadmap KY4 "What"). Recommended: the roadmap names the Profile page, which already holds the two things the firm keeps about a Customer that the Customer cannot change, the bank accounts and the tax details, in the same form. Alternative: a nav item "Your details", which the nav of four items has room for and which KY12 would want when a Customer can write.
 2. **Two states, in the words "Approved" and "In progress"** (roadmap Q13, P8, P9). Recommended: the read gives two values and the page shows two. "Approved" says what a person of the firm did; the page does not say "verified", "confirmed" or "complete", which would be the platform's claim. Alternative: softer words, "All set" and "Being set up", which say less about who decided.
@@ -231,14 +231,14 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed row says that it is accepted and not landed. The rows marked "with the code" change when the cut lands.
 
 | Doc | Change |
 | --- | --- |
 | [customer-portal.md](customer-portal.md) | "Current slice": the section and the line. Routes: `/profile` and `/dashboard` name them. "API calls used by the portal": the read. A section "Due diligence" that points here for C101–C107. Front matter. History row |
 | [customer-portal-look.md](customer-portal-look.md) | "The tone of each status": "Approved" `done` and "In progress" `progress` of this section (C84) |
-| [README.md](README.md) | The row of this file: accepted; it owns the rows C101 to C107 |
+| [README.md](README.md) | The row of this file: accepted, not landed; it owns the rows C101 to C107 |
 | [features/bff-customer-portal.md](../features/bff-customer-portal.md) | Route table: a page calls `GET /users/me/due-diligence`. R20 does not change. History row |
 | [features/due-diligence-records.md](../features/due-diligence-records.md), [features/due-diligence-evidence.md](../features/due-diligence-evidence.md), [features/due-diligence-decision.md](../features/due-diligence-decision.md) | §9: the Customer's page is this file. R43 of the last: the words of the two values are here |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules. §3: a Customer reads it on a page |
-| [docs/README.md](../README.md) | The roadmap row |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules. With the code: §3, a Customer reads it on a page |
+| [docs/README.md](../README.md), [function-plan.md](../function-plan.md), [features/README.md](../features/README.md) | "Current work" names this file as open; the roadmap row; §7, the row "KYC / AML"; the paragraph on the roadmap |

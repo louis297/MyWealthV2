@@ -3,8 +3,9 @@ title: Customer Portal — Look
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-14
 related:
+  - customer-portal-due-diligence.md
   - README.md
   - customer-portal.md
   - customer-portal-advisory-fees.md
@@ -291,6 +292,8 @@ The words are those of the page contract and do not change.
 | | `Running` | Running | `progress` |
 | | `Succeeded` | Succeeded | `done` |
 | | `Failed` | Failed | `failed` |
+| "Your details" on Profile ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C102; accepted 2026-12-14, not landed) | `Approved` | Approved | `done` |
+| | `InProgress` | In progress | `progress` |
 
 A status the page does not know is shown as sent, with the tone `neutral`.
 
@@ -731,3 +734,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-06 | [customer-portal-performance](customer-portal-performance.md) | "The chart" and C78: the card is drawn from the performance of the Customer, with four periods, Money in and Money out in its figures table and "Your return" under the chart. "The account page": the section "Value and return". "Still open": the marks that wait for the form of the chart |
+| 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | "The tone of each status": the two states of "Your details". Accepted, not landed |

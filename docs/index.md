@@ -24,7 +24,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-14 | [API design](api-design.md) | accepted | . |
 | 2026-12-14 | [Architecture](architecture.md) | draft | . |
-| 2026-12-14 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | review | customer-portal |
+| 2026-12-14 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
+| 2026-12-14 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
+| 2026-12-14 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-14 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-14 | [Database design](database-design.md) | draft | . |
 | 2026-12-14 | [Deployment](deployment.md) | accepted | . |
@@ -90,7 +92,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
@@ -118,7 +119,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adviser Portal — Performance pages](adviser-portal/adviser-portal-performance.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Valuation of a day](adviser-portal/adviser-portal-valuation-of-a-day.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
-| 2026-12-06 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal — Performance pages](customer-portal/customer-portal-performance.md) | accepted | customer-portal |
 | 2026-12-06 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-06 | [Backdated entries on External accounts](features/backdated-entries.md) | accepted | features |
