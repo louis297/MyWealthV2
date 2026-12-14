@@ -8,6 +8,9 @@ public sealed record RiskRating(string Name, RiskBand Band)
 {
     public const int NameMaxLength = 50;
 
+    /// <summary>Due-diligence-enhanced R33: whether an approval with this rating needs the level Enhanced.</summary>
+    public bool RequiresEnhanced { get; init; }
+
     public const int MaxCount = 10;
 
     public const string ListMessage =

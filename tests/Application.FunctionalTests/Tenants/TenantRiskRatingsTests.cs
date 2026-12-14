@@ -5,7 +5,8 @@ using MyWealthV2.Domain.DueDiligence;
 
 namespace MyWealthV2.Application.FunctionalTests.Tenants;
 
-/// <summary>Due-diligence-decision R23, R24, R44: <c>riskRatings</c> on the tenant routes.</summary>
+/// <summary>Due-diligence-decision R23, R24, R44; due-diligence-enhanced R33, R39: <c>riskRatings</c> on the tenant
+/// routes.</summary>
 [Parallelizable]
 public class TenantRiskRatingsTests : TestBase
 {
@@ -113,6 +114,60 @@ public class TenantRiskRatingsTests : TestBase
         Ratings(await GetAsync(system, $"/tenants/{id}")).ShouldBe([("Only", "Medium")]);
     }
 
+    private static (string Name, bool RequiresEnhanced)[] Flags(JsonElement item) =>
+        item.GetProperty("riskRatings").EnumerateArray()
+            .Select(rating => (
+                rating.GetProperty("name").GetString()!,
+                rating.TryGetProperty("requiresEnhanced", out var flag) && flag.ValueKind == JsonValueKind.True))
+            .ToArray();
+
+    [Test]
+    public async Task Create_WithoutTheField_MarksHighAsRequiringTheEnhancedLevel_OnTheThreeReads()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+
+        var id = await CreateAsync(system, "flag-default", null);
+
+        (string, bool)[] expected = [("Low", false), ("Medium", false), ("High", true)];
+        Flags(await GetAsync(system, $"/tenants/{id}")).ShouldBe(expected);
+        Flags(await GetAsync(system, "/tenants/by-code/flag-default")).ShouldBe(expected);
+        Flags((await GetAsync(system, "/tenants?search=flag-default")).GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == id)).ShouldBe(expected);
+    }
+
+    [Test]
+    public async Task Create_WithTheFlagLeftOutOrStated_KeepsTheBandOrTheStatedValue()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+
+        var id = await CreateAsync(system, "flag-own", new object[]
+        {
+            new { name = "Standard", band = "Low" },
+            new { name = "Watch", band = "Medium", requiresEnhanced = true },
+            new { name = "High", band = "High", requiresEnhanced = false },
+            new { name = "Severe", band = "High" }
+        });
+
+        Flags(await GetAsync(system, $"/tenants/{id}")).ShouldBe(
+            [("Standard", false), ("Watch", true), ("High", false), ("Severe", true)]);
+    }
+
+    [Test]
+    public async Task Update_WithAFlag_ReplacesIt()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+        var id = await CreateAsync(system, "flag-update", null);
+
+        var response = await UpdateAsync(system, id, "flag-update", new object[]
+        {
+            new { name = "Low", band = "Low", requiresEnhanced = true },
+            new { name = "High", band = "High", requiresEnhanced = false }
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        Flags(await GetAsync(system, $"/tenants/{id}")).ShouldBe([("Low", true), ("High", false)]);
+    }
+
     private static IEnumerable<TestCaseData> WrongShapes()
     {
         yield return new TestCaseData((object)Array.Empty<object>()).SetName("NoRating");
@@ -125,6 +180,10 @@ public class TenantRiskRatingsTests : TestBase
         yield return new TestCaseData((object)new[] { new { name = "Low", band = "Extreme" } }).SetName("AnUnknownBand");
         yield return new TestCaseData((object)new[] { new { name = "Low", band = (string?)null } }).SetName("NoBand");
         yield return new TestCaseData((object)new[] { new { name = (string?)null, band = "Low" } }).SetName("NoName");
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", requiresEnhanced = "yes" } })
+            .SetName("AFlagThatIsAText");
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", requiresEnhanced = 1 } })
+            .SetName("AFlagThatIsANumber");
     }
 
     [TestCaseSource(nameof(WrongShapes))]
