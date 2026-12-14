@@ -180,4 +180,96 @@ public class ScreeningApprovalTests : TestBase
         (await DecisionAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId)).GetProperty("screened").ValueKind
             .ShouldBe(JsonValueKind.Null);
     }
+
+    private const string LevelMessage =
+        "A match as a politically exposed person needs the level Enhanced with the circumstance PoliticallyExposedPerson. Return the record so that it is prepared so.";
+
+    /// <summary>An own search by Tess that found an entry of <paramref name="kind"/>, which Tess marks as a match.</summary>
+    private static async Task MatchAsync(NominatedWorld world, Guid party, string kind = "PoliticallyExposedPerson")
+    {
+        var customer = world.Customer.PublicId;
+        var token = world.TenantAdmin.AccessToken;
+        await ScreeningHttp.OwnSearchAsync(token, customer, party, [ScreeningHttp.Entry(kind)]);
+        var hit = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(token, customer)).Single(item => item.GetProperty("status").GetString() == "Open");
+        await DecisionHttp.ShouldBeNoContent(await DueDiligenceHttp.Send(HttpMethod.Post,
+            ScreeningHttp.HitPath(customer, hit.GetProperty("id").GetGuid(), "match"), token,
+            new { note = "The entry is our customer.", rowVersion = hit.GetProperty("rowVersion").GetString() }));
+    }
+
+    private static async Task<HttpResponseMessage> ApproveWithAsync(NominatedWorld world, Dictionary<string, object?> body)
+    {
+        body["rowVersion"] = DueDiligenceHttp.RowVersionOf(await DueDiligenceHttp.GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId));
+        return await DueDiligenceHttp.Send(
+            HttpMethod.Post, DecisionHttp.ActionPath(world.Customer.PublicId, "approve"), world.TenantAdmin.AccessToken, body);
+    }
+
+    [Test]
+    public async Task AMatchAsAPoliticallyExposedPerson_RefusesAnApprovalAtTheStandardLevel()
+    {
+        var (world, party) = await SubmittedWorldAsync();
+        await MatchAsync(world, party);
+
+        (await DecisionHttp.ErrorsAtAsync(await ApproveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId), "Level"))
+            .ShouldBe([LevelMessage]);
+    }
+
+    [Test]
+    public async Task AMatchAsAPoliticallyExposedPerson_RefusesAnEnhancedApprovalWithoutTheCircumstance()
+    {
+        var enhanced = await EnhancedHttp.SubmittedWorldAsync();
+        await MatchAsync(enhanced.World, enhanced.Party);
+
+        (await DecisionHttp.ErrorsAtAsync(await ApproveWithAsync(enhanced.World, EnhancedHttp.ApproveBody()), "Level"))
+            .ShouldBe([LevelMessage]);
+    }
+
+    [Test]
+    public async Task AMatchAsAPoliticallyExposedPerson_IsApprovedAtTheEnhancedLevelWithTheCircumstance_AndTheDecisionKeepsTheIndicator()
+    {
+        var enhanced = await EnhancedHttp.SubmittedWorldAsync(circumstances: ["PoliticallyExposedPerson"]);
+        await MatchAsync(enhanced.World, enhanced.Party);
+
+        await DecisionHttp.ShouldBeNoContent(await ApproveWithAsync(enhanced.World, EnhancedHttp.ApproveBody()));
+
+        var decision = await DecisionAsync(enhanced.World.TenantAdmin.AccessToken, enhanced.World.Customer.PublicId);
+        EnhancedHttp.Names(decision.GetProperty("indicators")).ShouldContain("PoliticallyExposedPersonMatch");
+        decision.GetProperty("screened").GetBoolean().ShouldBeTrue();
+        var seenByAnn = await DecisionAsync(enhanced.World.AdviserToken.AccessToken, enhanced.World.Customer.PublicId);
+        EnhancedHttp.Names(seenByAnn.GetProperty("indicators")).ShouldNotContain("PoliticallyExposedPersonMatch");
+    }
+
+    [Test]
+    public async Task TheLevelOfAMatch_IsRefusedBeforeTheStatus()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        await MatchAsync(world, party);
+
+        (await DecisionHttp.ErrorsAtAsync(await ApproveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId), "Level"))
+            .ShouldBe([LevelMessage]);
+    }
+
+    [Test]
+    public async Task AMatchOnASanctionsList_NeedsNoLevel_AndDoesNotRefuseTheApproval()
+    {
+        var (world, party) = await SubmittedWorldAsync();
+        await MatchAsync(world, party, "Sanctions");
+
+        await DecisionHttp.ShouldBeNoContent(await ApproveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId));
+
+        var decision = await DecisionAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        EnhancedHttp.Names(decision.GetProperty("indicators")).ShouldBe(["SanctionsMatch"]);
+    }
+
+    [Test]
+    public async Task TheTwoIndicators_AreReadByATenantAdmin_AndNotByAnAdviser()
+    {
+        var (world, party) = await SubmittedWorldAsync();
+        await MatchAsync(world, party);
+        await MatchAsync(world, party, "Sanctions");
+
+        EnhancedHttp.Names((await DueDiligenceHttp.GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId)).GetProperty("indicators"))
+            .ShouldBe(["PoliticallyExposedPersonMatch", "SanctionsMatch"]);
+        EnhancedHttp.Names((await DueDiligenceHttp.GetAsync(world.AdviserToken.AccessToken, world.Customer.PublicId)).GetProperty("indicators"))
+            .ShouldBeEmpty();
+    }
 }

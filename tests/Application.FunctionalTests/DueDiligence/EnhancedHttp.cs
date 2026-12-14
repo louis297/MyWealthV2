@@ -12,20 +12,24 @@ internal static class EnhancedHttp
     public const string SourceOfWealth =
         "Founded and ran a freight business for twenty years and sold it in 2026. Owns a home in Sydney.";
 
-    public static Dictionary<string, object?> EnhancedPart(params string[] examines) => new()
+    public static Dictionary<string, object?> EnhancedPart(params string[] examines) => EnhancedPart(["AssessedRisk"], examines);
+
+    /// <summary>The enhanced part with <paramref name="circumstances"/>, examining both sources unless
+    /// <paramref name="examines"/> says.</summary>
+    public static Dictionary<string, object?> EnhancedPart(string[] circumstances, string[] examines) => new()
     {
-        ["circumstances"] = new List<object?> { "AssessedRisk" },
+        ["circumstances"] = circumstances.Cast<object?>().ToList(),
         ["reason"] = Reason,
         ["examines"] = (examines.Length == 0 ? ["SourceOfWealth", "SourceOfFunds"] : examines).Cast<object?>().ToList()
     };
 
     /// <summary>The whole document of KY1 with a source of wealth and, unless <paramref name="enhanced"/> is false, the
     /// enhanced part examining both sources.</summary>
-    public static Dictionary<string, object?> Body(bool enhanced = true)
+    public static Dictionary<string, object?> Body(bool enhanced = true, string[]? circumstances = null)
     {
         var body = DueDiligenceHttp.Body();
         DueDiligenceHttp.RelationshipOf(body)["sourceOfWealth"] = SourceOfWealth;
-        body["enhanced"] = enhanced ? EnhancedPart() : null;
+        body["enhanced"] = enhanced ? EnhancedPart(circumstances ?? ["AssessedRisk"], []) : null;
         return body;
     }
 
@@ -67,12 +71,15 @@ internal static class EnhancedHttp
     /// <summary>§1.1 steps 1 to 3: Ned's record prepared at the enhanced level by Tess, examining both sources, with
     /// the passport and a verification of the name and the date of birth by Ann, a bill, a sale agreement and a bank
     /// statement. The address and the sources are not verified yet.</summary>
-    public static async Task<EnhancedWorld> PreparedWorldAsync(string name = "North Advisory", string code = "north-advisory")
+    public static async Task<EnhancedWorld> PreparedWorldAsync(
+        string name = "North Advisory",
+        string code = "north-advisory",
+        string[]? circumstances = null)
     {
         var world = await NominatedWorld.CreateAsync(name, code);
         var customer = world.Customer.PublicId;
         var token = world.AdviserToken.AccessToken;
-        var party = await EvidenceHttp.RecordAsync(world.TenantAdmin.AccessToken, customer, Body());
+        var party = await EvidenceHttp.RecordAsync(world.TenantAdmin.AccessToken, customer, Body(circumstances: circumstances));
         var passport = await EvidenceHttp.AddDocumentAsync(token, customer, party);
         var identity = await EvidenceHttp.AddVerificationAsync(token, customer, party, EvidenceHttp.InPerson(passport));
         var bill = await EvidenceHttp.AddDocumentAsync(token, customer, party, Supporting("UtilityDocument"));
@@ -97,9 +104,12 @@ internal static class EnhancedHttp
     }
 
     /// <summary><see cref="PreparedWorldAsync"/>, verified and submitted by Ann: it waits for a decision.</summary>
-    public static async Task<EnhancedWorld> SubmittedWorldAsync(string name = "North Advisory", string code = "north-advisory")
+    public static async Task<EnhancedWorld> SubmittedWorldAsync(
+        string name = "North Advisory",
+        string code = "north-advisory",
+        string[]? circumstances = null)
     {
-        var enhanced = await PreparedWorldAsync(name, code);
+        var enhanced = await PreparedWorldAsync(name, code, circumstances);
         await VerifyAddressAndSourcesAsync(enhanced);
         await DecisionHttp.SubmitAsync(enhanced.World.AdviserToken.AccessToken, enhanced.World.Customer.PublicId);
         return enhanced;

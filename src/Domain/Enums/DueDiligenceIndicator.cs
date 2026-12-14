@@ -14,5 +14,12 @@ public enum DueDiligenceIndicator
 
     /// <summary>The approved submission carries a risk rating of the band High. Read only by a holder of
     /// <c>due-diligence.approve</c> (R15).</summary>
-    HighRiskRating = 2
+    HighRiskRating = 2,
+
+    /// <summary>Due-diligence-screening R38: a party of the current submission has a hit of the kind
+    /// PoliticallyExposedPerson that is a match. Read only by a holder of <c>due-diligence.screen</c>.</summary>
+    PoliticallyExposedPersonMatch = 3,
+
+    /// <summary>Due-diligence-screening R38: the same for the kind Sanctions.</summary>
+    SanctionsMatch = 4
 }

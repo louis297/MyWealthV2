@@ -90,4 +90,33 @@ public class DueDiligenceIndicatorsTests
         DueDiligenceIndicators.Names(all, readsRating: false).ShouldBe(["AddressOverseas", "TaxResidencyOverseas"]);
         DueDiligenceIndicators.Names(all, readsRating: true).ShouldBe(["AddressOverseas", "TaxResidencyOverseas", "HighRiskRating"]);
     }
+
+    [Test]
+    public void TheTwoMatches_ComeAfterTheThree_InTheirOrder()
+    {
+        DueDiligenceIndicators.Of(
+                Record("AU", RiskBand.High), TaxResidency.Overseas,
+                [ScreeningHitKind.Sanctions, ScreeningHitKind.PoliticallyExposedPerson])
+            .ShouldBe(
+            [
+                DueDiligenceIndicator.AddressOverseas, DueDiligenceIndicator.TaxResidencyOverseas, DueDiligenceIndicator.HighRiskRating,
+                DueDiligenceIndicator.PoliticallyExposedPersonMatch, DueDiligenceIndicator.SanctionsMatch
+            ]);
+        DueDiligenceIndicators.Of(Record("NZ"), null, [ScreeningHitKind.Sanctions])
+            .ShouldBe([DueDiligenceIndicator.SanctionsMatch]);
+        DueDiligenceIndicators.Of(Record("NZ"), null, []).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AReaderWhoDoesNotScreen_DoesNotReadTheMatches()
+    {
+        var all = DueDiligenceIndicators.Of(
+            Record("AU", RiskBand.High), null, [ScreeningHitKind.PoliticallyExposedPerson, ScreeningHitKind.Sanctions]);
+
+        DueDiligenceIndicators.Names(all, readsRating: true, readsScreening: false)
+            .ShouldBe(["AddressOverseas", "HighRiskRating"]);
+        DueDiligenceIndicators.Names(all, readsRating: false, readsScreening: false).ShouldBe(["AddressOverseas"]);
+        DueDiligenceIndicators.Names(all, readsRating: true, readsScreening: true)
+            .ShouldBe(["AddressOverseas", "HighRiskRating", "PoliticallyExposedPersonMatch", "SanctionsMatch"]);
+    }
 }

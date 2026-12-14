@@ -13,7 +13,10 @@ public static class DueDiligenceIndicators
 {
     /// <summary>R13: the indicators in their order. <paramref name="record"/> is null for a Customer with no record;
     /// <paramref name="taxResidency"/> is null for a Customer with no tax profile.</summary>
-    public static IReadOnlyList<DueDiligenceIndicator> Of(DueDiligenceRecord? record, TaxResidency? taxResidency)
+    public static IReadOnlyList<DueDiligenceIndicator> Of(
+        DueDiligenceRecord? record,
+        TaxResidency? taxResidency,
+        IReadOnlyCollection<ScreeningHitKind>? matches = null)
     {
         var indicators = new List<DueDiligenceIndicator>(3);
         if (record?.CurrentSubmission.ParticularsOf(record.CustomerParty).Address is { Country: not "NZ" })
@@ -35,7 +38,10 @@ public static class DueDiligenceIndicators
     }
 
     /// <summary>R15: the names a caller reads; <c>HighRiskRating</c> only for one who reads a rating.</summary>
-    public static IReadOnlyList<string> Names(IReadOnlyList<DueDiligenceIndicator> indicators, bool readsRating) =>
+    public static IReadOnlyList<string> Names(
+        IReadOnlyList<DueDiligenceIndicator> indicators,
+        bool readsRating,
+        bool readsScreening = false) =>
         indicators
             .Where(indicator => readsRating || indicator != DueDiligenceIndicator.HighRiskRating)
             .Select(indicator => indicator.ToString())
