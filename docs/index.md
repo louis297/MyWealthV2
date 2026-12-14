@@ -18,6 +18,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-14 | [API design](api-design.md) | accepted | . |
 | 2026-12-14 | [Architecture](architecture.md) | draft | . |
+| 2026-12-14 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | review | customer-portal |
+| 2026-12-14 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-14 | [Database design](database-design.md) | draft | . |
 | 2026-12-14 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-14 | [Domain model](domain-model.md) | accepted | . |
@@ -114,7 +116,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
 | 2026-12-06 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal — Performance pages](customer-portal/customer-portal-performance.md) | accepted | customer-portal |
-| 2026-12-06 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-06 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-06 | [Backdated entries on External accounts](features/backdated-entries.md) | accepted | features |
 | 2026-12-06 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
