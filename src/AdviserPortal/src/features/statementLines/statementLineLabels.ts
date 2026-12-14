@@ -41,6 +41,9 @@ export function reasonLabel(reason: string | null | undefined) {
       return "Account closed";
     case "CustomerDisabled":
       return "Customer disabled";
+    // adviser-portal-due-diligence DD26: due-diligence-decision R33.
+    case "CustomerRestricted":
+      return "Customer restricted";
     case "AmountPrecision":
       return "Amount has too many decimals";
     case "PaymentMismatch":
