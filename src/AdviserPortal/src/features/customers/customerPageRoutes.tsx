@@ -1,0 +1,25 @@
+import type { RouteObject } from "react-router";
+import {
+  CustomerAccountsTab,
+  CustomerBankAccountsTab,
+  CustomerReportsTab,
+  CustomerTaxTab,
+} from "@/features/customers/CustomerDetailPage";
+import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
+import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
+import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
+
+/**
+ * adviser-portal-page-structure PS16 and adviser-portal-due-diligence "Routes": the routes under the header of a
+ * Customer, `/customers/:id/…`. The pages under the tab Due diligence are here too, so that they show the header and
+ * the tabs.
+ */
+export const customerPageRoutes: RouteObject[] = [
+  { index: true, element: <CustomerAccountsTab /> },
+  { path: "due-diligence", element: <CustomerDueDiligenceTab /> },
+  { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
+  { path: "performance", element: <CustomerPerformanceTab /> },
+  { path: "tax", element: <CustomerTaxTab /> },
+  { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
+  { path: "reports", element: <CustomerReportsTab /> },
+];

@@ -198,6 +198,7 @@ describe("CustomerDetailPage", () => {
   describe("the header and the tabs (adviser-portal-page-structure PS16, PS17)", () => {
     const tabs = [
       ["Accounts", `/customers/${customerId}`],
+      ["Due diligence", `/customers/${customerId}/due-diligence`],
       ["Performance", `/customers/${customerId}/performance`],
       ["Tax details", `/customers/${customerId}/tax`],
       ["Bank accounts", `/customers/${customerId}/bank-accounts`],
@@ -245,7 +246,7 @@ describe("CustomerDetailPage", () => {
       });
     }
 
-    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the five tabs", async () => {
+    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the six tabs (adviser-portal-due-diligence DD1)", async () => {
       renderDetail(user(), serve);
 
       expect(await screen.findByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
@@ -267,7 +268,7 @@ describe("CustomerDetailPage", () => {
       );
     });
 
-    it("gives an Adviser the five tabs", async () => {
+    it("gives an Adviser the six tabs", async () => {
       renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
 
       const nav = await screen.findByRole("navigation", { name: "Customer pages" });
