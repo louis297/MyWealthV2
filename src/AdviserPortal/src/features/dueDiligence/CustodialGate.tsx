@@ -26,12 +26,12 @@ export function CustodialGateSentence({ gate, customerId }: { gate: CustodialGat
   }
   if (gate === "notApproved") {
     return (
-      <div className="flex flex-wrap gap-x-1 text-sm text-muted-foreground">
-        <p>A Custodial account can be opened once this customer's due diligence record is approved.</p>
+      <p className="text-sm text-muted-foreground">
+        A Custodial account can be opened once this customer's due diligence record is approved.{" "}
         <Link to={`/customers/${customerId}/due-diligence`} className={recordLinkClass}>
           Due diligence
         </Link>
-      </div>
+      </p>
     );
   }
   return null;

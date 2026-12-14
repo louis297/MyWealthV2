@@ -293,14 +293,14 @@ export function VerificationsTable({
                     <span className="block">{item.verifiedBy.name}</span>
                     <span className="block text-xs text-muted-foreground">recorded {formatInstant(item.recordedAt)}</span>
                   </TableCell>
-                  <TableCell>{verificationState(item)}</TableCell>
+                  <TableCell className="min-w-48 whitespace-normal">{verificationState(item)}</TableCell>
                   {action ? <TableCell>{action(item)}</TableCell> : null}
                 </TableRow>,
               ];
               if (item.note) {
                 rows.push(
                   <TableRow key={`${item.id}-note`}>
-                    <TableCell colSpan={action ? 7 : 6} className="text-xs text-muted-foreground">
+                    <TableCell colSpan={action ? 7 : 6} className="text-xs whitespace-normal text-muted-foreground">
                       {item.note}
                     </TableCell>
                   </TableRow>,
