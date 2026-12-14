@@ -19,6 +19,8 @@ public class DueDiligenceScreenings : IEndpointGroup
         groupBuilder.MapGet(GetCustomerScreenings, $"{Base}/screenings").RequireAuthorization(Policies.DueDiligenceScreen);
         groupBuilder.MapPost(RecordOwnSearch, $"{Base}/parties/{{partyId:guid}}/screenings")
             .RequireAuthorization(Policies.DueDiligenceScreen);
+        groupBuilder.MapPost(RequestPartyScreening, $"{Base}/parties/{{partyId:guid}}/screenings/request")
+            .RequireAuthorization(Policies.DueDiligenceScreen);
         groupBuilder.MapPost(MatchScreeningHit, $"{Base}/hits/{{hitId:guid}}/match").RequireAuthorization(Policies.DueDiligenceScreen);
         groupBuilder.MapPost(DismissScreeningHit, $"{Base}/hits/{{hitId:guid}}/dismiss").RequireAuthorization(Policies.DueDiligenceScreen);
         groupBuilder.MapPost(ConfirmScreeningHit, $"{Base}/hits/{{hitId:guid}}/confirm").RequireAuthorization(Policies.DueDiligenceScreen);
@@ -46,6 +48,20 @@ public class DueDiligenceScreenings : IEndpointGroup
         Guid customerId,
         Guid partyId,
         RecordOwnSearchCommand command)
+    {
+        command.CustomerId = customerId;
+        command.PartyId = partyId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/screenings", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Ask for a screening of a party")]
+    [EndpointDescription("Asks the Tenant's screening provider for a new screening of the party's name and date of birth in the current submission; the worker sends it. TenantAdmin only.")]
+    public static async Task<Created<CreatedIdDto>> RequestPartyScreening(
+        ISender sender,
+        Guid customerId,
+        Guid partyId,
+        RequestPartyScreeningCommand command)
     {
         command.CustomerId = customerId;
         command.PartyId = partyId;
