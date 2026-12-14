@@ -10,9 +10,11 @@ import {
   useGetEvidenceQuery,
   useGetSubmissionsQuery,
   useRecordActionMutation,
+  useWithdrawVerificationMutation,
   type DueDiligenceRecord,
   type RecordAction,
   type Submission,
+  type Verification,
   type Evidence,
   type IdentityDocument,
 } from "@/features/dueDiligence/dueDiligenceApi";
@@ -37,6 +39,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
+import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
 import { roles } from "@/features/session/roles";
 import { problemCode } from "@/shared/api/problem";
 import { Pager } from "@/shared/components/Pager";
@@ -366,6 +369,26 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
 
 /** adviser-portal-due-diligence "Evidence of identity". */
 function EvidenceSection({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
+  const [withdrawing, setWithdrawing] = useState<Verification | null>(null);
+  const [sendWithdraw, withdrawState] = useWithdrawVerificationMutation();
+  const [messages, setMessages] = useState<string[]>([]);
+  // due-diligence-decision R8: no verification is recorded or withdrawn while the record is submitted.
+  const submitted = record.submission?.status === "Submitted";
+
+  async function withdraw(reason: string) {
+    if (!withdrawing) {
+      return;
+    }
+    setMessages([]);
+    try {
+      await sendWithdraw({ customerId, verificationId: withdrawing.id, reason }).unwrap();
+      setWithdrawing(null);
+    } catch (error: unknown) {
+      setWithdrawing(null);
+      setMessages(problemsOf(error).general);
+    }
+  }
+
   if (record.status === "None" || evidence.parties.length === 0) {
     return (
       <Section title="Evidence of identity">
@@ -375,6 +398,17 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
   }
   return (
     <Section title="Evidence of identity">
+      <Messages messages={messages} />
+      <TextDialog
+        open={withdrawing !== null}
+        title="Withdraw the verification"
+        label="Reason"
+        sentence="A withdrawn verification stays on the record and cannot be put back."
+        confirmLabel="Withdraw"
+        busy={withdrawState.isLoading}
+        onConfirm={(reason) => void withdraw(reason)}
+        onClose={() => setWithdrawing(null)}
+      />
       {evidence.parties.map((party) => (
         <div key={party.id} className="flex flex-col gap-4">
           <Section
@@ -394,8 +428,35 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
           >
             <DocumentsTable customerId={customerId} documents={party.documents} />
           </Section>
-          <Section title="Verifications">
-            <VerificationsTable customerId={customerId} verifications={party.verifications} documents={party.documents} />
+          <Section
+            title="Verifications"
+            actions={
+              submitted ? null : (
+                <Link
+                  to={dueDiligenceRoute(customerId, "/verifications/new")}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                >
+                  Record a verification
+                </Link>
+              )
+            }
+          >
+            {submitted ? <p className="text-sm text-muted-foreground">{submittedSentence}</p> : null}
+            <VerificationsTable
+              customerId={customerId}
+              verifications={party.verifications}
+              documents={party.documents}
+              action={
+                submitted
+                  ? undefined
+                  : (item) =>
+                      item.withdrawn ? null : (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setWithdrawing(item)}>
+                          Withdraw
+                        </Button>
+                      )
+              }
+            />
           </Section>
         </div>
       ))}
