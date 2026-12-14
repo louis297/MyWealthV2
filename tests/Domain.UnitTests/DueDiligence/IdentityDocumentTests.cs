@@ -7,7 +7,8 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-evidence R8 to R15, R19: an identity document, its copies and its removal.</summary>
+/// <summary>Due-diligence-evidence R8 to R15, R19; due-diligence-enhanced R20, R21: a document, its copies and its
+/// removal.</summary>
 public class IdentityDocumentTests
 {
     private static readonly DateOnly Today = new(2026, 12, 16);
@@ -76,6 +77,58 @@ public class IdentityDocumentTests
         Fields(Refusals(IdentityDocumentType.Passport, country: null)).ShouldBe(["IssuingCountry"]);
         Fields(Refusals(IdentityDocumentType.Passport, country: "XX")).ShouldBe(["IssuingCountry"]);
         Refusals(IdentityDocumentType.Passport, country: "nz").ShouldBeEmpty();
+    }
+
+    private static readonly IdentityDocumentType[] SupportingTypes =
+    [
+        IdentityDocumentType.InvestmentStatement,
+        IdentityDocumentType.IncomeDocument,
+        IdentityDocumentType.FinancialAccounts,
+        IdentityDocumentType.SaleAgreement,
+        IdentityDocumentType.EstateDocument,
+        IdentityDocumentType.ProfessionalLetter,
+        IdentityDocumentType.UtilityDocument
+    ];
+
+    [TestCaseSource(nameof(SupportingTypes))]
+    public void ASupportingDocument_WithADescription_TakesNoCountryNoDatesAndNoExpiry(IdentityDocumentType type)
+    {
+        Refusals(type, description: "Statement of April 2026", country: null, number: null, expiry: null).ShouldBeEmpty();
+        Refusals(type, description: "Statement of April 2026", country: "AU", number: null, issueDate: new DateOnly(2026, 4, 30),
+            expiry: null).ShouldBeEmpty();
+    }
+
+    [TestCaseSource(nameof(SupportingTypes))]
+    public void ASupportingDocument_NeedsADescription(IdentityDocumentType type)
+    {
+        var refusals = Refusals(type, description: " ", country: null, number: null, expiry: null);
+
+        Fields(refusals).ShouldBe(["Description"]);
+        refusals[0].Message.ShouldBe("Description is required for a supporting document.");
+    }
+
+    [TestCaseSource(nameof(SupportingTypes))]
+    public void ASupportingDocument_TakesNoNumber(IdentityDocumentType type)
+    {
+        var refusals = Refusals(type, description: "Payslip of November 2026", country: null, number: "ACC-123", expiry: null);
+
+        Fields(refusals).ShouldBe(["Number"]);
+        refusals[0].Message.ShouldBe("A supporting document takes no number.");
+    }
+
+    [Test]
+    public void TheGroup_IsIdentityForTheElevenTypesOfKy2_AndSupportingForTheSeven()
+    {
+        Enum.GetValues<IdentityDocumentType>().Length.ShouldBe(18);
+        foreach (var type in Enum.GetValues<IdentityDocumentType>())
+        {
+            IdentityDocument.GroupOf(type).ShouldBe(
+                SupportingTypes.Contains(type) ? DocumentGroup.Supporting : DocumentGroup.Identity, type.ToString());
+        }
+
+        IdentityDocument.Record(7, 3, IdentityDocumentType.SaleAgreement, "Agreement for the sale of shares", "AU", null,
+            new DateOnly(2026, 3, 3), null, null, 5, At).Group.ShouldBe(DocumentGroup.Supporting);
+        Passport("LM654321").Group.ShouldBe(DocumentGroup.Identity);
     }
 
     [Test]

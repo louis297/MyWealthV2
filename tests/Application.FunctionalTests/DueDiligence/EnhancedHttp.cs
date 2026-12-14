@@ -28,6 +28,20 @@ internal static class EnhancedHttp
         return body;
     }
 
+    /// <summary>§8.1: a supporting document of <paramref name="type"/>, with a description and no number.</summary>
+    public static Dictionary<string, object?> Supporting(string type = "SaleAgreement") => new()
+    {
+        ["type"] = type,
+        ["description"] = type switch
+        {
+            "SaleAgreement" => "Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026",
+            "UtilityDocument" => "Electricity bill of November 2026",
+            _ => $"A {type} of 2026"
+        },
+        ["issuingCountry"] = null,
+        ["issueDate"] = "2026-03-03"
+    };
+
     public static string Level(JsonElement item) => item.GetProperty("level").GetString()!;
 
     public static string[] Names(JsonElement array) =>

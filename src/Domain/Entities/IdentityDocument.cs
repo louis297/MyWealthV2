@@ -113,6 +113,12 @@ public class IdentityDocument : BaseAuditableEntity
 
     public bool IsRemoved => RemovedAt is not null;
 
+    /// <summary>Due-diligence-enhanced R20.</summary>
+    public DocumentGroup Group => GroupOf(Type);
+
+    /// <summary>Due-diligence-enhanced R20.</summary>
+    public static DocumentGroup GroupOf(IdentityDocumentType type) => DocumentGroup.Identity;
+
     /// <summary>R12: the certification, or <c>null</c>.</summary>
     public DocumentCertification? Certification =>
         CertifierName is { } name && CertifierCapacity is { } capacity && CertifiedOn is { } on

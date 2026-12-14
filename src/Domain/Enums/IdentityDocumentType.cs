@@ -1,7 +1,7 @@
 namespace MyWealthV2.Domain.Enums;
 
-/// <summary>Due-diligence-evidence R8: what an identity document is. It does not say which document is enough for
-/// what (R6).</summary>
+/// <summary>Due-diligence-evidence R8; due-diligence-enhanced R20: what a document is, eleven identity types and seven
+/// supporting types. It does not say which document is enough for what (R6).</summary>
 public enum IdentityDocumentType
 {
     Passport = 0,
@@ -28,5 +28,27 @@ public enum IdentityDocumentType
     /// <summary>A document or a statement of a government agency.</summary>
     GovernmentDocument = 9,
 
-    Other = 10
+    Other = 10,
+
+    /// <summary>A statement of an investment, a superannuation or a KiwiSaver account. Supporting.</summary>
+    InvestmentStatement = 11,
+
+    /// <summary>A payslip, a confirmation of a salary, a statement of earnings of a tax authority. Supporting.</summary>
+    IncomeDocument = 12,
+
+    /// <summary>The financial statements of a business. Supporting.</summary>
+    FinancialAccounts = 13,
+
+    /// <summary>An agreement for the sale of a property, a business or shares, or its settlement statement.
+    /// Supporting.</summary>
+    SaleAgreement = 14,
+
+    /// <summary>A grant of probate, letters of administration, a will. Supporting.</summary>
+    EstateDocument = 15,
+
+    /// <summary>A letter of a lawyer, an accountant or another agent of the person. Supporting.</summary>
+    ProfessionalLetter = 16,
+
+    /// <summary>A bill or a letter of a utility, a council or a landlord. Supporting.</summary>
+    UtilityDocument = 17
 }

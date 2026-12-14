@@ -14,6 +14,7 @@ public class IdentityDocumentConfiguration : IEntityTypeConfiguration<IdentityDo
         builder.Ignore(document => document.Certification);
         builder.Ignore(document => document.Copies);
         builder.Ignore(document => document.IsRemoved);
+        builder.Ignore(document => document.Group);
         builder.Property(document => document.PublicId).IsRequired();
         builder.HasIndex(document => document.PublicId).IsUnique();
         builder.Property(document => document.Description).HasMaxLength(IdentityDocument.DescriptionMaxLength);
