@@ -296,4 +296,173 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
       expect(screen.getByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
     });
   });
+
+  describe("copies (DD17, DD18)", () => {
+    const filesPath = (documentId: string) => `${dd}/documents/${documentId}/files`;
+    const contentPath = `${dd}/documents/${passportId}/files/${copyId}/content`;
+
+    function file(name: string, type: string, size = 64) {
+      return new File([new Uint8Array(size).fill(7)], name, { type });
+    }
+
+    function choose(files: File[]) {
+      const input = screen.getByLabelText("Add a copy") as HTMLInputElement;
+      fireEvent.change(input, { target: { files } });
+    }
+
+    it("sends each chosen file in a request of its own, with its bytes, its type and the request header, then reads the evidence", async () => {
+      const unproven = licence({ copies: [] });
+      const { requests } = renderAt(adviserMe(), pagePath(licenceId), world({ evidence: evidence([passport(), unproven]) }), (request) =>
+        request.method === "POST" ? json({ id: "f1100000-0000-0000-0000-0000000000aa" }, 201) : undefined,
+      );
+
+      const input = (await screen.findByLabelText("Add a copy")) as HTMLInputElement;
+      expect(input).toHaveAttribute("type", "file");
+      expect(input).toHaveAttribute("accept", "image/jpeg,image/png,application/pdf");
+      expect(input).toHaveAttribute("multiple");
+      const evidenceReads = requestsTo(requests, "GET", `${dd}/evidence`).length;
+      choose([file("scan-of-my-passport.jpg", "image/jpeg", 100), file("second.pdf", "application/pdf", 50)]);
+
+      await waitFor(() => expect(requestsTo(requests, "POST", filesPath(licenceId))).toHaveLength(2));
+      const [first, second] = requestsTo(requests, "POST", filesPath(licenceId));
+      expect(first.headers.get("Content-Type")).toBe("image/jpeg");
+      expect(first.headers.get("X-MyWealth-Request")).toBe("1");
+      expect((await first.clone().arrayBuffer()).byteLength).toBe(100);
+      expect(second.headers.get("Content-Type")).toBe("application/pdf");
+      expect((await second.clone().arrayBuffer()).byteLength).toBe(50);
+      expect(new URL(first.url).search).toBe("");
+      await waitFor(() => expect(requestsTo(requests, "GET", `${dd}/evidence`).length).toBeGreaterThan(evidenceReads));
+      expect(screen.queryByText("scan-of-my-passport.jpg")).not.toBeInTheDocument();
+    });
+
+    it("sends no file of another type or above the limit, and names it", async () => {
+      const { requests } = renderAt(adviserMe(), pagePath(licenceId), world({ evidence: evidence([passport(), licence()]) }));
+
+      await screen.findByLabelText("Add a copy");
+      choose([file("a.gif", "image/gif")]);
+      expect(await screen.findByText("The file is not a JPEG, a PNG or a PDF.")).toBeInTheDocument();
+      choose([file("big.png", "image/png", 10485761)]);
+      expect(await screen.findByText("The file is larger than 10 MB.")).toBeInTheDocument();
+      expect(requestsTo(requests, "POST", filesPath(licenceId))).toHaveLength(0);
+    });
+
+    it.each([
+      [413, {}, "The file is larger than 10 MB."],
+      [415, {}, "The file is not a JPEG, a PNG or a PDF."],
+      [400, { errors: { Content: ["The bytes are not a JPEG."] } }, "The file is not what its type says."],
+      [409, { code: "document_upload_off", detail: "This site takes no copies." }, "This site takes no copies."],
+    ])("shows the sentence of a %s and names the file that was not stored, keeping those stored before", async (status, body, sentence) => {
+      let posts = 0;
+      renderAt(adviserMe(), pagePath(licenceId), world({ evidence: evidence([passport(), licence()]) }), (request) => {
+        if (request.method !== "POST") {
+          return undefined;
+        }
+        posts += 1;
+        return posts === 1 ? json({ id: "f1100000-0000-0000-0000-0000000000aa" }, 201) : problem(status, { title: "Refused", ...body });
+      });
+
+      await screen.findByLabelText("Add a copy");
+      choose([file("one.jpg", "image/jpeg"), file("two.jpg", "image/jpeg")]);
+
+      expect(await screen.findByText(`File 2 was not stored. ${sentence}`)).toBeInTheDocument();
+    });
+
+    it("shows the sentence of the site and no control when the upload is off", async () => {
+      renderAt(adviserMe(), pagePath(passportId), world({ evidence: { ...evidence(), upload: { enabled: false, maxFileBytes: 0, contentTypes: [] } } }));
+
+      expect(
+        await screen.findByText(
+          "This site does not take copies of documents. Record the document here and keep the copy in your firm's own files.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText("Add a copy")).not.toBeInTheDocument();
+    });
+
+    it("shows no control for a document with 10 copies", async () => {
+      const ten = Array.from({ length: 10 }, (_, index) => ({ ...passport().copies[0], id: `f1100000-0000-0000-0000-0000000001${index}0` }));
+      renderAt(adviserMe(), pagePath(passportId), world({ evidence: evidence([passport({ copies: ten })]) }));
+
+      await screen.findByRole("heading", { name: "Copies" });
+      expect(screen.queryByLabelText("Add a copy")).not.toBeInTheDocument();
+    });
+
+    describe("viewing a copy (DD18)", () => {
+      let created: Blob[];
+      let revoke: ReturnType<typeof vi.fn>;
+
+      beforeEach(() => {
+        created = [];
+        revoke = vi.fn();
+        vi.stubGlobal("URL", Object.assign(URL, {
+          createObjectURL: vi.fn((blob: Blob) => {
+            created.push(blob);
+            return `blob:http://localhost:3000/copy-${created.length}`;
+          }),
+          revokeObjectURL: revoke,
+        }));
+      });
+
+      it("fetches the content once for each press, with no-store, and shows a JPEG as an image from an object URL of the read's type", async () => {
+        const { requests } = renderAt(adviserMe(), pagePath(passportId), world(), (request) =>
+          new URL(request.url).pathname === `/api${contentPath}`
+            ? new Response(new Uint8Array([0xff, 0xd8, 0xff]), { status: 200, headers: { "Content-Type": "text/html" } })
+            : undefined,
+        );
+
+        expect(await screen.findByText("Opening a copy is recorded with your name.")).toBeInTheDocument();
+        expect(requests.filter((request) => request.url.includes("/content"))).toHaveLength(0);
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+
+        const dialog = await screen.findByRole("dialog");
+        const image = await within(dialog).findByRole("img");
+        expect(image).toHaveAttribute("src", "blob:http://localhost:3000/copy-1");
+        expect(created[0].type).toBe("image/jpeg");
+        const contents = requests.filter((request) => request.url.includes("/content"));
+        expect(contents).toHaveLength(1);
+        expect(contents[0].cache).toBe("no-store");
+        expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
+        expect(within(dialog).queryByRole("button", { name: /download/i })).not.toBeInTheDocument();
+
+        fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+        await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:http://localhost:3000/copy-1"));
+
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+        await screen.findByRole("dialog");
+        await waitFor(() => expect(requests.filter((request) => request.url.includes("/content"))).toHaveLength(2));
+      });
+
+      it("shows a PDF in the browser's viewer, in a frame, and revokes the URL when the page is left", async () => {
+        const pdf = passport({ copies: [{ ...passport().copies[0], contentType: "application/pdf" }] });
+        const { router } = renderAt(adviserMe(), pagePath(passportId), world({ evidence: evidence([pdf]) }), (request) =>
+          new URL(request.url).pathname === `/api${contentPath}`
+            ? new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { "Content-Type": "application/pdf" } })
+            : undefined,
+        );
+
+        fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+        const dialog = await screen.findByRole("dialog");
+        await waitFor(() => expect(dialog.querySelector("iframe")).not.toBeNull());
+        expect(dialog.querySelector("iframe")).toHaveAttribute("src", "blob:http://localhost:3000/copy-1");
+        expect(created[0].type).toBe("application/pdf");
+
+        await router.navigate(tabPath);
+        await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:http://localhost:3000/copy-1"));
+      });
+
+      it("says when the file of a copy is missing or damaged", async () => {
+        renderAt(adviserMe(), pagePath(passportId), world(), (request) =>
+          new URL(request.url).pathname === `/api${contentPath}`
+            ? problem(409, { title: "Conflict", code: "document_copy_unavailable" })
+            : undefined,
+        );
+
+        fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+        const dialog = await screen.findByRole("dialog");
+
+        expect(
+          await within(dialog).findByText("This copy is recorded, and its file is missing or damaged. It cannot be shown."),
+        ).toBeInTheDocument();
+      });
+    });
+  });
 });
