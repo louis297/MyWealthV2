@@ -88,6 +88,10 @@ public interface IApplicationDbContext
 
     DbSet<ScreeningConnectionState> ScreeningConnectionStates { get; }
 
+    DbSet<DueDiligenceScreening> DueDiligenceScreenings { get; }
+
+    DbSet<ScreeningHit> ScreeningHits { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

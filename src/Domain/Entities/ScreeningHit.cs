@@ -1,0 +1,178 @@
+using MyWealthV2.Domain.DueDiligence;
+
+namespace MyWealthV2.Domain.Entities;
+
+/// <summary>
+/// Due-diligence-screening R24 to R31: a possible match between a party and an entry of a list, as an answer carried it
+/// or as a person entered it in an own search. It belongs to the party: a hit of a provider is one per party,
+/// connection and outside id; a hit of an own search is one per entry. Its content is that of its latest result. A
+/// person decides it. Never deleted. No domain event (R56).
+/// </summary>
+public class ScreeningHit : BaseAuditableEntity
+{
+    public const int OutsideIdMaxLength = 100;
+
+    private readonly List<ScreeningResult> _results = [];
+
+    private readonly List<ScreeningHitAction> _actions = [];
+
+    private ScreeningHit()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int RecordId { get; private set; }
+
+    public int PartyId { get; private set; }
+
+    public ScreeningHitKind Kind { get; private set; }
+
+    /// <summary>R24: the connection of a hit of a provider; null for a hit of an own search.</summary>
+    public string? Connection { get; private set; }
+
+    /// <summary>R20: the id of the entry of the provider's list; null for a hit of an own search.</summary>
+    public string? OutsideId { get; private set; }
+
+    public ScreeningHitStatus Status { get; private set; }
+
+    public DateTimeOffset FirstSeenAt { get; private set; }
+
+    public DateTimeOffset LastSeenAt { get; private set; }
+
+    /// <summary>The screening whose result the hit shows.</summary>
+    public int LatestScreeningId { get; private set; }
+
+    /// <summary>R36: the restriction a match on a sanctions list set, or null.</summary>
+    public int? RestrictionId { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = null!;
+
+    public IReadOnlyList<ScreeningResult> Results => _results;
+
+    /// <summary>R30: what was done to the hit, oldest first; never changed.</summary>
+    public IReadOnlyList<ScreeningHitAction> Actions => _actions;
+
+    /// <summary>R24: a hit of a provider or of an own search.</summary>
+    public ScreeningKind Source => OutsideId is null ? ScreeningKind.OwnSearch : ScreeningKind.Provider;
+
+    /// <summary>R24: the result of the latest screening.</summary>
+    public ScreeningResult Latest =>
+        _results.SingleOrDefault(result => result.ScreeningId == LatestScreeningId) ?? _results[^1];
+
+    /// <summary>R24: what the hit says, as its latest result gave it.</summary>
+    public ScreeningEntry Content => Latest.Entry;
+
+    /// <summary>R25: <c>NotAMatch</c> or <c>Match</c>.</summary>
+    public bool IsDecided => Status is ScreeningHitStatus.NotAMatch or ScreeningHitStatus.Match;
+
+    /// <summary>
+    /// R21, R24: a new hit of <paramref name="partyId"/>, <c>Open</c>, with the result <paramref name="screening"/>
+    /// carried. <paramref name="connection"/> and <paramref name="outsideId"/> are both set for a provider and both
+    /// null for an own search.
+    /// </summary>
+    public static ScreeningHit Open(
+        DueDiligenceScreening screening,
+        string? outsideId,
+        ScreeningEntry entry,
+        DateTimeOffset at,
+        Guid? publicId = null)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+/// <summary>
+/// Due-diligence-screening R21: what one screening carried for a hit, as the provider or the person gave it. Written
+/// once.
+/// </summary>
+public class ScreeningResult
+{
+    private ScreeningResult()
+    {
+    }
+
+    public int ScreeningId { get; private set; }
+
+    public int HitId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public string? OutsideId { get; private set; }
+
+    public ScreeningHitKind Kind { get; private set; }
+
+    public string Name { get; private set; } = null!;
+
+    public DateOnly? DateOfBirth { get; private set; }
+
+    public string? Country { get; private set; }
+
+    public string ListName { get; private set; } = null!;
+
+    public string? Detail { get; private set; }
+
+    public int? Score { get; private set; }
+
+    public ScreeningEntry Entry => new(Kind, Name, DateOfBirth, Country, ListName, Detail, Score);
+
+    internal static ScreeningResult Create(DueDiligenceScreening screening, string? outsideId, ScreeningEntry entry) => new()
+    {
+        ScreeningId = screening.Id,
+        TenantId = screening.TenantId,
+        OutsideId = outsideId,
+        Kind = entry.Kind,
+        Name = entry.Name,
+        DateOfBirth = entry.DateOfBirth,
+        Country = entry.Country,
+        ListName = entry.ListName,
+        Detail = entry.Detail,
+        Score = entry.Score
+    };
+}
+
+/// <summary>
+/// Due-diligence-screening R30, R31: one action on a hit: what was done, who did it with the name as it was then (or
+/// nobody, for a reopening by an answer), when, and the note. Written once.
+/// </summary>
+public class ScreeningHitAction
+{
+    public const int NoteMaxLength = 1000;
+
+    private ScreeningHitAction()
+    {
+    }
+
+    public int Id { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int HitId { get; private set; }
+
+    public ScreeningHitActionKind Action { get; private set; }
+
+    public int? ByUserId { get; private set; }
+
+    public string? ByName { get; private set; }
+
+    public DateTimeOffset At { get; private set; }
+
+    public string? Note { get; private set; }
+
+    internal static ScreeningHitAction Create(
+        int tenantId,
+        ScreeningHitActionKind action,
+        DueDiligenceActor? by,
+        DateTimeOffset at,
+        string? note) => new()
+    {
+        TenantId = tenantId,
+        Action = action,
+        ByUserId = by?.UserId,
+        ByName = by?.Name,
+        At = at,
+        Note = note
+    };
+}

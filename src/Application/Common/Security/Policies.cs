@@ -76,6 +76,10 @@ public static class Policies
     /// <see cref="DueDiligenceApprove"/>.</summary>
     public const string DueDiligenceApproveEnhanced = "due-diligence.approve-enhanced";
 
+    /// <summary>Due-diligence-screening R1: read screenings and hits, ask for a screening, record an own search and
+    /// decide a hit. Held by the TenantAdmin only.</summary>
+    public const string DueDiligenceScreen = "due-diligence.screen";
+
     /// <summary>Due-diligence-decision R1, R38: set and lift a restriction of a Customer, and read its reasons.</summary>
     public const string CustomersRestrict = "customers.restrict";
 }

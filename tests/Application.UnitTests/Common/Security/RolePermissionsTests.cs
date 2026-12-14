@@ -66,6 +66,17 @@ public class RolePermissionsTests
     [TestCase(UserRole.Adviser, false)]
     [TestCase(UserRole.Customer, false)]
     [TestCase(UserRole.SimulatorOperator, false)]
+    public void DueDiligenceScreen_IsTheTenantAdminsOnly(UserRole role, bool expected)
+    {
+        Policies.DueDiligenceScreen.ShouldBe("due-diligence.screen");
+        RolePermissions.Has(role, Policies.DueDiligenceScreen).ShouldBe(expected);
+    }
+
+    [TestCase(UserRole.SystemAdmin, false)]
+    [TestCase(UserRole.TenantAdmin, true)]
+    [TestCase(UserRole.Adviser, false)]
+    [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.SimulatorOperator, false)]
     public void CustomersRestrict_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
         RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBe(expected);
