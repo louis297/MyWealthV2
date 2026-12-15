@@ -14,7 +14,8 @@ public record GetCustomersQuery(
     Guid? AdviserId = null,
     string? DueDiligenceStatus = null,
     string? Restricted = null,
-    string? DueDiligenceSubmissionStatus = null) : IRequest<PagedList<CustomerDto>>;
+    string? DueDiligenceSubmissionStatus = null,
+    string? ReviewDue = null) : IRequest<PagedList<CustomerDto>>;
 
 public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
 {

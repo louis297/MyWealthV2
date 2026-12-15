@@ -57,3 +57,48 @@ public sealed record EvidenceWithdrawnDetailDto(Guid Verification);
 
 /// <summary>§8.1: the detail of <c>RiskRatingNotOnList</c>.</summary>
 public sealed record RiskRatingNotOnListDetailDto(string RiskRating);
+
+/// <summary>Due-diligence-review R34: <c>review</c> on the staff read. A caller who holds <c>due-diligence.approve</c>
+/// also reads <c>nextReviewOn</c> (<see cref="DueDiligenceReviewStateWithNextDto"/>); for another it is left out.</summary>
+[JsonDerivedType(typeof(DueDiligenceReviewStateDto))]
+[JsonDerivedType(typeof(DueDiligenceReviewStateWithNextDto))]
+public record DueDiligenceReviewStateDto(
+    bool Due,
+    DateTimeOffset? DueSince,
+    DateTimeOffset LastReviewedAt,
+    IReadOnlyList<string> Reasons);
+
+public sealed record DueDiligenceReviewStateWithNextDto(
+    bool Due,
+    DateTimeOffset? DueSince,
+    DateTimeOffset LastReviewedAt,
+    IReadOnlyList<string> Reasons,
+    DateOnly? NextReviewOn)
+    : DueDiligenceReviewStateDto(Due, DueSince, LastReviewedAt, Reasons);
+
+/// <summary>Due-diligence-review R18: an expired document the approved record rests on.</summary>
+public sealed record ExpiredDocumentDto(Guid Id, Guid Party, string Type, DateOnly ExpiryDate);
+
+/// <summary>Due-diligence-review R35: the review read. A caller who holds <c>due-diligence.approve</c> also reads
+/// <c>nextReviewOn</c> (<see cref="DueDiligenceReviewWithNextDto"/>).</summary>
+[JsonDerivedType(typeof(DueDiligenceReviewDto))]
+[JsonDerivedType(typeof(DueDiligenceReviewWithNextDto))]
+public record DueDiligenceReviewDto(
+    int? Approved,
+    bool Due,
+    DateTimeOffset? DueSince,
+    DateTimeOffset? LastReviewedAt,
+    DateTimeOffset? CheckedAt,
+    IReadOnlyList<ReviewReasonDto> Reasons,
+    IReadOnlyList<ExpiredDocumentDto> ExpiredDocuments);
+
+public sealed record DueDiligenceReviewWithNextDto(
+    int? Approved,
+    bool Due,
+    DateTimeOffset? DueSince,
+    DateTimeOffset? LastReviewedAt,
+    DateOnly? NextReviewOn,
+    DateTimeOffset? CheckedAt,
+    IReadOnlyList<ReviewReasonDto> Reasons,
+    IReadOnlyList<ExpiredDocumentDto> ExpiredDocuments)
+    : DueDiligenceReviewDto(Approved, Due, DueSince, LastReviewedAt, CheckedAt, Reasons, ExpiredDocuments);

@@ -24,6 +24,7 @@ public class DueDiligenceReviews : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        groupBuilder.MapGet(GetDueDiligenceReview, Base).RequireAuthorization(ManageOrOwn);
         groupBuilder.MapGet(GetCustomerReviewReasons, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RaiseReviewReason, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(CheckDueDiligenceReview, $"{Base}/check").RequireAuthorization(ManageOrOwn);
@@ -79,4 +80,9 @@ public class DueDiligenceReviews : IEndpointGroup
         int page = 1,
         int pageSize = 20) =>
         TypedResults.Ok(await sender.Send(new GetNoUpdateDecisionsQuery(customerId, page, pageSize)));
+
+    [EndpointSummary("Get the review of a customer's due diligence record")]
+    [EndpointDescription("Whether the approved record is due for review and since when, when it was last reviewed and checked, its open reasons as far as the caller may read them, and the expired documents it rests on; the next review day only for a caller who approves.")]
+    public static async Task<Ok<DueDiligenceReviewDto>> GetDueDiligenceReview(ISender sender, Guid customerId) =>
+        TypedResults.Ok(await sender.Send(new GetDueDiligenceReviewQuery(customerId)));
 }
