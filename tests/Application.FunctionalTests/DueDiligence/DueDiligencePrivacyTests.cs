@@ -652,6 +652,133 @@ public class DueDiligencePrivacyTests : TestBase
         return body;
     }
 
+    /// <summary>Due-diligence-identity-checks R46: what no log line, message or problem detail may hold.</summary>
+    private static readonly string[] IdentityCheckValues =
+    [
+        EvidenceHttp.Number, FamilyName, DateOfBirth, "Mere", "CONSENT-SECRET", "SOURCE-SECRET", "DETAIL-SECRET",
+        "LINK-NOTE-SECRET", "COMPLETION-NOTE-SECRET"
+    ];
+
+    private static void ShouldHoldNoIdentityCheckValue(IEnumerable<string> lines)
+    {
+        foreach (var value in IdentityCheckValues)
+        {
+            lines.ShouldAllBe(line => !line.Contains(value), value);
+        }
+    }
+
+    private static Dictionary<string, object?> SecretCheck(Guid? document) => new()
+    {
+        ["document"] = document,
+        ["consent"] = new Dictionary<string, object?> { ["givenOn"] = ScreeningHttp.Today, ["how"] = "CONSENT-SECRET: signed form." }
+    };
+
+    private static Dictionary<string, object?> SecretLinkedVerification(Guid check) => new()
+    {
+        ["verifies"] = new[] { "Name", "DateOfBirth" },
+        ["method"] = "Electronic",
+        ["documents"] = Array.Empty<Guid>(),
+        ["identityChecks"] = new[] { check },
+        ["link"] = new Dictionary<string, object?>
+        {
+            ["mechanism"] = "InPersonVisit", ["note"] = "LINK-NOTE-SECRET: will visit.", ["completedOn"] = null
+        },
+        ["verifiedOn"] = ScreeningHttp.Today
+    };
+
+    private static InMemoryIdentityChecks IdentityProvider =>
+        FunctionalTestSetup.WebApiServices.GetRequiredService<InMemoryIdentityChecks>();
+
+    private static async Task SendIdentityChecksAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<MyWealthV2.Application.DueDiligence.SendIdentityChecks>()
+            .RunAsync(FakeIdentityCheckConnections.Simulator);
+    }
+
+    [Test]
+    public async Task IdentityCheckWritesThatSucceed_AndASend_LogTheCommandAndTheCustomer_AndNoValue_AndRaiseNoOutboxMessage()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await IdentityCheckHttp.SetTenantAsync(world.Tenant.Id);
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var party = await EvidenceHttp.RecordAsync(token, customer);
+        var passport = await EvidenceHttp.AddDocumentAsync(token, customer, party);
+        IdentityProvider.Script(FamilyName, IdentityProvider.Answer(
+            new MyWealthV2.Application.DueDiligence.IdentityCheckAnswerResult(
+                "SOURCE-SECRET register", "Matched", "Matched", "Matched", "DETAIL-SECRET: on file.")));
+        var before = await OutboxCountAsync();
+        Logs().Clear();
+
+        var check = await EvidenceHttp.CreatedIdAsync(await IdentityCheckHttp.PostAsync(token, customer, party, SecretCheck(passport)));
+        var cancelled = await EvidenceHttp.CreatedIdAsync(await IdentityCheckHttp.PostAsync(token, customer, party, SecretCheck(null)));
+        await DecisionHttp.ShouldBeNoContent(await IdentityCheckHttp.CancelAsync(token, customer, cancelled));
+        await SendIdentityChecksAsync();
+        var verification = await EvidenceHttp.AddVerificationAsync(token, customer, party, SecretLinkedVerification(check));
+        await DecisionHttp.ShouldBeNoContent(await Send(HttpMethod.Post,
+            $"{Path(customer)}/verifications/{verification}/link/complete", token,
+            new Dictionary<string, object?> { ["completedOn"] = ScreeningHttp.Today, ["note"] = "COMPLETION-NOTE-SECRET: seen." }));
+        await EvidenceHttp.GetEvidenceAsync(token, customer);
+
+        var lines = Logs().Lines;
+        foreach (var command in new[] { "AskIdentityCheckCommand", "CancelIdentityCheckCommand", "CompleteVerificationLinkCommand" })
+        {
+            lines.ShouldContain(line => line.Contains(command) && line.Contains(customer.ToString()), command);
+        }
+
+        ShouldHoldNoIdentityCheckValue(lines);
+        (await OutboxCountAsync()).ShouldBe(before);
+    }
+
+    [Test]
+    public async Task IdentityCheckWritesThatFail_AndASendThatFails_LogNoValue_AndTheirProblemsHoldNone()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await IdentityCheckHttp.SetTenantAsync(world.Tenant.Id);
+        var token = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        var party = await EvidenceHttp.RecordAsync(token, customer);
+        var passport = await EvidenceHttp.AddDocumentAsync(token, customer, party);
+        var check = await DueDiligenceFixture.AnswerIdentityCheckAsync(customer, party);
+        var verification = await EvidenceHttp.AddVerificationAsync(token, customer, party, SecretLinkedVerification(check));
+        await IdentityCheckHttp.PostAsync(token, customer, party, SecretCheck(passport));
+        IdentityProvider.Failure = MyWealthV2.Domain.Enums.IdentityCheckFailure.Unavailable;
+        Logs().Clear();
+        var longConsent = SecretCheck(passport);
+        ((Dictionary<string, object?>)longConsent["consent"]!)["how"] = "CONSENT-SECRET " + new string('c', 500);
+        var stale = SecretCheck(null);
+        stale["rowVersion"] = StaleRowVersion;
+        var unknownField = SecretCheck(null);
+        unknownField["number"] = EvidenceHttp.Number;
+        var longLink = SecretLinkedVerification(check);
+        ((Dictionary<string, object?>)longLink["link"]!)["note"] = "LINK-NOTE-SECRET " + new string('l', 1000);
+
+        var responses = new[]
+        {
+            await IdentityCheckHttp.PostAsync(token, customer, party, longConsent),
+            await IdentityCheckHttp.PostAsync(token, customer, party, stale),
+            await IdentityCheckHttp.PostAsync(token, customer, party, unknownField),
+            await IdentityCheckHttp.PostAsync(token, customer, party, SecretCheck(passport)),
+            await EvidenceHttp.PostVerificationAsync(token, customer, party, longLink),
+            await Send(HttpMethod.Post, $"{Path(customer)}/verifications/{verification}/link/complete", token,
+                new Dictionary<string, object?> { ["completedOn"] = ScreeningHttp.Today, ["note"] = "COMPLETION-NOTE-SECRET " + new string('n', 1000) }),
+            await Send(HttpMethod.Delete, EvidenceHttp.DocumentPath(customer, passport), token)
+        };
+        await SendIdentityChecksAsync();
+
+        responses.Select(response => (int)response.StatusCode).ShouldBe([400, 409, 400, 400, 400, 400, 409]);
+        foreach (var response in responses)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+            ShouldHoldNoIdentityCheckValue([content]);
+        }
+
+        var lines = Logs().Lines;
+        lines.ShouldContain(line => line.Contains("Unavailable"));
+        ShouldHoldNoIdentityCheckValue(lines);
+    }
+
     private static CapturedWebApiLogs Logs() => FunctionalTestSetup.WebApiServices.GetRequiredService<CapturedWebApiLogs>();
 
     private static void ShouldHoldNoValue(IReadOnlyList<string> lines)
