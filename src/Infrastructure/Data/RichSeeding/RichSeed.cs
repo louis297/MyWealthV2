@@ -133,6 +133,11 @@ public static class RichSeed
             await RichSeedDueDiligence.RestrictAsync(services, settings, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: restrictions done");
 
+            // Due-diligence-review §9.1: four approved Customers due for review, and the match of the restricted one.
+            step = "review";
+            await RichSeedDueDiligence.ReviewAsync(services, settings, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: review reasons done");
+
             step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));

@@ -29,6 +29,10 @@ public sealed record DueDiligenceDto(
 
     /// <summary>Due-diligence-screening R41: the state of the screening, as the caller may read it.</summary>
     public DueDiligenceScreeningDto Screening { get; init; } = new(nameof(ScreeningState.NotAsked), true);
+
+    /// <summary>Due-diligence-review R34: whether the approved record is due for review, and why as far as the caller
+    /// may read; null for a record that is not approved.</summary>
+    public DueDiligenceReviewStateDto? Review { get; init; }
 }
 
 /// <summary>
@@ -204,6 +208,9 @@ public sealed record DueDiligenceSubmissionItemDto(
     DueDiligenceRelationshipDto Relationship,
     IReadOnlyList<Guid> RestsOn)
 {
+    /// <summary>Due-diligence-review R37: the review reasons the submission answers that the caller may read.</summary>
+    public IReadOnlyList<Guid> Answers { get; init; } = [];
+
     /// <summary>Due-diligence-enhanced R35: the level the submission is prepared at.</summary>
     public string? Level { get; init; }
 

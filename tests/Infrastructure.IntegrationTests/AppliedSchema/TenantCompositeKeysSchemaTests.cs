@@ -957,8 +957,124 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligenceScreeningHitActions_DueDiligenceScreeningHits_TenantId_HitId", "DueDiligenceScreeningHits",
             ScreeningRows() + DueDiligenceScreeningHitActionRow(hit: "@{p}_ddhit")),
         ("FK_DueDiligenceScreeningHitActions_Users_TenantId_ByUserId", "Users",
-            ScreeningRows() + DueDiligenceScreeningHitActionRow(by: "@{p}_adviser"))
+            ScreeningRows() + DueDiligenceScreeningHitActionRow(by: "@{p}_adviser")),
+        ("FK_DueDiligenceNoUpdateDecisions_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            ReviewRows() + DueDiligenceNoUpdateDecisionRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceNoUpdateDecisions_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            ReviewRows() + DueDiligenceNoUpdateDecisionRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceNoUpdateDecisions_Users_TenantId_DecidedByUserId", "Users",
+            ReviewRows() + DueDiligenceNoUpdateDecisionRow(decidedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            ReviewRows() + DueDiligenceReviewReasonRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            ReviewRows() + DueDiligenceReviewReasonRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceReviewReasons_Users_TenantId_RaisedByUserId", "Users",
+            ReviewRows() + DueDiligenceReviewReasonRow(raisedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceSubmissions_TenantId_ClosedBySubmissionId", "DueDiligenceSubmissions",
+            ReviewRows() + DueDiligenceReviewReasonRow(closed: "0, SYSDATETIMEOFFSET(), @a_adviser, N'Admin', @{p}_ddsubmission, NULL")),
+        ("FK_DueDiligenceReviewReasons_Users_TenantId_ClosedByUserId", "Users",
+            ReviewRows() + DueDiligenceReviewReasonRow(closed: "0, SYSDATETIMEOFFSET(), @{p}_adviser, N'Admin', @a_ddsubmission, NULL")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceNoUpdateDecisions_TenantId_ClosedByDecisionId", "DueDiligenceNoUpdateDecisions",
+            ReviewRows() + DueDiligenceReviewReasonRow(closed: "1, SYSDATETIMEOFFSET(), @a_adviser, N'Admin', NULL, @{p}_dddecision")),
+        ("FK_DueDiligenceReviewReasons_NominatedBankAccounts_TenantId_NominatedBankAccountId", "NominatedBankAccounts",
+            ReviewRows() + DueDiligenceReviewReasonDetailRow(2, "[NominatedBankAccountId]", "@{p}_nba")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceScreeningHits_TenantId_HitId", "DueDiligenceScreeningHits",
+            ReviewRows() + DueDiligenceReviewReasonDetailRow(3, "[HitId]", "@{p}_ddhit")),
+        ("FK_DueDiligenceReviewReasons_DueDiligenceVerifications_TenantId_VerificationId", "DueDiligenceVerifications",
+            ReviewRows() + DueDiligenceReviewReasonDetailRow(4, "[VerificationId]", "@{p}_ddverification")),
+        ("FK_DueDiligenceSubmissionReviewReasons_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            ReviewRows() + DueDiligenceSubmissionReviewReasonRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceSubmissionReviewReasons_DueDiligenceReviewReasons_TenantId_ReasonId", "DueDiligenceReviewReasons",
+            ReviewRows() + DueDiligenceSubmissionReviewReasonRow(reason: "@{p}_ddreason")),
+        ("FK_DueDiligenceReviewChecks_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            ReviewRows() + DueDiligenceReviewCheckRow(record: "@{p}_ddrecord"))
     ];
+
+    /// <summary><see cref="ScreeningRows"/> with a verification (<c>@{prefix}_ddverification</c>), a nominated bank
+    /// account (<c>@{prefix}_nba</c>), a no-update decision (<c>@{prefix}_dddecision</c>) and a reason a person raised
+    /// (<c>@{prefix}_ddreason</c>) of each tenant (script 0087).</summary>
+    private static string ReviewRows() =>
+        ScreeningRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligenceVerifications]
+                ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
+                 [DateOfBirth], [VerifiedOn], [VerifiedByUserId], [VerifiedByName], [RecordedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddparty, @{prefix}_ddsubmission, 0, 0, 1, '1984-03-17',
+                    '2026-12-16', @{prefix}_adviser, N'Alex Adviser', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddverification int = SCOPE_IDENTITY();
+            INSERT INTO [NominatedBankAccounts]
+                ([PublicId], [TenantId], [CustomerId], [Currency], [BankName], [AccountName], [AccountNumber], [AccountNumberKey],
+                 [Status], [AddedByUserId], [AddedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_customer, 'NZD', N'ANZ', N'J Smith', N'0601', N'0601', 0,
+                    @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_nba int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceNoUpdateDecisions]
+                ([PublicId], [TenantId], [RecordId], [SubmissionId], [DecidedByUserId], [DecidedByName], [DecidedAt], [Note],
+                 [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, @{prefix}_ddsubmission, @{prefix}_adviser, N'Admin',
+                    SYSDATETIMEOFFSET(), N'Nothing changes.', SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_dddecision int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceReviewReasons]
+                ([PublicId], [TenantId], [RecordId], [Kind], [SubmissionId], [RaisedAt], [RaisedByUserId], [RaisedByName],
+                 [Note], [Status], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, 6, @{prefix}_ddsubmission, SYSDATETIMEOFFSET(),
+                    @{prefix}_adviser, N'Adviser', N'A reason.', 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddreason int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>A no-update decision of tenant <c>a</c>; the optional columns point at the parent under test
+    /// (script 0087).</summary>
+    private static string DueDiligenceNoUpdateDecisionRow(
+        string record = "@a_ddrecord", string submission = "@a_ddsubmission", string decidedBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceNoUpdateDecisions]
+            ([PublicId], [TenantId], [RecordId], [SubmissionId], [DecidedByUserId], [DecidedByName], [DecidedAt], [Note],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, {submission}, {decidedBy}, N'Admin', SYSDATETIMEOFFSET(), N'Nothing changes.',
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A reason a person of tenant <c>a</c> raised; <paramref name="closed"/> is how, when, who, the name, the
+    /// submission and the decision that closed it, or null for an open one (script 0087).</summary>
+    private static string DueDiligenceReviewReasonRow(
+        string record = "@a_ddrecord",
+        string submission = "@a_ddsubmission",
+        string raisedBy = "@a_adviser",
+        string? closed = null) => $"""
+        INSERT INTO [DueDiligenceReviewReasons]
+            ([PublicId], [TenantId], [RecordId], [Kind], [SubmissionId], [RaisedAt], [RaisedByUserId], [RaisedByName], [Note],
+             [Status], [ClosedHow], [ClosedAt], [ClosedByUserId], [ClosedByName], [ClosedBySubmissionId], [ClosedByDecisionId],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, 6, {submission}, SYSDATETIMEOFFSET(), {raisedBy}, N'Adviser', N'A reason.',
+                {(closed is null ? "0, NULL, NULL, NULL, NULL, NULL, NULL" : "1, " + closed)}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A reason the check wrote for a record of tenant <c>a</c>, of <paramref name="kind"/>, whose detail
+    /// <paramref name="column"/> points at the parent under test (script 0087).</summary>
+    private static string DueDiligenceReviewReasonDetailRow(int kind, string column, string value) => $"""
+        INSERT INTO [DueDiligenceReviewReasons]
+            ([PublicId], [TenantId], [RecordId], [Kind], [FactKey], [SubmissionId], [RaisedAt], {column}, [Status],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, @a_ddrecord, {kind}, N'key', @a_ddsubmission, SYSDATETIMEOFFSET(), {value}, 0,
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A reason a submission of tenant <c>a</c> answers (script 0087).</summary>
+    private static string DueDiligenceSubmissionReviewReasonRow(
+        string submission = "@a_ddsubmission", string reason = "@a_ddreason") => $"""
+        INSERT INTO [DueDiligenceSubmissionReviewReasons] ([SubmissionId], [ReasonId], [TenantId])
+        VALUES ({submission}, {reason}, @a_tenant);
+
+        """;
+
+    /// <summary>The last check of a record of tenant <c>a</c> (script 0087).</summary>
+    private static string DueDiligenceReviewCheckRow(string record = "@a_ddrecord") => $"""
+        INSERT INTO [DueDiligenceReviewChecks] ([RecordId], [TenantId], [CheckedAt])
+        VALUES ({record}, @a_tenant, SYSDATETIMEOFFSET());
+
+        """;
 
     /// <summary><see cref="DueDiligenceRows"/> with the particulars of the Customer party, an own search of it
     /// (<c>@{prefix}_ddscreening</c>), a restriction of the Customer (<c>@{prefix}_restriction</c>) and a hit on a
@@ -1393,7 +1509,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

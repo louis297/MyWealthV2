@@ -133,6 +133,12 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<ScreeningHit> ScreeningHits => Set<ScreeningHit>();
 
+    public DbSet<DueDiligenceReviewReason> DueDiligenceReviewReasons => Set<DueDiligenceReviewReason>();
+
+    public DbSet<NoUpdateDecision> NoUpdateDecisions => Set<NoUpdateDecision>();
+
+    public DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks => Set<DueDiligenceReviewCheck>();
+
     public DbSet<SafekeepingAccount> SafekeepingAccounts => Set<SafekeepingAccount>();
 
     public DbSet<CustodianFeedCursor> CustodianFeedCursors => Set<CustodianFeedCursor>();

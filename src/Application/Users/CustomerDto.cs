@@ -53,4 +53,7 @@ public sealed class CustomerDto
 public sealed record CustomerDueDiligenceDto(string Status, string? Change, DateTimeOffset? Since)
 {
     public static CustomerDueDiligenceDto None { get; } = new("None", null, null);
+
+    /// <summary>Due-diligence-review R40: whether the record has an open review reason.</summary>
+    public bool ReviewDue { get; init; }
 }

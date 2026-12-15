@@ -70,4 +70,38 @@ public class RichSeedDueDiligencePlanTests
             restricted.ShouldNotBe(lifted);
         }
     }
+
+    [Test]
+    public void TheReviewStates_AreOnApprovedCustomersWithACustodialAccount_EachADifferentOne_AndNoneOfTheOthers()
+    {
+        // Due-diligence-review §9.1: a reason by hand, a changed tax residency, a reason a waiting submission answers and
+        // a no-update decision, each on its own Customer, apart from the changes, the restrictions and the match.
+        var people = RichSeedPeople.Plan(Full);
+        var custodial = RichSeedDueDiligence.CustodialCustomers(Full, people);
+        var (inPreparation, submitted) = RichSeedDueDiligence.ChangeCustomers(Full, people);
+        var (restricted, lifted) = RichSeedDueDiligence.RestrictedCustomers(Full, people);
+        var exposed = RichSeedDueDiligence.PoliticallyExposedCustomer(Full, people);
+
+        var states = RichSeedDueDiligence.ReviewCustomers(Full, people);
+
+        states.Select(state => state.State).ShouldBe(["ByHand", "TaxResidency", "Answered", "NoUpdate"]);
+        states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(4);
+        states.ShouldAllBe(state => custodial.Contains(state.Customer));
+        states.Select(state => state.Customer).ShouldNotContain(customer =>
+            customer == inPreparation || customer == submitted || customer == restricted || customer == lifted || customer == exposed);
+        states.Single(state => state.State == "TaxResidency").Customer.TaxProfile?.Residency
+            .ShouldNotBe(Domain.Enums.TaxResidency.Overseas);
+    }
+
+    [Test]
+    public void AtASmallScale_TheReviewStates_AreAsFarAsTheScaleHasCustomers()
+    {
+        var small = new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m);
+        var people = RichSeedPeople.Plan(small);
+
+        var states = RichSeedDueDiligence.ReviewCustomers(small, people);
+
+        states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.ReviewStateOrder.Take(states.Count));
+        states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(states.Count);
+    }
 }

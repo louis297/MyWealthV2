@@ -14,7 +14,8 @@ public record GetCustomersQuery(
     Guid? AdviserId = null,
     string? DueDiligenceStatus = null,
     string? Restricted = null,
-    string? DueDiligenceSubmissionStatus = null) : IRequest<PagedList<CustomerDto>>;
+    string? DueDiligenceSubmissionStatus = null,
+    string? ReviewDue = null) : IRequest<PagedList<CustomerDto>>;
 
 public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
 {
@@ -34,6 +35,9 @@ public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
         RuleFor(query => query.Restricted)
             .Must(value => value is null or "true" or "false")
             .WithMessage("Restricted must be true or false.");
+        RuleFor(query => query.ReviewDue)
+            .Must(value => value is null or "true" or "false")
+            .WithMessage("ReviewDue must be true or false.");
         When(_ => !CustomerScope.ManagesTenant(currentUser), () =>
         {
             RuleFor(query => query.AdviserId)
@@ -118,6 +122,18 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
             var restrictions = db.CustomerRestrictions.AsNoTracking();
             query = query.Where(row =>
                 restrictions.Any(restriction => restriction.CustomerId == row.user.Id && restriction.LiftedAt == null) == restricted);
+        }
+
+        // Due-diligence-review R40: a record with an open review reason; a Customer with no record is not due.
+        if (request.ReviewDue is { } reviewDueFilter)
+        {
+            var reviewDue = reviewDueFilter == "true";
+            var records = db.DueDiligenceRecords.AsNoTracking();
+            var reasons = db.DueDiligenceReviewReasons.AsNoTracking();
+            query = query.Where(row =>
+                records.Any(record => record.CustomerId == row.user.Id
+                                      && reasons.Any(reason => reason.RecordId == record.Id && reason.Status == ReviewReasonStatus.Open))
+                == reviewDue);
         }
 
         var search = request.Search?.Trim();

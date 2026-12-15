@@ -56,7 +56,13 @@ public class SubmitDueDiligenceCommandHandler(
 
         var caller = DueDiligenceActions.Caller(currentUser);
         var at = timeProvider.GetUtcNow();
-        DueDiligenceActions.Act(() => record.Submit(caller, at, anythingUnverified, covering));
+        // Due-diligence-review R23: every reason of the record that is open at this moment, also one the caller may
+        // not read.
+        var answers = await db.DueDiligenceReviewReasons
+            .Where(reason => reason.RecordId == record.Id && reason.Status == ReviewReasonStatus.Open)
+            .Select(reason => reason.Id)
+            .ToListAsync(cancellationToken);
+        DueDiligenceActions.Act(() => record.Submit(caller, at, anythingUnverified, covering, answers));
 
         // Due-diligence-screening R11: in the same transaction, a screening of each party the Tenant's provider has not
         // covered. A submit never waits for it and is never refused because of it.

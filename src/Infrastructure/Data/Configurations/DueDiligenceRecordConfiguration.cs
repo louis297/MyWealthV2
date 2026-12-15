@@ -88,6 +88,14 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
         builder.Navigation(submission => submission.RestsOn)
             .HasField("_restsOn")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(submission => submission.Answers)
+            .WithOne()
+            .HasForeignKey(row => row.SubmissionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionReviewReasons_DueDiligenceSubmissions_TenantId_SubmissionId");
+        builder.Navigation(submission => submission.Answers)
+            .HasField("_answers")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

@@ -168,8 +168,74 @@ public class TenantRiskRatingsTests : TestBase
         Flags(await GetAsync(system, $"/tenants/{id}")).ShouldBe([("Low", true), ("High", false)]);
     }
 
+    private static (string Name, int? ReviewMonths)[] Months(JsonElement item) =>
+        item.GetProperty("riskRatings").EnumerateArray()
+            .Select(rating => (
+                rating.GetProperty("name").GetString()!,
+                rating.GetProperty("reviewMonths").ValueKind == JsonValueKind.Number
+                    ? rating.GetProperty("reviewMonths").GetInt32()
+                    : (int?)null))
+            .ToArray();
+
+    [Test]
+    public async Task Create_WithoutTheField_GivesLowNoMonths_Medium24_AndHigh12_OnTheThreeReads()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+
+        var id = await CreateAsync(system, "months-default", null);
+
+        (string, int?)[] expected = [("Low", null), ("Medium", 24), ("High", 12)];
+        Months(await GetAsync(system, $"/tenants/{id}")).ShouldBe(expected);
+        Months(await GetAsync(system, "/tenants/by-code/months-default")).ShouldBe(expected);
+        Months((await GetAsync(system, "/tenants?search=months-default")).GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == id)).ShouldBe(expected);
+    }
+
+    [Test]
+    public async Task Create_WithReviewMonthsLeftOutStatedOrNull_KeepsTheBandTheStatedValueOrNone()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+
+        var id = await CreateAsync(system, "months-own", new object[]
+        {
+            new { name = "Standard", band = "Low" },
+            new { name = "Watch", band = "Low", reviewMonths = 60 },
+            new { name = "Medium", band = "Medium", reviewMonths = (int?)null },
+            new { name = "High", band = "High", reviewMonths = 120 },
+            new { name = "Severe", band = "High", reviewMonths = 1 },
+            new { name = "Elevated", band = "Medium" }
+        });
+
+        Months(await GetAsync(system, $"/tenants/{id}")).ShouldBe(
+            [("Standard", null), ("Watch", 60), ("Medium", null), ("High", 120), ("Severe", 1), ("Elevated", 24)]);
+    }
+
+    [Test]
+    public async Task Update_WithReviewMonths_ReplacesThem()
+    {
+        var system = (await TenantHttp.SignInSystemAdmin()).AccessToken;
+        var id = await CreateAsync(system, "months-update", null);
+
+        var response = await UpdateAsync(system, id, "months-update", new object[]
+        {
+            new { name = "Low", band = "Low", reviewMonths = 36 },
+            new { name = "High", band = "High", reviewMonths = (int?)null }
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+        Months(await GetAsync(system, $"/tenants/{id}")).ShouldBe([("Low", 36), ("High", null)]);
+    }
+
     private static IEnumerable<TestCaseData> WrongShapes()
     {
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", reviewMonths = 0 } })
+            .SetName("NoMonths");
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", reviewMonths = 121 } })
+            .SetName("121Months");
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", reviewMonths = "24" } })
+            .SetName("MonthsThatAreAText");
+        yield return new TestCaseData((object)new[] { new { name = "Low", band = "Low", reviewMonths = 12.5 } })
+            .SetName("MonthsThatAreAFraction");
         yield return new TestCaseData((object)Array.Empty<object>()).SetName("NoRating");
         yield return new TestCaseData((object)Enumerable.Range(1, 11).Select(i => new { name = $"R{i}", band = "Low" }).ToArray())
             .SetName("ElevenRatings");

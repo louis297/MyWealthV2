@@ -52,9 +52,20 @@ internal static class CustomerStates
             .Where(record => customerIds.Contains(record.CustomerId))
             .Select(record => new { record.CustomerId, record.Status, record.ChangeStatus, record.StatusAt })
             .ToListAsync(cancellationToken);
+        // Due-diligence-review R40: a record with an open review reason is due.
+        var due = (await db.DueDiligenceRecords.AsNoTracking()
+                .Where(record => customerIds.Contains(record.CustomerId)
+                                 && db.DueDiligenceReviewReasons.Any(reason =>
+                                     reason.RecordId == record.Id && reason.Status == ReviewReasonStatus.Open))
+                .Select(record => record.CustomerId)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
         var states = records.ToDictionary(
             record => record.CustomerId,
-            record => new CustomerDueDiligenceDto(record.Status.ToString(), record.ChangeStatus?.ToString(), record.StatusAt));
+            record => new CustomerDueDiligenceDto(record.Status.ToString(), record.ChangeStatus?.ToString(), record.StatusAt)
+            {
+                ReviewDue = due.Contains(record.CustomerId)
+            });
         return customerIds.Distinct().ToDictionary(
             id => id,
             id => states.GetValueOrDefault(id) ?? CustomerDueDiligenceDto.None);

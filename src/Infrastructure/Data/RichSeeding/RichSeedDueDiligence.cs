@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Application.Interest.TaxProfiles;
 using MyWealthV2.Application.Users.Restrictions;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
@@ -84,6 +85,139 @@ public static class RichSeedDueDiligence
     {
         var custodial = CustodialCustomers(settings, people);
         return custodial[3 % custodial.Count];
+    }
+
+    /// <summary>Due-diligence-review §9.1: the states of a review, in this order, each on its own approved Customer.</summary>
+    public static IReadOnlyList<string> ReviewStateOrder { get; } = ["ByHand", "TaxResidency", "Answered", "NoUpdate"];
+
+    /// <summary>Due-diligence-review §9.1: the approved Customers made due for review, as far as the scale has them.</summary>
+    public static IReadOnlyList<(PlannedCustomer Customer, string State)> ReviewCustomers(RichSeedSettings settings, PeoplePlan people)
+    {
+        var (inPreparation, submitted) = ChangeCustomers(settings, people);
+        var (restricted, lifted) = RestrictedCustomers(settings, people);
+        var exposed = PoliticallyExposedCustomer(settings, people);
+        var free = CustodialCustomers(settings, people)
+            .Where(customer => customer != inPreparation && customer != submitted && customer != restricted
+                               && customer != lifted && customer != exposed)
+            .ToList();
+        var states = new List<(PlannedCustomer, string)>();
+        foreach (var state in ReviewStateOrder)
+        {
+            // The changed tax residency is a move to Overseas, so it is on a Customer who is not Overseas already.
+            var customer = free.FirstOrDefault(candidate =>
+                state != "TaxResidency" || candidate.TaxProfile?.Residency != TaxResidency.Overseas);
+            if (customer is null)
+            {
+                break;
+            }
+
+            free.Remove(customer);
+            states.Add((customer, state));
+        }
+
+        return states;
+    }
+
+    /// <summary>Due-diligence-review §9.1: makes the Customers of <see cref="ReviewCustomers"/> due, and has the record of
+    /// the Customer with the match on a sanctions list checked. Runs after the restrictions.</summary>
+    public static Task ReviewAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken) =>
+        WriteReviewAsync(services, settings, people, directory, cancellationToken);
+
+    /// <summary>Due-diligence-review §9.1: the note of every reason the seed raises by hand.</summary>
+    public const string ReviewReasonNote = "Sample data: an invented reason.";
+
+    private static async Task WriteReviewAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        foreach (var (customer, state) in ReviewCustomers(settings, people))
+        {
+            var adviser = directory[customer.AdviserEmail];
+            var customerId = directory[customer.Email];
+            switch (state)
+            {
+                case "ByHand":
+                    await RaiseAsync(actor, adviser, customerId, cancellationToken);
+                    break;
+                case "TaxResidency":
+                    var profile = await actor.SendAsync(adviser, new GetCustomerTaxProfileQuery(customerId), cancellationToken);
+                    await actor.SendAsync(adviser, new SetCustomerTaxProfileCommand
+                    {
+                        Path = customerId,
+                        TaxResidency = nameof(TaxResidency.Overseas),
+                        IrdNumberHeld = profile.IrdNumberHeld,
+                        RwtRatePercent = null,
+                        RowVersion = profile.RowVersion
+                    }, cancellationToken);
+                    await actor.SendAsync(adviser, new CheckDueDiligenceReviewCommand { CustomerId = customerId }, cancellationToken);
+                    break;
+                case "Answered":
+                    await RaiseAsync(actor, adviser, customerId, cancellationToken);
+
+                    // A change that waits already (a top-up run) answers nothing of it.
+                    var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+                    if (item.Change is null)
+                    {
+                        await StartChangeAsync(services, directory, customer, cancellationToken);
+                        await SubmitAsync(services, directory, customer, cancellationToken);
+                    }
+
+                    break;
+                case "NoUpdate":
+                    var reason = await RaiseAsync(actor, adviser, customerId, cancellationToken);
+                    await actor.SendAsync(tenantAdmin, new DecideNoUpdateCommand
+                    {
+                        CustomerId = customerId,
+                        Reasons = [reason],
+                        Note = "Sample data: an invented review that found nothing to change."
+                    }, cancellationToken);
+                    break;
+            }
+        }
+
+        // Due-diligence-screening §9.1: the match on a sanctions list came after the approval.
+        var (restricted, _) = RestrictedCustomers(settings, people);
+        await actor.SendAsync(tenantAdmin, new CheckDueDiligenceReviewCommand { CustomerId = directory[restricted.Email] }, cancellationToken);
+    }
+
+    private static Task<Guid> RaiseAsync(IRichSeedActor actor, Guid person, Guid customerId, CancellationToken cancellationToken) =>
+        actor.SendAsync(person, new RaiseReviewReasonCommand { CustomerId = customerId, Note = ReviewReasonNote }, cancellationToken);
+
+    /// <summary>
+    /// Due-diligence-review §9.1: on a database the seed ran on before the review existed, the same reasons once: nothing
+    /// when a rich-seed record has a reason. Returns the number of Customers it made due.
+    /// </summary>
+    private static async Task<int> TopUpReviewAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken)
+    {
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            if (await db.DueDiligenceReviewReasons.IgnoreQueryFilters().AnyAsync(reason => db.DueDiligenceRecords.Any(record =>
+                    record.Id == reason.RecordId
+                    && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-"))),
+                    cancellationToken))
+            {
+                return 0;
+            }
+        }
+
+        await WriteReviewAsync(services, settings, people, directory, cancellationToken);
+        return ReviewCustomers(settings, people).Count;
     }
 
     /// <summary>The approved Customer the second demo TenantAdmin restricts, and the one restricted and lifted.</summary>
@@ -239,7 +373,10 @@ public static class RichSeedDueDiligence
             {
                 // Due-diligence-screening §9.1: the own searches first, as the enhanced top-up records one of its own.
                 var screened = await TopUpScreeningAsync(services, people, directory, cancellationToken);
-                return screened + await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
+                var enhanced = await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
+
+                // Due-diligence-review §9.1: then the review reasons, once.
+                return screened + enhanced + await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
             }
         }
 
