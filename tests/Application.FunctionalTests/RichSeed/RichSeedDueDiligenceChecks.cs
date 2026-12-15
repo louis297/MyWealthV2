@@ -140,7 +140,9 @@ internal static class RichSeedDueDiligenceChecks
             .Select(person => person.Id);
         var records = await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Where(row => richCustomers.Contains(row.CustomerId) && row.Status == DueDiligenceSubmissionStatus.Approved)
             .ToListAsync();
         records.ShouldNotBeEmpty();

@@ -196,17 +196,36 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
                 context.AddFailure(nameof(command.HolderKind), HolderKindMessage);
             }
 
-            // Due-diligence-entities R40: the customer once, as the object its kind of holder gives.
-            if (DueDiligenceBodies.CustomerEntry(command, holderKind) is { } customer)
+            // Due-diligence-entities R10, R40: the customer once, as the object its kind of holder gives, and each other
+            // party as a person or an entity.
+            if (command.Parties is { Count: > DueDiligenceRecord.MaxParties })
             {
-                if (customer.Person is { } person)
+                context.AddFailure(nameof(command.Parties), DueDiligenceRecord.PartiesLimitMessage);
+            }
+            else if (DueDiligenceBodies.HasShape(command, holderKind))
+            {
+                foreach (var party in command.Parties!)
                 {
-                    AddPersonRefusals(context, person, today);
+                    var isCustomer = party!.Role == nameof(PartyRole.Customer);
+                    if (party.Person is { } person)
+                    {
+                        AddPersonRefusals(context, person, today);
+                    }
+
+                    if (party.Entity is { } entity)
+                    {
+                        AddEntityRefusals(context, entity, isCustomer && holderKind == Domain.Enums.HolderKind.Trust, today);
+                    }
+
+                    if (!isCustomer && holderKind is { } kind)
+                    {
+                        AddStandingRefusals(context, party, kind);
+                    }
                 }
 
-                if (customer.Entity is { } entity)
+                if (command.Parties!.Count(party => party!.Role == nameof(PartyRole.Related) && party.HoldsLogin == true) > 1)
                 {
-                    AddEntityRefusals(context, entity, holderKind == Domain.Enums.HolderKind.Trust, today);
+                    context.AddFailure(nameof(DueDiligencePartyBody.HoldsLogin), PartyStanding.HoldsLoginMessage);
                 }
             }
             else
@@ -292,6 +311,46 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
         }
     }
 
+    /// <summary>Due-diligence-entities R16 to R20: what a related entry says it is to the Customer, each refusal at its
+    /// field. An unknown name of a position or of a basis is refused at its list.</summary>
+    private static void AddStandingRefusals(
+        ValidationContext<SaveCustomerDueDiligenceCommand> context, DueDiligencePartyBody party, HolderKind holderKind)
+    {
+        var positions = DueDiligenceBodies.Names<PartyPosition>(party.Positions ?? []);
+        var bases = party.BeneficialOwner is null ? null : DueDiligenceBodies.Names<BeneficialOwnershipBasis>(party.BeneficialOwner);
+        var kind = party.Person is not null ? PartyKind.Person : PartyKind.Entity;
+        if (positions is null)
+        {
+            context.AddFailure(nameof(party.Positions), PartyStanding.PositionsMessage);
+        }
+
+        if (party.BeneficialOwner is not null && bases is null)
+        {
+            context.AddFailure(
+                nameof(party.BeneficialOwner),
+                kind == PartyKind.Entity ? PartyStanding.BeneficialOwnerPersonMessage : PartyStanding.BeneficialOwnerMessage);
+        }
+
+        foreach (var refusal in PartyStanding.RefusalsOf(
+                     holderKind,
+                     kind,
+                     positions ?? [],
+                     party.BeneficialOwner is null ? null : bases ?? [BeneficialOwnershipBasis.Ownership],
+                     party.ActsOnBehalf ?? false,
+                     party.Authority,
+                     party.HoldsLogin ?? false,
+                     party.Note))
+        {
+            if ((refusal.Field == nameof(party.Positions) && positions is null)
+                || (refusal.Field == nameof(party.BeneficialOwner) && bases is null))
+            {
+                continue;
+            }
+
+            context.AddFailure(refusal.Field, refusal.Message);
+        }
+    }
+
     /// <summary>Due-diligence-entities R13, R14: the particulars of an entity, each refusal at its field. The classes and
     /// the objects of a trust are taken on the Customer party of a trust alone.</summary>
     private static void AddEntityRefusals(
@@ -351,21 +410,44 @@ internal static class DueDiligenceBodies
             ? Enum.Parse<HolderKind>(name)
             : null;
 
-    /// <summary>Due-diligence-entities R40: the one entry of the role Customer, carrying exactly one of <c>person</c>
-    /// and <c>entity</c>, the one <paramref name="holderKind"/> gives when it is known; or <c>null</c> when
-    /// <c>parties</c> is anything else.</summary>
-    public static DueDiligencePartyBody? CustomerEntry(SaveCustomerDueDiligenceCommand command, HolderKind? holderKind)
+    /// <summary>Due-diligence-entities R40: whether <c>parties</c> holds the customer once, as the object
+    /// <paramref name="holderKind"/> gives when it is known and with none of the fields of a related party, every other
+    /// entry of the role Related, each with exactly one of <c>person</c> and <c>entity</c>, and no id twice.</summary>
+    public static bool HasShape(SaveCustomerDueDiligenceCommand command, HolderKind? holderKind)
     {
-        if (command.Parties is not [{ Role: nameof(PartyRole.Customer) } customer]
-            || (customer.Person is null) == (customer.Entity is null))
+        if (command.Parties is not { Count: > 0 } parties
+            || parties.Any(party => party is null
+                                    || party.Role is not (nameof(PartyRole.Customer) or nameof(PartyRole.Related))
+                                    || (party.Person is null) == (party.Entity is null))
+            || parties.Count(party => party!.Role == nameof(PartyRole.Customer)) != 1
+            || parties.Where(party => party!.Id is not null).GroupBy(party => party!.Id).Any(group => group.Count() > 1))
         {
-            return null;
+            return false;
         }
 
-        return holderKind is { } kind && (DueDiligenceRecord.CustomerKindOf(kind) == PartyKind.Person) != (customer.Person is not null)
-            ? null
-            : customer;
+        var customer = parties.Single(party => party!.Role == nameof(PartyRole.Customer))!;
+        if (customer.Positions is not null || customer.BeneficialOwner is not null || customer.ActsOnBehalf is not null
+            || customer.Authority is not null || customer.HoldsLogin is not null || customer.Note is not null)
+        {
+            return false;
+        }
+
+        return holderKind is not { } kind
+               || (DueDiligenceRecord.CustomerKindOf(kind) == PartyKind.Person) == (customer.Person is not null);
     }
+
+    /// <summary>Due-diligence-entities R16 to R20: what a related entry says it is to the Customer, once the validator
+    /// has passed it.</summary>
+    public static PartyStanding Standing(DueDiligencePartyBody party, HolderKind holderKind) =>
+        PartyStanding.Create(
+            holderKind,
+            party.Person is not null ? PartyKind.Person : PartyKind.Entity,
+            Names<PartyPosition>(party.Positions ?? [])!,
+            party.BeneficialOwner is null ? null : Names<BeneficialOwnershipBasis>(party.BeneficialOwner),
+            party.ActsOnBehalf ?? false,
+            party.Authority,
+            party.HoldsLogin ?? false,
+            party.Note);
 
     /// <summary>R10: <c>null</c>, or a day of the calendar as <c>yyyy-MM-dd</c>.</summary>
     public static bool TryParseDay(string? text, out DateOnly? day)
@@ -387,12 +469,13 @@ internal static class DueDiligenceBodies
 
     /// <summary>Due-diligence-entities R40: one entry of <c>parties</c> as the domain takes it, once the validator has
     /// passed it.</summary>
-    public static DueDiligencePartyEntry Entry(DueDiligencePartyBody party, DateOnly today) =>
+    public static DueDiligencePartyEntry Entry(DueDiligencePartyBody party, HolderKind holderKind, DateOnly today) =>
         new(
             party.Id,
             Enum.Parse<PartyRole>(party.Role!),
             party.Person is { } person ? Particulars(person, today) : null,
-            party.Entity is { } entity ? EntityParticularsOf(entity, today) : null);
+            party.Entity is { } entity ? EntityParticularsOf(entity, today) : null,
+            party.Role == nameof(PartyRole.Related) ? Standing(party, holderKind) : null);
 
     /// <summary>The particulars of the body, once the validator has passed it.</summary>
     public static PersonParticulars Particulars(DueDiligencePersonBody person, DateOnly today)
@@ -485,7 +568,7 @@ public class SaveCustomerDueDiligenceCommandHandler(
         var at = timeProvider.GetUtcNow();
         var today = DateOnly.FromDateTime(at.UtcDateTime);
         var holderKind = DueDiligenceBodies.HolderKindOf(request.HolderKind)!.Value;
-        var parties = request.Parties!.Select(party => DueDiligenceBodies.Entry(party!, today)).ToList();
+        var parties = request.Parties!.Select(party => DueDiligenceBodies.Entry(party!, holderKind, today)).ToList();
         var relationship = DueDiligenceBodies.Relationship(request.Relationship);
         var enhanced = DueDiligenceBodies.Enhanced(request.Enhanced);
         var by = currentUser.Person!.Id;
@@ -522,10 +605,6 @@ public class SaveCustomerDueDiligenceCommandHandler(
                 throw DueDiligenceActions.StatusRefused(refusal);
             }
 
-            if (parties.Any(party => party.Role == PartyRole.Customer && party.Id is { } id && id != record.CustomerParty.PublicId))
-            {
-                throw PartiesRefused();
-            }
 
             // Due-diligence-entities R6: the kind changes only before a decision and before any evidence of the
             // Customer party.

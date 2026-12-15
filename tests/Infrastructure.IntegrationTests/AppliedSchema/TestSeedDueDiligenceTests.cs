@@ -29,7 +29,9 @@ public class TestSeedDueDiligenceTests
 
         var record = await db.DueDiligenceRecords.AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(row => row.Parties)
             .Include(row => row.Submissions).ThenInclude(row => row.Particulars)
+            .Include(row => row.Submissions).ThenInclude(row => row.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(row => row.RestsOn)
             .SingleAsync(row => row.CustomerId == customer.Id);
         record.Status.ShouldBe(DueDiligenceSubmissionStatus.Approved);
@@ -64,7 +66,9 @@ public class TestSeedDueDiligenceTests
 
         var record = await db.DueDiligenceRecords.AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(row => row.Parties)
             .Include(row => row.Submissions).ThenInclude(row => row.Particulars)
+            .Include(row => row.Submissions).ThenInclude(row => row.EntityParticulars)
             .SingleAsync(row => row.CustomerId == customer.Id);
         var screening = (await db.DueDiligenceScreenings.AsNoTracking().Where(row => row.RecordId == record.Id).ToListAsync())
             .ShouldHaveSingleItem();

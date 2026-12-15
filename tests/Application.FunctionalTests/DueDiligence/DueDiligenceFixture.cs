@@ -24,7 +24,9 @@ internal static class DueDiligenceFixture
             .SingleAsync(person => person.PublicId == customerPublicId && person.Role == UserRole.Customer);
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(submission => submission.RestsOn)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
         if (record?.Status == DueDiligenceSubmissionStatus.Approved)
@@ -102,7 +104,9 @@ internal static class DueDiligenceFixture
 
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
         if (record is null)
         {

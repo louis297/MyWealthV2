@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.DueDiligence;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -48,10 +50,57 @@ public class DueDiligenceSubmissionParty
 
     public string? Note { get; private set; }
 
+    /// <summary>What the party is to the Customer in the submission.</summary>
+    public PartyStanding Standing => PartyStanding.FromStored(
+        new (bool Set, PartyPosition Position)[]
+            {
+                (PositionTrustee, PartyPosition.Trustee),
+                (PositionSettlor, PartyPosition.Settlor),
+                (PositionProtector, PartyPosition.Protector),
+                (PositionBeneficiary, PartyPosition.Beneficiary),
+                (PositionDirector, PartyPosition.Director),
+                (PositionShareholder, PartyPosition.Shareholder),
+                (PositionNomineeDirector, PartyPosition.NomineeDirector),
+                (PositionNomineeShareholder, PartyPosition.NomineeShareholder)
+            }
+            .Where(entry => entry.Set).Select(entry => entry.Position),
+        OwnerByOwnership || OwnerByControl
+            ? new (bool Set, BeneficialOwnershipBasis Basis)[]
+                {
+                    (OwnerByOwnership, BeneficialOwnershipBasis.Ownership),
+                    (OwnerByControl, BeneficialOwnershipBasis.Control)
+                }
+                .Where(entry => entry.Set).Select(entry => entry.Basis)
+            : null,
+        ActsOnBehalf,
+        Authority,
+        HoldsLogin,
+        Note);
+
     internal static DueDiligenceSubmissionParty Create(int tenantId, DueDiligenceParty party) =>
         new() { TenantId = tenantId, Party = party };
 
     /// <summary>Whether this row is of <paramref name="party"/>: the same instance, or the same stored id once both are
     /// saved.</summary>
     internal bool Is(DueDiligenceParty party) => ReferenceEquals(Party, party) || (party.Id != 0 && PartyId == party.Id);
+
+    /// <summary>R16 to R20: sets what the party is; <see cref="PartyStanding.Empty"/> clears it.</summary>
+    internal void Set(PartyStanding standing)
+    {
+        var positions = standing.Positions;
+        PositionTrustee = positions.Contains(PartyPosition.Trustee);
+        PositionSettlor = positions.Contains(PartyPosition.Settlor);
+        PositionProtector = positions.Contains(PartyPosition.Protector);
+        PositionBeneficiary = positions.Contains(PartyPosition.Beneficiary);
+        PositionDirector = positions.Contains(PartyPosition.Director);
+        PositionShareholder = positions.Contains(PartyPosition.Shareholder);
+        PositionNomineeDirector = positions.Contains(PartyPosition.NomineeDirector);
+        PositionNomineeShareholder = positions.Contains(PartyPosition.NomineeShareholder);
+        OwnerByOwnership = standing.BeneficialOwner?.Contains(BeneficialOwnershipBasis.Ownership) ?? false;
+        OwnerByControl = standing.BeneficialOwner?.Contains(BeneficialOwnershipBasis.Control) ?? false;
+        ActsOnBehalf = standing.ActsOnBehalf;
+        Authority = standing.Authority;
+        HoldsLogin = standing.HoldsLogin;
+        Note = standing.Note;
+    }
 }

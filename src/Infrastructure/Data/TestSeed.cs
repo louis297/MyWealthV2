@@ -402,7 +402,9 @@ public static class TestSeed
 
         var record = await db.DueDiligenceRecords
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id, cancellationToken);
         if (record is not { Status: DueDiligenceSubmissionStatus.Approved }
             || await db.DueDiligenceScreenings.AnyAsync(row => row.RecordId == record.Id, cancellationToken))

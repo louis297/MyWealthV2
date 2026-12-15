@@ -241,10 +241,21 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     /// <summary>Due-diligence-entities R16 to R20: what the related party <paramref name="party"/> is to the Customer in
     /// this submission, or null when it is not a related party in it.</summary>
-    public PartyStanding? StandingOf(DueDiligenceParty party) => null;
+    public PartyStanding? StandingOf(DueDiligenceParty party) =>
+        party.Role == PartyRole.Related && PartyRowOf(party) is { } row && !row.Standing.IsEmpty ? row.Standing : null;
 
-    /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
-    public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
+    /// <summary>Due-diligence-entities R9: whether <paramref name="party"/> is in this submission: the Customer party
+    /// always, a related party while its row holds what it is to the Customer.</summary>
+    public bool Holds(DueDiligenceParty party) =>
+        PartyRowOf(party) is { } row && (party.Role == PartyRole.Customer || !row.Standing.IsEmpty);
+
+    /// <summary>The particulars of the person <paramref name="party"/> in this submission; nothing provided when the
+    /// party is not a person in it.</summary>
+    public PersonParticulars ParticularsOf(DueDiligenceParty party) =>
+        _particulars.FirstOrDefault(row => IsOf(row.Party, row.PartyId, party))?.Person ?? PersonParticulars.Empty;
+
+    private DueDiligenceSubmissionParty? PartyRowOf(DueDiligenceParty party) =>
+        _parties.FirstOrDefault(row => IsOf(row.Party, row.PartyId, party));
 
     /// <summary>The row of <paramref name="party"/>: the same instance, or the same stored id once both are saved.</summary>
     private DueDiligencePersonParticulars RowOf(DueDiligenceParty party) =>
@@ -295,6 +306,45 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         }
     }
 
+    /// <summary>Due-diligence-entities R9, R16 to R20: puts <paramref name="party"/> in the submission with its
+    /// particulars and what it is to the Customer.</summary>
+    internal void Put(DueDiligenceParty party, PersonParticulars? person, EntityParticulars? entity, PartyStanding standing)
+    {
+        if (PartyRowOf(party) is not { } row)
+        {
+            row = DueDiligenceSubmissionParty.Create(TenantId, party);
+            _parties.Add(row);
+        }
+
+        if (!_particulars.Any(other => IsOf(other.Party, other.PartyId, party))
+            && !_entityParticulars.Any(other => IsOf(other.Party, other.PartyId, party)))
+        {
+            AddParticularsRowOf(party);
+        }
+
+        row.Set(standing);
+        SetParticulars(party, person, entity);
+    }
+
+    /// <summary>Due-diligence-entities R9: <paramref name="party"/> leaves the submission. Its particulars go; its row
+    /// stays, with nothing set, when <paramref name="keepRow"/> says that a verification may name it.</summary>
+    internal void TakeOut(DueDiligenceParty party, bool keepRow)
+    {
+        _particulars.RemoveAll(row => IsOf(row.Party, row.PartyId, party));
+        _entityParticulars.RemoveAll(row => IsOf(row.Party, row.PartyId, party));
+        if (keepRow)
+        {
+            PartyRowOf(party)?.Set(PartyStanding.Empty);
+        }
+        else
+        {
+            _parties.RemoveAll(row => IsOf(row.Party, row.PartyId, party));
+        }
+    }
+
+    /// <summary>Whether the submission has a row of <paramref name="party"/>, in it or left with nothing set.</summary>
+    internal bool HasRowOf(DueDiligenceParty party) => PartyRowOf(party) is not null;
+
     private void AddParticularsRowOf(DueDiligenceParty party)
     {
         if (party.Kind == PartyKind.Person)
@@ -325,16 +375,17 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         UpdatedAt = updatedAt;
     }
 
-    /// <summary>R11: the content of <paramref name="source"/>, for each party, the enhanced part included
-    /// (due-diligence-enhanced R6).</summary>
+    /// <summary>R11, due-diligence-entities R34: the content of <paramref name="source"/>, each party in it with its
+    /// particulars and what it is to the Customer, the enhanced part included (due-diligence-enhanced R6).</summary>
     internal void CopyFrom(DueDiligenceSubmission source, IEnumerable<DueDiligenceParty> parties)
     {
         foreach (var party in parties)
         {
-            SetParticulars(
+            Put(
                 party,
                 party.Kind == PartyKind.Person ? source.ParticularsOf(party) : null,
-                party.Kind == PartyKind.Entity ? source.EntityOf(party) : null);
+                party.Kind == PartyKind.Entity ? source.EntityOf(party) : null,
+                source.PartyRowOf(party)?.Standing ?? PartyStanding.Empty);
         }
 
         SetRelationship(source.Relationship);
@@ -400,7 +451,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         Status = DueDiligenceSubmissionStatus.Discarded;
         DiscardedByUserId = by.UserId;
         DiscardedAt = at;
-        foreach (var party in parties)
+        foreach (var party in parties.Where(Holds).ToList())
         {
             SetParticulars(party, null, null);
         }

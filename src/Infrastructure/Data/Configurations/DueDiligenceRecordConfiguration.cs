@@ -30,10 +30,12 @@ public class DueDiligenceRecordConfiguration : IEntityTypeConfiguration<DueDilig
         builder.Navigation(record => record.Submissions)
             .HasField("_submissions")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        // Due-diligence-entities R9: a party that was only typed is deleted when the record drops it. The database keeps
+        // RESTRICT; the client deletes the orphan.
         builder.HasMany(record => record.Parties)
             .WithOne()
             .HasForeignKey(party => party.RecordId)
-            .OnDelete(DeleteBehavior.Restrict)
+            .OnDelete(DeleteBehavior.ClientCascade)
             .HasConstraintName("FK_DueDiligenceParties_DueDiligenceRecords_TenantId_RecordId");
         builder.Navigation(record => record.Parties)
             .HasField("_parties")
@@ -187,7 +189,7 @@ public class DueDiligencePersonParticularsConfiguration : IEntityTypeConfigurati
         builder.HasOne(particulars => particulars.Party)
             .WithMany()
             .HasForeignKey(particulars => particulars.PartyId)
-            .OnDelete(DeleteBehavior.Restrict)
+            .OnDelete(DeleteBehavior.ClientCascade)
             .HasConstraintName("FK_DueDiligencePersonParticulars_DueDiligenceParties_TenantId_PartyId");
         builder.HasOne<DueDiligenceSubmissionParty>()
             .WithMany()
@@ -204,12 +206,13 @@ public class DueDiligenceSubmissionPartyConfiguration : IEntityTypeConfiguration
     {
         builder.ToTable("DueDiligenceSubmissionParties");
         builder.HasKey(row => new { row.SubmissionId, row.PartyId });
+        builder.Ignore(row => row.Standing);
         builder.Property(row => row.Authority).HasMaxLength(500);
         builder.Property(row => row.Note).HasMaxLength(1000);
         builder.HasOne(row => row.Party)
             .WithMany()
             .HasForeignKey(row => row.PartyId)
-            .OnDelete(DeleteBehavior.Restrict)
+            .OnDelete(DeleteBehavior.ClientCascade)
             .HasConstraintName("FK_DueDiligenceSubmissionParties_DueDiligenceParties_TenantId_PartyId");
     }
 }
@@ -221,6 +224,7 @@ public class DueDiligenceEntityParticularsConfiguration : IEntityTypeConfigurati
     {
         builder.ToTable("DueDiligenceEntityParticulars");
         builder.HasKey(particulars => new { particulars.SubmissionId, particulars.PartyId });
+        builder.Ignore(particulars => particulars.Entity);
         builder.Property(particulars => particulars.LegalName).HasMaxLength(200);
         builder.Property(particulars => particulars.LegalForm).HasMaxLength(200);
         builder.Property(particulars => particulars.Country).HasColumnType("char(2)").IsFixedLength();
@@ -236,7 +240,7 @@ public class DueDiligenceEntityParticularsConfiguration : IEntityTypeConfigurati
         builder.HasOne(particulars => particulars.Party)
             .WithMany()
             .HasForeignKey(particulars => particulars.PartyId)
-            .OnDelete(DeleteBehavior.Restrict)
+            .OnDelete(DeleteBehavior.ClientCascade)
             .HasConstraintName("FK_DueDiligenceEntityParticulars_DueDiligenceParties_TenantId_PartyId");
         builder.HasOne<DueDiligenceSubmissionParty>()
             .WithMany()

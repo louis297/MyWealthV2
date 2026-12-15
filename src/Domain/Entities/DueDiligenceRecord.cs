@@ -40,6 +40,9 @@ public class DueDiligenceRecord : BaseAuditableEntity
     /// <summary>Due-diligence-entities R4.</summary>
     public const string HolderKindMessage = "HolderKind must be Individual, Company or Trust.";
 
+    /// <summary>Due-diligence-entities R10: the parties a submission holds at most, the Customer party among them.</summary>
+    public const int MaxParties = 30;
+
     /// <summary>Due-diligence-entities R10.</summary>
     public const string PartiesLimitMessage = "A record holds at most 30 parties.";
 
@@ -91,10 +94,16 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     /// <summary>Due-diligence-entities R9, R41: the parties in <paramref name="submission"/>, the Customer party first
     /// and then the related parties in the order they were added to the record.</summary>
-    public IReadOnlyList<DueDiligenceParty> PartiesIn(DueDiligenceSubmission submission) => [];
+    public IReadOnlyList<DueDiligenceParty> PartiesIn(DueDiligenceSubmission submission) =>
+        InOrder(_parties.Where(submission.Holds));
 
     /// <summary>Due-diligence-entities R9: the parties of the record that are not in the current submission.</summary>
-    public IReadOnlyList<DueDiligenceParty> FormerParties => [];
+    public IReadOnlyList<DueDiligenceParty> FormerParties => InOrder(_parties.Where(party => !CurrentSubmission.Holds(party)));
+
+    /// <summary>The Customer party first, then the others in the order they were added: by stored id, and a new one
+    /// after every stored one.</summary>
+    private static List<DueDiligenceParty> InOrder(IEnumerable<DueDiligenceParty> parties) =>
+        parties.OrderBy(party => party.Role).ThenBy(party => party.Id == 0 ? int.MaxValue : party.Id).ToList();
 
     /// <summary>R4: the submission with the highest number that is not discarded.</summary>
     public DueDiligenceSubmission CurrentSubmission =>
@@ -200,11 +209,19 @@ public class DueDiligenceRecord : BaseAuditableEntity
             throw new DueDiligenceStatusException(refusal);
         }
 
-        if (parties is not [{ Role: PartyRole.Customer } customer])
+        if (parties.Count > MaxParties)
+        {
+            throw new DomainException(PartiesLimitMessage);
+        }
+
+        if (parties.Count(party => party.Role == PartyRole.Customer) != 1
+            || parties.Any(party => !Enum.IsDefined(party.Role) || (party.Person is null) == (party.Entity is null))
+            || parties.Where(party => party.Id is not null).GroupBy(party => party.Id).Any(group => group.Count() > 1))
         {
             throw new DomainException(PartiesMessage);
         }
 
+        var customer = parties.Single(party => party.Role == PartyRole.Customer);
         var customerParty = CustomerParty;
         if (customer.Id is { } id && id != customerParty.PublicId)
         {
@@ -212,14 +229,19 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         var kind = CustomerKindOf(holderKind);
-        if ((kind == PartyKind.Person) != (customer.Person is not null) || (customer.Person is null) == (customer.Entity is null))
+        if ((kind == PartyKind.Person) != (customer.Person is not null) || customer.Standing is { IsEmpty: false })
         {
             throw new DomainException(PartiesMessage);
         }
 
         // R14: the classes and the objects of a trust belong to the Customer party of a trust.
-        if (holderKind != HolderKind.Trust && customer.Entity is { } entity)
+        foreach (var entry in parties)
         {
+            if (entry.Entity is not { } entity || (holderKind == HolderKind.Trust && entry.Role == PartyRole.Customer))
+            {
+                continue;
+            }
+
             if (entity.BeneficiaryClasses is not null)
             {
                 throw new DomainException(EntityParticulars.BeneficiaryClassesMessage);
@@ -229,6 +251,38 @@ public class DueDiligenceRecord : BaseAuditableEntity
             {
                 throw new DomainException(EntityParticulars.CharitableObjectsMessage);
             }
+        }
+
+        // R8 to R10, R16 to R20: each related party is one of this record, of the kind its object gives, and something
+        // to the Customer of this kind of holder.
+        var related = new List<(DueDiligenceParty? Party, DueDiligencePartyEntry Entry)>();
+        foreach (var entry in parties.Where(party => party.Role == PartyRole.Related))
+        {
+            var partyKind = entry.Person is not null ? PartyKind.Person : PartyKind.Entity;
+            DueDiligenceParty? existing = null;
+            if (entry.Id is { } relatedId)
+            {
+                existing = _parties.SingleOrDefault(party =>
+                    party.PublicId == relatedId && party.Role == PartyRole.Related && party.Kind == partyKind);
+                if (existing is null)
+                {
+                    throw new DomainException(PartiesMessage);
+                }
+            }
+
+            var standing = entry.Standing ?? throw new DomainException(PartyStanding.NothingMessage);
+            if (PartyStanding.RefusalsOf(holderKind, partyKind, standing.Positions, standing.BeneficialOwner,
+                    standing.ActsOnBehalf, standing.Authority, standing.HoldsLogin, standing.Note) is [var standingRefusal, ..])
+            {
+                throw new DomainException(standingRefusal.Message);
+            }
+
+            related.Add((existing, entry));
+        }
+
+        if (related.Count(pair => pair.Entry.Standing!.HoldsLogin) > 1)
+        {
+            throw new DomainException(PartyStanding.HoldsLoginMessage);
         }
 
         if (KindChangeRefusal(holderKind, withEvidence?.Contains(customerParty.PublicId) == true) is { } kindRefusal)
@@ -245,6 +299,39 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
         HolderKind = holderKind;
         submission.Replace(customerParty, customer.Person, customer.Entity, relationship, enhanced, updatedByUserId, updatedAt);
+
+        // R9: the related parties of the body are in the submission; every other one leaves it.
+        var kept = new List<DueDiligenceParty>();
+        foreach (var (existing, entry) in related)
+        {
+            var party = existing;
+            if (party is null)
+            {
+                party = DueDiligenceParty.Create(
+                    TenantId, entry.Person is not null ? PartyKind.Person : PartyKind.Entity, PartyRole.Related, null);
+                _parties.Add(party);
+            }
+
+            submission.Put(party, entry.Person, entry.Entity, entry.Standing!);
+            kept.Add(party);
+        }
+
+        foreach (var party in _parties.Where(party => party.Role == PartyRole.Related && !kept.Contains(party)).ToList())
+        {
+            if (!submission.HasRowOf(party))
+            {
+                continue;
+            }
+
+            // R9: a party with evidence stays as a former party; one that was only typed is deleted when no other
+            // submission holds it.
+            var hasEvidence = withEvidence?.Contains(party.PublicId) == true;
+            submission.TakeOut(party, keepRow: hasEvidence);
+            if (!hasEvidence && !_submissions.Any(other => other.HasRowOf(party)))
+            {
+                _parties.Remove(party);
+            }
+        }
     }
 
     /// <summary>Due-diligence-entities R6: why the kind cannot become <paramref name="holderKind"/>, or null. It changes
@@ -461,12 +548,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         var next = DueDiligenceSubmission.Create(TenantId, _submissions.Max(submission => submission.Number) + 1, by.UserId, at);
-        foreach (var party in _parties)
-        {
-            next.AddParticularsOf(party);
-        }
-
-        next.CopyFrom(current, _parties);
+        next.CopyFrom(current, PartiesIn(current));
         _submissions.Add(next);
         Refresh(at);
         return next;

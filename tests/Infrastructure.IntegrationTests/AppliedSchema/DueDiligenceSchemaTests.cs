@@ -221,7 +221,9 @@ public class DueDiligenceSchemaTests
     private static async Task<DueDiligenceRecord> Load(ApplicationDbContext context, int customerId) =>
         await context.Set<DueDiligenceRecord>()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleAsync(row => row.CustomerId == customerId);
 
     private static void Stamp(DueDiligenceRecord record)

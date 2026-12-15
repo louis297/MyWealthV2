@@ -272,7 +272,9 @@ public class DueDiligenceDecisionSchemaTests
     private static async Task<DueDiligenceRecord> Load(ApplicationDbContext context, int id) =>
         await context.DueDiligenceRecords
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(row => row.Parties)
             .Include(row => row.Submissions).ThenInclude(row => row.Particulars)
+            .Include(row => row.Submissions).ThenInclude(row => row.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(row => row.RestsOn)
             .SingleAsync(row => row.Id == id);
 

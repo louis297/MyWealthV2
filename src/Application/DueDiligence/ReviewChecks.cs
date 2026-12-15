@@ -37,7 +37,9 @@ public class ReviewChecks(IApplicationDbContext db)
     {
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(submission => submission.RestsOn)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)

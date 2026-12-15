@@ -71,7 +71,9 @@ public class RequestRepeatScreenings(
     {
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.ApprovedSubmission is not { } approved)
         {

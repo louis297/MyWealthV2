@@ -63,13 +63,31 @@ public sealed record DueDiligenceEnhancedDto(
 /// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
 /// (due-diligence-evidence R36). Due-diligence-entities R41: a person carries <c>person</c>, an entity <c>entity</c>,
 /// and the other is left out.</summary>
-public sealed record DueDiligencePartyDto(
+[JsonDerivedType(typeof(DueDiligencePartyDto))]
+[JsonDerivedType(typeof(DueDiligenceRelatedPartyDto))]
+public record DueDiligencePartyDto(
     Guid Id,
     string Kind,
     string Role,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity,
-    IReadOnlyList<string> Unverified);
+    [property: JsonPropertyOrder(2)] IReadOnlyList<string> Unverified);
+
+/// <summary>Due-diligence-entities R41: a related party of the staff item, with what it is to the Customer.</summary>
+public sealed record DueDiligenceRelatedPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    DueDiligencePersonDto? Person,
+    DueDiligenceEntityDto? Entity,
+    IReadOnlyList<string> Unverified,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string> Positions,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string>? BeneficialOwner,
+    [property: JsonPropertyOrder(1)] bool ActsOnBehalf,
+    [property: JsonPropertyOrder(1)] string? Authority,
+    [property: JsonPropertyOrder(1)] bool HoldsLogin,
+    [property: JsonPropertyOrder(1)] string? Note)
+    : DueDiligencePartyDto(Id, Kind, Role, Person, Entity, Unverified);
 
 /// <summary>Due-diligence-entities R13: the particulars of an entity, with the English short name of its country. The
 /// Customer party of a trust also carries its classes and objects (<see cref="DueDiligenceTrustEntityDto"/>).</summary>
