@@ -43,14 +43,21 @@ internal static class ReviewReader
             .Select(record => (int?)record.Id)
             .SingleOrDefaultAsync(cancellationToken);
 
+    /// <summary>The Tenant <paramref name="tenantId"/> with its risk ratings, whatever the caller's Tenant.</summary>
+    public static Task<Tenant> TenantAsync(IApplicationDbContext db, int tenantId, CancellationToken cancellationToken) =>
+        db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Include(row => row.RiskRatingRows)
+            .SingleAsync(row => row.Id == tenantId, cancellationToken);
+
     /// <summary>R10, R29: when the record was last reviewed and the day of its next review, by the settings of now.
     /// A rating that left the list gives no interval (R15).</summary>
     public static async Task<ReviewDates> DatesAsync(
-        IApplicationDbContext db, int tenantId, int recordId, DueDiligenceSubmission approved, CancellationToken cancellationToken)
+        IApplicationDbContext db, int tenantId, int recordId, DueDiligenceSubmission approved, CancellationToken cancellationToken) =>
+        Dates(await TenantAsync(db, tenantId, cancellationToken), approved);
+
+    /// <summary><see cref="DatesAsync"/> for a Tenant already loaded.</summary>
+    public static ReviewDates Dates(Tenant tenant, DueDiligenceSubmission approved)
     {
-        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
-            .Include(row => row.RiskRatingRows)
-            .SingleAsync(row => row.Id == tenantId, cancellationToken);
         var lastReviewedAt = approved.DecidedAt!.Value;
         var rating = tenant.RiskRatingNamed(approved.RiskRatingName);
         var next = rating is null

@@ -36,7 +36,8 @@ public class ReviewChecks(IApplicationDbContext db)
         int recordId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
-            .Include(row => row.Submissions)
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
         {
@@ -61,11 +62,45 @@ public class ReviewChecks(IApplicationDbContext db)
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);
 
+        var tenant = await ReviewReader.TenantAsync(db, record.TenantId, cancellationToken);
+
         // R10: the day the firm set has come.
-        var dates = await ReviewReader.DatesAsync(db, record.TenantId, recordId, approved, cancellationToken);
+        var dates = ReviewReader.Dates(tenant, approved);
         if (ReviewSchedule.IsDue(dates.NextReviewOn, today))
         {
             Raise(DueDiligenceReviewReason.RaiseScheduledReview(record.TenantId, recordId, approved.Id, dates.NextReviewOn!.Value, now));
+        }
+
+        // R11: the tax residency is not the one the approval was shown. An approval that kept no indicators raises none.
+        if (tenant.Review.Names(ReviewReasonKind.TaxResidencyChanged) && approved.ShownTaxResidencyOverseas is { } shownOverseas)
+        {
+            var shown = shownOverseas ? TaxResidency.Overseas : TaxResidency.NewZealand;
+            var residency = await db.CustomerTaxProfiles.IgnoreQueryFilters().AsNoTracking()
+                .Where(profile => profile.UserId == record.CustomerId)
+                .Select(profile => (TaxResidency?)profile.TaxResidency)
+                .SingleOrDefaultAsync(cancellationToken) ?? TaxResidency.NewZealand;
+            if (residency != shown)
+            {
+                Raise(DueDiligenceReviewReason.RaiseTaxResidencyChanged(
+                    record.TenantId, recordId, approved.Id, approved.Number, shown, residency, now));
+            }
+        }
+
+        // R12: a nominated bank account, Pending or Verified, whose name does not hold the family name.
+        if (tenant.Review.Names(ReviewReasonKind.BankAccountName))
+        {
+            var familyName = approved.ParticularsOf(record.CustomerParty).FamilyName;
+            var accounts = await db.NominatedBankAccounts.IgnoreQueryFilters().AsNoTracking()
+                .Where(account => account.CustomerId == record.CustomerId
+                                  && (account.Status == NominatedBankAccountStatus.Pending
+                                      || account.Status == NominatedBankAccountStatus.Verified))
+                .OrderBy(account => account.Id)
+                .Select(account => new { account.Id, account.AccountName })
+                .ToListAsync(cancellationToken);
+            foreach (var account in accounts.Where(account => !AccountNameComparison.Holds(account.AccountName, familyName)))
+            {
+                Raise(DueDiligenceReviewReason.RaiseBankAccountName(record.TenantId, recordId, approved.Id, account.Id, now));
+            }
         }
 
         foreach (var reason in written)
