@@ -54,7 +54,7 @@ A record that is **due for review** stops nothing. It is on a list for a person 
 
 New: six routes under `/users/customers/{customerId}/due-diligence/review`; `GET /review-reasons`; `review` on the staff read of the record; `reviewDue` on the Customer item with a filter on the list; `review` on the Tenant and `reviewMonths` on each risk rating; the recurring job `due-diligence-review` on the queue `due-diligence`; one script; five glossary terms. No permission, problem code, domain event, outbox event, port, setting of a host or AppHost resource. No change to a BFF allow-list, a report or the simulator.
 
-**Status is `accepted` (2026-12-15), not landed.** It is a build contract. The twenty-five points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
+**Status is `accepted` (2026-12-15), landed 2026-12-15.** It is a build contract. Where the code and its tests are: §14. The twenty-five points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which closes its review reasons here has conducted ongoing customer due diligence as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -670,6 +670,20 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Review reason**
 - **The review of account activity is half of section 31.** This slice reviews what the firm holds about who the Customer is; what the Customer does is KY10. Until that item lands, a firm reads the account by hand when it reviews a record.
 - **The programme guidance and the risk-rating guidance are not in the local folder of the law.** Both were fetched from the Department's page for this spec. A person may add them to the folder, with its index.
 
+### Found while building
+
+- **The order of the checks of a no-update decision:** the validator (`errors.Reasons` for no reason, more than 50 or a repeat; `errors.Note`), the permission (403), the Customer in scope (404), an approved record (`errors.Status`), then each named id must be a reason of this record of a kind the caller may read (`errors.Reasons`), then the record's own refusals: a reason that is not open (`errors.Reasons`) and last R27, a match that stands (`errors.Reasons` with its own message). Nothing is written before the last check.
+- **Messages the rules do not spell out:** `Status must be Open or Closed.` on `GET …/review/reasons`; `Status must name one or more of Open and Closed, comma-separated.` and `Kind must name one or more of ScheduledReview, TaxResidencyChanged, BankAccountName, ScreeningMatch, EvidenceWithdrawn, RiskRatingNotOnList and RaisedByPerson, comma-separated.` on `GET /review-reasons`, names compared with their case; `ReviewDue must be true or false.`. A `reviewMonths` that is not `null` or a whole number of 1 to 120 is refused with the message of the list of KY3 at `errors.RiskRatings`. A note reuses `Note is required and must be at most 1000 characters.`.
+- **The fact keys:** `ScheduledReview` keys by the day as `yyyy-MM-dd`; `TaxResidencyChanged` by the number of the approved submission and the residency now, as `2:Overseas`; `RiskRatingNotOnList` by the number; the other three by the internal id of the account, the hit or the verification. A key never leaves the platform.
+- **The tenant writes:** `reviewMonths` left out takes the band's value, and `"reviewMonths": null` takes none; the command remembers whether the member was sent, since a JSON null and a missing member read alike. The members of `review` are read without regard to case, as every field of those writes, and the names of the changes with their case; a third member is a wrong shape.
+- **The items:** `raisedBy` and `closed.by` are `{ id, name }` with the name as it was kept. A record that is not approved has a review read with `approved` `null`; a TenantAdmin still reads `nextReviewOn`, as `null`. `expiredDocuments` is ordered by the expiry date.
+- **The check** reads the record, the Tenant and the facts without the Tenant's filter, as the job runs with no caller. It writes the reasons and the time of the check in one transaction; when the unique index refuses a reason that another check wrote in the meantime, it reads the keys again and tries once more. A match is a hit of a party of the kind `Person` whose status is `Match` and whose latest `Matched` action is later than the approval's `DecidedAt`. A rating is on the list as `RiskRatingNamed` finds it: trimmed and without regard to case.
+- **The job** logs a failure with the Customer's PublicId and the name of the exception type, and one line per Tenant with its PublicId and two counts. `ReviewChecks.CheckAsync` is virtual so that a test can make one record fail.
+- **The seeds:** the four states go to the approved Customers of the Custodial accounts that are neither a change, nor restricted, nor the match as a politically exposed person, in the order `ByHand`, `TaxResidency`, `Answered`, `NoUpdate`; the changed tax residency goes to the first of them who is not `Overseas`. At the scale 0.125 fewer states are reached; the plan test proves the order. On a top-up run the Customer whose change already waits gets the reason and answers nothing of it.
+- **The commits differ from §12 in two places.** The mapping of each table landed with the behaviour that first reads it, not with the script; and the green commit of the script came after the red commit of the settings, since the full integration run it waited for was still going.
+- **Earlier tests that changed with the rules they test:** the whole-run test's helpers that remove the rich seed's screenings and records remove their review rows first, as the reasons point at hits and verifications. No other earlier test changed.
+- **The tests of R8, R41, R43 and R44 passed from the start:** no flow reads a reason, the new commands print the Customer only, and the job logs ids, counts and failure types. A trial that printed the note of a reason by hand made the privacy test fail, and was not kept.
+
 Still open, not this slice:
 
 - The pages (a portal spec in `adviser-portal/`, and the settings of a Tenant in the Back Office)
@@ -710,7 +724,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-15), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-15), and the rows marked "with the code" when it landed (2026-12-15). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -739,3 +753,20 @@ Each doc was changed in place when this spec was accepted (2026-12-15), except t
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0017-background-worker.md](../adr/0017-background-worker.md) | None: no permission is added, and the queue is in architecture |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built. With the code: §3 and §7, what is built |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY7 accepted. "Current work" of the README names this spec as open |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Tables and mapping (§6) | `database/schema/0087_due_diligence_review.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceReviewConfiguration.cs`, `DueDiligenceRecordConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/DueDiligenceReviewSchemaTests.cs`, `AppliedSchema/TenantCompositeKeysSchemaTests.cs` |
+| The settings of a Tenant and `reviewMonths` (R30, R31, R42) | `src/Domain/DueDiligence/ReviewSettings.cs`, `RiskRating.cs`; `src/Domain/Entities/Tenant.cs`, `TenantRiskRating.cs`; `src/Application/Tenants/ReviewRule.cs`, `RiskRatingsRule.cs`, `TenantDto.cs`, `CreateTenant.cs`, `UpdateTenant.cs` | unit `tests/Domain.UnitTests/Entities/TenantReviewSettingsTests.cs`, `TenantRiskRatingsTests.cs`; functional `Tenants/TenantReviewSettingsTests.cs`, `TenantRiskRatingsTests.cs` |
+| A review reason, a reason by hand, the reasons of a record and who reads which (R4 to R6, R16, R36, R38) | `src/Domain/Entities/DueDiligenceReviewReason.cs`; `src/Domain/Enums/ReviewReasonKind.cs`, `ReviewReasonStatus.cs`, `ReviewClosedHow.cs`; `src/Application/DueDiligence/RaiseReviewReason.cs`, `GetCustomerReviewReasons.cs`, `ReviewReasonAccess.cs`, `ReviewReasonView.cs`, `ReviewDto.cs`; `src/Web/Endpoints/DueDiligenceReviews.cs` | unit `DueDiligence/DueDiligenceReviewReasonTests.cs`, `ReviewReasonAccessTests.cs`, `RaiseReviewReasonValidatorTests.cs`; functional `DueDiligence/RaiseReviewReasonTests.cs`, `ReviewReasonsReadTests.cs` (with `ReviewHttp.cs`) |
+| The check and its kinds (R10 to R15, R19, R21, R22) | `src/Domain/DueDiligence/ReviewSchedule.cs`, `AccountNameComparison.cs`; `src/Domain/Entities/DueDiligenceReviewCheck.cs`; `src/Application/DueDiligence/ReviewChecks.cs`, `ReviewReader.cs`, `CheckDueDiligenceReview.cs` | unit `DueDiligence/ReviewScheduleTests.cs`, `AccountNameComparisonTests.cs`; functional `DueDiligence/ReviewCheckTests.cs`, `ReviewCheckChangesTests.cs`, `ReviewCheckFactsTests.cs` |
+| What a submission answers and what an approval closes (R23, R24, R37) | `src/Domain/Entities/DueDiligenceRecord.cs`, `DueDiligenceSubmission.cs`, `DueDiligenceSubmissionReviewReason.cs`; `src/Application/DueDiligence/SubmitDueDiligence.cs`, `DecideDueDiligence.cs`, `GetDueDiligenceSubmissions.cs` | unit `DueDiligence/DueDiligenceDecisionTests.cs`; functional `DueDiligence/ReviewAnswerTests.cs` |
+| The no-update decision and the last review (R25 to R29, R37) | `src/Domain/Entities/NoUpdateDecision.cs`; `src/Application/DueDiligence/DecideNoUpdate.cs`, `GetNoUpdateDecisions.cs` | unit `DueDiligence/NoUpdateDecisionTests.cs`, `DecideNoUpdateValidatorTests.cs`; functional `DueDiligence/NoUpdateDecisionTests.cs` |
+| The reads (R18, R34, R35, R39, R40) | `src/Application/DueDiligence/GetDueDiligenceReview.cs`, `DueDiligenceReader.cs`, `GetReviewReasons.cs`; `src/Application/Users/CustomerStates.cs`, `CustomerDto.cs`, `Queries/GetCustomers/GetCustomers.cs`; `src/Web/Endpoints/ReviewReasons.cs`, `Customers.cs` | functional `DueDiligence/ReviewReadsTests.cs`, `GetReviewReasonsTests.cs`, `Users/Customers/CustomerReviewDueTests.cs` |
+| The job (R20) | `src/Application/DueDiligence/RunReviewChecks.cs`; `src/Infrastructure/DueDiligence/DueDiligenceReviewJob.cs`; `src/Infrastructure/DependencyInjection.cs`; `src/Worker/Program.cs` | functional `DueDiligence/ReviewJobTests.cs`; integration `AppliedSchema/DueDiligenceReviewJobTests.cs` |
+| Stops nothing, the Customer's reads and privacy (R8, R41, R43, R44) | the `ToString()` of the command classes | functional `DueDiligence/ReviewStopsNothingTests.cs`, `ReviewPrivacyTests.cs` |
+| Seeds (§9.1) | `src/Infrastructure/Data/RichSeeding/RichSeedDueDiligence.cs`, `RichSeed.cs` | unit `RichSeeding/RichSeedDueDiligencePlanTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs` |

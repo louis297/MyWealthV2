@@ -30,6 +30,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-15 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-15 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-15 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-15 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-15 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-15 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-15 | [Function plan](function-plan.md) | draft | . |
@@ -64,8 +66,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-12-14 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-14 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-14 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-14 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-14 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-14 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
