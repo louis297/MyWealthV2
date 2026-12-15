@@ -119,6 +119,134 @@ public class EntityDecisionTests : TestBase
             ["Circumstances names a circumstance this kind of holder cannot have."]);
     }
 
+    [Test]
+    public async Task AVerifiedTrust_IsSubmittedAndApprovedAtTheEnhancedLevel_RestingOnEveryPartyUnderDueDiligence()
+    {
+        var (world, ids, verifications) = await VerifiedTrustAsync();
+        var token = world.AdviserToken.AccessToken;
+        (await GetAsync(token, world.Customer.PublicId)).GetProperty("ready").GetBoolean().ShouldBeTrue();
+
+        await DecisionHttp.SubmitAsync(token, world.Customer.PublicId);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody(rating: "Medium")));
+
+        var item = await GetAsync(token, world.Customer.PublicId);
+        item.GetProperty("status").GetString().ShouldBe("Approved");
+        var submission = await SubmissionAsync(token, world.Customer.PublicId, 1);
+        submission.GetProperty("restsOn").EnumerateArray().Select(id => id.GetGuid()).ShouldBe(verifications, ignoreOrder: true);
+        submission.GetProperty("parties").GetArrayLength().ShouldBe(4);
+        ids.Count.ShouldBe(4);
+    }
+
+    [Test]
+    public async Task ADecidedSubmission_KeepsItsParties_AfterALaterOneChangedThem()
+    {
+        var (world, ids, _) = await VerifiedTrustAsync();
+        var token = world.AdviserToken.AccessToken;
+        await DecisionHttp.SubmitAsync(token, world.Customer.PublicId);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody(rating: "Medium")));
+        await DecisionHttp.StartAsync(token, world.Customer.PublicId);
+        var started = await GetAsync(token, world.Customer.PublicId);
+        PartyIds(started).Values.ShouldBe(ids.Values, ignoreOrder: true);
+        var body = TrustBody(Robin(ids["Robin Harper"]), JamieWhole(ids["Jamie Harper"]), Kai());
+        CustomerEntryOf(body)["id"] = ids[TrustName];
+        body["enhanced"] = TrustEnhanced(riskMitigated: "Unchanged.");
+
+        await SaveAsync(token, world.Customer.PublicId, body);
+
+        var first = await SubmissionAsync(token, world.Customer.PublicId, 1);
+        var firstParties = first.GetProperty("parties").EnumerateArray().ToList();
+        firstParties.Select(party => party.GetProperty("id").GetGuid()).ShouldBe(
+            [ids[TrustName], ids["Robin Harper"], ids["Jamie Harper"], ids["Example Trustees (2015) Limited"]]);
+        var company = firstParties[3];
+        company.GetProperty("positions").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Trustee"]);
+        company.GetProperty("note").GetString().ShouldStartWith("Independent trustee");
+        company.TryGetProperty("unverified", out _).ShouldBeFalse();
+        company.TryGetProperty("missing", out _).ShouldBeFalse();
+        company.TryGetProperty("underDueDiligence", out _).ShouldBeFalse();
+        firstParties[0].GetProperty("entity").GetProperty("structure").GetString().ShouldBe(TrustStructure);
+        var second = await SubmissionAsync(token, world.Customer.PublicId, 2);
+        second.GetProperty("parties").EnumerateArray()
+            .Select(party => party.TryGetProperty("person", out var person) ? person.GetProperty("firstName").GetString() : "entity")
+            .ShouldBe(["entity", "Robin", "Jamie", "Kai"]);
+    }
+
+    [Test]
+    public async Task ADiscard_ClearsTheRelatedParties_AndAPartyTypedOnlyInItIsDeleted()
+    {
+        var (world, ids, _) = await VerifiedTrustAsync();
+        var token = world.AdviserToken.AccessToken;
+        await DecisionHttp.SubmitAsync(token, world.Customer.PublicId);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody(rating: "Medium")));
+        await DecisionHttp.StartAsync(token, world.Customer.PublicId);
+        var body = TrustBody(Robin(ids["Robin Harper"]), JamieWhole(ids["Jamie Harper"]), Kai());
+        CustomerEntryOf(body)["id"] = ids[TrustName];
+        body["enhanced"] = TrustEnhanced(riskMitigated: "Unchanged.");
+        await SaveAsync(token, world.Customer.PublicId, body);
+
+        await DecisionHttp.DiscardAsync(token, world.Customer.PublicId);
+
+        var stored = await DecisionHttp.StoredRecordAsync(world.Customer.PublicId);
+        stored!.Parties.Select(party => party.PublicId).ShouldBe(ids.Values, ignoreOrder: true);
+        var discarded = await SubmissionAsync(token, world.Customer.PublicId, 2);
+        var party = discarded.GetProperty("parties").EnumerateArray().ShouldHaveSingleItem();
+        party.GetProperty("role").GetString().ShouldBe("Customer");
+        party.GetProperty("entity").GetProperty("legalName").ValueKind.ShouldBe(JsonValueKind.Null);
+        PartyIds(await GetAsync(token, world.Customer.PublicId)).Values.ShouldBe(ids.Values, ignoreOrder: true);
+    }
+
+    /// <summary>The trust of §1.1, prepared at the enhanced level with the statement of R27, with a verification of the
+    /// trust's name and structure, of Robin's and Jamie's name and date of birth and of Robin's authority: ready to
+    /// submit.</summary>
+    private static async Task<(NominatedWorld World, Dictionary<string, Guid> Ids, List<Guid> Verifications)> VerifiedTrustAsync()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var body = TrustBody(Robin(), JamieWhole(), TrusteeCompany());
+        body["enhanced"] = TrustEnhanced(riskMitigated: "A family trust of two New Zealand residents.");
+        await SaveAsync(token, world.Customer.PublicId, body);
+        var ids = PartyIds(await GetAsync(token, world.Customer.PublicId));
+        var customerId = world.Customer.PublicId;
+        var deed = await EvidenceHttp.AddDocumentAsync(token, customerId, ids[TrustName], new Dictionary<string, object?>
+        {
+            ["type"] = "TrustDeed",
+            ["description"] = "Deed of the Harper Family Trust, 2 June 2015",
+            ["issuingCountry"] = null
+        });
+        var robinsPassport = await EvidenceHttp.AddDocumentAsync(token, customerId, ids["Robin Harper"], EvidenceHttp.Passport("RH100200"));
+        var jamiesPassport = await EvidenceHttp.AddDocumentAsync(token, customerId, ids["Jamie Harper"], EvidenceHttp.Passport("JH300400"));
+        var verifications = new List<Guid>
+        {
+            await EvidenceHttp.AddVerificationAsync(
+                token, customerId, ids[TrustName], EnhancedHttp.Verification(["Name", "Structure"], deed)),
+            await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Robin Harper"], EvidenceHttp.InPerson(robinsPassport)),
+            await EvidenceHttp.AddVerificationAsync(
+                token, customerId, ids["Robin Harper"], EnhancedHttp.Verification(["Authority"])),
+            await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Jamie Harper"], EvidenceHttp.InPerson(jamiesPassport))
+        };
+        return (world, ids, verifications);
+    }
+
+    /// <summary>Kai Harper, a daughter appointed trustee and a beneficial owner by control.</summary>
+    private static Dictionary<string, object?> Kai() => new()
+    {
+        ["role"] = "Related",
+        ["person"] = new Dictionary<string, object?>
+        {
+            ["firstName"] = "Kai",
+            ["familyName"] = "Harper",
+            ["dateOfBirth"] = "1998-11-02",
+            ["address"] = Address("3 Example Street", "Wellington 6011")
+        },
+        ["positions"] = new List<object?> { "Trustee" },
+        ["beneficialOwner"] = new List<object?> { "Control" }
+    };
+
+    private static async Task<JsonElement> SubmissionAsync(string token, Guid customerId, int number) =>
+        await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, $"{DecisionHttp.SubmissionsPath(customerId)}/{number}", token));
+
     /// <summary>The enhanced part of §1.1 for the trust.</summary>
     private static Dictionary<string, object?> TrustEnhanced(string? riskMitigated) => new()
     {
