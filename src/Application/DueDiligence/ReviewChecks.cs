@@ -66,7 +66,8 @@ public class ReviewChecks(IApplicationDbContext db)
         var tenant = await ReviewReader.TenantAsync(db, record.TenantId, cancellationToken);
 
         // R10: the day the firm set has come.
-        var dates = ReviewReader.Dates(tenant, approved);
+        var dates = ReviewReader.Dates(
+            tenant, approved, await ReviewReader.LatestNoUpdateAtAsync(db, recordId, cancellationToken));
         if (ReviewSchedule.IsDue(dates.NextReviewOn, today))
         {
             Raise(DueDiligenceReviewReason.RaiseScheduledReview(record.TenantId, recordId, approved.Id, dates.NextReviewOn!.Value, now));

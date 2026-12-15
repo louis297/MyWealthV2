@@ -173,6 +173,13 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
         ClosedBySubmissionId = submissionId;
     }
 
+    /// <summary>R25: closed by <paramref name="decision"/>, which names it.</summary>
+    public void CloseByNoUpdate(NoUpdateDecision decision, DueDiligenceActor by, DateTimeOffset at)
+    {
+        Close(ReviewClosedHow.NoUpdate, by, at);
+        ClosedByDecision = decision;
+    }
+
     private void Close(ReviewClosedHow how, DueDiligenceActor by, DateTimeOffset at)
     {
         if (Status != ReviewReasonStatus.Open)

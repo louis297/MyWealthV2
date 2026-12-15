@@ -359,7 +359,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     /// <summary>Due-diligence-review R29: a record was last reviewed at the later of its approval and its latest no-update
     /// decision.</summary>
-    public static DateTimeOffset LastReviewedAt(DateTimeOffset approvedAt, DateTimeOffset? latestNoUpdateAt) => default;
+    public static DateTimeOffset LastReviewedAt(DateTimeOffset approvedAt, DateTimeOffset? latestNoUpdateAt) =>
+        latestNoUpdateAt is { } decided && decided > approvedAt ? decided : approvedAt;
 
     /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
     public static string? Text(string? text, int maxLength) =>

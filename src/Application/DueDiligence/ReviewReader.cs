@@ -53,12 +53,21 @@ internal static class ReviewReader
     /// A rating that left the list gives no interval (R15).</summary>
     public static async Task<ReviewDates> DatesAsync(
         IApplicationDbContext db, int tenantId, int recordId, DueDiligenceSubmission approved, CancellationToken cancellationToken) =>
-        Dates(await TenantAsync(db, tenantId, cancellationToken), approved);
+        Dates(
+            await TenantAsync(db, tenantId, cancellationToken),
+            approved,
+            await LatestNoUpdateAtAsync(db, recordId, cancellationToken));
 
-    /// <summary><see cref="DatesAsync"/> for a Tenant already loaded.</summary>
-    public static ReviewDates Dates(Tenant tenant, DueDiligenceSubmission approved)
+    /// <summary>R29: the time of the latest no-update decision of the record, or null.</summary>
+    public static Task<DateTimeOffset?> LatestNoUpdateAtAsync(IApplicationDbContext db, int recordId, CancellationToken cancellationToken) =>
+        db.NoUpdateDecisions.IgnoreQueryFilters().AsNoTracking()
+            .Where(decision => decision.RecordId == recordId)
+            .MaxAsync(decision => (DateTimeOffset?)decision.DecidedAt, cancellationToken);
+
+    /// <summary><see cref="DatesAsync"/> for a Tenant and a latest decision already loaded.</summary>
+    public static ReviewDates Dates(Tenant tenant, DueDiligenceSubmission approved, DateTimeOffset? latestNoUpdateAt)
     {
-        var lastReviewedAt = approved.DecidedAt!.Value;
+        var lastReviewedAt = DueDiligenceRecord.LastReviewedAt(approved.DecidedAt!.Value, latestNoUpdateAt);
         var rating = tenant.RiskRatingNamed(approved.RiskRatingName);
         var next = rating is null
             ? null

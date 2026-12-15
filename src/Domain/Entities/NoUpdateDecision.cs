@@ -46,6 +46,38 @@ public class NoUpdateDecision : BaseAuditableEntity
         DueDiligenceActor by,
         string? note,
         DateTimeOffset at,
-        IReadOnlyCollection<(DueDiligenceReviewReason Reason, bool MatchStands)> reasons) =>
-        throw new NotImplementedException();
+        IReadOnlyCollection<(DueDiligenceReviewReason Reason, bool MatchStands)> reasons)
+    {
+        if (reasons.Count is 0 or > MaxReasons
+            || reasons.Select(entry => entry.Reason).Distinct().Count() != reasons.Count
+            || reasons.Any(entry => entry.Reason.RecordId != recordId || entry.Reason.Status != ReviewReasonStatus.Open))
+        {
+            throw new DomainException(ReasonsMessage);
+        }
+
+        // R27: a match is not closed by one person while the hit is a match.
+        if (reasons.Any(entry => entry.Reason.Kind == ReviewReasonKind.ScreeningMatch && entry.MatchStands))
+        {
+            throw new DomainException(MatchStandsMessage);
+        }
+
+        var decision = new NoUpdateDecision
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            RecordId = recordId,
+            SubmissionId = submissionId,
+            DecidedByUserId = by.UserId,
+            DecidedByName = by.Name,
+            DecidedAt = at,
+            Note = DueDiligenceRecord.Text(note, DueDiligenceRecord.NoteMaxLength)
+                   ?? throw new DomainException(DueDiligenceRecord.NoteMessage)
+        };
+        foreach (var (reason, _) in reasons)
+        {
+            reason.CloseByNoUpdate(decision, by, at);
+        }
+
+        return decision;
+    }
 }
