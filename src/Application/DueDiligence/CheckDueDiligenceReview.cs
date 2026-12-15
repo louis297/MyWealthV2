@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -16,7 +17,18 @@ public class CheckDueDiligenceReviewCommand : IRequest
     public override string ToString() => $"{nameof(CheckDueDiligenceReviewCommand)} {{ CustomerId = {CustomerId} }}";
 }
 
-public class CheckDueDiligenceReviewCommandHandler : IRequestHandler<CheckDueDiligenceReviewCommand>
+public class CheckDueDiligenceReviewCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    ReviewChecks checks,
+    TimeProvider timeProvider)
+    : IRequestHandler<CheckDueDiligenceReviewCommand>
 {
-    public Task Handle(CheckDueDiligenceReviewCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(CheckDueDiligenceReviewCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var approved = await ReviewReader.ApprovedAsync(db, customer.Id, cancellationToken)
+                       ?? throw DueDiligenceActions.StatusRefused(DueDiligenceReviewReason.NotApprovedMessage);
+        await checks.CheckAsync(approved.RecordId, timeProvider.GetUtcNow(), cancellationToken);
+    }
 }
