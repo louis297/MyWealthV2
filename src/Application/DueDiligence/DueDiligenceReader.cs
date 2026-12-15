@@ -91,7 +91,7 @@ internal static class DueDiligenceReader
         var verifications = await EvidenceReader.VerificationsAsync(
             db, record.Parties.Select(party => party.Id).ToList(), cancellationToken);
         var parties = record.PartiesIn(submission)
-            .Select(party => PartyOf(party, submission, record.HolderKind, EvidenceReader.Unverified(party, submission, verifications)))
+            .Select(party => PartyOf(record, party, EvidenceReader.Unverified(party, submission, verifications)))
             .ToList();
         var approved = record.ApprovedSubmission;
         var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, readsScreening, cancellationToken);
@@ -164,15 +164,19 @@ internal static class DueDiligenceReader
             ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
             : null);
 
-    /// <summary>Due-diligence-entities R41: a party of <paramref name="submission"/> as the staff read gives it.</summary>
-    public static DueDiligencePartyDto PartyOf(
-        DueDiligenceParty party, DueDiligenceSubmission submission, HolderKind holderKind, IReadOnlyList<string> unverified)
+    /// <summary>Due-diligence-entities R41: a party of the current submission as the staff read gives it.</summary>
+    public static DueDiligencePartyDto PartyOf(DueDiligenceRecord record, DueDiligenceParty party, IReadOnlyList<string> unverified)
     {
+        var submission = record.CurrentSubmission;
         var person = PersonOf(party, submission);
-        var entity = EntityOf(party, submission, holderKind);
+        var entity = EntityOf(party, submission, record.HolderKind);
+        var underDueDiligence = record.UnderDueDiligence(party);
         if (submission.StandingOf(party) is not { } standing)
         {
-            return new DueDiligencePartyDto(party.PublicId, party.Kind.ToString(), party.Role.ToString(), person, entity, unverified);
+            return new DueDiligencePartyDto(party.PublicId, party.Kind.ToString(), party.Role.ToString(), person, entity, unverified)
+            {
+                UnderDueDiligence = underDueDiligence
+            };
         }
 
         return new DueDiligenceRelatedPartyDto(
@@ -187,7 +191,11 @@ internal static class DueDiligenceReader
             standing.ActsOnBehalf,
             standing.Authority,
             standing.HoldsLogin,
-            standing.Note);
+            standing.Note,
+            Names(record.MissingOf(party)))
+        {
+            UnderDueDiligence = underDueDiligence
+        };
     }
 
     /// <summary>Due-diligence-entities R41: the person of <paramref name="party"/>, or null for an entity.</summary>

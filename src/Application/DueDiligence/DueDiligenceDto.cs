@@ -71,7 +71,12 @@ public record DueDiligencePartyDto(
     string Role,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity,
-    [property: JsonPropertyOrder(2)] IReadOnlyList<string> Unverified);
+    [property: JsonPropertyOrder(4)] IReadOnlyList<string> Unverified)
+{
+    /// <summary>Due-diligence-entities R21: the Customer party, a beneficial owner or a party that acts on behalf.</summary>
+    [JsonPropertyOrder(2)]
+    public bool UnderDueDiligence { get; init; }
+}
 
 /// <summary>Due-diligence-entities R41: a related party of the staff item, with what it is to the Customer.</summary>
 public sealed record DueDiligenceRelatedPartyDto(
@@ -86,7 +91,8 @@ public sealed record DueDiligenceRelatedPartyDto(
     [property: JsonPropertyOrder(1)] bool ActsOnBehalf,
     [property: JsonPropertyOrder(1)] string? Authority,
     [property: JsonPropertyOrder(1)] bool HoldsLogin,
-    [property: JsonPropertyOrder(1)] string? Note)
+    [property: JsonPropertyOrder(1)] string? Note,
+    [property: JsonPropertyOrder(3)] IReadOnlyList<string> Missing)
     : DueDiligencePartyDto(Id, Kind, Role, Person, Entity, Unverified);
 
 /// <summary>Due-diligence-entities R13: the particulars of an entity, with the English short name of its country. The

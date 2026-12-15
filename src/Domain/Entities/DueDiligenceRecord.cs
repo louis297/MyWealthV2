@@ -434,16 +434,98 @@ public class DueDiligenceRecord : BaseAuditableEntity
             }
         }
 
+        // Due-diligence-entities R23: what the law asks a company or a trust to name.
+        var related = PartiesIn(submission).Where(party => party.Role == PartyRole.Related).ToList();
+        var standings = related.Select(party => submission.StandingOf(party)!).ToList();
+        if (HolderKind == HolderKind.Trust && !standings.Any(standing => standing.Positions.Contains(PartyPosition.Trustee)))
+        {
+            missing.Add(DueDiligenceItem.Trustee);
+        }
+
+        if (HolderKind != HolderKind.Individual)
+        {
+            if (!standings.Any(standing => standing.BeneficialOwner is not null))
+            {
+                missing.Add(DueDiligenceItem.BeneficialOwner);
+            }
+
+            if (HolderKind == HolderKind.Trust
+                && !standings.Any(standing => standing.Positions.Contains(PartyPosition.Beneficiary))
+                && submission.EntityOf(customer)?.BeneficiaryClasses is null)
+            {
+                missing.Add(DueDiligenceItem.Beneficiaries);
+            }
+
+            if (!standings.Any(standing => standing.HoldsLogin))
+            {
+                missing.Add(DueDiligenceItem.LoginHolder);
+            }
+        }
+
+        if (related.Any(party => MissingOf(party).Count > 0))
+        {
+            missing.Add(DueDiligenceItem.RelatedParty);
+        }
+
         return missing;
     }
 
     /// <summary>Due-diligence-entities R21: whether <paramref name="party"/> is under due diligence in the current
     /// submission.</summary>
-    public bool UnderDueDiligence(DueDiligenceParty party) => false;
+    public bool UnderDueDiligence(DueDiligenceParty party) =>
+        party.Role == PartyRole.Customer || CurrentSubmission.StandingOf(party) is { UnderDueDiligence: true };
 
     /// <summary>Due-diligence-entities R24: what the related party <paramref name="party"/> lacks in the current
     /// submission.</summary>
-    public IReadOnlyList<DueDiligenceItem> MissingOf(DueDiligenceParty party) => [];
+    public IReadOnlyList<DueDiligenceItem> MissingOf(DueDiligenceParty party)
+    {
+        var submission = CurrentSubmission;
+        if (submission.StandingOf(party) is not { } standing)
+        {
+            return [];
+        }
+
+        var missing = new List<DueDiligenceItem>(4);
+        var underDueDiligence = standing.UnderDueDiligence;
+        Address? address;
+        if (party.Kind == PartyKind.Person)
+        {
+            var person = submission.ParticularsOf(party);
+            if (person.FamilyName is null)
+            {
+                missing.Add(DueDiligenceItem.FamilyName);
+            }
+
+            if (person.DateOfBirth is null && (underDueDiligence || standing.Positions.Contains(PartyPosition.Beneficiary)))
+            {
+                missing.Add(DueDiligenceItem.DateOfBirth);
+            }
+
+            address = person.Address;
+        }
+        else
+        {
+            var entity = submission.EntityOf(party) ?? EntityParticulars.Empty;
+            if (entity.LegalName is null)
+            {
+                missing.Add(DueDiligenceItem.LegalName);
+            }
+
+            address = entity.Address;
+        }
+
+        if (underDueDiligence && address is null)
+        {
+            missing.Add(DueDiligenceItem.Address);
+        }
+
+        if (standing.ActsOnBehalf && standing.Authority is null)
+        {
+            missing.Add(DueDiligenceItem.Authority);
+        }
+
+        return missing;
+    }
 
     /// <summary>Due-diligence-enhanced R17: what the level of the current submission asks to be verified on
     /// <paramref name="party"/>.</summary>
