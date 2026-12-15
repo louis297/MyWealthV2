@@ -870,7 +870,7 @@ public static class RichSeedDueDiligence
             RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
         }, cancellationToken);
         var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
-        var person = item.Parties[0].Person;
+        var person = item.Parties[0].Person!;
         var relationship = item.Relationship;
         await actor.SendAsync(adviser, new SaveCustomerDueDiligenceCommand
         {

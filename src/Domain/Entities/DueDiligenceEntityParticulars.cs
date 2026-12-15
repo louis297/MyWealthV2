@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.DueDiligence;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -45,6 +47,40 @@ public class DueDiligenceEntityParticulars
 
     public string? CharitableObjects { get; private set; }
 
+    /// <summary>The particulars as the value of R13.</summary>
+    public EntityParticulars Entity => EntityParticulars.FromStored(
+        LegalName,
+        LegalForm,
+        Country,
+        RegistrationNumber,
+        FormedOn,
+        AddressCountry is null
+            ? null
+            : Address.FromStored(
+                new[] { AddressLine1, AddressLine2, AddressLine3, AddressLine4 }.OfType<string>().ToArray(),
+                AddressCountry),
+        Structure,
+        BeneficiaryClasses,
+        CharitableObjects);
+
     internal static DueDiligenceEntityParticulars Create(int tenantId, DueDiligenceParty party) =>
         new() { TenantId = tenantId, Party = party };
+
+    internal void Set(EntityParticulars entity)
+    {
+        LegalName = entity.LegalName;
+        LegalForm = entity.LegalForm;
+        Country = entity.Country;
+        RegistrationNumber = entity.RegistrationNumber;
+        FormedOn = entity.FormedOn;
+        var lines = entity.Address?.Lines ?? [];
+        AddressLine1 = lines.ElementAtOrDefault(0);
+        AddressLine2 = lines.ElementAtOrDefault(1);
+        AddressLine3 = lines.ElementAtOrDefault(2);
+        AddressLine4 = lines.ElementAtOrDefault(3);
+        AddressCountry = entity.Address?.Country;
+        Structure = entity.Structure;
+        BeneficiaryClasses = entity.BeneficiaryClasses;
+        CharitableObjects = entity.CharitableObjects;
+    }
 }

@@ -87,34 +87,38 @@ public class DueDiligenceSubmission : BaseAuditableEntity
                 .Where(entry => entry.Set).Select(entry => entry.Source).ToList())
         : null;
 
-    /// <summary>Due-diligence-enhanced R17: what this submission's level asks to be verified on
-    /// <paramref name="party"/>, in the order of <see cref="VerifiedParticular"/>. Every level asks for the name and the
-    /// date of birth; the enhanced level also for the address of a person and, on the Customer party, for each examined
-    /// source.</summary>
+    /// <summary>Due-diligence-enhanced R17, due-diligence-entities R30: what this submission's level asks to be
+    /// verified on <paramref name="party"/>, in the order of <see cref="VerifiedParticular"/>. Every level asks a person
+    /// for the name and the date of birth, and an entity for the name and the structure; the enhanced level also for
+    /// the address and, on the Customer party, for each examined source.</summary>
     public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party)
     {
-        var asks = new List<VerifiedParticular>(5) { VerifiedParticular.Name, VerifiedParticular.DateOfBirth };
-        if (Enhanced is not { } enhanced)
-        {
-            return asks;
-        }
-
+        var asks = new List<VerifiedParticular>(5) { VerifiedParticular.Name };
         if (party.Kind == PartyKind.Person)
         {
-            asks.Add(VerifiedParticular.Address);
+            asks.Add(VerifiedParticular.DateOfBirth);
         }
 
-        if (party.Role == PartyRole.Customer)
+        if (Enhanced is { } enhanced)
         {
-            if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth))
+            asks.Add(VerifiedParticular.Address);
+            if (party.Role == PartyRole.Customer)
             {
-                asks.Add(VerifiedParticular.SourceOfWealth);
-            }
+                if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth))
+                {
+                    asks.Add(VerifiedParticular.SourceOfWealth);
+                }
 
-            if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds))
-            {
-                asks.Add(VerifiedParticular.SourceOfFunds);
+                if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds))
+                {
+                    asks.Add(VerifiedParticular.SourceOfFunds);
+                }
             }
+        }
+
+        if (party.Kind == PartyKind.Entity)
+        {
+            asks.Add(VerifiedParticular.Structure);
         }
 
         return asks;
@@ -228,14 +232,25 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     /// <summary>Due-diligence-entities R13: the particulars of the entity <paramref name="party"/> in this submission, or
     /// null when it is not an entity in it.</summary>
-    public EntityParticulars? EntityOf(DueDiligenceParty party) => null;
+    public EntityParticulars? EntityOf(DueDiligenceParty party) =>
+        _entityParticulars.FirstOrDefault(row => IsOf(row.Party, row.PartyId, party))?.Entity;
+
+    /// <summary>The address of <paramref name="party"/> in this submission, a person's or an entity's, or null.</summary>
+    public Address? AddressOf(DueDiligenceParty party) =>
+        party.Kind == PartyKind.Person ? ParticularsOf(party).Address : EntityOf(party)?.Address;
 
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
     public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
 
     /// <summary>The row of <paramref name="party"/>: the same instance, or the same stored id once both are saved.</summary>
     private DueDiligencePersonParticulars RowOf(DueDiligenceParty party) =>
-        _particulars.Single(row => ReferenceEquals(row.Party, party) || (party.Id != 0 && row.PartyId == party.Id));
+        _particulars.Single(row => IsOf(row.Party, row.PartyId, party));
+
+    private DueDiligenceEntityParticulars EntityRowOf(DueDiligenceParty party) =>
+        _entityParticulars.Single(row => IsOf(row.Party, row.PartyId, party));
+
+    private static bool IsOf(DueDiligenceParty rowParty, int rowPartyId, DueDiligenceParty party) =>
+        ReferenceEquals(rowParty, party) || (party.Id != 0 && rowPartyId == party.Id);
 
     internal static DueDiligenceSubmission Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
         new()
@@ -250,20 +265,56 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     internal void AddParticularsOf(DueDiligenceParty party)
     {
         _parties.Add(DueDiligenceSubmissionParty.Create(TenantId, party));
-        _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
+        AddParticularsRowOf(party);
+    }
+
+    /// <summary>Due-diligence-entities R6: <paramref name="party"/> took another kind; its particulars start empty in the
+    /// row of that kind.</summary>
+    internal void ChangeKindOf(DueDiligenceParty party)
+    {
+        _particulars.RemoveAll(row => IsOf(row.Party, row.PartyId, party));
+        _entityParticulars.RemoveAll(row => IsOf(row.Party, row.PartyId, party));
+        AddParticularsRowOf(party);
+    }
+
+    /// <summary>Sets the particulars of <paramref name="party"/>: <paramref name="person"/> for a person,
+    /// <paramref name="entity"/> for an entity.</summary>
+    internal void SetParticulars(DueDiligenceParty party, PersonParticulars? person, EntityParticulars? entity)
+    {
+        if (party.Kind == PartyKind.Person)
+        {
+            RowOf(party).Set(person ?? PersonParticulars.Empty);
+        }
+        else
+        {
+            EntityRowOf(party).Set(entity ?? DueDiligence.EntityParticulars.Empty);
+        }
+    }
+
+    private void AddParticularsRowOf(DueDiligenceParty party)
+    {
+        if (party.Kind == PartyKind.Person)
+        {
+            _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
+        }
+        else
+        {
+            _entityParticulars.Add(DueDiligenceEntityParticulars.Create(TenantId, party));
+        }
     }
 
     /// <summary>R22: replaces the particulars of <paramref name="party"/>, the relationship and (due-diligence-enhanced
     /// R6, R12) the enhanced part.</summary>
     internal void Replace(
         DueDiligenceParty party,
-        PersonParticulars particulars,
+        PersonParticulars? person,
+        EntityParticulars? entity,
         DueDiligenceRelationship relationship,
         EnhancedDueDiligence? enhanced,
         int updatedByUserId,
         DateTimeOffset updatedAt)
     {
-        RowOf(party).Set(particulars);
+        SetParticulars(party, person, entity);
         SetRelationship(relationship);
         SetEnhanced(enhanced);
         UpdatedByUserId = updatedByUserId;
@@ -276,7 +327,10 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     {
         foreach (var party in parties)
         {
-            RowOf(party).Set(source.ParticularsOf(party));
+            SetParticulars(
+                party,
+                party.Kind == PartyKind.Person ? source.ParticularsOf(party) : null,
+                party.Kind == PartyKind.Entity ? source.EntityOf(party) : null);
         }
 
         SetRelationship(source.Relationship);
@@ -344,7 +398,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         DiscardedAt = at;
         foreach (var party in parties)
         {
-            RowOf(party).Set(PersonParticulars.Empty);
+            SetParticulars(party, null, null);
         }
 
         SetRelationship(DueDiligenceRelationship.Empty);

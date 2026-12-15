@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-records R20, R21: the staff item of a Customer's due diligence record; due-diligence-decision
@@ -59,13 +61,43 @@ public sealed record DueDiligenceEnhancedDto(
     IReadOnlyList<string> Examines);
 
 /// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
-/// (due-diligence-evidence R36).</summary>
+/// (due-diligence-evidence R36). Due-diligence-entities R41: a person carries <c>person</c>, an entity <c>entity</c>,
+/// and the other is left out.</summary>
 public sealed record DueDiligencePartyDto(
     Guid Id,
     string Kind,
     string Role,
-    DueDiligencePersonDto Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity,
     IReadOnlyList<string> Unverified);
+
+/// <summary>Due-diligence-entities R13: the particulars of an entity, with the English short name of its country. The
+/// Customer party of a trust also carries its classes and objects (<see cref="DueDiligenceTrustEntityDto"/>).</summary>
+[JsonDerivedType(typeof(DueDiligenceEntityDto))]
+[JsonDerivedType(typeof(DueDiligenceTrustEntityDto))]
+public record DueDiligenceEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address,
+    string? Structure);
+
+/// <summary>Due-diligence-entities R14: the Customer party of a trust.</summary>
+public sealed record DueDiligenceTrustEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address,
+    string? Structure,
+    string? BeneficiaryClasses,
+    string? CharitableObjects)
+    : DueDiligenceEntityDto(LegalName, LegalForm, Country, CountryName, RegistrationNumber, FormedOn, Address, Structure);
 
 /// <summary>Due-diligence-records §4.3: the particulars of a person.</summary>
 public sealed record DueDiligencePersonDto(

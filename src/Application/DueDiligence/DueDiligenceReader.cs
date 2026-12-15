@@ -95,7 +95,8 @@ internal static class DueDiligenceReader
                 party.PublicId,
                 party.Kind.ToString(),
                 party.Role.ToString(),
-                Person(submission.ParticularsOf(party)),
+                PersonOf(party, submission),
+                EntityOf(party, submission, record.HolderKind),
                 EvidenceReader.Unverified(party, submission, verifications)))
             .ToList();
         var approved = record.ApprovedSubmission;
@@ -168,6 +169,34 @@ internal static class DueDiligenceReader
         person.Address is { } address
             ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
             : null);
+
+    /// <summary>Due-diligence-entities R41: the person of <paramref name="party"/>, or null for an entity.</summary>
+    public static DueDiligencePersonDto? PersonOf(DueDiligenceParty party, DueDiligenceSubmission submission) =>
+        party.Kind == PartyKind.Person ? Person(submission.ParticularsOf(party)) : null;
+
+    /// <summary>Due-diligence-entities R41: the entity of <paramref name="party"/>, or null for a person. The Customer
+    /// party of a trust carries its classes and objects.</summary>
+    public static DueDiligenceEntityDto? EntityOf(DueDiligenceParty party, DueDiligenceSubmission submission, HolderKind holderKind)
+    {
+        if (party.Kind != PartyKind.Entity)
+        {
+            return null;
+        }
+
+        var entity = submission.EntityOf(party) ?? EntityParticulars.Empty;
+        var address = Address(entity.Address);
+        var countryName = entity.Country is { } country ? CountryName(country) : null;
+        return party.Role == PartyRole.Customer && holderKind == HolderKind.Trust
+            ? new DueDiligenceTrustEntityDto(
+                entity.LegalName, entity.LegalForm, entity.Country, countryName, entity.RegistrationNumber, entity.FormedOn,
+                address, entity.Structure, entity.BeneficiaryClasses, entity.CharitableObjects)
+            : new DueDiligenceEntityDto(
+                entity.LegalName, entity.LegalForm, entity.Country, countryName, entity.RegistrationNumber, entity.FormedOn,
+                address, entity.Structure);
+    }
+
+    public static DueDiligenceAddressDto? Address(Address? address) =>
+        address is null ? null : new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country));
 
     public static DueDiligenceRelationshipDto Relationship(DueDiligenceRelationship relationship) => new(
         relationship.Purpose,

@@ -291,7 +291,8 @@ public class IdentityVerification : BaseAuditableEntity
                  || (verifies.Contains(VerifiedParticular.DateOfBirth) && particulars.DateOfBirth is null)
                  || (verifies.Contains(VerifiedParticular.Address) && particulars.Address is null)
                  || (verifies.Contains(VerifiedParticular.SourceOfWealth) && relationship?.SourceOfWealth is null)
-                 || (verifies.Contains(VerifiedParticular.SourceOfFunds) && relationship?.SourceOfFunds is null))
+                 || (verifies.Contains(VerifiedParticular.SourceOfFunds) && relationship?.SourceOfFunds is null)
+                 || verifies.Contains(VerifiedParticular.Structure))
         {
             refusals.Add(new DueDiligenceRefusal(nameof(Verifies), VerifiesNotHeldMessage));
         }

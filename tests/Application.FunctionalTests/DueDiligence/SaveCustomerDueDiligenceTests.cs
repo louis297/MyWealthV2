@@ -217,7 +217,7 @@ public class SaveCustomerDueDiligenceTests : TestBase
         var token = world.TenantAdmin.AccessToken;
         var cases = new (string Field, Action<Dictionary<string, object?>> Change)[]
         {
-            ("HolderKind", body => body["holderKind"] = "Company"),
+            ("HolderKind", body => body["holderKind"] = "Partnership"),
             ("Parties", body => ((List<object?>)body["parties"]!).Add(PartyOf(Body()))),
             ("FirstName", body => PersonOf(body)["firstName"] = new string('f', 101)),
             ("MiddleNames", body => PersonOf(body)["firstName"] = null),

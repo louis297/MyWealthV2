@@ -205,7 +205,7 @@ internal static class EvidenceReader
         IdentityVerification
             .Unverified(
                 verifications.Where(row => row.PartyId == party.Id),
-                submission.ParticularsOf(party),
+                party.Kind == PartyKind.Person ? submission.ParticularsOf(party) : PersonParticulars.Empty,
                 submission.AsksFor(party),
                 RelationshipOf(party, submission))
             .Select(particular => particular.ToString())

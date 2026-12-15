@@ -37,6 +37,12 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     public const string LevelMessage = "Level must be Standard or Enhanced.";
 
+    /// <summary>Due-diligence-entities R4.</summary>
+    public const string HolderKindMessage = "HolderKind must be Individual, Company or Trust.";
+
+    /// <summary>Due-diligence-entities R40.</summary>
+    public const string PartiesMessage = "Parties must hold the customer once, and each party as a person or an entity.";
+
     /// <summary>Due-diligence-entities R6.</summary>
     public const string KindFixedMessage =
         "HolderKind cannot change once the record has a decision, or its customer party has evidence or a screening. A different holder is a different customer.";
@@ -102,8 +108,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         DueDiligenceItem.Purpose
     ];
 
-    /// <summary>R4, R6, R7: a record with submission 1, empty and in preparation, and the Customer party of the kind
-    /// <c>Person</c>.</summary>
+    /// <summary>R4, R6, R7: a record with submission 1, empty and in preparation, and the Customer party of the kind its
+    /// kind of holder gives (due-diligence-entities R8).</summary>
     public static DueDiligenceRecord Open(
         int tenantId,
         int customerId,
@@ -121,7 +127,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
             Status = DueDiligenceSubmissionStatus.InPreparation,
             StatusAt = updatedAt
         };
-        var party = DueDiligenceParty.Create(tenantId, PartyKind.Person, PartyRole.Customer, customerPartyPublicId);
+        var party = DueDiligenceParty.Create(tenantId, CustomerKindOf(holderKind), PartyRole.Customer, customerPartyPublicId);
         var submission = DueDiligenceSubmission.Create(tenantId, 1, updatedByUserId, updatedAt);
         submission.AddParticularsOf(party);
         record._parties.Add(party);
@@ -148,29 +154,27 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public string? EvidenceRefusal() =>
         CurrentSubmission.Status == DueDiligenceSubmissionStatus.Submitted ? SubmittedEvidenceMessage : null;
 
-    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation. Due-diligence-
-    /// enhanced R6, R12: with an enhanced part it is prepared at the level Enhanced; without one, at Standard.</summary>
+    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation, for a record
+    /// whose one party is a person. Due-diligence-enhanced R6, R12: with an enhanced part it is prepared at the level
+    /// Enhanced; without one, at Standard.</summary>
     public void Prepare(
         HolderKind holderKind,
         PersonParticulars customerParticulars,
         DueDiligenceRelationship relationship,
         int updatedByUserId,
         DateTimeOffset updatedAt,
-        EnhancedDueDiligence? enhanced = null)
-    {
-        EnsureDefined(holderKind);
-        if (WriteRefusal() is { } refusal)
-        {
-            throw new DueDiligenceStatusException(refusal);
-        }
+        EnhancedDueDiligence? enhanced = null) =>
+        Prepare(
+            holderKind,
+            [new DueDiligencePartyEntry(null, PartyRole.Customer, customerParticulars, null)],
+            relationship,
+            updatedByUserId,
+            updatedAt,
+            enhanced);
 
-        HolderKind = holderKind;
-        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, enhanced, updatedByUserId, updatedAt);
-    }
-
-    /// <summary>Due-diligence-entities R4, R6, R8, R40: replaces the content of the current submission with the parties
-    /// of a write. <paramref name="withEvidence"/> holds the PublicIds of the parties that have a document, removed or
-    /// not, a verification or a screening.</summary>
+    /// <summary>Due-diligence-entities R4, R6, R8, R14, R40: replaces the content of the current submission with the
+    /// parties of a write. <paramref name="withEvidence"/> holds the PublicIds of the parties that have a document,
+    /// removed or not, a verification or a screening.</summary>
     public void Prepare(
         HolderKind holderKind,
         IReadOnlyList<DueDiligencePartyEntry> parties,
@@ -178,10 +182,71 @@ public class DueDiligenceRecord : BaseAuditableEntity
         int updatedByUserId,
         DateTimeOffset updatedAt,
         EnhancedDueDiligence? enhanced = null,
-        IReadOnlyCollection<Guid>? withEvidence = null) => throw new NotImplementedException();
+        IReadOnlyCollection<Guid>? withEvidence = null)
+    {
+        EnsureDefined(holderKind);
+        if (WriteRefusal() is { } refusal)
+        {
+            throw new DueDiligenceStatusException(refusal);
+        }
 
-    /// <summary>Due-diligence-entities R6: why the kind cannot become <paramref name="holderKind"/>, or null.</summary>
-    public string? KindChangeRefusal(HolderKind holderKind, bool customerHasEvidence) => null;
+        if (parties is not [{ Role: PartyRole.Customer } customer])
+        {
+            throw new DomainException(PartiesMessage);
+        }
+
+        var customerParty = CustomerParty;
+        if (customer.Id is { } id && id != customerParty.PublicId)
+        {
+            throw new DomainException(PartiesMessage);
+        }
+
+        var kind = CustomerKindOf(holderKind);
+        if ((kind == PartyKind.Person) != (customer.Person is not null) || (customer.Person is null) == (customer.Entity is null))
+        {
+            throw new DomainException(PartiesMessage);
+        }
+
+        // R14: the classes and the objects of a trust belong to the Customer party of a trust.
+        if (holderKind != HolderKind.Trust && customer.Entity is { } entity)
+        {
+            if (entity.BeneficiaryClasses is not null)
+            {
+                throw new DomainException(EntityParticulars.BeneficiaryClassesMessage);
+            }
+
+            if (entity.CharitableObjects is not null)
+            {
+                throw new DomainException(EntityParticulars.CharitableObjectsMessage);
+            }
+        }
+
+        if (KindChangeRefusal(holderKind, withEvidence?.Contains(customerParty.PublicId) == true) is { } kindRefusal)
+        {
+            throw new DomainException(kindRefusal);
+        }
+
+        var submission = CurrentSubmission;
+        if (customerParty.Kind != kind)
+        {
+            customerParty.ChangeKind(kind);
+            submission.ChangeKindOf(customerParty);
+        }
+
+        HolderKind = holderKind;
+        submission.Replace(customerParty, customer.Person, customer.Entity, relationship, enhanced, updatedByUserId, updatedAt);
+    }
+
+    /// <summary>Due-diligence-entities R6: why the kind cannot become <paramref name="holderKind"/>, or null. It changes
+    /// only while the record has no submission that is approved or declined and its Customer party has no evidence and
+    /// no screening.</summary>
+    public string? KindChangeRefusal(HolderKind holderKind, bool customerHasEvidence) =>
+        holderKind != HolderKind
+        && (customerHasEvidence
+            || _submissions.Any(submission =>
+                submission.Status is DueDiligenceSubmissionStatus.Approved or DueDiligenceSubmissionStatus.Declined))
+            ? KindFixedMessage
+            : null;
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
     public void AddParty(PartyKind kind, PartyRole role)
@@ -194,26 +259,63 @@ public class DueDiligenceRecord : BaseAuditableEntity
         throw new DomainException("A due diligence record has no party of that role.");
     }
 
-    /// <summary>R18; due-diligence-enhanced R16: what the current submission still lacks, in the order of
-    /// <see cref="DueDiligenceItem"/>.</summary>
+    /// <summary>R18; due-diligence-enhanced R16; due-diligence-entities R23: what the current submission still lacks,
+    /// in the order of R23.</summary>
     public IReadOnlyList<DueDiligenceItem> Missing()
     {
         var submission = CurrentSubmission;
-        var person = submission.ParticularsOf(CustomerParty);
-        var missing = new List<DueDiligenceItem>(4);
-        if (person.FamilyName is null)
+        var customer = CustomerParty;
+        var missing = new List<DueDiligenceItem>(8);
+        if (customer.Kind == PartyKind.Person)
         {
-            missing.Add(DueDiligenceItem.FamilyName);
-        }
+            var person = submission.ParticularsOf(customer);
+            if (person.FamilyName is null)
+            {
+                missing.Add(DueDiligenceItem.FamilyName);
+            }
 
-        if (person.DateOfBirth is null)
-        {
-            missing.Add(DueDiligenceItem.DateOfBirth);
-        }
+            if (person.DateOfBirth is null)
+            {
+                missing.Add(DueDiligenceItem.DateOfBirth);
+            }
 
-        if (person.Address is null)
+            if (person.Address is null)
+            {
+                missing.Add(DueDiligenceItem.Address);
+            }
+        }
+        else
         {
-            missing.Add(DueDiligenceItem.Address);
+            var entity = submission.EntityOf(customer) ?? EntityParticulars.Empty;
+            if (entity.LegalName is null)
+            {
+                missing.Add(DueDiligenceItem.LegalName);
+            }
+
+            if (entity.LegalForm is null)
+            {
+                missing.Add(DueDiligenceItem.LegalForm);
+            }
+
+            if (entity.Country is null)
+            {
+                missing.Add(DueDiligenceItem.Country);
+            }
+
+            if (HolderKind == HolderKind.Company && entity.RegistrationNumber is null)
+            {
+                missing.Add(DueDiligenceItem.RegistrationNumber);
+            }
+
+            if (entity.Address is null)
+            {
+                missing.Add(DueDiligenceItem.Address);
+            }
+
+            if (entity.Structure is null)
+            {
+                missing.Add(DueDiligenceItem.Structure);
+            }
         }
 
         if (submission.Purpose is null)
@@ -424,7 +526,12 @@ public class DueDiligenceRecord : BaseAuditableEntity
     {
         if (!Enum.IsDefined(holderKind))
         {
-            throw new DomainException("HolderKind must be Individual.");
+            throw new DomainException(HolderKindMessage);
         }
     }
+
+    /// <summary>Due-diligence-entities R8: a person is the Customer party of an individual, an entity that of a company
+    /// and of a trust.</summary>
+    public static PartyKind CustomerKindOf(HolderKind holderKind) =>
+        holderKind == HolderKind.Individual ? PartyKind.Person : PartyKind.Entity;
 }

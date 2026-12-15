@@ -156,9 +156,9 @@ public class DueDiligenceAmountBody
 
 public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCustomerDueDiligenceCommand>
 {
-    public const string HolderKindMessage = "HolderKind must be Individual.";
+    public const string HolderKindMessage = DueDiligenceRecord.HolderKindMessage;
 
-    public const string PartiesMessage = "Parties must hold the customer and nothing else.";
+    public const string PartiesMessage = DueDiligenceRecord.PartiesMessage;
 
     public const string AmountRequiredMessage = "Amount is required.";
 
@@ -172,32 +172,24 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
         // §8.2, not the paths of the body.
         RuleFor(command => command).Custom((command, context) =>
         {
-            if (command.HolderKind != nameof(Domain.Enums.HolderKind.Individual))
+            var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            var holderKind = DueDiligenceBodies.HolderKindOf(command.HolderKind);
+            if (holderKind is null)
             {
                 context.AddFailure(nameof(command.HolderKind), HolderKindMessage);
             }
 
-            if (DueDiligenceBodies.CustomerPerson(command) is { } person)
+            // Due-diligence-entities R40: the customer once, as the object its kind of holder gives.
+            if (DueDiligenceBodies.CustomerEntry(command, holderKind) is { } customer)
             {
-                var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-                var dateOfBirthIsDay = DueDiligenceBodies.TryParseDay(person.DateOfBirth, out var dateOfBirth);
-                if (!dateOfBirthIsDay)
+                if (customer.Person is { } person)
                 {
-                    context.AddFailure(nameof(person.DateOfBirth), PersonParticulars.DateOfBirthMessage);
+                    AddPersonRefusals(context, person, today);
                 }
 
-                foreach (var refusal in PersonParticulars.RefusalsOf(
-                             person.FirstName, person.MiddleNames, person.FamilyName, dateOfBirth, today))
+                if (customer.Entity is { } entity)
                 {
-                    context.AddFailure(refusal.Field, refusal.Message);
-                }
-
-                if (person.Address is { } address)
-                {
-                    foreach (var refusal in Address.RefusalsOf(address.Lines, address.Country))
-                    {
-                        context.AddFailure(refusal.Field, refusal.Message);
-                    }
+                    AddEntityRefusals(context, entity, holderKind == Domain.Enums.HolderKind.Trust, today);
                 }
             }
             else
@@ -258,15 +250,105 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
             }
         });
     }
+
+    /// <summary>Due-diligence-records R9 to R11: the particulars of a person, each refusal at its field.</summary>
+    private static void AddPersonRefusals(
+        ValidationContext<SaveCustomerDueDiligenceCommand> context, DueDiligencePersonBody person, DateOnly today)
+    {
+        if (!DueDiligenceBodies.TryParseDay(person.DateOfBirth, out var dateOfBirth))
+        {
+            context.AddFailure(nameof(person.DateOfBirth), PersonParticulars.DateOfBirthMessage);
+        }
+
+        foreach (var refusal in PersonParticulars.RefusalsOf(
+                     person.FirstName, person.MiddleNames, person.FamilyName, dateOfBirth, today))
+        {
+            context.AddFailure(refusal.Field, refusal.Message);
+        }
+
+        if (person.Address is { } address)
+        {
+            foreach (var refusal in Address.RefusalsOf(address.Lines, address.Country))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        }
+    }
+
+    /// <summary>Due-diligence-entities R13, R14: the particulars of an entity, each refusal at its field. The classes and
+    /// the objects of a trust are taken on the Customer party of a trust alone.</summary>
+    private static void AddEntityRefusals(
+        ValidationContext<SaveCustomerDueDiligenceCommand> context,
+        DueDiligenceEntityBody entity,
+        bool trustCustomer,
+        DateOnly today)
+    {
+        if (!DueDiligenceBodies.TryParseDay(entity.FormedOn, out var formedOn))
+        {
+            context.AddFailure(nameof(entity.FormedOn), EntityParticulars.FormedOnMessage);
+        }
+
+        foreach (var refusal in EntityParticulars.RefusalsOf(
+                     entity.LegalName,
+                     entity.LegalForm,
+                     entity.Country,
+                     entity.RegistrationNumber,
+                     formedOn,
+                     entity.Structure,
+                     trustCustomer ? entity.BeneficiaryClasses : null,
+                     trustCustomer ? entity.CharitableObjects : null,
+                     today))
+        {
+            context.AddFailure(refusal.Field, refusal.Message);
+        }
+
+        if (entity.Address is { } address)
+        {
+            foreach (var refusal in Address.RefusalsOf(address.Lines, address.Country))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        }
+
+        if (!trustCustomer)
+        {
+            if (PersonParticulars.Normalise(entity.BeneficiaryClasses) is not null)
+            {
+                context.AddFailure(nameof(entity.BeneficiaryClasses), EntityParticulars.BeneficiaryClassesMessage);
+            }
+
+            if (PersonParticulars.Normalise(entity.CharitableObjects) is not null)
+            {
+                context.AddFailure(nameof(entity.CharitableObjects), EntityParticulars.CharitableObjectsMessage);
+            }
+        }
+    }
 }
 
 /// <summary>Reads the body of <see cref="SaveCustomerDueDiligenceCommand"/> into the values of the domain.</summary>
 internal static class DueDiligenceBodies
 {
-    /// <summary>R22: the person of the one party of the role Customer, or <c>null</c> when <c>parties</c> is anything
-    /// else.</summary>
-    public static DueDiligencePersonBody? CustomerPerson(SaveCustomerDueDiligenceCommand command) =>
-        command.Parties is [{ Role: nameof(PartyRole.Customer), Person: { } person }] ? person : null;
+    /// <summary>Due-diligence-entities R4: the kind of holder named, or <c>null</c> when it is none of the three.</summary>
+    public static HolderKind? HolderKindOf(string? name) =>
+        name is nameof(HolderKind.Individual) or nameof(HolderKind.Company) or nameof(HolderKind.Trust)
+            ? Enum.Parse<HolderKind>(name)
+            : null;
+
+    /// <summary>Due-diligence-entities R40: the one entry of the role Customer, carrying exactly one of <c>person</c>
+    /// and <c>entity</c>, the one <paramref name="holderKind"/> gives when it is known; or <c>null</c> when
+    /// <c>parties</c> is anything else.</summary>
+    public static DueDiligencePartyBody? CustomerEntry(SaveCustomerDueDiligenceCommand command, HolderKind? holderKind)
+    {
+        if (command.Parties is not [{ Role: nameof(PartyRole.Customer) } customer]
+            || (customer.Person is null) == (customer.Entity is null))
+        {
+            return null;
+        }
+
+        return holderKind is { } kind && (DueDiligenceRecord.CustomerKindOf(kind) == PartyKind.Person) != (customer.Person is not null)
+            ? null
+            : customer;
+    }
 
     /// <summary>R10: <c>null</c>, or a day of the calendar as <c>yyyy-MM-dd</c>.</summary>
     public static bool TryParseDay(string? text, out DateOnly? day)
@@ -286,6 +368,15 @@ internal static class DueDiligenceBodies
         return true;
     }
 
+    /// <summary>Due-diligence-entities R40: one entry of <c>parties</c> as the domain takes it, once the validator has
+    /// passed it.</summary>
+    public static DueDiligencePartyEntry Entry(DueDiligencePartyBody party, DateOnly today) =>
+        new(
+            party.Id,
+            Enum.Parse<PartyRole>(party.Role!),
+            party.Person is { } person ? Particulars(person, today) : null,
+            party.Entity is { } entity ? EntityParticularsOf(entity, today) : null);
+
     /// <summary>The particulars of the body, once the validator has passed it.</summary>
     public static PersonParticulars Particulars(DueDiligencePersonBody person, DateOnly today)
     {
@@ -296,6 +387,24 @@ internal static class DueDiligenceBodies
             person.FamilyName,
             dateOfBirth,
             person.Address is { } address ? Address.Create(address.Lines, address.Country) : null,
+            today);
+    }
+
+    /// <summary>Due-diligence-entities R13: the particulars of an entity of the body, once the validator has passed
+    /// them.</summary>
+    public static EntityParticulars EntityParticularsOf(DueDiligenceEntityBody entity, DateOnly today)
+    {
+        TryParseDay(entity.FormedOn, out var formedOn);
+        return EntityParticulars.Create(
+            entity.LegalName,
+            entity.LegalForm,
+            entity.Country,
+            entity.RegistrationNumber,
+            formedOn,
+            entity.Address is { } address ? Address.Create(address.Lines, address.Country) : null,
+            entity.Structure,
+            entity.BeneficiaryClasses,
+            entity.CharitableObjects,
             today);
     }
 
@@ -357,8 +466,9 @@ public class SaveCustomerDueDiligenceCommandHandler(
     {
         var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.Path, cancellationToken);
         var at = timeProvider.GetUtcNow();
-        var party = request.Parties![0]!;
-        var particulars = DueDiligenceBodies.Particulars(party.Person!, DateOnly.FromDateTime(at.UtcDateTime));
+        var today = DateOnly.FromDateTime(at.UtcDateTime);
+        var holderKind = DueDiligenceBodies.HolderKindOf(request.HolderKind)!.Value;
+        var parties = request.Parties!.Select(party => DueDiligenceBodies.Entry(party!, today)).ToList();
         var relationship = DueDiligenceBodies.Relationship(request.Relationship);
         var enhanced = DueDiligenceBodies.Enhanced(request.Enhanced);
         var by = currentUser.Person!.Id;
@@ -373,13 +483,13 @@ public class SaveCustomerDueDiligenceCommandHandler(
             }
 
             // R22: there is no stored party id to carry.
-            if (party.Id is not null)
+            if (parties.Any(party => party.Id is not null))
             {
                 throw PartiesRefused();
             }
 
-            record = DueDiligenceRecord.Open(customer.TenantId!.Value, customer.Id, HolderKind.Individual, by, at);
-            record.Prepare(HolderKind.Individual, particulars, relationship, by, at, enhanced);
+            record = DueDiligenceRecord.Open(customer.TenantId!.Value, customer.Id, holderKind, by, at);
+            record.Prepare(holderKind, parties, relationship, by, at, enhanced);
             db.DueDiligenceRecords.Add(record);
         }
         else
@@ -395,12 +505,28 @@ public class SaveCustomerDueDiligenceCommandHandler(
                 throw DueDiligenceActions.StatusRefused(refusal);
             }
 
-            if (party.Id is { } partyId && partyId != record.CustomerParty.PublicId)
+            if (parties.Any(party => party.Role == PartyRole.Customer && party.Id is { } id && id != record.CustomerParty.PublicId))
             {
                 throw PartiesRefused();
             }
 
-            record.Prepare(HolderKind.Individual, particulars, relationship, by, at, enhanced);
+            // Due-diligence-entities R6: the kind changes only before a decision and before any evidence of the
+            // Customer party.
+            var withEvidence = await PartiesWithEvidenceAsync(record, cancellationToken);
+            if (record.KindChangeRefusal(holderKind, withEvidence.Contains(record.CustomerParty.PublicId)) is { } kindRefusal)
+            {
+                throw new Common.Exceptions.ValidationException(
+                    [new ValidationFailure(nameof(SaveCustomerDueDiligenceCommand.HolderKind), kindRefusal)]);
+            }
+
+            try
+            {
+                record.Prepare(holderKind, parties, relationship, by, at, enhanced, withEvidence);
+            }
+            catch (Domain.Exceptions.DomainException)
+            {
+                throw PartiesRefused();
+            }
 
             // R23: the token is the record's; a write that changes only a child row still changes it.
             db.MarkModified(record);
@@ -419,6 +545,20 @@ public class SaveCustomerDueDiligenceCommandHandler(
             // Another first write won the race on the Customer's one record (R4).
             throw new ConcurrencyException();
         }
+    }
+
+    /// <summary>Due-diligence-entities R6, R9: the PublicIds of the parties of <paramref name="record"/> that have a
+    /// document, removed or not, a verification or a screening.</summary>
+    private async Task<IReadOnlyCollection<Guid>> PartiesWithEvidenceAsync(
+        DueDiligenceRecord record, CancellationToken cancellationToken)
+    {
+        var ids = record.Parties.Select(party => party.Id).ToList();
+        var withEvidence = await db.IdentityDocuments.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId))
+            .Select(row => row.PartyId)
+            .Union(db.IdentityVerifications.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
+            .Union(db.DueDiligenceScreenings.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
+            .ToListAsync(cancellationToken);
+        return record.Parties.Where(party => withEvidence.Contains(party.Id)).Select(party => party.PublicId).ToHashSet();
     }
 
     private static Common.Exceptions.ValidationException PartiesRefused() =>
