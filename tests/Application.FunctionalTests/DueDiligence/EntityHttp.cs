@@ -186,6 +186,59 @@ internal static class EntityHttp
         return (world, ids, verifications);
     }
 
+    /// <summary>Due-diligence-entities §9.1: a Customer with an approved record of the trust of §1.1, at the enhanced
+    /// level, submitted by its Adviser and approved by the TenantAdmin with the rating Medium.</summary>
+    public static async Task<(NominatedWorld World, Dictionary<string, Guid> Ids)> ApprovedTrustAsync()
+    {
+        var (world, ids, _) = await VerifiedTrustAsync();
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody(rating: "Medium")));
+        return (world, ids);
+    }
+
+    /// <summary>A Customer with an approved record of Example Joinery Limited of §1.1, at the standard level, with Lee
+    /// Carter as its one director, who owns it, acts for it and holds the login.</summary>
+    public static async Task<NominatedWorld> ApprovedCompanyAsync()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customerId = world.Customer.PublicId;
+        await DueDiligenceHttp.SaveAsync(token, customerId, CompanyBody(Lee()));
+        var ids = PartyIds(await DueDiligenceHttp.GetAsync(token, customerId));
+        var extract = await EvidenceHttp.AddDocumentAsync(token, customerId, ids[CompanyName], new Dictionary<string, object?>
+        {
+            ["type"] = "RegisterExtract",
+            ["description"] = "Extract of the register of companies, 1 December 2026",
+            ["issuingCountry"] = "NZ"
+        });
+        var passport = await EvidenceHttp.AddDocumentAsync(token, customerId, ids["Lee Carter"], EvidenceHttp.Passport("LC500600"));
+        await EvidenceHttp.AddVerificationAsync(token, customerId, ids[CompanyName], EnhancedHttp.Verification(["Name", "Structure"], extract));
+        await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Lee Carter"], EvidenceHttp.InPerson(passport));
+        await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Lee Carter"], EnhancedHttp.Verification(["Authority"]));
+        await DecisionHttp.SubmitAsync(token, customerId);
+        await DecisionHttp.ApproveAsync(world.TenantAdmin.AccessToken, customerId);
+        return world;
+    }
+
+    /// <summary>Lee Carter of §1.1: director and shareholder, a beneficial owner, who acts and holds the login.</summary>
+    public static Dictionary<string, object?> Lee() => new()
+    {
+        ["role"] = "Related",
+        ["person"] = new Dictionary<string, object?>
+        {
+            ["firstName"] = "Lee",
+            ["familyName"] = "Carter",
+            ["dateOfBirth"] = "1980-02-03",
+            ["address"] = Address("4 Example Lane", "Petone", "Lower Hutt 5012")
+        },
+        ["positions"] = new List<object?> { "Director", "Shareholder" },
+        ["beneficialOwner"] = new List<object?> { "Ownership", "Control" },
+        ["actsOnBehalf"] = true,
+        ["authority"] = "Sole director.",
+        ["holdsLogin"] = true
+    };
+
     /// <summary>The ids of the parties of a read, by the family name of a person or the legal name of an entity.</summary>
     public static Dictionary<string, Guid> PartyIds(JsonElement item) =>
         item.GetProperty("parties").EnumerateArray().ToDictionary(

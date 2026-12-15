@@ -44,6 +44,16 @@ public static class RichSeedDueDiligence
     private const string SourcesNote =
         "The sale agreement shows a sale to an unrelated buyer. The bank statement shows the proceeds arriving in an account in the Customer's name. Both agree with what the Customer told us.";
 
+    /// <summary>Due-diligence-entities §9.1: the three Customers the seed adds for a company and two trusts, each with
+    /// an invented name that says it is an example, in the order the seed writes them: an approved trust, an approved
+    /// company and a trust in preparation.</summary>
+    public static IReadOnlyList<PlannedEntityCustomer> EntityCustomers { get; } =
+    [
+        new("rich-entity-1@localhost", "Example Harper Family Trust", HolderKind.Trust),
+        new("rich-entity-2@localhost", "Example Joinery Limited", HolderKind.Company),
+        new("rich-entity-3@localhost", "Example Ngata Family Trust", HolderKind.Trust)
+    ];
+
     /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
     /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none. Due-diligence-enhanced
     /// §9.1: the last is a record at the enhanced level whose sources are not verified yet.</summary>
@@ -1029,3 +1039,6 @@ public static class RichSeedDueDiligence
         return space < 0 ? (null, name) : (name[..space], name[(space + 1)..]);
     }
 }
+
+/// <summary>Due-diligence-entities §9.1: a Customer the rich seed adds for a company or a trust.</summary>
+public sealed record PlannedEntityCustomer(string Email, string Name, HolderKind Kind);

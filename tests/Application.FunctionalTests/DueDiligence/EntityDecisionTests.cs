@@ -215,24 +215,6 @@ public class EntityDecisionTests : TestBase
     private static async Task<JsonElement> SubmissionAsync(string token, Guid customerId, int number) =>
         await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, $"{DecisionHttp.SubmissionsPath(customerId)}/{number}", token));
 
-    /// <summary>Lee Carter of §1.1: director and shareholder, a beneficial owner, who acts and holds the login.</summary>
-    private static Dictionary<string, object?> Lee() => new()
-    {
-        ["role"] = "Related",
-        ["person"] = new Dictionary<string, object?>
-        {
-            ["firstName"] = "Lee",
-            ["familyName"] = "Carter",
-            ["dateOfBirth"] = "1980-02-03",
-            ["address"] = Address("4 Example Lane", "Petone", "Lower Hutt 5012")
-        },
-        ["positions"] = new List<object?> { "Director", "Shareholder" },
-        ["beneficialOwner"] = new List<object?> { "Ownership", "Control" },
-        ["actsOnBehalf"] = true,
-        ["authority"] = "Sole director.",
-        ["holdsLogin"] = true
-    };
-
     /// <summary>Morgan Reid of §1.1, a nominee shareholder, who gives a name.</summary>
     private static Dictionary<string, object?> Morgan() => new()
     {

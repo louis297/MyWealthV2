@@ -98,8 +98,13 @@ internal static class RichSeedDueDiligenceChecks
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var richCustomers = db.DomainUsers.IgnoreQueryFilters()
+            .Where(person => person.Email.StartsWith("rich-customer-"))
+            .Select(person => person.Id);
         return await db.Set<Domain.Entities.DueDiligenceSubmission>().IgnoreQueryFilters()
-            .CountAsync(submission => submission.Level == DueDiligenceLevel.Enhanced);
+            .CountAsync(submission => submission.Level == DueDiligenceLevel.Enhanced
+                                      && db.DueDiligenceRecords.Any(record =>
+                                          record.Id == submission.RecordId && richCustomers.Contains(record.CustomerId)));
     }
 
     internal static async Task Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals()
@@ -379,14 +384,20 @@ internal static class RichSeedDueDiligenceChecks
 
     /// <summary>Removes the due diligence records of the rich seed's Customers and their evidence, as on a database the
     /// seed ran on before records existed.</summary>
-    internal static async Task RemoveTheRecordsOfTheRichCustomersAsync()
+    internal static Task RemoveTheRecordsOfTheRichCustomersAsync() => RemoveTheRecordsAsync("rich-customer-");
+
+    /// <summary>Due-diligence-entities §9.1: removes the records of the company and the trusts, as on a database the seed
+    /// ran on before them; their Customers and the trust's Custodial account stay.</summary>
+    internal static Task RemoveTheEntityRecordsAsync() => RemoveTheRecordsAsync("rich-entity-");
+
+    private static async Task RemoveTheRecordsAsync(string emailPrefix)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.Database.ExecuteSqlRawAsync("""
             DECLARE @records TABLE ([Id] int);
             INSERT INTO @records SELECT [r].[Id] FROM [DueDiligenceRecords] AS [r]
-                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE {0} + N'%';
             DECLARE @parties TABLE ([Id] int);
             INSERT INTO @parties SELECT [Id] FROM [DueDiligenceParties] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceSubmissionReviewReasons]
@@ -411,10 +422,82 @@ internal static class RichSeedDueDiligenceChecks
                 WHERE [DocumentId] IN (SELECT [Id] FROM [DueDiligenceDocuments] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
             DELETE FROM [DueDiligenceDocuments] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
             DELETE FROM [DueDiligencePersonParticulars] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligenceEntityParticulars] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
+            DELETE FROM [DueDiligenceSubmissionParties] WHERE [PartyId] IN (SELECT [Id] FROM @parties);
             DELETE FROM [DueDiligenceSubmissions] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceParties] WHERE [Id] IN (SELECT [Id] FROM @parties);
             DELETE FROM [DueDiligenceRecords] WHERE [Id] IN (SELECT [Id] FROM @records);
-            """);
+            """, emailPrefix);
+    }
+
+    // due-diligence-entities §9.1: an approved family trust at the enhanced level with the statement of R27 and a
+    // Custodial account, an approved company at the standard level with no RWT rate chosen, and a trust in preparation.
+    internal static async Task Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var adviser = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.AdviserEmail);
+        var records = new List<Domain.Entities.DueDiligenceRecord>();
+        foreach (var planned in RichSeedDueDiligence.EntityCustomers)
+        {
+            var customer = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+                .SingleAsync(person => person.Email == planned.Email);
+            customer.Role.ShouldBe(UserRole.Customer);
+            customer.Name.ShouldContain("Example");
+            customer.AdviserId.ShouldBe(adviser.Id);
+            records.Add(await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+                .Include(row => row.Parties)
+                .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
+                .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+                .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
+                .SingleAsync(row => row.CustomerId == customer.Id));
+        }
+
+        var (trust, company, preparing) = (records[0], records[1], records[2]);
+        trust.HolderKind.ShouldBe(HolderKind.Trust);
+        trust.Status.ShouldBe(DueDiligenceSubmissionStatus.Approved);
+        var approvedTrust = trust.ApprovedSubmission!;
+        approvedTrust.Level.ShouldBe(DueDiligenceLevel.Enhanced);
+        approvedTrust.Enhanced!.Circumstances.ShouldBe([EnhancedCircumstance.PersonalAssetVehicle]);
+        approvedTrust.RiskMitigated.ShouldNotBeNullOrWhiteSpace();
+        var trustParties = trust.PartiesIn(approvedTrust);
+        trustParties.Count.ShouldBe(4);
+        trustParties.Count(party => approvedTrust.StandingOf(party)?.BeneficialOwner is not null).ShouldBe(2);
+        trustParties.Count(party => party.Role == PartyRole.Related && party.Kind == PartyKind.Entity).ShouldBe(1);
+        approvedTrust.EntityOf(trust.CustomerParty)!.BeneficiaryClasses.ShouldNotBeNullOrWhiteSpace();
+        approvedTrust.EntityOf(trust.CustomerParty)!.LegalName!.ShouldContain("Example");
+        (await db.Accounts.IgnoreQueryFilters().CountAsync(account =>
+            account.CustomerId == trust.CustomerId && account.CustodyMode == CustodyMode.Custodial)).ShouldBe(1);
+
+        company.HolderKind.ShouldBe(HolderKind.Company);
+        company.Status.ShouldBe(DueDiligenceSubmissionStatus.Approved);
+        company.ApprovedSubmission!.Level.ShouldBe(DueDiligenceLevel.Standard);
+        var director = company.PartiesIn(company.ApprovedSubmission).Single(party => party.Role == PartyRole.Related);
+        var standing = company.ApprovedSubmission.StandingOf(director)!;
+        standing.Positions.ShouldContain(PartyPosition.Director);
+        standing.ActsOnBehalf.ShouldBeTrue();
+        standing.HoldsLogin.ShouldBeTrue();
+        var profile = await db.CustomerTaxProfiles.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(row => row.UserId == company.CustomerId);
+        profile.IrdNumberHeld.ShouldBeTrue();
+        profile.RwtRatePercent.ShouldBeNull();
+
+        preparing.HolderKind.ShouldBe(HolderKind.Trust);
+        preparing.Status.ShouldBe(DueDiligenceSubmissionStatus.InPreparation);
+        preparing.Missing().ShouldContain(DueDiligenceItem.LoginHolder);
+        preparing.Missing().ShouldContain(DueDiligenceItem.RelatedParty);
+        preparing.PartiesIn(preparing.CurrentSubmission)
+            .Where(party => party.Role == PartyRole.Related)
+            .ShouldContain(party => preparing.MissingOf(party).Contains(DueDiligenceItem.DateOfBirth));
+    }
+
+    internal static async Task<int> EntityRecordCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceRecords.IgnoreQueryFilters()
+            .CountAsync(record => db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-entity-")));
     }
 
     internal static async Task<int> RecordCountAsync()
