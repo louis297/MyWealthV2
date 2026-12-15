@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
 
@@ -132,6 +133,58 @@ internal static class EntityHttp
         ["holdsLogin"] = false,
         ["note"] = "Independent trustee, a company of the trust's lawyers. Acts on the direction of the other two."
     };
+
+    /// <summary>The enhanced part of §1.1 for the trust.</summary>
+    public static Dictionary<string, object?> TrustEnhanced(string? riskMitigated) => new()
+    {
+        ["circumstances"] = new List<object?> { "PersonalAssetVehicle" },
+        ["reason"] = "The customer is a trust.",
+        ["examines"] = new List<object?> { "SourceOfWealth" },
+        ["riskMitigated"] = riskMitigated
+    };
+
+    /// <summary>Jamie of §1.1 once the date of birth and the address are added.</summary>
+    public static Dictionary<string, object?> JamieWhole(Guid? id = null)
+    {
+        var jamie = Jamie(id);
+        var person = (Dictionary<string, object?>)jamie["person"]!;
+        person["dateOfBirth"] = "1973-01-20";
+        person["address"] = Address("18 Example Road", "Karori", "Wellington 6012");
+        return jamie;
+    }
+
+    /// <summary>The trust of §1.1, prepared at the enhanced level with the statement of R27, with a verification of the
+    /// trust's name and structure, of Robin's and Jamie's name and date of birth and of Robin's authority: ready to
+    /// submit.</summary>
+    public static async Task<(NominatedWorld World, Dictionary<string, Guid> Ids, List<Guid> Verifications)> VerifiedTrustAsync(
+        params Dictionary<string, object?>[] others)
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var body = TrustBody([Robin(), JamieWhole(), TrusteeCompany(), .. others]);
+        body["enhanced"] = TrustEnhanced(riskMitigated: "A family trust of two New Zealand residents.");
+        await DueDiligenceHttp.SaveAsync(token, world.Customer.PublicId, body);
+        var ids = PartyIds(await DueDiligenceHttp.GetAsync(token, world.Customer.PublicId));
+        var customerId = world.Customer.PublicId;
+        var deed = await EvidenceHttp.AddDocumentAsync(token, customerId, ids[TrustName], new Dictionary<string, object?>
+        {
+            ["type"] = "TrustDeed",
+            ["description"] = "Deed of the Harper Family Trust, 2 June 2015",
+            ["issuingCountry"] = null
+        });
+        var robinsPassport = await EvidenceHttp.AddDocumentAsync(token, customerId, ids["Robin Harper"], EvidenceHttp.Passport("RH100200"));
+        var jamiesPassport = await EvidenceHttp.AddDocumentAsync(token, customerId, ids["Jamie Harper"], EvidenceHttp.Passport("JH300400"));
+        var verifications = new List<Guid>
+        {
+            await EvidenceHttp.AddVerificationAsync(
+                token, customerId, ids[TrustName], EnhancedHttp.Verification(["Name", "Structure"], deed)),
+            await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Robin Harper"], EvidenceHttp.InPerson(robinsPassport)),
+            await EvidenceHttp.AddVerificationAsync(
+                token, customerId, ids["Robin Harper"], EnhancedHttp.Verification(["Authority"])),
+            await EvidenceHttp.AddVerificationAsync(token, customerId, ids["Jamie Harper"], EvidenceHttp.InPerson(jamiesPassport))
+        };
+        return (world, ids, verifications);
+    }
 
     /// <summary>The ids of the parties of a read, by the family name of a person or the legal name of an entity.</summary>
     public static Dictionary<string, Guid> PartyIds(JsonElement item) =>
