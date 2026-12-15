@@ -14,7 +14,7 @@ public class ReviewChecks(IApplicationDbContext db)
 {
     /// <summary>Checks the record <paramref name="recordId"/> at <paramref name="now"/>, and returns the reasons it
     /// wrote. A record that is not approved gets nothing.</summary>
-    public async Task<IReadOnlyList<DueDiligenceReviewReason>> CheckAsync(
+    public virtual async Task<IReadOnlyList<DueDiligenceReviewReason>> CheckAsync(
         int recordId, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         try
