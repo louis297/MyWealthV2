@@ -9,6 +9,13 @@ namespace MyWealthV2.Domain.Entities;
 /// </summary>
 public class NoUpdateDecision : BaseAuditableEntity
 {
+    public const int MaxReasons = 50;
+
+    public const string ReasonsMessage = "Reasons must name open review reasons of this record.";
+
+    public const string MatchStandsMessage =
+        "A screening match is closed by the approval of a new submission, or by a no-update decision once the hit is no longer a match.";
+
     private NoUpdateDecision()
     {
     }
@@ -29,4 +36,16 @@ public class NoUpdateDecision : BaseAuditableEntity
     public DateTimeOffset DecidedAt { get; private set; }
 
     public string Note { get; private set; } = null!;
+
+    /// <summary>R25 to R27: the decision of <paramref name="by"/>, which closes each of <paramref name="reasons"/>; a
+    /// match whose hit stands is refused.</summary>
+    public static NoUpdateDecision Decide(
+        int tenantId,
+        int recordId,
+        int submissionId,
+        DueDiligenceActor by,
+        string? note,
+        DateTimeOffset at,
+        IReadOnlyCollection<(DueDiligenceReviewReason Reason, bool MatchStands)> reasons) =>
+        throw new NotImplementedException();
 }

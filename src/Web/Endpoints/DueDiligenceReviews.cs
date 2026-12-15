@@ -27,6 +27,8 @@ public class DueDiligenceReviews : IEndpointGroup
         groupBuilder.MapGet(GetCustomerReviewReasons, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RaiseReviewReason, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(CheckDueDiligenceReview, $"{Base}/check").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(DecideNoUpdate, $"{Base}/no-update").RequireAuthorization(Policies.DueDiligenceApprove);
+        groupBuilder.MapGet(GetNoUpdateDecisions, $"{Base}/decisions").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("List the review reasons of a customer's due diligence record")]
@@ -59,4 +61,22 @@ public class DueDiligenceReviews : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Decide that no update is needed")]
+    [EndpointDescription("One person states, with a note, that they reviewed what the firm holds about the Customer and that nothing needs to be updated; the reasons named are closed. A screening match that stands is refused. TenantAdmin only.")]
+    public static async Task<Created<CreatedIdDto>> DecideNoUpdate(ISender sender, Guid customerId, DecideNoUpdateCommand command)
+    {
+        command.CustomerId = customerId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/review/decisions", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("List the no-update decisions of a customer's due diligence record")]
+    [EndpointDescription("The no-update decisions of the record, newest first; the note only for a caller who approves.")]
+    public static async Task<Ok<PagedList<NoUpdateDecisionDto>>> GetNoUpdateDecisions(
+        ISender sender,
+        Guid customerId,
+        int page = 1,
+        int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetNoUpdateDecisionsQuery(customerId, page, pageSize)));
 }
