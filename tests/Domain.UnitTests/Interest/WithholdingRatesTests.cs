@@ -12,6 +12,41 @@ public class WithholdingRatesTests
 {
     private static readonly DateTimeOffset At = new(2026, 11, 22, 3, 0, 0, TimeSpan.Zero);
 
+    [Test]
+    public void RatesFor_ACompany_Are28_33And39_AndForAnyoneElseTheFiveOfAPerson()
+    {
+        WithholdingRates.RatesFor(HolderKind.Company).ShouldBe([28m, 33m, 39m]);
+        WithholdingRates.RatesFor(HolderKind.Individual).ShouldBe([10.5m, 17.5m, 30m, 33m, 39m]);
+        WithholdingRates.RatesFor(HolderKind.Trust).ShouldBe([10.5m, 17.5m, 30m, 33m, 39m]);
+        WithholdingRates.RatesFor(null).ShouldBe([10.5m, 17.5m, 30m, 33m, 39m]);
+    }
+
+    [Test]
+    public void ACompanyWithNoRateChosen_IsRwt28_Default_AndAnyoneElse33()
+    {
+        WithholdingRates.For(TaxResidency.NewZealand, true, null, HolderKind.Company)
+            .ShouldBe(new Withholding(TaxKind.Rwt, 28m, WithholdingBasis.Default));
+        WithholdingRates.For(TaxResidency.NewZealand, true, null, HolderKind.Trust)
+            .ShouldBe(new Withholding(TaxKind.Rwt, 33m, WithholdingBasis.Default));
+        WithholdingRates.For(TaxResidency.NewZealand, true, 33m, HolderKind.Company)
+            .ShouldBe(new Withholding(TaxKind.Rwt, 33m, WithholdingBasis.Elected));
+        WithholdingRates.For(TaxResidency.NewZealand, false, null, HolderKind.Company)
+            .ShouldBe(new Withholding(TaxKind.Rwt, 45m, WithholdingBasis.NonDeclaration));
+        WithholdingRates.For(TaxResidency.Overseas, false, null, HolderKind.Company)
+            .ShouldBe(new Withholding(TaxKind.Nrwt, 15m, WithholdingBasis.NonResident));
+    }
+
+    [Test]
+    public void ARateTheKindCannotChoose_IsRefused_WithItsMessage()
+    {
+        CustomerTaxProfile.RefusalOf(TaxResidency.NewZealand, true, 28m, HolderKind.Company).ShouldBeNull();
+        CustomerTaxProfile.RefusalOf(TaxResidency.NewZealand, true, 17.5m, HolderKind.Company)
+            .ShouldBe("RwtRatePercent must be 28, 33 or 39 for a company.");
+        CustomerTaxProfile.RefusalOf(TaxResidency.NewZealand, true, 28m, HolderKind.Individual)
+            .ShouldBe("RWT rate must be 10.5, 17.5, 30, 33 or 39.");
+        CustomerTaxProfile.RefusalOf(TaxResidency.NewZealand, true, 28m).ShouldBe("RWT rate must be 10.5, 17.5, 30, 33 or 39.");
+    }
+
     [TestCase(10.5)]
     [TestCase(17.5)]
     [TestCase(30)]

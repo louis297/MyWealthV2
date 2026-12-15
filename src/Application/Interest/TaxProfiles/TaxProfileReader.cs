@@ -1,3 +1,4 @@
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
@@ -44,6 +45,6 @@ internal static class TaxProfileReader
                 .SingleOrDefaultAsync(cancellationToken);
         }
 
-        return TaxProfileDto.From(profile, updatedBy);
+        return TaxProfileDto.From(profile, updatedBy, await HolderKinds.OfAsync(db, customerId, cancellationToken));
     }
 }

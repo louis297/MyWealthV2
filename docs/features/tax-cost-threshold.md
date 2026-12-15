@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-07
+last_updated: 2026-12-15
 related:
   - ../roadmaps/fif-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -189,7 +189,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R1 | **Part of the tax year read.** The cost and the test are fields of the item of `GET /users/customers/{customerId}/tax-years/{taxYear}`. There is no route of their own. Access, scope, the 401, 403 and 404 cases, and which tax years can be read are those of tax-year-events R1, R4 and R30. No new permission and no new problem code. |
-| R2 | **A read only.** tax-year-events R2 holds: nothing is written, no lock is taken, and the Customer's tax profile is not read. An `Overseas` Customer gets the same test as a `NewZealand` one; what the report does with it is [fif-report.md](fif-report.md) R8: an `Overseas` Customer gets no report. |
+| R2 | **A read only.** tax-year-events R2 holds: nothing is written, no lock is taken, and the Customer's tax profile is not read. An `Overseas` Customer gets the same test as a `NewZealand` one; what the report does with it is [fif-report.md](fif-report.md) R8: an `Overseas` Customer gets no report. A Customer whose kind of holder is `Company` or `Trust` gets the same answer too, worked out by the rules of one person, which most of them are not under; such a Customer gets no report ([fif-report.md](fif-report.md) R8; [due-diligence-entities.md](due-diligence-entities.md) R39; accepted 2026-12-15, landed 2026-12-15). |
 
 ### 4.2 Tax cost
 
@@ -569,6 +569,8 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R2: the read answers for every kind of holder, by the rules of one person; a company and a trust get no FIF report (note). No rule changed. Accepted, not landed |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-11-28 | [fif-income.md](fif-income.md) | §2 Out: FIF income and the average cost of the quick sale are that spec's (its R11). "Still open": the TR4 line goes |
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out, R2, R18, §9, point 10 and "Still open": the report prints the highest total in New Zealand time (its R13) and a sentence per outcome (its §4.6); there is no run over every Customer (its R5). The two TR5 lines go |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out: the income summary is that spec |

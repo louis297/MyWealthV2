@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-records R20, R21: the staff item of a Customer's due diligence record; due-diligence-decision
@@ -56,16 +58,71 @@ public sealed record DueDiligenceScreeningDetailDto(
 public sealed record DueDiligenceEnhancedDto(
     IReadOnlyList<string> Circumstances,
     string Reason,
-    IReadOnlyList<string> Examines);
+    IReadOnlyList<string> Examines,
+    string? RiskMitigated = null);
 
 /// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
-/// (due-diligence-evidence R36).</summary>
-public sealed record DueDiligencePartyDto(
+/// (due-diligence-evidence R36). Due-diligence-entities R41: a person carries <c>person</c>, an entity <c>entity</c>,
+/// and the other is left out.</summary>
+[JsonDerivedType(typeof(DueDiligencePartyDto))]
+[JsonDerivedType(typeof(DueDiligenceRelatedPartyDto))]
+public record DueDiligencePartyDto(
     Guid Id,
     string Kind,
     string Role,
-    DueDiligencePersonDto Person,
-    IReadOnlyList<string> Unverified);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity,
+    [property: JsonPropertyOrder(4)] IReadOnlyList<string> Unverified)
+{
+    /// <summary>Due-diligence-entities R21: the Customer party, a beneficial owner or a party that acts on behalf.</summary>
+    [JsonPropertyOrder(2)]
+    public bool UnderDueDiligence { get; init; }
+}
+
+/// <summary>Due-diligence-entities R41: a related party of the staff item, with what it is to the Customer.</summary>
+public sealed record DueDiligenceRelatedPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    DueDiligencePersonDto? Person,
+    DueDiligenceEntityDto? Entity,
+    IReadOnlyList<string> Unverified,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string> Positions,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string>? BeneficialOwner,
+    [property: JsonPropertyOrder(1)] bool ActsOnBehalf,
+    [property: JsonPropertyOrder(1)] string? Authority,
+    [property: JsonPropertyOrder(1)] bool HoldsLogin,
+    [property: JsonPropertyOrder(1)] string? Note,
+    [property: JsonPropertyOrder(3)] IReadOnlyList<string> Missing)
+    : DueDiligencePartyDto(Id, Kind, Role, Person, Entity, Unverified);
+
+/// <summary>Due-diligence-entities R13: the particulars of an entity, with the English short name of its country. The
+/// Customer party of a trust also carries its classes and objects (<see cref="DueDiligenceTrustEntityDto"/>).</summary>
+[JsonDerivedType(typeof(DueDiligenceEntityDto))]
+[JsonDerivedType(typeof(DueDiligenceTrustEntityDto))]
+public record DueDiligenceEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address,
+    string? Structure);
+
+/// <summary>Due-diligence-entities R14: the Customer party of a trust.</summary>
+public sealed record DueDiligenceTrustEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address,
+    string? Structure,
+    string? BeneficiaryClasses,
+    string? CharitableObjects)
+    : DueDiligenceEntityDto(LegalName, LegalForm, Country, CountryName, RegistrationNumber, FormedOn, Address, Structure);
 
 /// <summary>Due-diligence-records §4.3: the particulars of a person.</summary>
 public sealed record DueDiligencePersonDto(
@@ -104,12 +161,62 @@ public sealed record MyDueDiligenceDto(
 
 /// <summary>A party of the Customer's own item, without its id; with what no verification covers and the type and the
 /// time of each identity document, and nothing else of the evidence (due-diligence-evidence R35).</summary>
-public sealed record MyDueDiligencePartyDto(
+[JsonDerivedType(typeof(MyDueDiligencePartyDto))]
+[JsonDerivedType(typeof(MyDueDiligenceRelatedPartyDto))]
+public record MyDueDiligencePartyDto(
     string Kind,
     string Role,
-    DueDiligencePersonDto Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Entity,
+    [property: JsonPropertyOrder(3)] IReadOnlyList<string> Unverified,
+    [property: JsonPropertyOrder(4)] IReadOnlyList<MyIdentityDocumentDto> Documents);
+
+/// <summary>Due-diligence-entities R44: a related party as the Customer reads it: what it is to the Customer, and of its
+/// particulars the names alone, unless it holds the login.</summary>
+public sealed record MyDueDiligenceRelatedPartyDto(
+    string Kind,
+    string Role,
+    object? Person,
+    object? Entity,
     IReadOnlyList<string> Unverified,
-    IReadOnlyList<MyIdentityDocumentDto> Documents);
+    IReadOnlyList<MyIdentityDocumentDto> Documents,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string> Positions,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<string>? BeneficialOwner,
+    [property: JsonPropertyOrder(1)] bool ActsOnBehalf,
+    [property: JsonPropertyOrder(1)] bool HoldsLogin,
+    [property: JsonPropertyOrder(2)] IReadOnlyList<string> Missing)
+    : MyDueDiligencePartyDto(Kind, Role, Person, Entity, Unverified, Documents);
+
+/// <summary>Due-diligence-entities R44: the names of a person who does not hold the login.</summary>
+public sealed record MyPersonNameDto(string? FirstName, string? MiddleNames, string? FamilyName);
+
+/// <summary>Due-diligence-entities R44: the legal name of a related entity.</summary>
+public sealed record MyEntityNameDto(string? LegalName);
+
+/// <summary>Due-diligence-entities R44: the Customer party of a company as the Customer reads it, without the structure,
+/// which the firm writes. The Customer party of a trust also carries its classes and objects.</summary>
+[JsonDerivedType(typeof(MyEntityDto))]
+[JsonDerivedType(typeof(MyTrustEntityDto))]
+public record MyEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address);
+
+public sealed record MyTrustEntityDto(
+    string? LegalName,
+    string? LegalForm,
+    string? Country,
+    string? CountryName,
+    string? RegistrationNumber,
+    DateOnly? FormedOn,
+    DueDiligenceAddressDto? Address,
+    string? BeneficiaryClasses,
+    string? CharitableObjects)
+    : MyEntityDto(LegalName, LegalForm, Country, CountryName, RegistrationNumber, FormedOn, Address);
 
 /// <summary>Due-diligence-decision R39: a person as a submission kept them.</summary>
 public sealed record DueDiligencePersonRefDto(Guid Id, string Name);
@@ -193,7 +300,29 @@ public record DueDiligenceSubmissionDto(
 }
 
 /// <summary>Due-diligence-decision R41: a party of a submission, with its content.</summary>
-public sealed record DueDiligenceSubmissionPartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
+[JsonDerivedType(typeof(DueDiligenceSubmissionPartyDto))]
+[JsonDerivedType(typeof(DueDiligenceSubmissionRelatedPartyDto))]
+public record DueDiligenceSubmissionPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity);
+
+/// <summary>Due-diligence-entities R42: a related party as the submission kept it.</summary>
+public sealed record DueDiligenceSubmissionRelatedPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    DueDiligencePersonDto? Person,
+    DueDiligenceEntityDto? Entity,
+    IReadOnlyList<string> Positions,
+    IReadOnlyList<string>? BeneficialOwner,
+    bool ActsOnBehalf,
+    string? Authority,
+    bool HoldsLogin,
+    string? Note)
+    : DueDiligenceSubmissionPartyDto(Id, Kind, Role, Person, Entity);
 
 /// <summary>Due-diligence-decision R41: one submission with its content and the verifications it rests on.</summary>
 public sealed record DueDiligenceSubmissionItemDto(

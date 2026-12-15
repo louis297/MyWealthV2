@@ -19,7 +19,7 @@ namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 /// and submits; the demo TenantAdmin approves or declines. Every person, document and number is invented (roadmap
 /// P12). On a host that takes copies, each document gets one: a generated picture that says it is a sample.
 /// </summary>
-public static class RichSeedDueDiligence
+public static partial class RichSeedDueDiligence
 {
     private const string Purpose = "Long-term savings in a managed portfolio.";
     private const string SourceOfFunds = "Salary and savings.";
@@ -43,6 +43,16 @@ public static class RichSeedDueDiligence
 
     private const string SourcesNote =
         "The sale agreement shows a sale to an unrelated buyer. The bank statement shows the proceeds arriving in an account in the Customer's name. Both agree with what the Customer told us.";
+
+    /// <summary>Due-diligence-entities §9.1: the three Customers the seed adds for a company and two trusts, each with
+    /// an invented name that says it is an example, in the order the seed writes them: an approved trust, an approved
+    /// company and a trust in preparation.</summary>
+    public static IReadOnlyList<PlannedEntityCustomer> EntityCustomers { get; } =
+    [
+        new("rich-entity-1@localhost", "Example Harper Family Trust", HolderKind.Trust),
+        new("rich-entity-2@localhost", "Example Joinery Limited", HolderKind.Company),
+        new("rich-entity-3@localhost", "Example Ngata Family Trust", HolderKind.Trust)
+    ];
 
     /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
     /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none. Due-diligence-enhanced
@@ -375,13 +385,16 @@ public static class RichSeedDueDiligence
                 var screened = await TopUpScreeningAsync(services, people, directory, cancellationToken);
                 var enhanced = await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
 
-                // Due-diligence-review §9.1: then the review reasons, once.
-                return screened + enhanced + await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
+                // Due-diligence-review §9.1: then the review reasons, once; due-diligence-entities §9.1: then the company
+                // and the trusts, once.
+                var reviewed = await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
+                return screened + enhanced + reviewed + await EntitiesAsync(services, password: null, cancellationToken);
             }
         }
 
         await RunAsync(services, settings, people, directory, cancellationToken);
-        return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None");
+        return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None")
+               + await EntitiesAsync(services, password: null, cancellationToken);
     }
 
     /// <summary>
@@ -870,7 +883,7 @@ public static class RichSeedDueDiligence
             RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
         }, cancellationToken);
         var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
-        var person = item.Parties[0].Person;
+        var person = item.Parties[0].Person!;
         var relationship = item.Relationship;
         await actor.SendAsync(adviser, new SaveCustomerDueDiligenceCommand
         {
@@ -1029,3 +1042,6 @@ public static class RichSeedDueDiligence
         return space < 0 ? (null, name) : (name[..space], name[(space + 1)..]);
     }
 }
+
+/// <summary>Due-diligence-entities §9.1: a Customer the rich seed adds for a company or a trust.</summary>
+public sealed record PlannedEntityCustomer(string Email, string Name, HolderKind Kind);

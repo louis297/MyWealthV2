@@ -257,4 +257,78 @@ public class TaxProfileTests : TestBase
         return (withholding.GetProperty("kind").GetString(), withholding.GetProperty("ratePercent").GetDecimal(),
             withholding.GetProperty("basis").GetString());
     }
+
+    [Test]
+    public async Task RwtRates_AreTheFiveOfAPerson_WithNoRecord_ForAnIndividual_AndForATrust_AndThreeForACompany()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.TenantAdmin.AccessToken;
+        decimal[] five = [10.5m, 17.5m, 30m, 33m, 39m];
+
+        Rates(await TaxProfileHttp.GetAsync(token, world.Customer.PublicId)).ShouldBe(five);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(token, world.Customer.PublicId);
+        Rates(await TaxProfileHttp.GetAsync(token, world.Customer.PublicId)).ShouldBe(five);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(token, world.Customer.PublicId, DueDiligence.EntityHttp.TrustBody());
+        Rates(await TaxProfileHttp.GetAsync(token, world.Customer.PublicId)).ShouldBe(five);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(token, world.Customer.PublicId, DueDiligence.EntityHttp.CompanyBody());
+        Rates(await TaxProfileHttp.GetAsync(token, world.Customer.PublicId)).ShouldBe([28m, 33m, 39m]);
+    }
+
+    [Test]
+    public async Task ACompanyWithNoRateChosen_IsWithheldAt28_AndTakes28_ButNot17Point5()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.TenantAdmin.AccessToken;
+        await DueDiligence.DueDiligenceHttp.SaveAsync(token, world.Customer.PublicId, DueDiligence.EntityHttp.CompanyBody());
+        await TaxProfileHttp.SetAsync(token, world.Customer.PublicId, "NewZealand", true, null);
+
+        var item = await TaxProfileHttp.GetAsync(token, world.Customer.PublicId);
+        item.GetProperty("withholding").GetProperty("ratePercent").GetDecimal().ShouldBe(28m);
+        item.GetProperty("withholding").GetProperty("basis").GetString().ShouldBe("Default");
+
+        var refused = await TaxProfileHttp.PutAsync(token, world.Customer.PublicId,
+            TaxProfileHttp.Body(rwtRatePercent: 17.5m, rowVersion: item.GetProperty("rowVersion").GetString()));
+        (await CustodialHttp.ErrorsAsync(refused))["RwtRatePercent"].ShouldBe(["RwtRatePercent must be 28, 33 or 39 for a company."]);
+
+        await TaxProfileHttp.SetAsync(token, world.Customer.PublicId, "NewZealand", true, 28m);
+        (await TaxProfileHttp.GetAsync(token, world.Customer.PublicId)).GetProperty("rwtRatePercent").GetDecimal().ShouldBe(28m);
+    }
+
+    [Test]
+    public async Task APerson_IsRefused28()
+    {
+        var world = await NominatedWorld.CreateAsync();
+
+        var response = await TaxProfileHttp.PutAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, TaxProfileHttp.Body(rwtRatePercent: 28m));
+
+        (await CustodialHttp.ErrorsAsync(response))["RwtRatePercent"].ShouldBe(["RWT rate must be 10.5, 17.5, 30, 33 or 39."]);
+    }
+
+    [Test]
+    public async Task AKindOfHolderSetOverARateItCannotChoose_Is400_AtHolderKind()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.TenantAdmin.AccessToken;
+        await TaxProfileHttp.SetAsync(token, world.Customer.PublicId, "NewZealand", true, 17.5m);
+
+        var response = await DueDiligence.DueDiligenceHttp.PutAsync(
+            token, world.Customer.PublicId, DueDiligence.EntityHttp.CompanyBody());
+
+        (await CustodialHttp.ErrorsAsync(response))["HolderKind"].ShouldBe(
+            ["The tax profile has an RWT rate this kind of holder cannot choose. Change the tax profile first."]);
+    }
+
+    [Test]
+    public async Task TheCustomersOwnRead_GivesTheRatesOfItsKind()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await DueDiligence.DueDiligenceHttp.SaveAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, DueDiligence.EntityHttp.CompanyBody());
+
+        Rates(await TaxProfileHttp.GetMineAsync(world.CustomerToken.AccessToken)).ShouldBe([28m, 33m, 39m]);
+    }
+
+    private static decimal[] Rates(JsonElement item) =>
+        item.GetProperty("rwtRates").EnumerateArray().Select(rate => rate.GetDecimal()).ToArray();
 }

@@ -6,7 +6,7 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-enhanced R6 to R9: the enhanced part of a submission.</summary>
+/// <summary>Due-diligence-enhanced R6 to R9; due-diligence-entities R25, R27: the enhanced part of a submission.</summary>
 public class EnhancedDueDiligenceTests
 {
     private const string Reason = "Non-resident, and a first deposit of about NZD 1.5 million from the sale of a business.";
@@ -26,12 +26,12 @@ public class EnhancedDueDiligenceTests
     }
 
     [Test]
-    public void Create_TakesOneCircumstance_AndAllFour()
+    public void Create_TakesOneCircumstance_AndAllSix()
     {
         EnhancedDueDiligence.Create([EnhancedCircumstance.PoliticallyExposedPerson], Reason, [ExaminedSource.SourceOfWealth])
             .Circumstances.ShouldBe([EnhancedCircumstance.PoliticallyExposedPerson]);
         EnhancedDueDiligence.Create(Enum.GetValues<EnhancedCircumstance>(), Reason, [ExaminedSource.SourceOfFunds])
-            .Circumstances.Count.ShouldBe(4);
+            .Circumstances.Count.ShouldBe(6);
     }
 
     [Test]
@@ -43,13 +43,71 @@ public class EnhancedDueDiligenceTests
         enhanced.ExaminesSource(ExaminedSource.SourceOfWealth).ShouldBeFalse();
     }
 
+    [Test]
+    public void AllowedFor_EachKind_IsR25()
+    {
+        EnhancedDueDiligence.AllowedFor(HolderKind.Individual).ShouldBe(
+        [
+            EnhancedCircumstance.HighRiskCountry, EnhancedCircumstance.PoliticallyExposedPerson,
+            EnhancedCircumstance.UnusualTransactions, EnhancedCircumstance.AssessedRisk
+        ]);
+        EnhancedDueDiligence.AllowedFor(HolderKind.Trust).ShouldBe(
+        [
+            EnhancedCircumstance.HighRiskCountry, EnhancedCircumstance.PoliticallyExposedPerson,
+            EnhancedCircumstance.UnusualTransactions, EnhancedCircumstance.AssessedRisk,
+            EnhancedCircumstance.PersonalAssetVehicle
+        ]);
+        EnhancedDueDiligence.AllowedFor(HolderKind.Company).ShouldBe(Enum.GetValues<EnhancedCircumstance>());
+    }
+
+    [Test]
+    public void ACircumstanceTheKindCannotHave_IsRefusedAtCircumstances()
+    {
+        var nominee = EnhancedDueDiligence.Create([EnhancedCircumstance.NomineeArrangement], Reason, [ExaminedSource.SourceOfWealth]);
+        var vehicle = EnhancedDueDiligence.Create([EnhancedCircumstance.PersonalAssetVehicle], Reason, [ExaminedSource.SourceOfWealth]);
+
+        nominee.RefusalsFor(HolderKind.Trust).ShouldBe(
+            [new DueDiligenceRefusal("Circumstances", EnhancedDueDiligence.CircumstancesOfKindMessage)]);
+        vehicle.RefusalsFor(HolderKind.Individual).ShouldBe(
+            [new DueDiligenceRefusal("Circumstances", EnhancedDueDiligence.CircumstancesOfKindMessage)]);
+        nominee.RefusalsFor(HolderKind.Company).ShouldBeEmpty();
+        vehicle.RefusalsFor(HolderKind.Company).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void RiskMitigated_IsTrimmed_AndTakenForATrustWhoseOnlyCircumstanceIsPersonalAssetVehicle()
+    {
+        var enhanced = EnhancedDueDiligence.Create(
+            [EnhancedCircumstance.PersonalAssetVehicle], Reason, [ExaminedSource.SourceOfWealth], "  Low risk.  ");
+
+        enhanced.RiskMitigated.ShouldBe("Low risk.");
+        enhanced.RefusalsFor(HolderKind.Trust).ShouldBeEmpty();
+        enhanced.RefusalsFor(HolderKind.Company).ShouldBe(
+            [new DueDiligenceRefusal("RiskMitigated", EnhancedDueDiligence.RiskMitigatedMessage)]);
+        EnhancedDueDiligence.Create(
+                [EnhancedCircumstance.PersonalAssetVehicle, EnhancedCircumstance.AssessedRisk], Reason,
+                [ExaminedSource.SourceOfWealth], "Low risk.")
+            .RefusalsFor(HolderKind.Trust)
+            .ShouldBe([new DueDiligenceRefusal("RiskMitigated", EnhancedDueDiligence.RiskMitigatedMessage)]);
+    }
+
+    [Test]
+    public void RiskMitigatedOf1001_IsRefusedAtRiskMitigated_AndAnEmptyOneIsNone()
+    {
+        EnhancedDueDiligence.RefusalsOf(
+                [EnhancedCircumstance.PersonalAssetVehicle], Reason, [ExaminedSource.SourceOfWealth], new string('m', 1001))
+            .ShouldBe([new DueDiligenceRefusal("RiskMitigated", EnhancedDueDiligence.RiskMitigatedLengthMessage)]);
+        EnhancedDueDiligence.Create([EnhancedCircumstance.PersonalAssetVehicle], Reason, [ExaminedSource.SourceOfWealth], " ")
+            .RiskMitigated.ShouldBeNull();
+    }
+
     private static IEnumerable<TestCaseData> WrongCircumstances()
     {
         yield return new TestCaseData((object?)null).SetName("NoList");
         yield return new TestCaseData((object)Array.Empty<EnhancedCircumstance>()).SetName("NoCircumstance");
         yield return new TestCaseData((object)new[] { EnhancedCircumstance.AssessedRisk, EnhancedCircumstance.AssessedRisk })
             .SetName("ARepeat");
-        yield return new TestCaseData((object)new[] { (EnhancedCircumstance)4 }).SetName("AnUndefinedValue");
+        yield return new TestCaseData((object)new[] { (EnhancedCircumstance)6 }).SetName("AnUndefinedValue");
     }
 
     [TestCaseSource(nameof(WrongCircumstances))]

@@ -37,7 +37,9 @@ public class ReviewChecks(IApplicationDbContext db)
     {
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(submission => submission.RestsOn)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
@@ -91,7 +93,8 @@ public class ReviewChecks(IApplicationDbContext db)
         // R12: a nominated bank account, Pending or Verified, whose name does not hold the family name.
         if (tenant.Review.Names(ReviewReasonKind.BankAccountName))
         {
-            var familyName = approved.ParticularsOf(record.CustomerParty).FamilyName;
+            // Due-diligence-entities R35: the legal name of an entity, and for a trust a trustee's family name too.
+            var names = record.AccountNamesOf(approved);
             var accounts = await db.NominatedBankAccounts.IgnoreQueryFilters().AsNoTracking()
                 .Where(account => account.CustomerId == record.CustomerId
                                   && (account.Status == NominatedBankAccountStatus.Pending
@@ -99,7 +102,7 @@ public class ReviewChecks(IApplicationDbContext db)
                 .OrderBy(account => account.Id)
                 .Select(account => new { account.Id, account.AccountName })
                 .ToListAsync(cancellationToken);
-            foreach (var account in accounts.Where(account => !AccountNameComparison.Holds(account.AccountName, familyName)))
+            foreach (var account in accounts.Where(account => !AccountNameComparison.HoldsAny(account.AccountName, names)))
             {
                 Raise(DueDiligenceReviewReason.RaiseBankAccountName(record.TenantId, recordId, approved.Id, account.Id, now));
             }

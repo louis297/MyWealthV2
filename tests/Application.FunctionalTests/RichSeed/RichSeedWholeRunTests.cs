@@ -67,6 +67,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedDueDiligenceChecks.Run_MatchesAHitOnASanctionsList_ThatSetsTheRestriction_AndApprovesAPoliticallyExposedPersonAtTheEnhancedLevel();
         await RichSeedDueDiligenceChecks.Run_LeavesHitsInEachStatus_AsFarAsTheScaleHasTheCustomers();
         await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer();
+        await RichSeedDueDiligenceChecks.Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation();
 
         await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
         await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
@@ -135,6 +136,15 @@ public class RichSeedWholeRunTests : TestBase
         (await RichSeedDueDiligenceChecks.EnhancedApprovalCountAsync()).ShouldBe(1);
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await RichSeedDueDiligenceChecks.EnhancedApprovalCountAsync()).ShouldBe(1);
+
+        // Due-diligence-entities §9.1: on a database the seed ran on before companies and trusts existed, the top-up run adds
+        // the same three records, once.
+        await RichSeedDueDiligenceChecks.RemoveTheEntityRecordsAsync();
+        (await RichSeedDueDiligenceChecks.EntityRecordCountAsync()).ShouldBe(0);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.EntityRecordCountAsync()).ShouldBe(3);
 
         // Due-diligence-decision §9.1: on a database the seed ran on before records existed, the top-up run gives the
         // rich seed's Customers their records once.

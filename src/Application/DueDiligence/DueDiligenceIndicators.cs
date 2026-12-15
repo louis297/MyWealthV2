@@ -19,7 +19,7 @@ public static class DueDiligenceIndicators
         IReadOnlyCollection<ScreeningHitKind>? matches = null)
     {
         var indicators = new List<DueDiligenceIndicator>(3);
-        if (record?.CurrentSubmission.ParticularsOf(record.CustomerParty).Address is { Country: not "NZ" })
+        if (record?.CurrentSubmission.AddressOf(record.CustomerParty) is { Country: not "NZ" })
         {
             indicators.Add(DueDiligenceIndicator.AddressOverseas);
         }

@@ -50,5 +50,22 @@ public enum IdentityDocumentType
     ProfessionalLetter = 16,
 
     /// <summary>A bill or a letter of a utility, a council or a landlord. Supporting.</summary>
-    UtilityDocument = 17
+    UtilityDocument = 17,
+
+    /// <summary>Due-diligence-entities R28: a trust deed, or a deed of appointment, retirement or variation. Entity.</summary>
+    TrustDeed = 18,
+
+    /// <summary>A certificate or an extract of a register of companies or of another public register. Entity.</summary>
+    RegisterExtract = 19,
+
+    /// <summary>The constitution of a company, a shareholders' agreement or the like. Entity.</summary>
+    Constitution = 20,
+
+    /// <summary>A share register, a structure chart, or a written statement about the owners, the controllers or the
+    /// nominees of an entity. Entity.</summary>
+    OwnershipDocument = 21,
+
+    /// <summary>A power of attorney, a resolution, an authority to act form or a court order that shows a person's
+    /// authority. Entity.</summary>
+    AuthorityDocument = 22
 }

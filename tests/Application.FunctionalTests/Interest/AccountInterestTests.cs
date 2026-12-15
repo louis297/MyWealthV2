@@ -175,6 +175,24 @@ public class AccountInterestTests : TestBase
         detail.TaxAmount.ShouldBe(Round2(gross * (decimal)rate / 100m));
     }
 
+    [TestCase(true, null, 28.0)]
+    [TestCase(true, 33.0, 33.0)]
+    [TestCase(false, null, 45.0)]
+    public async Task ACompany_IsWithheldAt28_WithNoRateChosen_AtTheRateItChose_And45WithoutItsIrdNumber(
+        bool irdNumberHeld, double? chosen, double rate)
+    {
+        var (world, account, _) = await FundedAsync();
+        await DueDiligence.DueDiligenceFixture.SetHolderKindAsync(world.Customer.PublicId, Domain.Enums.HolderKind.Company);
+        await TaxProfileHttp.SetAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "NewZealand", irdNumberHeld, chosen is null ? null : (decimal)chosen);
+        var end = MonthEnd(NextMonth);
+
+        await AccrueAndPostAsync(account, end, end);
+
+        var posting = (await PostingsAsync(account)).ShouldHaveSingleItem();
+        posting.CashLegs.Single(leg => leg.Role == CashLegRole.Tax).TaxDetail!.RatePercent.ShouldBe((decimal)rate);
+    }
+
     [Test]
     public async Task ACustomerWithNoProfile_IsWithheldAt45()
     {

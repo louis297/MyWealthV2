@@ -72,7 +72,8 @@ public class DiscardDueDiligenceSubmissionCommandHandler(IApplicationDbContext d
         var (_, record) = await DueDiligenceActions.LoadAsync(
             db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
         var caller = DueDiligenceActions.Caller(currentUser);
-        DueDiligenceActions.Act(() => record.Discard(caller, timeProvider.GetUtcNow()));
+        var withEvidence = await DueDiligenceActions.PartiesWithEvidenceAsync(db, record, cancellationToken);
+        DueDiligenceActions.Act(() => record.Discard(caller, timeProvider.GetUtcNow(), withEvidence));
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
 }

@@ -151,6 +151,11 @@ public class RecordIdentityVerificationCommandHandler(
     TimeProvider timeProvider)
     : IRequestHandler<RecordIdentityVerificationCommand, Guid>
 {
+    /// <summary>Due-diligence-entities R43.</summary>
+    public const string NotInSubmissionMessage = "The party is not in the current submission.";
+
+    private const string Party = "Party";
+
     public async Task<Guid> Handle(RecordIdentityVerificationCommand request, CancellationToken cancellationToken)
     {
         var (customer, record, party) = await EvidenceReader.PartyAsync(
@@ -168,6 +173,13 @@ public class RecordIdentityVerificationCommandHandler(
             throw DueDiligenceActions.StatusRefused(refusal);
         }
 
+        // Due-diligence-entities R43: no verification is recorded on a former party.
+        if (!record.CurrentSubmission.Holds(party))
+        {
+            throw new Common.Exceptions.ValidationException(
+                [new ValidationFailure(nameof(Party), NotInSubmissionMessage)]);
+        }
+
         VerificationBodies.TryParseVerifies(request.Verifies, out var verifies);
         EvidenceBodies.TryParseEnum<VerificationMethod>(request.Method, out var method);
         var ids = request.Documents ?? [];
@@ -176,7 +188,7 @@ public class RecordIdentityVerificationCommandHandler(
             .ToDictionaryAsync(document => document.PublicId, cancellationToken);
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
         var submission = record.CurrentSubmission;
-        var particulars = submission.ParticularsOf(party);
+        var particulars = submission.PartyParticularsOf(party);
         var relationship = EvidenceReader.RelationshipOf(party, submission);
         if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship)
             is { Count: > 0 } refusals)

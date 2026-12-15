@@ -39,7 +39,9 @@ internal static class DueDiligenceReader
         var records = tracked ? db.DueDiligenceRecords : db.DueDiligenceRecords.AsNoTrackingWithIdentityResolution();
         return records
             .Include(record => record.Parties)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Parties)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(record => record.Submissions).ThenInclude(submission => submission.RestsOn)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Answers)
             .SingleOrDefaultAsync(record => record.CustomerId == customerId, cancellationToken);
@@ -88,13 +90,8 @@ internal static class DueDiligenceReader
         var relationship = submission.Relationship;
         var verifications = await EvidenceReader.VerificationsAsync(
             db, record.Parties.Select(party => party.Id).ToList(), cancellationToken);
-        var parties = record.Parties
-            .Select(party => new DueDiligencePartyDto(
-                party.PublicId,
-                party.Kind.ToString(),
-                party.Role.ToString(),
-                Person(submission.ParticularsOf(party)),
-                EvidenceReader.Unverified(party, submission, verifications)))
+        var parties = record.PartiesIn(submission)
+            .Select(party => PartyOf(record, party, EvidenceReader.Unverified(party, submission, verifications)))
             .ToList();
         var approved = record.ApprovedSubmission;
         var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, readsScreening, cancellationToken);
@@ -156,7 +153,8 @@ internal static class DueDiligenceReader
             : new DueDiligenceEnhancedDto(
                 enhanced.Circumstances.Select(circumstance => circumstance.ToString()).ToList(),
                 enhanced.Reason,
-                enhanced.Examines.Select(source => source.ToString()).ToList());
+                enhanced.Examines.Select(source => source.ToString()).ToList(),
+                enhanced.RiskMitigated);
 
     public static DueDiligencePersonDto Person(PersonParticulars person) => new(
         person.FirstName,
@@ -166,6 +164,91 @@ internal static class DueDiligenceReader
         person.Address is { } address
             ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
             : null);
+
+    /// <summary>Due-diligence-entities R41: a party of the current submission as the staff read gives it.</summary>
+    public static DueDiligencePartyDto PartyOf(DueDiligenceRecord record, DueDiligenceParty party, IReadOnlyList<string> unverified)
+    {
+        var submission = record.CurrentSubmission;
+        var person = PersonOf(party, submission);
+        var entity = EntityOf(party, submission, record.HolderKind);
+        var underDueDiligence = record.UnderDueDiligence(party);
+        if (submission.StandingOf(party) is not { } standing)
+        {
+            return new DueDiligencePartyDto(party.PublicId, party.Kind.ToString(), party.Role.ToString(), person, entity, unverified)
+            {
+                UnderDueDiligence = underDueDiligence
+            };
+        }
+
+        return new DueDiligenceRelatedPartyDto(
+            party.PublicId,
+            party.Kind.ToString(),
+            party.Role.ToString(),
+            person,
+            entity,
+            unverified,
+            standing.Positions.Select(position => position.ToString()).ToList(),
+            standing.BeneficialOwner?.Select(basis => basis.ToString()).ToList(),
+            standing.ActsOnBehalf,
+            standing.Authority,
+            standing.HoldsLogin,
+            standing.Note,
+            Names(record.MissingOf(party)))
+        {
+            UnderDueDiligence = underDueDiligence
+        };
+    }
+
+    /// <summary>Due-diligence-entities R42: a party as <paramref name="submission"/> holds it, without what the current
+    /// submission lacks or leaves unverified.</summary>
+    public static DueDiligenceSubmissionPartyDto SubmissionPartyOf(
+        DueDiligenceParty party, DueDiligenceSubmission submission, HolderKind holderKind)
+    {
+        var person = PersonOf(party, submission);
+        var entity = EntityOf(party, submission, holderKind);
+        return submission.StandingOf(party) is { } standing
+            ? new DueDiligenceSubmissionRelatedPartyDto(
+                party.PublicId,
+                party.Kind.ToString(),
+                party.Role.ToString(),
+                person,
+                entity,
+                standing.Positions.Select(position => position.ToString()).ToList(),
+                standing.BeneficialOwner?.Select(basis => basis.ToString()).ToList(),
+                standing.ActsOnBehalf,
+                standing.Authority,
+                standing.HoldsLogin,
+                standing.Note)
+            : new DueDiligenceSubmissionPartyDto(party.PublicId, party.Kind.ToString(), party.Role.ToString(), person, entity);
+    }
+
+    /// <summary>Due-diligence-entities R41: the person of <paramref name="party"/>, or null for an entity.</summary>
+    public static DueDiligencePersonDto? PersonOf(DueDiligenceParty party, DueDiligenceSubmission submission) =>
+        party.Kind == PartyKind.Person ? Person(submission.ParticularsOf(party)) : null;
+
+    /// <summary>Due-diligence-entities R41: the entity of <paramref name="party"/>, or null for a person. The Customer
+    /// party of a trust carries its classes and objects.</summary>
+    public static DueDiligenceEntityDto? EntityOf(DueDiligenceParty party, DueDiligenceSubmission submission, HolderKind holderKind)
+    {
+        if (party.Kind != PartyKind.Entity)
+        {
+            return null;
+        }
+
+        var entity = submission.EntityOf(party) ?? EntityParticulars.Empty;
+        var address = Address(entity.Address);
+        var countryName = entity.Country is { } country ? CountryName(country) : null;
+        return party.Role == PartyRole.Customer && holderKind == HolderKind.Trust
+            ? new DueDiligenceTrustEntityDto(
+                entity.LegalName, entity.LegalForm, entity.Country, countryName, entity.RegistrationNumber, entity.FormedOn,
+                address, entity.Structure, entity.BeneficiaryClasses, entity.CharitableObjects)
+            : new DueDiligenceEntityDto(
+                entity.LegalName, entity.LegalForm, entity.Country, countryName, entity.RegistrationNumber, entity.FormedOn,
+                address, entity.Structure);
+    }
+
+    public static DueDiligenceAddressDto? Address(Address? address) =>
+        address is null ? null : new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country));
 
     public static DueDiligenceRelationshipDto Relationship(DueDiligenceRelationship relationship) => new(
         relationship.Purpose,

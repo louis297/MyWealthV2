@@ -419,6 +419,7 @@ Beyond PK / unique constraints already listed:
 0085_due_diligence_enhanced.sql             -- SourceOfWealth, the enhanced part and the shown indicators on DueDiligenceSubmissions, Level 0 or 1; address and source columns on DueDiligenceVerifications; DueDiligenceDocuments.Type 0 to 17; TenantRiskRatings.RequiresEnhanced
 0086_due_diligence_screening.sql            -- DueDiligenceScreenings, DueDiligenceScreeningHits, DueDiligenceScreeningResults, DueDiligenceScreeningHitActions, ScreeningConnectionStates; Tenants.ScreeningConnection / ScreeningApprovalWaits / ScreeningRepeatDays; three more Shown columns on DueDiligenceSubmissions
 0087_due_diligence_review.sql               -- DueDiligenceReviewReasons, DueDiligenceNoUpdateDecisions, DueDiligenceSubmissionReviewReasons, DueDiligenceReviewChecks; TenantRiskRatings.ReviewMonths; Tenants.ReviewTaxResidencyChanged / ReviewBankAccountName / ReviewEnhancedMonths
+0088_due_diligence_entities.sql             -- DueDiligenceSubmissionParties, DueDiligenceEntityParticulars; HolderKind 0-2, party Kind and Role 0-1; two circumstances and RiskMitigated; Structure and Authority on a verification; document types 18-22; RWT rate 28
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -900,6 +901,24 @@ Every FK is RESTRICT and carries `TenantId`. No record gets a reason from the sc
 
 As built, the CHECKs are named `CK_DueDiligenceReviewReasons_Kind`, `_Status`, `_ClosedHow`, `_RaisedBy` (a person, a name and a note and no key for a reason a person raised; a key and no person for any other), `_Closed` (how, when, who and exactly one closing id exactly when it is closed, the submission for an approval and the decision for a no-update decision) and `_Detail` (each detail column for its kind and only for it); `CK_TenantRiskRatings_ReviewMonths` and `CK_Tenants_ReviewEnhancedMonths`. The once-per-fact index is `UX_DueDiligenceReviewReasons_RecordId_Kind_FactKey`, filtered on `FactKey IS NOT NULL`.
 
+### 11.32 Companies, trusts and related parties (accepted 2026-12-15, landed 2026-12-15)
+
+Feature spec: [features/due-diligence-entities.md](features/due-diligence-entities.md) §6. Script `0088_due_diligence_entities.sql`. It adds two tables and alters seven:
+
+- `DueDiligenceSubmissionParties` — a party in a submission, and what a related party is to the Customer: PK `(SubmissionId, PartyId)`, one `bit` per position (eight), `OwnerByOwnership`, `OwnerByControl`, `ActsOnBehalf`, `HoldsLogin`, `Authority`, `Note`. At most one row of a submission holds the login. Every row of `DueDiligencePersonParticulars` that exists gets one, with every bit 0.
+- `DueDiligenceEntityParticulars` — the particulars of an entity in a submission: PK `(SubmissionId, PartyId)`, `LegalName`, `LegalForm`, `Country`, `RegistrationNumber`, `FormedOn`, four address lines and a country, `Structure`, `BeneficiaryClasses`, `CharitableObjects`.
+- `DueDiligenceRecords` — `HolderKind` 0 to 2.
+- `DueDiligenceParties` — `Kind` 0 or 1, `Role` 0 or 1. One Customer party per record, as before.
+- `DueDiligencePersonParticulars` — gains the FK to `DueDiligenceSubmissionParties`.
+- `DueDiligenceSubmissions` — gains `CircumstancePersonalAssetVehicle`, `CircumstanceNomineeArrangement` and `RiskMitigated nvarchar(1000) NULL`, which is set only with the first circumstance alone.
+- `DueDiligenceVerifications` — gains `VerifiesStructure`, `VerifiesAuthority`, and what each kept: `LegalName`, `RegistrationNumber`, `LegalForm`, `Country`, `FormedOn`, `Structure`, `Authority`. Its FK to the particulars of a person becomes one to `DueDiligenceSubmissionParties`.
+- `DueDiligenceDocuments` — `Type` 0 to 22; the types 11 to 22 take no number and need a description.
+- `CustomerTaxProfiles` — `RwtRatePercent` may also be 28.
+
+Every FK is RESTRICT and carries `TenantId`. No record gets a kind, a party or a circumstance from the script: every record that exists stays `Individual` with one party.
+
+As built, the new CHECKs are named `CK_DueDiligenceSubmissionParties_Authority` (an authority only with `ActsOnBehalf`), `CK_DueDiligenceSubmissionParties_HoldsLogin` (the login only with `ActsOnBehalf`), `CK_DueDiligenceEntityParticulars_FormedOn`, `_Address` and `_AddressLines`, `CK_DueDiligenceSubmissions_RiskMitigated`, and `CK_DueDiligenceVerifications_Structure`, `_Authority` and `_StructureNote`; the unique filtered index is `UX_DueDiligenceSubmissionParties_SubmissionId_HoldsLogin`, and the FKs to `DueDiligenceSubmissionParties` are named `FK_<Table>_DueDiligenceSubmissionParties_SubmissionId_PartyId`. `CK_DueDiligenceRecords_HolderKind`, `CK_DueDiligenceParties_Kind` and `_Role`, `CK_DueDiligenceSubmissions_Enhanced`, `CK_DueDiligenceVerifications_Verifies` and `_Name`, `CK_DueDiligenceDocuments_Type` and `_Supporting`, and `CK_CustomerTaxProfiles_RwtRatePercent` keep their names. The script also adds the index `IX_DueDiligenceParties_RecordId`. In EF the record's parties, and a party's rows in a submission, are mapped with a client-side cascade, so that a party the record drops (due-diligence-entities R9) is deleted with its rows; the database keeps RESTRICT.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -954,6 +973,8 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-10 | `0079` | Funds under management report (§14): the catalog row `funds-under-management`, scope `Tenant`; nine demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/funds-under-management-report.md](features/funds-under-management-report.md) §6) |
 | 2026-12-10 | `0080` | Fee income report (§14): the catalog row `fee-income`, scope `Tenant`; ten demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/fee-income-report.md](features/fee-income-report.md) §6) |
 | 2026-12-12 | `0082` | Due diligence records (§11.26): tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars`. Accepted and landed on that day ([features/due-diligence-records.md](features/due-diligence-records.md) §6). §9 also lists `0080` and `0081`, which it had missed |
+| 2026-12-15 | `0088`, not written yet | Companies, trusts and related parties (§11.32): tables `DueDiligenceSubmissionParties` and `DueDiligenceEntityParticulars`; the wider CHECKs on `HolderKind`, on a party's `Kind` and `Role` and on a document's `Type`; two circumstances and `RiskMitigated` on a submission; what a verification keeps of an entity, a structure and an authority; the rate 28 on a tax profile. Accepted, not landed; the number is the next free one ([features/due-diligence-entities.md](features/due-diligence-entities.md)) |
+| 2026-12-15 | `0088` | Companies, trusts and related parties (§11.32) landed: the script is written as §11.32 says, with the CHECK names that section gives ([features/due-diligence-entities.md](features/due-diligence-entities.md)) |
 | 2026-12-15 | `0087` | Review reasons (§11.31) landed: the script is written as §11.31 says, with the CHECK names that section gives ([features/due-diligence-review.md](features/due-diligence-review.md)) |
 | 2026-12-15 | `0087`, not written yet | Review reasons (§11.31): tables `DueDiligenceReviewReasons`, `DueDiligenceNoUpdateDecisions`, `DueDiligenceSubmissionReviewReasons` and `DueDiligenceReviewChecks`; `TenantRiskRatings.ReviewMonths`; the three review columns of `Tenants`. Accepted, not landed; the number is the next free one when it is written ([features/due-diligence-review.md](features/due-diligence-review.md)) |
 | 2026-12-15 | `0086` | Screening (§11.30, §15) landed: the script is written as §11.30 says, with the CHECK names that section gives, and the simulator's `0015_screening.sql` with `ScreeningEntries`, `ScreeningChecks` and the one row of `ScreeningSettings` ([features/due-diligence-screening.md](features/due-diligence-screening.md)) |

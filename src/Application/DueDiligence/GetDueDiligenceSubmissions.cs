@@ -85,12 +85,8 @@ public class GetDueDiligenceSubmissionQueryHandler(IApplicationDbContext db, ICu
             line.Returned,
             line.Decision,
             line.Discarded,
-            record!.Parties
-                .Select(party => new DueDiligenceSubmissionPartyDto(
-                    party.PublicId,
-                    party.Kind.ToString(),
-                    party.Role.ToString(),
-                    DueDiligenceReader.Person(submission.ParticularsOf(party))))
+            record!.PartiesIn(submission)
+                .Select(party => DueDiligenceReader.SubmissionPartyOf(party, submission, record.HolderKind))
                 .ToList(),
             DueDiligenceReader.Relationship(relationship),
             restsOn)

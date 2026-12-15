@@ -15,6 +15,10 @@ public static class AccountNameComparison
         return family.Length > 0 && Reduce(accountName).Contains(family, StringComparison.Ordinal);
     }
 
+    /// <summary>Due-diligence-entities R35: true when one of <paramref name="names"/> holds.</summary>
+    public static bool HoldsAny(string? accountName, IEnumerable<string?> names) =>
+        names.Any(name => Holds(accountName, name));
+
     /// <summary>The letters and digits of <paramref name="text"/>, lower case, with diacritics removed.</summary>
     public static string Reduce(string? text)
     {

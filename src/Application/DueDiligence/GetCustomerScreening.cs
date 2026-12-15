@@ -56,7 +56,10 @@ public class GetCustomerScreeningQueryHandler(
                 party.Screened,
                 party.Covering is { } covering ? view.Screening(covering, party.Current, hits, withResults: false) : null,
                 party.Pending is { } pending ? view.Screening(pending, party.Current, hits, withResults: false) : null,
-                ScreeningView.Ordered(party.Hits).Select(hit => view.Hit(hit)).ToList()))
+                ScreeningView.Ordered(party.Hits).Select(hit => view.Hit(hit)).ToList())
+            {
+                UnderDueDiligence = party.UnderDueDiligence
+            })
             .ToList();
         return new ScreeningReadDto(provider, settings.ApprovalWaits, settings.RepeatDays, screening.Screened, parties);
     }

@@ -153,6 +153,13 @@ public class RecordOwnSearchCommandHandler(IApplicationDbContext db, ICurrentUse
         }
 
         var submission = record.CurrentSubmission;
+
+        // Due-diligence-entities R32: a party in the current submission; a former one is not screened.
+        if (!submission.Holds(party))
+        {
+            throw new ValidationException([new ValidationFailure("Party", RecordIdentityVerificationCommandHandler.NotInSubmissionMessage)]);
+        }
+
         var particulars = submission.ParticularsOf(party);
         if (party.Kind != PartyKind.Person || ScreenedParticulars.Of(particulars) is null)
         {

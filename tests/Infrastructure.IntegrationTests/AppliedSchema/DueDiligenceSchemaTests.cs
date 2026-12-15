@@ -94,16 +94,16 @@ public class DueDiligenceSchemaTests
         exception.Message.ShouldContain("UX_DueDiligenceParties_RecordId_Customer");
     }
 
-    [TestCase("1", "CK_DueDiligenceRecords_HolderKind")]
-    [TestCase("2", "CK_DueDiligenceRecords_HolderKind")]
-    public async Task AReservedHolderKind_ViolatesTheCheck(string holderKind, string constraint)
+    [TestCase("3", "CK_DueDiligenceRecords_HolderKind")]
+    [TestCase("-1", "CK_DueDiligenceRecords_HolderKind")]
+    public async Task AnUnknownHolderKind_ViolatesTheCheck(string holderKind, string constraint)
     {
         await ShouldViolate($"{World()}{Record(holderKind)}", constraint);
     }
 
-    [TestCase("1", "0", "CK_DueDiligenceParties_Kind")]
-    [TestCase("0", "1", "CK_DueDiligenceParties_Role")]
-    public async Task AReservedPartyKindOrRole_ViolatesTheCheck(string kind, string role, string constraint)
+    [TestCase("2", "0", "CK_DueDiligenceParties_Kind")]
+    [TestCase("0", "2", "CK_DueDiligenceParties_Role")]
+    public async Task AnUnknownPartyKindOrRole_ViolatesTheCheck(string kind, string role, string constraint)
     {
         await ShouldViolate($"{World()}{Record()}{Party(kind, role)}", constraint);
     }
@@ -221,7 +221,9 @@ public class DueDiligenceSchemaTests
     private static async Task<DueDiligenceRecord> Load(ApplicationDbContext context, int customerId) =>
         await context.Set<DueDiligenceRecord>()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleAsync(row => row.CustomerId == customerId);
 
     private static void Stamp(DueDiligenceRecord record)
@@ -282,6 +284,8 @@ public class DueDiligenceSchemaTests
     {
         lines ??= ["N'12 Example Street'", "N'Kelburn'", "N'Wellington 6012'", "NULL"];
         return $"""
+            INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId])
+            VALUES ((SELECT MAX([Id]) FROM @submissions), (SELECT MAX([Id]) FROM @parties), @a_tenant);
             INSERT INTO [DueDiligencePersonParticulars]
                 ([SubmissionId], [PartyId], [TenantId], [FirstName], [MiddleNames], [FamilyName], [DateOfBirth],
                  [AddressLine1], [AddressLine2], [AddressLine3], [AddressLine4], [AddressCountry])

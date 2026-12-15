@@ -136,7 +136,11 @@ public class DueDiligenceLevelTests
     public void AsksFor_AddsTheAddressAndEachExaminedSource_AtTheEnhancedLevel()
     {
         var both = Prepared(Enhanced);
-        both.AsksFor(both.CustomerParty).ShouldBe(Enum.GetValues<VerifiedParticular>());
+        both.AsksFor(both.CustomerParty).ShouldBe(
+        [
+            VerifiedParticular.Name, VerifiedParticular.DateOfBirth, VerifiedParticular.Address,
+            VerifiedParticular.SourceOfWealth, VerifiedParticular.SourceOfFunds
+        ]);
 
         var fundsOnly = Prepared(EnhancedDueDiligence.Create([EnhancedCircumstance.HighRiskCountry], "Reason.", [ExaminedSource.SourceOfFunds]));
         fundsOnly.AsksFor(fundsOnly.CustomerParty).ShouldBe(

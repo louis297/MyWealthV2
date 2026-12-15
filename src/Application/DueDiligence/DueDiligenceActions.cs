@@ -107,9 +107,10 @@ internal static class DueDiligenceActions
         var submission = record.CurrentSubmission;
         var anythingUnverified = false;
         var covering = new List<int>();
-        foreach (var party in record.Parties)
+        // Due-diligence-entities R30, R34: every party in the submission, and what its level asks of it.
+        foreach (var party in record.PartiesIn(submission))
         {
-            var particulars = submission.ParticularsOf(party);
+            var particulars = submission.PartyParticularsOf(party);
             var relationship = EvidenceReader.RelationshipOf(party, submission);
             var asksFor = submission.AsksFor(party);
             anythingUnverified |= EvidenceReader.Unverified(party, submission, verifications).Count > 0;
@@ -123,6 +124,20 @@ internal static class DueDiligenceActions
         }
 
         return (anythingUnverified, covering);
+    }
+
+    /// <summary>Due-diligence-entities R6, R9: the PublicIds of the parties of <paramref name="record"/> that have a
+    /// document, removed or not, a verification or a screening.</summary>
+    public static async Task<IReadOnlyCollection<Guid>> PartiesWithEvidenceAsync(
+        IApplicationDbContext db, DueDiligenceRecord record, CancellationToken cancellationToken)
+    {
+        var ids = record.Parties.Select(party => party.Id).ToList();
+        var withEvidence = await db.IdentityDocuments.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId))
+            .Select(row => row.PartyId)
+            .Union(db.IdentityVerifications.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
+            .Union(db.DueDiligenceScreenings.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
+            .ToListAsync(cancellationToken);
+        return record.Parties.Where(party => withEvidence.Contains(party.Id)).Select(party => party.PublicId).ToHashSet();
     }
 
     /// <summary>R10, R16: a note that is required, trimmed, 1 to 1,000 characters.</summary>

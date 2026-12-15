@@ -31,6 +31,9 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string SourceNoteMessage = "Note is required when a source of wealth or of funds is verified.";
 
+    /// <summary>Due-diligence-entities R29.</summary>
+    public const string StructureNoteMessage = "Note is required when a structure is verified.";
+
     public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic or Other.";
 
     public const string DocumentsMessage = "Documents must name at most 5 documents of the party that are not removed, without a repeat.";
@@ -108,6 +111,29 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-enhanced R23: the source of funds it verified, as the record held it.</summary>
     public string? SourceOfFunds { get; private set; }
 
+    /// <summary>Due-diligence-entities R29.</summary>
+    public bool VerifiesStructure { get; private set; }
+
+    /// <summary>Due-diligence-entities R29.</summary>
+    public bool VerifiesAuthority { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: the legal name of an entity, when it verifies the name of one.</summary>
+    public string? LegalName { get; private set; }
+
+    public string? RegistrationNumber { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: what it kept of the structure, when it verifies it.</summary>
+    public string? LegalForm { get; private set; }
+
+    public string? Country { get; private set; }
+
+    public DateOnly? FormedOn { get; private set; }
+
+    public string? Structure { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: the authority it kept, when it verifies it.</summary>
+    public string? Authority { get; private set; }
+
     /// <summary>Due-diligence-enhanced R23: the address it verified, as the record held it, or null.</summary>
     public Address? VerifiedAddress => AddressLine1 is { } first && AddressCountry is { } country
         ? Address.FromStored(
@@ -152,7 +178,9 @@ public class IdentityVerification : BaseAuditableEntity
                 (VerifiesDateOfBirth, VerifiedParticular.DateOfBirth),
                 (VerifiesAddress, VerifiedParticular.Address),
                 (VerifiesSourceOfWealth, VerifiedParticular.SourceOfWealth),
-                (VerifiesSourceOfFunds, VerifiedParticular.SourceOfFunds)
+                (VerifiesSourceOfFunds, VerifiedParticular.SourceOfFunds),
+                (VerifiesStructure, VerifiedParticular.Structure),
+                (VerifiesAuthority, VerifiedParticular.Authority)
             }
             .Where(entry => entry.Set)
             .Select(entry => entry.Particular)
@@ -230,6 +258,9 @@ public class IdentityVerification : BaseAuditableEntity
             case null when verifies.Any(IsSource):
                 refusals.Add(new DueDiligenceRefusal(nameof(Note), SourceNoteMessage));
                 break;
+            case null when verifies.Contains(VerifiedParticular.Structure):
+                refusals.Add(new DueDiligenceRefusal(nameof(Note), StructureNoteMessage));
+                break;
             case null when method == VerificationMethod.Other:
                 refusals.Add(new DueDiligenceRefusal(nameof(Note), NoteRequiredMessage));
                 break;
@@ -253,7 +284,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// there.</summary>
     public static IReadOnlyList<DueDiligenceRefusal> EvidenceRefusalsOf(
         int partyId,
-        PersonParticulars particulars,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument?> documents,
@@ -264,11 +295,7 @@ public class IdentityVerification : BaseAuditableEntity
         {
             refusals.Add(new DueDiligenceRefusal(nameof(Verifies), SourcePartyMessage));
         }
-        else if ((verifies.Contains(VerifiedParticular.Name) && particulars.FamilyName is null)
-                 || (verifies.Contains(VerifiedParticular.DateOfBirth) && particulars.DateOfBirth is null)
-                 || (verifies.Contains(VerifiedParticular.Address) && particulars.Address is null)
-                 || (verifies.Contains(VerifiedParticular.SourceOfWealth) && relationship?.SourceOfWealth is null)
-                 || (verifies.Contains(VerifiedParticular.SourceOfFunds) && relationship?.SourceOfFunds is null))
+        else if (verifies.Any(particular => !Holds(now, particular, relationship)))
         {
             refusals.Add(new DueDiligenceRefusal(nameof(Verifies), VerifiesNotHeldMessage));
         }
@@ -286,6 +313,26 @@ public class IdentityVerification : BaseAuditableEntity
         return refusals;
     }
 
+    /// <summary>R23, due-diligence-enhanced R23, due-diligence-entities R29: whether the party holds what
+    /// <paramref name="particular"/> would verify. A person has no structure, an entity no date of birth, and only a
+    /// party that acts on behalf has an authority.</summary>
+    private static bool Holds(PartyParticulars now, VerifiedParticular particular, DueDiligenceRelationship? relationship) =>
+        (now.Entity, particular) switch
+        {
+            (null, VerifiedParticular.Name) => now.Person?.FamilyName is not null,
+            (null, VerifiedParticular.DateOfBirth) => now.Person?.DateOfBirth is not null,
+            (null, VerifiedParticular.Address) => now.Person?.Address is not null,
+            (null, VerifiedParticular.Structure) => false,
+            ({ } entity, VerifiedParticular.Name) => entity.LegalName is not null,
+            ({ }, VerifiedParticular.DateOfBirth) => false,
+            ({ } entity, VerifiedParticular.Address) => entity.Address is not null,
+            ({ } entity, VerifiedParticular.Structure) => entity.Structure is not null,
+            (_, VerifiedParticular.SourceOfWealth) => relationship?.SourceOfWealth is not null,
+            (_, VerifiedParticular.SourceOfFunds) => relationship?.SourceOfFunds is not null,
+            (_, VerifiedParticular.Authority) => now.Authority is not null,
+            _ => false
+        };
+
     /// <summary>R22 to R26: records a verification of <paramref name="partyId"/>, copying from
     /// <paramref name="particulars"/> and (due-diligence-enhanced R23) <paramref name="relationship"/> what it verifies.
     /// A refusal throws a <see cref="DomainException"/>.</summary>
@@ -293,7 +340,7 @@ public class IdentityVerification : BaseAuditableEntity
         int tenantId,
         int partyId,
         int submissionId,
-        PersonParticulars particulars,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument> documents,
@@ -309,15 +356,20 @@ public class IdentityVerification : BaseAuditableEntity
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
-                .Concat(EvidenceRefusalsOf(partyId, particulars, verifies, method, documents, relationship))
+                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship))
                 .FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }
 
+        var particulars = now.Person ?? PersonParticulars.Empty;
+        var entity = now.Entity;
         var name = verifies.Contains(VerifiedParticular.Name);
+        var personName = name && entity is null;
         var dateOfBirth = verifies.Contains(VerifiedParticular.DateOfBirth);
-        var address = verifies.Contains(VerifiedParticular.Address) ? particulars.Address : null;
+        var address = verifies.Contains(VerifiedParticular.Address) ? entity?.Address ?? particulars.Address : null;
+        var structure = verifies.Contains(VerifiedParticular.Structure);
+        var authority = verifies.Contains(VerifiedParticular.Authority);
         var wealth = verifies.Contains(VerifiedParticular.SourceOfWealth);
         var funds = verifies.Contains(VerifiedParticular.SourceOfFunds);
         var verification = new IdentityVerification
@@ -329,9 +381,18 @@ public class IdentityVerification : BaseAuditableEntity
             Method = method,
             VerifiesName = name,
             VerifiesDateOfBirth = dateOfBirth,
-            FirstName = name ? particulars.FirstName : null,
-            MiddleNames = name ? particulars.MiddleNames : null,
-            FamilyName = name ? particulars.FamilyName : null,
+            FirstName = personName ? particulars.FirstName : null,
+            MiddleNames = personName ? particulars.MiddleNames : null,
+            FamilyName = personName ? particulars.FamilyName : null,
+            LegalName = name && entity is not null ? entity.LegalName : null,
+            RegistrationNumber = name && entity is not null ? entity.RegistrationNumber : null,
+            VerifiesStructure = structure,
+            LegalForm = structure ? entity!.LegalForm : null,
+            Country = structure ? entity!.Country : null,
+            FormedOn = structure ? entity!.FormedOn : null,
+            Structure = structure ? entity!.Structure : null,
+            VerifiesAuthority = authority,
+            Authority = authority ? now.Authority : null,
             DateOfBirth = dateOfBirth ? particulars.DateOfBirth : null,
             VerifiesAddress = address is not null,
             AddressLine1 = address?.Lines.ElementAtOrDefault(0),
@@ -379,11 +440,11 @@ public class IdentityVerification : BaseAuditableEntity
 
     /// <summary>R28; due-diligence-enhanced R25: in force, verifies <paramref name="particular"/>, and what it kept
     /// equals <paramref name="now"/> or, for a source, <paramref name="relationship"/>, character for character.</summary>
-    public bool Covers(VerifiedParticular particular, PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
+    public bool Covers(VerifiedParticular particular, PartyParticulars now, DueDiligenceRelationship? relationship = null) =>
         IsInForce && Verifies.Contains(particular) && Matches(particular, now, relationship);
 
     /// <summary>R28; due-diligence-enhanced R25: everything it verified equals what the record holds now.</summary>
-    public bool MatchesParticulars(PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
+    public bool MatchesParticulars(PartyParticulars now, DueDiligenceRelationship? relationship = null) =>
         Verifies.All(particular => Matches(particular, now, relationship));
 
     /// <summary>R28; due-diligence-enhanced R17: of what the level asks for (<paramref name="asksFor"/>, the name and
@@ -391,7 +452,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// order.</summary>
     public static IReadOnlyList<VerifiedParticular> Unverified(
         IEnumerable<IdentityVerification> verifications,
-        PersonParticulars now,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular>? asksFor = null,
         DueDiligenceRelationship? relationship = null)
     {
@@ -400,6 +461,28 @@ public class IdentityVerification : BaseAuditableEntity
             .Where(particular => !list.Any(verification => verification.Covers(particular, now, relationship)))
             .ToList();
     }
+
+    private bool Matches(VerifiedParticular particular, PartyParticulars party, DueDiligenceRelationship? relationship) =>
+        (party.Entity, particular) switch
+        {
+            ({ } entity, VerifiedParticular.Name) => LegalName is not null
+                                                     && string.Equals(LegalName, entity.LegalName, StringComparison.Ordinal)
+                                                     && string.Equals(RegistrationNumber, entity.RegistrationNumber, StringComparison.Ordinal),
+            ({ } entity, VerifiedParticular.Address) => VerifiedAddress is { } kept
+                                                        && entity.Address is { } address
+                                                        && string.Equals(kept.Country, address.Country, StringComparison.Ordinal)
+                                                        && kept.Lines.SequenceEqual(address.Lines, StringComparer.Ordinal),
+            ({ } entity, VerifiedParticular.Structure) => Structure is not null
+                                                          && string.Equals(LegalForm, entity.LegalForm, StringComparison.Ordinal)
+                                                          && string.Equals(Country, entity.Country, StringComparison.Ordinal)
+                                                          && FormedOn == entity.FormedOn
+                                                          && string.Equals(Structure, entity.Structure, StringComparison.Ordinal),
+            ({ }, VerifiedParticular.DateOfBirth) => false,
+            (_, VerifiedParticular.Authority) => Authority is not null
+                                                 && string.Equals(Authority, party.Authority, StringComparison.Ordinal),
+            (null, VerifiedParticular.Structure) => false,
+            _ => Matches(particular, party.Person ?? PersonParticulars.Empty, relationship)
+        };
 
     private bool Matches(VerifiedParticular particular, PersonParticulars now, DueDiligenceRelationship? relationship) =>
         particular switch

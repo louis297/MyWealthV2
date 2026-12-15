@@ -272,7 +272,9 @@ public class DueDiligenceDecisionSchemaTests
     private static async Task<DueDiligenceRecord> Load(ApplicationDbContext context, int id) =>
         await context.DueDiligenceRecords
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(row => row.Parties)
             .Include(row => row.Submissions).ThenInclude(row => row.Particulars)
+            .Include(row => row.Submissions).ThenInclude(row => row.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(row => row.RestsOn)
             .SingleAsync(row => row.Id == id);
 
@@ -312,6 +314,7 @@ public class DueDiligenceDecisionSchemaTests
         INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
         VALUES (NEWID(), @a_tenant, @record, 0, 0, SYSDATETIMEOFFSET(), N'test');
         DECLARE @party int = SCOPE_IDENTITY();
+        INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId]) VALUES (@submission, @party, @a_tenant);
         INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FirstName], [FamilyName], [DateOfBirth])
         VALUES (@submission, @party, @a_tenant, N'Jordan', N'Lee', '1984-03-17');
         DECLARE @verification int;

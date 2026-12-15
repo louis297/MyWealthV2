@@ -15,5 +15,12 @@ public enum VerifiedParticular
     SourceOfWealth = 3,
 
     /// <summary>The source of funds of the relationship; on the Customer party only.</summary>
-    SourceOfFunds = 4
+    SourceOfFunds = 4,
+
+    /// <summary>Due-diligence-entities R29: the legal form, the country, the day of formation and the structure of an
+    /// entity.</summary>
+    Structure = 5,
+
+    /// <summary>Due-diligence-entities R29: the authority of a party that acts on behalf of the Customer.</summary>
+    Authority = 6
 }

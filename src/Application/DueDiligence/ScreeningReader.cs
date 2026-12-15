@@ -30,6 +30,10 @@ public sealed record PartyScreening(
     DueDiligenceScreening? Pending,
     IReadOnlyList<ScreeningHit> Hits)
 {
+    /// <summary>Due-diligence-entities R32: whether the party is under due diligence in the current submission, and so
+    /// asked to be screened.</summary>
+    public bool UnderDueDiligence { get; init; } = true;
+
     /// <summary>R16: a screening covers the party and no hit of it waits for a decision.</summary>
     public bool Screened => Covering is not null && HitsToDecide == 0;
 
@@ -40,15 +44,19 @@ public sealed record PartyScreening(
 /// <summary>R16, R33 to R35, R38, R41: the screening of the parties of the kind Person of a current submission.</summary>
 public sealed record RecordScreening(IReadOnlyList<PartyScreening> Parties)
 {
-    /// <summary>R16: every party is screened. A record with no party is not.</summary>
-    public bool Screened => Parties.Count > 0 && Parties.All(party => party.Screened);
+    /// <summary>Due-diligence-entities R32: the parties asked to be screened, the persons under due diligence.</summary>
+    private IEnumerable<PartyScreening> Asked => Parties.Where(party => party.UnderDueDiligence);
 
-    /// <summary>R34: a screening covers every party.</summary>
-    public bool Covered => Parties.Count > 0 && Parties.All(party => party.Covering is not null);
+    /// <summary>R16, due-diligence-entities R32, R33: every person under due diligence is screened, and no hit of a
+    /// party in the submission waits for a decision. A record with no such person is not.</summary>
+    public bool Screened => Asked.Any() && Asked.All(party => party.Covering is not null) && HitsToDecide == 0;
+
+    /// <summary>R34: a screening covers every person under due diligence.</summary>
+    public bool Covered => Asked.Any() && Asked.All(party => party.Covering is not null);
 
     public ScreeningState State =>
         Covered ? ScreeningState.Answered
-        : Parties.Any(party => party.Pending is not null) ? ScreeningState.Waiting
+        : Asked.Any(party => party.Pending is not null) ? ScreeningState.Waiting
         : ScreeningState.NotAsked;
 
     public int HitsToDecide => Parties.Sum(party => party.HitsToDecide);
@@ -88,11 +96,10 @@ public static class ScreeningReader
             return RecordScreening.None;
         }
 
+        // Due-diligence-entities R32, R33: the persons in the current submission; a former party holds nothing.
         var submission = record.CurrentSubmission;
-        var parties = record.Parties
+        var parties = record.PartiesIn(submission)
             .Where(party => party.Kind == PartyKind.Person)
-            .OrderBy(party => party.Role)
-            .ThenBy(party => party.Id)
             .Select(party =>
             {
                 var current = submission.ParticularsOf(party);
@@ -108,7 +115,10 @@ public static class ScreeningReader
                         .OrderBy(screening => screening.RequestedAt)
                         .ThenBy(screening => screening.Id)
                         .FirstOrDefault(),
-                    hits.Where(hit => hit.PartyId == party.Id).ToList());
+                    hits.Where(hit => hit.PartyId == party.Id).ToList())
+                {
+                    UnderDueDiligence = submission.IsUnderDueDiligence(party)
+                };
             })
             .ToList();
         return new RecordScreening(parties);

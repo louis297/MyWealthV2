@@ -71,7 +71,9 @@ public class RequestRepeatScreenings(
     {
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.ApprovedSubmission is not { } approved)
         {
@@ -84,7 +86,9 @@ public class RequestRepeatScreenings(
             .Where(screening => screening.RecordId == recordId && screening.Kind == ScreeningKind.Provider)
             .ToListAsync(cancellationToken);
         var written = 0;
-        foreach (var party in record.Parties.Where(party => party.Kind == PartyKind.Person))
+        // Due-diligence-entities R32: each person under due diligence in the approved submission.
+        foreach (var party in record.PartiesIn(approved)
+                     .Where(party => party.Kind == PartyKind.Person && approved.IsUnderDueDiligence(party)))
         {
             // R14: the repeat screens the approved particulars: the Customer the firm took on.
             var particulars = approved.ParticularsOf(party);

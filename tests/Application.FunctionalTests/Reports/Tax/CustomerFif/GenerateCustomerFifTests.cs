@@ -119,6 +119,24 @@ public class GenerateCustomerFifTests : TestBase
     }
 
     [Test]
+    public async Task ACustomerThatBecameACompanyBeforeTheJob_FailsWithNoFile()
+    {
+        var world = await TaxYearWorld.CreateAsync();
+        await GrantAsync(world.Tenant.PublicId);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(world.Token, world.Customer.PublicId);
+        var executionId = await RequestAsync(world.Token, world.Customer.PublicId, 2026);
+
+        await DueDiligence.DueDiligenceFixture.SetHolderKindAsync(world.Customer.PublicId, Domain.Enums.HolderKind.Company);
+        await RunAsync(executionId);
+
+        var row = await ReadExecutionAsync(executionId);
+        row.Status.ShouldBe("Failed");
+        row.ErrorMessage.ShouldBe("A FIF report is made for a customer who is one person.");
+        row.ResultStorageKey.ShouldBeNull();
+        File.Exists(PathOf(world.Tenant.PublicId, executionId)).ShouldBeFalse();
+    }
+
+    [Test]
     public async Task NothingOfAnotherTenantsCustomer_IsInThePdf()
     {
         var world = await TaxYearWorld.CreateAsync();

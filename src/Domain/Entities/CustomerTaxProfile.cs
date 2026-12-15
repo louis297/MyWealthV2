@@ -33,8 +33,11 @@ public class CustomerTaxProfile : BaseAuditableEntity
     /// <summary>The profile of a Customer with no row (R2): <c>NewZealand</c>, IRD number not held, no rate.</summary>
     public static CustomerTaxProfile NotProvided => new();
 
-    /// <summary>R4 for the stored attributes.</summary>
+    /// <summary>R4 for the stored attributes, of a Customer with no due diligence record or an individual's.</summary>
     public Withholding Withholding => WithholdingRates.For(this);
+
+    /// <summary>R4, due-diligence-entities R37: for a Customer of <paramref name="holderKind"/>.</summary>
+    public Withholding WithholdingFor(HolderKind? holderKind) => WithholdingRates.For(this, holderKind);
 
     /// <summary>The first write (R6).</summary>
     public static CustomerTaxProfile Create(
@@ -44,10 +47,11 @@ public class CustomerTaxProfile : BaseAuditableEntity
         bool irdNumberHeld,
         decimal? rwtRatePercent,
         int updatedByUserId,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        HolderKind? holderKind = null)
     {
         var profile = new CustomerTaxProfile { TenantId = tenantId, UserId = userId };
-        profile.Set(residency, irdNumberHeld, rwtRatePercent, updatedByUserId, updatedAt);
+        profile.Set(residency, irdNumberHeld, rwtRatePercent, updatedByUserId, updatedAt, holderKind);
         return profile;
     }
 
@@ -57,9 +61,10 @@ public class CustomerTaxProfile : BaseAuditableEntity
         bool irdNumberHeld,
         decimal? rwtRatePercent,
         int updatedByUserId,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        HolderKind? holderKind = null)
     {
-        if (RefusalOf(residency, irdNumberHeld, rwtRatePercent) is { } refusal)
+        if (RefusalOf(residency, irdNumberHeld, rwtRatePercent, holderKind) is { } refusal)
         {
             throw new DomainException(refusal);
         }
@@ -71,8 +76,10 @@ public class CustomerTaxProfile : BaseAuditableEntity
         UpdatedAt = updatedAt;
     }
 
-    /// <summary>R3: why the three attributes cannot be stored, or <c>null</c> when they can.</summary>
-    public static string? RefusalOf(TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent)
+    /// <summary>R3: why the three attributes cannot be stored, or <c>null</c> when they can. Due-diligence-entities R38:
+    /// the rate is one of those <paramref name="holderKind"/> may choose.</summary>
+    public static string? RefusalOf(
+        TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent, HolderKind? holderKind = null)
     {
         if (!Enum.IsDefined(residency))
         {
@@ -84,9 +91,11 @@ public class CustomerTaxProfile : BaseAuditableEntity
             return null;
         }
 
-        if (!WithholdingRates.IsElective(rate))
+        if (!WithholdingRates.RatesFor(holderKind).Contains(rate))
         {
-            return "RWT rate must be 10.5, 17.5, 30, 33 or 39.";
+            return holderKind == HolderKind.Company
+                ? "RwtRatePercent must be 28, 33 or 39 for a company."
+                : "RWT rate must be 10.5, 17.5, 30, 33 or 39.";
         }
 
         if (residency == TaxResidency.Overseas)

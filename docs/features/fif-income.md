@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-07
+last_updated: 2026-12-15
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -235,7 +235,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R1 | **Part of the tax year read.** FIF income is a field of the item of `GET /users/customers/{customerId}/tax-years/{taxYear}` and of each of its tax holdings. There is no route of its own. Access, scope, the 401, 403 and 404 cases, and which tax years can be read are those of tax-year-events R1, R4 and R30. No new permission and no new problem code. |
-| R2 | **A read only, and whatever the threshold test says.** tax-year-events R2 holds: nothing is written, no lock is taken, and the Customer's tax profile is not read. The income is computed for every tax year that can be read, whether `threshold.outcome` is `Above`, `NotAbove` or `Unknown`: the test decides whether the result applies, not how it is computed (roadmap TR3, TR4), and a person below the threshold may choose to apply the rules (S2 ¶8). An `Overseas` Customer gets the same answer as a `NewZealand` one; what the report does with it is [fif-report.md](fif-report.md) R8: an `Overseas` Customer gets no report. |
+| R2 | **A read only, and whatever the threshold test says.** tax-year-events R2 holds: nothing is written, no lock is taken, and the Customer's tax profile is not read. The income is computed for every tax year that can be read, whether `threshold.outcome` is `Above`, `NotAbove` or `Unknown`: the test decides whether the result applies, not how it is computed (roadmap TR3, TR4), and a person below the threshold may choose to apply the rules (S2 ¶8). An `Overseas` Customer gets the same answer as a `NewZealand` one; what the report does with it is [fif-report.md](fif-report.md) R8: an `Overseas` Customer gets no report. A Customer whose kind of holder is `Company` or `Trust` gets the same answer too, worked out by the rules of one person, which most of them are not under; such a Customer gets no report ([fif-report.md](fif-report.md) R8; [due-diligence-entities.md](due-diligence-entities.md) R39; accepted 2026-12-15, landed 2026-12-15). |
 
 ### 4.2 Which tax holdings, and what is read
 
@@ -686,6 +686,8 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R2: the read answers for every kind of holder, by the rules of one person; a company and a trust get no FIF report (note). No rule changed. Accepted, not landed |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out, R2, §9 and "Still open": what the report prints for an incomplete result and for a holding where FDR is not allowed is its R17, R20 and §4.7; the foreign tax beside the income is its R22; there is no run over every Customer (its R5). The two TR5 lines go |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out and "Still open": the income summary is that spec; the TR6 line goes |
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |

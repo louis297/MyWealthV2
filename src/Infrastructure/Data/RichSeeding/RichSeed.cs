@@ -138,6 +138,11 @@ public static class RichSeed
             await RichSeedDueDiligence.ReviewAsync(services, settings, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: review reasons done");
 
+            // Due-diligence-entities §9.1: a trust and a company approved, and a trust in preparation.
+            step = "companies and trusts";
+            var entities = await RichSeedDueDiligence.EntitiesAsync(services, checks.Password!, cancellationToken);
+            logger.LogInformation("Rich seed: {Records} records of a company and of trusts done", entities);
+
             step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));

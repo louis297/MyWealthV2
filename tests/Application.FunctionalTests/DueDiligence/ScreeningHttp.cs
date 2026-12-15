@@ -192,7 +192,9 @@ internal static class ScreeningHttp
         var customer = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking().SingleAsync(user => user.PublicId == customerPublicId);
         return await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(record => record.Parties)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Parties)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleAsync(record => record.CustomerId == customer.Id);
     }
 }

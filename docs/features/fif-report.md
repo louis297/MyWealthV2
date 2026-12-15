@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-07
+last_updated: 2026-12-15
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -282,7 +282,7 @@ What the summary says in other cases:
 | --- | --- |
 | R6 | **Parameters.** `{ "customerId": "uuid", "taxYear": 2026 }`. Both are required: a missing `customerId` → 400 `errors.customerId`, `customerId is required.`; a missing `taxYear` → 400 `errors.taxYear`, `taxYear is required.` `taxYear` is a JSON whole number; a string, a fraction or any other type → 400 `errors.parameters`, `parameters are not valid.`, as a wrong type is in every report. Any other field → 400 `errors.parameters`, `unknown field.` (reports §6.2). The stored snapshot is `{ customerId, taxYear }`. |
 | R7 | **Which tax years (roadmap Q13).** Those the tax year read answers (tax-year-events R4), checked with the platform's clock when the request is made. Below 2009 → 400 `errors.taxYear`, `taxYear must be 2009 or later.` A tax year that has not ended, or whose 31 March is not final yet → 400 `errors.taxYear`, `Tax year {Y} can be reported from 2 April {Y}.` There is no report of a tax year in progress. A tax year in which the Customer held nothing is reported (R25). |
-| R8 | **Tax residency (roadmap Q14).** After the scope check of R2, the request reads the Customer's tax profile (interest-run R2; a Customer with no saved profile reads as `NewZealand`). `Overseas` → 400 `errors.customerId`, `A FIF report is made for a customer whose tax residency is New Zealand.` The check runs after the scope check, so a caller who may not read the Customer gets 404 and learns nothing. The generator reads the profile again; `Overseas` then → the execution is `Failed` and no file is written. The profile has no date and no history: the residency is the one on file when the report is asked for, not the one of the tax year. The PDF prints it and says so (R15, R16). The platform does not store whether the Customer is a transitional resident or chose to apply the rules; for a `NewZealand` Customer the report always shows the threshold test and both methods. Sources: S2 ¶4, "The FIF rules apply only to a New Zealand tax resident"; S2 ¶5; S1 p.4. |
+| R8 | **Tax residency (roadmap Q14).** After the scope check of R2, the request reads the Customer's tax profile (interest-run R2; a Customer with no saved profile reads as `NewZealand`). `Overseas` → 400 `errors.customerId`, `A FIF report is made for a customer whose tax residency is New Zealand.` The check runs after the scope check, so a caller who may not read the Customer gets 404 and learns nothing. The generator reads the profile again; `Overseas` then → the execution is `Failed` and no file is written. The profile has no date and no history: the residency is the one on file when the report is asked for, not the one of the tax year. The PDF prints it and says so (R15, R16). The platform does not store whether the Customer is a transitional resident or chose to apply the rules; for a `NewZealand` Customer the report always shows the threshold test and both methods. Sources: S2 ¶4, "The FIF rules apply only to a New Zealand tax resident"; S2 ¶5; S1 p.4. **Kind of holder.** After the check of the tax residency, the request reads the kind of holder of the Customer's due diligence record. `Company` or `Trust` → 400 `errors.customerId`, `A FIF report is made for a customer who is one person.` The generator reads it again; then the execution is `Failed` and no file is written. A Customer with no record is reported as before. The threshold test and the choice between two methods that the report states are rules of a natural person ([due-diligence-entities.md](due-diligence-entities.md) R39; accepted 2026-12-15, landed 2026-12-15). |
 
 ### 4.3 Generation
 
@@ -720,6 +720,8 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R8: no report for a Customer whose kind of holder is `Company` or `Trust`. Accepted, not landed |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out, point 12 and "Still open": the income summary is that spec, no longer TR6. "Found while writing": the form and the return guide were read there. No rule and no word of the PDF changes |
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R9: the two fields come from the one read. R15: the header line. R16: the two forms of statement 7 and their source. §2 Out and "Still open" |

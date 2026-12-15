@@ -18,7 +18,12 @@ public sealed record ScreeningPartyDto(
     bool Screened,
     ScreeningItemDto? Covering,
     ScreeningItemDto? Pending,
-    IReadOnlyList<ScreeningHitDto> Hits);
+    IReadOnlyList<ScreeningHitDto> Hits)
+{
+    /// <summary>Due-diligence-entities R32: whether the party is under due diligence, and so asked to be screened.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public bool UnderDueDiligence { get; init; }
+}
 
 /// <summary>§8.1: the name and the date of birth a screening screened.</summary>
 public sealed record ScreenedDto(string? FirstName, string? MiddleNames, string FamilyName, DateOnly DateOfBirth);

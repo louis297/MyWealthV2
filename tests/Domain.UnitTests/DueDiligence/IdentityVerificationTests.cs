@@ -81,12 +81,12 @@ public class IdentityVerificationTests
     }
 
     [Test]
-    public void Verifies_IsOneToFive_WithoutARepeat()
+    public void Verifies_IsOneOrMoreOfTheNames_WithoutARepeat()
     {
         Fields(Shape([], VerificationMethod.Other, note: "n")).ShouldBe(["Verifies"]);
         Fields(Shape([VerifiedParticular.Name, VerifiedParticular.Name], VerificationMethod.Other, note: "n"))
             .ShouldBe(["Verifies"]);
-        Fields(Shape([(VerifiedParticular)5], VerificationMethod.Other, note: "n")).ShouldBe(["Verifies"]);
+        Fields(Shape([(VerifiedParticular)7], VerificationMethod.Other, note: "n")).ShouldBe(["Verifies"]);
         Shape(Both, VerificationMethod.Other, note: "n").ShouldBeEmpty();
         Shape(Enum.GetValues<VerifiedParticular>(), VerificationMethod.Other, note: "n").ShouldBeEmpty();
         Shape([VerifiedParticular.Address], VerificationMethod.InPerson, documents: 1).ShouldBeEmpty();

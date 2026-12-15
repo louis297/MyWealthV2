@@ -216,7 +216,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34, the screening of §8.35 and the review reasons of §8.36: account monitoring, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34, the screening of §8.35, the review reasons of §8.36 and the companies, trusts and related parties of §8.37: account monitoring, electronic identity verification, other kinds of holder and joint holders ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -860,7 +860,7 @@ Invariants: a day has a factor if and only if it is complete and closes a sub-pe
 
 ### 8.31 Due diligence record (accepted 2026-12-12, landed 2026-12-12 — due-diligence-records slice)
 
-[features/due-diligence-records.md](features/due-diligence-records.md) §5. What a firm holds to know who a Customer is and why the Customer is with the firm. It is beside the `User` and changes nothing of it.
+[features/due-diligence-records.md](features/due-diligence-records.md) §5. What a firm holds to know who a Customer is and why the Customer is with the firm. It is beside the `User` and changes nothing of it. The kinds `Company` and `Trust`, a party of the kind `Entity` and related parties are §8.37 (accepted 2026-12-15, landed 2026-12-15).
 
 | Type | Kind | Notes |
 | --- | --- | --- |
@@ -967,6 +967,25 @@ Invariants: a screening keeps a family name and a date of birth; a `Pending` one
 | `DueDiligenceReviewCheck` | Entity | One row per record: when the platform last checked it |
 
 Invariants: a reason belongs to a record that has an approved submission, and names one; a reason of a kind other than `RaisedByPerson` has a fact key and no person, and a record has at most one reason per kind and fact key; a `RaisedByPerson` reason has a person and a note; a closed reason has how, who and when, and names a submission exactly when an approval closed it and a decision exactly when a no-update decision did; a no-update decision closed at least one reason. A record is due for review while it has an open reason; that, the next review day and who reads which reason are worked out by readers in Application and are not stored. No flow reads any of it. No domain event.
+
+### 8.37 Companies, trusts and related parties (accepted 2026-12-15, landed 2026-12-15 — due-diligence-entities slice)
+
+[features/due-diligence-entities.md](features/due-diligence-entities.md) §5. Who a Customer is when it is not one person, and who is behind it or acts for it. No aggregate is added: the record of §8.31 holds more.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `HolderKind`, `PartyKind`, `PartyRole` | Enums (changed) | `Individual`, `Company`, `Trust`; `Person`, `Entity`; `Customer`, `Related`. No reserved name |
+| `EntityParticulars` | Value object | `LegalName`, `LegalForm`, `Country`, `RegistrationNumber`, `FormedOn`, `Address?`, `Structure`, and for the Customer party of a trust `BeneficiaryClasses` and `CharitableObjects` |
+| `PartyStanding` | Value object | What a related party is to the Customer in one submission: `Positions`, `BeneficialOwner`, `ActsOnBehalf`, `Authority`, `HoldsLogin`, `Note`. `UnderDueDiligence`: a beneficial owner or a party that acts on behalf |
+| `PartyPosition`, `BeneficialOwnershipBasis` | Enums | `Trustee`, `Settlor`, `Protector`, `Beneficiary`, `Director`, `Shareholder`, `NomineeDirector`, `NomineeShareholder`; `Ownership`, `Control` |
+| `DueDiligenceSubmissionParty`, `DueDiligenceEntityParticulars` | Entities, children of a submission | A party in a submission with its standing; the entity particulars of a party in a submission |
+| `DueDiligenceRecord` | Aggregate (changed) | `Prepare` takes the kind and every party, keeps a related party by its id, adds one and drops one, and refuses a change of kind after a decision or with evidence on the Customer party. `Missing()` and `MissingOf(party)` by kind and by party; `AsksFor(party)`; `PartiesIn(submission)`, `FormerParties` |
+| `EnhancedCircumstance`, `EnhancedDueDiligence` | Enum; value object (changed) | Add `PersonalAssetVehicle` and `NomineeArrangement`; gains `RiskMitigated`, for a trust with no further circumstance |
+| `IdentityDocumentType`, `VerifiedParticular`, `IdentityVerification` | Enums; aggregate (changed) | Five entity document types; `Structure` and `Authority`; a verification may be of an entity and keeps a legal name, the values of a structure and an authority |
+| `DueDiligenceItem` | Enum (changed) | The names of what a company, a trust and a related party lack |
+| `WithholdingRates` | Constants (changed) | The RWT rates and the default of a `Company`; `RatesFor(HolderKind?)` |
+
+Invariants: a record has exactly one party of the role `Customer`, of the kind its kind of holder gives; a submission holds the Customer party and at most 29 related parties, each once; a related party in a submission has a position, a beneficial ownership or an authority to act, and its positions are of the record's kind of holder; a beneficial owner and the holder of the login are persons, at most one party of a submission holds the login, and it acts on behalf; `RiskMitigated` is held only by a trust whose one circumstance is `PersonalAssetVehicle`; the kind of holder does not change once the record has a decision. The platform derives no beneficial owner and holds no share of ownership. No domain event.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1101,3 +1120,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-15 | Screening landed (§8.35; [features/due-diligence-screening.md](features/due-diligence-screening.md)): the types as §8.35 names them, with `ScreenedParticulars`, `ScreeningEntry` and `ApprovalScreening` beside them and `ScreeningHoldException`, which an approval throws after its status and four-eyes checks. No rule changed |
 | 2026-12-15 | Review reasons (§4.1, §7, §8.33, §8.36): `DueDiligenceReviewReason`, `NoUpdateDecision`, their enums, `ReviewSchedule`, `AccountNameComparison`, `ReviewSettings` and `Tenant.Review`, `ReviewMonths` on a risk rating, and the reasons a submission answers. Accepted, not landed. No event ([features/due-diligence-review.md](features/due-diligence-review.md)) |
 | 2026-12-15 | Review reasons landed (§8.36; [features/due-diligence-review.md](features/due-diligence-review.md)): the types as §8.36 names them, with `DueDiligenceSubmissionReviewReason` for what a submission answers and `DueDiligenceRecord.LastReviewedAt`. No rule changed |
+| 2026-12-15 | Companies, trusts and related parties (§7, §8.31, §8.37): the kinds `Company` and `Trust`, the party kind `Entity` and the role `Related`, `EntityParticulars`, `PartyStanding` with its positions and bases, the parties of a submission, two circumstances and `RiskMitigated`, five document types, `Structure` and `Authority` on a verification, and the RWT rates of a company. Accepted, not landed. No aggregate and no event ([features/due-diligence-entities.md](features/due-diligence-entities.md)) |
+| 2026-12-15 | Companies, trusts and related parties landed (§8.37; [features/due-diligence-entities.md](features/due-diligence-entities.md)): the types as §8.37 names them, with `DueDiligencePartyEntry` for an entry of a write, `PartyParticulars` for what a verification reads of a party, `PlannedEntityCustomer` in the rich seed, and `DueDiligenceRecord.AccountNamesOf` for R35. No rule changed |

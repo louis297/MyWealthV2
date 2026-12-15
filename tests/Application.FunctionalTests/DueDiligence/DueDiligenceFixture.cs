@@ -24,7 +24,9 @@ internal static class DueDiligenceFixture
             .SingleAsync(person => person.PublicId == customerPublicId && person.Role == UserRole.Customer);
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(row => row.Submissions).ThenInclude(submission => submission.RestsOn)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
         if (record?.Status == DueDiligenceSubmissionStatus.Approved)
@@ -102,7 +104,9 @@ internal static class DueDiligenceFixture
 
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
         if (record is null)
         {
@@ -136,6 +140,18 @@ internal static class DueDiligenceFixture
         }
 
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Sets the kind of holder of the record of <paramref name="customerPublicId"/> straight in the database,
+    /// for a test of what reads the kind alone (due-diligence-entities R37, R39). The parties are not changed.</summary>
+    public static async Task SetHolderKindAsync(Guid customerPublicId, HolderKind kind)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customerId = await db.DomainUsers.IgnoreQueryFilters()
+            .Where(person => person.PublicId == customerPublicId).Select(person => person.Id).SingleAsync();
+        (await db.DueDiligenceRecords.IgnoreQueryFilters().Where(record => record.CustomerId == customerId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(record => record.HolderKind, kind))).ShouldBe(1);
     }
 
     private static void Stamp(DueDiligenceRecord record)

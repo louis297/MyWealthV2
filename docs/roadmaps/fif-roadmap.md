@@ -3,7 +3,7 @@ title: FIF tax report roadmap
 status: note
 language: en
 created: 2026-11-27
-updated: 2026-12-01
+updated: 2026-12-15
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -124,7 +124,7 @@ A planning summary of the rules for an individual. Sources are in §11; the code
 
 | Area | Today | Where |
 | --- | --- | --- |
-| Whose tax it is | A Customer is one person. There is no joint holder, trust or company | interest-run §2 Out, ADR 0020 |
+| Whose tax it is | A Customer was one person: there was no joint holder, trust or company. Since KY8 of the KYC roadmap a Customer may be a company or a trust ([features/due-diligence-entities.md](../features/due-diligence-entities.md); accepted 2026-12-15, landed 2026-12-15). The tax-year features of this roadmap are still those of one person: such a Customer gets no FIF report, and the tax of a company or a trust is not planned here | interest-run §2 Out, ADR 0020, fif-report R8 |
 | Tax residency | The tax profile says `NewZealand` or `Overseas`. Nothing says transitional resident, and nothing has a date | interest-run R2 |
 | What is foreign | An Instrument had a symbol, a name and a quote currency, and no country, exchange, ISIN or kind. Since TR1 (accepted 2026-11-27) it also has an issuer country and a FIF treatment per tax year; exchange, ISIN and kind stay out. A dividend states its tax source (`NewZealand` or `Foreign`), on the dividend; it is not checked against the issuer country | instruments §6.1, instrument-tax-attributes, dividends R39 |
 | Instruments | A Tenant's catalog. There is no platform-wide Instrument | instruments §5 |
