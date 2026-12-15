@@ -250,7 +250,29 @@ public record DueDiligenceSubmissionDto(
 }
 
 /// <summary>Due-diligence-decision R41: a party of a submission, with its content.</summary>
-public sealed record DueDiligenceSubmissionPartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
+[JsonDerivedType(typeof(DueDiligenceSubmissionPartyDto))]
+[JsonDerivedType(typeof(DueDiligenceSubmissionRelatedPartyDto))]
+public record DueDiligenceSubmissionPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligencePersonDto? Person,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DueDiligenceEntityDto? Entity);
+
+/// <summary>Due-diligence-entities R42: a related party as the submission kept it.</summary>
+public sealed record DueDiligenceSubmissionRelatedPartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    DueDiligencePersonDto? Person,
+    DueDiligenceEntityDto? Entity,
+    IReadOnlyList<string> Positions,
+    IReadOnlyList<string>? BeneficialOwner,
+    bool ActsOnBehalf,
+    string? Authority,
+    bool HoldsLogin,
+    string? Note)
+    : DueDiligenceSubmissionPartyDto(Id, Kind, Role, Person, Entity);
 
 /// <summary>Due-diligence-decision R41: one submission with its content and the verifications it rests on.</summary>
 public sealed record DueDiligenceSubmissionItemDto(

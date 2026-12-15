@@ -199,6 +199,29 @@ internal static class DueDiligenceReader
         };
     }
 
+    /// <summary>Due-diligence-entities R42: a party as <paramref name="submission"/> holds it, without what the current
+    /// submission lacks or leaves unverified.</summary>
+    public static DueDiligenceSubmissionPartyDto SubmissionPartyOf(
+        DueDiligenceParty party, DueDiligenceSubmission submission, HolderKind holderKind)
+    {
+        var person = PersonOf(party, submission);
+        var entity = EntityOf(party, submission, holderKind);
+        return submission.StandingOf(party) is { } standing
+            ? new DueDiligenceSubmissionRelatedPartyDto(
+                party.PublicId,
+                party.Kind.ToString(),
+                party.Role.ToString(),
+                person,
+                entity,
+                standing.Positions.Select(position => position.ToString()).ToList(),
+                standing.BeneficialOwner?.Select(basis => basis.ToString()).ToList(),
+                standing.ActsOnBehalf,
+                standing.Authority,
+                standing.HoldsLogin,
+                standing.Note)
+            : new DueDiligenceSubmissionPartyDto(party.PublicId, party.Kind.ToString(), party.Role.ToString(), person, entity);
+    }
+
     /// <summary>Due-diligence-entities R41: the person of <paramref name="party"/>, or null for an entity.</summary>
     public static DueDiligencePersonDto? PersonOf(DueDiligenceParty party, DueDiligenceSubmission submission) =>
         party.Kind == PartyKind.Person ? Person(submission.ParticularsOf(party)) : null;

@@ -661,8 +661,11 @@ public class DueDiligenceRecord : BaseAuditableEntity
         return next;
     }
 
-    /// <summary>R12: gives up a submission in preparation that follows a decided one, and clears its content.</summary>
-    public void Discard(DueDiligenceActor by, DateTimeOffset at)
+    /// <summary>R12: gives up a submission in preparation that follows a decided one, and clears its content.
+    /// Due-diligence-entities R9, R34: its related parties leave it; one that has no evidence and is in no other
+    /// submission is deleted. <paramref name="withEvidence"/> holds the PublicIds of the parties that have a document, a
+    /// verification or a screening.</summary>
+    public void Discard(DueDiligenceActor by, DateTimeOffset at, IReadOnlyCollection<Guid>? withEvidence = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.InPreparation, "discarded");
         var decidedBefore = _submissions.Any(other =>
@@ -674,6 +677,16 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         submission.Discard(by, at, _parties);
+        foreach (var party in _parties.Where(party => party.Role == PartyRole.Related && submission.HasRowOf(party)).ToList())
+        {
+            var hasEvidence = withEvidence?.Contains(party.PublicId) == true;
+            submission.TakeOut(party, keepRow: hasEvidence);
+            if (!hasEvidence && !_submissions.Any(other => other.HasRowOf(party)))
+            {
+                _parties.Remove(party);
+            }
+        }
+
         Refresh(at);
     }
 

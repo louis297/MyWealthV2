@@ -630,7 +630,7 @@ public class SaveCustomerDueDiligenceCommandHandler(
 
             // Due-diligence-entities R6: the kind changes only before a decision and before any evidence of the
             // Customer party.
-            var withEvidence = await PartiesWithEvidenceAsync(record, cancellationToken);
+            var withEvidence = await DueDiligenceActions.PartiesWithEvidenceAsync(db, record, cancellationToken);
             if (record.KindChangeRefusal(holderKind, withEvidence.Contains(record.CustomerParty.PublicId)) is { } kindRefusal)
             {
                 throw new Common.Exceptions.ValidationException(
@@ -663,20 +663,6 @@ public class SaveCustomerDueDiligenceCommandHandler(
             // Another first write won the race on the Customer's one record (R4).
             throw new ConcurrencyException();
         }
-    }
-
-    /// <summary>Due-diligence-entities R6, R9: the PublicIds of the parties of <paramref name="record"/> that have a
-    /// document, removed or not, a verification or a screening.</summary>
-    private async Task<IReadOnlyCollection<Guid>> PartiesWithEvidenceAsync(
-        DueDiligenceRecord record, CancellationToken cancellationToken)
-    {
-        var ids = record.Parties.Select(party => party.Id).ToList();
-        var withEvidence = await db.IdentityDocuments.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId))
-            .Select(row => row.PartyId)
-            .Union(db.IdentityVerifications.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
-            .Union(db.DueDiligenceScreenings.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
-            .ToListAsync(cancellationToken);
-        return record.Parties.Where(party => withEvidence.Contains(party.Id)).Select(party => party.PublicId).ToHashSet();
     }
 
     private static Common.Exceptions.ValidationException PartiesRefused() =>
