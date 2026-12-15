@@ -35,6 +35,10 @@ public class UpdateTenantCommand : IRequest
     /// <summary>Due-diligence-screening R6: omitted or null leaves the settings; sent, it replaces all three.</summary>
     public JsonElement? Screening { get; init; }
 
+    /// <summary>Due-diligence-identity-checks R6: omitted or null gives no connection on a create and leaves the
+    /// setting on an update; sent, it replaces it.</summary>
+    public JsonElement? IdentityChecks { get; init; }
+
     /// <summary>Due-diligence-review R30: omitted or null gives both changes and 12 months on a create, and leaves the
     /// settings on an update.</summary>
     public JsonElement? Review { get; init; }

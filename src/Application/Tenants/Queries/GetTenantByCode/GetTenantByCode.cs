@@ -10,7 +10,7 @@ namespace MyWealthV2.Application.Tenants.Queries.GetTenantByCode;
 [Authorize(Policy = Policies.TenantsRead)]
 public record GetTenantByCodeQuery(string Code) : IRequest<TenantDto>;
 
-public class GetTenantByCodeQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IScreeningConnections screeningConnections)
+public class GetTenantByCodeQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IScreeningConnections screeningConnections, IIdentityCheckConnections identityCheckConnections)
     : IRequestHandler<GetTenantByCodeQuery, TenantDto>
 {
     public async Task<TenantDto> Handle(GetTenantByCodeQuery request, CancellationToken cancellationToken)
@@ -26,6 +26,6 @@ public class GetTenantByCodeQueryHandler(IApplicationDbContext db, ICurrentUser 
                      ?? throw new NotFoundException("Tenant", request.Code);
 
         var currencies = await TenantClientMoneyCurrencies.ForTenantsAsync(db, [tenant.Id], cancellationToken);
-        return TenantDto.From(tenant, currencies[tenant.Id], screeningConnections);
+        return TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections);
     }
 }

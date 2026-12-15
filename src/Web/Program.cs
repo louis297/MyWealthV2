@@ -35,6 +35,7 @@ builder.AddBankConnections(BankConnectionHost.WebApi);
 builder.AddBrokerConnections(BrokerConnectionHost.WebApi);
 builder.AddCustodianConnections(MyWealthV2.Infrastructure.Custodian.CustodianConnectionHost.WebApi);
 builder.AddScreeningConnections(MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.WebApi);
+builder.AddIdentityCheckConnections(MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionHost.WebApi);
 builder.AddMarketDataConnections(MarketDataHost.WebApi);
 builder.AddIdentityDocumentStore();
 builder.AddWebServices();

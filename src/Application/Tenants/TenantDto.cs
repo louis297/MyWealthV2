@@ -33,6 +33,9 @@ public sealed class TenantDto
     /// <summary>The screening settings with the country of the connection (due-diligence-screening R46).</summary>
     public required TenantScreeningDto Screening { get; init; }
 
+    /// <summary>The identity check connection with its country (due-diligence-identity-checks R35).</summary>
+    public required TenantIdentityChecksDto IdentityChecks { get; init; }
+
     /// <summary>The review settings (due-diligence-review R30, R42).</summary>
     public required TenantReviewDto Review { get; init; }
 
@@ -45,7 +48,8 @@ public sealed class TenantDto
     public static TenantDto From(
         Tenant tenant,
         IReadOnlyList<string> clientMoneyCurrencies,
-        IScreeningConnections screeningConnections) => new()
+        IScreeningConnections screeningConnections,
+        IIdentityCheckConnections identityCheckConnections) => new()
     {
         Id = tenant.PublicId,
         Name = tenant.Name,
@@ -58,6 +62,7 @@ public sealed class TenantDto
         FirmDetails = FirmDetailsDto.From(tenant.FirmDetails),
         RiskRatings = RiskRatingsRule.ToDto(tenant.RiskRatings),
         Screening = ScreeningRule.ToDto(tenant.Screening, screeningConnections),
+        IdentityChecks = IdentityChecksRule.ToDto(tenant.IdentityCheckConnection, identityCheckConnections),
         Review = ReviewRule.ToDto(tenant.Review),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),

@@ -25,7 +25,7 @@ public class GetTenantsQueryValidator : AbstractValidator<GetTenantsQuery>
     }
 }
 
-public class GetTenantsQueryHandler(IApplicationDbContext db, IScreeningConnections screeningConnections)
+public class GetTenantsQueryHandler(IApplicationDbContext db, IScreeningConnections screeningConnections, IIdentityCheckConnections identityCheckConnections)
     : IRequestHandler<GetTenantsQuery, PagedList<TenantDto>>
 {
     public async Task<PagedList<TenantDto>> Handle(GetTenantsQuery request, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ public class GetTenantsQueryHandler(IApplicationDbContext db, IScreeningConnecti
 
         return new PagedList<TenantDto>
         {
-            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id], screeningConnections)).ToList(),
+            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

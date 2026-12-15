@@ -31,6 +31,7 @@ builder.AddBankConnections(BankConnectionHost.Worker);
 builder.AddBrokerConnections(BrokerConnectionHost.Worker);
 builder.AddCustodianConnections(MyWealthV2.Infrastructure.Custodian.CustodianConnectionHost.Worker);
 builder.AddScreeningConnections(MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker);
+builder.AddIdentityCheckConnections(MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionHost.Worker);
 builder.AddMarketDataConnections(MarketDataHost.Worker);
 builder.AddMarketDataHistory();
 builder.Services.AddScoped<IUser, SystemUser>();

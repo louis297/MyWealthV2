@@ -88,6 +88,8 @@ public interface IApplicationDbContext
 
     DbSet<ScreeningConnectionState> ScreeningConnectionStates { get; }
 
+    DbSet<IdentityCheckConnectionState> IdentityCheckConnectionStates { get; }
+
     DbSet<DueDiligenceScreening> DueDiligenceScreenings { get; }
 
     DbSet<ScreeningHit> ScreeningHits { get; }
