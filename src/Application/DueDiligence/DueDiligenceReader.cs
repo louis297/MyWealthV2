@@ -122,7 +122,8 @@ internal static class DueDiligenceReader
             Level = submission.PreparedLevel.ToString(),
             Enhanced = Enhanced(submission.Enhanced),
             Indicators = indicators,
-            Screening = screening
+            Screening = screening,
+            Review = await ReviewReader.StateAsync(db, record, readsScreening, readsRating, cancellationToken)
         };
     }
 

@@ -78,4 +78,41 @@ internal static class ReviewReader
                 approved.Level == DueDiligenceLevel.Enhanced);
         return new ReviewDates(lastReviewedAt, next);
     }
+
+    /// <summary>R38: the kinds a caller who reads screening and ratings as said may read.</summary>
+    public static IReadOnlyList<ReviewReasonKind> Readable(bool readsScreening, bool readsRating) =>
+        ReviewReasonAccess.Readable(policy =>
+            (policy == Common.Security.Policies.DueDiligenceScreen && readsScreening)
+            || (policy == Common.Security.Policies.DueDiligenceApprove && readsRating));
+
+    /// <summary>R34: <c>review</c> on the staff read, or null for a record that is not approved.</summary>
+    public static async Task<DueDiligenceReviewStateDto?> StateAsync(
+        IApplicationDbContext db,
+        DueDiligenceRecord? record,
+        bool readsScreening,
+        bool readsRating,
+        CancellationToken cancellationToken)
+    {
+        if (record?.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
+        {
+            return null;
+        }
+
+        var open = await OpenAsync(db, record.Id, cancellationToken);
+        var kinds = Readable(readsScreening, readsRating);
+        var reasons = open.Select(reason => reason.Kind).Where(kinds.Contains).Distinct().Order()
+            .Select(kind => kind.ToString()).ToList();
+        var dates = await DatesAsync(db, record.TenantId, record.Id, approved, cancellationToken);
+        var dueSince = open.Count == 0 ? (DateTimeOffset?)null : open.Min(reason => reason.RaisedAt);
+        return readsRating
+            ? new DueDiligenceReviewStateWithNextDto(open.Count > 0, dueSince, dates.LastReviewedAt, reasons, dates.NextReviewOn)
+            : new DueDiligenceReviewStateDto(open.Count > 0, dueSince, dates.LastReviewedAt, reasons);
+    }
+
+    /// <summary>R7: the open reasons of the record, oldest first.</summary>
+    public static Task<List<DueDiligenceReviewReason>> OpenAsync(IApplicationDbContext db, int recordId, CancellationToken cancellationToken) =>
+        db.DueDiligenceReviewReasons.AsNoTracking()
+            .Where(reason => reason.RecordId == recordId && reason.Status == ReviewReasonStatus.Open)
+            .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
+            .ToListAsync(cancellationToken);
 }
