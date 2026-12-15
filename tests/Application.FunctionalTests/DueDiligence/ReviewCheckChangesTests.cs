@@ -132,6 +132,24 @@ public class ReviewCheckChangesTests : TestBase
             .ShouldBe([ReviewReasonKind.BankAccountName, ReviewReasonKind.BankAccountName]);
     }
 
+    [Test]
+    public async Task ATrustsAccount_InTheTrustsName_OrInATrusteesName_RaisesNothing_AndOneInNeitherRaisesAReason()
+    {
+        var (world, _, _) = await EntityHttp.VerifiedTrustAsync();
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(
+            world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody(rating: "Medium")));
+        await AddAccountAsync(world, "Harper Family Trust");
+        await AddAccountAsync(world, "R and J Harper", "06-0123-0456790-00");
+        var neither = await AddAccountAsync(world, "Example Holdings Ltd", "06-0123-0456791-00");
+
+        await ReviewHttp.CheckAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+
+        (await ReviewHttp.StoredAsync(world.Customer.PublicId)).ShouldHaveSingleItem().Kind.ShouldBe(ReviewReasonKind.BankAccountName);
+        (await ReviewHttp.ReasonsAsync(world.AdviserToken.AccessToken, world.Customer.PublicId)).ShouldHaveSingleItem()
+            .GetProperty("detail").GetProperty("nominatedBankAccount").GetGuid().ShouldBe(neither);
+    }
+
     [TestCase("Jordan Leeworthy")]
     [TestCase("MR J & MRS M LEE-WORTHY")]
     public async Task AnAccountThatHoldsTheFamilyName_RaisesNothing(string accountName)

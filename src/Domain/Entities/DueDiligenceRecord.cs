@@ -491,6 +491,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
     /// submission.</summary>
     public bool UnderDueDiligence(DueDiligenceParty party) => CurrentSubmission.IsUnderDueDiligence(party);
 
+    /// <summary>Due-diligence-review R12, due-diligence-entities R35: the names a nominated bank account's name must
+    /// hold one of, for <paramref name="submission"/>.</summary>
+    public IReadOnlyList<string> AccountNamesOf(DueDiligenceSubmission submission) => [];
+
     /// <summary>Due-diligence-entities R24: what the related party <paramref name="party"/> lacks in the current
     /// submission.</summary>
     public IReadOnlyList<DueDiligenceItem> MissingOf(DueDiligenceParty party)

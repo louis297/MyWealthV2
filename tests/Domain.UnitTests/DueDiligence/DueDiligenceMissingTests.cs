@@ -243,6 +243,18 @@ public class DueDiligenceMissingTests
                 HolderKind.Company, PartyKind.Person,
                 [director ? PartyPosition.NomineeDirector : PartyPosition.NomineeShareholder], null, false, null, false, null));
 
+    [Test]
+    public void AccountNames_AreTheFamilyNameOfAnIndividual_TheLegalNameOfACompany_AndOfATrustAlsoEachTrusteesFamilyName()
+    {
+        var individual = DueDiligenceRecord.Open(7, 42, HolderKind.Individual, 5, At);
+        individual.Prepare(HolderKind.Individual, [Customer(person: Jordan())], Relationship, 6, At);
+        var trust = Trust(Trust(classes: true), Robin(), Settlor("Smith"));
+
+        individual.AccountNamesOf(individual.CurrentSubmission).ShouldBe(["Lee"]);
+        Company(Lee()).AccountNamesOf(Company(Lee()).CurrentSubmission).ShouldBe(["Example Joinery Limited"]);
+        trust.AccountNamesOf(trust.CurrentSubmission).ShouldBe(["Harper Family Trust", "Harper"]);
+    }
+
     /// <summary>What the record lacks, but the circumstance a trust needs, which is R26's.</summary>
     private static IReadOnlyList<DueDiligenceItem> WithoutCircumstance(DueDiligenceRecord record) =>
         record.Missing().Where(item => item != DueDiligenceItem.Circumstance).ToList();
