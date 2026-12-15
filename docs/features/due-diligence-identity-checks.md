@@ -1,6 +1,6 @@
 ---
 title: "Electronic identity checks"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-16
@@ -57,7 +57,7 @@ It has no page; the pages are a portal spec that follows (§9).
 
 New: the port `IIdentityChecks` with the adapter `SimulatorIdentityChecks`; identity check connections in configuration and `identityChecks` on the Tenant; three routes under `/users/customers/{customerId}/due-diligence` and `GET /identity-check-connections`; `identityChecks`, `link` and `linkOpen` on the evidence read and `linkOpen` on the staff read of the record; the recurring job `identity-check-sync:{connection}` on the queue `identity-checks`; one platform script and one simulator script; the simulator's identity check provider; four glossary terms. No permission, no problem code, no domain event and no outbox event. No change to a BFF allow-list, a report or a flow.
 
-**Status is `review` (2026-12-16).** It is not a build contract. The twenty-five points of §11 wait for confirmation; each states a recommendation, which the rules below are written from, and the alternative. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-16), not landed.** It is a build contract. The twenty-five points of §11 were confirmed as recommended on 2026-12-16. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which checks a person here has verified an identity as the law asks, or follows the Identity Verification Code of Practice 2026 (roadmap P9). §11 names what was read for it.
 
@@ -677,9 +677,9 @@ Read on 2026-12-15 from local copies (roadmap §11, S2, S17 and S18): the Identi
 
 Not read for this spec: the Identity Information Confirmation Act 2012; the terms of the DIA Confirmation Service and of the NZ Transport Agency's Driver Check; the Credit Reporting Privacy Code; the Digital Identity Services Trust Framework Act 2023 and its rules; the regulations; the supervisor's guidance beyond the fact sheet; principles 1, 5, 9 and 13 of the Privacy Act again. Not checked: whether a rule made under section 156B prescribes another basis for verification (section 13(b)) or a condition on agents (section 34); whether the code has been amended since its notice of 28 May 2026; where the bill of the roadmap's S21 stands. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. None is confirmed yet.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-five were confirmed as recommended on 2026-12-16.
 
 1. **A check is one call, and its response is the answer** (R18 to R21; the roadmap's "the `worker` sends the particulars, and the stored answer becomes a piece of evidence"). Recommended, as for a screening. It needs no feed and no change of ADR 0021. Alternative: the provider takes a check and answers later, and the platform asks for the answer with the reference; it is what a provider needs when a person has to do something on its site, and it is a second operation of the port when a real adapter needs it.
 2. **The port stands for a comparison of data, and for nothing that needs the person's own device** (R8, §2; the item's "Also decide": which electronic pathway). Recommended: the information assurance of subpart 1.3 of the code, for the sources that are asked with a name, a date of birth and a document. RealMe, an accredited digital identity service, the chip of a passport and a comparison of a face each need the Customer to sign in, present a credential or use a camera, and a Customer does nothing on the platform but read (custodial-roadmap D6). A firm whose provider does one of them outside the platform names it as the link. Alternative: the platform gives the Customer a link to the provider's site and waits for the answer, which is KY12 and point 1 together.
@@ -711,7 +711,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Identity check*
 
 ### Found while writing
 
-- **The roadmap names three documents for this item, and the spec changes more.** Its §10 lists simulator, deployment and glossary. The evidence spec, tenants, architecture, ADR 0021 and the reference docs change too (§13).
+- **The roadmap named three documents for this item, and the spec changes more.** Its §10 listed simulator, deployment and glossary. The evidence spec, tenants, architecture, ADR 0021 and the reference docs change too (§13), and the row of §10 names them since the acceptance.
 - **The link has a field now.** due-diligence-evidence found that "a linking mechanism has no field" and left it to this item. An electronic verification from before this slice has `link` `null`, and its note says what it says.
 - **The first payment is why an open link cannot hold an approval.** KY3 decided that no account opens while a name or a date of birth is unverified (due-diligence-decision R7). A verification with an open link is a person's statement that the name was verified from a source and that the link will follow. The platform takes that statement as it takes every verification, and shows that the link is open.
 - **The platform has no transaction limit.** Section 16(3) lets verification follow under "procedures of transaction limitations and account monitoring". A restriction stops everything that comes in (due-diligence-decision R33), which also stops the first payment. A firm that approves with an open link by an in-person visit has nothing on the platform between "everything" and "nothing" until account monitoring (KY10).
@@ -763,16 +763,16 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan while this spec is in review. Each doc changes in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-16), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 9 and KY9: its spec and what it decided. §10: the documents the item touches. §11: what was read again. With the code: §1.1, §1.2 and §3, what the platform holds and does; the last bullet of §2, on the first deposit |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 9 and KY9: its spec and what it decided. §8: Q9 gains the rule ids for an identity check. §10: the documents the item touches. §11: what was read again. With the code: §1.1, §1.2 and §3, what the platform holds and does; the last bullet of §2, on the first deposit |
 | [due-diligence-evidence.md](due-diligence-evidence.md) | R14: a document that a pending check names is not removed. R24: `identityChecks` on a verification, an electronic one with a check or a source, and `link`. R31: the new fields of the read. R37: one more thing leaves the platform, and the `worker` reads a number. §2 "Out", "Found while writing" and "Still open": the provider and the link have their spec. History row |
 | [due-diligence-records.md](due-diligence-records.md) | R20: `linkOpen` on the party entry of the staff read. R27: one more thing leaves the platform, the check of an identity. History row |
 | [due-diligence-decision.md](due-diligence-decision.md) | R7, R9: a verification with an open link covers as any other, and the checks a verification rests on are kept with it. No rule changes. History row |
-| [due-diligence-entities.md](due-diligence-entities.md) | R31: a check may be asked for any person of a record whose name and date of birth it holds. No rule changes. History row |
-| [due-diligence-screening.md](due-diligence-screening.md), [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-review.md](due-diligence-review.md) | None. To check at acceptance: a check is no screening, supports no verification of an address or of a source, and raises no review reason |
+| [due-diligence-entities.md](due-diligence-entities.md) | R31: a check may be asked for any person of a record whose name and date of birth it holds. No rule changes. A new section, History |
+| [due-diligence-screening.md](due-diligence-screening.md), [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-review.md](due-diligence-review.md) | None. Checked at acceptance (2026-12-16): a check is no screening, supports no verification of an address or of a source, and raises no review reason |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the identity checks under the evidence of identity. History row |
 | [tenants.md](tenants.md) | A new rule, R28, for `identityChecks`, and the item of §8.1. History row |
 | [deposit-matching.md](deposit-matching.md) | R11: a note that a link by first payment may copy the payer name and the masked payer account of a deposit. No rule changes. History row |
@@ -784,9 +784,9 @@ The plan while this spec is in review. Each doc changes in place when the spec i
 | [domain-model.md](../domain-model.md) | A new section §8.38: the identity check, its results, the link of a verification, the setting of a Tenant. §8.32 points to it. §4.1: the setting. §7: the line on KYC. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.33 for the tables and columns. §15: the simulator's script. Change log |
 | [glossary.md](../glossary.md) | The four terms: accepted. "Outside party": an identity check provider is one. "Evidence of identity": the identity checks of a party. "Verification (of identity)": it may rest on identity checks, and an electronic one has a link. "Screening provider": the other provider has its spec. "Bank receipt detail": a link may copy it |
-| [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice |
+| [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice, and the adapter that sends a document number |
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | "Still open": the pages of the identity checks are a portal spec of their own. No rule changes: the verification form works as it is (§9) |
-| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. To check at acceptance: the Customer's read does not change (R34), so no word of its page does |
+| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. Checked at acceptance (2026-12-16): the Customer's read does not change (R34), so no word of its page does |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet"; for the Customer Portal, that `webapi` answers 403. No allow-list change |
 | [rich-demo-seed.md](rich-demo-seed.md), [demo-tenant-seed.md](demo-tenant-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | With the code. rich-demo-seed: R32 for the checks and the links, R4 for the top-up run, §4.7 for the simulator's records, §9 for the coverage. demo-tenant-seed: the connection. The third: one line |
 | [smoke-test.md](../smoke-test.md) | None: the smoke account is External, and no check is asked for it |

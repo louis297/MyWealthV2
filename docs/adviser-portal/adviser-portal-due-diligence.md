@@ -3,7 +3,7 @@ title: Adviser Portal — Due diligence pages
 status: accepted
 language: en
 created: 2026-12-14
-updated: 2026-12-15
+updated: 2026-12-16
 related:
   - README.md
   - frontend-conventions.md
@@ -726,6 +726,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - The pages of the screening: its state on the tab, the screenings and the hits of a party, the four actions on a hit, the form of an own search, the list of the hits that wait, and the two indicators. A portal spec of its own, which also adds the prefix `/screening-hits` to the BFF ([due-diligence-screening.md](../features/due-diligence-screening.md) §9; accepted 2026-12-14, landed 2026-12-15). Until it lands, a submit asks for the screening and the decision card shows `due_diligence_not_screened` by its detail (api-design C7), and a hit is decided over the API only.
 - The pages of the review: that a record is due and why, the dates of the last and the next review, the expired documents, a reason raised by hand, "Check now", the no-update decision, the mark and the filter on the Customers list, and the list of the firm's review reasons. A portal spec of its own, which also adds the prefix `/review-reasons` to the BFF ([due-diligence-review.md](../features/due-diligence-review.md) §9; accepted 2026-12-15, landed 2026-12-15). Until it lands, no page shows that a record is due, and a no-update decision is made over the API only. That spec brings no setting for a count of records in preparation for long (its point 21), so point 5 here stays as it is.
 - The pages of a company and a trust: the kind of holder and the fields of an entity on the form of the record, a block for each party with what it is to the Customer and what is missing and unverified, adding a party and taking one out, the former parties, the entity documents and the verification of a structure and of an authority, the two circumstances and the statement for a trust, and the rates of a company on the tax profile form. A portal spec of its own ([due-diligence-entities.md](../features/due-diligence-entities.md) §9; accepted 2026-12-15, landed 2026-12-15). Until it lands, these pages are a contract for the record of an `Individual` with one party: the form sends that kind, and a record of a company or a trust is written over the API only.
+- The pages of the identity checks: the checks of a party with what each source said, "Ask for a check" with the choice of a document and the consent, "Cancel", the choice of checks and the link on the verification form, "Complete the link" with the choice of a deposit, and `linkOpen` beside the party and on the decision card. A portal spec of its own ([due-diligence-identity-checks.md](../features/due-diligence-identity-checks.md) §9; accepted 2026-12-16, not landed). Until it lands, the verification form records an electronic verification with a typed source as before, and a check is asked for and a link is stated and completed over the API only.
 - Rule R25 on the Customer Portal BFF.
 - Whether Firefox and Safari frame a PDF from an object URL under the BFF's frame policy, as Chromium does.
 

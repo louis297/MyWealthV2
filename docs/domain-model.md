@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-15
+updated: 2026-12-16
 related:
   - README.md
   - glossary.md
@@ -113,6 +113,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - A Tenant has 1 to 10 risk ratings with different names, each with a band of `Low`, `Medium` or `High`; `Create` gives `Low`, `Medium`, `High` (§8.33; accepted 2026-12-14, landed 2026-12-14).
 - A Tenant has screening settings: a screening connection or none, whether its approvals wait for a screening answer, and how many days pass before an approved record is screened again (`null`, or 1 to 366); `Create` gives none, `true` and 30 (§8.35; accepted 2026-12-14, landed 2026-12-15).
 - A Tenant has review settings: which of two changes of a Customer's circumstances raise a review reason, and after how many months a record approved at the enhanced level is due for review again (`null`, or 1 to 120); `Create` gives both changes and 12. Each of its risk ratings also says after how many months a record with it is due again (§8.36; accepted 2026-12-15, landed 2026-12-15).
+- A Tenant has an identity check connection or none; `Create` gives none (§8.38; accepted 2026-12-16, not landed).
 - A Tenant has **allowed custody modes**, `External`, `Custodial` or both, never none. `Create` allows both and keeps its signature. `SetAllowedCustodyModes` replaces the set and refuses an empty one; `Allows(CustodyMode)` reads it. No event. An account is opened only in a mode its Tenant allows at the time of open; Application holds that check, and narrowing the setting changes no existing account ([features/tenant-custody-modes.md](features/tenant-custody-modes.md)).
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
 - A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, a reopening to before `storedThrough` (the latest `ValuedThrough` of the Tenant's External accounts) or to none while it is set, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8; [features/closed-day-valuations.md](features/closed-day-valuations.md) R15). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
@@ -216,7 +217,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34, the screening of §8.35, the review reasons of §8.36 and the companies, trusts and related parties of §8.37: account monitoring, electronic identity verification, other kinds of holder and joint holders ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34, the screening of §8.35, the review reasons of §8.36, the companies, trusts and related parties of §8.37 and the identity checks of §8.38: account monitoring, other kinds of holder and joint holders ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -880,7 +881,7 @@ Invariants: a Customer has at most one record, of the Customer's Tenant; a recor
 
 ### 8.32 Evidence of identity (accepted 2026-12-13, landed 2026-12-14 — due-diligence-evidence slice)
 
-[features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version. Seven more document types and three more names of what a verification verifies are §8.34.
+[features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version. Seven more document types and three more names of what a verification verifies are §8.34. The identity checks a verification may rest on, and the link of an electronic one, are §8.38 (accepted 2026-12-16, not landed).
 
 | Type | Kind | Notes |
 | --- | --- | --- |
@@ -986,6 +987,23 @@ Invariants: a reason belongs to a record that has an approved submission, and na
 | `WithholdingRates` | Constants (changed) | The RWT rates and the default of a `Company`; `RatesFor(HolderKind?)` |
 
 Invariants: a record has exactly one party of the role `Customer`, of the kind its kind of holder gives; a submission holds the Customer party and at most 29 related parties, each once; a related party in a submission has a position, a beneficial ownership or an authority to act, and its positions are of the record's kind of holder; a beneficial owner and the holder of the login are persons, at most one party of a submission holds the login, and it acts on behalf; `RiskMitigated` is held only by a trust whose one circumstance is `PersonalAssetVehicle`; the kind of holder does not change once the record has a decision. The platform derives no beneficial owner and holds no share of ownership. No domain event.
+
+### 8.38 Identity checks (accepted 2026-12-16, not landed — due-diligence-identity-checks slice)
+
+[features/due-diligence-identity-checks.md](features/due-diligence-identity-checks.md) §5. A question that a person of the firm asks the Tenant's identity check provider about one party of a due diligence record, the answer as evidence, and the link of an electronic verification. A check refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and no write of this section changes that record's row version.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DueDiligenceIdentityCheck` | Aggregate | Tenant, record, party, `Status`, the name and the date of birth it checked with the number of the submission they were read from, the document it names (the id, never the number), the consent, `Connection`, `ProviderCountry`, who asked, the attempts and the last failure, the answer (time, reference), its results, the cancellation. `Ask(…)`, `RecordAttempt`, `Fail(kind)`, `Answer(…)`, `Cancel(by, at)`; `IsOf(particulars)`: what it kept equals the party's name and date of birth |
+| `IdentityCheckResult` | Entity, child of a check | What one source said, written once: `Position`, `Source`, and `Name`, `DateOfBirth` and `Document`, each an `IdentityCheckOutcome`, with an optional `Detail` |
+| `IdentityCheckStatus`, `IdentityCheckOutcome`, `IdentityCheckFailure` | Enums | `Pending`, `Answered`, `Cancelled`; `Matched`, `NotMatched`, `NotChecked`; `Unreachable`, `Timeout`, `Unauthorized`, `Unavailable`, `BadResponse`, `InvalidAnswer` |
+| `IdentityCheckConsent` | Value object | `GivenOn`, `How`: the statement of the person who asks |
+| `VerificationLink`, `LinkMechanism` | Value object; enum | On an `IdentityVerification` with the method `Electronic`: `Biometric`, `FirstPayment`, `InPersonVisit` or `Other`, a note, and the completion (the day, who with the kept name, when, a note, and for a first payment the Transaction with a copy of its value date, payer name and masked payer account). Open until it is completed; a completion is not undone |
+| `IdentityVerification` | Aggregate (changed, §8.32) | Gains the identity checks it rests on and `Link`. `Record(…)` takes both; `CompleteLink(…)` |
+| `IdentityDocument` | Aggregate (changed, §8.32) | Not removed while a pending check names it |
+| `Tenant` | Aggregate (changed, §4.1) | `IdentityCheckConnection`; `SetIdentityCheckConnection(name)` |
+
+Invariants: a check keeps a family name, a date of birth, a consent, a connection and a country; a `Pending` one has no answer, an `Answered` one a time and a reference, a `Cancelled` one who and when and no result; a result names a source once in its check, and says `NotChecked` for the document of a check that named none; a verification rests only on checks of its own party, and only when it verifies the name or the date of birth; only an electronic verification has a link, and only a link by first payment has a receipt. The platform asks for no check by itself, reads no result and records no verification from an answer. Whether a named check is answered and of the particulars, what a receipt holds and `linkOpen` are worked out in Application. The port `IIdentityChecks` and its job are in [architecture.md](architecture.md) §6 and §10. No domain event.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1122,3 +1140,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-15 | Review reasons landed (§8.36; [features/due-diligence-review.md](features/due-diligence-review.md)): the types as §8.36 names them, with `DueDiligenceSubmissionReviewReason` for what a submission answers and `DueDiligenceRecord.LastReviewedAt`. No rule changed |
 | 2026-12-15 | Companies, trusts and related parties (§7, §8.31, §8.37): the kinds `Company` and `Trust`, the party kind `Entity` and the role `Related`, `EntityParticulars`, `PartyStanding` with its positions and bases, the parties of a submission, two circumstances and `RiskMitigated`, five document types, `Structure` and `Authority` on a verification, and the RWT rates of a company. Accepted, not landed. No aggregate and no event ([features/due-diligence-entities.md](features/due-diligence-entities.md)) |
 | 2026-12-15 | Companies, trusts and related parties landed (§8.37; [features/due-diligence-entities.md](features/due-diligence-entities.md)): the types as §8.37 names them, with `DueDiligencePartyEntry` for an entry of a write, `PartyParticulars` for what a verification reads of a party, `PlannedEntityCustomer` in the rich seed, and `DueDiligenceRecord.AccountNamesOf` for R35. No rule changed |
+| 2026-12-16 | Identity checks (§4.1, §7, §8.32, §8.38): `DueDiligenceIdentityCheck` with `IdentityCheckResult`, their enums and `IdentityCheckConsent`; `VerificationLink` and `LinkMechanism` on `IdentityVerification`, which may rest on identity checks; `Tenant.IdentityCheckConnection`. Accepted, not landed. No event ([features/due-diligence-identity-checks.md](features/due-diligence-identity-checks.md)) |
