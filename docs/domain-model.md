@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-14
+updated: 2026-12-15
 related:
   - README.md
   - glossary.md
@@ -112,6 +112,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - `Rename` changes `Name` (non-empty; uniqueness is application). `Enable` / `Disable` flip `IsActive` and raise `TenantEnabled` / `TenantDisabled` only when the flag actually changes. `Create` raises `TenantCreated`.
 - A Tenant has 1 to 10 risk ratings with different names, each with a band of `Low`, `Medium` or `High`; `Create` gives `Low`, `Medium`, `High` (§8.33; accepted 2026-12-14, landed 2026-12-14).
 - A Tenant has screening settings: a screening connection or none, whether its approvals wait for a screening answer, and how many days pass before an approved record is screened again (`null`, or 1 to 366); `Create` gives none, `true` and 30 (§8.35; accepted 2026-12-14, landed 2026-12-15).
+- A Tenant has review settings: which of two changes of a Customer's circumstances raise a review reason, and after how many months a record approved at the enhanced level is due for review again (`null`, or 1 to 120); `Create` gives both changes and 12. Each of its risk ratings also says after how many months a record with it is due again (§8.36; accepted 2026-12-15, not landed).
 - A Tenant has **allowed custody modes**, `External`, `Custodial` or both, never none. `Create` allows both and keeps its signature. `SetAllowedCustodyModes` replaces the set and refuses an empty one; `Allows(CustodyMode)` reads it. No event. An account is opened only in a mode its Tenant allows at the time of open; Application holds that check, and narrowing the setting changes no existing account ([features/tenant-custody-modes.md](features/tenant-custody-modes.md)).
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
 - A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, a reopening to before `storedThrough` (the latest `ValuedThrough` of the Tenant's External accounts) or to none while it is set, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8; [features/closed-day-valuations.md](features/closed-day-valuations.md) R15). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
@@ -215,7 +216,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34 and the screening of §8.35: a review, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31, the evidence of identity of §8.32, the decision of §8.33, the enhanced level of §8.34, the screening of §8.35 and the review reasons of §8.36: account monitoring, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -901,7 +902,7 @@ Invariants: a document, a verification and the party they name are of one Tenant
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `DueDiligenceRecord` | Aggregate (changed) | Gains `Status`, `ChangeStatus` and `StatusAt`, and the actions `Submit`, `Return`, `Approve`, `Decline`, `StartSubmission` and `Discard`. `Prepare` refuses a current submission that is not in preparation. `CurrentSubmission` is the one with the highest number that is not discarded; `ApprovedSubmission` the approved one with the highest number. `IsReady(unverified)`: nothing missing and nothing unverified |
+| `DueDiligenceRecord` | Aggregate (changed) | Gains `Status`, `ChangeStatus` and `StatusAt`, and the actions `Submit`, `Return`, `Approve`, `Decline`, `StartSubmission` and `Discard`. `Prepare` refuses a current submission that is not in preparation. `CurrentSubmission` is the one with the highest number that is not discarded; `ApprovedSubmission` the approved one with the highest number. `IsReady(unverified)`: nothing missing and nothing unverified `Submit` also keeps the open review reasons as answered, `Return` clears them and `Approve` returns them to close (§8.36) |
 | `DueDiligenceSubmission` | Entity (changed) | Gains `Status`; who submitted, returned, decided and discarded it, each with a kept name and a time; the notes; `Level`; the name, the band and the reason of the risk rating; the Adviser of the Customer at the decision; the verifications it rests on |
 | `DueDiligenceSubmissionStatus` | Enum | `InPreparation`, `Submitted`, `Approved`, `Declined`, `Discarded`. A record's `Status` uses the first four |
 | `DueDiligenceLevel` | Enum | `Standard`. Reserved, accepted by no write: `Enhanced`, `Simplified`. §8.34 opens `Enhanced` |
@@ -948,6 +949,24 @@ Invariants: a submission has an enhanced part with at least one circumstance, a 
 | `DueDiligenceSubmission`, `DueDiligenceRecord` | Entity; aggregate (changed) | A decision keeps `screened` and the two indicators with the others. `Approve` is given whether the record is held by its screening and whether a match as a politically exposed person is met by the level and the circumstance, and refuses |
 
 Invariants: a screening keeps a family name and a date of birth; a `Pending` one is of the kind `Provider` and has no answer; an own search is `Answered` from the start and has no connection and no attempt; a party has at most one hit per connection and outside id; a hit has at least one result; a hit that is `NotAMatch` was dismissed by one person and confirmed by another; only a hit of the kind `Sanctions` names a restriction. A party is screened when a screening covers it and no hit of it is `Open` or `NotAMatchProposed`; that, what holds an approval and the restriction a match sets are worked out in Application (`ScreeningReader`, the decision handlers, the match handler). The port `IScreeningChecks` and the two jobs are in [architecture.md](architecture.md) §6 and §10. No domain event.
+
+### 8.36 Review reasons (accepted 2026-12-15, not landed — due-diligence-review slice)
+
+[features/due-diligence-review.md](features/due-diligence-review.md) §5. Why an approved due diligence record should be looked at again, and the decision of one person that nothing needs to change. Neither aggregate is a child of `DueDiligenceRecord`, and their writes do not change that record's row version.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DueDiligenceReviewReason` | Aggregate | Tenant, record, `Kind`, a fact key (none for a reason a person raised), the approved submission it was raised against, when, who with the kept name (nobody for a reason the check wrote), a note, the detail of its kind, `Status`, and how it was closed: by an approval with its submission, or by a no-update decision. `CloseByApproval(…)`, `CloseByNoUpdate(…)` |
+| `ReviewReasonKind`, `ReviewReasonStatus`, `ReviewClosedHow` | Enums | `ScheduledReview`, `TaxResidencyChanged`, `BankAccountName`, `ScreeningMatch`, `EvidenceWithdrawn`, `RiskRatingNotOnList`, `RaisedByPerson`; `Open`, `Closed`; `Approval`, `NoUpdate` |
+| `NoUpdateDecision` | Aggregate | Tenant, record, the approved submission of that moment, who with the kept name, when, the note. `Decide(…)` is given the reasons and refuses one that is not open, and a `ScreeningMatch` whose hit is a match |
+| `ReviewSchedule` | Static function | The day of the next review from the day of the last one, the months of the risk rating and, at the enhanced level, the months of the Tenant: the smaller of the two, or none. No clock |
+| `AccountNameComparison` | Static function | Whether the account name of a nominated bank account holds a family name, by letters and digits only, without regard to case and diacritics |
+| `ReviewSettings` | Value object | `Changes`, `EnhancedReviewMonths`. `Tenant.Review` (§4.1); `SetReview` replaces it |
+| `RiskRating` | Value object (changed) | Gains `ReviewMonths`, `null` or 1 to 120 |
+| `DueDiligenceSubmission`, `DueDiligenceRecord` | Entity; aggregate (changed) | A submission keeps the reasons it answers. `Submit` takes the open reasons, `Return` clears them, `Approve` returns them to close. A record was last reviewed at the later of its approval and its latest no-update decision |
+| `DueDiligenceReviewCheck` | Entity | One row per record: when the platform last checked it |
+
+Invariants: a reason belongs to a record that has an approved submission, and names one; a reason of a kind other than `RaisedByPerson` has a fact key and no person, and a record has at most one reason per kind and fact key; a `RaisedByPerson` reason has a person and a note; a closed reason has how, who and when, and names a submission exactly when an approval closed it and a decision exactly when a no-update decision did; a no-update decision closed at least one reason. A record is due for review while it has an open reason; that, the next review day and who reads which reason are worked out by readers in Application and are not stored. No flow reads any of it. No domain event.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1080,3 +1099,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-14 | Enhanced due diligence landed (§8.34): `DocumentGroup` and `PreparedLevel`, `AsksFor` and `ShownIndicators` on `DueDiligenceSubmission`, the relationship a verification of a source is given, and the flag of a risk rating that is the value of its band when not stated, as built |
 | 2026-12-14 | Screening (§4.1, §7, §8.33, §8.34, §8.35): `DueDiligenceScreening`, `ScreeningHit` with `ScreeningResult` and `ScreeningHitAction`, their enums, `ScreeningSettings` and `Tenant.Screening`, two more `DueDiligenceIndicator` values, and `screened` on a decision. Accepted, not landed. No event ([features/due-diligence-screening.md](features/due-diligence-screening.md)) |
 | 2026-12-15 | Screening landed (§8.35; [features/due-diligence-screening.md](features/due-diligence-screening.md)): the types as §8.35 names them, with `ScreenedParticulars`, `ScreeningEntry` and `ApprovalScreening` beside them and `ScreeningHoldException`, which an approval throws after its status and four-eyes checks. No rule changed |
+| 2026-12-15 | Review reasons (§4.1, §7, §8.33, §8.36): `DueDiligenceReviewReason`, `NoUpdateDecision`, their enums, `ReviewSchedule`, `AccountNameComparison`, `ReviewSettings` and `Tenant.Review`, `ReviewMonths` on a risk rating, and the reasons a submission answers. Accepted, not landed. No event ([features/due-diligence-review.md](features/due-diligence-review.md)) |

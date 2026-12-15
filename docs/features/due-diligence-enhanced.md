@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../function-plan.md
@@ -153,7 +153,7 @@ What the example shows:
 - A trust, a company, their people, and the two exceptions the law has for a trust (the Act, sections 23(2) and 24(4)): KY8. The circumstances `Trust` and `NomineeArrangement` are reserved names.
 - Simplified due diligence. `Simplified` stays a reserved name of the level (point 15).
 - A record of the additional measures of regulation 12AB (further information on a transaction, examining its purpose, enhanced monitoring, senior management approval of a transaction) as fields. The reason of the level, the reason of the rating and the note of the approval say what the firm decided. KY7 and KY10 give "enhanced monitoring" something to do.
-- Anything that follows from the level after the approval: a review date, a stricter rule, a line on a list (KY7, KY10, KY11).
+- Anything that follows from the level after the approval: a review date, a stricter rule, a line on a list (KY7, KY10, KY11). The review date has its spec ([due-diligence-review.md](due-diligence-review.md) R10; accepted 2026-12-15, not landed).
 - A mark of a senior manager on a person, and a compliance role: KY15 (R3).
 - Structured facts of a source: an amount of wealth, a category of income, an employer. The source is a text and its evidence is documents with a note (point 7).
 - A fifth method of verification. Documents that the firm received without a certification are recorded with the method `Other` and a note, as today (point 10).
@@ -249,14 +249,14 @@ What the example shows:
 | R28 | **A rating that needs the enhanced level.** Each risk rating of a Tenant says whether it needs the enhanced level (R33). An approval with such a rating and `"level": "Standard"` → 400 `errors.Level`, `This risk rating needs the level Enhanced. Return the record so that it is prepared at that level.` The message names no rating. This is the one thing that requires the level: the person who approves cannot say in one decision that a Customer has a rating the firm's own list reserves for enhanced due diligence, and that standard due diligence was applied. It was the one thing; a match as a politically exposed person is the second, and it also asks for the circumstance ([due-diligence-screening.md](due-diligence-screening.md) R35; accepted 2026-12-14, landed 2026-12-15). |
 | R29 | **What a decision keeps.** Extends due-diligence-decision R20. A decided submission keeps its enhanced part and `sourceOfWealth` with the rest of its content, and the level. It also keeps the indicators the platform held at the moment of the decision, an approval and a decline alike, `HighRiskRating` among them whoever decided; a read returns them under R15. A decision from before this slice has no kept indicators and reads `"indicators": null`. None of it is changed by a later write. A decision also keeps `screened` and the two indicators of screening ([due-diligence-screening.md](due-diligence-screening.md) R39; accepted 2026-12-14, landed 2026-12-15). |
 | R30 | **What an approval at the enhanced level is not.** It is the statement of one person of the firm that they approved a record at that level on a day. It does not say that the firm conducted enhanced customer due diligence as the law asks, that a source is true, or that senior management approved in the meaning of the Act (R3; roadmap P9). |
-| R31 | **Nothing follows from the level.** No flow reads it. The gate of KY3 opens for an approved record at either level and for no other (due-diligence-decision R26 to R28). Nothing is monitored more closely, reviewed sooner or listed because of the level; KY7, KY10 and KY11 read it. |
+| R31 | **Nothing follows from the level.** No flow reads it. The gate of KY3 opens for an approved record at either level and for no other (due-diligence-decision R26 to R28). Nothing is monitored more closely, reviewed sooner or listed because of the level; KY7, KY10 and KY11 read it. A review date reads it since: a record approved at the enhanced level is due for review again after `enhancedReviewMonths` of the Tenant, or sooner by its rating, and being due stops nothing ([due-diligence-review.md](due-diligence-review.md) R8, R10, R30; accepted 2026-12-15, not landed). |
 | R32 | **Records from before.** Nothing is back-filled. Every approval that exists is at the level `Standard` and stays as it is, also one that carries a rating the Tenant's list now marks (R25 of due-diligence-decision: a change of the list changes no decision). A firm that judges an approved Customer to need the enhanced level starts a new submission, prepares it at that level and has it approved; until then the approved submission stands and no flow stops. What stops a Customer is a restriction (due-diligence-decision R30). |
 
 ### 4.8 The risk ratings of a Tenant
 
 | ID | Rule |
 | --- | --- |
-| R33 | **`requiresEnhanced`.** Changes due-diligence-decision R23 and R24. Each entry of `riskRatings` is `{ "name", "band", "requiresEnhanced" }`. `requiresEnhanced` is `true` or `false`; on a write it may be left out, and is then `true` for the band `High` and `false` for the others. The starting list is `Low` / `Low` / `false`, `Medium` / `Medium` / `false`, `High` / `High` / `true`. The script gives every rating that exists the value its band gives. It is a starting value and not a rule of law: which rating asks for what is the firm's programme (roadmap P10). A wrong value → 400 `errors.RiskRatings`. Only approve reads it, and an approval keeps the level, not the flag. |
+| R33 | **`requiresEnhanced`.** Changes due-diligence-decision R23 and R24. Each entry of `riskRatings` is `{ "name", "band", "requiresEnhanced" }`. `requiresEnhanced` is `true` or `false`; on a write it may be left out, and is then `true` for the band `High` and `false` for the others. The starting list is `Low` / `Low` / `false`, `Medium` / `Medium` / `false`, `High` / `High` / `true`. The script gives every rating that exists the value its band gives. It is a starting value and not a rule of law: which rating asks for what is the firm's programme (roadmap P10). A wrong value → 400 `errors.RiskRatings`. Only approve reads it, and an approval keeps the level, not the flag. Each entry also has `reviewMonths`, which follows the band when it is left out, as this flag does ([due-diligence-review.md](due-diligence-review.md) R31; accepted 2026-12-15, not landed). |
 
 ### 4.9 The reads
 
@@ -682,7 +682,7 @@ Still open, not this slice:
 
 - The pages (a portal spec in `adviser-portal/`)
 - A hit that sets the circumstance `PoliticallyExposedPerson`, and who reads it (KY6: [due-diligence-screening.md](due-diligence-screening.md), accepted 2026-12-14, landed 2026-12-15. A match does not write the circumstance; an approval asks for it)
-- A review date, a stricter rule and a line on a list for a record at the enhanced level (KY7, KY10)
+- A stricter rule for a record at the enhanced level (KY10). The review date and the line on a list have their spec (KY7: [due-diligence-review.md](due-diligence-review.md), accepted 2026-12-15, not landed)
 - The circumstances `Trust` and `NomineeArrangement`, the beneficiaries of a trust and the exception of section 24(4) (KY8)
 - The level, the circumstances and the counts of the annual report on the register (KY11)
 - A compliance role that holds, or does not hold, `due-diligence.approve-enhanced` (KY15)
@@ -769,3 +769,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | --- | --- | --- |
 | 2026-12-14 | [due-diligence-screening.md](due-diligence-screening.md) | R7: a match as a politically exposed person needs the circumstance. R13, R15: two more indicators and who reads them. R14, R28: a second thing requires the level. R29: what a decision keeps. §2 "Out" and "Still open": screening has its spec. Accepted, not landed |
 | 2026-12-15 | [due-diligence-screening.md](due-diligence-screening.md) | Landed: R7, R13 to R15, R28 and R29 as the screening spec says them. The match as a politically exposed person is checked after the rating's flag and before the status; the two indicators follow the three on every shape of a decision. No rule changed |
+| 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | R31: a review date reads the level. R33: `reviewMonths` on each risk rating. §2 "Out" and "Still open": the review date has its spec. Accepted, not landed |

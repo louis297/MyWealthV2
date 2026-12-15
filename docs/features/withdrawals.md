@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-20
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -190,7 +190,7 @@ The rule that distinguishes this slice: money leaves a Custodial account only as
 | R9 | **Four eyes.** Verify and reject are refused when the caller is the person who added the row → 400 `errors.Status` with the message `A bank account must be verified by someone other than the person who added it.` The usual way: an Adviser adds, a TenantAdmin verifies. A TenantAdmin who adds needs another TenantAdmin to verify. |
 | R10 | **Customer state.** Verify needs the Customer not Disabled (400 `disabled` / `target=user`). Reject and remove work whatever the Customer's state. |
 | R11 | **Note.** `note`: trimmed, 1–200 characters. Required on verify (what was checked, for example `Bank statement sighted 2026-11-20`), reject and remove (400 `errors.Note`). |
-| R12 | **Record.** Verify and reject record the reviewer, time and note; remove records the remover, time and note. Each is kept in its own columns, so the row shows who added, who reviewed and who removed it. No history table, because the details never change (R6). No domain event, no outbox row. |
+| R12 | **Record.** Verify and reject record the reviewer, time and note; remove records the remover, time and note. Each is kept in its own columns, so the row shows who added, who reviewed and who removed it. No history table, because the details never change (R6). No domain event, no outbox row. A `Pending` or `Verified` nominated bank account whose `accountName` does not hold the family name on the Customer's approved due diligence record may raise a review reason on that record, while the Tenant names that change; no rule of a nominated bank account changes, and nothing is refused ([due-diligence-review.md](due-diligence-review.md) R12; accepted 2026-12-15, not landed). |
 | R13 | **List.** `GET /nominated-bank-accounts` → list envelope, newest added first. Optional filters: `customerId`, `status` (one or more names, comma-separated; unknown → 400 `errors.Status`), `currency`. A Customer's list is their own. `GET /nominated-bank-accounts/{id}` → the item. |
 | R14 | **Removal with open withdrawals.** Remove is allowed while a withdrawal to the row is open. An open withdrawal to a row that is no longer `Verified` cannot be approved (R29); one already approved is paid as approved, because the bank has its details. |
 | R15 | **Not tied to Custodial accounts.** A nominated bank account belongs to the Customer, not to an Account, and does not need a Custodial account to exist. Only withdrawals use it in this slice. |
@@ -773,3 +773,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R40: the withdrawal of a closure is the payout after the advisory fee (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R45, §7, §8: a hand `TransferOut` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/transfer-out` |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R19: a restriction of the Customer does not stop a withdrawal or a nominated bank account. No rule changed. Accepted, not landed |
+| 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | R12: the account name of a nominated bank account may raise a review reason on the due diligence record (note). No rule changed. Accepted, not landed |

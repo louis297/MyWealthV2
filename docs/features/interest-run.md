@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-12
+last_updated: 2026-12-15
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -182,7 +182,7 @@ Amendment to [customers.md](customers.md).
 | --- | --- |
 | R5 | **Read.** `GET /users/customers/{customerId}/tax-profile` → the item (R8) for a Customer in the caller's scope (TenantAdmin: the tenant; Adviser: assigned Customers; else 404). A Customer → 403 there, as on every `/users/customers` route. `GET /users/me/tax-profile` → the caller's own item when the caller is a Customer; any other role → 404. |
 | R6 | **Write.** `PUT /users/customers/{customerId}/tax-profile` with `taxResidency`, `irdNumberHeld`, `rwtRatePercent` and `rowVersion` → 204. All three attributes are required on every write. `rowVersion` is the one the read returned, `null` while no profile is saved; stale → 409 `stale_row_version`. The first write creates the row. A Disabled Customer's profile may be changed. The body must not carry `tenantId`, `customerId` or a withholding field (400). |
-| R7 | **When it applies.** The profile is read when interest is posted (R24) and applies to that whole posting, whichever days it covers. A write changes no posted Transaction and no accrual. The profile keeps who last changed it and when; there is no history table, because every tax detail stores the kind and rate that were applied. No domain event. |
+| R7 | **When it applies.** The profile is read when interest is posted (R24) and applies to that whole posting, whichever days it covers. A write changes no posted Transaction and no accrual. The profile keeps who last changed it and when; there is no history table, because every tax detail stores the kind and rate that were applied. No domain event. A change of `taxResidency` after the Customer's due diligence record was approved may raise a review reason on that record, while the Tenant names that change; the profile and its write do not change ([due-diligence-review.md](due-diligence-review.md) R11; accepted 2026-12-15, not landed). |
 | R8 | **Item.** `{ taxResidency, irdNumberHeld, rwtRatePercent, withholding: { kind, ratePercent, basis }, updatedBy, updatedAt, rowVersion }`. `withholding` is R4 for the stored attributes. `updatedBy` is `{ id, name }`; it, `updatedAt` and `rowVersion` are `null` while no profile is saved. A Customer sees every field except `updatedBy` (`null` for a Customer). |
 
 ### 4.3 Interest rate schedule (I2)
@@ -724,3 +724,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R29, §8.2: a hand `Interest` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/interest` |
 | 2026-12-11 | — | D63: the label of `TaxWithheld` names dividends, which the item counts since dividends R45. No rule changed |
 | 2026-12-12 | [due-diligence-records.md](due-diligence-records.md) | R2: tax residency stays in the tax profile and is not on the due diligence record (note). Accepted, not landed |
+| 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | R7: a change of the tax residency may raise a review reason on the due diligence record (note). No rule changed. Accepted, not landed |

@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-14
+updated: 2026-12-15
 related:
   - README.md
   - glossary.md
@@ -418,6 +418,7 @@ Beyond PK / unique constraints already listed:
 0084_due_diligence_decision.sql             -- DueDiligenceRecords.Status / ChangeStatus / StatusAt; status, submit, return, decision and discard columns on DueDiligenceSubmissions; DueDiligenceSubmissionVerifications, TenantRiskRatings, CustomerRestrictions; CK_BankStatementLines_UnmatchedReason widened to 15
 0085_due_diligence_enhanced.sql             -- SourceOfWealth, the enhanced part and the shown indicators on DueDiligenceSubmissions, Level 0 or 1; address and source columns on DueDiligenceVerifications; DueDiligenceDocuments.Type 0 to 17; TenantRiskRatings.RequiresEnhanced
 0086_due_diligence_screening.sql            -- DueDiligenceScreenings, DueDiligenceScreeningHits, DueDiligenceScreeningResults, DueDiligenceScreeningHitActions, ScreeningConnectionStates; Tenants.ScreeningConnection / ScreeningApprovalWaits / ScreeningRepeatDays; three more Shown columns on DueDiligenceSubmissions
+0087_due_diligence_review.sql               -- not written yet: DueDiligenceReviewReasons, DueDiligenceNoUpdateDecisions, DueDiligenceSubmissionReviewReasons, DueDiligenceReviewChecks; TenantRiskRatings.ReviewMonths; Tenants.ReviewTaxResidencyChanged / ReviewBankAccountName / ReviewEnhancedMonths
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -884,6 +885,19 @@ Every FK is RESTRICT and carries `TenantId` where the table has it. No Customer 
 
 As built, the CHECKs are named `CK_DueDiligenceScreenings_Kind`, `_Status`, `_Trigger`, `_LastFailure`, `_Source` (the shape of a provider screening and of an own search), `_RequestedBy` (who asked, exactly for a request and an own search), `_Answer` and `_Reference`; `CK_DueDiligenceScreeningHits_Kind`, `_Status`, `_Outside` and `_Restriction`; `CK_DueDiligenceScreeningResults_Kind` and `_Score`; `CK_DueDiligenceScreeningHitActions_Action`, `_By` and `_Nobody`; `CK_ScreeningConnectionStates_LastFailure`; `CK_Tenants_ScreeningRepeatDays`; `CK_DueDiligenceSubmissions_ShownScreening`. The unique filtered index of a hit's outside id is `UX_DueDiligenceScreeningHits_PartyId_Connection_OutsideId`; `DueDiligenceScreenings.Attempts` and `MoreHits` and `Tenants.ScreeningApprovalWaits` keep the defaults that add them.
 
+### 11.31 Review reasons (accepted 2026-12-15, not landed)
+
+Feature spec: [features/due-diligence-review.md](features/due-diligence-review.md) §6. Script `0087_due_diligence_review.sql`, not written yet; the number is the next free one when it is written. It adds four tables and alters two:
+
+- `DueDiligenceReviewReasons` — why an approved record should be looked at again: `PublicId`, `TenantId`, `RecordId`, `Kind` 0 to 6, `FactKey` (null for a reason a person raised), `SubmissionId` (the approved submission it was raised against), `RaisedAt`, who raised it with the kept name (null for a reason the check wrote), `Note`, one detail column per kind (`DueOn`, `ResidencyFrom` and `ResidencyTo`, `NominatedBankAccountId`, `HitId`, `VerificationId`, `RiskRatingName`), `Status` (0 open, 1 closed), and how it was closed: `ClosedHow` (0 approval, 1 no-update), when, who with the kept name, and the submission or the decision. Row version and audit. Unique filtered `(RecordId, Kind, FactKey)`; indexes `(TenantId, Status, RaisedAt)` and `(RecordId, Status)`. CHECKs hold the shape of a reason a person raised and of one the check wrote, of an open and of a closed row, and each detail column to its kind.
+- `DueDiligenceNoUpdateDecisions` — one person's decision that nothing needs to be updated: `PublicId`, `TenantId`, `RecordId`, `SubmissionId` (the approved submission of that moment), who decided with the kept name, when, and the note. Index `(RecordId, DecidedAt)`.
+- `DueDiligenceSubmissionReviewReasons` — the reasons a submission answers: PK `(SubmissionId, ReasonId)`, as `DueDiligenceSubmissionVerifications` holds what it rests on.
+- `DueDiligenceReviewChecks` — one row per record: PK `(RecordId)`, `CheckedAt`. It is a table of its own so that a check does not change the row version of `DueDiligenceRecords`.
+- `TenantRiskRatings` — gains `ReviewMonths int NULL` (null or 1 to 120). Every row that exists gets the value of its band: null, 24 or 12.
+- `Tenants` — gains `ReviewTaxResidencyChanged bit NOT NULL`, `ReviewBankAccountName bit NOT NULL` and `ReviewEnhancedMonths int NULL` (null or 1 to 120). Every row that exists gets 1, 1 and 12.
+
+Every FK is RESTRICT and carries `TenantId`. No record gets a reason from the script, and `DueDiligenceRecords` gains no column.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -938,6 +952,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-10 | `0079` | Funds under management report (§14): the catalog row `funds-under-management`, scope `Tenant`; nine demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/funds-under-management-report.md](features/funds-under-management-report.md) §6) |
 | 2026-12-10 | `0080` | Fee income report (§14): the catalog row `fee-income`, scope `Tenant`; ten demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/fee-income-report.md](features/fee-income-report.md) §6) |
 | 2026-12-12 | `0082` | Due diligence records (§11.26): tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars`. Accepted and landed on that day ([features/due-diligence-records.md](features/due-diligence-records.md) §6). §9 also lists `0080` and `0081`, which it had missed |
+| 2026-12-15 | `0087`, not written yet | Review reasons (§11.31): tables `DueDiligenceReviewReasons`, `DueDiligenceNoUpdateDecisions`, `DueDiligenceSubmissionReviewReasons` and `DueDiligenceReviewChecks`; `TenantRiskRatings.ReviewMonths`; the three review columns of `Tenants`. Accepted, not landed; the number is the next free one when it is written ([features/due-diligence-review.md](features/due-diligence-review.md)) |
 | 2026-12-15 | `0086` | Screening (§11.30, §15) landed: the script is written as §11.30 says, with the CHECK names that section gives, and the simulator's `0015_screening.sql` with `ScreeningEntries`, `ScreeningChecks` and the one row of `ScreeningSettings` ([features/due-diligence-screening.md](features/due-diligence-screening.md)) |
 | 2026-12-14 | `0086`, not written yet | Screening (§11.30, §15): tables `DueDiligenceScreenings`, `DueDiligenceScreeningHits`, `DueDiligenceScreeningResults`, `DueDiligenceScreeningHitActions` and `ScreeningConnectionStates`; the three screening columns of `Tenants`; three more `Shown` columns on `DueDiligenceSubmissions`; the simulator's `0015_screening.sql`. Accepted, not landed; the numbers are the next free ones when they are written ([features/due-diligence-screening.md](features/due-diligence-screening.md)) |
 | 2026-12-14 | `0085` | Enhanced due diligence (§11.29) landed: the script is written as §11.29 says. The rule on `Level` is one CHECK under the old name `CK_DueDiligenceSubmissions_Level`; the others are `CK_DueDiligenceSubmissions_Enhanced` and `_Shown`; `CK_DueDiligenceVerifications_Verifies`, `_Address`, `_AddressLines`, `_SourceOfWealth`, `_SourceOfFunds` and `_SourceNote`; `CK_DueDiligenceDocuments_Type` and `_Supporting`. `TenantRiskRatings.RequiresEnhanced` keeps its default 0 |

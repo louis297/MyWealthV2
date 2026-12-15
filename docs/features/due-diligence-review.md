@@ -1,6 +1,6 @@
 ---
 title: "Ongoing due diligence: reasons to review"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-15
@@ -54,7 +54,7 @@ A record that is **due for review** stops nothing. It is on a list for a person 
 
 New: six routes under `/users/customers/{customerId}/due-diligence/review`; `GET /review-reasons`; `review` on the staff read of the record; `reviewDue` on the Customer item with a filter on the list; `review` on the Tenant and `reviewMonths` on each risk rating; the recurring job `due-diligence-review` on the queue `due-diligence`; one script; five glossary terms. No permission, problem code, domain event, outbox event, port, setting of a host or AppHost resource. No change to a BFF allow-list, a report or the simulator.
 
-**Status is `review` (2026-12-15).** It is not a build contract. The twenty-five points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-15), not landed.** It is a build contract. The twenty-five points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which closes its review reasons here has conducted ongoing customer due diligence as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -621,9 +621,9 @@ Read on 2026-12-15. From local copies (roadmap §11, S3, S18): of the Anti-Money
 
 Not read for this spec: the supervisor's wire transfer and prescribed transaction guidance; sections 39A to 48 on suspicious activity reports; the parts of the programme guidance outside Part 3 and the definition named above; the Privacy Act again. Not checked: whether a rule made under section 156B adds to section 31(4), whose paragraph (c) names such rules, or to regulations 12AC and 15J; whether a later version of the Act, of the regulations or of the two guidance documents exists; where the bill of the roadmap's S21 stands, and whether it changes section 31. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-five were confirmed as recommended on 2026-12-15.
 
 1. **A reason is a stored line of the record, raised once per fact** (R4 to R6). Recommended. A reason that is worked out at each read, as an indicator is, cannot be closed: the changed tax residency would make the record due for ever, or until someone edits the fact. Stored, it has a time, a person who closed it and a way it was closed, which is the record the supervisor asks for. Alternative: no stored reason, and a no-update decision that says until when it holds.
 2. **Seven kinds** (R10 to R16; the item's "What"). Recommended: the date, two changes the firm names, a match, withdrawn evidence, a rating that left the list, and a person. The roadmap also names "a new address abroad" and "a new party": since KY3 both come in a new submission that a second person approves, so they are no reason (R17). An alert is KY10's.
@@ -710,23 +710,23 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-15), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 7 and KY7: its spec and what it decided. §8: Q12 is written as rules, with the rule ids. §10: the documents the item touches. §11: S1, Part 3 read; S19, the risk-rating guidance read again. §5.1: day 700, where the line is. With the code: §1.1 and §3, what the platform holds and does |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 7 and KY7: its spec and what it decided. §8: Q12 is written as rules, with the rule ids. §10: the documents the item touches. §11: what was read again of S1, S3, S18 and S19. §5.1: day 700, where the line is. With the code: §1.1 and §3, what the platform holds and does |
 | [due-diligence-decision.md](due-diligence-decision.md) | R9, R10: a submit keeps the reasons it answers, and a return clears them. R15, R21: an approval closes them. R22: withdrawn evidence is also a reason. R23, R24: `reviewMonths`. R28: a record that is due stops nothing. R39, R41, R42: the new fields and the filter `reviewDue`. R47: the dates of the reviews. §2 "Out" and "Still open": the reasons have their spec. History row |
 | [due-diligence-enhanced.md](due-diligence-enhanced.md) | R31: a review date reads the level. R33: `reviewMonths` beside `requiresEnhanced`. §2 "Out" and "Still open": the review date has its spec. History row |
-| [due-diligence-screening.md](due-diligence-screening.md) | R37: a match after an approval makes the record due, and one person does not close that reason. §2 "Out" and "Still open": the reason has its spec, and an interval per rating is not taken up. History row |
+| [due-diligence-screening.md](due-diligence-screening.md) | R37: a match after an approval makes the record due, and one person does not close that reason. §2 "Out" and "Still open": the reason has its spec, and an interval per rating is not taken up. A new section, History |
 | [due-diligence-evidence.md](due-diligence-evidence.md) | R11: an expired document is listed on the review read and raises nothing. R27: the withdrawal of a verification that an approval rests on raises a reason. "Still open": the line for an expired document has its spec. History row |
 | [due-diligence-records.md](due-diligence-records.md) | R20: `review` on the staff read. R24: the Customer's read is unchanged. R25: `reviewDue` on the Customer item. History row |
-| [customers.md](customers.md) | "What belongs to a Customer besides the person": the review reasons and the no-update decisions under the due diligence record. R18: the filter `reviewDue`. §8.1, §8.2: `reviewDue`. History row |
+| [customers.md](customers.md) | "What belongs to a Customer besides the person": the review reasons and the no-update decisions under the due diligence record. R18: `reviewDue` and its filter. §8.1, §8.2: the field and the filter. History row |
 | [tenants.md](tenants.md) | A new rule, R27, for `review`. R25 and §8.1: `reviewMonths` on each risk rating. History row |
 | [interest-run.md](interest-run.md) | R7: a change of the tax residency may raise a review reason of the due diligence record; the profile itself does not change. History row |
 | [withdrawals.md](withdrawals.md) | R12: a nominated bank account whose account name does not hold the Customer's family name may raise a review reason; no rule of the account changes. History row |
 | [architecture.md](../architecture.md) | §10: the queue `due-diligence` and its job. Change log |
-| [api-design.md](../api-design.md) | §6: the Customers and Tenants rows, and the new resource. §7.3, §7.4: the routes, the items, the cases. Change log. No permission and no code |
-| [domain-model.md](../domain-model.md) | A new section §8.36: the review reason, the no-update decision, the settings of a Tenant. §8.33 and §8.35 point to it. §4.1: the settings. §7: the line on KYC. Change log |
+| [api-design.md](../api-design.md) | §6: the Customers row and the new resource. §7.3: `review` and `reviewMonths` on the Tenant. §7.4: the routes, the items, the cases. Change log. No permission and no code |
+| [domain-model.md](../domain-model.md) | A new section §8.36: the review reason, the no-update decision, the settings of a Tenant. §8.33 points to it. §4.1: the settings. §7: the line on KYC. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.31 for the tables and columns. Change log |
 | [glossary.md](../glossary.md) | The five terms: accepted. "Risk rating": `reviewMonths`. "Due diligence status": being due is not a status. "Due diligence record", "Decision (on a due diligence record)", "Hit (of a screening)", "Tax profile": one clause each |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice |
