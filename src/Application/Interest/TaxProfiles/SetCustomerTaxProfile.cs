@@ -1,3 +1,5 @@
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.Interest;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Exceptions;
@@ -59,11 +61,15 @@ public class SetCustomerTaxProfileCommandValidator : AbstractValidator<SetCustom
         RuleFor(command => command.RwtRatePercent)
             .Must((command, _) => command.RwtRatePercentSent)
             .WithMessage("RwtRatePercent is required; send null for no rate.");
+        // Due-diligence-entities R38: a rate some kind of holder may choose passes here; the handler checks it against the
+        // Customer's kind.
         RuleFor(command => command.RwtRatePercent)
             .Must((command, rate) => CustomerTaxProfile.RefusalOf(
-                Enum.Parse<TaxResidency>(command.TaxResidency!), command.IrdNumberHeld!.Value, rate) is null)
+                Enum.Parse<TaxResidency>(command.TaxResidency!), command.IrdNumberHeld!.Value, rate,
+                rate is { } chosen ? WithholdingRates.KindThatMayChoose(chosen) : null) is null)
             .WithMessage((command, rate) => CustomerTaxProfile.RefusalOf(
-                Enum.Parse<TaxResidency>(command.TaxResidency!), command.IrdNumberHeld!.Value, rate)!)
+                Enum.Parse<TaxResidency>(command.TaxResidency!), command.IrdNumberHeld!.Value, rate,
+                rate is { } chosen ? WithholdingRates.KindThatMayChoose(chosen) : null)!)
             .When(command => command.RwtRatePercentSent
                              && command.TaxResidency is nameof(TaxResidency.NewZealand) or nameof(TaxResidency.Overseas)
                              && command.IrdNumberHeld is not null);
@@ -93,6 +99,14 @@ public class SetCustomerTaxProfileCommandHandler(
         var by = currentUser.Person!.Id;
         var at = timeProvider.GetUtcNow();
 
+        // Due-diligence-entities R37, R38: the rates the Customer's kind of holder may choose.
+        var holderKind = await HolderKinds.OfAsync(db, customer.Id, cancellationToken);
+        if (CustomerTaxProfile.RefusalOf(residency, irdNumberHeld, request.RwtRatePercent, holderKind) is { } refusal)
+        {
+            throw new Common.Exceptions.ValidationException(
+                [new FluentValidation.Results.ValidationFailure(nameof(request.RwtRatePercent), refusal)]);
+        }
+
         var profile = await db.CustomerTaxProfiles.SingleOrDefaultAsync(row => row.UserId == customer.Id, cancellationToken);
         if (profile is null)
         {
@@ -102,7 +116,7 @@ public class SetCustomerTaxProfileCommandHandler(
             }
 
             db.CustomerTaxProfiles.Add(CustomerTaxProfile.Create(
-                customer.TenantId!.Value, customer.Id, residency, irdNumberHeld, request.RwtRatePercent, by, at));
+                customer.TenantId!.Value, customer.Id, residency, irdNumberHeld, request.RwtRatePercent, by, at, holderKind));
         }
         else
         {
@@ -111,7 +125,7 @@ public class SetCustomerTaxProfileCommandHandler(
                 throw new ConcurrencyException();
             }
 
-            profile.Set(residency, irdNumberHeld, request.RwtRatePercent, by, at);
+            profile.Set(residency, irdNumberHeld, request.RwtRatePercent, by, at, holderKind);
         }
 
         try

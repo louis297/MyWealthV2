@@ -7,6 +7,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Interest;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.DueDiligence;
@@ -584,6 +585,10 @@ public class SaveCustomerDueDiligenceCommandHandler(
     TimeProvider timeProvider)
     : IRequestHandler<SaveCustomerDueDiligenceCommand>
 {
+    /// <summary>Due-diligence-entities R38.</summary>
+    public const string RateOfKindMessage =
+        "The tax profile has an RWT rate this kind of holder cannot choose. Change the tax profile first.";
+
     public async Task Handle(SaveCustomerDueDiligenceCommand request, CancellationToken cancellationToken)
     {
         var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.Path, cancellationToken);
@@ -594,6 +599,17 @@ public class SaveCustomerDueDiligenceCommandHandler(
         var relationship = DueDiligenceBodies.Relationship(request.Relationship);
         var enhanced = DueDiligenceBodies.Enhanced(request.Enhanced);
         var by = currentUser.Person!.Id;
+
+        // Due-diligence-entities R38: the stored RWT rate is one the kind of holder may choose.
+        var rate = await db.CustomerTaxProfiles.AsNoTracking()
+            .Where(profile => profile.UserId == customer.Id)
+            .Select(profile => profile.RwtRatePercent)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (rate is { } stored && !WithholdingRates.RatesFor(holderKind).Contains(stored))
+        {
+            throw new Common.Exceptions.ValidationException(
+                [new ValidationFailure(nameof(SaveCustomerDueDiligenceCommand.HolderKind), RateOfKindMessage)]);
+        }
 
         var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: true, cancellationToken);
         if (record is null)
