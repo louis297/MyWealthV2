@@ -120,9 +120,10 @@ public class DueDiligenceEvidenceSchemaTests
     }
 
     [Test]
-    public async Task AnElectronicVerificationWithoutASource_AndASourceOnAnotherMethod_ViolateTheCheck()
+    public async Task ASourceOnAnotherMethod_ViolatesTheCheck()
     {
-        await ShouldViolate($"{World()}{Verification(method: "2")}", "CK_DueDiligenceVerifications_Source");
+        // Due-diligence-identity-checks R24 (script 0089): an electronic verification names a check or a source, so
+        // the check no longer asks an electronic one for a source.
         await ShouldViolate($"{World()}{Verification(source: "N'Example Identity Service'")}",
             "CK_DueDiligenceVerifications_Source");
     }
