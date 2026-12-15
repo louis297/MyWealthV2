@@ -24,8 +24,15 @@ public class TenantRiskRating
     /// <summary>Due-diligence-review R31.</summary>
     public int? ReviewMonths { get; private set; }
 
-    public RiskRating Rating => new(Name, Band) { RequiresEnhanced = RequiresEnhanced };
+    public RiskRating Rating => new(Name, Band) { RequiresEnhanced = RequiresEnhanced, ReviewMonths = ReviewMonths };
 
     internal static TenantRiskRating Create(int position, RiskRating rating) =>
-        new() { Position = position, Name = rating.Name, Band = rating.Band, RequiresEnhanced = rating.RequiresEnhanced };
+        new()
+        {
+            Position = position,
+            Name = rating.Name,
+            Band = rating.Band,
+            RequiresEnhanced = rating.RequiresEnhanced,
+            ReviewMonths = rating.ReviewMonths
+        };
 }

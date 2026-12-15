@@ -101,6 +101,7 @@ public class Tenant : BaseAuditableEntity
         };
         tenant.SetRiskRatings(RiskRating.StartingList);
         tenant.SetScreening(ScreeningSettings.Starting);
+        tenant.SetReview(ReviewSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
     }
@@ -194,6 +195,10 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Due-diligence-review R30: the changes and the months, replaced together.</summary>
     public void SetReview(ReviewSettings settings)
     {
+        var checkedSettings = ReviewSettings.Create(settings.Changes, settings.EnhancedReviewMonths);
+        ReviewTaxResidencyChanged = checkedSettings.NamesTaxResidencyChanged;
+        ReviewBankAccountName = checkedSettings.NamesBankAccountName;
+        ReviewEnhancedMonths = checkedSettings.EnhancedReviewMonths;
     }
 
     /// <summary>

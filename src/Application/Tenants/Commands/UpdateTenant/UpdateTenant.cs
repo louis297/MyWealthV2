@@ -35,6 +35,10 @@ public class UpdateTenantCommand : IRequest
     /// <summary>Due-diligence-screening R6: omitted or null leaves the settings; sent, it replaces all three.</summary>
     public JsonElement? Screening { get; init; }
 
+    /// <summary>Due-diligence-review R30: omitted or null gives both changes and 12 months on a create, and leaves the
+    /// settings on an update.</summary>
+    public JsonElement? Review { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }
@@ -57,6 +61,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
+        RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
     }
 }
 
@@ -136,6 +141,12 @@ public class UpdateTenantCommandHandler(
         if (ScreeningRule.Parse(request.Screening, screeningConnections) is { } screening)
         {
             tenant.SetScreening(screening);
+        }
+
+        // Due-diligence-review R30: omitted or null leaves the settings; sent, it replaces both.
+        if (ReviewRule.Parse(request.Review) is { } review)
+        {
+            tenant.SetReview(review);
         }
 
         if (request.RiskRatings is null)

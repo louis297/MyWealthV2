@@ -34,6 +34,10 @@ public class CreateTenantCommand : IRequest<Guid>
 
     /// <summary>Due-diligence-screening R6: omitted or null gives no connection, "approval waits" and 30 days.</summary>
     public JsonElement? Screening { get; init; }
+
+    /// <summary>Due-diligence-review R30: omitted or null gives both changes and 12 months on a create, and leaves the
+    /// settings on an update.</summary>
+    public JsonElement? Review { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -57,6 +61,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
+        RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
     }
 }
 
@@ -118,6 +123,11 @@ public class CreateTenantCommandHandler(
         if (screening is not null)
         {
             tenant.SetScreening(screening);
+        }
+
+        if (ReviewRule.Parse(request.Review) is { } review)
+        {
+            tenant.SetReview(review);
         }
 
         db.Tenants.Add(tenant);
