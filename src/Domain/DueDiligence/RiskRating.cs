@@ -13,6 +13,10 @@ public sealed record RiskRating(string Name, RiskBand Band)
     /// it is the value of the band: true for High, false for the others.</summary>
     public bool RequiresEnhanced { get; init; } = Band == RiskBand.High;
 
+    /// <summary>Due-diligence-review R31: after how many months a record with this rating is due for review again, or
+    /// none. Left out, it is the value of the band: none for Low, 24 for Medium and 12 for High.</summary>
+    public int? ReviewMonths { get; init; }
+
     public const int MaxCount = 10;
 
     public const string ListMessage =

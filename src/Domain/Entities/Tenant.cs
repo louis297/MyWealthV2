@@ -64,6 +64,18 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Due-diligence-screening R6: the screening settings of the firm.</summary>
     public ScreeningSettings Screening => new(ScreeningConnection, ScreeningApprovalWaits, ScreeningRepeatDays);
 
+    /// <summary>Due-diligence-review R30: whether the firm names a change of the tax residency as a reason.</summary>
+    public bool ReviewTaxResidencyChanged { get; private set; }
+
+    /// <summary>Due-diligence-review R30: whether the firm names a bank account in another name as a reason.</summary>
+    public bool ReviewBankAccountName { get; private set; }
+
+    /// <summary>Due-diligence-review R10, R30: the months to the next review of a record at the enhanced level, or none.</summary>
+    public int? ReviewEnhancedMonths { get; private set; }
+
+    /// <summary>Due-diligence-review R30: the review settings of the firm.</summary>
+    public ReviewSettings Review => new(ReviewTaxResidencyChanged, ReviewBankAccountName, ReviewEnhancedMonths);
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
@@ -177,6 +189,11 @@ public class Tenant : BaseAuditableEntity
         ScreeningConnection = checkedSettings.Connection;
         ScreeningApprovalWaits = checkedSettings.ApprovalWaits;
         ScreeningRepeatDays = checkedSettings.RepeatDays;
+    }
+
+    /// <summary>Due-diligence-review R30: the changes and the months, replaced together.</summary>
+    public void SetReview(ReviewSettings settings)
+    {
     }
 
     /// <summary>

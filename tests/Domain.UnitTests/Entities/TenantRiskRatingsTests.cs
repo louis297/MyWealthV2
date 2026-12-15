@@ -155,6 +155,48 @@ public class TenantRiskRatingsTests
         tenant.RiskRatings.ShouldBe(RiskRating.StartingList);
     }
 
+    [Test]
+    public void TheStartingList_GivesLowNoMonths_Medium24_AndHigh12()
+    {
+        RiskRating.StartingList.Select(rating => (rating.Name, rating.ReviewMonths)).ShouldBe(
+            [("Low", (int?)null), ("Medium", 24), ("High", 12)]);
+        NewTenant().RiskRatingRows.Select(row => row.ReviewMonths).ShouldBe([null, 24, 12]);
+    }
+
+    [TestCase(RiskBand.Low, null)]
+    [TestCase(RiskBand.Medium, 24)]
+    [TestCase(RiskBand.High, 12)]
+    public void ReviewMonthsLeftOut_AreTheValueOfTheBand(RiskBand band, int? expected)
+    {
+        new RiskRating("Any", band).ReviewMonths.ShouldBe(expected);
+    }
+
+    [Test]
+    public void SetRiskRatings_KeepsReviewMonthsStatedAgainstTheBand_AndNone()
+    {
+        var tenant = NewTenant();
+
+        tenant.SetRiskRatings(
+        [
+            new RiskRating("Low", RiskBand.Low) { ReviewMonths = 60 },
+            new RiskRating("Medium", RiskBand.Medium) { ReviewMonths = null },
+            new RiskRating("High", RiskBand.High) { ReviewMonths = 120 },
+            new RiskRating("Watch", RiskBand.High) { ReviewMonths = 1 }
+        ]);
+
+        tenant.RiskRatings.Select(rating => rating.ReviewMonths).ShouldBe([60, null, 120, 1]);
+        tenant.RiskRatingRows.Select(row => row.ReviewMonths).ShouldBe([60, null, 120, 1]);
+    }
+
+    [TestCase(0)]
+    [TestCase(121)]
+    [TestCase(-1)]
+    public void SetRiskRatings_RefusesReviewMonthsOutsideTheirRange(int months)
+    {
+        Should.Throw<DomainException>(() => NewTenant().SetRiskRatings(
+            [new RiskRating("Low", RiskBand.Low) { ReviewMonths = months }])).Message.ShouldBe(RiskRating.ListMessage);
+    }
+
     [TestCase("medium")]
     [TestCase("  MEDIUM ")]
     public void RiskRatingNamed_MatchesTrimmed_WithoutRegardToCase_AndReturnsItAsTheListHasIt(string name)
