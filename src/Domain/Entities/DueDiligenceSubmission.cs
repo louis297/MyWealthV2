@@ -13,6 +13,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 {
     private readonly List<DueDiligencePersonParticulars> _particulars = [];
     private readonly List<DueDiligenceSubmissionVerification> _restsOn = [];
+    private readonly List<DueDiligenceSubmissionReviewReason> _answers = [];
 
     private DueDiligenceSubmission()
     {
@@ -192,6 +193,9 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     /// <summary>R9: the verifications it rests on, kept when it was submitted.</summary>
     public IReadOnlyList<DueDiligenceSubmissionVerification> RestsOn => _restsOn;
 
+    /// <summary>Due-diligence-review R23: the review reasons it answers, kept when it was submitted.</summary>
+    public IReadOnlyList<DueDiligenceSubmissionReviewReason> Answers => _answers;
+
     /// <summary>The relationship as the value of §4.4.</summary>
     public DueDiligenceRelationship Relationship => DueDiligenceRelationship.Create(
         Purpose,
@@ -254,7 +258,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         SetEnhanced(source.Enhanced);
     }
 
-    internal void Submit(DueDiligenceActor by, DateTimeOffset at, IEnumerable<int> restsOn)
+    internal void Submit(DueDiligenceActor by, DateTimeOffset at, IEnumerable<int> restsOn, IEnumerable<int> answers)
     {
         Status = DueDiligenceSubmissionStatus.Submitted;
         SubmittedByUserId = by.UserId;

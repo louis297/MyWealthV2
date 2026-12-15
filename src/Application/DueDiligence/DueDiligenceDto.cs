@@ -204,6 +204,9 @@ public sealed record DueDiligenceSubmissionItemDto(
     DueDiligenceRelationshipDto Relationship,
     IReadOnlyList<Guid> RestsOn)
 {
+    /// <summary>Due-diligence-review R37: the review reasons the submission answers that the caller may read.</summary>
+    public IReadOnlyList<Guid> Answers { get; init; } = [];
+
     /// <summary>Due-diligence-enhanced R35: the level the submission is prepared at.</summary>
     public string? Level { get; init; }
 

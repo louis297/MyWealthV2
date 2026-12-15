@@ -119,3 +119,19 @@ public class DueDiligenceReviewCheckConfiguration : IEntityTypeConfiguration<Due
             .HasConstraintName("FK_DueDiligenceReviewChecks_DueDiligenceRecords_TenantId_RecordId");
     }
 }
+
+/// <summary>Due-diligence-review §6: the reasons a submission answers (script 0087).</summary>
+public class DueDiligenceSubmissionReviewReasonConfiguration : IEntityTypeConfiguration<DueDiligenceSubmissionReviewReason>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceSubmissionReviewReason> builder)
+    {
+        builder.ToTable("DueDiligenceSubmissionReviewReasons");
+        builder.HasKey(row => new { row.SubmissionId, row.ReasonId });
+        builder.HasIndex(row => row.ReasonId);
+        builder.HasOne<DueDiligenceReviewReason>()
+            .WithMany()
+            .HasForeignKey(row => row.ReasonId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionReviewReasons_DueDiligenceReviewReasons_TenantId_ReasonId");
+    }
+}

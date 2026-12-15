@@ -226,8 +226,14 @@ public class DueDiligenceRecord : BaseAuditableEntity
     /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
     public bool IsReady(bool anythingUnverified) => !anythingUnverified && Missing().Count == 0;
 
-    /// <summary>R9: submits the current submission, which rests on <paramref name="restsOn"/>.</summary>
-    public void Submit(DueDiligenceActor by, DateTimeOffset at, bool anythingUnverified, IEnumerable<int> restsOn)
+    /// <summary>R9: submits the current submission, which rests on <paramref name="restsOn"/>; due-diligence-review R23:
+    /// and answers the review reasons <paramref name="answers"/>, those open at this moment.</summary>
+    public void Submit(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        bool anythingUnverified,
+        IEnumerable<int> restsOn,
+        IEnumerable<int>? answers = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.InPreparation, "submitted");
         if (!IsReady(anythingUnverified))
@@ -235,7 +241,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
             throw new DomainException(NotReadyMessage);
         }
 
-        submission.Submit(by, at, restsOn);
+        submission.Submit(by, at, restsOn, answers ?? []);
         Refresh(at);
     }
 
@@ -248,8 +254,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
     }
 
     /// <summary>R15, R17 to R20: approves the current submission. Due-diligence-enhanced R5, R29: at the level it was
-    /// prepared at, keeping the indicators <paramref name="shown"/> to the person who decided (none when null).</summary>
-    public void Approve(
+    /// prepared at, keeping the indicators <paramref name="shown"/> to the person who decided (none when null).
+    /// Due-diligence-review R24: returns the ids of the review reasons the submission answers, which the approval
+    /// closes when they are still open.</summary>
+    public IReadOnlyList<int> Approve(
         DueDiligenceActor by,
         DateTimeOffset at,
         DueDiligenceLevel level,
@@ -290,6 +298,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
         submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser, shown, screening);
         Refresh(at);
+        return [];
     }
 
     /// <summary>R16, R17, R20: declines the current submission with a note; due-diligence-enhanced R29: keeping the

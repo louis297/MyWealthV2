@@ -404,6 +404,59 @@ public class DueDiligenceDecisionTests
         record.ApprovedSubmission.AdviserName.ShouldBe("Alex Adviser");
     }
 
+    [Test]
+    public void ASubmit_KeepsTheOpenReasonsItAnswers_EachOnce()
+    {
+        var record = Approved();
+        record.StartSubmission(Adviser, At);
+
+        record.Submit(Adviser, At, false, [31], [61, 62, 61]);
+
+        record.CurrentSubmission.Answers.Select(row => row.ReasonId).ShouldBe([61, 62]);
+    }
+
+    [Test]
+    public void AFirstSubmit_AnswersNothing()
+    {
+        Submitted().CurrentSubmission.Answers.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AReturn_ClearsTheReasonsTheSubmissionAnswered()
+    {
+        var record = Approved();
+        record.StartSubmission(Adviser, At);
+        record.Submit(Adviser, At, false, [31], [61]);
+
+        record.Return(Taylor, At, "Please check the address.");
+
+        record.CurrentSubmission.Answers.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AnApproval_ReturnsTheReasonsItsSubmissionAnswers_ToClose()
+    {
+        var record = Approved();
+        record.StartSubmission(Adviser, At);
+        record.Submit(Adviser, At, false, [31], [61, 62]);
+
+        var toClose = record.Approve(Taylor, At, DueDiligenceLevel.Standard, Low, "Reason.", null, Adviser);
+
+        toClose.ShouldBe([61, 62]);
+    }
+
+    [Test]
+    public void ADecline_KeepsWhatTheSubmissionAnswered()
+    {
+        var record = Approved();
+        record.StartSubmission(Adviser, At);
+        record.Submit(Adviser, At, false, [31], [61]);
+
+        record.Decline(Taylor, At, "Not shown.", Adviser);
+
+        record.Submissions.Single(submission => submission.Number == 2).Answers.Select(row => row.ReasonId).ShouldBe([61]);
+    }
+
     private static DueDiligenceRecord Complete()
     {
         var record = DueDiligenceRecord.Open(7, 42, HolderKind.Individual, 5, At);
