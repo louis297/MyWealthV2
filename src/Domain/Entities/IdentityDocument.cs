@@ -41,6 +41,12 @@ public class IdentityDocument : BaseAuditableEntity
 
     public const string SupportingDescriptionMessage = "Description is required for a supporting document.";
 
+    /// <summary>Due-diligence-entities R28.</summary>
+    public const string EntityNumberMessage = "An entity document takes no number.";
+
+    /// <summary>Due-diligence-entities R28.</summary>
+    public const string EntityDescriptionMessage = "Description is required for an entity document.";
+
     public const string ExpiryDateRequiredMessage = "ExpiryDate is required for this type.";
 
     public const string ExpiryDateMessage = "ExpiryDate must be a date from 1900-01-01 to 2200-12-31, not before IssueDate.";

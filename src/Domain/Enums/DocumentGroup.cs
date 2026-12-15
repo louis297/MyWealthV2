@@ -7,5 +7,9 @@ public enum DocumentGroup
     Identity = 0,
 
     /// <summary>The seven types of KY5: evidence of a source or of an address.</summary>
-    Supporting = 1
+    Supporting = 1,
+
+    /// <summary>Due-diligence-entities R28: the five types that show what an entity is, who is behind it, or an
+    /// authority to act.</summary>
+    Entity = 2
 }

@@ -31,6 +31,9 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string SourceNoteMessage = "Note is required when a source of wealth or of funds is verified.";
 
+    /// <summary>Due-diligence-entities R29.</summary>
+    public const string StructureNoteMessage = "Note is required when a structure is verified.";
+
     public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic or Other.";
 
     public const string DocumentsMessage = "Documents must name at most 5 documents of the party that are not removed, without a repeat.";
@@ -276,12 +279,13 @@ public class IdentityVerification : BaseAuditableEntity
     /// there.</summary>
     public static IReadOnlyList<DueDiligenceRefusal> EvidenceRefusalsOf(
         int partyId,
-        PersonParticulars particulars,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument?> documents,
         DueDiligenceRelationship? relationship = null)
     {
+        var particulars = now.Person ?? PersonParticulars.Empty;
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Any(IsSource) && relationship is null)
         {
@@ -317,7 +321,7 @@ public class IdentityVerification : BaseAuditableEntity
         int tenantId,
         int partyId,
         int submissionId,
-        PersonParticulars particulars,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument> documents,
@@ -333,12 +337,13 @@ public class IdentityVerification : BaseAuditableEntity
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
-                .Concat(EvidenceRefusalsOf(partyId, particulars, verifies, method, documents, relationship))
+                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship))
                 .FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }
 
+        var particulars = now.Person ?? PersonParticulars.Empty;
         var name = verifies.Contains(VerifiedParticular.Name);
         var dateOfBirth = verifies.Contains(VerifiedParticular.DateOfBirth);
         var address = verifies.Contains(VerifiedParticular.Address) ? particulars.Address : null;
@@ -403,11 +408,11 @@ public class IdentityVerification : BaseAuditableEntity
 
     /// <summary>R28; due-diligence-enhanced R25: in force, verifies <paramref name="particular"/>, and what it kept
     /// equals <paramref name="now"/> or, for a source, <paramref name="relationship"/>, character for character.</summary>
-    public bool Covers(VerifiedParticular particular, PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
+    public bool Covers(VerifiedParticular particular, PartyParticulars now, DueDiligenceRelationship? relationship = null) =>
         IsInForce && Verifies.Contains(particular) && Matches(particular, now, relationship);
 
     /// <summary>R28; due-diligence-enhanced R25: everything it verified equals what the record holds now.</summary>
-    public bool MatchesParticulars(PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
+    public bool MatchesParticulars(PartyParticulars now, DueDiligenceRelationship? relationship = null) =>
         Verifies.All(particular => Matches(particular, now, relationship));
 
     /// <summary>R28; due-diligence-enhanced R17: of what the level asks for (<paramref name="asksFor"/>, the name and
@@ -415,7 +420,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// order.</summary>
     public static IReadOnlyList<VerifiedParticular> Unverified(
         IEnumerable<IdentityVerification> verifications,
-        PersonParticulars now,
+        PartyParticulars now,
         IReadOnlyList<VerifiedParticular>? asksFor = null,
         DueDiligenceRelationship? relationship = null)
     {
@@ -424,6 +429,9 @@ public class IdentityVerification : BaseAuditableEntity
             .Where(particular => !list.Any(verification => verification.Covers(particular, now, relationship)))
             .ToList();
     }
+
+    private bool Matches(VerifiedParticular particular, PartyParticulars party, DueDiligenceRelationship? relationship) =>
+        Matches(particular, party.Person ?? PersonParticulars.Empty, relationship);
 
     private bool Matches(VerifiedParticular particular, PersonParticulars now, DueDiligenceRelationship? relationship) =>
         particular switch

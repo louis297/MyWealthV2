@@ -19,5 +19,8 @@ public enum VerifiedParticular
 
     /// <summary>Due-diligence-entities R29: the legal form, the country, the day of formation and the structure of an
     /// entity.</summary>
-    Structure = 5
+    Structure = 5,
+
+    /// <summary>Due-diligence-entities R29: the authority of a party that acts on behalf of the Customer.</summary>
+    Authority = 6
 }
