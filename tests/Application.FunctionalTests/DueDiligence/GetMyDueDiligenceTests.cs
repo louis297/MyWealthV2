@@ -378,7 +378,7 @@ public class GetMyDueDiligenceTests : TestBase
                      "A statement the Customer never reads", "Trustee under the deed", "SaleAgreement", "\"id\"", "underDueDiligence"
                  })
         {
-            raw.ShouldNotContain(hidden);
+            raw.Contains(hidden, StringComparison.Ordinal).ShouldBeFalse(hidden);
         }
     }
 
