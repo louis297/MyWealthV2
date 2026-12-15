@@ -36,6 +36,9 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
     /// <summary>Due-diligence-identity-checks R23: the identity checks the verification rests on.</summary>
     public List<Guid>? IdentityChecks { get; init; }
 
+    /// <summary>Due-diligence-identity-checks R27: the link of an electronic verification, or null.</summary>
+    public VerificationLinkBody? Link { get; init; }
+
     /// <summary>R25: a day as <c>yyyy-MM-dd</c>.</summary>
     public string? VerifiedOn { get; init; }
 
@@ -61,6 +64,20 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
 
     public override string ToString() =>
         $"{nameof(RecordIdentityVerificationCommand)} {{ CustomerId = {CustomerId}, PartyId = {PartyId} }}";
+}
+
+/// <summary>Due-diligence-identity-checks R27: <c>link</c> as it is sent.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class VerificationLinkBody
+{
+    public string? Mechanism { get; init; }
+
+    public string? Note { get; init; }
+
+    /// <summary>A day as <c>yyyy-MM-dd</c>, or null while the link is open.</summary>
+    public string? CompletedOn { get; init; }
+
+    public override string ToString() => nameof(VerificationLinkBody);
 }
 
 public class RecordIdentityVerificationCommandValidator : AbstractValidator<RecordIdentityVerificationCommand>

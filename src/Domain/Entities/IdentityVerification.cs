@@ -177,7 +177,46 @@ public class IdentityVerification : BaseAuditableEntity
 
     public string? WithdrawalReason { get; private set; }
 
+    /// <summary>Due-diligence-identity-checks R27: the mechanism of its link, or none.</summary>
+    public LinkMechanism? LinkMechanism { get; private set; }
+
+    public string? LinkNote { get; private set; }
+
+    /// <summary>R28: the day the link was made, set with who and when once it is completed.</summary>
+    public DateOnly? LinkCompletedOn { get; private set; }
+
+    public int? LinkCompletedByUserId { get; private set; }
+
+    public string? LinkCompletedByName { get; private set; }
+
+    public DateTimeOffset? LinkCompletedAt { get; private set; }
+
+    public string? LinkCompletionNote { get; private set; }
+
+    /// <summary>R29: the receipt of a first payment and what was copied of it.</summary>
+    public int? LinkReceiptTransactionId { get; private set; }
+
+    public DateOnly? LinkReceiptValueDate { get; private set; }
+
+    public string? LinkReceiptPayerName { get; private set; }
+
+    public string? LinkReceiptPayerAccount { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
+
+    /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
+    public VerificationLink? Link => LinkMechanism is { } mechanism
+        ? new VerificationLink(
+            mechanism,
+            LinkNote,
+            LinkCompletedOn is { } on && LinkCompletedByUserId is { } by && LinkCompletedByName is { } name && LinkCompletedAt is { } at
+                ? new LinkCompletion(
+                    on, by, name, at, LinkCompletionNote,
+                    LinkReceiptTransactionId is { } transaction && LinkReceiptValueDate is { } valueDate
+                        ? new LinkReceipt(transaction, valueDate, LinkReceiptPayerName, LinkReceiptPayerAccount)
+                        : null)
+                : null)
+        : null;
 
     /// <summary>The documents it rests on.</summary>
     public IReadOnlyList<IdentityVerificationDocument> Documents => _documents;
@@ -399,7 +438,8 @@ public class IdentityVerification : BaseAuditableEntity
         DateTimeOffset recordedAt,
         Guid? publicId = null,
         DueDiligenceRelationship? relationship = null,
-        IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null)
+        IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null,
+        LinkStatement? link = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         var checks = identityChecks ?? [];
@@ -472,6 +512,17 @@ public class IdentityVerification : BaseAuditableEntity
 
         return verification;
     }
+
+    /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
+    /// <paramref name="completedOn"/>; empty when it may be completed. <paramref name="today"/> is the current UTC
+    /// day.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, LinkReceipt? receipt, DateOnly today) =>
+        [];
+
+    /// <summary>Due-diligence-identity-checks R28, R29: completes the open link, with who and when. A completion is not
+    /// undone or changed.</summary>
+    public void CompleteLink(DateOnly completedOn, string? note, LinkReceipt? receipt, DueDiligenceActor by, DateTimeOffset at) =>
+        throw new NotImplementedException();
 
     /// <summary>R27: withdraws the verification with who, when and why.</summary>
     public void Withdraw(int withdrawnByUserId, DateTimeOffset withdrawnAt, string? reason)

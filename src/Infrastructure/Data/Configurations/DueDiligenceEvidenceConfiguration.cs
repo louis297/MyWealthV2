@@ -112,6 +112,23 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Property(verification => verification.WithdrawalReason).HasMaxLength(IdentityVerification.ReasonMaxLength);
         builder.Property(verification => verification.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(verification => verification.RowVersion).IsRowVersion();
+        // Due-diligence-identity-checks §6.1: the link, its completion and the receipt of a first payment.
+        builder.Ignore(verification => verification.Link);
+        builder.Property(verification => verification.LinkNote).HasMaxLength(VerificationLink.NoteMaxLength);
+        builder.Property(verification => verification.LinkCompletedByName).HasMaxLength(200);
+        builder.Property(verification => verification.LinkCompletionNote).HasMaxLength(VerificationLink.NoteMaxLength);
+        builder.Property(verification => verification.LinkReceiptPayerName).HasMaxLength(140);
+        builder.Property(verification => verification.LinkReceiptPayerAccount).HasMaxLength(40);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(verification => verification.LinkCompletedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Users_TenantId_LinkCompletedByUserId");
+        builder.HasOne<Transaction>()
+            .WithMany()
+            .HasForeignKey(verification => verification.LinkReceiptTransactionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Transactions_TenantId_LinkReceiptTransactionId");
         builder.HasOne<DueDiligenceParty>()
             .WithMany()
             .HasForeignKey(verification => verification.PartyId)

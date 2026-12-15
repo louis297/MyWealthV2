@@ -29,6 +29,10 @@ public sealed record EvidencePartyDto(
     /// <summary>Due-diligence-identity-checks R32: every identity check of the party, oldest first.</summary>
     public IReadOnlyList<IdentityCheckDto> IdentityChecks { get; init; } = [];
 
+    /// <summary>Due-diligence-identity-checks R30: a verification in force of the party that covers something has an
+    /// open link.</summary>
+    public bool LinkOpen { get; init; }
+
     /// <summary>Due-diligence-entities R43: left out for a former party.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? UnderDueDiligence { get; init; }
@@ -93,7 +97,20 @@ public sealed record IdentityVerificationDto(
 {
     /// <summary>Due-diligence-identity-checks R32: the identity checks it rests on.</summary>
     public IReadOnlyList<Guid> IdentityChecks { get; init; } = [];
+
+    /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
+    public VerificationLinkDto? Link { get; init; }
 }
+
+/// <summary>Due-diligence-identity-checks R27, R28, §8.1: a link with whether it is open and what its completion
+/// kept.</summary>
+public sealed record VerificationLinkDto(string Mechanism, string? Note, bool Open, LinkCompletionDto? Completed);
+
+/// <summary>R28.</summary>
+public sealed record LinkCompletionDto(DateOnly On, EvidencePersonDto By, DateTimeOffset At, string? Note, LinkReceiptDto? Receipt);
+
+/// <summary>R29: what was copied of the receipt of a first payment.</summary>
+public sealed record LinkReceiptDto(Guid Transaction, DateOnly ValueDate, string? PayerName, string? PayerAccount);
 
 /// <summary>R23: what a verification kept. Due-diligence-entities R43: of an entity, its structure and an authority
 /// too; <c>null</c> for what it did not verify.</summary>

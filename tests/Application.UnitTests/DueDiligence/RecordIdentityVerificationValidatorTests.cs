@@ -268,6 +268,60 @@ public class RecordIdentityVerificationValidatorTests
         Errors(body).ShouldBe([("IdentityChecks", "An identity check supports a verification of the name or the date of birth.")]);
     }
 
+    private static JsonObject ElectronicWithLink(string? mechanism, string? note = null, string? completedOn = null)
+    {
+        var body = Body("Electronic");
+        body["source"] = "Example Identity Service";
+        body["link"] = new JsonObject { ["mechanism"] = mechanism, ["note"] = note, ["completedOn"] = completedOn };
+        return body;
+    }
+
+    [Test]
+    public void AnElectronicVerification_WithAnOpenLinkByFirstPayment_IsValid_AndOneCompleteByAVisit_Too()
+    {
+        Validate(ElectronicWithLink("FirstPayment", "Told to pay from their own account.")).IsValid.ShouldBeTrue();
+        Validate(ElectronicWithLink("InPersonVisit", null, "2026-12-16")).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ALink_OnAnotherMethod_IsRefusedAtLink()
+    {
+        var body = Body();
+        body["link"] = new JsonObject { ["mechanism"] = "InPersonVisit", ["note"] = null, ["completedOn"] = null };
+
+        Errors(body).ShouldBe([("Link", "Only an electronic verification takes a link.")]);
+    }
+
+    private static IEnumerable<TestCaseData> WrongLinks()
+    {
+        const string shape =
+            "Link must give a mechanism of Biometric, FirstPayment, InPersonVisit or Other, a note of at most 1,000 characters, and completedOn as null or a date from 1900-01-01 to the day after the current UTC day.";
+        yield return new TestCaseData(ElectronicWithLink("Selfie"), shape).SetName("AnUnknownMechanism_IsRefusedAtLink");
+        yield return new TestCaseData(ElectronicWithLink(null), shape).SetName("NoMechanism_IsRefusedAtLink");
+        yield return new TestCaseData(ElectronicWithLink("Biometric", null, "16/12/2026"), shape).SetName("ADayOfAnotherForm_IsRefusedAtLink");
+        yield return new TestCaseData(ElectronicWithLink("Biometric", new string('n', 1001)), shape).SetName("ANoteOver1000_IsRefusedAtLink");
+        yield return new TestCaseData(ElectronicWithLink("Other"), "A link by Other needs a note.").SetName("OtherWithoutANote_IsRefusedAtLink");
+        yield return new TestCaseData(
+                ElectronicWithLink("FirstPayment", null, "2026-12-16"),
+                "A link by FirstPayment is completed once the payment has arrived, so completedOn must be null.")
+            .SetName("FirstPaymentWithADay_IsRefusedAtLink");
+    }
+
+    [TestCaseSource(nameof(WrongLinks))]
+    public void AWrongLink_IsRefusedAtLink(JsonObject body, string message)
+    {
+        Errors(body).ShouldBe([("Link", message)]);
+    }
+
+    [Test]
+    public void ALinkWithAFieldNoRuleNames_IsRefused_ByTheReader()
+    {
+        var body = ElectronicWithLink("Biometric");
+        body["link"]!["provider"] = "Sample";
+
+        Should.Throw<JsonException>(() => body.Deserialize<RecordIdentityVerificationCommand>(JsonSerializerOptions.Web));
+    }
+
     private static JsonObject Body(string method = "InPerson") => new()
     {
         ["verifies"] = new JsonArray("Name", "DateOfBirth"),

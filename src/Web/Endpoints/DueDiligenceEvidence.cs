@@ -41,6 +41,7 @@ public class DueDiligenceEvidence : IEndpointGroup
         groupBuilder.MapPost(WithdrawIdentityVerification, $"{Base}/verifications/{{verificationId:guid}}/withdraw").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(AskIdentityCheck, $"{Base}/parties/{{partyId:guid}}/identity-checks").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(CancelIdentityCheck, $"{Base}/identity-checks/{{checkId:guid}}/cancel").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(CompleteVerificationLink, $"{Base}/verifications/{{verificationId:guid}}/link/complete").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -179,6 +180,20 @@ public class DueDiligenceEvidence : IEndpointGroup
     {
         command.CustomerId = customerId;
         command.CheckId = checkId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Complete the link of a verification")]
+    [EndpointDescription("Records that the open link of an electronic verification was made: the day, a note and, for a first payment, the deposit whose payer the bank named. A completion is not undone.")]
+    public static async Task<NoContent> CompleteVerificationLink(
+        ISender sender,
+        Guid customerId,
+        Guid verificationId,
+        CompleteVerificationLinkCommand command)
+    {
+        command.CustomerId = customerId;
+        command.VerificationId = verificationId;
         await sender.Send(command);
         return TypedResults.NoContent();
     }
