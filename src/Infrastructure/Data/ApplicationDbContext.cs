@@ -131,6 +131,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<IdentityCheckConnectionState> IdentityCheckConnectionStates => Set<IdentityCheckConnectionState>();
 
+    public DbSet<DueDiligenceIdentityCheck> DueDiligenceIdentityChecks => Set<DueDiligenceIdentityCheck>();
+
     public DbSet<DueDiligenceScreening> DueDiligenceScreenings => Set<DueDiligenceScreening>();
 
     public DbSet<ScreeningHit> ScreeningHits => Set<ScreeningHit>();

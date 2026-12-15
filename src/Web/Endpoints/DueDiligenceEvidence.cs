@@ -39,6 +39,8 @@ public class DueDiligenceEvidence : IEndpointGroup
         groupBuilder.MapDelete(RemoveIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files/{{fileId:guid}}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RecordIdentityVerification, $"{Base}/parties/{{partyId:guid}}/verifications").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(WithdrawIdentityVerification, $"{Base}/verifications/{{verificationId:guid}}/withdraw").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(AskIdentityCheck, $"{Base}/parties/{{partyId:guid}}/identity-checks").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(CancelIdentityCheck, $"{Base}/identity-checks/{{checkId:guid}}/cancel").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -149,6 +151,34 @@ public class DueDiligenceEvidence : IEndpointGroup
     {
         command.CustomerId = customerId;
         command.VerificationId = verificationId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Ask for an identity check")]
+    [EndpointDescription("Asks the firm's identity check provider whether electronic sources hold the party's name, date of birth and, when one is named, an identity document. The worker sends it; the answer is stored on the check. The consent of the person is stated with it.")]
+    public static async Task<Created<CreatedIdDto>> AskIdentityCheck(
+        ISender sender,
+        Guid customerId,
+        Guid partyId,
+        AskIdentityCheckCommand command)
+    {
+        command.CustomerId = customerId;
+        command.PartyId = partyId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/evidence", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Cancel an identity check")]
+    [EndpointDescription("Cancels an identity check that waits for its answer. It is sent no more, and an answer that arrives for it is dropped. The check stays on the record.")]
+    public static async Task<NoContent> CancelIdentityCheck(
+        ISender sender,
+        Guid customerId,
+        Guid checkId,
+        CancelIdentityCheckCommand command)
+    {
+        command.CustomerId = customerId;
+        command.CheckId = checkId;
         await sender.Send(command);
         return TypedResults.NoContent();
     }

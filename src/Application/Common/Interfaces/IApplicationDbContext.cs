@@ -90,6 +90,8 @@ public interface IApplicationDbContext
 
     DbSet<IdentityCheckConnectionState> IdentityCheckConnectionStates { get; }
 
+    DbSet<DueDiligenceIdentityCheck> DueDiligenceIdentityChecks { get; }
+
     DbSet<DueDiligenceScreening> DueDiligenceScreenings { get; }
 
     DbSet<ScreeningHit> ScreeningHits { get; }

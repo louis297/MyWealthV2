@@ -2,7 +2,15 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-evidence R31: the evidence of each party of a Customer's record, and what the host takes as a
 /// copy.</summary>
-public sealed record CustomerEvidenceDto(IReadOnlyList<EvidencePartyDto> Parties, EvidenceUploadDto Upload);
+public sealed record CustomerEvidenceDto(IReadOnlyList<EvidencePartyDto> Parties, EvidenceUploadDto Upload)
+{
+    /// <summary>Due-diligence-identity-checks R32: the Tenant's identity check connection with its country, or null
+    /// when the Tenant has none or this host does not know it.</summary>
+    public IdentityCheckProviderDto? IdentityCheckProvider { get; init; }
+}
+
+/// <summary>Due-diligence-identity-checks R32.</summary>
+public sealed record IdentityCheckProviderDto(string Connection, string Country, string? CountryName);
 
 /// <summary>R31: a party with what no verification covers, its documents and its verifications, oldest first.
 /// Due-diligence-entities R43: every party of the record, a former one too, and whether a party in the current
@@ -17,6 +25,9 @@ public sealed record EvidencePartyDto(
 {
     /// <summary>Due-diligence-entities R43: whether the party is not in the current submission.</summary>
     public bool Former { get; init; }
+
+    /// <summary>Due-diligence-identity-checks R32: every identity check of the party, oldest first.</summary>
+    public IReadOnlyList<IdentityCheckDto> IdentityChecks { get; init; } = [];
 
     /// <summary>Due-diligence-entities R43: left out for a former party.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -119,3 +130,41 @@ public sealed record DocumentReadDto(string Kind, Guid? FileId, EvidencePersonDt
 
 /// <summary>R35: a document as the Customer sees it: its type and when it was recorded.</summary>
 public sealed record MyIdentityDocumentDto(string Type, DateTimeOffset RecordedAt);
+
+/// <summary>Due-diligence-identity-checks R32, §8.1: an identity check of a party.</summary>
+public sealed record IdentityCheckDto(
+    Guid Id,
+    string Status,
+    IdentityCheckCheckedDto Checked,
+    int Submission,
+    bool MatchesParticulars,
+    IdentityCheckDocumentDto? Document,
+    IdentityCheckConsentDto Consent,
+    string Connection,
+    string Country,
+    string? CountryName,
+    EvidencePersonDto RequestedBy,
+    DateTimeOffset RequestedAt,
+    int Attempts,
+    DateTimeOffset? LastAttemptAt,
+    string? LastFailure,
+    DateTimeOffset? AnsweredAt,
+    string? Reference,
+    IReadOnlyList<IdentityCheckResultDto> Results,
+    IdentityCheckCancelledDto? Cancelled,
+    bool InEvidence);
+
+/// <summary>R10: the name and the date of birth a check kept.</summary>
+public sealed record IdentityCheckCheckedDto(string? FirstName, string? MiddleNames, string FamilyName, DateOnly DateOfBirth);
+
+/// <summary>R11, R26: the document a check names, without its number; a removed one with its type alone.</summary>
+public sealed record IdentityCheckDocumentDto(Guid Id, string Type, string? IssuingCountry, bool Removed);
+
+/// <summary>R12.</summary>
+public sealed record IdentityCheckConsentDto(DateOnly GivenOn, string How);
+
+/// <summary>R20: one result as the provider gave it.</summary>
+public sealed record IdentityCheckResultDto(string Source, string Name, string DateOfBirth, string Document, string? Detail);
+
+/// <summary>R14.</summary>
+public sealed record IdentityCheckCancelledDto(EvidencePersonDto By, DateTimeOffset At);
