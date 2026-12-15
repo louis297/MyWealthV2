@@ -4,7 +4,7 @@ using MyWealthV2.Application.Common.Security;
 
 namespace MyWealthV2.Application.DueDiligence;
 
-/// <summary>Due-diligence-evidence R1, R14: <c>DELETE …/due-diligence/documents/{documentId}</c>. It carries the ids of
+/// <summary>Due-diligence-evidence R1, R14; due-diligence-identity-checks R26: <c>DELETE …/due-diligence/documents/{documentId}</c>. It carries the ids of
 /// the path only, which is all the request log prints (R38).</summary>
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record RemoveIdentityDocumentCommand(Guid CustomerId, Guid DocumentId) : IRequest;
@@ -20,7 +20,9 @@ public class RemoveIdentityDocumentCommandHandler(
     {
         var (_, document) = await EvidenceReader.DocumentAsync(
             db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
-        if (await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken))
+        // Due-diligence-identity-checks R26: also while a pending check names it, since a repeat sends its number.
+        if (await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken)
+            || await EvidenceReader.NamedByPendingCheckAsync(db, document.Id, cancellationToken))
         {
             throw new DocumentInEvidenceException();
         }

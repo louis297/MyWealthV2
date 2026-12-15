@@ -85,6 +85,13 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                 refusals.Add(new DueDiligenceRefusal(nameof(command.Documents), IdentityVerification.DocumentsMessage));
             }
 
+            // Due-diligence-identity-checks R23: no check named twice.
+            var identityChecks = command.IdentityChecks ?? [];
+            if (identityChecks.Distinct().Count() != identityChecks.Count)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.IdentityChecks), IdentityVerification.IdentityChecksMessage));
+            }
+
             var verifiedOnIsDay = DueDiligenceBodies.TryParseDay(command.VerifiedOn, out var verifiedOn);
             if (!verifiedOnIsDay)
             {
@@ -105,7 +112,8 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                     command.SourceReference,
                     command.Note,
                     verifiedOnIsDay ? verifiedOn : EvidenceReader.Today(time),
-                    EvidenceReader.Today(time)));
+                    EvidenceReader.Today(time),
+                    identityChecks.Count));
             }
 
             if (!command.RowVersionSent || command.RowVersion is null)
@@ -190,10 +198,15 @@ public class RecordIdentityVerificationCommandHandler(
             .Where(document => ids.Contains(document.PublicId))
             .ToDictionaryAsync(document => document.PublicId, cancellationToken);
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
+        var checkIds = request.IdentityChecks ?? [];
+        var foundChecks = await db.DueDiligenceIdentityChecks
+            .Where(check => checkIds.Contains(check.PublicId))
+            .ToDictionaryAsync(check => check.PublicId, cancellationToken);
+        var identityChecks = checkIds.Select(id => foundChecks.GetValueOrDefault(id)).ToList();
         var submission = record.CurrentSubmission;
         var particulars = submission.PartyParticularsOf(party);
         var relationship = EvidenceReader.RelationshipOf(party, submission);
-        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship)
+        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship, identityChecks)
             is { Count: > 0 } refusals)
         {
             throw new Common.Exceptions.ValidationException(
@@ -216,7 +229,8 @@ public class RecordIdentityVerificationCommandHandler(
             caller.Id,
             caller.Name,
             timeProvider.GetUtcNow(),
-            relationship: relationship);
+            relationship: relationship,
+            identityChecks: identityChecks!);
         db.IdentityVerifications.Add(verification);
         await db.SaveChangesAsync(cancellationToken);
         return verification.PublicId;

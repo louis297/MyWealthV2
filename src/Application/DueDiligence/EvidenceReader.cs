@@ -59,6 +59,11 @@ internal static class EvidenceReader
             .SelectMany(record => record.Parties)
             .Select(party => party.Id);
 
+    /// <summary>Due-diligence-identity-checks R26: whether a pending identity check names the document.</summary>
+    public static Task<bool> NamedByPendingCheckAsync(IApplicationDbContext db, int documentId, CancellationToken cancellationToken) =>
+        db.DueDiligenceIdentityChecks.AnyAsync(
+            check => check.DocumentId == documentId && check.Status == IdentityCheckStatus.Pending, cancellationToken);
+
     /// <summary>R14, R19: whether a verification, withdrawn or not, rests on the document.</summary>
     public static Task<bool> InEvidenceAsync(IApplicationDbContext db, int documentId, CancellationToken cancellationToken) =>
         db.IdentityVerificationDocuments.AnyAsync(row => row.DocumentId == documentId, cancellationToken);
@@ -187,6 +192,7 @@ internal static class EvidenceReader
         CancellationToken cancellationToken) =>
         await db.IdentityVerifications.AsNoTracking()
             .Include(row => row.Documents)
+            .Include(row => row.IdentityChecks)
             .Where(row => partyIds.Contains(row.PartyId))
             .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
@@ -218,7 +224,8 @@ internal static class EvidenceReader
         PartyParticulars now,
         DueDiligenceRelationship? relationship,
         IReadOnlyDictionary<int, Guid> documentIds,
-        IReadOnlyDictionary<int, EvidencePersonDto> people) => new(
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        IReadOnlyDictionary<int, Guid> identityCheckIds) => new(
         verification.PublicId,
         verification.Method.ToString(),
         verification.Verifies.Select(particular => particular.ToString()).ToList(),
@@ -252,7 +259,10 @@ internal static class EvidenceReader
         verification.RecordedAt,
         verification is { WithdrawnByUserId: { } by, WithdrawnAt: { } at, WithdrawalReason: { } reason }
             ? new VerificationWithdrawalDto(people[by], at, reason)
-            : null);
+            : null)
+    {
+        IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList()
+    };
 
     /// <summary>The user ids a verification item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>

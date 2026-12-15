@@ -55,7 +55,7 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string CertifiedDocumentMessage = "Documents must name at least one document with a certification for the method CertifiedCopy.";
 
-    public const string SourceRequiredMessage = "Source is required for the method Electronic and must be at most 200 characters.";
+    public const string SourceLengthMessage = "Source must be at most 200 characters.";
 
     public const string SourceRefusedMessage = "Source is taken for the method Electronic only.";
 
@@ -245,13 +245,30 @@ public class IdentityVerification : BaseAuditableEntity
             refusals.Add(new DueDiligenceRefusal(nameof(Documents), DocumentsNeededMessage));
         }
 
+        // Due-diligence-identity-checks R23: at most 5 checks, on a verification of the name or the date of birth.
+        if (identityCheckCount > MaxIdentityChecks)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksMessage));
+        }
+        else if (identityCheckCount > 0
+                 && !verifies.Contains(VerifiedParticular.Name)
+                 && !verifies.Contains(VerifiedParticular.DateOfBirth))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksVerifiesMessage));
+        }
+
         var trimmedSource = PersonParticulars.Normalise(source);
         var trimmedReference = PersonParticulars.Normalise(sourceReference);
         if (method == VerificationMethod.Electronic)
         {
-            if (trimmedSource is not { Length: <= SourceMaxLength })
+            // Due-diligence-identity-checks R24: an electronic verification names an identity check or a source.
+            if (trimmedSource is null && identityCheckCount == 0)
             {
-                refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceRequiredMessage));
+                refusals.Add(new DueDiligenceRefusal(nameof(Source), CheckOrSourceMessage));
+            }
+            else if (trimmedSource is { Length: > SourceMaxLength })
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceLengthMessage));
             }
 
             if (trimmedReference is { Length: > SourceReferenceMaxLength })
@@ -330,6 +347,15 @@ public class IdentityVerification : BaseAuditableEntity
             refusals.Add(new DueDiligenceRefusal(nameof(Documents), CertifiedDocumentMessage));
         }
 
+        // Due-diligence-identity-checks R23: answered checks of the same party, of the particulars, each named once.
+        var checks = identityChecks ?? [];
+        var person = now.Person ?? PersonParticulars.Empty;
+        if (checks.Any(check => check is not { Status: IdentityCheckStatus.Answered } || check.PartyId != partyId || !check.IsOf(person))
+            || checks.Distinct().Count() != checks.Count)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksMessage));
+        }
+
         return refusals;
     }
 
@@ -376,8 +402,9 @@ public class IdentityVerification : BaseAuditableEntity
         IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
-        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
-                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship))
+        var checks = identityChecks ?? [];
+        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count)
+                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship, checks))
                 .FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
@@ -436,6 +463,11 @@ public class IdentityVerification : BaseAuditableEntity
         foreach (var document in documents)
         {
             verification._documents.Add(IdentityVerificationDocument.Create(tenantId, document.Id));
+        }
+
+        foreach (var check in checks)
+        {
+            verification._identityChecks.Add(IdentityVerificationIdentityCheck.Create(tenantId, check.Id));
         }
 
         return verification;
