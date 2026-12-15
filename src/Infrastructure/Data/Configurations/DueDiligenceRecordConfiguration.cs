@@ -53,6 +53,7 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
         builder.Ignore(submission => submission.ShownIndicators);
         builder.Property(submission => submission.SourceOfWealth).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
         builder.Property(submission => submission.EnhancedReason).HasMaxLength(EnhancedDueDiligence.ReasonMaxLength);
+        builder.Property(submission => submission.RiskMitigated).HasMaxLength(1000);
         builder.Property(submission => submission.SubmittedByName).HasMaxLength(200);
         builder.Property(submission => submission.ReturnedByName).HasMaxLength(200);
         builder.Property(submission => submission.ReturnNote).HasMaxLength(DueDiligenceRecord.NoteMaxLength);
@@ -72,6 +73,14 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
             .WithMany()
             .HasForeignKey(submission => submission.UpdatedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(submission => submission.Parties)
+            .WithOne()
+            .HasForeignKey(row => row.SubmissionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionParties_DueDiligenceSubmissions_TenantId_SubmissionId");
+        builder.Navigation(submission => submission.Parties)
+            .HasField("_parties")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(submission => submission.Particulars)
             .WithOne()
             .HasForeignKey(particulars => particulars.SubmissionId)
@@ -79,6 +88,14 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
             .HasConstraintName("FK_DueDiligencePersonParticulars_DueDiligenceSubmissions_TenantId_SubmissionId");
         builder.Navigation(submission => submission.Particulars)
             .HasField("_particulars")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(submission => submission.EntityParticulars)
+            .WithOne()
+            .HasForeignKey(particulars => particulars.SubmissionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceEntityParticulars_DueDiligenceSubmissions_TenantId_SubmissionId");
+        builder.Navigation(submission => submission.EntityParticulars)
+            .HasField("_entityParticulars")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(submission => submission.RestsOn)
             .WithOne()
@@ -171,5 +188,59 @@ public class DueDiligencePersonParticularsConfiguration : IEntityTypeConfigurati
             .HasForeignKey(particulars => particulars.PartyId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_DueDiligencePersonParticulars_DueDiligenceParties_TenantId_PartyId");
+        builder.HasOne<DueDiligenceSubmissionParty>()
+            .WithMany()
+            .HasForeignKey(particulars => new { particulars.SubmissionId, particulars.PartyId })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligencePersonParticulars_DueDiligenceSubmissionParties_SubmissionId_PartyId");
+    }
+}
+
+/// <summary>Due-diligence-entities §6: a party in a submission, with what it is to the Customer (script 0088).</summary>
+public class DueDiligenceSubmissionPartyConfiguration : IEntityTypeConfiguration<DueDiligenceSubmissionParty>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceSubmissionParty> builder)
+    {
+        builder.ToTable("DueDiligenceSubmissionParties");
+        builder.HasKey(row => new { row.SubmissionId, row.PartyId });
+        builder.Property(row => row.Authority).HasMaxLength(500);
+        builder.Property(row => row.Note).HasMaxLength(1000);
+        builder.HasOne(row => row.Party)
+            .WithMany()
+            .HasForeignKey(row => row.PartyId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionParties_DueDiligenceParties_TenantId_PartyId");
+    }
+}
+
+/// <summary>Due-diligence-entities §6: the particulars of a party of the kind Entity in a submission (script 0088).</summary>
+public class DueDiligenceEntityParticularsConfiguration : IEntityTypeConfiguration<DueDiligenceEntityParticulars>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceEntityParticulars> builder)
+    {
+        builder.ToTable("DueDiligenceEntityParticulars");
+        builder.HasKey(particulars => new { particulars.SubmissionId, particulars.PartyId });
+        builder.Property(particulars => particulars.LegalName).HasMaxLength(200);
+        builder.Property(particulars => particulars.LegalForm).HasMaxLength(200);
+        builder.Property(particulars => particulars.Country).HasColumnType("char(2)").IsFixedLength();
+        builder.Property(particulars => particulars.RegistrationNumber).HasMaxLength(50);
+        builder.Property(particulars => particulars.AddressLine1).HasMaxLength(Address.LineMaxLength);
+        builder.Property(particulars => particulars.AddressLine2).HasMaxLength(Address.LineMaxLength);
+        builder.Property(particulars => particulars.AddressLine3).HasMaxLength(Address.LineMaxLength);
+        builder.Property(particulars => particulars.AddressLine4).HasMaxLength(Address.LineMaxLength);
+        builder.Property(particulars => particulars.AddressCountry).HasColumnType("char(2)").IsFixedLength();
+        builder.Property(particulars => particulars.Structure).HasMaxLength(2000);
+        builder.Property(particulars => particulars.BeneficiaryClasses).HasMaxLength(2000);
+        builder.Property(particulars => particulars.CharitableObjects).HasMaxLength(2000);
+        builder.HasOne(particulars => particulars.Party)
+            .WithMany()
+            .HasForeignKey(particulars => particulars.PartyId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceEntityParticulars_DueDiligenceParties_TenantId_PartyId");
+        builder.HasOne<DueDiligenceSubmissionParty>()
+            .WithMany()
+            .HasForeignKey(particulars => new { particulars.SubmissionId, particulars.PartyId })
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceEntityParticulars_DueDiligenceSubmissionParties_SubmissionId_PartyId");
     }
 }

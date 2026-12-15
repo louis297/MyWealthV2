@@ -273,6 +273,7 @@ public class DueDiligenceReviewSchemaTests
         INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
         VALUES (NEWID(), @a_tenant, @record, 0, 0, SYSDATETIMEOFFSET(), N'test');
         DECLARE @party int = SCOPE_IDENTITY();
+        INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId]) VALUES (@submission, @party, @a_tenant);
         INSERT INTO [DueDiligencePersonParticulars]
             ([SubmissionId], [PartyId], [TenantId], [FirstName], [FamilyName], [DateOfBirth])
         VALUES (@submission, @party, @a_tenant, N'Sam', N'Rivers', '1990-08-12');

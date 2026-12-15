@@ -108,6 +108,29 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-enhanced R23: the source of funds it verified, as the record held it.</summary>
     public string? SourceOfFunds { get; private set; }
 
+    /// <summary>Due-diligence-entities R29.</summary>
+    public bool VerifiesStructure { get; private set; }
+
+    /// <summary>Due-diligence-entities R29.</summary>
+    public bool VerifiesAuthority { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: the legal name of an entity, when it verifies the name of one.</summary>
+    public string? LegalName { get; private set; }
+
+    public string? RegistrationNumber { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: what it kept of the structure, when it verifies it.</summary>
+    public string? LegalForm { get; private set; }
+
+    public string? Country { get; private set; }
+
+    public DateOnly? FormedOn { get; private set; }
+
+    public string? Structure { get; private set; }
+
+    /// <summary>Due-diligence-entities R29: the authority it kept, when it verifies it.</summary>
+    public string? Authority { get; private set; }
+
     /// <summary>Due-diligence-enhanced R23: the address it verified, as the record held it, or null.</summary>
     public Address? VerifiedAddress => AddressLine1 is { } first && AddressCountry is { } country
         ? Address.FromStored(

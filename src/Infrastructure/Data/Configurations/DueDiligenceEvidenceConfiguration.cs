@@ -94,6 +94,12 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Property(verification => verification.AddressCountry).HasColumnType("char(2)").IsFixedLength();
         builder.Property(verification => verification.SourceOfWealth).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
         builder.Property(verification => verification.SourceOfFunds).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
+        builder.Property(verification => verification.LegalName).HasMaxLength(200);
+        builder.Property(verification => verification.RegistrationNumber).HasMaxLength(50);
+        builder.Property(verification => verification.LegalForm).HasMaxLength(200);
+        builder.Property(verification => verification.Country).HasColumnType("char(2)").IsFixedLength();
+        builder.Property(verification => verification.Structure).HasMaxLength(2000);
+        builder.Property(verification => verification.Authority).HasMaxLength(500);
         builder.Property(verification => verification.PublicId).IsRequired();
         builder.HasIndex(verification => verification.PublicId).IsUnique();
         builder.Property(verification => verification.FirstName).HasMaxLength(PersonParticulars.NameMaxLength);
@@ -111,11 +117,11 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
             .HasForeignKey(verification => verification.PartyId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_DueDiligenceVerifications_DueDiligenceParties_TenantId_PartyId");
-        builder.HasOne<DueDiligencePersonParticulars>()
+        builder.HasOne<DueDiligenceSubmissionParty>()
             .WithMany()
             .HasForeignKey(verification => new { verification.SubmissionId, verification.PartyId })
             .OnDelete(DeleteBehavior.Restrict)
-            .HasConstraintName("FK_DueDiligenceVerifications_DueDiligencePersonParticulars_SubmissionId_PartyId");
+            .HasConstraintName("FK_DueDiligenceVerifications_DueDiligenceSubmissionParties_SubmissionId_PartyId");
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(verification => verification.VerifiedByUserId)

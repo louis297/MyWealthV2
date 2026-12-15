@@ -39,7 +39,9 @@ internal static class DueDiligenceReader
         var records = tracked ? db.DueDiligenceRecords : db.DueDiligenceRecords.AsNoTrackingWithIdentityResolution();
         return records
             .Include(record => record.Parties)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Parties)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.EntityParticulars)
             .Include(record => record.Submissions).ThenInclude(submission => submission.RestsOn)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Answers)
             .SingleOrDefaultAsync(record => record.CustomerId == customerId, cancellationToken);

@@ -172,9 +172,9 @@ public class DueDiligenceEnhancedSchemaTests
     }
 
     [Test]
-    public async Task ANineteenthType_ViolatesTheCheck()
+    public async Task ATwentyFourthType_ViolatesTheCheck()
     {
-        await ShouldViolate($"{World()}{Document(type: "18")}", "CK_DueDiligenceDocuments_Type");
+        await ShouldViolate($"{World()}{Document(type: "23")}", "CK_DueDiligenceDocuments_Type");
     }
 
     [Test]
@@ -238,6 +238,7 @@ public class DueDiligenceEnhancedSchemaTests
         INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
         VALUES (NEWID(), @a_tenant, @record, 0, 0, SYSDATETIMEOFFSET(), N'test');
         DECLARE @party int = SCOPE_IDENTITY();
+        INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId]) VALUES (@submission, @party, @a_tenant);
         INSERT INTO [DueDiligencePersonParticulars]
             ([SubmissionId], [PartyId], [TenantId], [FirstName], [FamilyName], [DateOfBirth], [AddressLine1], [AddressCountry])
         VALUES (@submission, @party, @a_tenant, N'Morgan', N'Tan', '1971-08-02', N'1 Example Street', 'AU');

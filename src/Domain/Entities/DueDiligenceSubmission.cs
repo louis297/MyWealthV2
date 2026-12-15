@@ -11,7 +11,9 @@ namespace MyWealthV2.Domain.Entities;
 /// </summary>
 public class DueDiligenceSubmission : BaseAuditableEntity
 {
+    private readonly List<DueDiligenceSubmissionParty> _parties = [];
     private readonly List<DueDiligencePersonParticulars> _particulars = [];
+    private readonly List<DueDiligenceEntityParticulars> _entityParticulars = [];
     private readonly List<DueDiligenceSubmissionVerification> _restsOn = [];
     private readonly List<DueDiligenceSubmissionReviewReason> _answers = [];
 
@@ -50,6 +52,16 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public bool CircumstanceUnusualTransactions { get; private set; }
 
     public bool CircumstanceAssessedRisk { get; private set; }
+
+    /// <summary>Due-diligence-entities R25.</summary>
+    public bool CircumstancePersonalAssetVehicle { get; private set; }
+
+    /// <summary>Due-diligence-entities R25.</summary>
+    public bool CircumstanceNomineeArrangement { get; private set; }
+
+    /// <summary>Due-diligence-entities R27: why the firm is satisfied without verifying the address and the source, or
+    /// null.</summary>
+    public string? RiskMitigated { get; private set; }
 
     public bool ExaminesSourceOfWealth { get; private set; }
 
@@ -187,8 +199,14 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public DateTimeOffset? DiscardedAt { get; private set; }
 
+    /// <summary>Due-diligence-entities R9: one row per party in the submission, with what it is to the Customer.</summary>
+    public IReadOnlyList<DueDiligenceSubmissionParty> Parties => _parties;
+
     /// <summary>One set of particulars per party of the kind <c>Person</c>.</summary>
     public IReadOnlyList<DueDiligencePersonParticulars> Particulars => _particulars;
+
+    /// <summary>Due-diligence-entities R13: one set of particulars per party of the kind <c>Entity</c>.</summary>
+    public IReadOnlyList<DueDiligenceEntityParticulars> EntityParticulars => _entityParticulars;
 
     /// <summary>R9: the verifications it rests on, kept when it was submitted.</summary>
     public IReadOnlyList<DueDiligenceSubmissionVerification> RestsOn => _restsOn;
@@ -225,8 +243,11 @@ public class DueDiligenceSubmission : BaseAuditableEntity
             UpdatedAt = updatedAt
         };
 
-    internal void AddParticularsOf(DueDiligenceParty party) =>
+    internal void AddParticularsOf(DueDiligenceParty party)
+    {
+        _parties.Add(DueDiligenceSubmissionParty.Create(TenantId, party));
         _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
+    }
 
     /// <summary>R22: replaces the particulars of <paramref name="party"/>, the relationship and (due-diligence-enhanced
     /// R6, R12) the enhanced part.</summary>

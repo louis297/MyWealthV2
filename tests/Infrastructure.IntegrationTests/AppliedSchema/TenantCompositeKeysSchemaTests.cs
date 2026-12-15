@@ -12,6 +12,15 @@ public class TenantCompositeKeysSchemaTests
 
     private const string EmptyJson = "{}";
 
+    /// <summary>Script 0088 keys the particulars of a person to their party in the submission too; a row of the other
+    /// tenant breaks both keys, and this turns the second off inside the rolled-back test so that the tenant key is the
+    /// one that answers.</summary>
+    private const string WithoutSubmissionPartyKey = """
+        ALTER TABLE [DueDiligencePersonParticulars]
+            NOCHECK CONSTRAINT [FK_DueDiligencePersonParticulars_DueDiligenceSubmissionParties_SubmissionId_PartyId];
+
+        """;
+
     /// <summary>
     /// One case per tenant composite FK. <c>{p}</c> is the prefix of the tenant that owns the parent row;
     /// the child row always belongs to tenant <c>a</c>.
@@ -905,15 +914,15 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligenceSubmissionParties_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
             DueDiligenceRows() + DueDiligenceSubmissionPartyRow(submission: "@{p}_ddsubmission")),
         ("FK_DueDiligenceSubmissionParties_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
-            DueDiligenceRows() + DueDiligenceSubmissionPartyRow(party: "@{p}_ddparty")),
+            DueDiligenceRows() + DueDiligenceSubmissionPartyRow(party: "@{p}_ddrelated")),
         ("FK_DueDiligenceEntityParticulars_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
             DueDiligenceRows() + DueDiligenceEntityParticularsRow(submission: "@{p}_ddsubmission")),
         ("FK_DueDiligenceEntityParticulars_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
             DueDiligenceRows() + DueDiligenceEntityParticularsRow(party: "@{p}_ddparty")),
         ("FK_DueDiligencePersonParticulars_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
-            DueDiligenceRows() + DueDiligenceParticularsRow(submission: "@{p}_ddsubmission")),
+            DueDiligenceRows() + WithoutSubmissionPartyKey + DueDiligenceParticularsRow(submission: "@{p}_ddsubmission")),
         ("FK_DueDiligencePersonParticulars_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
-            DueDiligenceRows() + DueDiligenceParticularsRow(party: "@{p}_ddparty")),
+            DueDiligenceRows() + WithoutSubmissionPartyKey + DueDiligenceParticularsRow(party: "@{p}_ddparty")),
         ("FK_DueDiligenceDocuments_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
             EvidenceRows() + DueDiligenceDocumentRow(party: "@{p}_ddparty")),
         ("FK_DueDiligenceDocuments_Users_TenantId_RecordedByUserId", "Users",
@@ -1264,6 +1273,8 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
             VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, 0, 0, SYSDATETIMEOFFSET(), N'test');
             DECLARE @{prefix}_ddparty int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId])
+            VALUES (@{prefix}_ddsubmission, @{prefix}_ddparty, @{prefix}_tenant);
 
             """));
 

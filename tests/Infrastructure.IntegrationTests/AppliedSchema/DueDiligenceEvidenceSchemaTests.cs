@@ -144,7 +144,7 @@ public class DueDiligenceEvidenceSchemaTests
     public async Task AVerificationOfASubmissionThePartyIsNotIn_ViolatesTheKey()
     {
         await ShouldViolate($"{World()}{Verification(submission: "@submission + 1000")}",
-            "FK_DueDiligenceVerifications_DueDiligencePersonParticulars_SubmissionId_PartyId");
+            "FK_DueDiligenceVerifications_DueDiligenceSubmissionParties_SubmissionId_PartyId");
     }
 
     [Test]
@@ -263,6 +263,7 @@ public class DueDiligenceEvidenceSchemaTests
         INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
         VALUES (NEWID(), @a_tenant, @record, 0, 0, SYSDATETIMEOFFSET(), N'test');
         DECLARE @party int = SCOPE_IDENTITY();
+        INSERT INTO [DueDiligenceSubmissionParties] ([SubmissionId], [PartyId], [TenantId]) VALUES (@submission, @party, @a_tenant);
         INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FirstName], [FamilyName], [DateOfBirth])
         VALUES (@submission, @party, @a_tenant, N'Jordan', N'Lee', '1984-03-17');
         DECLARE @document int;

@@ -341,42 +341,43 @@ public class DueDiligenceEntitiesSchemaTests
     }
 
     [Test]
-    public async Task EachSubmissionTheScriptMet_GetsARowForItsCustomerParty_WithNothingSet()
+    public async Task EachSubmissionTheScriptMet_GetsARowForItsParty_WithNothingSet()
     {
         await using var db = await ScratchSchemaDatabase.CreateAsync("DueDiligenceEntitiesParties");
         await db.ApplyBeforeAsync(Script);
         await db.ExecuteAsync($"""
             {ScratchSchemaDatabase.TenantRows("a", "entities")}
-            INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
-            VALUES (@a_tenant, @a_customer, 0, SYSDATETIMEOFFSET(), N'test');
-            DECLARE @record int = SCOPE_IDENTITY();
-            INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
-            VALUES (NEWID(), @a_tenant, @record, 0, 0, SYSDATETIMEOFFSET(), N'test');
-            DECLARE @party int = SCOPE_IDENTITY();
-            INSERT INTO [DueDiligenceSubmissions] ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
-            VALUES (@a_tenant, @record, 1, @a_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
-            INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName])
-            VALUES (SCOPE_IDENTITY(), @party, @a_tenant, N'Lee');
-            INSERT INTO [DueDiligenceSubmissions] ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
-            VALUES (@a_tenant, @record, 2, @a_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
-            INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName])
-            VALUES (SCOPE_IDENTITY(), @party, @a_tenant, N'Lee');
+            {ScratchSchemaDatabase.TenantRows("b", "entities2")}
+            {string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+                INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
+                VALUES (@{prefix}_tenant, @{prefix}_customer, 0, SYSDATETIMEOFFSET(), N'test');
+                DECLARE @{prefix}_record int = SCOPE_IDENTITY();
+                INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
+                VALUES (NEWID(), @{prefix}_tenant, @{prefix}_record, 0, 0, SYSDATETIMEOFFSET(), N'test');
+                DECLARE @{prefix}_party int = SCOPE_IDENTITY();
+                INSERT INTO [DueDiligenceSubmissions] ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
+                VALUES (@{prefix}_tenant, @{prefix}_record, 1, @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+                INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName])
+                VALUES (SCOPE_IDENTITY(), @{prefix}_party, @{prefix}_tenant, N'Lee');
+
+                """))}
             """);
         await db.ApplyAllAsync();
 
         var rows = await db.ReadAsync("""
-            SELECT s.[Number],
+            SELECT s.[TenantId],
                    p.[PositionTrustee] | p.[PositionSettlor] | p.[PositionProtector] | p.[PositionBeneficiary]
                    | p.[PositionDirector] | p.[PositionShareholder] | p.[PositionNomineeDirector] | p.[PositionNomineeShareholder]
                    | p.[OwnerByOwnership] | p.[OwnerByControl] | p.[ActsOnBehalf] | p.[HoldsLogin],
                    p.[Authority], p.[Note]
             FROM [DueDiligenceSubmissionParties] p
             JOIN [DueDiligenceSubmissions] s ON s.[Id] = p.[SubmissionId]
-            ORDER BY s.[Number];
+            ORDER BY s.[TenantId];
             """);
 
-        rows.Select(row => (Convert.ToInt32(row[0]), (bool)row[1], row[2], row[3]))
-            .ShouldBe([(1, false, (object)DBNull.Value, (object)DBNull.Value), (2, false, DBNull.Value, DBNull.Value)]);
+        rows.Count.ShouldBe(2);
+        rows.Select(row => ((bool)row[1], row[2], row[3]))
+            .ShouldAllBe(row => !row.Item1 && row.Item2 == DBNull.Value && row.Item3 == DBNull.Value);
     }
 
     private static string Code() => Guid.NewGuid().ToString("N")[..12];
