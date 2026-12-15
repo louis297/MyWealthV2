@@ -100,6 +100,14 @@ public static class DevelopmentIdentitySeeder
                     tenant.SetScreening(MyWealthV2.Domain.DueDiligence.ScreeningSettings.Create(DemoTenantSeed.ScreeningConnection, true, 30));
                 }
 
+                // Due-diligence-identity-checks §9.1: script 0089 gave the firms seeded before it the connection; a firm
+                // created now gets it here, when the host has it.
+                if (services.GetService<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>()
+                        ?.IsConfigured(DemoTenantSeed.IdentityCheckConnection) == true)
+                {
+                    tenant.SetIdentityCheckConnection(DemoTenantSeed.IdentityCheckConnection);
+                }
+
                 db.Tenants.Add(tenant);
                 await db.SaveChangesAsync(cancellationToken);
             }

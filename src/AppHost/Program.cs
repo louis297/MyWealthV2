@@ -316,6 +316,36 @@ for (var i = 0; i < standingScreeningEntries.Length; i++)
         .WithEnvironment($"Simulator__Screening__StandingEntries__{i}__Detail", standingScreeningEntries[i][5]);
 }
 
+// Due-diligence-identity-checks R37, §9.1: two standing records of the simulator's identity check provider, one invented
+// person in a sample passport register and in a sample credit file, with a family name no seeded Customer has.
+string[][] standingIdentityRecords =
+[
+    ["Sample passport register", "Robin", "Exampleby", "1975-04-09", "Passport", "NZ", "EX750409", ""],
+    ["Sample credit file", "Robin", "Exampleby", "1975-04-09", "", "", "", "Sample entry: an invented credit file."]
+];
+for (var i = 0; i < standingIdentityRecords.Length; i++)
+{
+    var record = standingIdentityRecords[i];
+    foreach (var host in simulatorHosts)
+    {
+        host.WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__Source", record[0])
+            .WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__FirstName", record[1])
+            .WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__FamilyName", record[2])
+            .WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__DateOfBirth", record[3]);
+        if (record[4].Length > 0)
+        {
+            host.WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__DocumentType", record[4])
+                .WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__IssuingCountry", record[5])
+                .WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__DocumentNumber", record[6]);
+        }
+
+        if (record[7].Length > 0)
+        {
+            host.WithEnvironment($"Simulator__IdentityChecks__StandingRecords__{i}__Detail", record[7]);
+        }
+    }
+}
+
 // Simulator spec R12: the host tells the party port from the control ports by the port Kestrel listens on.
 simulator.WithEnvironment("Simulator__PartyPort", simulator.GetEndpoint("party").Property(EndpointProperty.TargetPort));
 simulator.WithEnvironment("Authentication__PublicOrigin", simulator.GetEndpoint("https"));
@@ -338,6 +368,10 @@ web.WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator");
 // worker sends the checks.
 web.WithEnvironment("ScreeningConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("ScreeningConnections__simulator__Country", "NZ");
+
+// Due-diligence-identity-checks R5, §9.1: the same pattern for the identity check connection. worker sends the checks.
+web.WithEnvironment("IdentityCheckConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("IdentityCheckConnections__simulator__Country", "NZ");
 foreach (var account in brokerBankAccounts)
 {
     web.WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountNumber", account[1])
@@ -364,6 +398,8 @@ var seedRich = builder.AddProject<Projects.Web>("seed-rich", launchProfileName: 
     .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("ScreeningConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("ScreeningConnections__simulator__Country", "NZ")
+    .WithEnvironment("IdentityCheckConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("IdentityCheckConnections__simulator__Country", "NZ")
     .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
     .WithExplicitStart();
@@ -392,6 +428,10 @@ IResourceBuilder<ProjectResource> WithWorkerSettings(IResourceBuilder<ProjectRes
         .WithEnvironment("ScreeningConnections__simulator__Country", "NZ")
         .WithEnvironment("ScreeningConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
         .WithEnvironment("ScreeningConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithEnvironment("IdentityCheckConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("IdentityCheckConnections__simulator__Country", "NZ")
+        .WithEnvironment("IdentityCheckConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("IdentityCheckConnections__simulator__ApiKey", simulatorPartyApiKey)
         .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
         .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
         .WithEnvironment("MarketDataConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))

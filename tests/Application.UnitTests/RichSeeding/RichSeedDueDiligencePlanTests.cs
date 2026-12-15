@@ -11,14 +11,17 @@ public class RichSeedDueDiligencePlanTests
     private static readonly RichSeedSettings Full = new(RichSeedSettings.DefaultSeed, 1m);
 
     [Test]
-    public void AtScaleOne_EveryStateOfACustomerWithoutACustodialAccount_IsOnADifferentCustomer()
+    public void AtScaleOne_TheNineStatesAndThenTheIdentityChecksAsFarAsTheCustomersGo_AreEachOnADifferentCustomer()
     {
         var people = RichSeedPeople.Plan(Full);
         var custodial = RichSeedDueDiligence.CustodialCustomers(Full, people);
 
         var states = RichSeedDueDiligence.OtherStates(Full, people);
 
-        states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.OtherStateOrder);
+        // Due-diligence-identity-checks §9.1: the identity checks come after the nine states before them, as far as the
+        // scale has such Customers.
+        states.Count.ShouldBeGreaterThanOrEqualTo(9);
+        states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.OtherStateOrder.Take(states.Count));
         states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(states.Count);
         states.ShouldAllBe(state => !state.Customer.Disabled && !custodial.Contains(state.Customer));
     }

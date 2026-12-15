@@ -56,9 +56,11 @@ public static partial class RichSeedDueDiligence
 
     /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
     /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none. Due-diligence-enhanced
-    /// §9.1: the last is a record at the enhanced level whose sources are not verified yet.</summary>
+    /// §9.1: a record at the enhanced level whose sources are not verified yet; due-diligence-screening §9.1: the hits;
+    /// due-diligence-identity-checks §9.1: last, the identity checks.</summary>
     public static IReadOnlyList<string> OtherStateOrder { get; } =
-        ["None", "InPreparation", "Ready", "Submitted", "Declined", "EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch"];
+        ["None", "InPreparation", "Ready", "Submitted", "Declined", "EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch",
+         "CheckAnswered", "CheckNotMatched", "CheckBiometric"];
 
     /// <summary>The Customers the seed opens a Custodial account for: those of rich-demo-seed R19, and the two of the
     /// firm work, in that order, each once.</summary>
@@ -99,8 +101,13 @@ public static partial class RichSeedDueDiligence
 
     /// <summary>Due-diligence-identity-checks §9.1: the Customer with a Custodial account whose verification rests on an
     /// identity check, with a link by first payment that is open.</summary>
-    public static PlannedCustomer FirstPaymentCustomer(RichSeedSettings settings, PeoplePlan people) =>
-        CustodialCustomers(settings, people)[0];
+    public static PlannedCustomer FirstPaymentCustomer(RichSeedSettings settings, PeoplePlan people)
+    {
+        // A top-up run records its verification, so it is neither a change nor a review answer that waits for a decision.
+        var (_, submitted) = ChangeCustomers(settings, people);
+        var answered = ReviewCustomers(settings, people).Where(entry => entry.State == "Answered").Select(entry => entry.Customer);
+        return CustodialCustomers(settings, people).First(customer => customer != submitted && !answered.Contains(customer));
+    }
 
     /// <summary>Due-diligence-review §9.1: the states of a review, in this order, each on its own approved Customer.</summary>
     public static IReadOnlyList<string> ReviewStateOrder { get; } = ["ByHand", "TaxResidency", "Answered", "NoUpdate"];
@@ -270,6 +277,9 @@ public static partial class RichSeedDueDiligence
             await DecideAsync(services, directory, customers[index], rating, cancellationToken);
         }
 
+        // Due-diligence-identity-checks §9.1: a verification from a check with an open link by first payment.
+        await FirstPaymentAsync(services, directory, FirstPaymentCustomer(settings, people), cancellationToken);
+
         // Due-diligence-screening §9.1: a match as a politically exposed person, approved again at the enhanced level.
         await PoliticallyExposedAsync(services, settings, directory, PoliticallyExposedCustomer(settings, people), cancellationToken);
 
@@ -285,8 +295,13 @@ public static partial class RichSeedDueDiligence
                 continue;
             }
 
-            await PrepareAsync(services, settings, directory, customer, complete: state != "InPreparation", verify: state != "InPreparation",
-                cancellationToken);
+            await PrepareAsync(services, settings, directory, customer, complete: state != "InPreparation",
+                verify: state != "InPreparation" && !IsIdentityCheckState(state), cancellationToken);
+            if (IsIdentityCheckState(state))
+            {
+                await IdentityCheckStateAsync(services, directory, customer, state, cancellationToken);
+            }
+
             if (state == "EnhancedNotReady")
             {
                 await PrepareEnhancedAsync(services, settings, directory, customer, verifySources: false, cancellationToken);
@@ -393,7 +408,10 @@ public static partial class RichSeedDueDiligence
                 // Due-diligence-review §9.1: then the review reasons, once; due-diligence-entities §9.1: then the company
                 // and the trusts, once.
                 var reviewed = await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
-                return screened + enhanced + reviewed + await EntitiesAsync(services, password: null, cancellationToken);
+
+                // Due-diligence-identity-checks §9.1: the identity checks and what rests on them, once.
+                var checkedRecords = await TopUpIdentityChecksAsync(services, settings, people, directory, cancellationToken);
+                return screened + enhanced + reviewed + checkedRecords + await EntitiesAsync(services, password: null, cancellationToken);
             }
         }
 
@@ -1038,7 +1056,8 @@ public static partial class RichSeedDueDiligence
 
     /// <summary>Due-diligence-identity-checks §9.1: the date of birth <see cref="Write"/> gives the Customer, so that the
     /// simulator's seed can hold records of the same invented people.</summary>
-    public static DateOnly DateOfBirthOf(RichSeedSettings settings, PlannedCustomer customer) => default;
+    public static DateOnly DateOfBirthOf(RichSeedSettings settings, PlannedCustomer customer) =>
+        new DateOnly(1950, 1, 1).AddDays(Random(settings, customer).Next(365 * 50));
 
     private static Random Random(RichSeedSettings settings, PlannedCustomer customer) =>
         RichSeedRandom.For(settings.Seed, "due-diligence", int.Parse(NumberOf(customer)));

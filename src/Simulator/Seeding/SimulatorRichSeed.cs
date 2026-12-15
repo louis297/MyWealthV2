@@ -77,6 +77,7 @@ public static class SimulatorRichSeed
             await CustodianAsync(services, cancellationToken);
             await MarketAsync(services, today, cancellationToken);
             await ScreeningAsync(services, cancellationToken);
+            await IdentityChecksAsync(services, cancellationToken);
             await LogRunAsync(services, world.WorldId, cancellationToken);
             logger.LogInformation("Rich seed: simulator done for world {WorldId}", world.WorldId);
             return SimulatorRichSeedResult.Seeded;
@@ -144,6 +145,28 @@ public static class SimulatorRichSeed
         foreach (var entry in entries)
         {
             await SendAsync(services, (http, db, time) => ScreeningControlEndpoints.AddEntryAsync(entry, http, db, time), cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Due-diligence-identity-checks §9.1: identity records of three rich-seed Customers of the seed's edge names
+    /// (rich-demo-seed R11) in two sample sources, with the dates of birth the platform's rich seed gives them at its
+    /// default seed; Siobhán O'Connor's record has another date of birth, so that a check asked for by hand on a seeded
+    /// host reads a date that did not match. Every person and number is invented (R44).
+    /// </summary>
+    private static async Task IdentityChecksAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        MyWealthV2.Simulator.IdentityChecks.AddIdentityRecordRequest[] records =
+        [
+            new("Sample passport register", "Ngāwhika", "Tāne", "1968-02-10", "Passport", "NZ", "SP680210", null),
+            new("Sample credit file", "Ngāwhika", "Tāne", "1968-02-10", null, null, null, "Sample entry: an invented credit file."),
+            new("Sample credit file", "O'Connor", "Siobhán", "1953-05-02", null, null, null, "Sample entry: an invented credit file."),
+            new("Sample credit file", "Lee-Whitaker", "Hannah", "1994-11-18", null, null, null, "Sample entry: an invented credit file.")
+        ];
+        foreach (var record in records)
+        {
+            await SendAsync(services, (http, db, time) =>
+                MyWealthV2.Simulator.IdentityChecks.IdentityCheckControlEndpoints.AddRecordAsync(record, http, db, time), cancellationToken);
         }
     }
 

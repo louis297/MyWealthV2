@@ -34,6 +34,10 @@ public static class DemoTenantSeed
     /// host.</summary>
     public const string ScreeningConnection = "simulator";
 
+    /// <summary>Due-diligence-identity-checks §9.1: the identity check connection a seeded tenant gets when it is
+    /// configured on the host.</summary>
+    public const string IdentityCheckConnection = "simulator";
+
     public static async Task RunAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         var db = services.GetRequiredService<ApplicationDbContext>();
@@ -42,13 +46,15 @@ public static class DemoTenantSeed
         var withBroker = services.GetService<IBrokerConnections>()?.IsConfigured(BrokerConnection) == true;
         var withScreening = services.GetService<MyWealthV2.Application.DueDiligence.IScreeningConnections>()
             ?.IsConfigured(ScreeningConnection) == true;
+        var withIdentityChecks = services.GetService<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>()
+            ?.IsConfigured(IdentityCheckConnection) == true;
         var latestTaxYear = InstrumentTaxYears.Latest(services.GetService<TimeProvider>() ?? TimeProvider.System);
 
         Summary summary = default;
         await db.ExecuteInTransactionAsync(async token =>
         {
             db.ClearTrackedChanges();
-            summary = await SeedAsync(db, currencies, withBroker, withScreening, latestTaxYear, logger, token);
+            summary = await SeedAsync(db, currencies, withBroker, withScreening, withIdentityChecks, latestTaxYear, logger, token);
         }, cancellationToken);
 
         logger.LogInformation(
@@ -70,6 +76,7 @@ public static class DemoTenantSeed
         ICurrencyCatalog currencies,
         bool withBroker,
         bool withScreening,
+        bool withIdentityChecks,
         int latestTaxYear,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -91,6 +98,12 @@ public static class DemoTenantSeed
             if (withScreening)
             {
                 tenant.SetScreening(MyWealthV2.Domain.DueDiligence.ScreeningSettings.Create(ScreeningConnection, true, 30));
+            }
+
+            // Due-diligence-identity-checks §9.1: as the screening connection.
+            if (withIdentityChecks)
+            {
+                tenant.SetIdentityCheckConnection(IdentityCheckConnection);
             }
 
             db.Tenants.Add(tenant);
