@@ -540,8 +540,19 @@ public class IdentityVerification : BaseAuditableEntity
             return [new DueDiligenceRefusal("Link", VerificationLink.CompletedOnMessage)];
         }
 
-        return PersonParticulars.Normalise(note) is { Length: > VerificationLink.NoteMaxLength }
-            ? [new DueDiligenceRefusal("Note", VerificationLink.NoteMessage)]
+        if (PersonParticulars.Normalise(note) is { Length: > VerificationLink.NoteMaxLength })
+        {
+            return [new DueDiligenceRefusal("Note", VerificationLink.NoteMessage)];
+        }
+
+        // R29: a receipt completes a link by first payment only; without one, a person says how they know.
+        if (withReceipt && LinkMechanism != Enums.LinkMechanism.FirstPayment)
+        {
+            return [new DueDiligenceRefusal("Receipt", VerificationLink.ReceiptMechanismMessage)];
+        }
+
+        return !withReceipt && LinkMechanism == Enums.LinkMechanism.FirstPayment && PersonParticulars.Normalise(note) is null
+            ? [new DueDiligenceRefusal("Note", VerificationLink.FirstPaymentNoteMessage)]
             : [];
     }
 
@@ -559,6 +570,10 @@ public class IdentityVerification : BaseAuditableEntity
         LinkCompletedByName = by.Name;
         LinkCompletedAt = at;
         LinkCompletionNote = PersonParticulars.Normalise(note);
+        LinkReceiptTransactionId = receipt?.TransactionId;
+        LinkReceiptValueDate = receipt?.ValueDate;
+        LinkReceiptPayerName = receipt?.PayerName;
+        LinkReceiptPayerAccount = receipt?.PayerAccount;
     }
 
     /// <summary>R27: withdraws the verification with who, when and why.</summary>

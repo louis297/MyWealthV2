@@ -58,7 +58,7 @@ public class FirstPaymentLinkTests : TestBase
     {
         var sent = BankFeedHttp.Feed.AddReceipt(
             world.ClientMoney.AccountNumber, 500m, world.ClientMoney.Currency, world.DepositReference,
-            payerName: "NGATA C", payerAccount: "12-3456-7897788-00");
+            payerName: "NGATA C", payerAccount: "12-3456-0007788");
         await BankFeedHttp.RunAsync();
         var line = await BankFeedHttp.LineAsync(sent.Id!);
         return (line, await TransactionAsync(line.MatchedTransactionId!.Value));

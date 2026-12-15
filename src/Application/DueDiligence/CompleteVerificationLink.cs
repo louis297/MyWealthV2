@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -71,13 +72,45 @@ public class CompleteVerificationLinkCommandHandler(
         // R28: a completion adds a fact and changes no cover, so it is made in any status of the record.
         var at = timeProvider.GetUtcNow();
         var completedOn = EvidenceBodies.Day(request.CompletedOn)!.Value;
-        if (verification.CompletionRefusalsOf(completedOn, request.Note, false, DateOnly.FromDateTime(at.UtcDateTime)) is
-            { Count: > 0 } refusals)
+        if (verification.CompletionRefusalsOf(
+                completedOn, request.Note, request.Receipt is not null, DateOnly.FromDateTime(at.UtcDateTime)) is { Count: > 0 } refusals)
         {
             throw new ValidationException(refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
         }
 
-        verification.CompleteLink(completedOn, request.Note, null, DueDiligenceActions.Caller(currentUser), at);
+        LinkReceipt? receipt = null;
+        if (request.Receipt is { } receiptId)
+        {
+            receipt = await ReceiptAsync(customer.Id, receiptId, cancellationToken)
+                      ?? throw new ValidationException([new ValidationFailure("Receipt", VerificationLink.ReceiptMessage)]);
+        }
+
+        verification.CompleteLink(completedOn, request.Note, receipt, DueDiligenceActions.Caller(currentUser), at);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>R29: the deposit <paramref name="receiptId"/> on a Custodial account of the Customer, with a bank receipt
+    /// detail, that is no Reversal and is not reversed, with a copy of what the bank said of it; else null, also for
+    /// an id the caller cannot read.</summary>
+    private async Task<LinkReceipt?> ReceiptAsync(int customerId, Guid receiptId, CancellationToken cancellationToken)
+    {
+        var accounts = db.Accounts
+            .Where(account => account.CustomerId == customerId && account.CustodyMode == CustodyMode.Custodial)
+            .Select(account => account.Id);
+        var found = await db.Transactions.AsNoTracking()
+            .Where(transaction => transaction.PublicId == receiptId
+                                  && transaction.Type != TransactionType.Reversal
+                                  && transaction.ReversedByTransactionId == null
+                                  && transaction.BankReceiptDetail != null
+                                  && transaction.CashLegs.Any(leg => accounts.Contains(leg.AccountId)))
+            .Select(transaction => new
+            {
+                transaction.Id,
+                transaction.BankReceiptDetail!.ValueDate,
+                transaction.BankReceiptDetail.PayerName,
+                transaction.BankReceiptDetail.PayerAccount
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        return found is null ? null : new LinkReceipt(found.Id, found.ValueDate, found.PayerName, found.PayerAccount);
     }
 }

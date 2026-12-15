@@ -41,7 +41,8 @@ public class VerificationLinkTests : TestBase
         $"{DueDiligenceHttp.Path(customerId)}/verifications/{verificationId}/link/complete";
 
     private static Task<HttpResponseMessage> CompleteAsync(
-        string? accessToken, Guid customerId, Guid verificationId, string? completedOn = "today", string? note = null) =>
+        string? accessToken, Guid customerId, Guid verificationId, string? completedOn = "today",
+        string? note = "The Customer's bank statement shows the payment.") =>
         DueDiligenceHttp.Send(HttpMethod.Post, CompletePath(customerId, verificationId), accessToken,
             new Dictionary<string, object?> { ["completedOn"] = completedOn == "today" ? Today : completedOn, ["note"] = note });
 
