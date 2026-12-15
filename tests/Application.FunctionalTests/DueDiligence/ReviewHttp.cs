@@ -117,3 +117,64 @@ internal static class ReviewHttp
     /// <summary>Every kind name in the order of §4.3.</summary>
     public static readonly string[] AllKinds = Enum.GetNames<ReviewReasonKind>();
 }
+
+/// <summary>What the tests of the review check set and read straight in the database.</summary>
+internal static class ReviewDb
+{
+    /// <summary>Sets <c>ReviewMonths</c> of the rating <paramref name="name"/> of the Tenant.</summary>
+    public static async Task SetRatingMonthsAsync(int tenantId, string name, int? months)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [TenantRiskRatings] SET [ReviewMonths] = {months} WHERE [TenantId] = {tenantId} AND [Name] = {name}");
+    }
+
+    /// <summary>Sets the review settings of the Tenant.</summary>
+    public static async Task SetReviewAsync(int tenantId, Domain.DueDiligence.ReviewSettings settings)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Tenants.IgnoreQueryFilters().SingleAsync(row => row.Id == tenantId);
+        tenant.SetReview(settings);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The time the approved submission of <paramref name="customerId"/> was approved.</summary>
+    public static async Task<DateTimeOffset> ApprovedAtAsync(Guid customerId) =>
+        (await DecisionHttp.StoredRecordAsync(customerId))!.ApprovedSubmission!.DecidedAt!.Value;
+
+    /// <summary>Runs the review check of the record of <paramref name="customerId"/> at <paramref name="now"/>, as the job
+    /// and the check on demand run it.</summary>
+    public static async Task<IReadOnlyList<DueDiligenceReviewReason>> CheckAtAsync(Guid customerId, DateTimeOffset now)
+    {
+        var recordId = (await DecisionHttp.StoredRecordAsync(customerId))!.Id;
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<Application.DueDiligence.ReviewChecks>()
+            .CheckAsync(recordId, now);
+    }
+
+    /// <summary>The time of the last check of the record of <paramref name="customerId"/>, or null.</summary>
+    public static async Task<DateTimeOffset?> CheckedAtAsync(Guid customerId)
+    {
+        var recordId = (await DecisionHttp.StoredRecordAsync(customerId))?.Id;
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceReviewChecks.IgnoreQueryFilters()
+            .Where(check => check.RecordId == recordId)
+            .Select(check => (DateTimeOffset?)check.CheckedAt)
+            .SingleOrDefaultAsync();
+    }
+
+    /// <summary>Closes the reason <paramref name="reasonId"/> as an approval of the approved submission would.</summary>
+    public static async Task CloseAsync(Guid reasonId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reason = await db.DueDiligenceReviewReasons.IgnoreQueryFilters().SingleAsync(row => row.PublicId == reasonId);
+        var by = await db.DomainUsers.IgnoreQueryFilters()
+            .FirstAsync(user => user.TenantId == reason.TenantId && user.Role == UserRole.TenantAdmin);
+        reason.CloseByApproval(reason.SubmissionId, new Domain.DueDiligence.DueDiligenceActor(by.Id, by.Name), DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+    }
+}

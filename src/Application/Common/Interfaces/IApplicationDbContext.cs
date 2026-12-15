@@ -96,6 +96,8 @@ public interface IApplicationDbContext
 
     DbSet<NoUpdateDecision> NoUpdateDecisions { get; }
 
+    DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

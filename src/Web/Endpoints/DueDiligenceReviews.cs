@@ -26,6 +26,7 @@ public class DueDiligenceReviews : IEndpointGroup
     {
         groupBuilder.MapGet(GetCustomerReviewReasons, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RaiseReviewReason, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(CheckDueDiligenceReview, $"{Base}/check").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("List the review reasons of a customer's due diligence record")]
@@ -45,5 +46,17 @@ public class DueDiligenceReviews : IEndpointGroup
         command.CustomerId = customerId;
         var id = await sender.Send(command);
         return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/review/reasons", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Check a customer's due diligence record for review reasons now")]
+    [EndpointDescription("Runs the review check of the approved record in the request, as the daily job does, and writes each reason it finds once.")]
+    public static async Task<NoContent> CheckDueDiligenceReview(
+        ISender sender,
+        Guid customerId,
+        CheckDueDiligenceReviewCommand command)
+    {
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }

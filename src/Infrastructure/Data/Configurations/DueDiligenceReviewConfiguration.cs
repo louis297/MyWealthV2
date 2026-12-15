@@ -103,3 +103,19 @@ public class NoUpdateDecisionConfiguration : IEntityTypeConfiguration<NoUpdateDe
             .HasConstraintName("FK_DueDiligenceNoUpdateDecisions_Users_TenantId_DecidedByUserId");
     }
 }
+
+/// <summary>Due-diligence-review §6: when the platform last checked a record (script 0087).</summary>
+public class DueDiligenceReviewCheckConfiguration : IEntityTypeConfiguration<DueDiligenceReviewCheck>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceReviewCheck> builder)
+    {
+        builder.ToTable("DueDiligenceReviewChecks");
+        builder.HasKey(check => check.RecordId);
+        builder.Property(check => check.RecordId).ValueGeneratedNever();
+        builder.HasOne<DueDiligenceRecord>()
+            .WithOne()
+            .HasForeignKey<DueDiligenceReviewCheck>(check => check.RecordId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceReviewChecks_DueDiligenceRecords_TenantId_RecordId");
+    }
+}
