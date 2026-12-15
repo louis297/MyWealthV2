@@ -247,6 +247,233 @@ public class SaveCustomerDueDiligenceValidatorTests
         Errors(nullParty).ShouldBe([("Parties", PartiesMessage)]);
     }
 
+    [Test]
+    public void ATrust_WithARelatedPersonAndARelatedEntity_IsValid()
+    {
+        var body = EntityBody("Trust");
+        Parties(body).Add(Robin());
+        Parties(body).Add(TrusteeCompany());
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AnIndividual_WithAPartyThatActsOnBehalf_IsValid()
+    {
+        var body = Body();
+        Parties(body).Add(new JsonObject
+        {
+            ["role"] = "Related",
+            ["person"] = new JsonObject { ["firstName"] = "Sam", ["familyName"] = "Lee" },
+            ["actsOnBehalf"] = true,
+            ["authority"] = "Enduring power of attorney of 3 March 2028, in effect."
+        });
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ARelatedEntryWithoutAnObject_OrWithBoth_IsRefused_AtParties()
+    {
+        var neither = EntityBody("Trust");
+        var related = Robin();
+        related.Remove("person");
+        Parties(neither).Add(related);
+        var both = EntityBody("Trust");
+        var twice = Robin();
+        twice["entity"] = new JsonObject { ["legalName"] = "Robin Limited" };
+        Parties(both).Add(twice);
+
+        Errors(neither).ShouldBe([("Parties", PartiesMessage)]);
+        Errors(both).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [TestCase("positions")]
+    [TestCase("beneficialOwner")]
+    [TestCase("actsOnBehalf")]
+    [TestCase("authority")]
+    [TestCase("holdsLogin")]
+    [TestCase("note")]
+    public void AFieldOfARelatedParty_OnTheCustomerEntry_IsRefused_AtParties(string field)
+    {
+        var body = EntityBody("Trust");
+        Party(body)[field] = Robin()[field]!.DeepClone();
+        Parties(body).Add(Robin());
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [Test]
+    public void ThirtyEntries_AreValid_AndAThirtyFirstIsRefused_AtParties()
+    {
+        var body = EntityBody("Trust");
+        for (var index = 0; index < 29; index++)
+        {
+            var related = Robin();
+            related["holdsLogin"] = false;
+            Parties(body).Add(related);
+        }
+
+        Validate(body).IsValid.ShouldBeTrue();
+        Parties(body).Add(Robin());
+        Errors(body).ShouldBe([("Parties", "A record holds at most 30 parties.")]);
+    }
+
+    [Test]
+    public void AnIdTwice_IsRefused_AtParties()
+    {
+        var body = EntityBody("Trust");
+        var id = Guid.NewGuid().ToString();
+        var first = Robin();
+        first["id"] = id;
+        var second = TrusteeCompany();
+        second["id"] = id;
+        Parties(body).Add(first);
+        Parties(body).Add(second);
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [TestCase("Director")]
+    [TestCase("Partner")]
+    public void APositionOfAnotherKind_OrAnUnknownOne_IsRefused_AtPositions(string position)
+    {
+        var body = EntityBody("Trust");
+        var related = Robin();
+        related["positions"] = new JsonArray("Trustee", position);
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("Positions", "Positions must name positions of this kind of holder, without a repeat.")]);
+    }
+
+    [Test]
+    public void ARepeatedPosition_IsRefused_AtPositions()
+    {
+        var body = EntityBody("Trust");
+        var related = Robin();
+        related["positions"] = new JsonArray("Trustee", "Trustee");
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("Positions", "Positions must name positions of this kind of holder, without a repeat.")]);
+    }
+
+    [Test]
+    public void ABeneficialOwnerThatIsAnEntity_IsRefused_AtBeneficialOwner()
+    {
+        var body = EntityBody("Trust");
+        var related = TrusteeCompany();
+        related["beneficialOwner"] = new JsonArray("Control");
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("BeneficialOwner", "A beneficial owner is a person.")]);
+    }
+
+    [TestCase("Influence")]
+    [TestCase("Control,Control")]
+    [TestCase("")]
+    public void AWrongBeneficialOwnership_IsRefused_AtBeneficialOwner(string bases)
+    {
+        var body = EntityBody("Trust");
+        var related = Robin();
+        related["beneficialOwner"] = new JsonArray(
+            bases.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(basis => (JsonNode?)basis).ToArray());
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("BeneficialOwner", "BeneficialOwner must name Ownership, Control or both, without a repeat.")]);
+    }
+
+    [Test]
+    public void AnAuthorityWithoutActing_IsRefused_AtAuthority()
+    {
+        var body = EntityBody("Trust");
+        var related = TrusteeCompany();
+        related["authority"] = "Resolution of the directors.";
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("Authority", "Authority is given for a party that acts on behalf.")]);
+    }
+
+    [Test]
+    public void AnAuthorityOver500_IsRefused_AtAuthority()
+    {
+        var body = EntityBody("Trust");
+        var related = Robin();
+        related["authority"] = new string('a', 501);
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("Authority", "Authority must be at most 500 characters.")]);
+    }
+
+    [Test]
+    public void TheLogin_HeldByAnEntity_ByAPartyThatDoesNotAct_OrByTwo_IsRefused_AtHoldsLogin()
+    {
+        var entity = EntityBody("Trust");
+        var company = TrusteeCompany();
+        company["actsOnBehalf"] = true;
+        company["holdsLogin"] = true;
+        Parties(entity).Add(company);
+        var notActing = EntityBody("Trust");
+        var robin = Robin();
+        robin["actsOnBehalf"] = false;
+        robin["authority"] = null;
+        Parties(notActing).Add(robin);
+        var two = EntityBody("Trust");
+        Parties(two).Add(Robin());
+        Parties(two).Add(Robin());
+
+        foreach (var body in new[] { entity, notActing, two })
+        {
+            Errors(body).ShouldBe([("HoldsLogin", "HoldsLogin names one person who acts on behalf.")]);
+        }
+    }
+
+    [Test]
+    public void ANoteOver1000_IsRefused_AtNote()
+    {
+        var body = EntityBody("Trust");
+        var related = TrusteeCompany();
+        related["note"] = new string('n', 1001);
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("Note", "Note must be at most 1000 characters.")]);
+    }
+
+    [Test]
+    public void ARelatedPartyThatIsNothingToTheCustomer_IsRefused_AtParties()
+    {
+        var body = EntityBody("Trust");
+        Parties(body).Add(new JsonObject
+        {
+            ["role"] = "Related",
+            ["person"] = new JsonObject { ["familyName"] = "Harper" },
+            ["note"] = "A friend of the family."
+        });
+
+        Errors(body).ShouldBe([("Parties", "A related party needs a position, a beneficial ownership or an authority to act.")]);
+    }
+
+    [Test]
+    public void ARelatedPersonsParticulars_AreCheckedAsTheCustomers()
+    {
+        var body = EntityBody("Trust");
+        var related = Robin();
+        ((JsonObject)related["person"]!)["dateOfBirth"] = "1971-02-30";
+        Parties(body).Add(related);
+
+        Errors(body).Select(error => error.Field).ShouldBe(["DateOfBirth"]);
+    }
+
+    [Test]
+    public void ClassesOnARelatedEntity_AreRefused_AtBeneficiaryClasses()
+    {
+        var body = EntityBody("Trust");
+        var related = TrusteeCompany();
+        ((JsonObject)related["entity"]!)["beneficiaryClasses"] = "Its staff.";
+        Parties(body).Add(related);
+
+        Errors(body).ShouldBe([("BeneficiaryClasses", "BeneficiaryClasses is taken on the customer party of a trust.")]);
+    }
+
     [TestCase("firstName", "FirstName")]
     [TestCase("middleNames", "MiddleNames")]
     [TestCase("familyName", "FamilyName")]
@@ -611,6 +838,38 @@ public class SaveCustomerDueDiligenceValidatorTests
     }
 
     private static JsonObject Entity(JsonObject body) => Party(body)["entity"]!.AsObject();
+
+    /// <summary>Robin Harper of due-diligence-entities §1.1: trustee and settlor, a beneficial owner by control, who acts
+    /// for the trust and holds the login.</summary>
+    private static JsonObject Robin() => new()
+    {
+        ["role"] = "Related",
+        ["person"] = new JsonObject
+        {
+            ["firstName"] = "Robin",
+            ["familyName"] = "Harper",
+            ["dateOfBirth"] = "1971-09-04"
+        },
+        ["positions"] = new JsonArray("Trustee", "Settlor"),
+        ["beneficialOwner"] = new JsonArray("Control"),
+        ["actsOnBehalf"] = true,
+        ["authority"] = "Trustee under the deed.",
+        ["holdsLogin"] = true,
+        ["note"] = "Gives instructions with one other trustee."
+    };
+
+    /// <summary>The trustee company of §1.1: a trustee that is not under due diligence.</summary>
+    private static JsonObject TrusteeCompany() => new()
+    {
+        ["role"] = "Related",
+        ["entity"] = new JsonObject { ["legalName"] = "Example Trustees (2015) Limited" },
+        ["positions"] = new JsonArray("Trustee"),
+        ["beneficialOwner"] = null,
+        ["actsOnBehalf"] = false,
+        ["authority"] = null,
+        ["holdsLogin"] = false,
+        ["note"] = "Independent trustee."
+    };
 
     private static JsonArray Parties(JsonObject body) => body["parties"]!.AsArray();
 

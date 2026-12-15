@@ -239,6 +239,10 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public Address? AddressOf(DueDiligenceParty party) =>
         party.Kind == PartyKind.Person ? ParticularsOf(party).Address : EntityOf(party)?.Address;
 
+    /// <summary>Due-diligence-entities R16 to R20: what the related party <paramref name="party"/> is to the Customer in
+    /// this submission, or null when it is not a related party in it.</summary>
+    public PartyStanding? StandingOf(DueDiligenceParty party) => null;
+
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
     public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
 

@@ -7,8 +7,8 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-entities R4, R6, R8, R14: the kinds of holder, the Customer party of each, and when the kind
-/// may change.</summary>
+/// <summary>Due-diligence-entities R4, R6, R8 to R12, R14: the kinds of holder, the Customer party of each, when the
+/// kind may change, and the related parties of a submission.</summary>
 public class DueDiligenceRecordPartiesTests
 {
     private static readonly DateOnly Today = new(2026, 12, 15);
@@ -163,6 +163,178 @@ public class DueDiligenceRecordPartiesTests
         record.Prepare(HolderKind.Individual, Jordan(), Relationship(), 6, At);
         record.HolderKind.ShouldBe(HolderKind.Individual);
     }
+
+    [Test]
+    public void Prepare_AddsARelatedPersonAndARelatedEntity_InTheOrderOfTheBody()
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Trust, 5, At);
+
+        record.Prepare(
+            HolderKind.Trust,
+            [Customer(entity: Trust()), Robin(), TrusteeCompany()],
+            DueDiligenceRelationship.Empty,
+            6,
+            At);
+
+        record.Parties.Count.ShouldBe(3);
+        var parties = record.PartiesIn(record.CurrentSubmission);
+        parties.Select(party => (party.Kind, party.Role)).ShouldBe(
+            [(PartyKind.Entity, PartyRole.Customer), (PartyKind.Person, PartyRole.Related), (PartyKind.Entity, PartyRole.Related)]);
+        var robin = parties[1];
+        record.CurrentSubmission.ParticularsOf(robin).FamilyName.ShouldBe("Harper");
+        record.CurrentSubmission.StandingOf(robin)!.Positions.ShouldBe([PartyPosition.Trustee, PartyPosition.Settlor]);
+        record.CurrentSubmission.StandingOf(robin)!.HoldsLogin.ShouldBeTrue();
+        record.CurrentSubmission.EntityOf(parties[2])!.LegalName.ShouldBe("Example Trustees (2015) Limited");
+        record.FormerParties.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Prepare_KeepsARelatedPartyByItsId_AndChangesWhatItIs()
+    {
+        var record = Harper();
+        var robin = record.PartiesIn(record.CurrentSubmission)[1];
+
+        record.Prepare(
+            HolderKind.Trust,
+            [Customer(entity: Trust()), Robin(robin.PublicId, positions: [PartyPosition.Trustee])],
+            DueDiligenceRelationship.Empty,
+            6,
+            At);
+
+        record.PartiesIn(record.CurrentSubmission)[1].ShouldBeSameAs(robin);
+        record.CurrentSubmission.StandingOf(robin)!.Positions.ShouldBe([PartyPosition.Trustee]);
+    }
+
+    [Test]
+    public void APartyLeftOut_WithoutEvidence_IsDeleted()
+    {
+        var record = Harper();
+        var company = record.PartiesIn(record.CurrentSubmission)[2];
+
+        record.Prepare(HolderKind.Trust, [Customer(entity: Trust()), Robin()], DueDiligenceRelationship.Empty, 6, At, withEvidence: []);
+
+        record.Parties.ShouldNotContain(company);
+        record.CurrentSubmission.Parties.Select(row => row.Party).ShouldNotContain(company);
+        record.CurrentSubmission.EntityParticulars.Select(row => row.Party).ShouldNotContain(company);
+        record.FormerParties.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void APartyLeftOut_WithEvidence_IsAFormerParty_AndMayBeNamedAgain()
+    {
+        var record = Harper();
+        var company = record.PartiesIn(record.CurrentSubmission)[2];
+        var robinId = record.PartiesIn(record.CurrentSubmission)[1].PublicId;
+
+        record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust()), Robin(robinId)], DueDiligenceRelationship.Empty, 6, At,
+            withEvidence: [company.PublicId]);
+
+        record.Parties.ShouldContain(company);
+        record.FormerParties.ShouldBe([company]);
+        record.PartiesIn(record.CurrentSubmission).ShouldNotContain(company);
+        record.CurrentSubmission.StandingOf(company).ShouldBeNull();
+
+        record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust()), Robin(robinId), TrusteeCompany(company.PublicId)],
+            DueDiligenceRelationship.Empty, 6, At, withEvidence: [company.PublicId]);
+
+        record.PartiesIn(record.CurrentSubmission).ShouldContain(company);
+        record.FormerParties.ShouldBeEmpty();
+        record.CurrentSubmission.EntityOf(company)!.LegalName.ShouldBe("Example Trustees (2015) Limited");
+    }
+
+    [Test]
+    public void Prepare_RefusesAnIdOfTheCustomerParty_OfAnotherKind_OrTwice_OnARelatedEntry()
+    {
+        var record = Harper();
+        var robin = record.PartiesIn(record.CurrentSubmission)[1];
+
+        foreach (var parties in new DueDiligencePartyEntry[][]
+                 {
+                     [Customer(entity: Trust()), Robin(record.CustomerParty.PublicId)],
+                     [Customer(entity: Trust()), TrusteeCompany(robin.PublicId)],
+                     [Customer(entity: Trust()), Robin(robin.PublicId), Robin(robin.PublicId)],
+                     [Customer(entity: Trust()), Robin(Guid.NewGuid())]
+                 })
+        {
+            Should.Throw<DomainException>(() => record.Prepare(HolderKind.Trust, parties, DueDiligenceRelationship.Empty, 6, At))
+                .Message.ShouldBe(DueDiligenceRecord.PartiesMessage);
+        }
+    }
+
+    [Test]
+    public void Prepare_Takes30Parties_AndRefusesTheThirtyFirst()
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Trust, 5, At);
+        var parties = new List<DueDiligencePartyEntry> { Customer(entity: Trust()) };
+        parties.AddRange(Enumerable.Range(0, 29).Select(_ => Robin(holdsLogin: false)));
+
+        record.Prepare(HolderKind.Trust, parties, DueDiligenceRelationship.Empty, 6, At);
+        record.PartiesIn(record.CurrentSubmission).Count.ShouldBe(30);
+
+        parties.Add(Robin(holdsLogin: false));
+        Should.Throw<DomainException>(() => record.Prepare(HolderKind.Trust, parties, DueDiligenceRelationship.Empty, 6, At))
+            .Message.ShouldBe(DueDiligenceRecord.PartiesLimitMessage);
+    }
+
+    [Test]
+    public void Prepare_RefusesTwoLoginHolders_AndPositionsOfAnotherKind()
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Trust, 5, At);
+
+        Should.Throw<DomainException>(() => record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust()), Robin(), Robin()], DueDiligenceRelationship.Empty, 6, At));
+        Should.Throw<DomainException>(() => record.Prepare(
+            HolderKind.Company, [Customer(entity: EntityParticulars.Empty), Robin(holdsLogin: false)],
+            DueDiligenceRelationship.Empty, 6, At));
+    }
+
+    [Test]
+    public void AnIndividual_MayHaveARelatedPartyThatActsOnBehalf()
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Individual, 5, At);
+        var attorney = new DueDiligencePartyEntry(
+            null, PartyRole.Related, PersonParticulars.Create("Sam", null, "Lee", null, null, Today), null,
+            PartyStanding.Create(HolderKind.Individual, PartyKind.Person, [], null, true, "Enduring power of attorney.", false, null));
+
+        record.Prepare(HolderKind.Individual, [Customer(person: Jordan()), attorney], DueDiligenceRelationship.Empty, 6, At);
+
+        record.PartiesIn(record.CurrentSubmission).Count.ShouldBe(2);
+        record.HolderKind.ShouldBe(HolderKind.Individual);
+    }
+
+    private static DueDiligenceRecord Harper()
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Trust, 5, At);
+        record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust()), Robin(), TrusteeCompany()], DueDiligenceRelationship.Empty, 6, At);
+        return record;
+    }
+
+    private static DueDiligencePartyEntry Robin(Guid? id = null, PartyPosition[]? positions = null, bool holdsLogin = true) =>
+        new(
+            id,
+            PartyRole.Related,
+            PersonParticulars.Create("Robin", null, "Harper", new DateOnly(1971, 9, 4), null, Today),
+            null,
+            PartyStanding.Create(
+                HolderKind.Trust,
+                PartyKind.Person,
+                positions ?? [PartyPosition.Trustee, PartyPosition.Settlor],
+                [BeneficialOwnershipBasis.Control],
+                actsOnBehalf: true,
+                "Trustee under the deed.",
+                holdsLogin,
+                null));
+
+    private static DueDiligencePartyEntry TrusteeCompany(Guid? id = null) =>
+        new(
+            id,
+            PartyRole.Related,
+            null,
+            EntityParticulars.Create("Example Trustees (2015) Limited", null, null, null, null, null, null, null, null, Today),
+            PartyStanding.Create(HolderKind.Trust, PartyKind.Entity, [PartyPosition.Trustee], null, false, null, false, "Independent."));
 
     private static DueDiligencePartyEntry Customer(PersonParticulars? person = null, EntityParticulars? entity = null) =>
         new(null, PartyRole.Customer, person, entity);

@@ -40,6 +40,9 @@ public class DueDiligenceRecord : BaseAuditableEntity
     /// <summary>Due-diligence-entities R4.</summary>
     public const string HolderKindMessage = "HolderKind must be Individual, Company or Trust.";
 
+    /// <summary>Due-diligence-entities R10.</summary>
+    public const string PartiesLimitMessage = "A record holds at most 30 parties.";
+
     /// <summary>Due-diligence-entities R40.</summary>
     public const string PartiesMessage = "Parties must hold the customer once, and each party as a person or an entity.";
 
@@ -85,6 +88,13 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     /// <summary>R7: the party of the role Customer, the Customer itself.</summary>
     public DueDiligenceParty CustomerParty => _parties.Single(party => party.Role == PartyRole.Customer);
+
+    /// <summary>Due-diligence-entities R9, R41: the parties in <paramref name="submission"/>, the Customer party first
+    /// and then the related parties in the order they were added to the record.</summary>
+    public IReadOnlyList<DueDiligenceParty> PartiesIn(DueDiligenceSubmission submission) => [];
+
+    /// <summary>Due-diligence-entities R9: the parties of the record that are not in the current submission.</summary>
+    public IReadOnlyList<DueDiligenceParty> FormerParties => [];
 
     /// <summary>R4: the submission with the highest number that is not discarded.</summary>
     public DueDiligenceSubmission CurrentSubmission =>

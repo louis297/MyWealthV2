@@ -67,6 +67,23 @@ public class DueDiligencePartyBody
 
     /// <summary>Due-diligence-entities R13: the particulars of an entity.</summary>
     public DueDiligenceEntityBody? Entity { get; init; }
+
+    /// <summary>Due-diligence-entities R16.</summary>
+    public List<string?>? Positions { get; init; }
+
+    /// <summary>Due-diligence-entities R17.</summary>
+    public List<string?>? BeneficialOwner { get; init; }
+
+    /// <summary>Due-diligence-entities R18.</summary>
+    public bool? ActsOnBehalf { get; init; }
+
+    public string? Authority { get; init; }
+
+    /// <summary>Due-diligence-entities R19.</summary>
+    public bool? HoldsLogin { get; init; }
+
+    /// <summary>Due-diligence-entities R20.</summary>
+    public string? Note { get; init; }
 }
 
 /// <summary>Due-diligence-entities R13, R14: the particulars of an entity as sent.</summary>
