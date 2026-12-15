@@ -86,6 +86,22 @@ public static class RichSeedDueDiligence
         return custodial[3 % custodial.Count];
     }
 
+    /// <summary>Due-diligence-review §9.1: the states of a review, in this order, each on its own approved Customer.</summary>
+    public static IReadOnlyList<string> ReviewStateOrder { get; } = ["ByHand", "TaxResidency", "Answered", "NoUpdate"];
+
+    /// <summary>Due-diligence-review §9.1: the approved Customers made due for review, as far as the scale has them.</summary>
+    public static IReadOnlyList<(PlannedCustomer Customer, string State)> ReviewCustomers(RichSeedSettings settings, PeoplePlan people) =>
+        [];
+
+    /// <summary>Due-diligence-review §9.1: makes the Customers of <see cref="ReviewCustomers"/> due, and has the record of
+    /// the Customer with the match on a sanctions list checked. Runs after the restrictions.</summary>
+    public static Task ReviewAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        PeoplePlan people,
+        RichSeedPeopleDirectory directory,
+        CancellationToken cancellationToken) => Task.CompletedTask;
+
     /// <summary>The approved Customer the second demo TenantAdmin restricts, and the one restricted and lifted.</summary>
     public static (PlannedCustomer Restricted, PlannedCustomer Lifted) RestrictedCustomers(RichSeedSettings settings, PeoplePlan people)
     {

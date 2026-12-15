@@ -211,6 +211,93 @@ internal static class RichSeedDueDiligenceChecks
         }
     }
 
+    // due-diligence-review §9.1: four approved Customers due for review, as far as the scale has them, each in its state,
+    // and a match on a sanctions list after the approval. No scheduled review: the seed approves on the day it runs.
+    internal static async Task Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer(bool answered = true)
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var plan = RichSeedPeople.Plan(settings);
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+        foreach (var (customer, state) in RichSeedDueDiligence.ReviewCustomers(settings, plan))
+        {
+            var record = await RecordOfAsync(customer.Email);
+            var reasons = await ReasonsOfAsync(db, record.Id);
+            var reason = reasons.ShouldHaveSingleItem(state);
+            switch (state)
+            {
+                case "ByHand":
+                    (reason.Kind, reason.Status, reason.Note).ShouldBe(
+                        (ReviewReasonKind.RaisedByPerson, ReviewReasonStatus.Open, "Sample data: an invented reason."));
+                    break;
+                case "TaxResidency":
+                    (reason.Kind, reason.Status, reason.ResidencyTo).ShouldBe(
+                        (ReviewReasonKind.TaxResidencyChanged, ReviewReasonStatus.Open, (TaxResidency?)TaxResidency.Overseas));
+                    break;
+                case "Answered":
+                    (reason.Kind, reason.Status).ShouldBe((ReviewReasonKind.RaisedByPerson, ReviewReasonStatus.Open));
+                    if (answered)
+                    {
+                        record.ChangeStatus.ShouldBe(DueDiligenceSubmissionStatus.Submitted);
+                        (await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
+                                .Where(row => row.Id == record.Id)
+                                .SelectMany(row => row.Submissions)
+                                .Where(submission => submission.Status == DueDiligenceSubmissionStatus.Submitted)
+                                .SelectMany(submission => submission.Answers)
+                                .Select(row => row.ReasonId)
+                                .ToListAsync())
+                            .ShouldBe([reason.Id]);
+                    }
+
+                    break;
+                case "NoUpdate":
+                    (reason.Kind, reason.Status, reason.ClosedHow, reason.ClosedByUserId).ShouldBe(
+                        (ReviewReasonKind.RaisedByPerson, ReviewReasonStatus.Closed, (ReviewClosedHow?)ReviewClosedHow.NoUpdate,
+                            (int?)tenantAdmin.Id));
+                    break;
+            }
+        }
+
+        var (restricted, _) = RichSeedDueDiligence.RestrictedCustomers(settings, plan);
+        (await ReasonsOfAsync(db, (await RecordOfAsync(restricted.Email)).Id)).ShouldHaveSingleItem().Kind
+            .ShouldBe(ReviewReasonKind.ScreeningMatch);
+        (await db.DueDiligenceReviewReasons.IgnoreQueryFilters().CountAsync(reason => reason.Kind == ReviewReasonKind.ScheduledReview))
+            .ShouldBe(0);
+    }
+
+    /// <summary>Removes the review reasons and no-update decisions of the rich seed's Customers, as on a database the seed
+    /// ran on before the review existed.</summary>
+    internal static async Task RemoveTheReviewsOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @records TABLE ([Id] int);
+            INSERT INTO @records SELECT [r].[Id] FROM [DueDiligenceRecords] AS [r]
+                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DELETE FROM [DueDiligenceSubmissionReviewReasons]
+                WHERE [ReasonId] IN (SELECT [Id] FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceNoUpdateDecisions] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceReviewChecks] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            """);
+    }
+
+    /// <summary>The review reasons of the rich seed's Customers.</summary>
+    internal static async Task<int> ReviewReasonCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceReviewReasons.IgnoreQueryFilters()
+            .CountAsync(reason => db.DueDiligenceRecords.Any(record => record.Id == reason.RecordId
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-"))));
+    }
+
+    private static Task<List<Domain.Entities.DueDiligenceReviewReason>> ReasonsOfAsync(ApplicationDbContext db, int recordId) =>
+        db.DueDiligenceReviewReasons.AsNoTracking().IgnoreQueryFilters().Where(reason => reason.RecordId == recordId).ToListAsync();
+
     /// <summary>Removes the screenings and the hits of the rich seed's Customers, as on a database the seed ran on before
     /// screening existed.</summary>
     internal static async Task RemoveTheScreeningsOfTheRichCustomersAsync()
