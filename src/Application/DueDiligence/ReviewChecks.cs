@@ -38,6 +38,7 @@ public class ReviewChecks(IApplicationDbContext db)
         var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
             .Include(row => row.Parties)
             .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.RestsOn)
             .SingleAsync(row => row.Id == recordId, cancellationToken);
         if (record.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
         {
@@ -101,6 +102,44 @@ public class ReviewChecks(IApplicationDbContext db)
             {
                 Raise(DueDiligenceReviewReason.RaiseBankAccountName(record.TenantId, recordId, approved.Id, account.Id, now));
             }
+        }
+
+        // R13: a hit of a person of the record marked as a match after the approval. A match the approval was shown
+        // raises none.
+        var personIds = record.Parties.Where(party => party.Kind == PartyKind.Person).Select(party => party.Id).ToList();
+        var approvedAt = approved.DecidedAt!.Value;
+        var matches = await db.ScreeningHits.IgnoreQueryFilters().AsNoTracking()
+            .Where(hit => hit.RecordId == recordId
+                          && personIds.Contains(hit.PartyId)
+                          && hit.Status == ScreeningHitStatus.Match
+                          && hit.Actions
+                              .Where(action => action.Action == ScreeningHitActionKind.Matched)
+                              .Max(action => (DateTimeOffset?)action.At) > approvedAt)
+            .OrderBy(hit => hit.Id)
+            .Select(hit => hit.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var hit in matches)
+        {
+            Raise(DueDiligenceReviewReason.RaiseScreeningMatch(record.TenantId, recordId, approved.Id, hit, now));
+        }
+
+        // R14: a verification the approved submission rests on was withdrawn.
+        var restsOn = approved.RestsOn.Select(row => row.VerificationId).ToList();
+        var withdrawn = await db.IdentityVerifications.IgnoreQueryFilters().AsNoTracking()
+            .Where(verification => restsOn.Contains(verification.Id) && verification.WithdrawnAt != null)
+            .OrderBy(verification => verification.Id)
+            .Select(verification => verification.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var verification in withdrawn)
+        {
+            Raise(DueDiligenceReviewReason.RaiseEvidenceWithdrawn(record.TenantId, recordId, approved.Id, verification, now));
+        }
+
+        // R15: the rating the approval kept is the name of no rating of the Tenant's list.
+        if (tenant.RiskRatingNamed(approved.RiskRatingName) is null)
+        {
+            Raise(DueDiligenceReviewReason.RaiseRiskRatingNotOnList(
+                record.TenantId, recordId, approved.Id, approved.Number, approved.RiskRatingName!, now));
         }
 
         foreach (var reason in written)
