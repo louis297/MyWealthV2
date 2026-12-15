@@ -94,7 +94,8 @@ jobs:
           fi
           filter="${filter:1}"
 
-          args=(--no-build --configuration Release --verbosity normal
+          # The log shows only failures and totals; the uploaded trx files hold every result.
+          args=(--no-build --configuration Release --verbosity minimal
             --logger "trx;LogFileName=test-results.trx")
           if [ -n "$filter" ]; then
             echo "Filter: $filter"
