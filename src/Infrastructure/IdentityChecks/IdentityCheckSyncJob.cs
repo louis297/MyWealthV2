@@ -19,14 +19,31 @@ public sealed class IdentityCheckSyncJob(SendIdentityChecks send, SqlRunLock run
     public static string JobId(string connection) => $"identity-check-sync:{connection}";
 
     [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
-    public Task Run(string connection, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{send}{runLock}{logger}");
+    public async Task Run(string connection, CancellationToken cancellationToken)
+    {
+        await using var held = await runLock.TryAcquireAsync(JobId(connection), cancellationToken);
+        if (held is null)
+        {
+            logger.LogInformation("Another run of {JobId} is still going; this run does nothing.", JobId(connection));
+            return;
+        }
+
+        var outcome = await send.RunAsync(connection, cancellationToken);
+
+        // R19: a run in which any send failed is reported to Hangfire as failed, after every check was tried.
+        if (outcome.Failed > 0)
+        {
+            throw new IdentityCheckSyncFailedException(connection, outcome.Failed);
+        }
+    }
 }
 
 /// <summary>Registers one recurring job per configured connection, on queue <c>identity-checks</c> (R17).</summary>
 public static class IdentityCheckSyncRecurringJob
 {
     public const string Queue = "identity-checks";
+
+    private const string Prefix = "identity-check-sync:";
 
     /// <summary>Every <paramref name="pollMinutes"/> minutes from the hour, UTC; 60 is once an hour.</summary>
     public static string Cron(int pollMinutes) => BankStatementRecurringJob.Cron(pollMinutes);
@@ -35,5 +52,25 @@ public static class IdentityCheckSyncRecurringJob
     /// longer configured.</summary>
     public static void Register(IRecurringJobManager recurring, JobStorage storage, ConfiguredIdentityCheckConnections connections)
     {
+        foreach (var connection in connections.Settings)
+        {
+            var name = connection.Name;
+            recurring.AddOrUpdate<IdentityCheckSyncJob>(
+                IdentityCheckSyncJob.JobId(name),
+                Queue,
+                job => job.Run(name, CancellationToken.None),
+                Cron(connection.PollMinutes),
+                new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        }
+
+        var configured = connections.Settings.Select(entry => IdentityCheckSyncJob.JobId(entry.Name)).ToHashSet(StringComparer.Ordinal);
+        using var storageConnection = storage.GetConnection();
+        foreach (var job in storageConnection.GetRecurringJobs())
+        {
+            if (job.Id.StartsWith(Prefix, StringComparison.Ordinal) && !configured.Contains(job.Id))
+            {
+                recurring.RemoveIfExists(job.Id);
+            }
+        }
     }
 }
