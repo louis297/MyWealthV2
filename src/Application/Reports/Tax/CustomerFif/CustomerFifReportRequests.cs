@@ -30,6 +30,14 @@ public sealed class CustomerFifReportRequests(IApplicationDbContext db, TimeProv
             ]);
         }
 
+        // Due-diligence-entities R39: after the residency, the kind of holder.
+        if (await CustomerFifBinder.IsNotOnePersonAsync(db, customer.Id, cancellationToken))
+        {
+            throw new ValidationException([
+                new ValidationFailure("customerId", CustomerFifBinder.OnePersonMessage)
+            ]);
+        }
+
         return new ReportRequestBinding(binding.SnapshotJson);
     }
 }

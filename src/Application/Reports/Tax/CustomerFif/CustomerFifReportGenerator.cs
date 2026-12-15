@@ -41,6 +41,10 @@ public sealed class CustomerFifReportGenerator(
         if (residency != TaxResidency.NewZealand)
             throw new InvalidOperationException(CustomerFifBinder.OverseasMessage);
 
+        // Due-diligence-entities R39: the kind of holder is read again too.
+        if (await CustomerFifBinder.IsNotOnePersonAsync(db, customer.Id, cancellationToken))
+            throw new InvalidOperationException(CustomerFifBinder.OnePersonMessage);
+
         var accountNames = await db.Accounts.AsNoTracking()
             .Where(row => row.TenantId == execution.TenantId && row.CustomerId == customer.Id)
             .ToDictionaryAsync(row => row.Id, row => row.Name, cancellationToken);
