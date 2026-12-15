@@ -72,7 +72,8 @@ public class CustomerTaxProfile : BaseAuditableEntity
     }
 
     /// <summary>R3: why the three attributes cannot be stored, or <c>null</c> when they can.</summary>
-    public static string? RefusalOf(TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent)
+    public static string? RefusalOf(
+        TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent, HolderKind? holderKind = null)
     {
         if (!Enum.IsDefined(residency))
         {

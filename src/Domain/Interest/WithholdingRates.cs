@@ -26,8 +26,12 @@ public static class WithholdingRates
 
     public static bool IsElective(decimal ratePercent) => Elective.Contains(ratePercent);
 
+    /// <summary>Due-diligence-entities R37: the rates a Customer of <paramref name="holderKind"/> may choose.</summary>
+    public static IReadOnlyList<decimal> RatesFor(HolderKind? holderKind) => Elective;
+
     /// <summary>R4 for the three attributes of a tax profile.</summary>
-    public static Withholding For(TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent) =>
+    public static Withholding For(
+        TaxResidency residency, bool irdNumberHeld, decimal? rwtRatePercent, HolderKind? holderKind = null) =>
         residency switch
         {
             TaxResidency.Overseas => new Withholding(TaxKind.Nrwt, NonResident, WithholdingBasis.NonResident),
