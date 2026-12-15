@@ -281,6 +281,11 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public bool Holds(DueDiligenceParty party) =>
         PartyRowOf(party) is { } row && (party.Role == PartyRole.Customer || !row.Standing.IsEmpty);
 
+    /// <summary>Due-diligence-entities R21: whether <paramref name="party"/> is under due diligence in this submission:
+    /// the Customer party, a beneficial owner, or a party that acts on behalf.</summary>
+    public bool IsUnderDueDiligence(DueDiligenceParty party) =>
+        Holds(party) && (party.Role == PartyRole.Customer || StandingOf(party) is { UnderDueDiligence: true });
+
     /// <summary>The particulars of the person <paramref name="party"/> in this submission; nothing provided when the
     /// party is not a person in it.</summary>
     public PersonParticulars ParticularsOf(DueDiligenceParty party) =>

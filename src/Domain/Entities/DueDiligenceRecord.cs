@@ -489,8 +489,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     /// <summary>Due-diligence-entities R21: whether <paramref name="party"/> is under due diligence in the current
     /// submission.</summary>
-    public bool UnderDueDiligence(DueDiligenceParty party) =>
-        party.Role == PartyRole.Customer || CurrentSubmission.StandingOf(party) is { UnderDueDiligence: true };
+    public bool UnderDueDiligence(DueDiligenceParty party) => CurrentSubmission.IsUnderDueDiligence(party);
 
     /// <summary>Due-diligence-entities R24: what the related party <paramref name="party"/> lacks in the current
     /// submission.</summary>

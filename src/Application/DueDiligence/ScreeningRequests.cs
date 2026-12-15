@@ -27,7 +27,9 @@ public static class ScreeningRequests
             .Where(screening => screening.RecordId == record.Id)
             .ToListAsync(cancellationToken);
         var added = new List<DueDiligenceScreening>();
-        foreach (var party in record.Parties.Where(party => party.Kind == PartyKind.Person))
+        // Due-diligence-entities R32: each person under due diligence in the submission, and no other.
+        foreach (var party in record.PartiesIn(submission)
+                     .Where(party => party.Kind == PartyKind.Person && submission.IsUnderDueDiligence(party)))
         {
             var particulars = submission.ParticularsOf(party);
             if (ScreenedParticulars.Of(particulars) is null
