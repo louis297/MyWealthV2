@@ -325,4 +325,76 @@ public class GetMyDueDiligenceTests : TestBase
             }
         }
     }
+
+    [Test]
+    public async Task TheCustomerOfATrust_ReadsTheTrust_TheLoginHoldersParticularsInFull_AndOfTheOthersTheNamesAndPositions()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var robin = EntityHttp.Robin();
+        robin["note"] = "A note the Customer never reads.";
+        var body = EntityHttp.TrustBody(robin, EntityHttp.Jamie(), EntityHttp.TrusteeCompany());
+        body["enhanced"] = EntityHttp.TrustEnhanced("A statement the Customer never reads.");
+        await SaveAsync(token, world.Customer.PublicId, body);
+        var ids = EntityHttp.PartyIds(await GetAsync(token, world.Customer.PublicId));
+        await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, ids[EntityHttp.TrustName], new Dictionary<string, object?>
+        {
+            ["type"] = "TrustDeed", ["description"] = "Deed of 2 June 2015", ["issuingCountry"] = null
+        });
+        await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, ids[EntityHttp.TrustName], EnhancedHttp.Supporting());
+
+        var response = await Send(HttpMethod.Get, MePath, world.CustomerToken.AccessToken);
+        var raw = await response.Content.ReadAsStringAsync();
+        var item = await GetMineAsync(world.CustomerToken.AccessToken);
+
+        item.GetProperty("holderKind").GetString().ShouldBe("Trust");
+        Missing(item).ShouldBe(["RelatedParty"]);
+        var parties = item.GetProperty("parties").EnumerateArray().ToList();
+        parties.Count.ShouldBe(4);
+        var trust = parties[0];
+        trust.GetProperty("kind").GetString().ShouldBe("Entity");
+        trust.GetProperty("entity").GetProperty("legalName").GetString().ShouldBe(EntityHttp.TrustName);
+        trust.GetProperty("entity").GetProperty("beneficiaryClasses").GetString().ShouldBe(EntityHttp.Classes);
+        trust.GetProperty("entity").TryGetProperty("structure", out _).ShouldBeFalse();
+        trust.GetProperty("unverified").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Name", "Structure"]);
+        trust.GetProperty("documents").EnumerateArray().Select(document => document.GetProperty("type").GetString())
+            .ShouldBe(["TrustDeed"]);
+        var login = parties[1];
+        login.GetProperty("person").GetProperty("dateOfBirth").GetString().ShouldBe("1971-09-04");
+        login.GetProperty("person").GetProperty("address").GetProperty("lines").GetArrayLength().ShouldBe(3);
+        login.GetProperty("positions").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Trustee", "Settlor"]);
+        login.GetProperty("holdsLogin").GetBoolean().ShouldBeTrue();
+        login.GetProperty("actsOnBehalf").GetBoolean().ShouldBeTrue();
+        login.GetProperty("beneficialOwner").EnumerateArray().Select(name => name.GetString()).ShouldBe(["Control"]);
+        login.GetProperty("unverified").EnumerateArray().Select(name => name.GetString())
+            .ShouldBe(["Name", "DateOfBirth", "Authority"]);
+        var jamie = parties[2].GetProperty("person");
+        jamie.EnumerateObject().Select(property => property.Name).ShouldBe(["firstName", "middleNames", "familyName"]);
+        parties[2].GetProperty("missing").EnumerateArray().Select(name => name.GetString()).ShouldBe(["DateOfBirth", "Address"]);
+        parties[3].GetProperty("entity").EnumerateObject().Select(property => property.Name).ShouldBe(["legalName"]);
+        foreach (var hidden in new[]
+                 {
+                     "\"note\"", "\"authority\"", "\"structure\"", "riskMitigated", "A note the Customer never reads",
+                     "A statement the Customer never reads", "Trustee under the deed", "SaleAgreement", "\"id\"", "underDueDiligence"
+                 })
+        {
+            raw.ShouldNotContain(hidden);
+        }
+    }
+
+    [Test]
+    public async Task AnIndividualsItem_HasTheShapeItHadBefore()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await SaveAsync(world.AdviserToken.AccessToken, world.Customer.PublicId);
+
+        var item = await GetMineAsync(world.CustomerToken.AccessToken);
+
+        item.EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["status", "holderKind", "parties", "missing", "updatedAt"]);
+        var party = item.GetProperty("parties").EnumerateArray().ShouldHaveSingleItem();
+        party.EnumerateObject().Select(property => property.Name).ShouldBe(["kind", "role", "person", "unverified", "documents"]);
+        party.GetProperty("person").EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["firstName", "middleNames", "familyName", "dateOfBirth", "address"]);
+    }
 }

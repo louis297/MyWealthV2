@@ -7,7 +7,8 @@ using static MyWealthV2.Application.FunctionalTests.DueDiligence.DueDiligenceHtt
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
 
-/// <summary>Due-diligence-records R27, R28, due-diligence-evidence R37, R38, due-diligence-enhanced R38, R40: nothing of
+/// <summary>Due-diligence-records R27, R28, due-diligence-evidence R37, R38, due-diligence-enhanced R38, R40,
+/// due-diligence-entities R46: nothing of
 /// a record or of its evidence in a log, an event or another item.</summary>
 [Parallelizable]
 public class DueDiligencePrivacyTests : TestBase
@@ -598,6 +599,57 @@ public class DueDiligencePrivacyTests : TestBase
         var lines = Logs().Lines;
         lines.ShouldContain(line => line.Contains("Unavailable"));
         ShouldHoldNoScreeningValue(lines);
+    }
+
+    private static readonly string[] EntityValues =
+        ["LEGAL-NAME-SECRET", "STRUCTURE-SECRET", "AUTHORITY-SECRET", "NOTE-SECRET", "MITIGATED-SECRET"];
+
+    [Test]
+    public async Task EntityWritesThatSucceedAndFail_LogNoLegalNameStructureAuthorityNoteOrStatement_AndRaiseNoOutboxMessage()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.TenantAdmin.AccessToken;
+        var before = await OutboxCountAsync();
+        Logs().Clear();
+        var body = SecretTrust();
+
+        await SaveAsync(token, world.Customer.PublicId, body);
+        await GetAsync(token, world.Customer.PublicId);
+        await GetMineAsync(world.CustomerToken.AccessToken);
+        var invalid = SecretTrust();
+        invalid["rowVersion"] = RowVersionOf(await GetAsync(token, world.Customer.PublicId));
+        ((Dictionary<string, object?>)EntityHttp.PartiesOf(invalid)[1]!)["authority"] = "AUTHORITY-SECRET" + new string('a', 500);
+        EntityHttp.EntityOf(invalid)["structure"] = "STRUCTURE-SECRET" + new string('s', 2000);
+        var failed = await PutAsync(token, world.Customer.PublicId, invalid);
+        var stale = SecretTrust();
+        stale["rowVersion"] = StaleRowVersion;
+        var conflict = await PutAsync(token, world.Customer.PublicId, stale);
+
+        failed.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        conflict.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var problem = await failed.Content.ReadAsStringAsync();
+        var lines = Logs().Lines;
+        lines.ShouldContain(line => line.Contains("SaveCustomerDueDiligenceCommand"));
+        foreach (var value in EntityValues)
+        {
+            lines.ShouldAllBe(line => !line.Contains(value), value);
+            problem.ShouldNotContain(value);
+        }
+
+        (await OutboxCountAsync()).ShouldBe(before);
+    }
+
+    /// <summary>The trust of due-diligence-entities §1.1 with a value of each new kind that a test can look for.</summary>
+    private static Dictionary<string, object?> SecretTrust()
+    {
+        var robin = EntityHttp.Robin();
+        robin["authority"] = "AUTHORITY-SECRET under the deed.";
+        robin["note"] = "NOTE-SECRET about Robin.";
+        var body = EntityHttp.TrustBody(robin);
+        EntityHttp.EntityOf(body)["legalName"] = "LEGAL-NAME-SECRET Family Trust";
+        EntityHttp.EntityOf(body)["structure"] = "STRUCTURE-SECRET: three trustees.";
+        body["enhanced"] = EntityHttp.TrustEnhanced("MITIGATED-SECRET: a low risk.");
+        return body;
     }
 
     private static CapturedWebApiLogs Logs() => FunctionalTestSetup.WebApiServices.GetRequiredService<CapturedWebApiLogs>();
