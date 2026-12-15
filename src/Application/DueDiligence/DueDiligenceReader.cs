@@ -91,7 +91,10 @@ internal static class DueDiligenceReader
         var verifications = await EvidenceReader.VerificationsAsync(
             db, record.Parties.Select(party => party.Id).ToList(), cancellationToken);
         var parties = record.PartiesIn(submission)
-            .Select(party => PartyOf(record, party, EvidenceReader.Unverified(party, submission, verifications)))
+            .Select(party => PartyOf(record, party, EvidenceReader.Unverified(party, submission, verifications)) with
+            {
+                LinkOpen = EvidenceReader.LinkOpen(party, submission, verifications)
+            })
             .ToList();
         var approved = record.ApprovedSubmission;
         var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, readsScreening, cancellationToken);

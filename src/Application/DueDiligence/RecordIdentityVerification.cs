@@ -133,6 +133,19 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                     identityChecks.Count));
             }
 
+            // Due-diligence-identity-checks R27: the link, at its field.
+            if (command.Link is not null)
+            {
+                if (!VerificationBodies.TryParseLink(command.Link, out var link))
+                {
+                    refusals.Add(new DueDiligenceRefusal(nameof(command.Link), VerificationLink.ShapeMessage));
+                }
+                else if (EvidenceBodies.TryParseEnum<VerificationMethod>(command.Method, out var linkMethod))
+                {
+                    refusals.AddRange(VerificationLink.RefusalsOf(linkMethod, link, EvidenceReader.Today(time)));
+                }
+            }
+
             if (!command.RowVersionSent || command.RowVersion is null)
             {
                 refusals.Add(new DueDiligenceRefusal(nameof(command.RowVersion), RowVersionMessage));
@@ -149,6 +162,26 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
 /// <summary>Reads the body of a verification.</summary>
 internal static class VerificationBodies
 {
+    /// <summary>Due-diligence-identity-checks R27: <c>link</c> as a statement; an unknown mechanism or a day that is
+    /// not one → false.</summary>
+    public static bool TryParseLink(VerificationLinkBody? body, out LinkStatement? link)
+    {
+        link = null;
+        if (body is null)
+        {
+            return true;
+        }
+
+        if (!EvidenceBodies.TryParseEnum<LinkMechanism>(body.Mechanism, out var mechanism)
+            || !DueDiligenceBodies.TryParseDay(body.CompletedOn, out var completedOn))
+        {
+            return false;
+        }
+
+        link = new LinkStatement(mechanism, body.Note, completedOn);
+        return true;
+    }
+
     /// <summary>R23: the names of <c>verifies</c>; an unknown name or <c>null</c> → false.</summary>
     public static bool TryParseVerifies(List<string?>? names, out IReadOnlyList<VerifiedParticular> verifies)
     {
@@ -247,7 +280,8 @@ public class RecordIdentityVerificationCommandHandler(
             caller.Name,
             timeProvider.GetUtcNow(),
             relationship: relationship,
-            identityChecks: identityChecks!);
+            identityChecks: identityChecks!,
+            link: VerificationBodies.TryParseLink(request.Link, out var link) ? link : null);
         db.IdentityVerifications.Add(verification);
         await db.SaveChangesAsync(cancellationToken);
         return verification.PublicId;

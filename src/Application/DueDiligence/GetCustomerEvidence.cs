@@ -46,6 +46,7 @@ public class GetCustomerEvidenceQueryHandler(
         var checkDocuments = await EvidenceReader.IdentityCheckDocumentsAsync(db, checks, cancellationToken);
         var checkIds = checks.ToDictionary(check => check.Id, check => check.PublicId);
         var checksInEvidence = verifications.SelectMany(row => row.IdentityChecks).Select(row => row.IdentityCheckId).ToHashSet();
+        var receiptIds = await EvidenceReader.ReceiptIdsAsync(db, verifications, cancellationToken);
         var submissionNumbers = record.Submissions.ToDictionary(row => row.Id, row => row.Number);
         var people = await EvidenceReader.PeopleAsync(
             db,
@@ -82,7 +83,8 @@ public class GetCustomerEvidenceQueryHandler(
                             EvidenceReader.RelationshipOf(party, submission),
                             documentIds,
                             people,
-                            checkIds))
+                            checkIds,
+                            receiptIds))
                         .ToList())
                 {
                     IdentityChecks = checks
@@ -95,6 +97,7 @@ public class GetCustomerEvidenceQueryHandler(
                             people,
                             checksInEvidence.Contains(check.Id)))
                         .ToList(),
+                    LinkOpen = submission.Holds(party) && EvidenceReader.LinkOpen(party, submission, verifications),
                     Former = !submission.Holds(party),
                     UnderDueDiligence = submission.Holds(party) ? record.UnderDueDiligence(party) : null
                 })

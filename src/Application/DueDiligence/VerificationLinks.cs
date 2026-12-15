@@ -13,5 +13,7 @@ public static class VerificationLinks
         IEnumerable<IdentityVerification> verifications,
         PartyParticulars now,
         DueDiligenceRelationship? relationship = null) =>
-        false;
+        verifications.Any(verification =>
+            verification.Link is { IsOpen: true }
+            && verification.Verifies.Any(particular => verification.Covers(particular, now, relationship)));
 }

@@ -217,6 +217,55 @@ internal static class EvidenceReader
             .Select(particular => particular.ToString())
             .ToList();
 
+    /// <summary>Due-diligence-identity-checks R30: whether <paramref name="party"/> has an open link, as the current
+    /// submission holds it; the staff read and the evidence read call it.</summary>
+    public static bool LinkOpen(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications) =>
+        VerificationLinks.LinkOpen(
+            verifications.Where(row => row.PartyId == party.Id),
+            submission.PartyParticularsOf(party),
+            RelationshipOf(party, submission));
+
+    /// <summary>Due-diligence-identity-checks R27 to R29, §8.1: the link of a verification, with what its completion
+    /// kept; <paramref name="transactions"/> gives the PublicId of a receipt.</summary>
+    public static VerificationLinkDto? Link(
+        IdentityVerification verification,
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        IReadOnlyDictionary<int, Guid> transactions) =>
+        verification.Link is { } link
+            ? new VerificationLinkDto(
+                link.Mechanism.ToString(),
+                link.Note,
+                link.IsOpen,
+                link.Completed is { } completed
+                    ? new LinkCompletionDto(
+                        completed.On,
+                        new EvidencePersonDto(people[completed.ByUserId].Id, completed.ByName),
+                        completed.At,
+                        completed.Note,
+                        completed.Receipt is { } receipt
+                            ? new LinkReceiptDto(
+                                transactions[receipt.TransactionId], receipt.ValueDate, receipt.PayerName, receipt.PayerAccount)
+                            : null)
+                    : null)
+            : null;
+
+    /// <summary>The PublicIds of the receipts the links of <paramref name="verifications"/> name.</summary>
+    public static async Task<IReadOnlyDictionary<int, Guid>> ReceiptIdsAsync(
+        IApplicationDbContext db,
+        IEnumerable<IdentityVerification> verifications,
+        CancellationToken cancellationToken)
+    {
+        var ids = verifications.Select(row => row.LinkReceiptTransactionId).OfType<int>().Distinct().ToList();
+        return ids.Count == 0
+            ? new Dictionary<int, Guid>()
+            : await db.Transactions.AsNoTracking()
+                .Where(transaction => ids.Contains(transaction.Id))
+                .ToDictionaryAsync(transaction => transaction.Id, transaction => transaction.PublicId, cancellationToken);
+    }
+
     /// <summary>R31; due-diligence-enhanced R36: a verification as it was written, with the address and the sources it
     /// kept.</summary>
     public static IdentityVerificationDto Verification(
@@ -225,7 +274,8 @@ internal static class EvidenceReader
         DueDiligenceRelationship? relationship,
         IReadOnlyDictionary<int, Guid> documentIds,
         IReadOnlyDictionary<int, EvidencePersonDto> people,
-        IReadOnlyDictionary<int, Guid> identityCheckIds) => new(
+        IReadOnlyDictionary<int, Guid> identityCheckIds,
+        IReadOnlyDictionary<int, Guid> receiptIds) => new(
         verification.PublicId,
         verification.Method.ToString(),
         verification.Verifies.Select(particular => particular.ToString()).ToList(),
@@ -261,12 +311,13 @@ internal static class EvidenceReader
             ? new VerificationWithdrawalDto(people[by], at, reason)
             : null)
     {
-        IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList()
+        IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList(),
+        Link = Link(verification, people, receiptIds)
     };
 
     /// <summary>The user ids a verification item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
-        verification.WithdrawnByUserId is { } by ? [verification.VerifiedByUserId, by] : [verification.VerifiedByUserId];
+        new[] { verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId }.OfType<int>();
 
     /// <summary>Due-diligence-identity-checks R32: the identity checks of <paramref name="partyIds"/>, with their
     /// results, oldest first.</summary>

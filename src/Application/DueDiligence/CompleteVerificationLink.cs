@@ -1,5 +1,10 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.DueDiligence;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -30,11 +35,46 @@ public class CompleteVerificationLinkCommandValidator : AbstractValidator<Comple
 {
     public CompleteVerificationLinkCommandValidator(TimeProvider time)
     {
+        // Every message names the field and the rule, never the value sent (R46).
+        RuleFor(command => command.CompletedOn)
+            .Must(day => DueDiligenceBodies.TryParseDay(day, out var completedOn)
+                         && completedOn is { } on
+                         && EvidenceDays.IsTypedDay(on, EvidenceReader.Today(time)))
+            .WithName("Link")
+            .OverridePropertyName("Link")
+            .WithMessage(VerificationLink.CompletedOnMessage);
+        RuleFor(command => command.Note)
+            .Must(note => note is null || PersonParticulars.Normalise(note) is { Length: <= VerificationLink.NoteMaxLength })
+            .WithMessage(VerificationLink.NoteMessage);
     }
 }
 
-public class CompleteVerificationLinkCommandHandler : IRequestHandler<CompleteVerificationLinkCommand>
+public class CompleteVerificationLinkCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<CompleteVerificationLinkCommand>
 {
-    public Task Handle(CompleteVerificationLinkCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task Handle(CompleteVerificationLinkCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var partyIds = EvidenceReader.PartyIdsOf(db, customer.Id);
+        var verification = await db.IdentityVerifications
+                               .SingleOrDefaultAsync(
+                                   row => row.PublicId == request.VerificationId && partyIds.Contains(row.PartyId),
+                                   cancellationToken)
+                           ?? throw new NotFoundException("Verification", request.VerificationId);
+
+        // R28: a completion adds a fact and changes no cover, so it is made in any status of the record.
+        var at = timeProvider.GetUtcNow();
+        var completedOn = EvidenceBodies.Day(request.CompletedOn)!.Value;
+        if (verification.CompletionRefusalsOf(completedOn, request.Note, null, DateOnly.FromDateTime(at.UtcDateTime)) is
+            { Count: > 0 } refusals)
+        {
+            throw new ValidationException(refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
+        }
+
+        verification.CompleteLink(completedOn, request.Note, null, DueDiligenceActions.Caller(currentUser), at);
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

@@ -444,6 +444,7 @@ public class IdentityVerification : BaseAuditableEntity
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         var checks = identityChecks ?? [];
         if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count)
+                .Concat(VerificationLink.RefusalsOf(method, link, today))
                 .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship, checks))
                 .FirstOrDefault() is { } refusal)
         {
@@ -498,8 +499,19 @@ public class IdentityVerification : BaseAuditableEntity
             Note = PersonParticulars.Normalise(note),
             VerifiedByUserId = verifiedByUserId,
             VerifiedByName = verifiedByName,
-            RecordedAt = recordedAt
+            RecordedAt = recordedAt,
+            LinkMechanism = link?.Mechanism,
+            LinkNote = PersonParticulars.Normalise(link?.Note)
         };
+
+        // Due-diligence-identity-checks R28: a link complete at the write keeps the verifier and the time of the write.
+        if (link?.CompletedOn is { } completedOn)
+        {
+            verification.LinkCompletedOn = completedOn;
+            verification.LinkCompletedByUserId = verifiedByUserId;
+            verification.LinkCompletedByName = verifiedByName;
+            verification.LinkCompletedAt = recordedAt;
+        }
         foreach (var document in documents)
         {
             verification._documents.Add(IdentityVerificationDocument.Create(tenantId, document.Id));
@@ -516,13 +528,38 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
     /// <paramref name="completedOn"/>; empty when it may be completed. <paramref name="today"/> is the current UTC
     /// day.</summary>
-    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, LinkReceipt? receipt, DateOnly today) =>
-        [];
+    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, LinkReceipt? receipt, DateOnly today)
+    {
+        if (!IsInForce || Link is not { IsOpen: true })
+        {
+            return [new DueDiligenceRefusal("Link", VerificationLink.NoOpenLinkMessage)];
+        }
+
+        if (!EvidenceDays.IsTypedDay(completedOn, today))
+        {
+            return [new DueDiligenceRefusal("Link", VerificationLink.CompletedOnMessage)];
+        }
+
+        return PersonParticulars.Normalise(note) is { Length: > VerificationLink.NoteMaxLength }
+            ? [new DueDiligenceRefusal("Note", VerificationLink.NoteMessage)]
+            : [];
+    }
 
     /// <summary>Due-diligence-identity-checks R28, R29: completes the open link, with who and when. A completion is not
     /// undone or changed.</summary>
-    public void CompleteLink(DateOnly completedOn, string? note, LinkReceipt? receipt, DueDiligenceActor by, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void CompleteLink(DateOnly completedOn, string? note, LinkReceipt? receipt, DueDiligenceActor by, DateTimeOffset at)
+    {
+        if (CompletionRefusalsOf(completedOn, note, receipt, DateOnly.FromDateTime(at.UtcDateTime)).FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        LinkCompletedOn = completedOn;
+        LinkCompletedByUserId = by.UserId;
+        LinkCompletedByName = by.Name;
+        LinkCompletedAt = at;
+        LinkCompletionNote = PersonParticulars.Normalise(note);
+    }
 
     /// <summary>R27: withdraws the verification with who, when and why.</summary>
     public void Withdraw(int withdrawnByUserId, DateTimeOffset withdrawnAt, string? reason)

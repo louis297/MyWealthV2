@@ -34,13 +34,16 @@ public class VerificationLinkTests : TestBase
         ["verifiedOn"] = "2026-12-16"
     };
 
+    /// <summary>The current UTC day: a completion is of a day up to the day after it.</summary>
+    private static readonly string Today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+
     private static string CompletePath(Guid customerId, Guid verificationId) =>
         $"{DueDiligenceHttp.Path(customerId)}/verifications/{verificationId}/link/complete";
 
     private static Task<HttpResponseMessage> CompleteAsync(
-        string? accessToken, Guid customerId, Guid verificationId, string? completedOn = "2026-12-21", string? note = null) =>
+        string? accessToken, Guid customerId, Guid verificationId, string? completedOn = "today", string? note = null) =>
         DueDiligenceHttp.Send(HttpMethod.Post, CompletePath(customerId, verificationId), accessToken,
-            new Dictionary<string, object?> { ["completedOn"] = completedOn, ["note"] = note });
+            new Dictionary<string, object?> { ["completedOn"] = completedOn == "today" ? Today : completedOn, ["note"] = note });
 
     /// <summary>A recorded world whose Customer party is verified by an electronic verification with an open link by
     /// first payment.</summary>
@@ -153,7 +156,7 @@ public class VerificationLinkTests : TestBase
         var link = VerificationItem(evidence, verification).GetProperty("link");
         link.GetProperty("open").GetBoolean().ShouldBeFalse();
         var completed = link.GetProperty("completed");
-        completed.GetProperty("on").GetString().ShouldBe("2026-12-21");
+        completed.GetProperty("on").GetString().ShouldBe(Today);
         completed.GetProperty("by").GetProperty("name").GetString().ShouldBe("Tess Admin");
         completed.GetProperty("at").ValueKind.ShouldBe(JsonValueKind.String);
         completed.GetProperty("note").GetString().ShouldBe("Paid from their own account.");
