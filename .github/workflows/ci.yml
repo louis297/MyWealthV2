@@ -11,11 +11,51 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The full suite is split over parallel jobs, each on its own runner: one runner ran out of
+# the 30-minute limit. Application.FunctionalTests is cut into shards by top-level folder.
+# Shards 1 and 2 name their folders; the "rest" shard runs every test not in them, so a new
+# folder is never left out. The two lists were balanced on the test times of CI run
+# 49400117054 (2026-12-14): about 97 summed test minutes per shard. Move folders between the
+# lists, or add a shard, when one shard grows much slower than the others.
+env:
+  FUNCTIONAL_NAMESPACE: MyWealthV2.Application.FunctionalTests
+  FUNCTIONAL_SHARD_1: >-
+    AdjustmentRequests AdvisoryFees BankFeed BankReconciliations Countries Currencies
+    Custody Fees Hosting InKindTransfers Instruments Interest NominatedBankAccounts
+    Outbox Transactions Withdrawals
+  FUNCTIONAL_SHARD_2: >-
+    BackOffice Bff BffCustomer DueDiligence LedgerChecks MarketData NetWorth Performance
+    PeriodClose Portfolios Reports RichSeed Simulator StatementLines Tenants Users
+    Valuations
+
 jobs:
-  build-and-test:
-    name: Build and Test
+  test:
+    name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: unit and simulator
+            id: unit
+            projects: tests/Domain.UnitTests tests/Application.UnitTests tests/Simulator.Tests
+            smoke: true
+          - name: integration
+            id: integration
+            projects: tests/Infrastructure.IntegrationTests
+          - name: functional 1
+            id: functional-1
+            projects: tests/Application.FunctionalTests
+            shard: '1'
+          - name: functional 2
+            id: functional-2
+            projects: tests/Application.FunctionalTests
+            shard: '2'
+          - name: functional rest
+            id: functional-rest
+            projects: tests/Application.FunctionalTests
+            shard: rest
 
     steps:
       - name: Checkout
@@ -35,16 +75,40 @@ jobs:
         run: dotnet build MyWealthV2.slnx --no-restore --configuration Release
 
       - name: Build smoke tests (not run here)
+        if: matrix.smoke
         run: dotnet build tests/Smoke.Tests --configuration Release
 
       - name: Test
+        shell: bash
         run: |
-          dotnet test MyWealthV2.slnx \
-            --no-build \
-            --configuration Release \
-            --verbosity normal \
-            --logger "trx;LogFileName=test-results.trx"
+          filter=""
+          if [ "$SHARD" = rest ]; then
+            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2; do
+              filter+="&FullyQualifiedName!~$FUNCTIONAL_NAMESPACE.$folder."
+            done
+          elif [ -n "$SHARD" ]; then
+            shard_folders="FUNCTIONAL_SHARD_$SHARD"
+            for folder in ${!shard_folders}; do
+              filter+="|FullyQualifiedName~$FUNCTIONAL_NAMESPACE.$folder."
+            done
+          fi
+          filter="${filter:1}"
+
+          args=(--no-build --configuration Release --verbosity normal
+            --logger "trx;LogFileName=test-results.trx")
+          if [ -n "$filter" ]; then
+            echo "Filter: $filter"
+            args+=(--filter "$filter")
+          fi
+
+          status=0
+          for project in $PROJECTS; do
+            dotnet test "$project" "${args[@]}" || status=1
+          done
+          exit $status
         env:
+          PROJECTS: ${{ matrix.projects }}
+          SHARD: ${{ matrix.shard }}
           Parameters__adviser_portal_client_secret: ${{ secrets.ADVISER_PORTAL_CLIENT_SECRET }}
           Parameters__back_office_client_secret: ${{ secrets.BACK_OFFICE_CLIENT_SECRET }}
           Parameters__customer_portal_client_secret: ${{ secrets.CUSTOMER_PORTAL_CLIENT_SECRET }}
@@ -53,9 +117,23 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.id }}
           path: '**/test-results.trx'
           retention-days: 7
+
+  # Keeps the "Build and Test" check that the master ruleset requires: it passes only when
+  # every test job passed.
+  build-and-test:
+    name: Build and Test
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the test jobs
+        run: |
+          echo "Test jobs: ${{ needs.test.result }}"
+          test "${{ needs.test.result }}" = success
 
   adviser-portal:
     name: Adviser portal Build
