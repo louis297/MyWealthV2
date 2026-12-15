@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Docs index
@@ -14,6 +14,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-16 | [Electronic identity checks](features/due-diligence-identity-checks.md) | review | features |
+| 2026-12-16 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-16 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-16 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-16 | [Documentation](README.md) | draft | . |
+| 2026-12-16 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-15 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-15 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
 | 2026-12-15 | [API design](api-design.md) | accepted | . |
@@ -36,18 +42,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-15 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-15 | [Interest run](features/interest-run.md) | accepted | features |
-| 2026-12-15 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-15 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-15 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-15 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-15 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-15 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-15 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-15 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
-| 2026-12-15 | [Documentation](README.md) | draft | . |
 | 2026-12-15 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
-| 2026-12-15 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-14 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |

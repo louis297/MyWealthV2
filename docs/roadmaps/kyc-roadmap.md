@@ -3,7 +3,7 @@ title: KYC roadmap
 status: note
 language: en
 created: 2026-12-11
-updated: 2026-12-15
+updated: 2026-12-16
 related:
   - ../function-plan.md
   - ../future-plans.md
@@ -16,6 +16,7 @@ related:
   - ../features/due-diligence-screening.md
   - ../features/due-diligence-review.md
   - ../features/due-diligence-entities.md
+  - ../features/due-diligence-identity-checks.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -375,6 +376,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Why its own item:** the documentary path of KY2 is complete without it. It adds a second outside party and a question of consent.
 - **Depends on:** KY2.
 - **Also decide:** which electronic pathway of the code of practice the port stands for (§2), and what links the answer to the person; whether the first deposit, whose payer name and masked account the platform stores, can be that link, when the gate of KY3 lets no deposit in before approval; the Customer's consent to the check and where it is recorded; what leaves New Zealand; who pays for a check, if a real provider charges per call.
+- **Spec:** [due-diligence-identity-checks.md](../features/due-diligence-identity-checks.md) (`review`, 2026-12-16). What it proposes: an identity check provider as a new outside party role behind the port `IIdentityChecks`, reached through an identity check connection that a Tenant names, with a simulator party whose operator fills sources with records of invented people; an identity check of a party of the kind `Person` as one call of the `worker`, with the response stored as the answer; a check only when a person of the firm asks, with a consent that person states and at most one identity document, and never by the platform itself; what is sent is the name, the date of birth and the type, the country, the number and the expiry date of that document, and no address and no copy; an answer of 0 to 10 results, one per source, each `Matched`, `NotMatched` or `NotChecked` for the name, the date of birth and the document, with no verdict and no score; the port stands for the comparison of data of subpart 1.3 of the code, and for nothing that needs the person's own device: no RealMe, no accredited digital identity service, no chip and no comparison of a face; a verification of any method may rest on answered checks of the same particulars, an electronic one names a check or a typed source, and the platform reads no result and records no verification; a link on an electronic verification, `Biometric`, `FirstPayment`, `InPersonVisit` or `Other`, open or complete; the first deposit can be the link as a statement that a person completes after the approval by naming the receipt, whose value date, payer name and masked payer account are copied, with nothing compared and nothing held, and the gate of KY3 stays; an open link changes no cover, and the staff read and the evidence read say `linkOpen`; a connection that says the country of its provider, which each check keeps; no count of checks and no bill; the people who record evidence ask and read, with no new permission, and a Customer reads nothing new; a check that waits can be cancelled; one job, one platform script and one simulator script; no permission, no problem code and no page. S2 was read in full for it on 2026-12-15, with sections 13, 16, 34, 35 and 50 of the Act and section 11 and principles 2, 3, 10, 11 and 12 of the Privacy Act. The Identity Information Confirmation Act 2012 and the terms of the sources were not read. Its twenty-five points wait for confirmation. It would answer the five points of the item's "Also decide". The pages are a portal spec that follows.
 
 ### KY10. Account monitoring
 
@@ -465,7 +467,7 @@ Each step depends only on earlier steps.
 | 6 | KY6 screening | — | [features/due-diligence-screening.md](../features/due-diligence-screening.md) | accepted (2026-12-14); landed 2026-12-15. The pages need a portal spec of their own |
 | 7 | KY7 ongoing due diligence | — | [features/due-diligence-review.md](../features/due-diligence-review.md) | accepted (2026-12-15); landed 2026-12-15. The pages need a portal spec of their own |
 | 8 | KY8 companies, trusts and the people behind them | "The legal structure of the holder" (ADR 0020); "trusts" of function-plan §7, for due diligence only | [features/due-diligence-entities.md](../features/due-diligence-entities.md) | accepted and landed (2026-12-15). It also sets the RWT rates of a company and refuses a FIF report for a company or a trust. The pages need a portal spec of their own |
-| 9 | KY9 electronic identity verification | — | — | not started |
+| 9 | KY9 electronic identity verification | — | [features/due-diligence-identity-checks.md](../features/due-diligence-identity-checks.md) | spec in review (2026-12-16). Its twenty-five points wait for confirmation. The pages need a portal spec of their own |
 | 10 | KY10 account monitoring | — | — | not started |
 | 11 | KY11 the file and the register | Part of "NZ regulation and record retention" of function-plan §7 | — | not started |
 
