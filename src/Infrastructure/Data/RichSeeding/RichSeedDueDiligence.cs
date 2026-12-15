@@ -19,7 +19,7 @@ namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 /// and submits; the demo TenantAdmin approves or declines. Every person, document and number is invented (roadmap
 /// P12). On a host that takes copies, each document gets one: a generated picture that says it is a sample.
 /// </summary>
-public static class RichSeedDueDiligence
+public static partial class RichSeedDueDiligence
 {
     private const string Purpose = "Long-term savings in a managed portfolio.";
     private const string SourceOfFunds = "Salary and savings.";
@@ -385,13 +385,16 @@ public static class RichSeedDueDiligence
                 var screened = await TopUpScreeningAsync(services, people, directory, cancellationToken);
                 var enhanced = await TopUpEnhancedAsync(services, settings, people, directory, cancellationToken);
 
-                // Due-diligence-review §9.1: then the review reasons, once.
-                return screened + enhanced + await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
+                // Due-diligence-review §9.1: then the review reasons, once; due-diligence-entities §9.1: then the company
+                // and the trusts, once.
+                var reviewed = await TopUpReviewAsync(services, settings, people, directory, cancellationToken);
+                return screened + enhanced + reviewed + await EntitiesAsync(services, password: null, cancellationToken);
             }
         }
 
         await RunAsync(services, settings, people, directory, cancellationToken);
-        return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None");
+        return CustodialCustomers(settings, people).Count + OtherStates(settings, people).Count(state => state.State != "None")
+               + await EntitiesAsync(services, password: null, cancellationToken);
     }
 
     /// <summary>
