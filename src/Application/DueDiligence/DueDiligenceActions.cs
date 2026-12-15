@@ -136,6 +136,8 @@ internal static class DueDiligenceActions
             .Select(row => row.PartyId)
             .Union(db.IdentityVerifications.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
             .Union(db.DueDiligenceScreenings.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
+            // Due-diligence-identity-checks R9: an identity check is evidence of identity of its party.
+            .Union(db.DueDiligenceIdentityChecks.IgnoreQueryFilters().Where(row => ids.Contains(row.PartyId)).Select(row => row.PartyId))
             .ToListAsync(cancellationToken);
         return record.Parties.Where(party => withEvidence.Contains(party.Id)).Select(party => party.PublicId).ToHashSet();
     }

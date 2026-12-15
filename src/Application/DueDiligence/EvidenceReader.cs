@@ -258,6 +258,100 @@ internal static class EvidenceReader
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
         verification.WithdrawnByUserId is { } by ? [verification.VerifiedByUserId, by] : [verification.VerifiedByUserId];
 
+    /// <summary>Due-diligence-identity-checks R32: the identity checks of <paramref name="partyIds"/>, with their
+    /// results, oldest first.</summary>
+    public static async Task<List<DueDiligenceIdentityCheck>> IdentityChecksAsync(
+        IApplicationDbContext db,
+        IReadOnlyCollection<int> partyIds,
+        CancellationToken cancellationToken) =>
+        await db.DueDiligenceIdentityChecks.AsNoTracking()
+            .Include(row => row.Results)
+            .Where(row => partyIds.Contains(row.PartyId))
+            .OrderBy(row => row.RequestedAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Due-diligence-identity-checks R11, R26: the documents <paramref name="checks"/> name, removed ones
+    /// too.</summary>
+    public static async Task<IReadOnlyDictionary<int, IdentityCheckDocumentDto>> IdentityCheckDocumentsAsync(
+        IApplicationDbContext db,
+        IEnumerable<DueDiligenceIdentityCheck> checks,
+        CancellationToken cancellationToken)
+    {
+        var ids = checks.Select(check => check.DocumentId).OfType<int>().Distinct().ToList();
+        return await db.IdentityDocuments.AsNoTracking()
+            .Where(document => ids.Contains(document.Id))
+            .Select(document => new { document.Id, document.PublicId, document.Type, document.IssuingCountry, document.RemovedAt })
+            .ToDictionaryAsync(
+                document => document.Id,
+                document => new IdentityCheckDocumentDto(
+                    document.PublicId,
+                    document.Type.ToString(),
+                    document.RemovedAt == null ? document.IssuingCountry : null,
+                    document.RemovedAt != null),
+                cancellationToken);
+    }
+
+    /// <summary>The user ids an identity check item names.</summary>
+    public static IEnumerable<int> PeopleOf(DueDiligenceIdentityCheck check) =>
+        check.CancelledByUserId is { } by ? [check.RequestedByUserId, by] : [check.RequestedByUserId];
+
+    /// <summary>Due-diligence-identity-checks R32, §8.1: the item of a check. <paramref name="now"/> is what the
+    /// current submission holds of its party, for <c>matchesParticulars</c> (R15).</summary>
+    public static IdentityCheckDto IdentityCheck(
+        DueDiligenceIdentityCheck check,
+        int submissionNumber,
+        PersonParticulars now,
+        IReadOnlyDictionary<int, IdentityCheckDocumentDto> documents,
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        bool inEvidence) => new(
+        check.PublicId,
+        check.Status.ToString(),
+        new IdentityCheckCheckedDto(check.FirstName, check.MiddleNames, check.FamilyName, check.DateOfBirth),
+        submissionNumber,
+        check.IsOf(now),
+        check.DocumentId is { } documentId ? documents[documentId] : null,
+        new IdentityCheckConsentDto(check.ConsentGivenOn, check.ConsentHow),
+        check.Connection,
+        check.ProviderCountry,
+        Domain.Instruments.Countries.NameOf(check.ProviderCountry),
+        new EvidencePersonDto(people[check.RequestedByUserId].Id, check.RequestedByName),
+        check.RequestedAt,
+        check.Attempts,
+        check.LastAttemptAt,
+        check.LastFailure?.ToString(),
+        check.AnsweredAt,
+        check.Reference,
+        check.Results
+            .OrderBy(result => result.Position)
+            .Select(result => new IdentityCheckResultDto(
+                result.Source,
+                result.Name.ToString(),
+                result.DateOfBirth.ToString(),
+                result.Document.ToString(),
+                result.Detail))
+            .ToList(),
+        check is { CancelledByUserId: { } by, CancelledByName: { } name, CancelledAt: { } at }
+            ? new IdentityCheckCancelledDto(new EvidencePersonDto(people[by].Id, name), at)
+            : null,
+        inEvidence);
+
+    /// <summary>Due-diligence-identity-checks R32: the Tenant's connection with its country, or null when the Tenant
+    /// has none or this host does not know it.</summary>
+    public static async Task<IdentityCheckProviderDto?> IdentityCheckProviderAsync(
+        IApplicationDbContext db,
+        IIdentityCheckConnections connections,
+        int? tenantId,
+        CancellationToken cancellationToken)
+    {
+        var connection = await db.Tenants.AsNoTracking()
+            .Where(tenant => tenant.Id == tenantId)
+            .Select(tenant => tenant.IdentityCheckConnection)
+            .SingleOrDefaultAsync(cancellationToken);
+        return connections.Find(connection) is { } found
+            ? new IdentityCheckProviderDto(found.Name, found.Country, Domain.Instruments.Countries.NameOf(found.Country))
+            : null;
+    }
+
     public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
     private static string CountryName(string code) =>

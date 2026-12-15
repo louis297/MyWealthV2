@@ -187,6 +187,7 @@ public class IdentityCheckRequestTests : TestBase
     {
         var (world, party) = await CheckedWorldAsync();
         var token = world.TenantAdmin.AccessToken;
+        var passport = await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, party);
         for (var index = 0; index < 19; index++)
         {
             await IdentityCheckHttp.AddStoredCheckAsync(world.Customer.PublicId, party, world.Adviser.Id, results: []);
@@ -198,7 +199,7 @@ public class IdentityCheckRequestTests : TestBase
         await IdentityCheckHttp.AskAsync(token, world.Customer.PublicId, party);
 
         (await DecisionHttp.ErrorsAtAsync(
-                await IdentityCheckHttp.PostAsync(token, world.Customer.PublicId, party, IdentityCheckHttp.Body(null)), "IdentityCheck"))
+                await IdentityCheckHttp.PostAsync(token, world.Customer.PublicId, party, IdentityCheckHttp.Body(passport)), "IdentityCheck"))
             .ShouldBe([TwentyMessage]);
     }
 

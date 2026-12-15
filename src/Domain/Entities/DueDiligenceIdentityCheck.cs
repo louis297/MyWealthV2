@@ -100,7 +100,8 @@ public class DueDiligenceIdentityCheck : BaseAuditableEntity
 
     public IdentityCheckConsent Consent => new(ConsentGivenOn, ConsentHow);
 
-    /// <summary>R10 to R12: a check of <paramref name="particulars"/> of a submission, waiting for its answer.</summary>
+    /// <summary>R10 to R12: a check of <paramref name="particulars"/> of a submission, waiting for its answer. A party
+    /// with no family name or no date of birth is not checked.</summary>
     public static DueDiligenceIdentityCheck Ask(
         int tenantId,
         int recordId,
@@ -113,33 +114,134 @@ public class DueDiligenceIdentityCheck : BaseAuditableEntity
         string providerCountry,
         DueDiligenceActor by,
         DateTimeOffset at,
-        Guid? publicId = null) =>
-        throw new NotImplementedException();
+        Guid? publicId = null)
+    {
+        var checkedParticulars = ScreenedParticulars.Of(particulars) ?? throw new DomainException(NoParticularsMessage);
+        if (!ValueObjects.BankConnectionName.IsValid(connection))
+        {
+            throw new DomainException("An identity check connection name is 1 to 50 characters: a lower-case letter, then lower-case letters, digits and hyphens.");
+        }
+
+        if (!Instruments.Countries.IsKnown(providerCountry))
+        {
+            throw new DomainException("The country of an identity check provider is a country code.");
+        }
+
+        return new DueDiligenceIdentityCheck
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            RecordId = recordId,
+            PartyId = partyId,
+            SubmissionId = submissionId,
+            Status = IdentityCheckStatus.Pending,
+            FirstName = checkedParticulars.FirstName,
+            MiddleNames = checkedParticulars.MiddleNames,
+            FamilyName = checkedParticulars.FamilyName,
+            DateOfBirth = checkedParticulars.DateOfBirth,
+            DocumentId = documentId,
+            ConsentGivenOn = consent.GivenOn,
+            ConsentHow = consent.How,
+            Connection = connection,
+            ProviderCountry = providerCountry,
+            RequestedByUserId = by.UserId,
+            RequestedByName = by.Name,
+            RequestedAt = at
+        };
+    }
+
+    /// <summary>The message of R14 for a check in <paramref name="status"/>.</summary>
+    public static string NotCancellableMessage(IdentityCheckStatus status) =>
+        $"The identity check is {status} and cannot be cancelled.";
 
     /// <summary>R18: an attempt to send it, before the call.</summary>
-    public void RecordAttempt(DateTimeOffset at) => throw new NotImplementedException();
+    public void RecordAttempt(DateTimeOffset at)
+    {
+        EnsurePending();
+        Attempts++;
+        LastAttemptAt = at;
+    }
 
     /// <summary>R19: the send failed; it waits for the next run.</summary>
-    public void Fail(IdentityCheckFailure failure) => throw new NotImplementedException();
+    public void Fail(IdentityCheckFailure failure)
+    {
+        EnsurePending();
+        LastFailure = failure;
+    }
 
-    /// <summary>R20, R21: the answer of the provider, with its results in their order.</summary>
-    public void Answer(string reference, IReadOnlyList<IdentityCheckFinding> results, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    /// <summary>R20, R21: the answer of the provider, with its results in their order. An answer that cannot be
+    /// stored changes nothing.</summary>
+    public void Answer(string reference, IReadOnlyList<IdentityCheckFinding> results, DateTimeOffset at)
+    {
+        EnsurePending();
+        if (string.IsNullOrEmpty(reference) || reference.Length > ReferenceMaxLength)
+        {
+            throw new DomainException(ReferenceMessage);
+        }
+
+        if (!IsStorable(results, DocumentId is not null))
+        {
+            throw new DomainException(ResultsMessage);
+        }
+
+        Status = IdentityCheckStatus.Answered;
+        AnsweredAt = at;
+        Reference = reference;
+        for (var position = 0; position < results.Count; position++)
+        {
+            _results.Add(IdentityCheckResult.Create(TenantId, position, results[position]));
+        }
+    }
+
+    /// <summary>R20: at most 10 results, each of a source of 1 to 200 characters named once, with known outcomes and a
+    /// detail of at most 500 characters; every document outcome <c>NotChecked</c> when no document was sent.</summary>
+    public static bool IsStorable(IReadOnlyList<IdentityCheckFinding> results, bool withDocument) =>
+        results.Count <= MaxResults
+        && results.All(result => result.Source is { Length: >= 1 and <= NameMaxLength }
+                                 && Enum.IsDefined(result.Name)
+                                 && Enum.IsDefined(result.DateOfBirth)
+                                 && Enum.IsDefined(result.Document)
+                                 && result.Detail is null or { Length: >= 1 and <= IdentityCheckResult.DetailMaxLength }
+                                 && (withDocument || result.Document == IdentityCheckOutcome.NotChecked))
+        && results.Select(result => result.Source).Distinct(StringComparer.Ordinal).Count() == results.Count;
 
     /// <summary>R14: cancels a check that waits, with who and when.</summary>
-    public void Cancel(DueDiligenceActor by, DateTimeOffset at) => throw new NotImplementedException();
+    public void Cancel(DueDiligenceActor by, DateTimeOffset at)
+    {
+        if (Status != IdentityCheckStatus.Pending)
+        {
+            throw new DomainException(NotCancellableMessage(Status));
+        }
 
-    /// <summary>R15: the name fields and the date of birth it kept equal <paramref name="now"/>'s.</summary>
-    public bool IsOf(PersonParticulars now) => throw new NotImplementedException();
+        Status = IdentityCheckStatus.Cancelled;
+        CancelledByUserId = by.UserId;
+        CancelledByName = by.Name;
+        CancelledAt = at;
+    }
+
+    /// <summary>R15: the three name fields and the date of birth it kept equal <paramref name="now"/>'s, character for
+    /// character, a missing field equal to a missing one.</summary>
+    public bool IsOf(PersonParticulars now) => Particulars == ScreenedParticulars.Of(now);
 
     /// <summary>R13: waits for its answer, of the particulars of <paramref name="now"/> and of
     /// <paramref name="documentId"/>, or of no document like it.</summary>
-    public bool WaitsFor(PersonParticulars now, int? documentId) => throw new NotImplementedException();
+    public bool WaitsFor(PersonParticulars now, int? documentId) =>
+        Status == IdentityCheckStatus.Pending && IsOf(now) && DocumentId == documentId;
+
+    private void EnsurePending()
+    {
+        if (Status != IdentityCheckStatus.Pending)
+        {
+            throw new DomainException(NotPendingMessage);
+        }
+    }
 }
 
 /// <summary>Due-diligence-identity-checks R20, R21: one result of an answer, written once.</summary>
 public class IdentityCheckResult
 {
+    public const int DetailMaxLength = 500;
+
     private IdentityCheckResult()
     {
     }

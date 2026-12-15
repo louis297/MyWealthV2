@@ -12,8 +12,17 @@ public sealed record IdentityCheckConsent(DateOnly GivenOn, string How)
 
     /// <summary>A consent of <paramref name="givenOn"/>, a day from 1900-01-01 to the day after
     /// <paramref name="today"/>, and <paramref name="how"/>, trimmed, 1 to 500 characters.</summary>
-    public static IdentityCheckConsent Create(DateOnly? givenOn, string? how, DateOnly today) =>
-        throw new NotImplementedException();
+    public static IdentityCheckConsent Create(DateOnly? givenOn, string? how, DateOnly today)
+    {
+        if (givenOn is not { } day
+            || !EvidenceDays.IsTypedDay(day, today)
+            || PersonParticulars.Normalise(how) is not { Length: <= HowMaxLength } text)
+        {
+            throw new DomainException(Message);
+        }
+
+        return new IdentityCheckConsent(day, text);
+    }
 }
 
 /// <summary>Due-diligence-identity-checks R20: one result of an answer as the platform stores it: a source, what it said

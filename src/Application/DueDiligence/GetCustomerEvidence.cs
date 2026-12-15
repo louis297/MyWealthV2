@@ -14,7 +14,8 @@ public class GetCustomerEvidenceQueryHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IOptions<IdentityDocumentStorageOptions> storage)
+    IOptions<IdentityDocumentStorageOptions> storage,
+    IIdentityCheckConnections identityCheckConnections)
     : IRequestHandler<GetCustomerEvidenceQuery, CustomerEvidenceDto>
 {
     public async Task<CustomerEvidenceDto> Handle(GetCustomerEvidenceQuery request, CancellationToken cancellationToken)
@@ -22,10 +23,12 @@ public class GetCustomerEvidenceQueryHandler(
         var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
         var upload = new EvidenceUploadDto(
             storage.Value.UploadEnabled, storage.Value.MaxFileBytes, IdentityDocumentFile.ContentTypes);
+        var provider = await EvidenceReader.IdentityCheckProviderAsync(
+            db, identityCheckConnections, customer.TenantId, cancellationToken);
         var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: false, cancellationToken);
         if (record is null)
         {
-            return new CustomerEvidenceDto([], upload);
+            return new CustomerEvidenceDto([], upload) { IdentityCheckProvider = provider };
         }
 
         var partyIds = record.Parties.Select(party => party.Id).ToList();
@@ -39,9 +42,14 @@ public class GetCustomerEvidenceQueryHandler(
             .Where(row => partyIds.Contains(row.PartyId))
             .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
         var inEvidence = verifications.SelectMany(row => row.Documents).Select(row => row.DocumentId).ToHashSet();
+        var checks = await EvidenceReader.IdentityChecksAsync(db, partyIds, cancellationToken);
+        var checkDocuments = await EvidenceReader.IdentityCheckDocumentsAsync(db, checks, cancellationToken);
+        var submissionNumbers = record.Submissions.ToDictionary(row => row.Id, row => row.Number);
         var people = await EvidenceReader.PeopleAsync(
             db,
-            documents.SelectMany(EvidenceReader.PeopleOf).Concat(verifications.SelectMany(EvidenceReader.PeopleOf)),
+            documents.SelectMany(EvidenceReader.PeopleOf)
+                .Concat(verifications.SelectMany(EvidenceReader.PeopleOf))
+                .Concat(checks.SelectMany(EvidenceReader.PeopleOf)),
             cancellationToken);
         var today = EvidenceReader.Today(timeProvider);
         var submission = record.CurrentSubmission;
@@ -74,10 +82,23 @@ public class GetCustomerEvidenceQueryHandler(
                             people))
                         .ToList())
                 {
+                    IdentityChecks = checks
+                        .Where(check => check.PartyId == party.Id)
+                        .Select(check => EvidenceReader.IdentityCheck(
+                            check,
+                            submissionNumbers[check.SubmissionId],
+                            submission.ParticularsOf(party),
+                            checkDocuments,
+                            people,
+                            inEvidence: false))
+                        .ToList(),
                     Former = !submission.Holds(party),
                     UnderDueDiligence = submission.Holds(party) ? record.UnderDueDiligence(party) : null
                 })
                 .ToList(),
-            upload);
+            upload)
+        {
+            IdentityCheckProvider = provider
+        };
     }
 }

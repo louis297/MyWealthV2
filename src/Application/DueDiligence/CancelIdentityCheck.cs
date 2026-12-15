@@ -1,5 +1,8 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Exceptions;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -19,8 +22,28 @@ public class CancelIdentityCheckCommand : IRequest
         $"{nameof(CancelIdentityCheckCommand)} {{ CustomerId = {CustomerId}, CheckId = {CheckId} }}";
 }
 
-public class CancelIdentityCheckCommandHandler : IRequestHandler<CancelIdentityCheckCommand>
+public class CancelIdentityCheckCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<CancelIdentityCheckCommand>
 {
-    public Task Handle(CancelIdentityCheckCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task Handle(CancelIdentityCheckCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var partyIds = EvidenceReader.PartyIdsOf(db, customer.Id);
+        var check = await db.DueDiligenceIdentityChecks
+                        .SingleOrDefaultAsync(row => row.PublicId == request.CheckId && partyIds.Contains(row.PartyId), cancellationToken)
+                    ?? throw new NotFoundException("Identity check", request.CheckId);
+        try
+        {
+            check.Cancel(DueDiligenceActions.Caller(currentUser), timeProvider.GetUtcNow());
+        }
+        catch (DomainException exception)
+        {
+            throw DueDiligenceActions.StatusRefused(exception.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }
