@@ -24,6 +24,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-15 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
 | 2026-12-15 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
+| 2026-12-15 | [Companies, trusts and related parties](features/due-diligence-entities.md) | review | features |
 | 2026-12-15 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-15 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-15 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
