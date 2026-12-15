@@ -162,6 +162,35 @@ public class RequestCustomerFifTests : TestBase
         (await ExecutionCountAsync(firm.Tenant.Id)).ShouldBe(0);
     }
 
+    [TestCase(HolderKind.Company)]
+    [TestCase(HolderKind.Trust)]
+    public async Task ACompanyOrATrust_Is400AtCustomerId_AndACallerOutOfScopeStillGets404(HolderKind kind)
+    {
+        var firm = await FirmAsync($"fif-{kind}".ToLowerInvariant());
+        var otherAdviser = await TestApp.CreatePersonAsync(
+            UserRole.Adviser, "Bea", $"bea@fif-{kind}", "Password1!", firm.Tenant.Id);
+        var admin = await TestApp.IssueAccessTokenAsync(firm.Admin);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(admin.AccessToken, firm.Customer.PublicId);
+        await DueDiligence.DueDiligenceFixture.SetHolderKindAsync(firm.Customer.PublicId, kind);
+
+        (await CorporateActionHttp.ErrorsAsync(await PostAsync(admin.AccessToken, firm.Customer.PublicId)))
+            .ShouldBeError("customerId", "A FIF report is made for a customer who is one person.");
+
+        var outOfScope = await TestApp.IssueAccessTokenAsync(otherAdviser);
+        (await PostAsync(outOfScope.AccessToken, firm.Customer.PublicId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ExecutionCountAsync(firm.Tenant.Id)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task AnIndividualsRecord_IsReportedAsBefore()
+    {
+        var firm = await FirmAsync("fif-individual");
+        var admin = await TestApp.IssueAccessTokenAsync(firm.Admin);
+        await DueDiligence.DueDiligenceHttp.SaveAsync(admin.AccessToken, firm.Customer.PublicId);
+
+        (await PostAsync(admin.AccessToken, firm.Customer.PublicId)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+    }
+
     [Test]
     public async Task AScheduleThatNamesTheReport_Is404_AlsoAfterScheduledWasAddedToTheCatalogRow()
     {
