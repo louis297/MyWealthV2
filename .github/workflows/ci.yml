@@ -13,20 +13,21 @@ concurrency:
 
 # The full suite is split over parallel jobs, each on its own runner: one runner ran out of
 # the 30-minute limit. Application.FunctionalTests is cut into shards by top-level folder.
-# Shards 1 and 2 name their folders; the "rest" shard runs every test not in them, so a new
-# folder is never left out. The two lists were balanced on the test times of CI run
-# 49400117054 (2026-12-14): about 97 summed test minutes per shard. Move folders between the
+# Shards 1, 2 and seeds name their folders; the "rest" shard runs every test not in them, so
+# a new folder is never left out. The seed folders have a shard of their own because their
+# whole-run fixtures take about 6 minutes each and would otherwise start late and end last.
+# The lists were balanced on the test times of CI run 49400117054 (2026-12-14): about 91
+# summed test minutes for each of 1, 2 and rest, 17 for seeds. Move folders between the
 # lists, or add a shard, when one shard grows much slower than the others.
 env:
   FUNCTIONAL_NAMESPACE: MyWealthV2.Application.FunctionalTests
   FUNCTIONAL_SHARD_1: >-
-    AdjustmentRequests AdvisoryFees BankFeed BankReconciliations Countries Currencies
-    Custody Fees Hosting InKindTransfers Instruments Interest NominatedBankAccounts
-    Outbox Transactions Withdrawals
+    AdvisoryFees BffCustomer Broker Countries Fees Fx LedgerChecks MigrationBatches
+    NetWorth Portfolios Rebalances TaxYears Tenants Transactions
   FUNCTIONAL_SHARD_2: >-
-    BackOffice Bff BffCustomer DueDiligence LedgerChecks MarketData NetWorth Performance
-    PeriodClose Portfolios Reports RichSeed Simulator StatementLines Tenants Users
-    Valuations
+    AdjustmentRequests BankReconciliations Bff Custody DueDiligence InKindTransfers
+    NominatedBankAccounts Performance PeriodClose Reports Users Valuations Withdrawals
+  FUNCTIONAL_SHARD_SEEDS: RichSeed ShowcaseSeed
 
 jobs:
   test:
@@ -56,6 +57,10 @@ jobs:
             id: functional-rest
             projects: tests/Application.FunctionalTests
             shard: rest
+          - name: functional seeds
+            id: functional-seeds
+            projects: tests/Application.FunctionalTests
+            shard: seeds
 
     steps:
       - name: Checkout
@@ -83,11 +88,11 @@ jobs:
         run: |
           filter=""
           if [ "$SHARD" = rest ]; then
-            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2; do
+            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2 $FUNCTIONAL_SHARD_SEEDS; do
               filter+="&FullyQualifiedName!~$FUNCTIONAL_NAMESPACE.$folder."
             done
           elif [ -n "$SHARD" ]; then
-            shard_folders="FUNCTIONAL_SHARD_$SHARD"
+            shard_folders="FUNCTIONAL_SHARD_${SHARD^^}"
             for folder in ${!shard_folders}; do
               filter+="|FullyQualifiedName~$FUNCTIONAL_NAMESPACE.$folder."
             done
