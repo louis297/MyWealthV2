@@ -1,5 +1,8 @@
 using System.Text.Json;
+using FluentValidation.Results;
 using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Tenants;
 
@@ -20,12 +23,57 @@ public static class IdentityChecksRule
     public const string UnknownMessage = "Unknown identity check connection.";
 
     /// <summary>True when <paramref name="identityChecks"/> is left out, null, or of the shape of R6.</summary>
-    public static bool IsShape(JsonElement? identityChecks) => true;
+    public static bool IsShape(JsonElement? identityChecks) =>
+        identityChecks is not { } value || value.ValueKind == JsonValueKind.Null || Read(value) is not null;
 
-    /// <summary>The setting <paramref name="identityChecks"/> gives, or null when it is left out or null.</summary>
-    public static IdentityCheckSetting? Parse(JsonElement? identityChecks, IIdentityCheckConnections connections) => null;
+    /// <summary>The setting <paramref name="identityChecks"/> gives, or null when it is left out or null. Call it after
+    /// <see cref="IsShape"/>; an unknown connection is refused at <c>errors.IdentityChecks</c>.</summary>
+    public static IdentityCheckSetting? Parse(JsonElement? identityChecks, IIdentityCheckConnections connections)
+    {
+        if (identityChecks is not { } value || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        var setting = Read(value) ?? throw Refused(Tenant.IdentityChecksShapeMessage);
+        if (setting.Connection is not null && !connections.IsConfigured(setting.Connection))
+        {
+            throw Refused(UnknownMessage);
+        }
+
+        return setting;
+    }
 
     /// <summary>R35: the connection with its country, null when it is not configured on this host.</summary>
-    public static TenantIdentityChecksDto ToDto(string? connection, IIdentityCheckConnections connections) =>
-        new(null, null, null);
+    public static TenantIdentityChecksDto ToDto(string? connection, IIdentityCheckConnections connections)
+    {
+        var country = connections.Find(connection)?.Country;
+        return new TenantIdentityChecksDto(connection, country, Domain.Instruments.Countries.NameOf(country));
+    }
+
+    private static IdentityCheckSetting? Read(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var properties = value.EnumerateObject().ToList();
+        if (properties.Count != 1 || !string.Equals(properties[0].Name, "connection", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var connection = properties[0].Value;
+        return connection.ValueKind switch
+        {
+            JsonValueKind.Null => new IdentityCheckSetting(null),
+            // A text that is no connection name is a connection that is not configured, as for the screening.
+            JsonValueKind.String => new IdentityCheckSetting(connection.GetString()),
+            _ => null
+        };
+    }
+
+    private static ValidationException Refused(string message) =>
+        new([new ValidationFailure("IdentityChecks", message)]);
 }

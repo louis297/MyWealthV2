@@ -22,11 +22,36 @@ public sealed record IdentityCheckConnectionDto(
 /// provider.</summary>
 public sealed record IdentityCheckSendsDto(DateTimeOffset? LastSucceededAt, DateTimeOffset? LastFailedAt, string? LastFailure);
 
-public class GetIdentityCheckConnectionsQueryHandler
+public class GetIdentityCheckConnectionsQueryHandler(IApplicationDbContext db, IIdentityCheckConnections connections)
     : IRequestHandler<GetIdentityCheckConnectionsQuery, PagedList<IdentityCheckConnectionDto>>
 {
-    public Task<PagedList<IdentityCheckConnectionDto>> Handle(
+    private const int DefaultPageSize = 20;
+
+    public async Task<PagedList<IdentityCheckConnectionDto>> Handle(
         GetIdentityCheckConnectionsQuery request,
-        CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        CancellationToken cancellationToken)
+    {
+        var names = connections.All.Select(connection => connection.Name).ToList();
+        var states = await db.IdentityCheckConnectionStates.AsNoTracking()
+            .Where(state => names.Contains(state.Connection))
+            .ToDictionaryAsync(state => state.Connection, cancellationToken);
+        var items = connections.All
+            .OrderBy(connection => connection.Name, StringComparer.Ordinal)
+            .Select(connection => new IdentityCheckConnectionDto(
+                connection.Name,
+                connection.Adapter,
+                connection.Country,
+                Domain.Instruments.Countries.NameOf(connection.Country),
+                states.TryGetValue(connection.Name, out var state)
+                    ? new IdentityCheckSendsDto(state.LastSucceededAt, state.LastFailedAt, state.LastFailure?.ToString())
+                    : null))
+            .ToList();
+        return new PagedList<IdentityCheckConnectionDto>
+        {
+            Items = items,
+            Page = 1,
+            PageSize = Math.Max(DefaultPageSize, items.Count),
+            TotalCount = items.Count
+        };
+    }
 }

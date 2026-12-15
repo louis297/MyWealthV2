@@ -65,6 +65,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
+        RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Domain.Entities.Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
     }
 }
@@ -73,7 +74,8 @@ public class UpdateTenantCommandHandler(
     IApplicationDbContext db,
     ICurrencyCatalog catalog,
     IBrokerConnections brokerConnections,
-    IScreeningConnections screeningConnections)
+    IScreeningConnections screeningConnections,
+    IIdentityCheckConnections identityCheckConnections)
     : IRequestHandler<UpdateTenantCommand>
 {
     public async Task Handle(UpdateTenantCommand request, CancellationToken cancellationToken)
@@ -145,6 +147,12 @@ public class UpdateTenantCommandHandler(
         if (ScreeningRule.Parse(request.Screening, screeningConnections) is { } screening)
         {
             tenant.SetScreening(screening);
+        }
+
+        // Due-diligence-identity-checks R6: omitted or null leaves the setting; sent, it replaces it.
+        if (IdentityChecksRule.Parse(request.IdentityChecks, identityCheckConnections) is { } identityChecks)
+        {
+            tenant.SetIdentityCheckConnection(identityChecks.Connection);
         }
 
         // Due-diligence-review R30: omitted or null leaves the settings; sent, it replaces both.

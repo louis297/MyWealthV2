@@ -199,7 +199,15 @@ public class Tenant : BaseAuditableEntity
     }
 
     /// <summary>Due-diligence-identity-checks R6: names the identity check connection of the firm, or none.</summary>
-    public void SetIdentityCheckConnection(string? name) => throw new NotImplementedException();
+    public void SetIdentityCheckConnection(string? name)
+    {
+        if (name is not null && !BankConnectionName.IsValid(name))
+        {
+            throw new DomainException(IdentityChecksShapeMessage);
+        }
+
+        IdentityCheckConnection = name;
+    }
 
     /// <summary>Due-diligence-review R30: the changes and the months, replaced together.</summary>
     public void SetReview(ReviewSettings settings)

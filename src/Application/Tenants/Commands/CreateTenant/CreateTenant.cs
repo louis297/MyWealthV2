@@ -65,6 +65,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
+        RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
     }
 }
@@ -73,7 +74,8 @@ public class CreateTenantCommandHandler(
     IApplicationDbContext db,
     ICurrencyCatalog catalog,
     IBrokerConnections brokerConnections,
-    IScreeningConnections screeningConnections)
+    IScreeningConnections screeningConnections,
+    IIdentityCheckConnections identityCheckConnections)
     : IRequestHandler<CreateTenantCommand, Guid>
 {
     public async Task<Guid> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
@@ -92,6 +94,7 @@ public class CreateTenantCommandHandler(
 
         BrokerConnectionRule.Ensure(brokerConnections, request.BrokerConnection);
         var screening = ScreeningRule.Parse(request.Screening, screeningConnections);
+        var identityChecks = IdentityChecksRule.Parse(request.IdentityChecks, identityCheckConnections);
 
         if (await db.Tenants.AnyAsync(tenant => tenant.Name == name, cancellationToken))
         {
@@ -127,6 +130,11 @@ public class CreateTenantCommandHandler(
         if (screening is not null)
         {
             tenant.SetScreening(screening);
+        }
+
+        if (identityChecks is not null)
+        {
+            tenant.SetIdentityCheckConnection(identityChecks.Connection);
         }
 
         if (ReviewRule.Parse(request.Review) is { } review)
