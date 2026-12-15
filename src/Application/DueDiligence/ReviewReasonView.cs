@@ -70,6 +70,14 @@ internal sealed class ReviewReasonView
         var decisions = await db.NoUpdateDecisions.AsNoTracking()
             .Where(decision => decisionIds.Contains(decision.Id))
             .ToDictionaryAsync(decision => decision.Id, decision => decision.PublicId, cancellationToken);
+        // R37: the submitted submission that answers a reason.
+        var reasonIds = reasons.Select(reason => reason.Id).ToList();
+        var answeredBy = await db.DueDiligenceRecords.AsNoTracking()
+            .SelectMany(record => record.Submissions)
+            .Where(submission => submission.Status == DueDiligenceSubmissionStatus.Submitted)
+            .SelectMany(submission => submission.Answers.Select(row => new { row.ReasonId, submission.Number }))
+            .Where(row => reasonIds.Contains(row.ReasonId))
+            .ToDictionaryAsync(row => row.ReasonId, row => row.Number, cancellationToken);
         return new ReviewReasonView(
             numbers,
             people,
@@ -77,7 +85,7 @@ internal sealed class ReviewReasonView
             hits.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Kind)),
             verifications,
             decisions,
-            new Dictionary<int, int>());
+            answeredBy);
     }
 
     public ReviewReasonDto Item(DueDiligenceReviewReason reason) => new(

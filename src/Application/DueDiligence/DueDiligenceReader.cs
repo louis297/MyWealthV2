@@ -41,6 +41,7 @@ internal static class DueDiligenceReader
             .Include(record => record.Parties)
             .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
             .Include(record => record.Submissions).ThenInclude(submission => submission.RestsOn)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Answers)
             .SingleOrDefaultAsync(record => record.CustomerId == customerId, cancellationToken);
     }
 

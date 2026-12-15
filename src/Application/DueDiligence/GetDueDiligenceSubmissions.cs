@@ -67,6 +67,14 @@ public class GetDueDiligenceSubmissionQueryHandler(IApplicationDbContext db, ICu
             .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
             .Select(row => row.PublicId)
             .ToListAsync(cancellationToken);
+        // Due-diligence-review R37, R38: the reasons it answers that the caller may read.
+        var answerIds = submission.Answers.Select(row => row.ReasonId).ToList();
+        var kinds = ReviewReasonAccess.Readable(currentUser);
+        var answers = await db.DueDiligenceReviewReasons.AsNoTracking()
+            .Where(reason => answerIds.Contains(reason.Id) && kinds.Contains(reason.Kind))
+            .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
+            .Select(reason => reason.PublicId)
+            .ToListAsync(cancellationToken);
         var line = view.Line(submission);
         var relationship = submission.Relationship;
         return new DueDiligenceSubmissionItemDto(
@@ -88,7 +96,8 @@ public class GetDueDiligenceSubmissionQueryHandler(IApplicationDbContext db, ICu
             restsOn)
         {
             Level = line.Level,
-            Enhanced = DueDiligenceReader.Enhanced(submission.Enhanced)
+            Enhanced = DueDiligenceReader.Enhanced(submission.Enhanced),
+            Answers = answers
         };
     }
 }

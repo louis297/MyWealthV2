@@ -139,9 +139,11 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
         // Due-diligence-screening R33, R34, R40: worked out here, refused by the record after the status and the
         // four-eyes rule.
         var held = screening.HasHitToDecide || (tenant.ScreeningApprovalWaits && !screening.Covered);
-        DueDiligenceActions.Act(() => record.Approve(
+        var at = timeProvider.GetUtcNow();
+        IReadOnlyList<int> answered = [];
+        DueDiligenceActions.Act(() => answered = record.Approve(
             caller,
-            timeProvider.GetUtcNow(),
+            at,
             level,
             rating,
             request.RiskRatingReason,
@@ -149,6 +151,18 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
             adviser,
             shown,
             ScreeningDecision.Of(screening, held)));
+
+        // Due-diligence-review R24: in the transaction of the approval, each reason the submission answers that is
+        // still open is closed by it.
+        var approved = record.CurrentSubmission;
+        var reasons = await db.DueDiligenceReviewReasons
+            .Where(reason => answered.Contains(reason.Id) && reason.Status == ReviewReasonStatus.Open)
+            .ToListAsync(cancellationToken);
+        foreach (var reason in reasons)
+        {
+            reason.CloseByApproval(approved.Id, caller, at);
+        }
+
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
 

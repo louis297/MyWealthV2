@@ -266,6 +266,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         SubmittedAt = at;
         _restsOn.Clear();
         _restsOn.AddRange(restsOn.Distinct().Select(id => DueDiligenceSubmissionVerification.Create(TenantId, id)));
+        _answers.Clear();
+        _answers.AddRange(answers.Distinct().Select(id => DueDiligenceSubmissionReviewReason.Create(TenantId, id)));
     }
 
     internal void Return(DueDiligenceActor by, DateTimeOffset at, string note)
@@ -279,6 +281,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         SubmittedByName = null;
         SubmittedAt = null;
         _restsOn.Clear();
+        _answers.Clear();
     }
 
     internal void Approve(

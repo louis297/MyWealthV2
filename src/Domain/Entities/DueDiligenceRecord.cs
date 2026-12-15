@@ -298,7 +298,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
         submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser, shown, screening);
         Refresh(at);
-        return [];
+        return submission.Answers.Select(row => row.ReasonId).ToList();
     }
 
     /// <summary>R16, R17, R20: declines the current submission with a note; due-diligence-enhanced R29: keeping the
