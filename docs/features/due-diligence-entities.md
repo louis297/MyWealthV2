@@ -62,7 +62,7 @@ It adds no route. Every new thing travels on the routes of the six specs before 
 
 New: two tables and columns or constraints in seven more (one script); the kinds `Company` and `Trust`; the party kind `Entity` and the party role `Related`; five document types; two things a verification verifies; two circumstances; `rwtRates` on the tax profile; six glossary terms. No route, permission, problem code, domain event, outbox event, port, job, setting or AppHost resource. No change to a BFF allow-list or the simulator. No page: the pages are a portal spec that follows (§9).
 
-**Status is `accepted` (2026-12-15), not landed.** It is a build contract. The twenty-seven points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
+**Status is `accepted` (2026-12-15), landed 2026-12-15.** It is a build contract. The twenty-seven points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building"; where the code and its tests are is §14.
 
 Nothing in this spec claims that a firm which fills in such a record has found the beneficial owners of a customer or has met the law (roadmap P9). §11 names what was read for it.
 
@@ -915,6 +915,19 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Related party**,
 - **The Customer party of a company has no date of birth, and nothing looks for one.** The screening and the name comparison of the review read a person's fields and skip an entity.
 - **The first party a page shows is no longer a person.** The pages of KY4 draw a block per party and read `person`; for an entity there is none (§9).
 
+### Found while building
+
+- **The messages the rules do not spell out.** An entity particular over its length: `{Field} must be at most {n} characters.` (`LegalName`, `LegalForm` 200, `RegistrationNumber` 50, `Structure`, `BeneficiaryClasses`, `CharitableObjects` 2,000); an entity's country: the message of an address's country; `FormedOn must be a date from 1600-01-01 to the day after the current UTC day.`; `BeneficiaryClasses is taken on the customer party of a trust.` and the same of `CharitableObjects`; `BeneficialOwner must name Ownership, Control or both, without a repeat.`; `Authority must be at most 500 characters.`; `Note must be at most 1000 characters.`; `RiskMitigated must be at most 1000 characters.`; `Description is required for an entity document.`; `Note is required when a structure is verified.`; and the list of circumstances names the six. `DateOfBirth` on an entity, `Structure` on a person, `Authority` on a party that does not act, and a name that is not filled are refused with the message `Verifies names something the record does not hold.`
+- **A field of §4.5 on the Customer entry** is refused when it is sent with any value; `null` reads as left out. A name of a position or of a basis that is unknown is refused at its list, and `beneficialOwner` sent as an empty list is refused. When the kind of holder is none of the three, the objects of the entries are not checked against it.
+- **A party that leaves the current submission** keeps its row there, with nothing set, whenever it has any evidence, not only a verification of that submission; its particulars go. It is deleted when it has none and no other submission holds it. The same holds for the related parties of a discarded submission. In EF the record's parties, and a party's rows, are mapped with a client-side cascade so that such a party is deleted with its rows; the database keeps RESTRICT (database-design §11.32).
+- **The order of the parties** is the Customer party, then the related parties by stored id, which is the order they were added. The evidence read gives the parties of the current submission first and then the former ones.
+- **The validator of the tax profile** takes a rate some kind of holder may choose; the handler refuses it for the Customer's kind with the message of R38. The interest posting reads the kind of holder of each posting's Customer; the tax profile item carries `rwtRates` between `rwtRatePercent` and `withholding`, and `withholding` with the default of the kind.
+- **The FIF report** reads the kind after the residency in the request and again in the generator, which fails the execution with `A FIF report is made for a customer who is one person.`
+- **The Customer's own read** keeps the order of its fields: `status`, `holderKind`, `parties`, `missing`, `updatedAt`. A related entity carries `legalName` alone, and a related person who does not hold the login the three names alone.
+- **The screening read** carries `underDueDiligence` first on each party. A request and an own search of a former party are refused at `Party` with the message of R43.
+- **The rich seed** adds its company and its trusts as three new Customers of the demo Adviser, `rich-entity-1@localhost` to `rich-entity-3@localhost`, and does not take them from its plan: at the scales the tests use, no active Customer of the plan is free. It writes them as a step of their own after the review reasons, so the trust's Custodial account opens with no history. A top-up run creates a missing one with a password nobody knows, as it reads none (rich-seed-outside-development R3).
+- **How the commits differ from §12.** Step 1 also gave the SQL of the earlier schema tests a row of `DueDiligenceSubmissionParties` before the particulars of a person, and the tests of the reserved kinds, roles and the nineteenth document type the values that are now out of range. Step 13 also gave the test helper that removes the rich seed's records the two new tables. Tests that passed from the start, as rules that change nothing: the gate for a trust and a company (R36), the privacy of the new fields (R46) and the shape of an individual's own read (R44). Earlier tests that changed with the rules they pinned: the refusal of `Company` and `Trust` at `HolderKind`, the message of `parties`, the reserved circumstances, the four circumstances and five verified particulars, the eighteen document types, the document type 18, and a write of `Company` with a person that now answers at `Parties`.
+
 Still open, not this slice:
 
 - The pages (a portal spec in `adviser-portal/` and one in `customer-portal/`)
@@ -957,7 +970,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-15), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-15), except the rows marked "with the code", which changed when it landed (2026-12-15). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -989,3 +1002,24 @@ Each doc was changed in place when this spec was accepted (2026-12-15), except t
 | [demo-tenant-seed.md](demo-tenant-seed.md), [smoke-test.md](../smoke-test.md) | None |
 | [function-plan.md](../function-plan.md) | §7: the row "KYC / AML", and "Households, joint accounts, trusts": a trust or a company can be a Customer for due diligence; its tax and joint accounts stay out. Change log. With the code: §3 and §4, what is built |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY8 accepted. "Current work" of the README names this spec as open |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Tables and mapping (§6) | `database/schema/0088_due_diligence_entities.sql`; `src/Domain/Entities/DueDiligenceSubmissionParty.cs`, `DueDiligenceEntityParticulars.cs`; `src/Infrastructure/Data/Configurations/DueDiligenceRecordConfiguration.cs`, `DueDiligenceEvidenceConfiguration.cs` | integration `AppliedSchema/DueDiligenceEntitiesSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The kinds, the entity and when the kind may change (R4 to R8, R13, R14) | `src/Domain/Enums/HolderKind.cs`, `PartyKind.cs`; `src/Domain/DueDiligence/EntityParticulars.cs`, `DueDiligencePartyEntry.cs`; `src/Domain/Entities/DueDiligenceRecord.cs`, `DueDiligenceSubmission.cs`, `DueDiligenceParty.cs`; `src/Application/DueDiligence/SaveCustomerDueDiligence.cs`, `DueDiligenceReader.cs`, `DueDiligenceDto.cs` | unit `DueDiligence/EntityParticularsTests.cs`, `DueDiligenceRecordPartiesTests.cs`, `SaveCustomerDueDiligenceValidatorTests.cs`; functional `DueDiligence/SaveEntityDueDiligenceTests.cs` |
+| Related parties (R8 to R12, R16 to R20, R40, R41) | `src/Domain/Enums/PartyRole.cs`, `PartyPosition.cs`, `BeneficialOwnershipBasis.cs`; `src/Domain/DueDiligence/PartyStanding.cs`; the same record, submission and handler | unit `DueDiligence/PartyStandingTests.cs`, `DueDiligenceRecordPartiesTests.cs`; functional `DueDiligence/SaveEntityDueDiligenceTests.cs` |
+| Under due diligence and what is missing (R21, R23, R24) | `src/Domain/Enums/DueDiligenceItem.cs`; `DueDiligenceRecord.Missing`, `MissingOf`, `UnderDueDiligence` | unit `DueDiligence/DueDiligenceMissingTests.cs`; functional `SaveEntityDueDiligenceTests.cs` |
+| The two circumstances and the statement of R27 (R25 to R27) | `src/Domain/Enums/EnhancedCircumstance.cs`; `src/Domain/DueDiligence/EnhancedDueDiligence.cs` | unit `DueDiligence/EnhancedDueDiligenceTests.cs`, `DueDiligenceMissingTests.cs`; functional `DueDiligence/EntityDecisionTests.cs` |
+| Evidence of an entity and of an authority, and what a level asks (R28 to R31, R43) | `src/Domain/Enums/IdentityDocumentType.cs`, `DocumentGroup.cs`, `VerifiedParticular.cs`; `src/Domain/DueDiligence/PartyParticulars.cs`; `src/Domain/Entities/IdentityDocument.cs`, `IdentityVerification.cs`, `DueDiligenceSubmission.AsksFor`; `src/Application/DueDiligence/RecordIdentityVerification.cs`, `GetCustomerEvidence.cs`, `EvidenceReader.cs`, `EvidenceDto.cs` | unit `DueDiligence/EntityVerificationTests.cs`, `DueDiligenceAsksForTests.cs`; functional `DueDiligence/EntityEvidenceTests.cs` |
+| Submit, start, discard and the submission read (R34, R42) | `src/Application/DueDiligence/DueDiligenceActions.cs`, `StartAndDiscardSubmission.cs`, `GetDueDiligenceSubmissions.cs` | functional `DueDiligence/EntityDecisionTests.cs` |
+| Screening (R32, R33) | `src/Application/DueDiligence/ScreeningRequests.cs`, `RequestRepeatScreenings.cs`, `ScreeningReader.cs`, `RequestPartyScreening.cs`, `RecordOwnSearch.cs`, `GetCustomerScreening.cs`, `ScreeningDto.cs` | functional `DueDiligence/EntityScreeningTests.cs` |
+| The review (R35) | `DueDiligenceRecord.AccountNamesOf`; `src/Domain/DueDiligence/AccountNameComparison.cs`; `src/Application/DueDiligence/ReviewChecks.cs` | unit `DueDiligence/DueDiligenceMissingTests.cs`; functional `DueDiligence/ReviewCheckChangesTests.cs` |
+| The gate (R36) | unchanged | functional `DueDiligence/EntityGateTests.cs` |
+| The RWT rates of a company (R37, R38) | `src/Domain/Interest/WithholdingRates.cs`; `src/Domain/Entities/CustomerTaxProfile.cs`; `src/Application/DueDiligence/HolderKinds.cs`; `src/Application/Interest/TaxProfiles/SetCustomerTaxProfile.cs`, `TaxProfileDto.cs`, `TaxProfileReader.cs`; `src/Application/Interest/Accruals/AccountInterest.cs` | unit `Interest/WithholdingRatesTests.cs`; functional `Interest/TaxProfileTests.cs`, `Interest/AccountInterestTests.cs` |
+| No FIF report for a company or a trust (R39) | `src/Application/Reports/Tax/CustomerFif/CustomerFifBinder.cs`, `CustomerFifReportRequests.cs`, `CustomerFifReportGenerator.cs` | functional `Reports/Tax/CustomerFif/RequestCustomerFifTests.cs`, `GenerateCustomerFifTests.cs` |
+| The Customer's own read and privacy (R44, R46) | `src/Application/DueDiligence/GetMyDueDiligence.cs`, `DueDiligenceDto.cs`; the `ToString()` of the command classes | functional `DueDiligence/GetMyDueDiligenceTests.cs`, `DueDiligencePrivacyTests.cs` |
+| Seeds and fixtures (§9.1) | `src/Infrastructure/Data/RichSeeding/RichSeedEntities.cs`, `RichSeedDueDiligence.cs`, `RichSeed.cs` | functional `RichSeed/RichSeedWholeRunTests.cs`, `RichSeedDueDiligenceChecks.cs`; the helpers `DueDiligence/EntityHttp.cs` (`ApprovedTrustAsync`, `ApprovedCompanyAsync`) and `DueDiligenceFixture.SetHolderKindAsync` |

@@ -860,7 +860,7 @@ Invariants: a day has a factor if and only if it is complete and closes a sub-pe
 
 ### 8.31 Due diligence record (accepted 2026-12-12, landed 2026-12-12 — due-diligence-records slice)
 
-[features/due-diligence-records.md](features/due-diligence-records.md) §5. What a firm holds to know who a Customer is and why the Customer is with the firm. It is beside the `User` and changes nothing of it. The kinds `Company` and `Trust`, a party of the kind `Entity` and related parties are §8.37 (accepted 2026-12-15, not landed).
+[features/due-diligence-records.md](features/due-diligence-records.md) §5. What a firm holds to know who a Customer is and why the Customer is with the firm. It is beside the `User` and changes nothing of it. The kinds `Company` and `Trust`, a party of the kind `Entity` and related parties are §8.37 (accepted 2026-12-15, landed 2026-12-15).
 
 | Type | Kind | Notes |
 | --- | --- | --- |
@@ -968,7 +968,7 @@ Invariants: a screening keeps a family name and a date of birth; a `Pending` one
 
 Invariants: a reason belongs to a record that has an approved submission, and names one; a reason of a kind other than `RaisedByPerson` has a fact key and no person, and a record has at most one reason per kind and fact key; a `RaisedByPerson` reason has a person and a note; a closed reason has how, who and when, and names a submission exactly when an approval closed it and a decision exactly when a no-update decision did; a no-update decision closed at least one reason. A record is due for review while it has an open reason; that, the next review day and who reads which reason are worked out by readers in Application and are not stored. No flow reads any of it. No domain event.
 
-### 8.37 Companies, trusts and related parties (accepted 2026-12-15, not landed — due-diligence-entities slice)
+### 8.37 Companies, trusts and related parties (accepted 2026-12-15, landed 2026-12-15 — due-diligence-entities slice)
 
 [features/due-diligence-entities.md](features/due-diligence-entities.md) §5. Who a Customer is when it is not one person, and who is behind it or acts for it. No aggregate is added: the record of §8.31 holds more.
 
@@ -1121,3 +1121,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-15 | Review reasons (§4.1, §7, §8.33, §8.36): `DueDiligenceReviewReason`, `NoUpdateDecision`, their enums, `ReviewSchedule`, `AccountNameComparison`, `ReviewSettings` and `Tenant.Review`, `ReviewMonths` on a risk rating, and the reasons a submission answers. Accepted, not landed. No event ([features/due-diligence-review.md](features/due-diligence-review.md)) |
 | 2026-12-15 | Review reasons landed (§8.36; [features/due-diligence-review.md](features/due-diligence-review.md)): the types as §8.36 names them, with `DueDiligenceSubmissionReviewReason` for what a submission answers and `DueDiligenceRecord.LastReviewedAt`. No rule changed |
 | 2026-12-15 | Companies, trusts and related parties (§7, §8.31, §8.37): the kinds `Company` and `Trust`, the party kind `Entity` and the role `Related`, `EntityParticulars`, `PartyStanding` with its positions and bases, the parties of a submission, two circumstances and `RiskMitigated`, five document types, `Structure` and `Authority` on a verification, and the RWT rates of a company. Accepted, not landed. No aggregate and no event ([features/due-diligence-entities.md](features/due-diligence-entities.md)) |
+| 2026-12-15 | Companies, trusts and related parties landed (§8.37; [features/due-diligence-entities.md](features/due-diligence-entities.md)): the types as §8.37 names them, with `DueDiligencePartyEntry` for an entry of a write, `PartyParticulars` for what a verification reads of a party, `PlannedEntityCustomer` in the rich seed, and `DueDiligenceRecord.AccountNamesOf` for R35. No rule changed |

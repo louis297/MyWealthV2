@@ -234,7 +234,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - The approved particulars beside a change that waits.
 - A line for a Customer who holds accounts and has no approved record.
 - What the page says when the enhanced level, a screening or a review asks the Customer for more (KY5 to KY7).
-- "Your details" for a company and a trust: the entity, the names and the positions of the people behind it, and the particulars of the person who holds the login. A portal spec of its own ([due-diligence-entities.md](../features/due-diligence-entities.md) R44 and §9; accepted 2026-12-15, not landed). Until it lands, this page is a contract for the record of an `Individual` with one party.
+- "Your details" for a company and a trust: the entity, the names and the positions of the people behind it, and the particulars of the person who holds the login. A portal spec of its own ([due-diligence-entities.md](../features/due-diligence-entities.md) R44 and §9; accepted 2026-12-15, landed 2026-12-15). Until it lands, this page is a contract for the record of an `Individual` with one party.
 - A notice of what is collected and why, as a text of the firm.
 
 ---
