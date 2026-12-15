@@ -12,11 +12,21 @@ namespace MyWealthV2.Application.DueDiligence;
 public static class ReviewReasonAccess
 {
     /// <summary>The kinds a caller who holds what <paramref name="holds"/> says may read, in the order of §4.3.</summary>
-    public static IReadOnlyList<ReviewReasonKind> Readable(Func<string, bool> holds) => [];
+    public static IReadOnlyList<ReviewReasonKind> Readable(Func<string, bool> holds) =>
+        Enum.GetValues<ReviewReasonKind>()
+            .Where(kind => kind switch
+            {
+                ReviewReasonKind.ScreeningMatch => holds(Policies.DueDiligenceScreen),
+                ReviewReasonKind.RiskRatingNotOnList => holds(Policies.DueDiligenceApprove),
+                _ => true
+            })
+            .ToList();
 
     /// <summary>The kinds <paramref name="role"/> may read.</summary>
-    public static IReadOnlyList<ReviewReasonKind> Readable(UserRole role) => [];
+    public static IReadOnlyList<ReviewReasonKind> Readable(UserRole role) =>
+        Readable(policy => RolePermissions.Has(role, policy));
 
     /// <summary>The kinds the current user may read; none without a role.</summary>
-    public static IReadOnlyList<ReviewReasonKind> Readable(ICurrentUser currentUser) => [];
+    public static IReadOnlyList<ReviewReasonKind> Readable(ICurrentUser currentUser) =>
+        currentUser.Role is { } role ? Readable(role) : [];
 }

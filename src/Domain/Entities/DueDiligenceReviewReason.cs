@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyWealthV2.Domain.DueDiligence;
 
 namespace MyWealthV2.Domain.Entities;
@@ -16,6 +17,9 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
     public const int NameMaxLength = 200;
 
     public const string ClosedMessage = "The review reason is closed.";
+
+    /// <summary>R3: a write of the review of a Customer whose record is not approved.</summary>
+    public const string NotApprovedMessage = "The customer has no approved due diligence record.";
 
     private DueDiligenceReviewReason()
     {
@@ -85,35 +89,117 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>R10: the day the firm set for the next review has come. Fact key: the day.</summary>
     public static DueDiligenceReviewReason RaiseScheduledReview(
-        int tenantId, int recordId, int submissionId, DateOnly dueOn, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, DateOnly dueOn, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.ScheduledReview,
+            dueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), at);
+        reason.DueOn = dueOn;
+        return reason;
+    }
 
+    /// <summary>R11: the tax residency is not the one the approval was shown. Fact key: the number of the approved
+    /// submission and the residency now.</summary>
     public static DueDiligenceReviewReason RaiseTaxResidencyChanged(
-        int tenantId, int recordId, int submissionId, int submissionNumber, TaxResidency from, TaxResidency to, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int submissionNumber, TaxResidency from, TaxResidency to, DateTimeOffset at)
+    {
+        if (from == to || !Enum.IsDefined(from) || !Enum.IsDefined(to))
+        {
+            throw new DomainException("A changed tax residency has two different residencies.");
+        }
 
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.TaxResidencyChanged,
+            $"{submissionNumber.ToString(CultureInfo.InvariantCulture)}:{to}", at);
+        reason.ResidencyFrom = from;
+        reason.ResidencyTo = to;
+        return reason;
+    }
+
+    /// <summary>R12: a nominated bank account whose name does not hold the family name. Fact key: the account.</summary>
     public static DueDiligenceReviewReason RaiseBankAccountName(
-        int tenantId, int recordId, int submissionId, int nominatedBankAccountId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int nominatedBankAccountId, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.BankAccountName, Key(nominatedBankAccountId), at);
+        reason.NominatedBankAccountId = nominatedBankAccountId;
+        return reason;
+    }
 
+    /// <summary>R13: a hit marked as a match after the approval. Fact key: the hit.</summary>
     public static DueDiligenceReviewReason RaiseScreeningMatch(
-        int tenantId, int recordId, int submissionId, int hitId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int hitId, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.ScreeningMatch, Key(hitId), at);
+        reason.HitId = hitId;
+        return reason;
+    }
 
+    /// <summary>R14: a verification the approved submission rests on was withdrawn. Fact key: the verification.</summary>
     public static DueDiligenceReviewReason RaiseEvidenceWithdrawn(
-        int tenantId, int recordId, int submissionId, int verificationId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int verificationId, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.EvidenceWithdrawn, Key(verificationId), at);
+        reason.VerificationId = verificationId;
+        return reason;
+    }
 
+    /// <summary>R15: the rating the approval kept is not on the Tenant's list. Fact key: the number of the approved
+    /// submission.</summary>
     public static DueDiligenceReviewReason RaiseRiskRatingNotOnList(
-        int tenantId, int recordId, int submissionId, int submissionNumber, string ratingName, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int submissionNumber, string ratingName, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.RiskRatingNotOnList, Key(submissionNumber), at);
+        reason.RiskRatingName = ratingName;
+        return reason;
+    }
 
+    /// <summary>R16: a person says why the record should be looked at again, with a note of 1 to 1,000 characters once
+    /// trimmed. No fact key: each is written.</summary>
     public static DueDiligenceReviewReason RaiseByPerson(
-        int tenantId, int recordId, int submissionId, DueDiligenceActor by, string? note, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, DueDiligenceActor by, string? note, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.RaisedByPerson, null, at);
+        reason.RaisedByUserId = by.UserId;
+        reason.RaisedByName = by.Name;
+        reason.Note = DueDiligenceRecord.Text(note, DueDiligenceRecord.NoteMaxLength)
+                      ?? throw new DomainException(DueDiligenceRecord.NoteMessage);
+        return reason;
+    }
 
     /// <summary>R24: closed by the approval of <paramref name="submissionId"/>, which answers it.</summary>
-    public void CloseByApproval(int submissionId, DueDiligenceActor by, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void CloseByApproval(int submissionId, DueDiligenceActor by, DateTimeOffset at)
+    {
+        Close(ReviewClosedHow.Approval, by, at);
+        ClosedBySubmissionId = submissionId;
+    }
+
+    private void Close(ReviewClosedHow how, DueDiligenceActor by, DateTimeOffset at)
+    {
+        if (Status != ReviewReasonStatus.Open)
+        {
+            throw new DomainException(ClosedMessage);
+        }
+
+        Status = ReviewReasonStatus.Closed;
+        ClosedHow = how;
+        ClosedAt = at;
+        ClosedByUserId = by.UserId;
+        ClosedByName = by.Name;
+    }
+
+    private static DueDiligenceReviewReason Raise(
+        int tenantId, int recordId, int submissionId, ReviewReasonKind kind, string? factKey, DateTimeOffset at) =>
+        new()
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            RecordId = recordId,
+            SubmissionId = submissionId,
+            Kind = kind,
+            FactKey = factKey,
+            RaisedAt = at,
+            Status = ReviewReasonStatus.Open
+        };
+
+    private static string Key(int id) => id.ToString(CultureInfo.InvariantCulture);
 }
