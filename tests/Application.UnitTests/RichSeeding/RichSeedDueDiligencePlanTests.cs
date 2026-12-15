@@ -24,10 +24,45 @@ public class RichSeedDueDiligencePlanTests
     }
 
     [Test]
-    public void TheLastStates_AreARecordAtTheEnhancedLevel_ThatIsNotReady_ThenTheHitsOfTheScreening()
+    public void TheLastStates_AreARecordAtTheEnhancedLevel_ThatIsNotReady_ThenTheHitsOfTheScreening_ThenTheIdentityChecks()
     {
-        // Due-diligence-enhanced §9.1, due-diligence-screening §9.1: what only a large scale reaches comes last.
-        RichSeedDueDiligence.OtherStateOrder.TakeLast(4).ShouldBe(["EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch"]);
+        // Due-diligence-enhanced §9.1, due-diligence-screening §9.1, due-diligence-identity-checks §9.1: what only a
+        // large scale reaches comes last, the identity checks after the nine states before them.
+        RichSeedDueDiligence.OtherStateOrder.Count.ShouldBe(12);
+        RichSeedDueDiligence.OtherStateOrder.TakeLast(7).ShouldBe([
+            "EnhancedNotReady", "HitOpen", "HitProposed", "HitNotAMatch", "CheckAnswered", "CheckNotMatched", "CheckBiometric"
+        ]);
+    }
+
+    [Test]
+    public void TheCustomerOfAnOpenLinkByFirstPayment_HasACustodialAccount_AndNoChangeThatWaits()
+    {
+        foreach (var settings in new[] { Full, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m) })
+        {
+            var people = RichSeedPeople.Plan(settings);
+
+            var customer = RichSeedDueDiligence.FirstPaymentCustomer(settings, people);
+
+            // Its record takes a verification on a top-up run, so it is no change that waits for a decision.
+            RichSeedDueDiligence.CustodialCustomers(settings, people).ShouldContain(customer);
+            RichSeedDueDiligence.ChangeCustomers(settings, people).Submitted.ShouldNotBe(customer);
+            RichSeedDueDiligence.ReviewCustomers(settings, people).Where(entry => entry.State == "Answered")
+                .ShouldAllBe(entry => entry.Customer != customer);
+        }
+    }
+
+    [Test]
+    public void TheDatesOfBirth_OfTheCustomersTheSimulatorSeedHolds_AreTheOnesTheSimulatorSeedNames()
+    {
+        // Due-diligence-identity-checks §9.1: SimulatorRichSeed names these Customers with these dates of birth, at the
+        // default seed; the second has another date of birth there.
+        var people = RichSeedPeople.Plan(Full);
+        string Born(int number) =>
+            RichSeedDueDiligence.DateOfBirthOf(Full, people.Customers.Single(customer => customer.Email == $"rich-customer-{number:00}@localhost"))
+                .ToString("yyyy-MM-dd");
+
+        people.Customers.Take(5).Select(customer => customer.Name).ShouldContain("Tāne Ngāwhika");
+        (Born(2), Born(3), Born(5)).ShouldBe(("1968-02-10", "1953-02-05", "1994-11-18"));
     }
 
     [Test]

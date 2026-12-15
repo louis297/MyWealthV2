@@ -100,6 +100,17 @@ public class SimulatorRichSeedTests
         entries.ShouldContain(entry => entry.FirstName == "Siobhán" && entry.FamilyName == "O'Connor" && entry.DateOfBirth != null);
         entries.Select(entry => entry.Kind).Distinct().Count().ShouldBe(2);
 
+        // Due-diligence-identity-checks §9.1: identity records of three rich-seed Customers in two sample sources, one
+        // with another date of birth, so that a check asked for by hand on a seeded host gets an answer to read.
+        var records = await db.IdentityRecords.AsNoTracking().OrderBy(record => record.Id).ToListAsync();
+        records.ShouldAllBe(record => record.Source.StartsWith("Sample") && record.RemovedAt == null);
+        records.Select(record => record.Source).Distinct().Count().ShouldBe(2);
+        records.Select(record => record.FamilyName).Distinct().ShouldBe(["Ngāwhika", "O'Connor", "Lee-Whitaker"], ignoreOrder: true);
+        records.ShouldContain(record => record.FamilyName == "Ngāwhika" && record.DateOfBirth == new DateOnly(1968, 2, 10));
+        records.ShouldContain(record => record.FamilyName == "Lee-Whitaker" && record.DateOfBirth == new DateOnly(1994, 11, 18));
+        records.Where(record => record.FamilyName == "O'Connor").ShouldAllBe(record => record.DateOfBirth != new DateOnly(1953, 2, 5));
+        records.ShouldContain(record => record.DocumentNumber != null);
+
         (await db.ControlLog.AsNoTracking()
                 .Where(entry => entry.Action == SimulatorRichSeed.LogAction)
                 .Select(entry => entry.Detail)

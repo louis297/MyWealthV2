@@ -97,6 +97,11 @@ public static partial class RichSeedDueDiligence
         return custodial[3 % custodial.Count];
     }
 
+    /// <summary>Due-diligence-identity-checks §9.1: the Customer with a Custodial account whose verification rests on an
+    /// identity check, with a link by first payment that is open.</summary>
+    public static PlannedCustomer FirstPaymentCustomer(RichSeedSettings settings, PeoplePlan people) =>
+        CustodialCustomers(settings, people)[0];
+
     /// <summary>Due-diligence-review §9.1: the states of a review, in this order, each on its own approved Customer.</summary>
     public static IReadOnlyList<string> ReviewStateOrder { get; } = ["ByHand", "TaxResidency", "Answered", "NoUpdate"];
 
@@ -1030,6 +1035,10 @@ public static partial class RichSeedDueDiligence
 
     private static string NumberOf(PlannedCustomer customer) =>
         customer.Email.Split('@')[0].Replace("rich-customer-", "", StringComparison.Ordinal);
+
+    /// <summary>Due-diligence-identity-checks §9.1: the date of birth <see cref="Write"/> gives the Customer, so that the
+    /// simulator's seed can hold records of the same invented people.</summary>
+    public static DateOnly DateOfBirthOf(RichSeedSettings settings, PlannedCustomer customer) => default;
 
     private static Random Random(RichSeedSettings settings, PlannedCustomer customer) =>
         RichSeedRandom.For(settings.Seed, "due-diligence", int.Parse(NumberOf(customer)));
