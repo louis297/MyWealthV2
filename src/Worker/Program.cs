@@ -55,7 +55,7 @@ if (!syncMarketData)
 {
     builder.Services.AddHangfireServer(options =>
     {
-        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Queue];
+        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Queue, MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewRecurringJob.Queue];
     });
 }
 
@@ -104,6 +104,7 @@ MarketDataRecurringJob.Register(
     app.Services.GetRequiredService<JobStorage>(),
     app.Services.GetRequiredService<ConfiguredMarketDataConnections>());
 MyWealthV2.Infrastructure.Screening.ScreeningRepeatRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
+MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<JobStorage>(),
