@@ -37,6 +37,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     public const string LevelMessage = "Level must be Standard or Enhanced.";
 
+    /// <summary>Due-diligence-entities R6.</summary>
+    public const string KindFixedMessage =
+        "HolderKind cannot change once the record has a decision, or its customer party has evidence or a screening. A different holder is a different customer.";
+
     public const string RequiresEnhancedMessage =
         "This risk rating needs the level Enhanced. Return the record so that it is prepared at that level.";
 
@@ -163,6 +167,21 @@ public class DueDiligenceRecord : BaseAuditableEntity
         HolderKind = holderKind;
         CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, enhanced, updatedByUserId, updatedAt);
     }
+
+    /// <summary>Due-diligence-entities R4, R6, R8, R40: replaces the content of the current submission with the parties
+    /// of a write. <paramref name="withEvidence"/> holds the PublicIds of the parties that have a document, removed or
+    /// not, a verification or a screening.</summary>
+    public void Prepare(
+        HolderKind holderKind,
+        IReadOnlyList<DueDiligencePartyEntry> parties,
+        DueDiligenceRelationship relationship,
+        int updatedByUserId,
+        DateTimeOffset updatedAt,
+        EnhancedDueDiligence? enhanced = null,
+        IReadOnlyCollection<Guid>? withEvidence = null) => throw new NotImplementedException();
+
+    /// <summary>Due-diligence-entities R6: why the kind cannot become <paramref name="holderKind"/>, or null.</summary>
+    public string? KindChangeRefusal(HolderKind holderKind, bool customerHasEvidence) => null;
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
     public void AddParty(PartyKind kind, PartyRole role)

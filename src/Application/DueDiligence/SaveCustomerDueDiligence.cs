@@ -64,6 +64,33 @@ public class DueDiligencePartyBody
     public string? Role { get; init; }
 
     public DueDiligencePersonBody? Person { get; init; }
+
+    /// <summary>Due-diligence-entities R13: the particulars of an entity.</summary>
+    public DueDiligenceEntityBody? Entity { get; init; }
+}
+
+/// <summary>Due-diligence-entities R13, R14: the particulars of an entity as sent.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class DueDiligenceEntityBody
+{
+    public string? LegalName { get; init; }
+
+    public string? LegalForm { get; init; }
+
+    public string? Country { get; init; }
+
+    public string? RegistrationNumber { get; init; }
+
+    /// <summary>A day as <c>yyyy-MM-dd</c>; parsed by the validator so that a bad one is refused at its field.</summary>
+    public string? FormedOn { get; init; }
+
+    public DueDiligenceAddressBody? Address { get; init; }
+
+    public string? Structure { get; init; }
+
+    public string? BeneficiaryClasses { get; init; }
+
+    public string? CharitableObjects { get; init; }
 }
 
 /// <summary>§4.3: the particulars of a person as sent.</summary>

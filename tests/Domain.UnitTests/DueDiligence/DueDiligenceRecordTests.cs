@@ -48,7 +48,7 @@ public class DueDiligenceRecordTests
     [Test]
     public void Open_RefusesAKindOfHolderThatIsNotDefined()
     {
-        Should.Throw<DomainException>(() => DueDiligenceRecord.Open(7, 42, (HolderKind)1, 5, At));
+        Should.Throw<DomainException>(() => DueDiligenceRecord.Open(7, 42, (HolderKind)3, 5, At));
     }
 
     [Test]

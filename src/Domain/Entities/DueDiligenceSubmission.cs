@@ -226,6 +226,10 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public RiskRating? RiskRating =>
         RiskRatingName is { } name && RiskRatingBand is { } band ? new RiskRating(name, band) : null;
 
+    /// <summary>Due-diligence-entities R13: the particulars of the entity <paramref name="party"/> in this submission, or
+    /// null when it is not an entity in it.</summary>
+    public EntityParticulars? EntityOf(DueDiligenceParty party) => null;
+
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
     public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
 

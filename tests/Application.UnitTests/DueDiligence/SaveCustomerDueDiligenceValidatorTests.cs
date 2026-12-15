@@ -15,7 +15,9 @@ public class SaveCustomerDueDiligenceValidatorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 2, 10, 0, TimeSpan.Zero);
 
-    private const string PartiesMessage = "Parties must hold the customer and nothing else.";
+    private const string PartiesMessage = "Parties must hold the customer once, and each party as a person or an entity.";
+
+    private const string HolderKindMessage = "HolderKind must be Individual, Company or Trust.";
 
     [Test]
     public void TheWholeDocument_IsValid()
@@ -37,16 +39,15 @@ public class SaveCustomerDueDiligenceValidatorTests
     }
 
     [TestCase(null)]
-    [TestCase("Company")]
-    [TestCase("Trust")]
     [TestCase("individual")]
+    [TestCase("Partnership")]
     [TestCase("Martian")]
-    public void AHolderKindThatIsNotIndividual_IsRefused_AtHolderKind(string? holderKind)
+    public void AHolderKindThatIsNotOneOfTheThree_IsRefused_AtHolderKind(string? holderKind)
     {
         var body = Body();
         body["holderKind"] = holderKind;
 
-        Errors(body).ShouldBe([("HolderKind", "HolderKind must be Individual.")]);
+        Errors(body).ShouldBe([("HolderKind", HolderKindMessage)]);
     }
 
     [Test]
@@ -55,7 +56,148 @@ public class SaveCustomerDueDiligenceValidatorTests
         var body = Body();
         body.Remove("holderKind");
 
-        Errors(body).ShouldBe([("HolderKind", "HolderKind must be Individual.")]);
+        Errors(body).ShouldBe([("HolderKind", HolderKindMessage)]);
+    }
+
+    [TestCase("Company")]
+    [TestCase("Trust")]
+    public void ACompanyOrATrust_WithAnEntity_IsValid(string holderKind)
+    {
+        Validate(EntityBody(holderKind)).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ATrust_WithItsClassesAndObjects_IsValid()
+    {
+        var body = EntityBody("Trust");
+        Entity(body)["beneficiaryClasses"] = "The children and grandchildren.";
+        Entity(body)["charitableObjects"] = "The relief of poverty.";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ACompanyOrATrust_WithAPerson_IsRefused_AtParties()
+    {
+        var body = Body();
+        body["holderKind"] = "Company";
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [Test]
+    public void AnIndividual_WithAnEntity_IsRefused_AtParties()
+    {
+        var body = EntityBody("Trust");
+        body["holderKind"] = "Individual";
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [Test]
+    public void AnEntryWithBothAPersonAndAnEntity_IsRefused_AtParties()
+    {
+        var body = EntityBody("Company");
+        Party(body)["person"] = new JsonObject();
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [TestCase("legalName", "LegalName", 200)]
+    [TestCase("legalForm", "LegalForm", 200)]
+    [TestCase("registrationNumber", "RegistrationNumber", 50)]
+    [TestCase("structure", "Structure", 2000)]
+    public void AnEntityTextOverItsLimit_IsRefused_AtItsField(string json, string field, int limit)
+    {
+        var body = EntityBody("Company");
+        Entity(body)[json] = new string('e', limit);
+        Validate(body).IsValid.ShouldBeTrue();
+
+        Entity(body)[json] = new string('e', limit + 1);
+        Errors(body).ShouldBe([(field, $"{field} must be at most {limit} characters.")]);
+    }
+
+    [TestCase("XX")]
+    [TestCase("NZL")]
+    public void AnEntityCountryThatIsNotACode_IsRefused_AtCountry(string country)
+    {
+        var body = EntityBody("Company");
+        Entity(body)["country"] = country;
+
+        Errors(body).ShouldBe([("Country", "Country must be an ISO 3166-1 alpha-2 country code.")]);
+    }
+
+    [TestCase("1599-12-31")]
+    [TestCase("2026-12-16")]
+    [TestCase("2015-02-30")]
+    [TestCase("2/6/2015")]
+    public void AFormedOnOutsideItsRange_OrNotADay_IsRefused_AtFormedOn(string formedOn)
+    {
+        var body = EntityBody("Company");
+        Entity(body)["formedOn"] = formedOn;
+
+        Errors(body).ShouldBe([("FormedOn", "FormedOn must be a date from 1600-01-01 to the day after the current UTC day.")]);
+    }
+
+    [Test]
+    public void AFormedOnOfTheDayAfterToday_IsValid()
+    {
+        var body = EntityBody("Company");
+        Entity(body)["formedOn"] = "2026-12-15";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AnEntityAddressWithoutLines_IsRefused_AtLines()
+    {
+        var body = EntityBody("Company");
+        Entity(body)["address"] = new JsonObject { ["lines"] = new JsonArray(), ["country"] = "NZ" };
+
+        Errors(body).ShouldBe([("Lines", "Lines must hold 1 to 4 lines, each of 1 to 100 characters.")]);
+    }
+
+    [TestCase("beneficiaryClasses", "BeneficiaryClasses")]
+    [TestCase("charitableObjects", "CharitableObjects")]
+    public void ClassesOrObjects_OnACompany_AreRefused_AtTheirField(string json, string field)
+    {
+        var body = EntityBody("Company");
+        Entity(body)[json] = "The staff.";
+
+        Errors(body).ShouldBe([(field, $"{field} is taken on the customer party of a trust.")]);
+    }
+
+    [TestCase("beneficiaryClasses", "BeneficiaryClasses")]
+    [TestCase("charitableObjects", "CharitableObjects")]
+    public void ClassesOrObjectsOver2000_AreRefused_AtTheirField(string json, string field)
+    {
+        var body = EntityBody("Trust");
+        Entity(body)[json] = new string('c', 2001);
+
+        Errors(body).ShouldBe([(field, $"{field} must be at most 2000 characters.")]);
+    }
+
+    [Test]
+    public void AnUnknownEntityField_IsRefused()
+    {
+        var body = EntityBody("Company");
+        Entity(body)["taxNumber"] = "123";
+
+        Should.Throw<JsonException>(() => Validate(body));
+    }
+
+    [Test]
+    public void NoEntityMessage_RepeatsAValueThatWasSent()
+    {
+        var body = EntityBody("Company");
+        Entity(body)["legalName"] = "Q" + new string('z', 200);
+        Entity(body)["structure"] = "Q" + new string('z', 2000);
+        Entity(body)["beneficiaryClasses"] = "Qzzzz";
+
+        var messages = Validate(body).Errors.Select(error => error.ErrorMessage).ToList();
+
+        messages.Count.ShouldBe(3);
+        messages.ShouldAllBe(message => !message.Contains("zz"));
     }
 
     [Test]
@@ -441,6 +583,34 @@ public class SaveCustomerDueDiligenceValidatorTests
         },
         ["rowVersion"] = null
     };
+
+    /// <summary>A company or a trust, its Customer party an entity with every field of R13 filled in.</summary>
+    private static JsonObject EntityBody(string holderKind)
+    {
+        var body = Body();
+        body["holderKind"] = holderKind;
+        body["parties"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "Customer",
+            ["entity"] = new JsonObject
+            {
+                ["legalName"] = "Example Joinery Limited",
+                ["legalForm"] = "New Zealand limited company",
+                ["country"] = "NZ",
+                ["registrationNumber"] = "1234567",
+                ["formedOn"] = "2004-05-01",
+                ["address"] = new JsonObject
+                {
+                    ["lines"] = new JsonArray("4 Example Lane", "Petone", "Lower Hutt 5012"),
+                    ["country"] = "NZ"
+                },
+                ["structure"] = "One director, who owns 60 % of the shares."
+            }
+        });
+        return body;
+    }
+
+    private static JsonObject Entity(JsonObject body) => Party(body)["entity"]!.AsObject();
 
     private static JsonArray Parties(JsonObject body) => body["parties"]!.AsArray();
 
