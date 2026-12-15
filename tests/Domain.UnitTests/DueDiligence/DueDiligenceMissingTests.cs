@@ -1,13 +1,14 @@
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
 using NUnit.Framework;
 using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-entities R21, R23, R24: who is under due diligence, and what the record and each related party
-/// still lack.</summary>
+/// <summary>Due-diligence-entities R21, R23 to R27: who is under due diligence, what the record and each related party
+/// still lack, and what the kind of holder and a nominee require of the enhanced part.</summary>
 public class DueDiligenceMissingTests
 {
     private static readonly DateOnly Today = new(2026, 12, 15);
@@ -138,6 +139,110 @@ public class DueDiligenceMissingTests
         record.UnderDueDiligence(record.CustomerParty).ShouldBeTrue();
     }
 
+    [Test]
+    public void ATrust_LacksCircumstance_UntilItsEnhancedPartNamesPersonalAssetVehicle()
+    {
+        var record = Trust(Trust(classes: true), Robin());
+        record.Missing().ShouldBe([DueDiligenceItem.Circumstance]);
+
+        record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust(classes: true)), Robin(record.PartiesIn(record.CurrentSubmission)[1].PublicId)],
+            Relationship, 6, At, Enhanced(EnhancedCircumstance.AssessedRisk));
+        record.Missing().ShouldBe([DueDiligenceItem.SourceOfWealth, DueDiligenceItem.Circumstance]);
+
+        record.Prepare(
+            HolderKind.Trust, [Customer(entity: Trust(classes: true)), Robin(record.PartiesIn(record.CurrentSubmission)[1].PublicId)],
+            WithWealth, 6, At, Enhanced(EnhancedCircumstance.PersonalAssetVehicle));
+        record.Missing().ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ACompanyWithANominee_LacksCircumstance_UntilItsEnhancedPartNamesNomineeArrangement()
+    {
+        Company(Lee()).Missing().ShouldBeEmpty();
+        Company(Lee(), Nominee()).Missing().ShouldBe([DueDiligenceItem.Circumstance]);
+        Company(Lee(), Nominee(director: true)).Missing().ShouldBe([DueDiligenceItem.Circumstance]);
+        Company(Enhanced(EnhancedCircumstance.PersonalAssetVehicle), Lee(), Nominee()).Missing()
+            .ShouldBe([DueDiligenceItem.Circumstance]);
+        Company(Enhanced(EnhancedCircumstance.NomineeArrangement), Lee(), Nominee()).Missing().ShouldBeEmpty();
+    }
+
+    [Test]
+    public void Prepare_RefusesACircumstanceTheKindCannotHave_AndAStatementOfR27ThatDoesNotFit()
+    {
+        Should.Throw<DomainException>(() => Trust(
+                Trust(classes: true), [Robin()], Enhanced(EnhancedCircumstance.NomineeArrangement)))
+            .Message.ShouldBe(EnhancedDueDiligence.CircumstancesOfKindMessage);
+        Should.Throw<DomainException>(() => Company(
+                Enhanced(EnhancedCircumstance.PersonalAssetVehicle, riskMitigated: "Low."), Lee()))
+            .Message.ShouldBe(EnhancedDueDiligence.RiskMitigatedMessage);
+        Should.Throw<DomainException>(() => Trust(
+                Trust(classes: true), [Robin()],
+                Enhanced([EnhancedCircumstance.PersonalAssetVehicle, EnhancedCircumstance.HighRiskCountry], riskMitigated: "Low.")))
+            .Message.ShouldBe(EnhancedDueDiligence.RiskMitigatedMessage);
+    }
+
+    [Test]
+    public void WithRiskMitigated_TheEnhancedLevelAsksForNoAddressAndNoSource_ButTheSourceIsStillStated()
+    {
+        var plain = Trust(Trust(classes: true), [Robin()], Enhanced(EnhancedCircumstance.PersonalAssetVehicle));
+        var mitigated = Trust(Trust(classes: true), [Robin()], Enhanced(EnhancedCircumstance.PersonalAssetVehicle, riskMitigated: "Low."));
+
+        plain.AsksFor(plain.CustomerParty).ShouldBe(
+            [VerifiedParticular.Name, VerifiedParticular.Address, VerifiedParticular.SourceOfWealth, VerifiedParticular.Structure]);
+        mitigated.AsksFor(mitigated.CustomerParty).ShouldBe([VerifiedParticular.Name, VerifiedParticular.Structure]);
+        mitigated.Missing().ShouldBe([DueDiligenceItem.SourceOfWealth]);
+        mitigated.CurrentSubmission.Enhanced!.RiskMitigated.ShouldBe("Low.");
+    }
+
+    private static readonly DueDiligenceRelationship WithWealth =
+        DueDiligenceRelationship.Create("Savings.", null, null, null, "Sale of a business.");
+
+    private static EnhancedDueDiligence Enhanced(EnhancedCircumstance circumstance, string? riskMitigated = null) =>
+        Enhanced([circumstance], riskMitigated);
+
+    private static EnhancedDueDiligence Enhanced(EnhancedCircumstance[] circumstances, string? riskMitigated = null) =>
+        EnhancedDueDiligence.Create(circumstances, "The customer is a trust.", [ExaminedSource.SourceOfWealth], riskMitigated);
+
+    private static DueDiligenceRecord Trust(EntityParticulars trust, DueDiligencePartyEntry[] related, EnhancedDueDiligence enhanced)
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Trust, 5, At);
+        record.Prepare(HolderKind.Trust, [Customer(entity: trust), .. related], Relationship, 6, At, enhanced);
+        return record;
+    }
+
+    private static DueDiligenceRecord Company(params DueDiligencePartyEntry[] related) => Company(null, related);
+
+    private static DueDiligenceRecord Company(EnhancedDueDiligence? enhanced, params DueDiligencePartyEntry[] related)
+    {
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Company, 5, At);
+        var company = EntityParticulars.Create(
+            "Example Joinery Limited", "Company", "NZ", "1234567", null, Address.Create(["4 Example Lane"], "NZ"),
+            "One director.", null, null, Today);
+        record.Prepare(HolderKind.Company, [Customer(entity: company), .. related], WithWealth, 6, At, enhanced);
+        return record;
+    }
+
+    private static DueDiligencePartyEntry Lee() =>
+        new(
+            null,
+            PartyRole.Related,
+            PersonParticulars.Create("Lee", null, "Carter", new DateOnly(1980, 2, 3), Address.Create(["4 Example Lane"], "NZ"), Today),
+            null,
+            PartyStanding.Create(
+                HolderKind.Company, PartyKind.Person, [PartyPosition.Director, PartyPosition.Shareholder],
+                [BeneficialOwnershipBasis.Ownership, BeneficialOwnershipBasis.Control], true, "Director.", true, null));
+
+    private static DueDiligencePartyEntry Nominee(bool director = false) =>
+        new(
+            null,
+            PartyRole.Related,
+            PersonParticulars.Create("Morgan", null, "Reid", null, null, Today),
+            null,
+            PartyStanding.Create(
+                HolderKind.Company, PartyKind.Person,
+                [director ? PartyPosition.NomineeDirector : PartyPosition.NomineeShareholder], null, false, null, false, null));
+
     /// <summary>What the record lacks, but the circumstance a trust needs, which is R26's.</summary>
     private static IReadOnlyList<DueDiligenceItem> WithoutCircumstance(DueDiligenceRecord record) =>
         record.Missing().Where(item => item != DueDiligenceItem.Circumstance).ToList();
@@ -158,7 +263,12 @@ public class DueDiligenceMissingTests
 
     private static DueDiligencePartyEntry Robin(
         PartyPosition[]? positions = null, bool holdsLogin = true, string? authority = "Trustee under the deed.") =>
+        Robin(null, positions, holdsLogin, authority);
+
+    private static DueDiligencePartyEntry Robin(
+        Guid? id, PartyPosition[]? positions = null, bool holdsLogin = true, string? authority = "Trustee under the deed.") =>
         Related(
+            id,
             PersonParticulars.Create("Robin", null, "Harper", new DateOnly(1971, 9, 4), Address.Create(["18 Example Road"], "NZ"), Today),
             positions ?? [PartyPosition.Trustee, PartyPosition.Settlor],
             [BeneficialOwnershipBasis.Control],
@@ -202,8 +312,18 @@ public class DueDiligenceMissingTests
         bool acts,
         string? authority,
         bool holdsLogin) =>
+        Related(null, person, positions, owner, acts, authority, holdsLogin);
+
+    private static DueDiligencePartyEntry Related(
+        Guid? id,
+        PersonParticulars person,
+        PartyPosition[] positions,
+        BeneficialOwnershipBasis[]? owner,
+        bool acts,
+        string? authority,
+        bool holdsLogin) =>
         new(
-            null,
+            id,
             PartyRole.Related,
             person,
             null,

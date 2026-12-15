@@ -639,7 +639,7 @@ public class SaveCustomerDueDiligenceValidatorTests
     }
 
     private const string CircumstancesMessage =
-        "Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions and AssessedRisk, without a repeat.";
+        "Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions, AssessedRisk, PersonalAssetVehicle and NomineeArrangement, without a repeat.";
 
     private const string ExaminesMessage = "Examines must name SourceOfWealth, SourceOfFunds or both.";
 
@@ -682,13 +682,83 @@ public class SaveCustomerDueDiligenceValidatorTests
         Validate(body).IsValid.ShouldBeTrue();
     }
 
+    [TestCase("Individual", "PersonalAssetVehicle")]
+    [TestCase("Individual", "NomineeArrangement")]
+    [TestCase("Trust", "NomineeArrangement")]
+    public void ACircumstanceTheKindCannotHave_IsRefused_AtCircumstances(string holderKind, string circumstance)
+    {
+        var body = holderKind == "Individual" ? Body() : EntityBody(holderKind);
+        var enhanced = Enhanced();
+        enhanced["circumstances"] = new JsonArray(circumstance);
+        body["enhanced"] = enhanced;
+
+        Errors(body).ShouldBe([("Circumstances", "Circumstances names a circumstance this kind of holder cannot have.")]);
+    }
+
+    [TestCase("Trust", "PersonalAssetVehicle")]
+    [TestCase("Company", "PersonalAssetVehicle")]
+    [TestCase("Company", "NomineeArrangement")]
+    public void ACircumstanceTheKindMayHave_IsValid(string holderKind, string circumstance)
+    {
+        var body = EntityBody(holderKind);
+        var enhanced = Enhanced();
+        enhanced["circumstances"] = new JsonArray(circumstance);
+        body["enhanced"] = enhanced;
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void RiskMitigated_ForATrustWhoseOnlyCircumstanceIsPersonalAssetVehicle_IsValid()
+    {
+        var body = EntityBody("Trust");
+        body["enhanced"] = Mitigated("PersonalAssetVehicle");
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void RiskMitigated_ForACompany_OrWithAnotherCircumstance_IsRefused_AtRiskMitigated()
+    {
+        const string Message = "RiskMitigated is taken for a trust whose only circumstance is PersonalAssetVehicle.";
+        var company = EntityBody("Company");
+        company["enhanced"] = Mitigated("PersonalAssetVehicle");
+        var second = EntityBody("Trust");
+        second["enhanced"] = Mitigated("PersonalAssetVehicle", "AssessedRisk");
+        var individual = Body();
+        individual["enhanced"] = Mitigated("AssessedRisk");
+
+        foreach (var body in new[] { company, second, individual })
+        {
+            Errors(body).ShouldBe([("RiskMitigated", Message)]);
+        }
+    }
+
+    [Test]
+    public void RiskMitigatedOver1000_IsRefused_AtRiskMitigated()
+    {
+        var body = EntityBody("Trust");
+        var enhanced = Mitigated("PersonalAssetVehicle");
+        enhanced["riskMitigated"] = new string('m', 1001);
+        body["enhanced"] = enhanced;
+
+        Errors(body).ShouldBe([("RiskMitigated", "RiskMitigated must be at most 1000 characters.")]);
+    }
+
+    private static JsonObject Mitigated(params string[] circumstances)
+    {
+        var enhanced = Enhanced();
+        enhanced["circumstances"] = new JsonArray(circumstances.Select(name => (JsonNode?)name).ToArray());
+        enhanced["riskMitigated"] = "A family trust of two New Zealand residents.";
+        return enhanced;
+    }
+
     private static IEnumerable<TestCaseData> WrongCircumstances()
     {
         yield return new TestCaseData((JsonNode?)null).SetName("NoCircumstancesField");
         yield return new TestCaseData((JsonNode)new JsonArray()).SetName("NoCircumstance");
         yield return new TestCaseData((JsonNode)new JsonArray("AssessedRisk", "AssessedRisk")).SetName("ARepeat");
-        yield return new TestCaseData((JsonNode)new JsonArray("Trust")).SetName("TheReservedTrust");
-        yield return new TestCaseData((JsonNode)new JsonArray("NomineeArrangement")).SetName("TheReservedNomineeArrangement");
+        yield return new TestCaseData((JsonNode)new JsonArray("Trust")).SetName("TheNameTrustThatPersonalAssetVehicleReplaced");
         yield return new TestCaseData((JsonNode)new JsonArray("assessedRisk")).SetName("AnotherCase");
         yield return new TestCaseData((JsonNode)new JsonArray("Suspicion")).SetName("AnUnknownName");
         yield return new TestCaseData((JsonNode)new JsonArray((JsonNode?)null)).SetName("ANullName");

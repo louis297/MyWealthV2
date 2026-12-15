@@ -16,6 +16,20 @@ public sealed class EnhancedDueDiligence : ValueObject
 
     public const string ExaminesMessage = "Examines must name SourceOfWealth, SourceOfFunds or both.";
 
+    public const string CircumstancesOfKindMessage = "Circumstances names a circumstance this kind of holder cannot have.";
+
+    public const string RiskMitigatedMessage =
+        "RiskMitigated is taken for a trust whose only circumstance is PersonalAssetVehicle.";
+
+    public const string RiskMitigatedLengthMessage = "RiskMitigated must be at most 1000 characters.";
+
+    /// <summary>Due-diligence-entities R27.</summary>
+    public string? RiskMitigated { get; private init; }
+
+    public static IReadOnlyList<EnhancedCircumstance> AllowedFor(HolderKind holderKind) => [];
+
+    public IReadOnlyList<DueDiligenceRefusal> RefusalsFor(HolderKind holderKind) => [];
+
     private EnhancedDueDiligence(
         IReadOnlyList<EnhancedCircumstance> circumstances,
         string reason,
@@ -43,7 +57,8 @@ public sealed class EnhancedDueDiligence : ValueObject
     public static IReadOnlyList<DueDiligenceRefusal> RefusalsOf(
         IReadOnlyList<EnhancedCircumstance>? circumstances,
         string? reason,
-        IReadOnlyList<ExaminedSource>? examines)
+        IReadOnlyList<ExaminedSource>? examines,
+        string? riskMitigated = null)
     {
         var refusals = new List<DueDiligenceRefusal>(3);
         if (!IsSet(circumstances, Enum.GetValues<EnhancedCircumstance>().Length))
@@ -69,7 +84,8 @@ public sealed class EnhancedDueDiligence : ValueObject
     public static EnhancedDueDiligence Create(
         IReadOnlyList<EnhancedCircumstance> circumstances,
         string? reason,
-        IReadOnlyList<ExaminedSource> examines)
+        IReadOnlyList<ExaminedSource> examines,
+        string? riskMitigated = null)
     {
         if (RefusalsOf(circumstances, reason, examines).FirstOrDefault() is { } refusal)
         {

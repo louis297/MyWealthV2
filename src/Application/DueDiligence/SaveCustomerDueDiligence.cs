@@ -160,6 +160,9 @@ public class DueDiligenceEnhancedBody
     public string? Reason { get; init; }
 
     public List<string?>? Examines { get; init; }
+
+    /// <summary>Due-diligence-entities R27.</summary>
+    public string? RiskMitigated { get; init; }
 }
 
 /// <summary>R16: an amount in a currency as sent.</summary>

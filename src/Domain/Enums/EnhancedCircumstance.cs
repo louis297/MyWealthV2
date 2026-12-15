@@ -18,5 +18,13 @@ public enum EnhancedCircumstance
 
     /// <summary>The firm considers that the level of risk is such that enhanced due diligence should apply
     /// (section 22(1)(d)).</summary>
-    AssessedRisk = 3
+    AssessedRisk = 3,
+
+    /// <summary>Due-diligence-entities R25: the Customer is a trust or another vehicle for holding personal assets (the
+    /// Act, section 22(1)(a)(i)).</summary>
+    PersonalAssetVehicle = 4,
+
+    /// <summary>Due-diligence-entities R25: the Customer is a company with a nominee shareholder, with shares in bearer
+    /// form, or with a nominee director (section 22(1)(a)(iii); regulation 12).</summary>
+    NomineeArrangement = 5
 }
