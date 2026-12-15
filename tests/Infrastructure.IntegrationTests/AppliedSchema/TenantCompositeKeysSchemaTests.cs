@@ -1004,8 +1004,95 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligenceSubmissionReviewReasons_DueDiligenceReviewReasons_TenantId_ReasonId", "DueDiligenceReviewReasons",
             ReviewRows() + DueDiligenceSubmissionReviewReasonRow(reason: "@{p}_ddreason")),
         ("FK_DueDiligenceReviewChecks_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
-            ReviewRows() + DueDiligenceReviewCheckRow(record: "@{p}_ddrecord"))
+            ReviewRows() + DueDiligenceReviewCheckRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceIdentityChecks_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceIdentityChecks_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(party: "@{p}_ddparty")),
+        ("FK_DueDiligenceIdentityChecks_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceIdentityChecks_DueDiligenceDocuments_TenantId_DocumentId", "DueDiligenceDocuments",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(document: "@{p}_dddocument")),
+        ("FK_DueDiligenceIdentityChecks_Users_TenantId_RequestedByUserId", "Users",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(requestedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceIdentityChecks_Users_TenantId_CancelledByUserId", "Users",
+            IdentityCheckRows() + DueDiligenceIdentityCheckRow(cancelledBy: "@{p}_adviser")),
+        ("FK_DueDiligenceIdentityCheckResults_DueDiligenceIdentityChecks_TenantId_IdentityCheckId", "DueDiligenceIdentityChecks",
+            IdentityCheckRows() + DueDiligenceIdentityCheckResultRow(check: "@{p}_ddcheck")),
+        ("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceVerifications_TenantId_VerificationId", "DueDiligenceVerifications",
+            IdentityCheckRows() + DueDiligenceVerificationIdentityCheckRow(verification: "@{p}_ddverification")),
+        ("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceIdentityChecks_TenantId_IdentityCheckId", "DueDiligenceIdentityChecks",
+            IdentityCheckRows() + DueDiligenceVerificationIdentityCheckRow(check: "@{p}_ddcheck")),
+        ("FK_DueDiligenceVerifications_Users_TenantId_LinkCompletedByUserId", "Users",
+            IdentityCheckRows() + DueDiligenceLinkedVerificationRow(completedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerifications_Transactions_TenantId_LinkReceiptTransactionId", "Transactions",
+            IdentityCheckRows() + DueDiligenceLinkedVerificationRow(receipt: "@{p}_buy"))
     ];
+
+    /// <summary><see cref="EvidenceRows"/> with an answered identity check of the Customer party
+    /// (<c>@{prefix}_ddcheck</c>) of each tenant (script 0089).</summary>
+    private static string IdentityCheckRows() =>
+        EvidenceRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligenceIdentityChecks]
+                ([PublicId], [TenantId], [RecordId], [PartyId], [SubmissionId], [Status], [FamilyName], [DateOfBirth],
+                 [ConsentGivenOn], [ConsentHow], [Connection], [ProviderCountry], [RequestedByUserId], [RequestedByName],
+                 [RequestedAt], [AnsweredAt], [Reference], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, @{prefix}_ddparty, @{prefix}_ddsubmission, 1, N'Lee',
+                    '1984-03-17', '2026-12-16', N'Signed form.', N'simulator', 'NZ', @{prefix}_adviser, N'Adviser',
+                    SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'IC1', SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddcheck int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>An identity check of tenant <c>a</c>; the optional columns point at the parent under test. With
+    /// <paramref name="cancelledBy"/> it is cancelled (script 0089).</summary>
+    private static string DueDiligenceIdentityCheckRow(
+        string record = "@a_ddrecord",
+        string party = "@a_ddparty",
+        string submission = "@a_ddsubmission",
+        string document = "@a_dddocument",
+        string requestedBy = "@a_adviser",
+        string cancelledBy = "NULL") => $"""
+        INSERT INTO [DueDiligenceIdentityChecks]
+            ([PublicId], [TenantId], [RecordId], [PartyId], [SubmissionId], [Status], [FamilyName], [DateOfBirth],
+             [DocumentId], [ConsentGivenOn], [ConsentHow], [Connection], [ProviderCountry], [RequestedByUserId],
+             [RequestedByName], [RequestedAt], [CancelledByUserId], [CancelledByName], [CancelledAt], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, {party}, {submission}, {(cancelledBy == "NULL" ? "0" : "2")}, N'Lee',
+                '1984-03-17', {document}, '2026-12-16', N'Signed form.', N'simulator', 'NZ', {requestedBy}, N'Adviser',
+                SYSDATETIMEOFFSET(), {cancelledBy}, {(cancelledBy == "NULL" ? "NULL, NULL" : "N'Adviser', SYSDATETIMEOFFSET()")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A result of an identity check of tenant <c>a</c> (script 0089).</summary>
+    private static string DueDiligenceIdentityCheckResultRow(string check = "@a_ddcheck") => $"""
+        INSERT INTO [DueDiligenceIdentityCheckResults]
+            ([IdentityCheckId], [Position], [TenantId], [Source], [NameOutcome], [DateOfBirthOutcome], [DocumentOutcome])
+        VALUES ({check}, 0, @a_tenant, N'Sample credit file', 0, 0, 2);
+
+        """;
+
+    /// <summary>An identity check a verification of tenant <c>a</c> rests on (script 0089).</summary>
+    private static string DueDiligenceVerificationIdentityCheckRow(
+        string verification = "@a_ddverification", string check = "@a_ddcheck") => $"""
+        INSERT INTO [DueDiligenceVerificationIdentityChecks] ([VerificationId], [IdentityCheckId], [TenantId])
+        VALUES ({verification}, {check}, @a_tenant);
+
+        """;
+
+    /// <summary>An electronic verification of tenant <c>a</c> with a link by first payment, completed with a receipt;
+    /// the optional columns point at the parent under test (script 0089).</summary>
+    private static string DueDiligenceLinkedVerificationRow(string completedBy = "@a_adviser", string receipt = "@a_buy") => $"""
+        INSERT INTO [DueDiligenceVerifications]
+            ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
+             [DateOfBirth], [VerifiedOn], [VerifiedByUserId], [VerifiedByName], [RecordedAt], [LinkMechanism],
+             [LinkCompletedOn], [LinkCompletedByUserId], [LinkCompletedByName], [LinkCompletedAt],
+             [LinkReceiptTransactionId], [LinkReceiptValueDate], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, @a_ddparty, @a_ddsubmission, 2, 0, 1, '1984-03-17', '2026-12-16', @a_adviser,
+                N'Alex Adviser', SYSDATETIMEOFFSET(), 1, '2026-12-21', {completedBy}, N'Adviser', SYSDATETIMEOFFSET(),
+                {receipt}, '2026-12-21', SYSDATETIMEOFFSET(), N'test');
+
+        """;
 
     /// <summary><see cref="ScreeningRows"/> with a verification (<c>@{prefix}_ddverification</c>), a nominated bank
     /// account (<c>@{prefix}_nba</c>), a no-update decision (<c>@{prefix}_dddecision</c>) and a reason a person raised
@@ -1559,7 +1646,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
