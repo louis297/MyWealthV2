@@ -125,7 +125,7 @@ public class VerificationLinkTests
         verification.CompleteLink(Today, "  Saw the passport.  ", null, Taylor, At.AddDays(1));
 
         verification.Link!.Completed.ShouldBe(new LinkCompletion(Today, 8, "Taylor Admin", At.AddDays(1), "Saw the passport.", null));
-        verification.CompletionRefusalsOf(Today, null, null, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
+        verification.CompletionRefusalsOf(Today, null, false, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
         Should.Throw<DomainException>(() => verification.CompleteLink(Today, null, null, Taylor, At))
             .Message.ShouldBe(VerificationLink.NoOpenLinkMessage);
     }
@@ -136,8 +136,8 @@ public class VerificationLinkTests
         var withdrawn = Verify(new LinkStatement(LinkMechanism.InPersonVisit, null, null));
         withdrawn.Withdraw(5, At, "Recorded for the wrong Customer.");
 
-        withdrawn.CompletionRefusalsOf(Today, null, null, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
-        Verify(null).CompletionRefusalsOf(Today, null, null, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
+        withdrawn.CompletionRefusalsOf(Today, null, false, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
+        Verify(null).CompletionRefusalsOf(Today, null, false, Today).ShouldBe([Link(VerificationLink.NoOpenLinkMessage)]);
         Should.Throw<DomainException>(() => withdrawn.CompleteLink(Today, null, null, Taylor, At));
     }
 
@@ -146,9 +146,47 @@ public class VerificationLinkTests
     {
         var verification = Verify(new LinkStatement(LinkMechanism.InPersonVisit, null, null));
 
-        verification.CompletionRefusalsOf(Today.AddDays(2), null, null, Today).ShouldBe([Link(VerificationLink.CompletedOnMessage)]);
-        verification.CompletionRefusalsOf(Today, new string('n', 1001), null, Today)
+        verification.CompletionRefusalsOf(Today.AddDays(2), null, false, Today).ShouldBe([Link(VerificationLink.CompletedOnMessage)]);
+        verification.CompletionRefusalsOf(Today, new string('n', 1001), false, Today)
             .ShouldBe([new DueDiligenceRefusal("Note", VerificationLink.NoteMessage)]);
+        verification.Link!.IsOpen.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AFirstPayment_CompletedWithAReceipt_KeepsTheCopyOfIt()
+    {
+        var verification = Verify(new LinkStatement(LinkMechanism.FirstPayment, null, null));
+        var receipt = new LinkReceipt(41, new DateOnly(2026, 12, 21), "NGATA C", "****7788");
+
+        verification.CompleteLink(new DateOnly(2026, 12, 21), null, receipt, Taylor, At.AddDays(6));
+
+        verification.Link!.Completed.ShouldBe(new LinkCompletion(
+            new DateOnly(2026, 12, 21), 8, "Taylor Admin", At.AddDays(6), null, receipt));
+        verification.LinkReceiptTransactionId.ShouldBe(41);
+    }
+
+    [Test]
+    public void AFirstPayment_CompletedWithNeitherAReceiptNorANote_IsRefusedAtNote_AndWithANote_IsNot()
+    {
+        var verification = Verify(new LinkStatement(LinkMechanism.FirstPayment, null, null));
+
+        verification.CompletionRefusalsOf(Today, null, false, Today)
+            .ShouldBe([new DueDiligenceRefusal("Note", VerificationLink.FirstPaymentNoteMessage)]);
+        verification.CompletionRefusalsOf(Today, "The bank statement the Customer sent shows it.", false, Today).ShouldBeEmpty();
+        verification.CompletionRefusalsOf(Today, null, true, Today).ShouldBeEmpty();
+    }
+
+    [TestCase(LinkMechanism.Biometric)]
+    [TestCase(LinkMechanism.InPersonVisit)]
+    [TestCase(LinkMechanism.Other)]
+    public void AReceipt_OnAnotherMechanism_IsRefusedAtReceipt(LinkMechanism mechanism)
+    {
+        var verification = Verify(new LinkStatement(mechanism, "Note.", null));
+
+        verification.CompletionRefusalsOf(Today, null, true, Today)
+            .ShouldBe([new DueDiligenceRefusal("Receipt", VerificationLink.ReceiptMechanismMessage)]);
+        Should.Throw<DomainException>(() => verification.CompleteLink(
+            Today, null, new LinkReceipt(41, Today, null, null), Taylor, At));
         verification.Link!.IsOpen.ShouldBeTrue();
     }
 }

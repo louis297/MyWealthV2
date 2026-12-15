@@ -35,6 +35,16 @@ public sealed record VerificationLink(LinkMechanism Mechanism, string? Note, Lin
 
     public const string NoteMessage = "Note must be 1 to 1,000 characters.";
 
+    /// <summary>R29.</summary>
+    public const string ReceiptMessage =
+        "Receipt must be a deposit of this Customer that came from a bank statement line and is not reversed.";
+
+    /// <summary>R29.</summary>
+    public const string ReceiptMechanismMessage = "Receipt is taken by a link by FirstPayment only.";
+
+    /// <summary>R29.</summary>
+    public const string FirstPaymentNoteMessage = "Note is required when a link by FirstPayment is completed without a receipt.";
+
     /// <summary>R28: open while it is not completed.</summary>
     public bool IsOpen => Completed is null;
 

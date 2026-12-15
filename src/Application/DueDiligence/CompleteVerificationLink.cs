@@ -27,6 +27,9 @@ public class CompleteVerificationLinkCommand : IRequest
 
     public string? Note { get; init; }
 
+    /// <summary>R29: the PublicId of the deposit that made a link by first payment, or null.</summary>
+    public Guid? Receipt { get; init; }
+
     public override string ToString() =>
         $"{nameof(CompleteVerificationLinkCommand)} {{ CustomerId = {CustomerId}, VerificationId = {VerificationId} }}";
 }
@@ -68,7 +71,7 @@ public class CompleteVerificationLinkCommandHandler(
         // R28: a completion adds a fact and changes no cover, so it is made in any status of the record.
         var at = timeProvider.GetUtcNow();
         var completedOn = EvidenceBodies.Day(request.CompletedOn)!.Value;
-        if (verification.CompletionRefusalsOf(completedOn, request.Note, null, DateOnly.FromDateTime(at.UtcDateTime)) is
+        if (verification.CompletionRefusalsOf(completedOn, request.Note, false, DateOnly.FromDateTime(at.UtcDateTime)) is
             { Count: > 0 } refusals)
         {
             throw new ValidationException(refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));

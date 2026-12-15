@@ -526,9 +526,9 @@ public class IdentityVerification : BaseAuditableEntity
     }
 
     /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
-    /// <paramref name="completedOn"/>; empty when it may be completed. <paramref name="today"/> is the current UTC
-    /// day.</summary>
-    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, LinkReceipt? receipt, DateOnly today)
+    /// <paramref name="completedOn"/>, with a receipt or not; empty when it may be completed. Whether the receipt is a
+    /// deposit of the Customer is the handler's. <paramref name="today"/> is the current UTC day.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, bool withReceipt, DateOnly today)
     {
         if (!IsInForce || Link is not { IsOpen: true })
         {
@@ -549,7 +549,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// undone or changed.</summary>
     public void CompleteLink(DateOnly completedOn, string? note, LinkReceipt? receipt, DueDiligenceActor by, DateTimeOffset at)
     {
-        if (CompletionRefusalsOf(completedOn, note, receipt, DateOnly.FromDateTime(at.UtcDateTime)).FirstOrDefault() is { } refusal)
+        if (CompletionRefusalsOf(completedOn, note, receipt is not null, DateOnly.FromDateTime(at.UtcDateTime)).FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }
