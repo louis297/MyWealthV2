@@ -493,7 +493,33 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     /// <summary>Due-diligence-review R12, due-diligence-entities R35: the names a nominated bank account's name must
     /// hold one of, for <paramref name="submission"/>.</summary>
-    public IReadOnlyList<string> AccountNamesOf(DueDiligenceSubmission submission) => [];
+    public IReadOnlyList<string> AccountNamesOf(DueDiligenceSubmission submission)
+    {
+        var customer = CustomerParty;
+        if (HolderKind == HolderKind.Individual)
+        {
+            return submission.ParticularsOf(customer).FamilyName is { } familyName ? [familyName] : [];
+        }
+
+        var names = new List<string>();
+        if (submission.EntityOf(customer)?.LegalName is { } legalName)
+        {
+            names.Add(legalName);
+        }
+
+        // The bank account of a trust is often in its trustees' names.
+        if (HolderKind == HolderKind.Trust)
+        {
+            names.AddRange(PartiesIn(submission)
+                .Where(party => party.Kind == PartyKind.Person
+                                && submission.StandingOf(party)?.Positions.Contains(PartyPosition.Trustee) == true)
+                .Select(party => submission.ParticularsOf(party).FamilyName)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal));
+        }
+
+        return names;
+    }
 
     /// <summary>Due-diligence-entities R24: what the related party <paramref name="party"/> lacks in the current
     /// submission.</summary>

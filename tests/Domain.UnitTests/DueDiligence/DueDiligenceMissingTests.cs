@@ -249,9 +249,10 @@ public class DueDiligenceMissingTests
         var individual = DueDiligenceRecord.Open(7, 42, HolderKind.Individual, 5, At);
         individual.Prepare(HolderKind.Individual, [Customer(person: Jordan())], Relationship, 6, At);
         var trust = Trust(Trust(classes: true), Robin(), Settlor("Smith"));
+        var company = Company(Lee());
 
         individual.AccountNamesOf(individual.CurrentSubmission).ShouldBe(["Lee"]);
-        Company(Lee()).AccountNamesOf(Company(Lee()).CurrentSubmission).ShouldBe(["Example Joinery Limited"]);
+        company.AccountNamesOf(company.CurrentSubmission).ShouldBe(["Example Joinery Limited"]);
         trust.AccountNamesOf(trust.CurrentSubmission).ShouldBe(["Harper Family Trust", "Harper"]);
     }
 
