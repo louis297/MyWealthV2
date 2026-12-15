@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Docs index
@@ -14,6 +14,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-15 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | review | features |
+| 2026-12-15 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
+| 2026-12-15 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-15 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-15 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-15 | [Documentation](README.md) | draft | . |
+| 2026-12-15 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-14 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
@@ -46,13 +53,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
-| 2026-12-14 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-14 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-14 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-14 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
-| 2026-12-14 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-14 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-14 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-14 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
@@ -60,12 +65,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-14 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-14 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-14 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-14 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-14 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-14 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
-| 2026-12-14 | [Documentation](README.md) | draft | . |
-| 2026-12-14 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |

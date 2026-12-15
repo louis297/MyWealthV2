@@ -3,7 +3,7 @@ title: KYC roadmap
 status: note
 language: en
 created: 2026-12-11
-updated: 2026-12-14
+updated: 2026-12-15
 related:
   - ../function-plan.md
   - ../future-plans.md
@@ -14,6 +14,7 @@ related:
   - ../features/due-diligence-decision.md
   - ../features/due-diligence-enhanced.md
   - ../features/due-diligence-screening.md
+  - ../features/due-diligence-review.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -352,6 +353,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Why its own item:** it is the first run of this plan, and the item where "due" must be told apart from "stopped" (Q4).
 - **Depends on:** KY3.
 - **Also decide:** Q12 (the settings and their starting values); which changes reopen a file by themselves and which only put a line on the list; whether a decision that no update is needed takes a second person.
+- **Spec:** [due-diligence-review.md](../features/due-diligence-review.md) (`review`, 2026-12-15). What it proposes: a review reason as a stored line of an approved record, raised once per fact, in seven kinds: the date the firm set (`ScheduledReview`), a change of the tax residency and a nominated bank account in another name, both of which a Tenant may name or not, a hit marked as a match after the approval, a withdrawn verification the approval rests on, a rating that left the Tenant's list, and a reason a person writes by hand; a new address and a new party are no reason, since each comes in a submission that a second person approves, and neither is a hit that nobody has decided, which has its own list; an expired document is listed beside the reasons and raises nothing; a review check by the `worker` once a day for every approved record of a Customer who is not Disabled, and for one record when a person asks, with no stored run; a record with an open reason is due for review, which stops nothing and starts nothing; two ways to close a reason, the approval of a submission that was submitted while the reason was open, and a no-update decision of one holder of `due-diligence.approve` with a note, which does not close a match that stands; the next review counted from the last approval or no-update decision, by `reviewMonths` on each risk rating (none for the band `Low`, 24 for `Medium` and 12 for `High` to start) and `enhancedReviewMonths` of the Tenant (12 to start), the smaller of the two; the settings written by a SystemAdmin with the Tenant; a reason read by whoever may read the fact behind it, and nothing by a Customer; one list of the firm's reasons, and `reviewDue` on the Customer item with a filter; no permission, no problem code and no page. Section 31 of the Act, regulations 12AB, 12AC and 15J, Part 3 of the supervisor's programme guidance and its risk-rating guidance were read for it on 2026-12-15. Its twenty-five points wait for confirmation. It would write Q12 as rules. It leaves three things that other specs gave to this item where they are: a count of records in preparation for long, an interval of the repeated screening per risk rating, and a word for "overdue". The pages are a portal spec that follows.
 
 ### KY8. Companies, trusts and the people behind them
 
@@ -455,7 +457,7 @@ Each step depends only on earlier steps.
 | 4 | KY4 pages for the first three items | — | [adviser-portal/adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), [customer-portal/customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | both accepted (2026-12-14); landed 2026-12-14. The first has three small server changes in its "Server part"; the second has none |
 | 5 | KY5 enhanced due diligence | — | [features/due-diligence-enhanced.md](../features/due-diligence-enhanced.md) | accepted (2026-12-14); landed 2026-12-14. The pages need a portal spec of their own |
 | 6 | KY6 screening | — | [features/due-diligence-screening.md](../features/due-diligence-screening.md) | accepted (2026-12-14); landed 2026-12-15. The pages need a portal spec of their own |
-| 7 | KY7 ongoing due diligence | — | — | not started |
+| 7 | KY7 ongoing due diligence | — | [features/due-diligence-review.md](../features/due-diligence-review.md) | spec in review (2026-12-15). Its twenty-five points wait for confirmation. The pages need a portal spec of their own |
 | 8 | KY8 companies, trusts and the people behind them | "The legal structure of the holder" (ADR 0020); "trusts" of function-plan §7, for due diligence only | — | not started |
 | 9 | KY9 electronic identity verification | — | — | not started |
 | 10 | KY10 account monitoring | — | — | not started |
