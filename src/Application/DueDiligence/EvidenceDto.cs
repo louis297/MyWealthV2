@@ -89,7 +89,11 @@ public sealed record IdentityVerificationDto(
     string? Note,
     EvidencePersonDto VerifiedBy,
     DateTimeOffset RecordedAt,
-    VerificationWithdrawalDto? Withdrawn);
+    VerificationWithdrawalDto? Withdrawn)
+{
+    /// <summary>Due-diligence-identity-checks R32: the identity checks it rests on.</summary>
+    public IReadOnlyList<Guid> IdentityChecks { get; init; } = [];
+}
 
 /// <summary>R23: what a verification kept. Due-diligence-entities R43: of an entity, its structure and an authority
 /// too; <c>null</c> for what it did not verify.</summary>

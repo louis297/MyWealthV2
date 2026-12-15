@@ -224,6 +224,50 @@ public class RecordIdentityVerificationValidatorTests
         new WithdrawIdentityVerificationCommandValidator().Validate(command).IsValid.ShouldBeTrue();
     }
 
+    [Test]
+    public void AnElectronicVerification_ThatRestsOnAnIdentityCheck_NeedsNoSource()
+    {
+        var body = Body("Electronic");
+        body["identityChecks"] = new JsonArray(Guid.NewGuid().ToString());
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AnElectronicVerification_WithNoCheckAndNoSource_IsRefusedAtSource()
+    {
+        var body = Body("Electronic");
+        body["identityChecks"] = new JsonArray();
+
+        Errors(body).ShouldBe([("Source", "An electronic verification names an identity check or a source.")]);
+    }
+
+    [Test]
+    public void IdentityChecks_WithARepeat_OrASixthEntry_AreRefusedAtIdentityChecks()
+    {
+        var check = Guid.NewGuid().ToString();
+        var repeated = Body();
+        repeated["identityChecks"] = new JsonArray(check, check);
+        var six = Body();
+        six["identityChecks"] = new JsonArray(Enumerable.Range(0, 6).Select(_ => (JsonNode?)Guid.NewGuid().ToString()).ToArray());
+
+        foreach (var body in new[] { repeated, six })
+        {
+            Errors(body).ShouldBe([("IdentityChecks",
+                "IdentityChecks names a check that is not an answered check of this party's name and date of birth.")]);
+        }
+    }
+
+    [Test]
+    public void IdentityChecks_OnAVerificationOfTheAddressAlone_AreRefusedAtIdentityChecks()
+    {
+        var body = Body();
+        body["verifies"] = new JsonArray("Address");
+        body["identityChecks"] = new JsonArray(Guid.NewGuid().ToString());
+
+        Errors(body).ShouldBe([("IdentityChecks", "An identity check supports a verification of the name or the date of birth.")]);
+    }
+
     private static JsonObject Body(string method = "InPerson") => new()
     {
         ["verifies"] = new JsonArray("Name", "DateOfBirth"),

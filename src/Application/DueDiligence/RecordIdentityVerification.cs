@@ -33,6 +33,9 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
 
     public List<Guid>? Documents { get; init; }
 
+    /// <summary>Due-diligence-identity-checks R23: the identity checks the verification rests on.</summary>
+    public List<Guid>? IdentityChecks { get; init; }
+
     /// <summary>R25: a day as <c>yyyy-MM-dd</c>.</summary>
     public string? VerifiedOn { get; init; }
 

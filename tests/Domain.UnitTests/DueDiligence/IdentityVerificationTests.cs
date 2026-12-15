@@ -364,6 +364,100 @@ public class IdentityVerificationTests
             7, Party, 11, Morgan, verifies, method, [Passport()], Today, null, null, note, 5, "Alex Adviser", At,
             relationship: Sources);
 
+    [Test]
+    public void Electronic_WithAnIdentityCheckAndNoSource_HasTheShape_AndWithNeither_IsRefusedAtSource()
+    {
+        Shape(Both, VerificationMethod.Electronic, checks: 1).ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Electronic, source: "Example Identity Service").ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Electronic, checks: 1, source: "Example Identity Service", reference: "CHK-1").ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Electronic).ShouldBe([new DueDiligenceRefusal("Source", IdentityVerification.CheckOrSourceMessage)]);
+    }
+
+    [Test]
+    public void AnIdentityCheck_IsTakenByEachMethod()
+    {
+        Shape(Both, VerificationMethod.InPerson, documents: 1, checks: 1).ShouldBeEmpty();
+        Shape(Both, VerificationMethod.CertifiedCopy, documents: 1, checks: 1).ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Electronic, checks: 1).ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Other, checks: 1, note: "Checked against a register.").ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AnIdentityCheck_OnAVerificationOfTheAddressAlone_IsRefused_AndSixAreRefused()
+    {
+        Shape([VerifiedParticular.Address], VerificationMethod.Electronic, checks: 1)
+            .ShouldBe([new DueDiligenceRefusal("IdentityChecks", IdentityVerification.IdentityChecksVerifiesMessage)]);
+        Shape([VerifiedParticular.DateOfBirth], VerificationMethod.Electronic, checks: 5).ShouldBeEmpty();
+        Shape(Both, VerificationMethod.Electronic, checks: 6)
+            .ShouldBe([new DueDiligenceRefusal("IdentityChecks", IdentityVerification.IdentityChecksMessage)]);
+    }
+
+    [Test]
+    public void AVerification_RestsOnAnAnsweredCheckOfItsParty_OfTheParticulars()
+    {
+        var check = Answered(Check());
+
+        IdentityVerification.EvidenceRefusalsOf(Party, Jordan, Both, VerificationMethod.Electronic, [], identityChecks: [check])
+            .ShouldBeEmpty();
+        var verification = IdentityVerification.Record(
+            7, Party, 11, Jordan, Both, VerificationMethod.Electronic, [], Today, null, null, null, 5, "Alex Adviser", At,
+            identityChecks: [check]);
+
+        verification.IdentityChecks.Select(row => (row.IdentityCheckId, row.TenantId)).ShouldBe([(check.Id, 7)]);
+        verification.Source.ShouldBeNull();
+    }
+
+    private static IEnumerable<TestCaseData> ChecksThatCannotBeNamed()
+    {
+        yield return new TestCaseData(null).SetName("AMissingCheck_IsRefused");
+        yield return new TestCaseData(Answered(Check(party: 4))).SetName("ACheckOfAnotherParty_IsRefused");
+        yield return new TestCaseData(Check()).SetName("APendingCheck_IsRefused");
+        yield return new TestCaseData(Cancelled(Check())).SetName("ACancelledCheck_IsRefused");
+        yield return new TestCaseData(Answered(Check(PersonParticulars.Create("Jordan", null, "Lee", Born, null, Today))))
+            .SetName("ACheckOfOtherParticulars_IsRefused");
+    }
+
+    [TestCaseSource(nameof(ChecksThatCannotBeNamed))]
+    public void ACheckThatIsNotAnAnsweredCheckOfThePartysParticulars_IsRefusedAtIdentityChecks(DueDiligenceIdentityCheck? check)
+    {
+        IdentityVerification.EvidenceRefusalsOf(Party, Jordan, Both, VerificationMethod.Electronic, [], identityChecks: [check])
+            .ShouldBe([new DueDiligenceRefusal("IdentityChecks", IdentityVerification.IdentityChecksMessage)]);
+        if (check is not null)
+        {
+            Should.Throw<DomainException>(() => IdentityVerification.Record(
+                7, Party, 11, Jordan, Both, VerificationMethod.Electronic, [], Today, null, null, null, 5, "Alex Adviser", At,
+                identityChecks: [check]));
+        }
+    }
+
+    [Test]
+    public void ACheckWhoseResultsDidNotMatch_MayBeNamed()
+    {
+        var check = Check();
+        check.Answer("IC1", [new IdentityCheckFinding(
+            "Sample credit file", IdentityCheckOutcome.NotMatched, IdentityCheckOutcome.NotMatched, IdentityCheckOutcome.NotChecked, null)], At);
+
+        IdentityVerification.EvidenceRefusalsOf(Party, Jordan, Both, VerificationMethod.Electronic, [], identityChecks: [check])
+            .ShouldBeEmpty();
+    }
+
+    private static DueDiligenceIdentityCheck Check(PersonParticulars? particulars = null, int party = Party) =>
+        DueDiligenceIdentityCheck.Ask(
+            7, 2, party, 11, particulars ?? Jordan, null, new IdentityCheckConsent(Today, "Signed form."), "simulator", "NZ",
+            new DueDiligenceActor(5, "Alex Adviser"), At);
+
+    private static DueDiligenceIdentityCheck Answered(DueDiligenceIdentityCheck check)
+    {
+        check.Answer("IC1", [], At);
+        return check;
+    }
+
+    private static DueDiligenceIdentityCheck Cancelled(DueDiligenceIdentityCheck check)
+    {
+        check.Cancel(new DueDiligenceActor(5, "Alex Adviser"), At);
+        return check;
+    }
+
     private static IdentityVerification Verify(IReadOnlyList<VerifiedParticular> verifies) =>
         IdentityVerification.Record(
             7, Party, 11, Jordan, verifies, VerificationMethod.InPerson, [Passport()], Today, null, null, null, 5,
@@ -381,8 +475,9 @@ public class IdentityVerificationTests
         string? source = null,
         string? reference = null,
         string? note = null,
-        DateOnly? verifiedOn = null) =>
-        IdentityVerification.ShapeRefusalsOf(verifies, method, documents, source, reference, note, verifiedOn ?? Today, Today);
+        DateOnly? verifiedOn = null,
+        int checks = 0) =>
+        IdentityVerification.ShapeRefusalsOf(verifies, method, documents, source, reference, note, verifiedOn ?? Today, Today, checks);
 
     private static string[] Fields(IReadOnlyList<DueDiligenceRefusal> refusals) =>
         refusals.Select(refusal => refusal.Field).ToArray();

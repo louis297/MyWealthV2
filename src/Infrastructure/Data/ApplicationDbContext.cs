@@ -81,6 +81,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
     public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();
     public DbSet<IdentityVerificationDocument> IdentityVerificationDocuments => Set<IdentityVerificationDocument>();
+
+    public DbSet<IdentityVerificationIdentityCheck> IdentityVerificationIdentityChecks => Set<IdentityVerificationIdentityCheck>();
     public DbSet<DocumentRead> DocumentReads => Set<DocumentRead>();
     public DbSet<CustomerRestriction> CustomerRestrictions => Set<CustomerRestriction>();
     public DbSet<TenantRiskRating> TenantRiskRatings => Set<TenantRiskRating>();

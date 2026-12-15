@@ -38,6 +38,8 @@ public interface IApplicationDbContext
 
     DbSet<IdentityVerificationDocument> IdentityVerificationDocuments { get; }
 
+    DbSet<IdentityVerificationIdentityCheck> IdentityVerificationIdentityChecks { get; }
+
     DbSet<DocumentRead> DocumentReads { get; }
 
     DbSet<CustomerRestriction> CustomerRestrictions { get; }

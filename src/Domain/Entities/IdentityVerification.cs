@@ -22,6 +22,19 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>R24: the documents a verification rests on.</summary>
     public const int MaxDocuments = 5;
 
+    /// <summary>Due-diligence-identity-checks R23: the identity checks a verification rests on.</summary>
+    public const int MaxIdentityChecks = 5;
+
+    /// <summary>Due-diligence-identity-checks R23.</summary>
+    public const string IdentityChecksMessage =
+        "IdentityChecks names a check that is not an answered check of this party's name and date of birth.";
+
+    /// <summary>Due-diligence-identity-checks R23.</summary>
+    public const string IdentityChecksVerifiesMessage = "An identity check supports a verification of the name or the date of birth.";
+
+    /// <summary>Due-diligence-identity-checks R24.</summary>
+    public const string CheckOrSourceMessage = "An electronic verification names an identity check or a source.";
+
     public const string VerifiesMessage =
         "Verifies must name one or more of Name, DateOfBirth, Address, SourceOfWealth and SourceOfFunds, without a repeat.";
 
@@ -61,6 +74,8 @@ public class IdentityVerification : BaseAuditableEntity
     public const string WithdrawnMessage = "The verification is already withdrawn.";
 
     private readonly List<IdentityVerificationDocument> _documents = [];
+
+    private readonly List<IdentityVerificationIdentityCheck> _identityChecks = [];
 
     private IdentityVerification()
     {
@@ -167,6 +182,9 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>The documents it rests on.</summary>
     public IReadOnlyList<IdentityVerificationDocument> Documents => _documents;
 
+    /// <summary>Due-diligence-identity-checks R23: the identity checks it rests on.</summary>
+    public IReadOnlyList<IdentityVerificationIdentityCheck> IdentityChecks => _identityChecks;
+
     /// <summary>R28: not withdrawn.</summary>
     public bool IsInForce => WithdrawnAt is null;
 
@@ -200,7 +218,8 @@ public class IdentityVerification : BaseAuditableEntity
         string? sourceReference,
         string? note,
         DateOnly? verifiedOn,
-        DateOnly today)
+        DateOnly today,
+        int identityCheckCount = 0)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Count < 1
@@ -288,7 +307,8 @@ public class IdentityVerification : BaseAuditableEntity
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument?> documents,
-        DueDiligenceRelationship? relationship = null)
+        DueDiligenceRelationship? relationship = null,
+        IReadOnlyList<DueDiligenceIdentityCheck?>? identityChecks = null)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Any(IsSource) && relationship is null)
@@ -352,7 +372,8 @@ public class IdentityVerification : BaseAuditableEntity
         string verifiedByName,
         DateTimeOffset recordedAt,
         Guid? publicId = null,
-        DueDiligenceRelationship? relationship = null)
+        DueDiligenceRelationship? relationship = null,
+        IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
@@ -518,6 +539,23 @@ public class IdentityVerificationDocument
 
     internal static IdentityVerificationDocument Create(int tenantId, int documentId) =>
         new() { TenantId = tenantId, DocumentId = documentId };
+}
+
+/// <summary>Due-diligence-identity-checks R23: an identity check a verification rests on.</summary>
+public class IdentityVerificationIdentityCheck
+{
+    private IdentityVerificationIdentityCheck()
+    {
+    }
+
+    public int VerificationId { get; private set; }
+
+    public int IdentityCheckId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    internal static IdentityVerificationIdentityCheck Create(int tenantId, int identityCheckId) =>
+        new() { TenantId = tenantId, IdentityCheckId = identityCheckId };
 }
 
 /// <summary>

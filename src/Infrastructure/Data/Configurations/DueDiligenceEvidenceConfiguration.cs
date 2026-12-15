@@ -140,6 +140,30 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Navigation(verification => verification.Documents)
             .HasField("_documents")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(verification => verification.IdentityChecks)
+            .WithOne()
+            .HasForeignKey(check => check.VerificationId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceVerifications_TenantId_VerificationId");
+        builder.Navigation(verification => verification.IdentityChecks)
+            .HasField("_identityChecks")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Due-diligence-identity-checks §6.1: the identity checks a verification rests on (script 0089).</summary>
+public class IdentityVerificationIdentityCheckConfiguration : IEntityTypeConfiguration<IdentityVerificationIdentityCheck>
+{
+    public void Configure(EntityTypeBuilder<IdentityVerificationIdentityCheck> builder)
+    {
+        builder.ToTable("DueDiligenceVerificationIdentityChecks");
+        builder.HasKey(check => new { check.VerificationId, check.IdentityCheckId });
+        builder.HasIndex(check => check.IdentityCheckId);
+        builder.HasOne<DueDiligenceIdentityCheck>()
+            .WithMany()
+            .HasForeignKey(check => check.IdentityCheckId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceIdentityChecks_TenantId_IdentityCheckId");
     }
 }
 
