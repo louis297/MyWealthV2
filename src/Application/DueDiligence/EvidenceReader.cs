@@ -205,7 +205,7 @@ internal static class EvidenceReader
         IdentityVerification
             .Unverified(
                 verifications.Where(row => row.PartyId == party.Id),
-                party.Kind == PartyKind.Person ? submission.ParticularsOf(party) : PersonParticulars.Empty,
+                submission.PartyParticularsOf(party),
                 submission.AsksFor(party),
                 RelationshipOf(party, submission))
             .Select(particular => particular.ToString())
@@ -215,7 +215,7 @@ internal static class EvidenceReader
     /// kept.</summary>
     public static IdentityVerificationDto Verification(
         IdentityVerification verification,
-        PersonParticulars now,
+        PartyParticulars now,
         DueDiligenceRelationship? relationship,
         IReadOnlyDictionary<int, Guid> documentIds,
         IReadOnlyDictionary<int, EvidencePersonDto> people) => new(
@@ -231,7 +231,17 @@ internal static class EvidenceReader
                 ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
                 : null,
             verification.SourceOfWealth,
-            verification.SourceOfFunds),
+            verification.SourceOfFunds)
+        {
+            LegalName = verification.LegalName,
+            RegistrationNumber = verification.RegistrationNumber,
+            LegalForm = verification.LegalForm,
+            Country = verification.Country,
+            CountryName = verification.Country is { } country ? CountryName(country) : null,
+            FormedOn = verification.FormedOn,
+            Structure = verification.Structure,
+            Authority = verification.Authority
+        },
         verification.MatchesParticulars(now, relationship),
         verification.Documents.Select(document => documentIds[document.DocumentId]).ToList(),
         verification.VerifiedOn,

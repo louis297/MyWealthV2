@@ -4,14 +4,24 @@ namespace MyWealthV2.Application.DueDiligence;
 /// copy.</summary>
 public sealed record CustomerEvidenceDto(IReadOnlyList<EvidencePartyDto> Parties, EvidenceUploadDto Upload);
 
-/// <summary>R31: a party with what no verification covers, its documents and its verifications, oldest first.</summary>
+/// <summary>R31: a party with what no verification covers, its documents and its verifications, oldest first.
+/// Due-diligence-entities R43: every party of the record, a former one too, and whether a party in the current
+/// submission is under due diligence.</summary>
 public sealed record EvidencePartyDto(
     Guid Id,
     string Kind,
     string Role,
     IReadOnlyList<string> Unverified,
     IReadOnlyList<IdentityDocumentDto> Documents,
-    IReadOnlyList<IdentityVerificationDto> Verifications);
+    IReadOnlyList<IdentityVerificationDto> Verifications)
+{
+    /// <summary>Due-diligence-entities R43: whether the party is not in the current submission.</summary>
+    public bool Former { get; init; }
+
+    /// <summary>Due-diligence-entities R43: left out for a former party.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? UnderDueDiligence { get; init; }
+}
 
 /// <summary>R31, R32: a document; <see cref="Number"/> is masked but on the read of R32. Due-diligence-enhanced R20:
 /// with its group, <c>Identity</c> or <c>Supporting</c>.</summary>
@@ -70,7 +80,8 @@ public sealed record IdentityVerificationDto(
     DateTimeOffset RecordedAt,
     VerificationWithdrawalDto? Withdrawn);
 
-/// <summary>R23: what a verification kept.</summary>
+/// <summary>R23: what a verification kept. Due-diligence-entities R43: of an entity, its structure and an authority
+/// too; <c>null</c> for what it did not verify.</summary>
 public sealed record VerifiedParticularsDto(
     string? FirstName,
     string? MiddleNames,
@@ -78,7 +89,24 @@ public sealed record VerifiedParticularsDto(
     DateOnly? DateOfBirth,
     DueDiligenceAddressDto? Address,
     string? SourceOfWealth,
-    string? SourceOfFunds);
+    string? SourceOfFunds)
+{
+    public string? LegalName { get; init; }
+
+    public string? RegistrationNumber { get; init; }
+
+    public string? LegalForm { get; init; }
+
+    public string? Country { get; init; }
+
+    public string? CountryName { get; init; }
+
+    public DateOnly? FormedOn { get; init; }
+
+    public string? Structure { get; init; }
+
+    public string? Authority { get; init; }
+}
 
 /// <summary>R27.</summary>
 public sealed record VerificationWithdrawalDto(EvidencePersonDto By, DateTimeOffset At, string Reason);

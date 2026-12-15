@@ -48,7 +48,7 @@ public class GetCustomerEvidenceQueryHandler(
         var sameNumber = await EvidenceReader.SameNumberAsync(db, currentUser, customer, documents, cancellationToken);
 
         return new CustomerEvidenceDto(
-            record.Parties
+            record.PartiesIn(submission).Concat(record.FormerParties)
                 .Select(party => new EvidencePartyDto(
                     party.PublicId,
                     party.Kind.ToString(),
@@ -68,11 +68,15 @@ public class GetCustomerEvidenceQueryHandler(
                         .Where(verification => verification.PartyId == party.Id)
                         .Select(verification => EvidenceReader.Verification(
                             verification,
-                            submission.ParticularsOf(party),
+                            submission.PartyParticularsOf(party),
                             EvidenceReader.RelationshipOf(party, submission),
                             documentIds,
                             people))
-                        .ToList()))
+                        .ToList())
+                {
+                    Former = !submission.Holds(party),
+                    UnderDueDiligence = submission.Holds(party) ? record.UnderDueDiligence(party) : null
+                })
                 .ToList(),
             upload);
     }

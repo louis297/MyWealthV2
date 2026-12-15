@@ -127,9 +127,13 @@ public class IdentityDocument : BaseAuditableEntity
     public DocumentGroup Group => GroupOf(Type);
 
     /// <summary>Due-diligence-enhanced R20: the eleven types of KY2 are identity documents, the seven that follow
-    /// supporting documents.</summary>
-    public static DocumentGroup GroupOf(IdentityDocumentType type) =>
-        type >= IdentityDocumentType.InvestmentStatement ? DocumentGroup.Supporting : DocumentGroup.Identity;
+    /// supporting documents. Due-diligence-entities R28: the last five are entity documents.</summary>
+    public static DocumentGroup GroupOf(IdentityDocumentType type) => type switch
+    {
+        >= IdentityDocumentType.TrustDeed => DocumentGroup.Entity,
+        >= IdentityDocumentType.InvestmentStatement => DocumentGroup.Supporting,
+        _ => DocumentGroup.Identity
+    };
 
     /// <summary>R12: the certification, or <c>null</c>.</summary>
     public DocumentCertification? Certification =>
@@ -156,11 +160,15 @@ public class IdentityDocument : BaseAuditableEntity
             return refusals;
         }
 
-        var supporting = GroupOf(type) == DocumentGroup.Supporting;
+        var group = GroupOf(type);
+        var supporting = group != DocumentGroup.Identity;
         switch (PersonParticulars.Normalise(description))
         {
             case null when type == IdentityDocumentType.Other:
                 refusals.Add(new DueDiligenceRefusal(nameof(Description), DescriptionRequiredMessage));
+                break;
+            case null when group == DocumentGroup.Entity:
+                refusals.Add(new DueDiligenceRefusal(nameof(Description), EntityDescriptionMessage));
                 break;
             case null when supporting:
                 refusals.Add(new DueDiligenceRefusal(nameof(Description), SupportingDescriptionMessage));
@@ -184,6 +192,9 @@ public class IdentityDocument : BaseAuditableEntity
         {
             case { } when type == IdentityDocumentType.BankDocument:
                 refusals.Add(new DueDiligenceRefusal(nameof(Number), BankDocumentNumberMessage));
+                break;
+            case { } when group == DocumentGroup.Entity:
+                refusals.Add(new DueDiligenceRefusal(nameof(Number), EntityNumberMessage));
                 break;
             case { } when supporting:
                 refusals.Add(new DueDiligenceRefusal(nameof(Number), SupportingNumberMessage));

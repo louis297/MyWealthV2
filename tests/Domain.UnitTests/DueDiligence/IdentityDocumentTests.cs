@@ -117,13 +117,15 @@ public class IdentityDocumentTests
     }
 
     [Test]
-    public void TheGroup_IsIdentityForTheElevenTypesOfKy2_AndSupportingForTheSeven()
+    public void TheGroup_IsIdentityForTheElevenTypesOfKy2_SupportingForTheSeven_AndEntityForTheFive()
     {
-        Enum.GetValues<IdentityDocumentType>().Length.ShouldBe(18);
+        Enum.GetValues<IdentityDocumentType>().Length.ShouldBe(23);
         foreach (var type in Enum.GetValues<IdentityDocumentType>())
         {
             IdentityDocument.GroupOf(type).ShouldBe(
-                SupportingTypes.Contains(type) ? DocumentGroup.Supporting : DocumentGroup.Identity, type.ToString());
+                type >= IdentityDocumentType.TrustDeed ? DocumentGroup.Entity
+                : SupportingTypes.Contains(type) ? DocumentGroup.Supporting : DocumentGroup.Identity,
+                type.ToString());
         }
 
         IdentityDocument.Record(7, 3, IdentityDocumentType.SaleAgreement, "Agreement for the sale of shares", "AU", null,

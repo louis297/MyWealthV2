@@ -92,11 +92,26 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     /// <summary>Due-diligence-enhanced R17, due-diligence-entities R30: what this submission's level asks to be
     /// verified on <paramref name="party"/>, in the order of <see cref="VerifiedParticular"/>. Every level asks a person
-    /// for the name and the date of birth, and an entity for the name and the structure; the enhanced level also for
-    /// the address and, on the Customer party, for each examined source.</summary>
+    /// under due diligence for the name and the date of birth, an entity that is the Customer for the name and the
+    /// structure, an entity that acts on behalf for the name, and a party that acts on behalf for its authority; the
+    /// enhanced level also asks each of them for the address and the Customer party for each examined source, unless the
+    /// firm stated R27. A related party that is not under due diligence, and a party not in the submission, are asked for
+    /// nothing.</summary>
     public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party)
     {
-        var asks = new List<VerifiedParticular>(5) { VerifiedParticular.Name };
+        if (!Holds(party))
+        {
+            return [];
+        }
+
+        var customer = party.Role == PartyRole.Customer;
+        var standing = StandingOf(party) ?? PartyStanding.Empty;
+        if (!customer && !standing.UnderDueDiligence)
+        {
+            return [];
+        }
+
+        var asks = new List<VerifiedParticular>(6) { VerifiedParticular.Name };
         if (party.Kind == PartyKind.Person)
         {
             asks.Add(VerifiedParticular.DateOfBirth);
@@ -106,7 +121,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         if (Enhanced is { RiskMitigated: null } enhanced)
         {
             asks.Add(VerifiedParticular.Address);
-            if (party.Role == PartyRole.Customer)
+            if (customer)
             {
                 if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth))
                 {
@@ -120,13 +135,26 @@ public class DueDiligenceSubmission : BaseAuditableEntity
             }
         }
 
-        if (party.Kind == PartyKind.Entity)
+        if (customer && party.Kind == PartyKind.Entity)
         {
             asks.Add(VerifiedParticular.Structure);
         }
 
+        if (standing.ActsOnBehalf)
+        {
+            asks.Add(VerifiedParticular.Authority);
+        }
+
         return asks;
     }
+
+    /// <summary>Due-diligence-entities R29: what <paramref name="party"/> holds in this submission that a verification
+    /// may verify.</summary>
+    public PartyParticulars PartyParticularsOf(DueDiligenceParty party) =>
+        new(
+            party.Kind == PartyKind.Person ? ParticularsOf(party) : null,
+            party.Kind == PartyKind.Entity ? EntityOf(party) ?? DueDiligence.EntityParticulars.Empty : null,
+            StandingOf(party)?.Authority);
 
     /// <summary>Due-diligence-enhanced R4: <c>Enhanced</c> when it has an enhanced part, else <c>Standard</c>.</summary>
     public DueDiligenceLevel PreparedLevel =>
