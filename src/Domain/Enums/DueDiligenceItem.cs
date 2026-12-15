@@ -15,5 +15,12 @@ public enum DueDiligenceItem
     LegalForm = 7,
     Country = 8,
     RegistrationNumber = 9,
-    Structure = 10
+    Structure = 10,
+    Trustee = 11,
+    BeneficialOwner = 12,
+    Beneficiaries = 13,
+    LoginHolder = 14,
+    Circumstance = 15,
+    RelatedParty = 16,
+    Authority = 17
 }

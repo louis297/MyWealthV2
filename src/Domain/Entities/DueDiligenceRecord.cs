@@ -437,6 +437,14 @@ public class DueDiligenceRecord : BaseAuditableEntity
         return missing;
     }
 
+    /// <summary>Due-diligence-entities R21: whether <paramref name="party"/> is under due diligence in the current
+    /// submission.</summary>
+    public bool UnderDueDiligence(DueDiligenceParty party) => false;
+
+    /// <summary>Due-diligence-entities R24: what the related party <paramref name="party"/> lacks in the current
+    /// submission.</summary>
+    public IReadOnlyList<DueDiligenceItem> MissingOf(DueDiligenceParty party) => [];
+
     /// <summary>Due-diligence-enhanced R17: what the level of the current submission asks to be verified on
     /// <paramref name="party"/>.</summary>
     public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party) => CurrentSubmission.AsksFor(party);

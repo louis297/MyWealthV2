@@ -356,4 +356,33 @@ public class SaveEntityDueDiligenceTests : TestBase
         (await PutAsync(world.TenantAdmin.AccessToken, south.Customer.PublicId, TrustBody(Robin(southRobin)))).StatusCode
             .ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Test]
+    public async Task TheRead_SaysWhoIsUnderDueDiligence_AndWhatEachRelatedPartyLacks()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+
+        await SaveAsync(token, world.Customer.PublicId, TrustBody(Robin(), Jamie(), TrusteeCompany()));
+
+        var item = await GetAsync(token, world.Customer.PublicId);
+        Missing(item).ShouldContain("RelatedParty");
+        Missing(item).ShouldNotContain("LoginHolder");
+        var parties = item.GetProperty("parties").EnumerateArray().ToList();
+        parties.Select(party => party.GetProperty("underDueDiligence").GetBoolean()).ShouldBe([true, true, true, false]);
+        parties[0].TryGetProperty("missing", out _).ShouldBeFalse();
+        Missing(parties[1]).ShouldBeEmpty();
+        Missing(parties[2]).ShouldBe(["DateOfBirth", "Address"]);
+        Missing(parties[3]).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task ACompanyWithoutItsPeople_LacksABeneficialOwnerAndALoginHolder()
+    {
+        var world = await NominatedWorld.CreateAsync();
+
+        await SaveAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId, CompanyBody());
+
+        Missing(await GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId)).ShouldBe(["BeneficialOwner", "LoginHolder"]);
+    }
 }
