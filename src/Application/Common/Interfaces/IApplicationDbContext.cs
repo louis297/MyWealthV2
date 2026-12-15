@@ -92,6 +92,10 @@ public interface IApplicationDbContext
 
     DbSet<ScreeningHit> ScreeningHits { get; }
 
+    DbSet<DueDiligenceReviewReason> DueDiligenceReviewReasons { get; }
+
+    DbSet<NoUpdateDecision> NoUpdateDecisions { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

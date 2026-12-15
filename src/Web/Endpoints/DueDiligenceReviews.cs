@@ -1,0 +1,49 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
+
+namespace MyWealthV2.Web.Endpoints;
+
+/// <summary>Due-diligence-review §8: the review of the due diligence record of <c>/users/customers/{customerId}</c>.
+/// The reads, a reason by hand and the check on demand take <c>customers.manage</c> or <c>customers.manage-own</c>; the
+/// no-update decision takes <c>due-diligence.approve</c> (R1).</summary>
+public class DueDiligenceReviews : IEndpointGroup
+{
+    public static string RoutePrefix => "/users/customers";
+
+    private const string Base = "{customerId:guid}/due-diligence/review";
+
+    private static readonly AuthorizationPolicy ManageOrOwn = new AuthorizationPolicyBuilder()
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
+        .Build();
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        groupBuilder.MapGet(GetCustomerReviewReasons, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(RaiseReviewReason, $"{Base}/reasons").RequireAuthorization(ManageOrOwn);
+    }
+
+    [EndpointSummary("List the review reasons of a customer's due diligence record")]
+    [EndpointDescription("Every reason of the record that the caller may read, open and closed, newest first; filter status Open or Closed.")]
+    public static async Task<Ok<PagedList<ReviewReasonDto>>> GetCustomerReviewReasons(
+        ISender sender,
+        Guid customerId,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerReviewReasonsQuery(customerId, status, page, pageSize)));
+
+    [EndpointSummary("Raise a review reason by hand")]
+    [EndpointDescription("Says, with a note, why the approved due diligence record should be looked at again. The record is due for review until the reason is closed.")]
+    public static async Task<Created<CreatedIdDto>> RaiseReviewReason(ISender sender, Guid customerId, RaiseReviewReasonCommand command)
+    {
+        command.CustomerId = customerId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/review/reasons", new CreatedIdDto(id));
+    }
+}
