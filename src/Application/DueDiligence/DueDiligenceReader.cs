@@ -153,7 +153,8 @@ internal static class DueDiligenceReader
             : new DueDiligenceEnhancedDto(
                 enhanced.Circumstances.Select(circumstance => circumstance.ToString()).ToList(),
                 enhanced.Reason,
-                enhanced.Examines.Select(source => source.ToString()).ToList());
+                enhanced.Examines.Select(source => source.ToString()).ToList(),
+                enhanced.RiskMitigated);
 
     public static DueDiligencePersonDto Person(PersonParticulars person) => new(
         person.FirstName,

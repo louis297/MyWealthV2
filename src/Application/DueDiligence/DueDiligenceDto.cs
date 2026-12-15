@@ -58,7 +58,8 @@ public sealed record DueDiligenceScreeningDetailDto(
 public sealed record DueDiligenceEnhancedDto(
     IReadOnlyList<string> Circumstances,
     string Reason,
-    IReadOnlyList<string> Examines);
+    IReadOnlyList<string> Examines,
+    string? RiskMitigated = null);
 
 /// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
 /// (due-diligence-evidence R36). Due-diligence-entities R41: a person carries <c>person</c>, an entity <c>entity</c>,

@@ -75,7 +75,9 @@ public class DueDiligenceSubmission : BaseAuditableEntity
                     (CircumstanceHighRiskCountry, EnhancedCircumstance.HighRiskCountry),
                     (CircumstancePoliticallyExposedPerson, EnhancedCircumstance.PoliticallyExposedPerson),
                     (CircumstanceUnusualTransactions, EnhancedCircumstance.UnusualTransactions),
-                    (CircumstanceAssessedRisk, EnhancedCircumstance.AssessedRisk)
+                    (CircumstanceAssessedRisk, EnhancedCircumstance.AssessedRisk),
+                    (CircumstancePersonalAssetVehicle, EnhancedCircumstance.PersonalAssetVehicle),
+                    (CircumstanceNomineeArrangement, EnhancedCircumstance.NomineeArrangement)
                 }
                 .Where(entry => entry.Set).Select(entry => entry.Circumstance).ToList(),
             reason,
@@ -84,7 +86,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
                     (ExaminesSourceOfWealth, ExaminedSource.SourceOfWealth),
                     (ExaminesSourceOfFunds, ExaminedSource.SourceOfFunds)
                 }
-                .Where(entry => entry.Set).Select(entry => entry.Source).ToList())
+                .Where(entry => entry.Set).Select(entry => entry.Source).ToList(),
+            RiskMitigated)
         : null;
 
     /// <summary>Due-diligence-enhanced R17, due-diligence-entities R30: what this submission's level asks to be
@@ -99,7 +102,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
             asks.Add(VerifiedParticular.DateOfBirth);
         }
 
-        if (Enhanced is { } enhanced)
+        // Due-diligence-entities R27: with the statement, the enhanced level asks for no address and no source.
+        if (Enhanced is { RiskMitigated: null } enhanced)
         {
             asks.Add(VerifiedParticular.Address);
             if (party.Role == PartyRole.Customer)
@@ -502,6 +506,9 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         CircumstancePoliticallyExposedPerson = circumstances.Contains(EnhancedCircumstance.PoliticallyExposedPerson);
         CircumstanceUnusualTransactions = circumstances.Contains(EnhancedCircumstance.UnusualTransactions);
         CircumstanceAssessedRisk = circumstances.Contains(EnhancedCircumstance.AssessedRisk);
+        CircumstancePersonalAssetVehicle = circumstances.Contains(EnhancedCircumstance.PersonalAssetVehicle);
+        CircumstanceNomineeArrangement = circumstances.Contains(EnhancedCircumstance.NomineeArrangement);
+        RiskMitigated = enhanced?.RiskMitigated;
         ExaminesSourceOfWealth = enhanced?.ExaminesSource(ExaminedSource.SourceOfWealth) ?? false;
         ExaminesSourceOfFunds = enhanced?.ExaminesSource(ExaminedSource.SourceOfFunds) ?? false;
     }

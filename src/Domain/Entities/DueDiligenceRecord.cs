@@ -285,6 +285,12 @@ public class DueDiligenceRecord : BaseAuditableEntity
             throw new DomainException(PartyStanding.HoldsLoginMessage);
         }
 
+        // R25, R27: what the enhanced part may say for this kind of holder.
+        if (enhanced?.RefusalsFor(holderKind) is [var enhancedRefusal, ..])
+        {
+            throw new DomainException(enhancedRefusal.Message);
+        }
+
         if (KindChangeRefusal(holderKind, withEvidence?.Contains(customerParty.PublicId) == true) is { } kindRefusal)
         {
             throw new DomainException(kindRefusal);
@@ -459,6 +465,17 @@ public class DueDiligenceRecord : BaseAuditableEntity
             if (!standings.Any(standing => standing.HoldsLogin))
             {
                 missing.Add(DueDiligenceItem.LoginHolder);
+            }
+
+            // R26: a trust, and a company with a nominee, are prepared at the enhanced level with their circumstance.
+            var circumstances = submission.Enhanced?.Circumstances ?? [];
+            var nominee = standings.Any(standing =>
+                standing.Positions.Contains(PartyPosition.NomineeDirector)
+                || standing.Positions.Contains(PartyPosition.NomineeShareholder));
+            if ((HolderKind == HolderKind.Trust && !circumstances.Contains(EnhancedCircumstance.PersonalAssetVehicle))
+                || (HolderKind == HolderKind.Company && nominee && !circumstances.Contains(EnhancedCircumstance.NomineeArrangement)))
+            {
+                missing.Add(DueDiligenceItem.Circumstance);
             }
         }
 

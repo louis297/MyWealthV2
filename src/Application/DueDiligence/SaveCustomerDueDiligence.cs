@@ -274,12 +274,30 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
             // Due-diligence-enhanced R6 to R9: the shape of the enhanced part, each field at its own key.
             if (command.Enhanced is { } enhanced)
             {
-                foreach (var refusal in EnhancedDueDiligence.RefusalsOf(
-                             DueDiligenceBodies.Names<EnhancedCircumstance>(enhanced.Circumstances),
-                             enhanced.Reason,
-                             DueDiligenceBodies.Names<ExaminedSource>(enhanced.Examines)))
+                var circumstances = DueDiligenceBodies.Names<EnhancedCircumstance>(enhanced.Circumstances);
+                var shape = EnhancedDueDiligence.RefusalsOf(
+                    circumstances,
+                    enhanced.Reason,
+                    DueDiligenceBodies.Names<ExaminedSource>(enhanced.Examines),
+                    enhanced.RiskMitigated);
+                foreach (var refusal in shape)
                 {
                     context.AddFailure(refusal.Field, refusal.Message);
+                }
+
+                // Due-diligence-entities R25, R27: what the enhanced part may say for this kind of holder.
+                if (holderKind is { } enhancedKind)
+                {
+                    foreach (var refusal in EnhancedDueDiligence.RefusalsFor(
+                                 enhancedKind,
+                                 circumstances ?? [],
+                                 PersonParticulars.Normalise(enhanced.RiskMitigated) is not null))
+                    {
+                        if (!shape.Any(other => other.Field == refusal.Field))
+                        {
+                            context.AddFailure(refusal.Field, refusal.Message);
+                        }
+                    }
                 }
             }
 
@@ -532,7 +550,8 @@ internal static class DueDiligenceBodies
             : EnhancedDueDiligence.Create(
                 Names<EnhancedCircumstance>(enhanced.Circumstances)!,
                 enhanced.Reason,
-                Names<ExaminedSource>(enhanced.Examines)!);
+                Names<ExaminedSource>(enhanced.Examines)!,
+                enhanced.RiskMitigated);
 
     /// <summary>The values of a list of names, or <c>null</c> when the list is left out or names something unknown.
     /// A reserved name, such as the circumstance <c>Trust</c>, has no value and is unknown.</summary>

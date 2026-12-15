@@ -10,7 +10,7 @@ public sealed class EnhancedDueDiligence : ValueObject
     public const int ReasonMaxLength = 1000;
 
     public const string CircumstancesMessage =
-        "Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions and AssessedRisk, without a repeat.";
+        "Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions, AssessedRisk, PersonalAssetVehicle and NomineeArrangement, without a repeat.";
 
     public const string ReasonMessage = "Reason is required and must be at most 1000 characters.";
 
@@ -23,12 +23,52 @@ public sealed class EnhancedDueDiligence : ValueObject
 
     public const string RiskMitigatedLengthMessage = "RiskMitigated must be at most 1000 characters.";
 
-    /// <summary>Due-diligence-entities R27.</summary>
+    public const int RiskMitigatedMaxLength = 1000;
+
+    private static readonly EnhancedCircumstance[] OfAnyone =
+    [
+        EnhancedCircumstance.HighRiskCountry, EnhancedCircumstance.PoliticallyExposedPerson,
+        EnhancedCircumstance.UnusualTransactions, EnhancedCircumstance.AssessedRisk
+    ];
+
+    /// <summary>Due-diligence-entities R27: why the firm is satisfied without verifying the address and the source, or
+    /// null.</summary>
     public string? RiskMitigated { get; private init; }
 
-    public static IReadOnlyList<EnhancedCircumstance> AllowedFor(HolderKind holderKind) => [];
+    /// <summary>Due-diligence-entities R25: the circumstances a kind of holder may have. <c>PersonalAssetVehicle</c> for a
+    /// trust and a company, <c>NomineeArrangement</c> for a company.</summary>
+    public static IReadOnlyList<EnhancedCircumstance> AllowedFor(HolderKind holderKind) => holderKind switch
+    {
+        HolderKind.Trust => [.. OfAnyone, EnhancedCircumstance.PersonalAssetVehicle],
+        HolderKind.Company => [.. OfAnyone, EnhancedCircumstance.PersonalAssetVehicle, EnhancedCircumstance.NomineeArrangement],
+        _ => OfAnyone
+    };
 
-    public IReadOnlyList<DueDiligenceRefusal> RefusalsFor(HolderKind holderKind) => [];
+    /// <summary>Due-diligence-entities R25, R27: the refusals of this enhanced part for <paramref name="holderKind"/>: a
+    /// circumstance the kind cannot have, and the statement of R27 on anything but a trust whose only circumstance is
+    /// <c>PersonalAssetVehicle</c>.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> RefusalsFor(HolderKind holderKind) =>
+        RefusalsFor(holderKind, Circumstances, RiskMitigated is not null);
+
+    /// <summary>Due-diligence-entities R25, R27, for the values as sent.</summary>
+    public static IReadOnlyList<DueDiligenceRefusal> RefusalsFor(
+        HolderKind holderKind, IReadOnlyList<EnhancedCircumstance> circumstances, bool riskMitigated)
+    {
+        var refusals = new List<DueDiligenceRefusal>(2);
+        var allowed = AllowedFor(holderKind);
+        if (circumstances.Any(circumstance => !allowed.Contains(circumstance)))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Circumstances), CircumstancesOfKindMessage));
+        }
+
+        if (riskMitigated
+            && (holderKind != HolderKind.Trust || circumstances is not [EnhancedCircumstance.PersonalAssetVehicle]))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RiskMitigated), RiskMitigatedMessage));
+        }
+
+        return refusals;
+    }
 
     private EnhancedDueDiligence(
         IReadOnlyList<EnhancedCircumstance> circumstances,
@@ -40,7 +80,7 @@ public sealed class EnhancedDueDiligence : ValueObject
         Examines = examines;
     }
 
-    /// <summary>R7: one to four circumstances, in the order of <see cref="EnhancedCircumstance"/>.</summary>
+    /// <summary>R7, due-diligence-entities R25: one to six circumstances, in the order of <see cref="EnhancedCircumstance"/>.</summary>
     public IReadOnlyList<EnhancedCircumstance> Circumstances { get; }
 
     /// <summary>R8: why the enhanced level applies, trimmed.</summary>
@@ -76,6 +116,11 @@ public sealed class EnhancedDueDiligence : ValueObject
             refusals.Add(new DueDiligenceRefusal(nameof(Examines), ExaminesMessage));
         }
 
+        if (PersonParticulars.Normalise(riskMitigated) is { Length: > RiskMitigatedMaxLength })
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RiskMitigated), RiskMitigatedLengthMessage));
+        }
+
         return refusals;
     }
 
@@ -87,7 +132,7 @@ public sealed class EnhancedDueDiligence : ValueObject
         IReadOnlyList<ExaminedSource> examines,
         string? riskMitigated = null)
     {
-        if (RefusalsOf(circumstances, reason, examines).FirstOrDefault() is { } refusal)
+        if (RefusalsOf(circumstances, reason, examines, riskMitigated).FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }
@@ -95,7 +140,10 @@ public sealed class EnhancedDueDiligence : ValueObject
         return new EnhancedDueDiligence(
             circumstances.Order().ToList(),
             DueDiligenceRecord.Text(reason, ReasonMaxLength)!,
-            examines.Order().ToList());
+            examines.Order().ToList())
+        {
+            RiskMitigated = PersonParticulars.Normalise(riskMitigated)
+        };
     }
 
     protected override IEnumerable<object> GetEqualityComponents()
@@ -103,6 +151,7 @@ public sealed class EnhancedDueDiligence : ValueObject
         yield return string.Join(",", Circumstances);
         yield return Reason;
         yield return string.Join(",", Examines);
+        yield return RiskMitigated ?? string.Empty;
     }
 
     /// <summary>One to <paramref name="max"/> defined values, without a repeat.</summary>
