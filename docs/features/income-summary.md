@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-07
+last_updated: 2026-12-15
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -217,7 +217,7 @@ What the example shows:
 | R16 | **Access.** No new permission. As fif-report R2 and R3: `reports.customer.create` to request and `reports.customer.read` to list and download; a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other `customerId`, a Customer of another Tenant, a missing one, a report that is not granted or not active → 404; missing / dead Bearer → 401, never 302; a SystemAdmin → 403. An execution is seen as every Customer-scoped execution is (reports §8.1). |
 | R17 | **Manual only, one Customer per request.** As fif-report R4 and R5: no schedule and no event trigger, a schedule that names the report → 404, also when a SystemAdmin has added `"scheduled"` to the catalog row; no run over every Customer of a Tenant or of an Adviser. |
 | R18 | **Parameters.** `{ "customerId": "uuid", "taxYear": 2026 }`, with the checks and the messages of fif-report R6 and R7, word for word: both required (400 `errors.customerId`, `errors.taxYear`); `taxYear` a JSON whole number, and no other field (400 `errors.parameters`); below 2009 → 400 `errors.taxYear`, `taxYear must be 2009 or later.`; a tax year that has not ended, or whose 31 March is not final yet → 400 `errors.taxYear`, `Tax year {Y} can be reported from 2 April {Y}.` The stored snapshot is `{ customerId, taxYear }`. The summary reads no price, but it is a field of the tax year read and takes the tax years that read answers (tax-year-events R4). |
-| R19 | **Any tax residency.** The report is made for a Customer whose tax residency is `NewZealand` or `Overseas`, and the request does not read the tax profile. The summary lists what was paid and what was taken, which does not depend on the residency; NRWT is taken only from an `Overseas` Customer (interest-run R4, dividends R33), and this is the report that lists it. The generator reads the residency on file, and the PDF prints it and chooses statement 2 by it (R25). The profile has no date: it is the residency when the report is made, not that of the tax year. Sources: S2 ¶5, a person who is not tax resident applies "the ordinary tax rules to your New Zealand sourced income"; S6, "If you are not a New Zealand tax resident, you'll need to file an IR3NR instead." |
+| R19 | **Any tax residency.** The report is made for a Customer whose tax residency is `NewZealand` or `Overseas`, and the request does not read the tax profile. The summary lists what was paid and what was taken, which does not depend on the residency; NRWT is taken only from an `Overseas` Customer (interest-run R4, dividends R33), and this is the report that lists it. The generator reads the residency on file, and the PDF prints it and chooses statement 2 by it (R25). The profile has no date: it is the residency when the report is made, not that of the tax year. Sources: S2 ¶5, a person who is not tax resident applies "the ordinary tax rules to your New Zealand sourced income"; S6, "If you are not a New Zealand tax resident, you'll need to file an IR3NR instead." **Any kind of holder.** The report is also made for a Customer whose kind of holder is `Company` or `Trust`: what was paid and what was taken does not depend on the kind. Its sentences about Inland Revenue's individual return are written for one person, and they are not changed for another holder ([due-diligence-entities.md](due-diligence-entities.md) R39; accepted 2026-12-15, not landed). |
 
 ### 4.3 Generation
 
@@ -695,6 +695,7 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R19: the report is made for every kind of holder, and its sentences stay those for one person (note). No rule changed. Accepted, not landed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R21: a later request can differ, by its R7 for a closed tax year. R24: the header line. R25: the two forms of statement 8 and their source. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R21: a rate added later no longer makes a closed tax year differ. R25: the closed form of statement 8 no longer names a rate |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R3: a `Fee` Transaction gives no item (note) |

@@ -1,6 +1,6 @@
 ---
 title: "Companies, trusts and related parties"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-15
@@ -62,7 +62,7 @@ It adds no route. Every new thing travels on the routes of the six specs before 
 
 New: two tables and columns or constraints in seven more (one script); the kinds `Company` and `Trust`; the party kind `Entity` and the party role `Related`; five document types; two things a verification verifies; two circumstances; `rwtRates` on the tax profile; six glossary terms. No route, permission, problem code, domain event, outbox event, port, job, setting or AppHost resource. No change to a BFF allow-list or the simulator. No page: the pages are a portal spec that follows (§9).
 
-**Status is `review` (2026-12-15).** It is not a build contract. The twenty-seven points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-15), not landed.** It is a build contract. The twenty-seven points of §11 were confirmed as recommended on 2026-12-15. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which fills in such a record has found the beneficial owners of a customer or has met the law (roadmap P9). §11 names what was read for it.
 
@@ -814,7 +814,7 @@ No Simulator.Tests: the simulator does not change. No portal test: no page chang
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) left "the legal structure of the holder" to a later KYC domain; due-diligence-records R5 put it on the record, and this spec opens its values. The ADR gets a dated line when this spec is accepted.
+No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) left "the legal structure of the holder" to a later KYC domain; due-diligence-records R5 put it on the record, and this spec opens its values. The ADR got a dated line with the acceptance.
 
 | Item | Lock |
 | --- | --- |
@@ -861,9 +861,9 @@ Read on 2026-12-15. From local copies (roadmap §11, S2, S17, S18, S21): of the 
 
 Not read for this spec: the Department's guidance on limited partnerships, on sole traders and partnerships, on clubs and societies and on co-operatives, whose kinds this spec does not open; its guidance on identifying a politically exposed person, which the two guidance documents name and which was not found on the page on 2026-12-11; the class exemption for a person who acts by electronic means (Part 19 of the notice of 2018), which the guidance names; Inland Revenue on the income tax and on the FIF rules of a company or a trust; the Trusts Act 2019 and the Companies Act 1993. Not checked: whether a rule made under section 156B adds to sections 15, 22 or 23 or to regulations 11 and 11A; whether a later version of the Act, of the regulations or of the four guidance documents exists; where the bill stands. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-seven were confirmed as recommended on 2026-12-15.
 
 1. **Two kinds open, and no other** (R4; the item's "and others the spec names"). Recommended: `Company` and `Trust`. Each further kind has rules of its own in the regulations (a nominee general partner, the partners of a partnership), and none is as common among the Customers of an adviser. Alternative: a kind `Other` with a description, which would take anything and ask for nothing in particular.
 2. **The kind is fixed after a decision** (R6; due-diligence-decision, "Found while building": "KY8 decides whether a record can change its kind"). Recommended: a person and their trust are two holders with two sets of assets, so a different kind is a different Customer; before a decision and before any evidence, a wrong choice is corrected. The kind then needs no place in a submission. Alternative: the kind in each submission, changed by a new one, which asks what becomes of the Customer party and of its evidence.
@@ -957,17 +957,17 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-15), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 8 and KY8: its spec and what it decided. §8: Q3 is written as rules, with the rule ids. §2: the row on enhanced due diligence says which of the three is regulation 12. §10: the documents the item touches, the FIF report among them. §11: S4, S5 and S6 read in full, and the guidance on acting on behalf; S17, principle 3A in full. With the code: §1.1, §1.2 and §3, what the platform holds and does |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 8 and KY8: its spec and what it decided. §8: Q3 is written as rules, with the rule ids. §2: the row on enhanced due diligence says which of the three is regulation 12. §10: the documents the item touches, the FIF report among them. §11: what was read of S2, S4, S5, S6, S17, S18, S19 and S21. With the code: §1.1, §1.2 and §3, what the platform holds and does |
 | [due-diligence-records.md](due-diligence-records.md) | R5: three kinds, none reserved, and when the kind may change. R7: a party of the kind `Entity` and of the role `Related`; the parties of a submission. R18: the names of `missing` by kind. R20, R22, R24: the new fields of the reads and the write. §2 "Out" and "Still open": companies and trusts have their spec. History row |
 | [due-diligence-evidence.md](due-diligence-evidence.md) | R8, R9: five entity document types and the group `Entity`. R22, R23: a verification on an entity, `Structure` and `Authority`. R28: what a level asks of each party. R31: former parties and what a verification kept. R35: the Customer's read. §2 "Out" and "Still open". History row |
-| [due-diligence-decision.md](due-diligence-decision.md) | R7, R9: ready and "rests on" over every party of the submission. R11, R12: a new submission copies the parties, a discard clears them. R20: a decided submission keeps its parties. "Found while building": the kind of holder is fixed after a decision, so no snapshot keeps it. "Still open": that line leaves. History row |
-| [due-diligence-enhanced.md](due-diligence-enhanced.md) | R7: six circumstances, `PersonalAssetVehicle` in place of the reserved `Trust`, and what `PoliticallyExposedPerson` means for an entity. R13: no indicator is added for the kind. R14, R28: a third and a fourth thing require the level. R17: the table of this spec's R30. R18: the exception for a trust is `riskMitigated`. §2 "Out" and "Still open". History row |
-| [due-diligence-screening.md](due-diligence-screening.md) | R11, R13, R16, R34, R41: a screening is asked of each person under due diligence. R12, R15: a party in the current submission. "Found while writing": the line on KY8. §2 "Out" and "Still open". History row |
-| [due-diligence-review.md](due-diligence-review.md) | R12: the name of an entity, and a trustee's family name. R17: no kind is added for a change of the people. "Still open": that line leaves. History row |
+| [due-diligence-decision.md](due-diligence-decision.md) | R7, R9: ready and "rests on" over every party of the submission. R11, R12: a new submission copies the parties, a discard clears them. R20: a decided submission keeps its parties. "Found while building" and "Still open": the kind of holder is fixed after a decision, so no snapshot keeps it. History row |
+| [due-diligence-enhanced.md](due-diligence-enhanced.md) | R6: `riskMitigated`. R7: six circumstances, `PersonalAssetVehicle` in place of the reserved `Trust`, and what `PoliticallyExposedPerson` means for an entity. R13: no indicator is added for the kind. R14, R28: a third and a fourth thing require the level. R17: the table of this spec's R30. R18: the exception for a trust is `riskMitigated`. §2 "Out" and "Still open". History row |
+| [due-diligence-screening.md](due-diligence-screening.md) | R11, R13, R16, R34, R41: a screening is asked of each person under due diligence. R12, R15: a party in the current submission. R33: a hit of a former party holds nothing. R42: the parties of the screening read. "Found while writing": the line on KY8. §2 "Out" and "Still open". History row |
+| [due-diligence-review.md](due-diligence-review.md) | R12: the name of an entity, and a trustee's family name. R17: no kind is added for a change of the people. §2 "Out" and "Still open": that kind is not taken up. A new section, History |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a Customer may be a company or a trust, with one login that a party of its record holds. R3: `Name` for an entity. History row |
 | [interest-run.md](interest-run.md) | R2, R3: the rates by kind of holder, and `rwtRates`. R4: the rates and the 28 % of a company, with the source. §2 "Out" and "Still open": companies leave the list; trustees stay with a note. History row |
 | [dividends.md](dividends.md) | R33: unchanged for every kind of holder; one clause. History row |
@@ -977,15 +977,15 @@ The plan. Each doc is changed in place when this spec is accepted, and the rows 
 | [accounts.md](accounts.md), [custody-modes.md](custody-modes.md), [withdrawals.md](withdrawals.md) | None. Checked at acceptance: an account opens for an approved record of any kind, and a nominated bank account does not read the kind |
 | [tenants.md](tenants.md), [simulator.md](simulator.md), [architecture.md](../architecture.md) | None: no setting, no party, no port, no job |
 | [api-design.md](../api-design.md) | §6: the Customers row. §7.4: the fields and the cases of the changed routes. Change log. No route, permission or code |
-| [domain-model.md](../domain-model.md) | A new section §8.37: the kinds, a party's kind and role, `EntityParticulars`, `PartyStanding`, the parties of a submission. §8.31 to §8.36 point to it. §7: the line on KYC. Change log |
+| [domain-model.md](../domain-model.md) | A new section §8.37: the kinds, a party's kind and role, `EntityParticulars`, `PartyStanding`, the parties of a submission. §8.31 points to it. §7: the line on KYC. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.32 for the two tables and the columns. Change log |
 | [adr/0020-account-custody-mode.md](../adr/0020-account-custody-mode.md) | A line under "Links": the kinds `Company` and `Trust` are open. The body is not rewritten |
-| [glossary.md](../glossary.md) | The six terms: accepted. "Party (of a due diligence record)", "Kind of holder", "Particulars", "Due diligence record", "Circumstance (of enhanced due diligence)", "Customer", "Tax profile", "Verification (of identity)", "Identity document", "Screening": one clause each |
+| [glossary.md](../glossary.md) | The six terms: accepted. "Party (of a due diligence record)", "Kind of holder", "Particulars", "Due diligence record", "Circumstance (of enhanced due diligence)", "Enhanced due diligence", "Customer", "Tax profile", "Verification (of identity)", "Identity document", "Screening": one clause each |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the write of the record now carries the particulars of several people |
 | [known-issues/four-eyes-rule-separates-accounts.md](../known-issues/four-eyes-rule-separates-accounts.md) | None: no decision is added |
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | "Still open": the pages of a company and a trust are a portal spec of their own; until it lands the pages are a contract for an individual's record only. No rule changes |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | None: no route and no allow-list change |
 | [rich-demo-seed.md](rich-demo-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | With the code. rich-demo-seed: a rule for the three Customers, R4 for the top-up run, §9 for the coverage. The other: one line |
 | [demo-tenant-seed.md](demo-tenant-seed.md), [smoke-test.md](../smoke-test.md) | None |
-| [function-plan.md](../function-plan.md) | §7: the row "KYC / AML", and "Households, joint accounts, trusts": a trust can be a Customer for due diligence; its tax and joint accounts stay out. With the code: §3 and §4, what is built |
+| [function-plan.md](../function-plan.md) | §7: the row "KYC / AML", and "Households, joint accounts, trusts": a trust or a company can be a Customer for due diligence; its tax and joint accounts stay out. Change log. With the code: §3 and §4, what is built |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY8 accepted. "Current work" of the README names this spec as open |

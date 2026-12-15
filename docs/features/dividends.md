@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-11
+last_updated: 2026-12-15
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -140,7 +140,7 @@ Worked examples, used by the tests (R33, R34):
 - A reinvestment election per Instrument or per dividend, and an election by the Customer in the Customer Portal (roadmap D6)
 - Reinvestment of a hand-entered dividend, and on an Account that follows a portfolio or is in another currency than the Instrument (R18)
 - Double tax agreement rates of NRWT, the 15 % rate on a fully imputed cash dividend, supplementary dividends, and the 0 % rate of a non-portfolio holder. An overseas Customer is withheld at 30 % on a New Zealand dividend (R33)
-- RWT-exempt status, holders that are not individuals, and listed PIE dividends (interest-run §2 leaves the same out)
+- RWT-exempt status, holders that are not individuals, and listed PIE dividends (interest-run §2 leaves the same out) A company and a trust can be Customers with KY8; the RWT on a dividend is the same for them ([due-diligence-entities.md](due-diligence-entities.md) R37; accepted 2026-12-15, not landed).
 - Trans-Tasman imputation: an imputation credit on a foreign company's dividend
 - The FIF rules. RWT is deducted from a foreign dividend whatever the Customer's FIF method; the refund of [future-plans.md](../future-plans.md) §1 step 6 is not built
 - Paying the withheld tax to Inland Revenue, the investment income report, a dividend statement or tax certificate for the Customer
@@ -257,7 +257,7 @@ Amends [corporate-actions.md](corporate-actions.md) R24–R27 and R33, [interest
 | ID | Rule |
 | --- | --- |
 | R32 | **Amounts in the Account's currency.** When the Account's currency is the quote currency, the posting uses the entitlement's `grossAmount`, `imputationCredit` and `foreignTax` as stored. Otherwise (roadmap D13) each of the three is converted with `IFxRate` for the UTC date of `bookedAt` and rounded to the Account currency's `DecimalPlaces`, as a sell in another currency is (orders R34), and the Transaction stores the rate in an FX detail. With no rate the entitlement stays `Pending` and is tried again on every run. |
-| R33 | **Withholding.** The New Zealand tax on a dividend follows the Customer's `taxResidency` (interest-run R2) when the Transaction is built, and the dividend's `taxSource`. `irdNumberHeld` and `rwtRatePercent` are not used: the RWT rate on dividends is one rate for everyone. The rates are constants in Domain (`WithholdingRates`) and change only with an amendment to this spec. Sources, read 2026-11-24: Inland Revenue, "Resident withholding tax (RWT) on dividends - payer's guide" (IR284, October 2025) for the 33 % rate, the formula `(a × (b + c)) − c` with `c` the imputation credit plus the foreign withholding tax of a company not resident in New Zealand, "if the calculation results in a negative amount, no RWT", and the duty of a custodian that receives dividends without RWT to withhold it; "Using the right resident withholding tax rate" (`ird.govt.nz/rwt-rate`, last updated 23 Sep 2026) for 33 % as the only rate on dividends; "NRWT - payer's guide" (IR291, March 2026) for 30 % of the gross dividend, imputation credits excluded, where no double tax agreement applies. |
+| R33 | **Withholding.** The New Zealand tax on a dividend follows the Customer's `taxResidency` (interest-run R2) when the Transaction is built, and the dividend's `taxSource`. `irdNumberHeld` and `rwtRatePercent` are not used: the RWT rate on dividends is one rate for everyone. The rates are constants in Domain (`WithholdingRates`) and change only with an amendment to this spec. Sources, read 2026-11-24: Inland Revenue, "Resident withholding tax (RWT) on dividends - payer's guide" (IR284, October 2025) for the 33 % rate, the formula `(a × (b + c)) − c` with `c` the imputation credit plus the foreign withholding tax of a company not resident in New Zealand, "if the calculation results in a negative amount, no RWT", and the duty of a custodian that receives dividends without RWT to withhold it; "Using the right resident withholding tax rate" (`ird.govt.nz/rwt-rate`, last updated 23 Sep 2026) for 33 % as the only rate on dividends; "NRWT - payer's guide" (IR291, March 2026) for 30 % of the gross dividend, imputation credits excluded, where no double tax agreement applies. This holds for a Customer of every kind of holder: a company and a trust are withheld on a dividend as a person is ([due-diligence-entities.md](due-diligence-entities.md) R37; accepted 2026-12-15, not landed). |
 
 | Customer | `taxSource` | New Zealand tax | Rate | Amount |
 | --- | --- | --- | --- | --- |
@@ -759,6 +759,7 @@ What changed in this file after it landed. The text of each change is in git (`g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R33: the same withholding for every kind of holder (note). No rule changed. Accepted, not landed |
 | 2026-11-27 | [external-income.md](external-income.md) | R39: the amount per share and the ex-date are optional on a hand-entered dividend. R43: `Dividend` allowed by hand on an External account on its own route. R50: `corporateActionId`, `amountPerShare` and `exDate` may be `null`. §2 Out and "still open" |
 | 2026-11-27 | [instrument-tax-attributes.md](instrument-tax-attributes.md) | R3: the tax source is not checked against the Instrument's issuer country |
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R3: the tax year read marks a disagreement with the issuer country. R37: a dividend is in the tax year of its `bookedAt` |
