@@ -97,6 +97,9 @@ public class WebApiFactory(
             services.RemoveAll<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>();
             services.AddSingleton<DueDiligence.FakeIdentityCheckConnections>();
             services.AddSingleton<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>(sp => sp.GetRequiredService<DueDiligence.FakeIdentityCheckConnections>());
+            services.RemoveAll<MyWealthV2.Application.DueDiligence.IIdentityChecks>();
+            services.AddSingleton<DueDiligence.InMemoryIdentityChecks>();
+            services.AddSingleton<MyWealthV2.Application.DueDiligence.IIdentityChecks>(sp => sp.GetRequiredService<DueDiligence.InMemoryIdentityChecks>());
             services.RemoveAll<MyWealthV2.Application.Broker.IBrokerConnections>();
             services.AddSingleton<Broker.FakeBrokerConnections>();
             services.AddSingleton<MyWealthV2.Application.Broker.IBrokerConnections>(sp => sp.GetRequiredService<Broker.FakeBrokerConnections>());
