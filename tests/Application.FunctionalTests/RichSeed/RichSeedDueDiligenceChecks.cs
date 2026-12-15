@@ -213,7 +213,9 @@ internal static class RichSeedDueDiligenceChecks
 
     // due-diligence-review §9.1: four approved Customers due for review, as far as the scale has them, each in its state,
     // and a match on a sanctions list after the approval. No scheduled review: the seed approves on the day it runs.
-    internal static async Task Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer(bool answered = true)
+    // After a top-up run (topUp), the change that waits answers nothing, and the match is gone with the screenings the
+    // whole-run test removed before.
+    internal static async Task Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer(bool topUp = false)
     {
         var settings = RichSeedWholeRunTests.Settings;
         var plan = RichSeedPeople.Plan(settings);
@@ -238,7 +240,7 @@ internal static class RichSeedDueDiligenceChecks
                     break;
                 case "Answered":
                     (reason.Kind, reason.Status).ShouldBe((ReviewReasonKind.RaisedByPerson, ReviewReasonStatus.Open));
-                    if (answered)
+                    if (!topUp)
                     {
                         record.ChangeStatus.ShouldBe(DueDiligenceSubmissionStatus.Submitted);
                         (await db.DueDiligenceRecords.AsNoTracking().IgnoreQueryFilters()
@@ -261,8 +263,16 @@ internal static class RichSeedDueDiligenceChecks
         }
 
         var (restricted, _) = RichSeedDueDiligence.RestrictedCustomers(settings, plan);
-        (await ReasonsOfAsync(db, (await RecordOfAsync(restricted.Email)).Id)).ShouldHaveSingleItem().Kind
-            .ShouldBe(ReviewReasonKind.ScreeningMatch);
+        var match = await ReasonsOfAsync(db, (await RecordOfAsync(restricted.Email)).Id);
+        if (topUp)
+        {
+            match.ShouldBeEmpty();
+        }
+        else
+        {
+            match.ShouldHaveSingleItem().Kind.ShouldBe(ReviewReasonKind.ScreeningMatch);
+        }
+
         (await db.DueDiligenceReviewReasons.IgnoreQueryFilters().CountAsync(reason => reason.Kind == ReviewReasonKind.ScheduledReview))
             .ShouldBe(0);
     }
@@ -308,6 +318,11 @@ internal static class RichSeedDueDiligenceChecks
             DECLARE @records TABLE ([Id] int);
             INSERT INTO @records SELECT [r].[Id] FROM [DueDiligenceRecords] AS [r]
                 JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DELETE FROM [DueDiligenceSubmissionReviewReasons]
+                WHERE [ReasonId] IN (SELECT [Id] FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceNoUpdateDecisions] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceReviewChecks] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceScreeningHitActions]
                 WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
             DELETE FROM [DueDiligenceScreeningResults]
@@ -372,6 +387,11 @@ internal static class RichSeedDueDiligenceChecks
                 JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
             DECLARE @parties TABLE ([Id] int);
             INSERT INTO @parties SELECT [Id] FROM [DueDiligenceParties] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceSubmissionReviewReasons]
+                WHERE [ReasonId] IN (SELECT [Id] FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceReviewReasons] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceNoUpdateDecisions] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceReviewChecks] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceScreeningHitActions]
                 WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
             DELETE FROM [DueDiligenceScreeningResults]

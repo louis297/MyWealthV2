@@ -116,11 +116,12 @@ public class RichSeedWholeRunTests : TestBase
         (await RichSeedDueDiligenceChecks.ScreeningCountAsync()).ShouldBe(screenings);
 
         // Due-diligence-review §9.1: on a database the seed ran on before the review existed, the top-up run makes the same
-        // Customers due, once. The Customer whose change waits answers nothing of it: that change was submitted before.
+        // Customers due, once. The Customer whose change waits answers nothing of it: that change was submitted before; and
+        // the match on a sanctions list went with the screenings removed above.
         await RichSeedDueDiligenceChecks.RemoveTheReviewsOfTheRichCustomersAsync();
         (await RichSeedDueDiligenceChecks.ReviewReasonCountAsync()).ShouldBe(0);
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
-        await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer(answered: false);
+        await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer(topUp: true);
         var reviewReasons = await RichSeedDueDiligenceChecks.ReviewReasonCountAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await RichSeedDueDiligenceChecks.ReviewReasonCountAsync()).ShouldBe(reviewReasons);
