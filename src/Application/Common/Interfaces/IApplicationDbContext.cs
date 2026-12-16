@@ -38,6 +38,8 @@ public interface IApplicationDbContext
 
     DbSet<IdentityVerificationDocument> IdentityVerificationDocuments { get; }
 
+    DbSet<IdentityVerificationIdentityCheck> IdentityVerificationIdentityChecks { get; }
+
     DbSet<DocumentRead> DocumentReads { get; }
 
     DbSet<CustomerRestriction> CustomerRestrictions { get; }
@@ -87,6 +89,10 @@ public interface IApplicationDbContext
     DbSet<BrokerFeed> BrokerFeeds { get; }
 
     DbSet<ScreeningConnectionState> ScreeningConnectionStates { get; }
+
+    DbSet<IdentityCheckConnectionState> IdentityCheckConnectionStates { get; }
+
+    DbSet<DueDiligenceIdentityCheck> DueDiligenceIdentityChecks { get; }
 
     DbSet<DueDiligenceScreening> DueDiligenceScreenings { get; }
 

@@ -19,6 +19,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.BrokerConnection).HasMaxLength(50);
         builder.Property(tenant => tenant.ScreeningConnection).HasMaxLength(ScreeningConnectionState.ConnectionMaxLength);
         builder.Ignore(tenant => tenant.Screening);
+        builder.Property(tenant => tenant.IdentityCheckConnection).HasMaxLength(IdentityCheckConnectionState.ConnectionMaxLength);
         builder.Ignore(tenant => tenant.Review);
         builder.Property(tenant => tenant.ClosedThrough).HasColumnType("date");
         builder.Property(tenant => tenant.RowVersion).IsRowVersion();

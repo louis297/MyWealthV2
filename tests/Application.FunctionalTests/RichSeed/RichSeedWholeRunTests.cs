@@ -66,6 +66,8 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedDueDiligenceChecks.Run_GivesEveryApprovedRichCustomerAScreeningThatCoversIt();
         await RichSeedDueDiligenceChecks.Run_MatchesAHitOnASanctionsList_ThatSetsTheRestriction_AndApprovesAPoliticallyExposedPersonAtTheEnhancedLevel();
         await RichSeedDueDiligenceChecks.Run_LeavesHitsInEachStatus_AsFarAsTheScaleHasTheCustomers();
+        await RichSeedDueDiligenceChecks.Run_LeavesIdentityChecksInEachState_AsFarAsTheScaleHasTheCustomers();
+        await RichSeedDueDiligenceChecks.Run_GivesACustodialCustomerAVerificationFromACheck_WithAnOpenLinkByFirstPayment();
         await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer();
         await RichSeedDueDiligenceChecks.Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation();
 
@@ -115,6 +117,17 @@ public class RichSeedWholeRunTests : TestBase
         var screenings = await RichSeedDueDiligenceChecks.ScreeningCountAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await RichSeedDueDiligenceChecks.ScreeningCountAsync()).ShouldBe(screenings);
+
+        // Due-diligence-identity-checks §9.1: on a database the seed ran on before identity checks existed, the top-up run
+        // writes the checks and the verifications that rest on them, once.
+        await RichSeedDueDiligenceChecks.RemoveTheIdentityChecksOfTheRichCustomersAsync();
+        (await RichSeedDueDiligenceChecks.IdentityCheckCountAsync()).ShouldBe(0);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_GivesACustodialCustomerAVerificationFromACheck_WithAnOpenLinkByFirstPayment();
+        await RichSeedDueDiligenceChecks.Run_LeavesIdentityChecksInEachState_AsFarAsTheScaleHasTheCustomers();
+        var identityChecks = await RichSeedDueDiligenceChecks.IdentityCheckCountAsync();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.IdentityCheckCountAsync()).ShouldBe(identityChecks);
 
         // Due-diligence-review §9.1: on a database the seed ran on before the review existed, the top-up run makes the same
         // Customers due, once. The Customer whose change waits answers nothing of it: that change was submitted before; and

@@ -11,6 +11,9 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Period-close R8: a note that is present is 1 to 200 characters once trimmed.</summary>
     public const string NoteLengthMessage = "note must be 1 to 200 characters.";
 
+    /// <summary>Due-diligence-identity-checks R6.</summary>
+    public const string IdentityChecksShapeMessage = "IdentityChecks must give a connection or null.";
+
     private readonly List<TenantRiskRating> _riskRatingRows = [];
 
     private Tenant()
@@ -63,6 +66,9 @@ public class Tenant : BaseAuditableEntity
 
     /// <summary>Due-diligence-screening R6: the screening settings of the firm.</summary>
     public ScreeningSettings Screening => new(ScreeningConnection, ScreeningApprovalWaits, ScreeningRepeatDays);
+
+    /// <summary>Due-diligence-identity-checks R6: the identity check connection of the firm, or none.</summary>
+    public string? IdentityCheckConnection { get; private set; }
 
     /// <summary>Due-diligence-review R30: whether the firm names a change of the tax residency as a reason.</summary>
     public bool ReviewTaxResidencyChanged { get; private set; }
@@ -190,6 +196,17 @@ public class Tenant : BaseAuditableEntity
         ScreeningConnection = checkedSettings.Connection;
         ScreeningApprovalWaits = checkedSettings.ApprovalWaits;
         ScreeningRepeatDays = checkedSettings.RepeatDays;
+    }
+
+    /// <summary>Due-diligence-identity-checks R6: names the identity check connection of the firm, or none.</summary>
+    public void SetIdentityCheckConnection(string? name)
+    {
+        if (name is not null && !BankConnectionName.IsValid(name))
+        {
+            throw new DomainException(IdentityChecksShapeMessage);
+        }
+
+        IdentityCheckConnection = name;
     }
 
     /// <summary>Due-diligence-review R30: the changes and the months, replaced together.</summary>

@@ -43,6 +43,9 @@ public static class ControlActions
     public const string ScreeningEntryAdded = "ScreeningEntryAdded";
     public const string ScreeningEntryRemoved = "ScreeningEntryRemoved";
     public const string ScreeningModeChanged = "ScreeningModeChanged";
+    public const string IdentityRecordAdded = "IdentityRecordAdded";
+    public const string IdentityRecordRemoved = "IdentityRecordRemoved";
+    public const string IdentityCheckModeChanged = "IdentityCheckModeChanged";
 
     public const string ClockAdvanced = "ClockAdvanced";
     public const string ClockPaused = "ClockPaused";

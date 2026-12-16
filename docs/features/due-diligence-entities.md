@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-15
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -380,7 +380,7 @@ While `riskMitigated` is set (R27), the right-hand column is empty for every par
 
 | ID | Rule |
 | --- | --- |
-| R31 | **How far a step goes is the firm's.** The Act asks for reasonable steps "according to the level of risk involved" for a beneficial owner and for a person acting on behalf (section 16(1)(b) and (c)), and the regulations for the legal form, the structure and the powers of an entity (regulations 11(3) and 11A(3)). The Identity Verification Code of Practice 2026 lets a firm take reduced steps for such a person when the customer is rated low or medium and has two or more beneficial owners (its Part 2). The platform asks that a step was recorded for each thing of R30, and checks no pathway and no reduced step (due-diligence-evidence R6): a reduced step is a verification with the method the person names and, for `Other`, a note. |
+| R31 | **How far a step goes is the firm's.** The Act asks for reasonable steps "according to the level of risk involved" for a beneficial owner and for a person acting on behalf (section 16(1)(b) and (c)), and the regulations for the legal form, the structure and the powers of an entity (regulations 11(3) and 11A(3)). The Identity Verification Code of Practice 2026 lets a firm take reduced steps for such a person when the customer is rated low or medium and has two or more beneficial owners (its Part 2). The platform asks that a step was recorded for each thing of R30, and checks no pathway and no reduced step (due-diligence-evidence R6): a reduced step is a verification with the method the person names and, for `Other`, a note. An identity check may be asked for of any party of the kind `Person` in the current submission whose family name and date of birth the record holds, under due diligence or not; an entity is not checked ([due-diligence-identity-checks.md](due-diligence-identity-checks.md) R9, R13; accepted 2026-12-16, landed 2026-12-16). |
 
 ### 4.9 Screening, the decision, the review and the gate
 
@@ -1023,3 +1023,14 @@ Each doc was changed in place when this spec was accepted (2026-12-15), except t
 | No FIF report for a company or a trust (R39) | `src/Application/Reports/Tax/CustomerFif/CustomerFifBinder.cs`, `CustomerFifReportRequests.cs`, `CustomerFifReportGenerator.cs` | functional `Reports/Tax/CustomerFif/RequestCustomerFifTests.cs`, `GenerateCustomerFifTests.cs` |
 | The Customer's own read and privacy (R44, R46) | `src/Application/DueDiligence/GetMyDueDiligence.cs`, `DueDiligenceDto.cs`; the `ToString()` of the command classes | functional `DueDiligence/GetMyDueDiligenceTests.cs`, `DueDiligencePrivacyTests.cs` |
 | Seeds and fixtures (§9.1) | `src/Infrastructure/Data/RichSeeding/RichSeedEntities.cs`, `RichSeedDueDiligence.cs`, `RichSeed.cs` | functional `RichSeed/RichSeedWholeRunTests.cs`, `RichSeedDueDiligenceChecks.cs`; the helpers `DueDiligence/EntityHttp.cs` (`ApprovedTrustAsync`, `ApprovedCompanyAsync`) and `DueDiligenceFixture.SetHolderKindAsync` |
+
+---
+
+## 15. History
+
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/features/due-diligence-entities.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R31: an identity check may be asked for of any person of a record whose name and date of birth it holds. No rule changed. Accepted, not landed |
+| 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R31: landed as written. A party that has an identity check is kept as a former party when a save or a discard takes it out, as one with other evidence is |

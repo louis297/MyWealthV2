@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
+using MyWealthV2.Domain.Enums;
 using static MyWealthV2.Application.FunctionalTests.DueDiligence.DueDiligenceHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
@@ -319,6 +320,45 @@ public class GetMyDueDiligenceTests : TestBase
                      {
                          "screening", "screened", "hit", "Match", "Sanctions", "PoliticallyExposedPerson", "Sample Listed Person",
                          "Sample consolidated list", "Sample note of the match", "indicators"
+                     })
+            {
+                text.ShouldNotContain(value, Case.Insensitive);
+            }
+        }
+    }
+
+    [Test]
+    public async Task ACustomerWithACheckAResultAndALink_ReadsNothingOfThem_AndTheCustomerItemCarriesNone()
+    {
+        var (world, party) = await EvidenceHttp.RecordedWorldAsync();
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await IdentityCheckHttp.SetTenantAsync(world.Tenant.Id);
+        var check = await DueDiligenceFixture.AnswerIdentityCheckAsync(customer, party, new MyWealthV2.Domain.DueDiligence.IdentityCheckFinding(
+            "Sample passport register", IdentityCheckOutcome.Matched, IdentityCheckOutcome.Matched, IdentityCheckOutcome.NotChecked,
+            "Sample entry of a register."));
+        await IdentityCheckHttp.AskAsync(admin, customer, party);
+        await EvidenceHttp.AddVerificationAsync(admin, customer, party, new Dictionary<string, object?>
+        {
+            ["verifies"] = new[] { "Name", "DateOfBirth" },
+            ["method"] = "Electronic",
+            ["documents"] = Array.Empty<Guid>(),
+            ["identityChecks"] = new[] { check },
+            ["link"] = new Dictionary<string, object?> { ["mechanism"] = "FirstPayment", ["note"] = "Sample link note.", ["completedOn"] = null },
+            ["verifiedOn"] = "2026-12-16"
+        });
+
+        var mine = await GetMineAsync(world.CustomerToken.AccessToken);
+        var item = (await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, $"/users/customers/{customer}", admin))).GetRawText();
+        var list = (await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, "/users/customers", admin))).GetRawText();
+
+        mine.GetProperty("parties")[0].GetProperty("unverified").GetArrayLength().ShouldBe(0);
+        foreach (var text in new[] { mine.GetRawText(), item, list })
+        {
+            foreach (var value in new[]
+                     {
+                         "identityCheck", "linkOpen", "\"link\"", "FirstPayment", "Matched", "Sample passport register",
+                         "Sample entry of a register", "Sample link note", IdentityCheckHttp.ConsentHow, "consent"
                      })
             {
                 text.ShouldNotContain(value, Case.Insensitive);

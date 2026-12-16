@@ -22,6 +22,19 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>R24: the documents a verification rests on.</summary>
     public const int MaxDocuments = 5;
 
+    /// <summary>Due-diligence-identity-checks R23: the identity checks a verification rests on.</summary>
+    public const int MaxIdentityChecks = 5;
+
+    /// <summary>Due-diligence-identity-checks R23.</summary>
+    public const string IdentityChecksMessage =
+        "IdentityChecks names a check that is not an answered check of this party's name and date of birth.";
+
+    /// <summary>Due-diligence-identity-checks R23.</summary>
+    public const string IdentityChecksVerifiesMessage = "An identity check supports a verification of the name or the date of birth.";
+
+    /// <summary>Due-diligence-identity-checks R24.</summary>
+    public const string CheckOrSourceMessage = "An electronic verification names an identity check or a source.";
+
     public const string VerifiesMessage =
         "Verifies must name one or more of Name, DateOfBirth, Address, SourceOfWealth and SourceOfFunds, without a repeat.";
 
@@ -42,7 +55,7 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string CertifiedDocumentMessage = "Documents must name at least one document with a certification for the method CertifiedCopy.";
 
-    public const string SourceRequiredMessage = "Source is required for the method Electronic and must be at most 200 characters.";
+    public const string SourceLengthMessage = "Source must be at most 200 characters.";
 
     public const string SourceRefusedMessage = "Source is taken for the method Electronic only.";
 
@@ -61,6 +74,8 @@ public class IdentityVerification : BaseAuditableEntity
     public const string WithdrawnMessage = "The verification is already withdrawn.";
 
     private readonly List<IdentityVerificationDocument> _documents = [];
+
+    private readonly List<IdentityVerificationIdentityCheck> _identityChecks = [];
 
     private IdentityVerification()
     {
@@ -162,10 +177,52 @@ public class IdentityVerification : BaseAuditableEntity
 
     public string? WithdrawalReason { get; private set; }
 
+    /// <summary>Due-diligence-identity-checks R27: the mechanism of its link, or none.</summary>
+    public LinkMechanism? LinkMechanism { get; private set; }
+
+    public string? LinkNote { get; private set; }
+
+    /// <summary>R28: the day the link was made, set with who and when once it is completed.</summary>
+    public DateOnly? LinkCompletedOn { get; private set; }
+
+    public int? LinkCompletedByUserId { get; private set; }
+
+    public string? LinkCompletedByName { get; private set; }
+
+    public DateTimeOffset? LinkCompletedAt { get; private set; }
+
+    public string? LinkCompletionNote { get; private set; }
+
+    /// <summary>R29: the receipt of a first payment and what was copied of it.</summary>
+    public int? LinkReceiptTransactionId { get; private set; }
+
+    public DateOnly? LinkReceiptValueDate { get; private set; }
+
+    public string? LinkReceiptPayerName { get; private set; }
+
+    public string? LinkReceiptPayerAccount { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
+
+    /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
+    public VerificationLink? Link => LinkMechanism is { } mechanism
+        ? new VerificationLink(
+            mechanism,
+            LinkNote,
+            LinkCompletedOn is { } on && LinkCompletedByUserId is { } by && LinkCompletedByName is { } name && LinkCompletedAt is { } at
+                ? new LinkCompletion(
+                    on, by, name, at, LinkCompletionNote,
+                    LinkReceiptTransactionId is { } transaction && LinkReceiptValueDate is { } valueDate
+                        ? new LinkReceipt(transaction, valueDate, LinkReceiptPayerName, LinkReceiptPayerAccount)
+                        : null)
+                : null)
+        : null;
 
     /// <summary>The documents it rests on.</summary>
     public IReadOnlyList<IdentityVerificationDocument> Documents => _documents;
+
+    /// <summary>Due-diligence-identity-checks R23: the identity checks it rests on.</summary>
+    public IReadOnlyList<IdentityVerificationIdentityCheck> IdentityChecks => _identityChecks;
 
     /// <summary>R28: not withdrawn.</summary>
     public bool IsInForce => WithdrawnAt is null;
@@ -200,7 +257,8 @@ public class IdentityVerification : BaseAuditableEntity
         string? sourceReference,
         string? note,
         DateOnly? verifiedOn,
-        DateOnly today)
+        DateOnly today,
+        int identityCheckCount = 0)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Count < 1
@@ -226,13 +284,30 @@ public class IdentityVerification : BaseAuditableEntity
             refusals.Add(new DueDiligenceRefusal(nameof(Documents), DocumentsNeededMessage));
         }
 
+        // Due-diligence-identity-checks R23: at most 5 checks, on a verification of the name or the date of birth.
+        if (identityCheckCount > MaxIdentityChecks)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksMessage));
+        }
+        else if (identityCheckCount > 0
+                 && !verifies.Contains(VerifiedParticular.Name)
+                 && !verifies.Contains(VerifiedParticular.DateOfBirth))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksVerifiesMessage));
+        }
+
         var trimmedSource = PersonParticulars.Normalise(source);
         var trimmedReference = PersonParticulars.Normalise(sourceReference);
         if (method == VerificationMethod.Electronic)
         {
-            if (trimmedSource is not { Length: <= SourceMaxLength })
+            // Due-diligence-identity-checks R24: an electronic verification names an identity check or a source.
+            if (trimmedSource is null && identityCheckCount == 0)
             {
-                refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceRequiredMessage));
+                refusals.Add(new DueDiligenceRefusal(nameof(Source), CheckOrSourceMessage));
+            }
+            else if (trimmedSource is { Length: > SourceMaxLength })
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceLengthMessage));
             }
 
             if (trimmedReference is { Length: > SourceReferenceMaxLength })
@@ -288,7 +363,8 @@ public class IdentityVerification : BaseAuditableEntity
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
         IReadOnlyList<IdentityDocument?> documents,
-        DueDiligenceRelationship? relationship = null)
+        DueDiligenceRelationship? relationship = null,
+        IReadOnlyList<DueDiligenceIdentityCheck?>? identityChecks = null)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Any(IsSource) && relationship is null)
@@ -308,6 +384,15 @@ public class IdentityVerification : BaseAuditableEntity
         else if (method == VerificationMethod.CertifiedCopy && !documents.Any(document => document!.Certification is not null))
         {
             refusals.Add(new DueDiligenceRefusal(nameof(Documents), CertifiedDocumentMessage));
+        }
+
+        // Due-diligence-identity-checks R23: answered checks of the same party, of the particulars, each named once.
+        var checks = identityChecks ?? [];
+        var person = now.Person ?? PersonParticulars.Empty;
+        if (checks.Any(check => check is not { Status: IdentityCheckStatus.Answered } || check.PartyId != partyId || !check.IsOf(person))
+            || checks.Distinct().Count() != checks.Count)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IdentityChecks), IdentityChecksMessage));
         }
 
         return refusals;
@@ -352,11 +437,15 @@ public class IdentityVerification : BaseAuditableEntity
         string verifiedByName,
         DateTimeOffset recordedAt,
         Guid? publicId = null,
-        DueDiligenceRelationship? relationship = null)
+        DueDiligenceRelationship? relationship = null,
+        IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null,
+        LinkStatement? link = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
-        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
-                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship))
+        var checks = identityChecks ?? [];
+        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count)
+                .Concat(VerificationLink.RefusalsOf(method, link, today))
+                .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship, checks))
                 .FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
@@ -410,14 +499,81 @@ public class IdentityVerification : BaseAuditableEntity
             Note = PersonParticulars.Normalise(note),
             VerifiedByUserId = verifiedByUserId,
             VerifiedByName = verifiedByName,
-            RecordedAt = recordedAt
+            RecordedAt = recordedAt,
+            LinkMechanism = link?.Mechanism,
+            LinkNote = PersonParticulars.Normalise(link?.Note)
         };
+
+        // Due-diligence-identity-checks R28: a link complete at the write keeps the verifier and the time of the write.
+        if (link?.CompletedOn is { } completedOn)
+        {
+            verification.LinkCompletedOn = completedOn;
+            verification.LinkCompletedByUserId = verifiedByUserId;
+            verification.LinkCompletedByName = verifiedByName;
+            verification.LinkCompletedAt = recordedAt;
+        }
         foreach (var document in documents)
         {
             verification._documents.Add(IdentityVerificationDocument.Create(tenantId, document.Id));
         }
 
+        foreach (var check in checks)
+        {
+            verification._identityChecks.Add(IdentityVerificationIdentityCheck.Create(tenantId, check.Id));
+        }
+
         return verification;
+    }
+
+    /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
+    /// <paramref name="completedOn"/>, with a receipt or not; empty when it may be completed. Whether the receipt is a
+    /// deposit of the Customer is the handler's. <paramref name="today"/> is the current UTC day.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> CompletionRefusalsOf(DateOnly completedOn, string? note, bool withReceipt, DateOnly today)
+    {
+        if (!IsInForce || Link is not { IsOpen: true })
+        {
+            return [new DueDiligenceRefusal("Link", VerificationLink.NoOpenLinkMessage)];
+        }
+
+        if (!EvidenceDays.IsTypedDay(completedOn, today))
+        {
+            return [new DueDiligenceRefusal("Link", VerificationLink.CompletedOnMessage)];
+        }
+
+        if (PersonParticulars.Normalise(note) is { Length: > VerificationLink.NoteMaxLength })
+        {
+            return [new DueDiligenceRefusal("Note", VerificationLink.NoteMessage)];
+        }
+
+        // R29: a receipt completes a link by first payment only; without one, a person says how they know.
+        if (withReceipt && LinkMechanism != Enums.LinkMechanism.FirstPayment)
+        {
+            return [new DueDiligenceRefusal("Receipt", VerificationLink.ReceiptMechanismMessage)];
+        }
+
+        return !withReceipt && LinkMechanism == Enums.LinkMechanism.FirstPayment && PersonParticulars.Normalise(note) is null
+            ? [new DueDiligenceRefusal("Note", VerificationLink.FirstPaymentNoteMessage)]
+            : [];
+    }
+
+    /// <summary>Due-diligence-identity-checks R28, R29: completes the open link, with who and when. A completion is not
+    /// undone or changed.</summary>
+    public void CompleteLink(DateOnly completedOn, string? note, LinkReceipt? receipt, DueDiligenceActor by, DateTimeOffset at)
+    {
+        if (CompletionRefusalsOf(completedOn, note, receipt is not null, DateOnly.FromDateTime(at.UtcDateTime)).FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        LinkCompletedOn = completedOn;
+        LinkCompletedByUserId = by.UserId;
+        LinkCompletedByName = by.Name;
+        LinkCompletedAt = at;
+        LinkCompletionNote = PersonParticulars.Normalise(note);
+        LinkReceiptTransactionId = receipt?.TransactionId;
+        LinkReceiptValueDate = receipt?.ValueDate;
+        LinkReceiptPayerName = receipt?.PayerName;
+        LinkReceiptPayerAccount = receipt?.PayerAccount;
     }
 
     /// <summary>R27: withdraws the verification with who, when and why.</summary>
@@ -518,6 +674,23 @@ public class IdentityVerificationDocument
 
     internal static IdentityVerificationDocument Create(int tenantId, int documentId) =>
         new() { TenantId = tenantId, DocumentId = documentId };
+}
+
+/// <summary>Due-diligence-identity-checks R23: an identity check a verification rests on.</summary>
+public class IdentityVerificationIdentityCheck
+{
+    private IdentityVerificationIdentityCheck()
+    {
+    }
+
+    public int VerificationId { get; private set; }
+
+    public int IdentityCheckId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    internal static IdentityVerificationIdentityCheck Create(int tenantId, int identityCheckId) =>
+        new() { TenantId = tenantId, IdentityCheckId = identityCheckId };
 }
 
 /// <summary>

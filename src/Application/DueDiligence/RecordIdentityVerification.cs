@@ -33,6 +33,12 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
 
     public List<Guid>? Documents { get; init; }
 
+    /// <summary>Due-diligence-identity-checks R23: the identity checks the verification rests on.</summary>
+    public List<Guid>? IdentityChecks { get; init; }
+
+    /// <summary>Due-diligence-identity-checks R27: the link of an electronic verification, or null.</summary>
+    public VerificationLinkBody? Link { get; init; }
+
     /// <summary>R25: a day as <c>yyyy-MM-dd</c>.</summary>
     public string? VerifiedOn { get; init; }
 
@@ -60,6 +66,20 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
         $"{nameof(RecordIdentityVerificationCommand)} {{ CustomerId = {CustomerId}, PartyId = {PartyId} }}";
 }
 
+/// <summary>Due-diligence-identity-checks R27: <c>link</c> as it is sent.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class VerificationLinkBody
+{
+    public string? Mechanism { get; init; }
+
+    public string? Note { get; init; }
+
+    /// <summary>A day as <c>yyyy-MM-dd</c>, or null while the link is open.</summary>
+    public string? CompletedOn { get; init; }
+
+    public override string ToString() => nameof(VerificationLinkBody);
+}
+
 public class RecordIdentityVerificationCommandValidator : AbstractValidator<RecordIdentityVerificationCommand>
 {
     public const string RowVersionMessage = "RowVersion is required.";
@@ -82,6 +102,13 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                 refusals.Add(new DueDiligenceRefusal(nameof(command.Documents), IdentityVerification.DocumentsMessage));
             }
 
+            // Due-diligence-identity-checks R23: no check named twice.
+            var identityChecks = command.IdentityChecks ?? [];
+            if (identityChecks.Distinct().Count() != identityChecks.Count)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.IdentityChecks), IdentityVerification.IdentityChecksMessage));
+            }
+
             var verifiedOnIsDay = DueDiligenceBodies.TryParseDay(command.VerifiedOn, out var verifiedOn);
             if (!verifiedOnIsDay)
             {
@@ -102,7 +129,21 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                     command.SourceReference,
                     command.Note,
                     verifiedOnIsDay ? verifiedOn : EvidenceReader.Today(time),
-                    EvidenceReader.Today(time)));
+                    EvidenceReader.Today(time),
+                    identityChecks.Count));
+            }
+
+            // Due-diligence-identity-checks R27: the link, at its field.
+            if (command.Link is not null)
+            {
+                if (!VerificationBodies.TryParseLink(command.Link, out var link))
+                {
+                    refusals.Add(new DueDiligenceRefusal(nameof(command.Link), VerificationLink.ShapeMessage));
+                }
+                else if (EvidenceBodies.TryParseEnum<VerificationMethod>(command.Method, out var linkMethod))
+                {
+                    refusals.AddRange(VerificationLink.RefusalsOf(linkMethod, link, EvidenceReader.Today(time)));
+                }
             }
 
             if (!command.RowVersionSent || command.RowVersion is null)
@@ -121,6 +162,26 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
 /// <summary>Reads the body of a verification.</summary>
 internal static class VerificationBodies
 {
+    /// <summary>Due-diligence-identity-checks R27: <c>link</c> as a statement; an unknown mechanism or a day that is
+    /// not one → false.</summary>
+    public static bool TryParseLink(VerificationLinkBody? body, out LinkStatement? link)
+    {
+        link = null;
+        if (body is null)
+        {
+            return true;
+        }
+
+        if (!EvidenceBodies.TryParseEnum<LinkMechanism>(body.Mechanism, out var mechanism)
+            || !DueDiligenceBodies.TryParseDay(body.CompletedOn, out var completedOn))
+        {
+            return false;
+        }
+
+        link = new LinkStatement(mechanism, body.Note, completedOn);
+        return true;
+    }
+
     /// <summary>R23: the names of <c>verifies</c>; an unknown name or <c>null</c> → false.</summary>
     public static bool TryParseVerifies(List<string?>? names, out IReadOnlyList<VerifiedParticular> verifies)
     {
@@ -187,10 +248,15 @@ public class RecordIdentityVerificationCommandHandler(
             .Where(document => ids.Contains(document.PublicId))
             .ToDictionaryAsync(document => document.PublicId, cancellationToken);
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
+        var checkIds = request.IdentityChecks ?? [];
+        var foundChecks = await db.DueDiligenceIdentityChecks
+            .Where(check => checkIds.Contains(check.PublicId))
+            .ToDictionaryAsync(check => check.PublicId, cancellationToken);
+        var identityChecks = checkIds.Select(id => foundChecks.GetValueOrDefault(id)).ToList();
         var submission = record.CurrentSubmission;
         var particulars = submission.PartyParticularsOf(party);
         var relationship = EvidenceReader.RelationshipOf(party, submission);
-        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship)
+        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship, identityChecks)
             is { Count: > 0 } refusals)
         {
             throw new Common.Exceptions.ValidationException(
@@ -213,7 +279,9 @@ public class RecordIdentityVerificationCommandHandler(
             caller.Id,
             caller.Name,
             timeProvider.GetUtcNow(),
-            relationship: relationship);
+            relationship: relationship,
+            identityChecks: identityChecks!,
+            link: VerificationBodies.TryParseLink(request.Link, out var link) ? link : null);
         db.IdentityVerifications.Add(verification);
         await db.SaveChangesAsync(cancellationToken);
         return verification.PublicId;

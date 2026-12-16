@@ -57,6 +57,12 @@ public sealed class SimulatorDbContext(DbContextOptions<SimulatorDbContext> opti
 
     public DbSet<MyWealthV2.Simulator.Screening.ScreeningSettings> ScreeningSettings => Set<MyWealthV2.Simulator.Screening.ScreeningSettings>();
 
+    public DbSet<MyWealthV2.Simulator.IdentityChecks.IdentityRecord> IdentityRecords => Set<MyWealthV2.Simulator.IdentityChecks.IdentityRecord>();
+
+    public DbSet<MyWealthV2.Simulator.IdentityChecks.IdentityCheck> IdentityChecks => Set<MyWealthV2.Simulator.IdentityChecks.IdentityCheck>();
+
+    public DbSet<MyWealthV2.Simulator.IdentityChecks.IdentityCheckSettings> IdentityCheckSettings => Set<MyWealthV2.Simulator.IdentityChecks.IdentityCheckSettings>();
+
     public DbSet<CustodianDividendPayment> CustodianDividendPayments => Set<CustodianDividendPayment>();
 
     public DbSet<CustodianRejectedElection> CustodianRejectedElections => Set<CustodianRejectedElection>();
@@ -140,6 +146,43 @@ public sealed class SimulatorDbContext(DbContextOptions<SimulatorDbContext> opti
         modelBuilder.Entity<MyWealthV2.Simulator.Screening.ScreeningSettings>(settings =>
         {
             settings.ToTable("ScreeningSettings");
+            settings.HasKey(row => row.Id);
+            settings.Property(row => row.Id).ValueGeneratedNever();
+        });
+
+        // Due-diligence-identity-checks §6.2: the identity check provider (script 0016).
+        modelBuilder.Entity<MyWealthV2.Simulator.IdentityChecks.IdentityRecord>(record =>
+        {
+            record.ToTable("IdentityRecords");
+            record.HasKey(row => row.Id);
+            record.Property(row => row.RecordId).HasMaxLength(100);
+            record.Property(row => row.Source).HasMaxLength(200);
+            record.Property(row => row.FirstName).HasMaxLength(100);
+            record.Property(row => row.FamilyName).HasMaxLength(100);
+            record.Property(row => row.DocumentType).HasMaxLength(50);
+            record.Property(row => row.IssuingCountry).HasColumnType("char(2)").IsFixedLength();
+            record.Property(row => row.DocumentNumber).HasMaxLength(50);
+            record.Property(row => row.Detail).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<MyWealthV2.Simulator.IdentityChecks.IdentityCheck>(check =>
+        {
+            check.ToTable("IdentityChecks");
+            check.HasKey(row => row.Id);
+            check.Property(row => row.CheckId).HasMaxLength(100);
+            check.Property(row => row.BodyHash).HasColumnType("binary(32)").IsFixedLength();
+            check.Property(row => row.FirstName).HasMaxLength(100);
+            check.Property(row => row.MiddleNames).HasMaxLength(100);
+            check.Property(row => row.FamilyName).HasMaxLength(100);
+            check.Property(row => row.DocumentType).HasMaxLength(50);
+            check.Property(row => row.IssuingCountry).HasColumnType("char(2)").IsFixedLength();
+            check.Property(row => row.DocumentNumberMasked).HasMaxLength(10);
+            check.Property(row => row.Reference).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<MyWealthV2.Simulator.IdentityChecks.IdentityCheckSettings>(settings =>
+        {
+            settings.ToTable("IdentityCheckSettings");
             settings.HasKey(row => row.Id);
             settings.Property(row => row.Id).ValueGeneratedNever();
         });

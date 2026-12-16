@@ -112,6 +112,23 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Property(verification => verification.WithdrawalReason).HasMaxLength(IdentityVerification.ReasonMaxLength);
         builder.Property(verification => verification.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(verification => verification.RowVersion).IsRowVersion();
+        // Due-diligence-identity-checks §6.1: the link, its completion and the receipt of a first payment.
+        builder.Ignore(verification => verification.Link);
+        builder.Property(verification => verification.LinkNote).HasMaxLength(VerificationLink.NoteMaxLength);
+        builder.Property(verification => verification.LinkCompletedByName).HasMaxLength(200);
+        builder.Property(verification => verification.LinkCompletionNote).HasMaxLength(VerificationLink.NoteMaxLength);
+        builder.Property(verification => verification.LinkReceiptPayerName).HasMaxLength(140);
+        builder.Property(verification => verification.LinkReceiptPayerAccount).HasMaxLength(40);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(verification => verification.LinkCompletedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Users_TenantId_LinkCompletedByUserId");
+        builder.HasOne<Transaction>()
+            .WithMany()
+            .HasForeignKey(verification => verification.LinkReceiptTransactionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Transactions_TenantId_LinkReceiptTransactionId");
         builder.HasOne<DueDiligenceParty>()
             .WithMany()
             .HasForeignKey(verification => verification.PartyId)
@@ -140,6 +157,30 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Navigation(verification => verification.Documents)
             .HasField("_documents")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(verification => verification.IdentityChecks)
+            .WithOne()
+            .HasForeignKey(check => check.VerificationId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceVerifications_TenantId_VerificationId");
+        builder.Navigation(verification => verification.IdentityChecks)
+            .HasField("_identityChecks")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Due-diligence-identity-checks §6.1: the identity checks a verification rests on (script 0089).</summary>
+public class IdentityVerificationIdentityCheckConfiguration : IEntityTypeConfiguration<IdentityVerificationIdentityCheck>
+{
+    public void Configure(EntityTypeBuilder<IdentityVerificationIdentityCheck> builder)
+    {
+        builder.ToTable("DueDiligenceVerificationIdentityChecks");
+        builder.HasKey(check => new { check.VerificationId, check.IdentityCheckId });
+        builder.HasIndex(check => check.IdentityCheckId);
+        builder.HasOne<DueDiligenceIdentityCheck>()
+            .WithMany()
+            .HasForeignKey(check => check.IdentityCheckId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerificationIdentityChecks_DueDiligenceIdentityChecks_TenantId_IdentityCheckId");
     }
 }
 

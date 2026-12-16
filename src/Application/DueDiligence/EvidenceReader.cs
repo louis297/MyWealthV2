@@ -59,6 +59,11 @@ internal static class EvidenceReader
             .SelectMany(record => record.Parties)
             .Select(party => party.Id);
 
+    /// <summary>Due-diligence-identity-checks R26: whether a pending identity check names the document.</summary>
+    public static Task<bool> NamedByPendingCheckAsync(IApplicationDbContext db, int documentId, CancellationToken cancellationToken) =>
+        db.DueDiligenceIdentityChecks.AnyAsync(
+            check => check.DocumentId == documentId && check.Status == IdentityCheckStatus.Pending, cancellationToken);
+
     /// <summary>R14, R19: whether a verification, withdrawn or not, rests on the document.</summary>
     public static Task<bool> InEvidenceAsync(IApplicationDbContext db, int documentId, CancellationToken cancellationToken) =>
         db.IdentityVerificationDocuments.AnyAsync(row => row.DocumentId == documentId, cancellationToken);
@@ -187,6 +192,7 @@ internal static class EvidenceReader
         CancellationToken cancellationToken) =>
         await db.IdentityVerifications.AsNoTracking()
             .Include(row => row.Documents)
+            .Include(row => row.IdentityChecks)
             .Where(row => partyIds.Contains(row.PartyId))
             .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
@@ -211,6 +217,55 @@ internal static class EvidenceReader
             .Select(particular => particular.ToString())
             .ToList();
 
+    /// <summary>Due-diligence-identity-checks R30: whether <paramref name="party"/> has an open link, as the current
+    /// submission holds it; the staff read and the evidence read call it.</summary>
+    public static bool LinkOpen(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications) =>
+        VerificationLinks.LinkOpen(
+            verifications.Where(row => row.PartyId == party.Id),
+            submission.PartyParticularsOf(party),
+            RelationshipOf(party, submission));
+
+    /// <summary>Due-diligence-identity-checks R27 to R29, §8.1: the link of a verification, with what its completion
+    /// kept; <paramref name="transactions"/> gives the PublicId of a receipt.</summary>
+    public static VerificationLinkDto? Link(
+        IdentityVerification verification,
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        IReadOnlyDictionary<int, Guid> transactions) =>
+        verification.Link is { } link
+            ? new VerificationLinkDto(
+                link.Mechanism.ToString(),
+                link.Note,
+                link.IsOpen,
+                link.Completed is { } completed
+                    ? new LinkCompletionDto(
+                        completed.On,
+                        new EvidencePersonDto(people[completed.ByUserId].Id, completed.ByName),
+                        completed.At,
+                        completed.Note,
+                        completed.Receipt is { } receipt
+                            ? new LinkReceiptDto(
+                                transactions[receipt.TransactionId], receipt.ValueDate, receipt.PayerName, receipt.PayerAccount)
+                            : null)
+                    : null)
+            : null;
+
+    /// <summary>The PublicIds of the receipts the links of <paramref name="verifications"/> name.</summary>
+    public static async Task<IReadOnlyDictionary<int, Guid>> ReceiptIdsAsync(
+        IApplicationDbContext db,
+        IEnumerable<IdentityVerification> verifications,
+        CancellationToken cancellationToken)
+    {
+        var ids = verifications.Select(row => row.LinkReceiptTransactionId).OfType<int>().Distinct().ToList();
+        return ids.Count == 0
+            ? new Dictionary<int, Guid>()
+            : await db.Transactions.AsNoTracking()
+                .Where(transaction => ids.Contains(transaction.Id))
+                .ToDictionaryAsync(transaction => transaction.Id, transaction => transaction.PublicId, cancellationToken);
+    }
+
     /// <summary>R31; due-diligence-enhanced R36: a verification as it was written, with the address and the sources it
     /// kept.</summary>
     public static IdentityVerificationDto Verification(
@@ -218,7 +273,9 @@ internal static class EvidenceReader
         PartyParticulars now,
         DueDiligenceRelationship? relationship,
         IReadOnlyDictionary<int, Guid> documentIds,
-        IReadOnlyDictionary<int, EvidencePersonDto> people) => new(
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        IReadOnlyDictionary<int, Guid> identityCheckIds,
+        IReadOnlyDictionary<int, Guid> receiptIds) => new(
         verification.PublicId,
         verification.Method.ToString(),
         verification.Verifies.Select(particular => particular.ToString()).ToList(),
@@ -252,11 +309,109 @@ internal static class EvidenceReader
         verification.RecordedAt,
         verification is { WithdrawnByUserId: { } by, WithdrawnAt: { } at, WithdrawalReason: { } reason }
             ? new VerificationWithdrawalDto(people[by], at, reason)
-            : null);
+            : null)
+    {
+        IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList(),
+        Link = Link(verification, people, receiptIds)
+    };
 
     /// <summary>The user ids a verification item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
-        verification.WithdrawnByUserId is { } by ? [verification.VerifiedByUserId, by] : [verification.VerifiedByUserId];
+        new[] { verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId }.OfType<int>();
+
+    /// <summary>Due-diligence-identity-checks R32: the identity checks of <paramref name="partyIds"/>, with their
+    /// results, oldest first.</summary>
+    public static async Task<List<DueDiligenceIdentityCheck>> IdentityChecksAsync(
+        IApplicationDbContext db,
+        IReadOnlyCollection<int> partyIds,
+        CancellationToken cancellationToken) =>
+        await db.DueDiligenceIdentityChecks.AsNoTracking()
+            .Include(row => row.Results)
+            .Where(row => partyIds.Contains(row.PartyId))
+            .OrderBy(row => row.RequestedAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Due-diligence-identity-checks R11, R26: the documents <paramref name="checks"/> name, removed ones
+    /// too.</summary>
+    public static async Task<IReadOnlyDictionary<int, IdentityCheckDocumentDto>> IdentityCheckDocumentsAsync(
+        IApplicationDbContext db,
+        IEnumerable<DueDiligenceIdentityCheck> checks,
+        CancellationToken cancellationToken)
+    {
+        var ids = checks.Select(check => check.DocumentId).OfType<int>().Distinct().ToList();
+        return await db.IdentityDocuments.AsNoTracking()
+            .Where(document => ids.Contains(document.Id))
+            .Select(document => new { document.Id, document.PublicId, document.Type, document.IssuingCountry, document.RemovedAt })
+            .ToDictionaryAsync(
+                document => document.Id,
+                document => new IdentityCheckDocumentDto(
+                    document.PublicId,
+                    document.Type.ToString(),
+                    document.RemovedAt == null ? document.IssuingCountry : null,
+                    document.RemovedAt != null),
+                cancellationToken);
+    }
+
+    /// <summary>The user ids an identity check item names.</summary>
+    public static IEnumerable<int> PeopleOf(DueDiligenceIdentityCheck check) =>
+        check.CancelledByUserId is { } by ? [check.RequestedByUserId, by] : [check.RequestedByUserId];
+
+    /// <summary>Due-diligence-identity-checks R32, §8.1: the item of a check. <paramref name="now"/> is what the
+    /// current submission holds of its party, for <c>matchesParticulars</c> (R15).</summary>
+    public static IdentityCheckDto IdentityCheck(
+        DueDiligenceIdentityCheck check,
+        int submissionNumber,
+        PersonParticulars now,
+        IReadOnlyDictionary<int, IdentityCheckDocumentDto> documents,
+        IReadOnlyDictionary<int, EvidencePersonDto> people,
+        bool inEvidence) => new(
+        check.PublicId,
+        check.Status.ToString(),
+        new IdentityCheckCheckedDto(check.FirstName, check.MiddleNames, check.FamilyName, check.DateOfBirth),
+        submissionNumber,
+        check.IsOf(now),
+        check.DocumentId is { } documentId ? documents[documentId] : null,
+        new IdentityCheckConsentDto(check.ConsentGivenOn, check.ConsentHow),
+        check.Connection,
+        check.ProviderCountry,
+        Domain.Instruments.Countries.NameOf(check.ProviderCountry),
+        new EvidencePersonDto(people[check.RequestedByUserId].Id, check.RequestedByName),
+        check.RequestedAt,
+        check.Attempts,
+        check.LastAttemptAt,
+        check.LastFailure?.ToString(),
+        check.AnsweredAt,
+        check.Reference,
+        check.Results
+            .OrderBy(result => result.Position)
+            .Select(result => new IdentityCheckResultDto(
+                result.Source,
+                result.Name.ToString(),
+                result.DateOfBirth.ToString(),
+                result.Document.ToString(),
+                result.Detail))
+            .ToList(),
+        check is { CancelledByUserId: { } by, CancelledByName: { } name, CancelledAt: { } at }
+            ? new IdentityCheckCancelledDto(new EvidencePersonDto(people[by].Id, name), at)
+            : null,
+        inEvidence);
+
+    /// <summary>Due-diligence-identity-checks R32: the Tenant's connection with its country, or null when the Tenant
+    /// has none or this host does not know it.</summary>
+    public static async Task<IdentityCheckProviderDto?> IdentityCheckProviderAsync(
+        IApplicationDbContext db,
+        IIdentityCheckConnections connections,
+        int? tenantId,
+        CancellationToken cancellationToken)
+    {
+        var connection = await db.Tenants.AsNoTracking()
+            .Where(tenant => tenant.Id == tenantId)
+            .Select(tenant => tenant.IdentityCheckConnection)
+            .SingleOrDefaultAsync(cancellationToken);
+        return connections.Find(connection) is { } found
+            ? new IdentityCheckProviderDto(found.Name, found.Country, Domain.Instruments.Countries.NameOf(found.Country))
+            : null;
+    }
 
     public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 

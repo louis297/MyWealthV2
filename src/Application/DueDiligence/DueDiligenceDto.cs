@@ -77,6 +77,11 @@ public record DueDiligencePartyDto(
     /// <summary>Due-diligence-entities R21: the Customer party, a beneficial owner or a party that acts on behalf.</summary>
     [JsonPropertyOrder(2)]
     public bool UnderDueDiligence { get; init; }
+
+    /// <summary>Due-diligence-identity-checks R30, R33: a verification in force of the party that covers something has
+    /// an open link.</summary>
+    [JsonPropertyOrder(5)]
+    public bool LinkOpen { get; init; }
 }
 
 /// <summary>Due-diligence-entities R41: a related party of the staff item, with what it is to the Customer.</summary>

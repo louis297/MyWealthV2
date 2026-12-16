@@ -282,6 +282,37 @@ public static class DependencyInjection
     }
 
     /// <summary>
+    /// Reads <c>IdentityCheckConnections</c> for <paramref name="host"/> and registers
+    /// <see cref="MyWealthV2.Application.DueDiligence.IIdentityCheckConnections"/> (due-diligence-identity-checks R5).
+    /// Throws on a bad entry, so call it before <c>Build()</c>.
+    /// </summary>
+    public static void AddIdentityCheckConnections(
+        this IHostApplicationBuilder builder,
+        MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionHost host)
+    {
+        var connections = new MyWealthV2.Infrastructure.IdentityChecks.ConfiguredIdentityCheckConnections(
+            MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionsConfiguration.Read(builder.Configuration, host));
+        builder.Services.AddSingleton(connections);
+        builder.Services.AddSingleton<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>(connections);
+        // ADR 0021 rule 3: the check goes to the adapter its connection names.
+        builder.Services.AddHttpClient(MyWealthV2.Infrastructure.IdentityChecks.SimulatorIdentityChecks.HttpClientName);
+        builder.Services.AddSingleton<MyWealthV2.Infrastructure.IdentityChecks.IIdentityChecksAdapter, MyWealthV2.Infrastructure.IdentityChecks.SimulatorIdentityChecks>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.IIdentityChecks, MyWealthV2.Infrastructure.IdentityChecks.IdentityChecksDispatcher>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.SendIdentityChecks>();
+        if (host == MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionHost.Worker)
+        {
+            // R17: one run of a connection at a time; another sync registers the same lock when it runs first.
+            builder.Services.TryAddSingleton(sp =>
+            {
+                var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(Services.Database);
+                Guard.Against.Null(connectionString, message: $"Connection string '{Services.Database}' not found.");
+                return new SqlRunLock(connectionString);
+            });
+            builder.Services.AddScoped<MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckSyncJob>();
+        }
+    }
+
+    /// <summary>
     /// Reads <c>CustodianConnections</c> for <paramref name="host"/> and registers <see cref="ICustodianConnections"/>
     /// (in-kind-transfers R2). Throws on a bad entry, so call it before <c>Build()</c>.
     /// </summary>

@@ -167,4 +167,23 @@ internal static class DueDiligenceFixture
             party.CreatedBy ??= "test";
         }
     }
+
+    /// <summary>Due-diligence-identity-checks §9.1: gives the party <paramref name="partyId"/> of the record of
+    /// <paramref name="customerPublicId"/> an answered identity check of its current particulars with
+    /// <paramref name="results"/>, straight in the database through the Domain types, asked for by a person of the
+    /// Tenant. Returns its id.</summary>
+    public static async Task<Guid> AnswerIdentityCheckAsync(
+        Guid customerPublicId, Guid partyId, params IdentityCheckFinding[] results)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customer = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(person => person.PublicId == customerPublicId && person.Role == UserRole.Customer);
+        var asker = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking()
+            .Where(person => person.TenantId == customer.TenantId && person.Id != customer.Id)
+            .OrderBy(person => person.Role == UserRole.TenantAdmin ? 0 : 1).ThenBy(person => person.Id)
+            .Select(person => person.Id)
+            .FirstAsync();
+        return await IdentityCheckHttp.AddStoredCheckAsync(customerPublicId, partyId, asker, results);
+    }
 }

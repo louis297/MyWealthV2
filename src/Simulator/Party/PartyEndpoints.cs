@@ -68,6 +68,7 @@ public static class PartyEndpoints
         party.MapBrokerPartyEndpoints();
         party.MapCustodianPartyEndpoints();
         MyWealthV2.Simulator.Screening.ScreeningPartyEndpoints.MapScreeningPartyEndpoints(party);
+        MyWealthV2.Simulator.IdentityChecks.IdentityCheckPartyEndpoints.MapIdentityCheckPartyEndpoints(party);
 
         return app;
     }

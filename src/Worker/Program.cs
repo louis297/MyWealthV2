@@ -31,6 +31,7 @@ builder.AddBankConnections(BankConnectionHost.Worker);
 builder.AddBrokerConnections(BrokerConnectionHost.Worker);
 builder.AddCustodianConnections(MyWealthV2.Infrastructure.Custodian.CustodianConnectionHost.Worker);
 builder.AddScreeningConnections(MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker);
+builder.AddIdentityCheckConnections(MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionHost.Worker);
 builder.AddMarketDataConnections(MarketDataHost.Worker);
 builder.AddMarketDataHistory();
 builder.Services.AddScoped<IUser, SystemUser>();
@@ -55,7 +56,7 @@ if (!syncMarketData)
 {
     builder.Services.AddHangfireServer(options =>
     {
-        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Queue, MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewRecurringJob.Queue];
+        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Queue, MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckSyncRecurringJob.Queue, MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewRecurringJob.Queue];
     });
 }
 
@@ -109,6 +110,10 @@ MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<JobStorage>(),
     app.Services.GetRequiredService<MyWealthV2.Infrastructure.Screening.ConfiguredScreeningConnections>());
+MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckSyncRecurringJob.Register(
+    app.Services.GetRequiredService<IRecurringJobManager>(),
+    app.Services.GetRequiredService<JobStorage>(),
+    app.Services.GetRequiredService<MyWealthV2.Infrastructure.IdentityChecks.ConfiguredIdentityCheckConnections>());
 
 if (app.Environment.IsDevelopment())
 {

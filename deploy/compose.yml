@@ -81,6 +81,10 @@ services:
       # adapter and the country where its provider holds what it is sent.
       ScreeningConnections__simulator__Adapter: Simulator
       ScreeningConnections__simulator__Country: ${SCREENING_SIMULATOR_COUNTRY:-NZ}
+      # Identity check connection `simulator` (docs/features/due-diligence-identity-checks.md R5): webapi knows its name,
+      # its adapter and the country where its provider holds what it is sent.
+      IdentityCheckConnections__simulator__Adapter: Simulator
+      IdentityCheckConnections__simulator__Country: ${IDENTITY_CHECK_SIMULATOR_COUNTRY:-NZ}
       # Market data connection `simulator` (docs/features/simulated-instruments.md R1): an instrument whose symbol
       # ends with .SIM is priced by the simulator market, never by EODHD.
       MarketDataConnections__simulator__Adapter: Simulator
@@ -178,6 +182,13 @@ services:
       ScreeningConnections__simulator__BaseUrl: http://simulator:8082
       ScreeningConnections__simulator__ApiKey: ${SIMULATOR_PARTY_API_KEY:?}
       ScreeningConnections__simulator__PollMinutes: ${SCREENING_SIMULATOR_POLL_MINUTES:-1}
+      # Identity check connection `simulator` (due-diligence-identity-checks R5, R17): worker sends the checks on queue
+      # `identity-checks`. With the simulator's profile off, each run fails with Unreachable and every check waits.
+      IdentityCheckConnections__simulator__Adapter: Simulator
+      IdentityCheckConnections__simulator__Country: ${IDENTITY_CHECK_SIMULATOR_COUNTRY:-NZ}
+      IdentityCheckConnections__simulator__BaseUrl: http://simulator:8082
+      IdentityCheckConnections__simulator__ApiKey: ${SIMULATOR_PARTY_API_KEY:?}
+      IdentityCheckConnections__simulator__PollMinutes: ${IDENTITY_CHECK_SIMULATOR_POLL_MINUTES:-1}
       # Market data connection `simulator` (simulated-instruments R1, R7): with the simulator off, each run of the
       # market data job fails with Unreachable and the last stored prices stay.
       MarketDataConnections__simulator__Adapter: Simulator

@@ -369,6 +369,128 @@ internal static class RichSeedDueDiligenceChecks
         documents.ShouldAllBe(document => document.Files.Count == 1 && document.Files[0].ContentType == "image/png");
     }
 
+    // due-diligence-identity-checks §9.1: among the Customers without a Custodial account, as far as the scale has them,
+    // a record in preparation with an answered check whose two results match; one with a check whose date of birth did
+    // not match and a second that waits; and a ready record verified electronically from a check, with a link by
+    // Biometric that is complete. Every check is written as answered, with a sample reference and consent.
+    internal static async Task Run_LeavesIdentityChecksInEachState_AsFarAsTheScaleHasTheCustomers()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        foreach (var (customer, state) in RichSeedDueDiligence.OtherStates(settings, RichSeedPeople.Plan(settings))
+                     .Where(entry => entry.State.StartsWith("Check", StringComparison.Ordinal)))
+        {
+            var checks = await ChecksOfAsync(customer.Email);
+            var verifications = await CheckedVerificationsOfAsync(customer.Email);
+            checks.ShouldAllBe(check => check.ConsentHow == "Sample data: an invented consent.", state);
+            checks.Where(check => check.Status == IdentityCheckStatus.Answered)
+                .ShouldAllBe(check => check.Reference!.StartsWith("SAMPLE") && check.Results.All(result => result.Source.StartsWith("Sample")), state);
+            switch (state)
+            {
+                case "CheckAnswered":
+                    var answered = checks.ShouldHaveSingleItem(state);
+                    answered.Status.ShouldBe(IdentityCheckStatus.Answered);
+                    answered.Results.Count.ShouldBe(2);
+                    answered.Results.ShouldAllBe(result => result.Name == IdentityCheckOutcome.Matched
+                                                           && result.DateOfBirth == IdentityCheckOutcome.Matched);
+                    verifications.ShouldBeEmpty(state);
+                    (await RecordOfAsync(customer.Email)).Status.ShouldBe(DueDiligenceSubmissionStatus.InPreparation, state);
+                    break;
+                case "CheckNotMatched":
+                    checks.Count.ShouldBe(2, state);
+                    checks.Single(check => check.Status == IdentityCheckStatus.Answered).Results
+                        .ShouldContain(result => result.DateOfBirth == IdentityCheckOutcome.NotMatched);
+                    checks.Count(check => check.Status == IdentityCheckStatus.Pending).ShouldBe(1, state);
+                    verifications.ShouldBeEmpty(state);
+                    break;
+                case "CheckBiometric":
+                    var check = checks.ShouldHaveSingleItem(state);
+                    var verification = verifications.ShouldHaveSingleItem(state);
+                    (verification.Method, verification.IsInForce).ShouldBe((VerificationMethod.Electronic, true));
+                    verification.IdentityChecks.Single().IdentityCheckId.ShouldBe(check.Id);
+                    verification.Link!.Mechanism.ShouldBe(LinkMechanism.Biometric);
+                    verification.Link.IsOpen.ShouldBeFalse();
+                    (await RecordOfAsync(customer.Email)).Status.ShouldBe(DueDiligenceSubmissionStatus.InPreparation, state);
+                    break;
+                default:
+                    throw new InvalidOperationException(state);
+            }
+        }
+    }
+
+    // due-diligence-identity-checks §9.1: a Customer with a Custodial account is verified by an electronic verification
+    // that rests on an answered check, with a link by first payment that is open.
+    internal static async Task Run_GivesACustodialCustomerAVerificationFromACheck_WithAnOpenLinkByFirstPayment()
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var customer = RichSeedDueDiligence.FirstPaymentCustomer(settings, RichSeedPeople.Plan(settings));
+
+        var verification = (await CheckedVerificationsOfAsync(customer.Email)).ShouldHaveSingleItem();
+
+        (verification.Method, verification.IsInForce, verification.Source).ShouldBe((VerificationMethod.Electronic, true, (string?)null));
+        verification.Link!.Mechanism.ShouldBe(LinkMechanism.FirstPayment);
+        verification.Link.IsOpen.ShouldBeTrue();
+        var check = (await ChecksOfAsync(customer.Email)).ShouldHaveSingleItem();
+        check.Status.ShouldBe(IdentityCheckStatus.Answered);
+        verification.IdentityChecks.Single().IdentityCheckId.ShouldBe(check.Id);
+    }
+
+    /// <summary>Removes the identity checks of the rich seed's Customers and the verifications that rest on them, as on a
+    /// database the seed ran on before identity checks existed.</summary>
+    internal static async Task RemoveTheIdentityChecksOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @checks TABLE ([Id] int);
+            INSERT INTO @checks SELECT [c].[Id] FROM [DueDiligenceIdentityChecks] AS [c]
+                JOIN [DueDiligenceRecords] AS [r] ON [r].[Id] = [c].[RecordId]
+                JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DECLARE @verifications TABLE ([Id] int);
+            INSERT INTO @verifications SELECT DISTINCT [VerificationId] FROM [DueDiligenceVerificationIdentityChecks]
+                WHERE [IdentityCheckId] IN (SELECT [Id] FROM @checks);
+            DELETE FROM [DueDiligenceVerificationIdentityChecks] WHERE [IdentityCheckId] IN (SELECT [Id] FROM @checks);
+            DELETE FROM [DueDiligenceSubmissionVerifications] WHERE [VerificationId] IN (SELECT [Id] FROM @verifications);
+            DELETE FROM [DueDiligenceVerificationDocuments] WHERE [VerificationId] IN (SELECT [Id] FROM @verifications);
+            DELETE FROM [DueDiligenceVerifications] WHERE [Id] IN (SELECT [Id] FROM @verifications);
+            DELETE FROM [DueDiligenceIdentityCheckResults] WHERE [IdentityCheckId] IN (SELECT [Id] FROM @checks);
+            DELETE FROM [DueDiligenceIdentityChecks] WHERE [Id] IN (SELECT [Id] FROM @checks);
+            """);
+    }
+
+    /// <summary>The identity checks of the rich seed's Customers.</summary>
+    internal static async Task<int> IdentityCheckCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceIdentityChecks.IgnoreQueryFilters()
+            .CountAsync(check => db.DueDiligenceRecords.Any(record => record.Id == check.RecordId
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email.StartsWith("rich-customer-"))));
+    }
+
+    private static async Task<List<Domain.Entities.DueDiligenceIdentityCheck>> ChecksOfAsync(string email)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DueDiligenceIdentityChecks.AsNoTracking().IgnoreQueryFilters()
+            .Include(check => check.Results)
+            .Where(check => db.DueDiligenceRecords.Any(record => record.Id == check.RecordId
+                && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email == email)))
+            .ToListAsync();
+    }
+
+    /// <summary>The verifications of the Customer party of <paramref name="email"/> that rest on an identity check.</summary>
+    private static async Task<List<Domain.Entities.IdentityVerification>> CheckedVerificationsOfAsync(string email)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.IdentityVerifications.AsNoTracking().IgnoreQueryFilters()
+            .Include(verification => verification.IdentityChecks)
+            .Where(verification => verification.IdentityChecks.Any()
+                && db.DueDiligenceRecords.Any(record => record.Parties.Any(party => party.Id == verification.PartyId)
+                    && db.DomainUsers.Any(person => person.Id == record.CustomerId && person.Email == email)))
+            .ToListAsync();
+    }
+
     private static async Task<Domain.Entities.DueDiligenceRecord> RecordOfAsync(string email)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -413,6 +535,11 @@ internal static class RichSeedDueDiligenceChecks
             DELETE FROM [DueDiligenceScreenings] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceSubmissionVerifications]
                 WHERE [SubmissionId] IN (SELECT [Id] FROM [DueDiligenceSubmissions] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceVerificationIdentityChecks]
+                WHERE [VerificationId] IN (SELECT [Id] FROM [DueDiligenceVerifications] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
+            DELETE FROM [DueDiligenceIdentityCheckResults]
+                WHERE [IdentityCheckId] IN (SELECT [Id] FROM [DueDiligenceIdentityChecks] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceIdentityChecks] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceVerificationDocuments]
                 WHERE [VerificationId] IN (SELECT [Id] FROM [DueDiligenceVerifications] WHERE [PartyId] IN (SELECT [Id] FROM @parties));
             DELETE FROM [DueDiligenceVerifications] WHERE [PartyId] IN (SELECT [Id] FROM @parties);

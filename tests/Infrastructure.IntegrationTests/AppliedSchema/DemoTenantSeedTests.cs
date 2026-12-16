@@ -247,6 +247,32 @@ public class DemoTenantSeedTests
         (await db.Tenants.AsNoTracking().SingleAsync()).ScreeningConnection.ShouldBeNull();
     }
 
+    // Due-diligence-identity-checks §9.1: the demo tenant this run creates gets the identity check connection
+    // `simulator` when the host has it.
+    [Test]
+    public async Task WithTheSimulatorIdentityCheckConnectionConfigured_TheTenantItCreatesGetsIt()
+    {
+        await using var provider = BuildProvider(withIdentityChecks: true);
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync()).IdentityCheckConnection.ShouldBe("simulator");
+    }
+
+    [Test]
+    public async Task WithoutTheIdentityCheckConnection_TheTenantGetsNone()
+    {
+        await using var provider = BuildProvider();
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync()).IdentityCheckConnection.ShouldBeNull();
+    }
+
     [Test]
     public async Task SecondRun_CreatesNoRowsAndChangesNothing()
     {
@@ -582,9 +608,17 @@ public class DemoTenantSeedTests
     }
 
     // Mirrors the DbContext registration in src/Infrastructure/DependencyInjection.cs.
-    private ServiceProvider BuildProvider(bool withBroker = false, bool withScreening = false)
+    private ServiceProvider BuildProvider(bool withBroker = false, bool withScreening = false, bool withIdentityChecks = false)
     {
         var services = new ServiceCollection();
+        if (withIdentityChecks)
+        {
+            services.AddSingleton<MyWealthV2.Application.DueDiligence.IIdentityCheckConnections>(
+                new MyWealthV2.Infrastructure.IdentityChecks.ConfiguredIdentityCheckConnections([
+                    new MyWealthV2.Infrastructure.IdentityChecks.IdentityCheckConnectionSettings("simulator", "Simulator", "NZ", null, null, 10, 1)
+                ]));
+        }
+
         if (withScreening)
         {
             services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(
