@@ -44,6 +44,16 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             settings.HasKey("TenantId");
             settings.Ignore(row => row.Settings);
         });
+        // Due-diligence-file-and-register R11: the record keeping settings in a table of their own (script 0091).
+        builder.Ignore(tenant => tenant.RecordKeeping);
+        builder.OwnsOne(tenant => tenant.RecordKeepingRow, settings =>
+        {
+            settings.ToTable("TenantRecordKeepingSettings");
+            settings.WithOwner().HasForeignKey("TenantId");
+            settings.Property<int>("TenantId").HasColumnName("TenantId");
+            settings.HasKey("TenantId");
+            settings.Ignore(row => row.Settings);
+        });
         builder.Property(tenant => tenant.FirmName).HasMaxLength(FirmDetails.NameMaxLength);
         builder.Property(tenant => tenant.FirmAddress).HasMaxLength(FirmDetails.AddressMaxLength);
         builder.Property(tenant => tenant.FirmContact).HasMaxLength(FirmDetails.ContactMaxLength);

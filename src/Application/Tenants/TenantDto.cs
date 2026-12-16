@@ -45,6 +45,9 @@ public sealed class TenantDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TenantMonitoringDto? Monitoring { get; init; }
 
+    /// <summary>The record keeping settings (due-diligence-file-and-register R11), for every caller who reads the item.</summary>
+    public required TenantRecordKeepingDto RecordKeeping { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -72,6 +75,7 @@ public sealed class TenantDto
         IdentityChecks = IdentityChecksRule.ToDto(tenant.IdentityCheckConnection, identityCheckConnections),
         Review = ReviewRule.ToDto(tenant.Review),
         Monitoring = readsMonitoring ? MonitoringSettingsRule.ToDto(tenant.Monitoring) : null,
+        RecordKeeping = RecordKeepingRule.ToDto(tenant.RecordKeeping),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

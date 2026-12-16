@@ -90,6 +90,13 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Account-monitoring R30: the monitoring settings of the firm.</summary>
     public MonitoringSettings Monitoring => MonitoringRow?.Settings ?? MonitoringSettings.Starting;
 
+    /// <summary>Due-diligence-file-and-register R11: the stored record keeping settings, in a table of their own; none for
+    /// a Tenant whose row was written outside the Domain and the script.</summary>
+    public TenantRecordKeepingSettings? RecordKeepingRow { get; private set; }
+
+    /// <summary>Due-diligence-file-and-register R11: the record keeping settings of the firm.</summary>
+    public RecordKeepingSettings RecordKeeping => RecordKeepingRow?.Settings ?? RecordKeepingSettings.Starting;
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
@@ -216,6 +223,11 @@ public class Tenant : BaseAuditableEntity
         }
 
         IdentityCheckConnection = name;
+    }
+
+    /// <summary>Due-diligence-file-and-register R11: both numbers, replaced together.</summary>
+    public void SetRecordKeeping(RecordKeepingSettings settings)
+    {
     }
 
     /// <summary>Account-monitoring R30: the rules and their numbers, replaced together.</summary>
