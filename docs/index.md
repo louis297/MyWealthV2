@@ -20,7 +20,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Architecture](architecture.md) | draft | . |
 | 2026-12-16 | [Database design](database-design.md) | draft | . |
 | 2026-12-16 | [Domain model](domain-model.md) | accepted | . |
-| 2026-12-16 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | review | features |
+| 2026-12-16 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
 | 2026-12-16 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-16 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-16 | [Customers](features/customers.md) | accepted | features |
@@ -30,9 +30,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-16 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-16 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
+| 2026-12-16 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
+| 2026-12-16 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-16 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-16 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-16 | [Tenants](features/tenants.md) | accepted | features |
+| 2026-12-16 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-16 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-16 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-16 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
@@ -42,7 +45,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
 | 2026-12-15 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-15 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
-| 2026-12-15 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-15 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-15 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
@@ -51,7 +53,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-15 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
-| 2026-12-15 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-15 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
@@ -70,7 +71,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-14 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-14 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
-| 2026-12-14 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-14 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-14 | [Orders and settlement](features/orders.md) | accepted | features |

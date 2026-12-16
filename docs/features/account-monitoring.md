@@ -1,6 +1,6 @@
 ---
 title: "Account monitoring: alerts and suspicion records"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-16
@@ -61,7 +61,7 @@ It has no page; the pages are a portal spec that follows (§9).
 
 New: the resources `/monitoring-alerts` (four routes) and `/suspicion-records` (four routes); `GET /users/customers/{customerId}/account-activity`; two permissions, `monitoring-alerts.manage` and `suspicion-records.manage`, both held by the TenantAdmin; `monitoring` on the Tenant; an eighth kind of review reason, `MonitoringAlert`; the recurring job `account-monitoring` on the queue `due-diligence`; one script; four glossary terms. No problem code, domain event, outbox event, port, setting of a host or AppHost resource. No change to a flow, a report, a BFF allow-list or the simulator.
 
-**Status is `review` (2026-12-16).** It is not a build contract. The twenty-six points of §11 wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
+**Status is `accepted` (2026-12-16), not landed.** It is a build contract. The twenty-six points of §11 were confirmed as recommended on 2026-12-16. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which reads its alerts here undertakes account monitoring as the law asks, or that a firm which keeps a suspicion record here has met a duty to report (roadmap P9). §11 names what was read for it.
 
@@ -688,9 +688,9 @@ Read on 2026-12-16 from local copies (roadmap §11, S1, S3, S18, S19): of the An
 
 Not read for this spec: the supervisor's wire transfer guidance and its practice note, which its page for financial institutions still listed as "TBC, November 2026" on 2026-12-16; the pages of the Financial Intelligence Unit on goAML and on the content of a report, beyond what the roadmap read on 2026-12-11; the rules under section 156C that prescribe the details of a report; sections 42, 43, 45, 47 and 48 of the Act; the AML/CFT (Exemptions) Regulations 2011, which the programme guidance cites for a Commissioner's order; the user guide of the annual report, for any question on the number of reports; the Privacy Act again. Not checked: whether a rule made under section 156B adds to section 31(4), whose paragraph (c) names such rules; whether a later version of the Act, of the regulations or of the three guidance documents exists; where the bill of the roadmap's S21 stands, and whether it changes sections 31 and 39A to 48. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-six were confirmed as recommended on 2026-12-16.
 
 1. **An alert is a stored line of a Customer, raised once per rule and fact, with its detail kept** (R4, R5, R8). Recommended. Stored, it has a person who closed it and a note, which is the record the supervisor asks for; kept, it still says what was found after a threshold has changed. It belongs to the Customer and not to the due diligence record, since a Customer from before the gate has accounts and no record. Alternative: one alert per fact that lists every rule it met, which makes one closing for the withdrawal of §1.1 and one line that mixes two reasons.
 2. **Five rules, and an alert by hand** (R10 to R15; the item's "What"; roadmap Q17). Recommended: the five working rules of the roadmap, each over a fact the platform stores today. What is left out is in §2: a single large amount is caught by the sum of a year once an expectation is written; a payer that pays several Customers cannot be told from four characters of an account. Alternative: start with the payer's name alone, as Q17 names it first, and add a rule per later spec.
@@ -719,12 +719,12 @@ Each point states the recommendation, written into the rules above, and the alte
 25. **No page in this slice, and a portal spec next** (§9). Recommended, as every server slice before. Its cost is in §9: alerts are written from the first run and are closed over the API only until the pages land.
 26. **The names** (§5, §8). Recommended: "alert", "monitoring rule", "monitoring check", "suspicion record"; the rules of §4.3; the outcomes `Explained` and `Unexplained`; `Reported` and `NotReported`; `monitoring`, `checkedThrough`, `account-activity`; the routes `/monitoring-alerts` and `/suspicion-records`; the permissions `monitoring-alerts.manage` and `suspicion-records.manage`; the job `account-monitoring`; the file `account-monitoring.md`, which is not a `due-diligence-` file because an alert is not part of a record. The law's words are "account monitoring", "suspicious activity" and "suspicious activity report"; this spec says "suspicion record" so that nobody reads it as the report.
 
-Four glossary terms are new, in [glossary.md](../glossary.md): **Alert (of account monitoring)**, **Monitoring rule**, **Monitoring check** and **Suspicion record**.
+Four glossary terms are new, accepted with this spec, in [glossary.md](../glossary.md): **Alert (of account monitoring)**, **Monitoring rule**, **Monitoring check** and **Suspicion record**.
 
 ### Found while writing
 
 - **The operator of the platform can read its database.** No route gives a SystemAdmin an alert or a suspicion record, and the operator holds the tables and their backups. For a personal detail the Privacy Act treats what a provider holds for a firm as held by the firm (its section 11, as due-diligence-identity-checks read it). Section 46 of the Act has no such words: it lists who may be told that a report exists. The supervisor's guidance names software for "suspicious transaction reporting, and/or record keeping" as something firms use, and asks that its use is in the firm's programme. Whether a firm may keep `Reported`, a day and a reference here is a question for the firm and its lawyer. A firm that decides against it keeps its suspicions elsewhere and uses the alerts alone: no rule of this spec asks for a suspicion record.
-- **The roadmap named five documents for this item, and the spec changes more.** Its §10 lists deposit-matching, withdrawals, in-kind-transfers, outbox and adviser-portal. The outbox does not change (point 3), and the review spec, the records spec, tenants, customers and the reference docs do (§13).
+- **The roadmap named five documents for this item, and the spec changes more.** Its §10 listed deposit-matching, withdrawals, in-kind-transfers, outbox and adviser-portal. The outbox does not change (point 3), and the review spec, the records spec, tenants, customers and the reference docs do (§13); the row of §10 names them since the acceptance.
 - **An approver may be quicker than the check.** A withdrawal that is requested at 10:02 and approved at 10:05 has no alert until 10:15. The second person decides as today, on what the withdrawal item shows (point 3).
 - **The first rule needs a bank that names the payer.** The feed's payer name is optional and cut to 140 characters (deposit-matching R10). A bank that sends none makes every deposit an alert, and a firm then takes the rule off its list.
 - **A payer name is what the paying bank printed.** "NGATA C" holds "Ngata". "C NGATA-RIVERS" holds it too. "CASEY N" does not, and neither does a former name: each is an alert that a person closes. The rule is a line for a person, not a check of an account holder, as the comparison of KY7 is.
@@ -788,7 +788,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-16), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -797,7 +797,7 @@ A plan while this spec is in `review`. Each doc is changed in place when the spe
 | [due-diligence-records.md](due-diligence-records.md) | R16: a rule of account monitoring compares the deposits of 365 days with `expectedDeposits`. R20: the kind `MonitoringAlert` in `review.reasons`. No rule of the record changes. History row |
 | [due-diligence-decision.md](due-diligence-decision.md) | R20, R23: the band an approval kept gives the numbers of the monitoring rules. R30: an alert sets no restriction. No rule changes. History row |
 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R30 and "Still open": a first deposit from another payer raises an alert that says the link is open; a limit while a link is open is not taken up. No rule changes. A new section, History |
-| [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-screening.md](due-diligence-screening.md), [due-diligence-entities.md](due-diligence-entities.md), [due-diligence-evidence.md](due-diligence-evidence.md) | None. To be checked at acceptance: no rule reads a hit, a level or a document; the name of an entity and of a trustee is read through the comparison of KY7 |
+| [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-screening.md](due-diligence-screening.md), [due-diligence-entities.md](due-diligence-entities.md), [due-diligence-evidence.md](due-diligence-evidence.md) | None. Checked at acceptance (2026-12-16): no rule reads a hit, a level or a document; the name of an entity and of a trustee is read through the comparison of KY7 |
 | [deposit-matching.md](deposit-matching.md) | R11, R32: the payer name and the value date of a deposit are read by two monitoring rules; a deposit is posted as before. No rule changes. History row |
 | [withdrawals.md](withdrawals.md) | R12, R18: the day a nominated bank account was verified and the request of a withdrawal are read by two monitoring rules; nothing is refused. No rule changes. History row |
 | [in-kind-transfers.md](in-kind-transfers.md) | R21: `changesBeneficialOwner` is read by a monitoring rule; it is still not acted on by the transfer. History row |
