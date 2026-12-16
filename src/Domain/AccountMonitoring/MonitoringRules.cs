@@ -24,4 +24,9 @@ public static class MonitoringRules
     public static bool SamePayer(string? nameA, string? accountA, string? nameB, string? accountB) =>
         AccountNameComparison.Reduce(nameA) == AccountNameComparison.Reduce(nameB)
         && string.Equals(accountA, accountB, StringComparison.Ordinal);
+
+    /// <summary>R11: the deposits received are more than the expected amount times <paramref name="percent"/>, divided by
+    /// 100. An expectation of 0 is an expectation: the first deposit passes it.</summary>
+    public static bool DepositsExceed(decimal received, decimal expected, int percent) =>
+        throw new NotImplementedException();
 }

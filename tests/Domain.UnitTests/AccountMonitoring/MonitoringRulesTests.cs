@@ -64,4 +64,24 @@ public class MonitoringRulesTests
         MonitoringRules.SamePayer("RIVERS S", "****4410", "RIVERS S", "****4411").ShouldBeFalse();
         MonitoringRules.SamePayer(null, null, null, null).ShouldBeTrue();
     }
+
+    [TestCase("120000.00", 200, false)]
+    [TestCase("120000.01", 200, true)]
+    [TestCase("119999.99", 200, false)]
+    [TestCase("90000.01", 150, true)]
+    [TestCase("90000.00", 150, false)]
+    [TestCase("60000.01", 100, true)]
+    [TestCase("60000.00", 100, false)]
+    public void DepositsExceed_ASumAboveTheShareOfTheExpectation_RaisesTheRule(string received, int percent, bool raises)
+    {
+        MonitoringRules.DepositsExceed(decimal.Parse(received, System.Globalization.CultureInfo.InvariantCulture), 60000m, percent)
+            .ShouldBe(raises);
+    }
+
+    [Test]
+    public void DepositsExceed_AnExpectationOf0_IsPassedByTheFirstDeposit()
+    {
+        MonitoringRules.DepositsExceed(0.01m, 0m, 200).ShouldBeTrue();
+        MonitoringRules.DepositsExceed(0m, 0m, 200).ShouldBeFalse();
+    }
 }

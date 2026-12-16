@@ -162,8 +162,8 @@ public class MonitoringCheckTests : TestBase
 
     /// <summary>A check whose writes for one Customer fail.</summary>
     private sealed class FailingChecks(
-        IApplicationDbContext db, ICurrencyCatalog currencies, ILogger<MonitoringChecks> logger, int failingCustomerId)
-        : MonitoringChecks(db, currencies, logger)
+        IApplicationDbContext db, ICurrencyCatalog currencies, IFxRate fxRates, ILogger<MonitoringChecks> logger, int failingCustomerId)
+        : MonitoringChecks(db, currencies, fxRates, logger)
     {
         protected override Task<int> CheckCustomerAsync(
             int tenantId, MonitoringSettings settings, int customerId, DateTimeOffset now, CancellationToken cancellationToken) =>

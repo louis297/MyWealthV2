@@ -1,10 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.AccountMonitoring;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.AccountMonitoring;
 
@@ -20,7 +22,7 @@ public sealed record MonitoringCheckOutcome(int Customers, int Written, int Fail
 /// every Customer was written, <c>checkedThrough</c> becomes the time the check started. It reads local tables only,
 /// changes no row of another aggregate, and closes nothing.
 /// </summary>
-public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currencies, ILogger<MonitoringChecks> logger)
+public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currencies, IFxRate fxRates, ILogger<MonitoringChecks> logger)
 {
     /// <summary>R17: the overlap with the last run.</summary>
     public static readonly TimeSpan Overlap = TimeSpan.FromHours(1);
@@ -136,8 +138,42 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
         }
 
         var withdrawals = facts.Withdrawals.Where(row => row.CustomerId == customerId).ToList();
+        var fold = new Fold(fxRates, currencies);
         var newDeposits = facts.Deposits.Where(row => row.CustomerId == customerId).Select(row => row.Id).ToHashSet();
         var deposits = await DepositsOfAsync(customerId, cancellationToken);
+
+        // R11: ExpectedDeposits, for a Customer whose approved submission states expected deposits, each new deposit
+        // after which the deposits of the 365 days that end on its value date pass the band's share of them.
+        if (settings.Runs(MonitoringRule.ExpectedDeposits)
+            && context.Approved?.Relationship.ExpectedDeposits is { } expected
+            && newDeposits.Count > 0)
+        {
+            var percent = settings.ExpectedDepositsPercent.For(context.Band);
+            foreach (var deposit in deposits.Where(row => newDeposits.Contains(row.Id)).OrderBy(row => row.Id))
+            {
+                var to = deposit.ValueDate;
+                var from = to.AddDays(-364);
+                var sum = await fold.SumAsync(
+                    deposits.Where(row => !row.Reversed && row.ValueDate >= from && row.ValueDate <= to)
+                        .Select(row => (row.Amount, row.Currency, row.ValueDate)),
+                    expected.Currency,
+                    cancellationToken);
+                if (MonitoringRules.DepositsExceed(sum.Amount, expected.Amount, percent))
+                {
+                    Raise(MonitoringRule.ExpectedDeposits, deposit.AccountId, deposit.Id, new
+                    {
+                        expected = new { amount = expected.Amount, currency = expected.Currency },
+                        submission = context.Approved.Number,
+                        percent,
+                        received = sum.Amount,
+                        deposits = sum.Count,
+                        from,
+                        to,
+                        complete = sum.Complete
+                    });
+                }
+            }
+        }
 
         // R10: PayerName, for a Customer with an approved submission, each new deposit whose payer does not hold the name.
         if (settings.Runs(MonitoringRule.PayerName) && context is { Record: { } record, Approved: { } approved } && newDeposits.Count > 0)
@@ -313,6 +349,69 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
     private sealed record FactCustomer(int Id, Guid PublicId);
 
     private sealed record NewDeposit(int Id, int AccountId, int CustomerId);
+
+    /// <summary>§4.3: an amount folded into another currency at the stored rate of its own day, the row of the directed
+    /// pair with the latest date on or before that day and none more than 4 days older; an amount with no such row is
+    /// left out of a sum, never counted at a rate of 1 (customer-performance R12; valuation-history R10).</summary>
+    private sealed class Fold(IFxRate fxRates, ICurrencyCatalog currencies)
+    {
+        private readonly Dictionary<(string From, string To, DateOnly Day), decimal?> _rates = [];
+
+        public async Task<(decimal Amount, int Count, bool Complete)> SumAsync(
+            IEnumerable<(decimal Amount, string Currency, DateOnly Day)> amounts, string currency, CancellationToken cancellationToken)
+        {
+            var places = currencies.TryGet(currency)?.DecimalPlaces ?? 2;
+            var total = 0m;
+            var count = 0;
+            var complete = true;
+            foreach (var (amount, from, day) in amounts)
+            {
+                if (from == currency)
+                {
+                    total += amount;
+                    count++;
+                    continue;
+                }
+
+                if (await RateAsync(from, currency, day, cancellationToken) is { } rate)
+                {
+                    total += decimal.Round(amount * rate, places, MidpointRounding.AwayFromZero);
+                    count++;
+                }
+                else
+                {
+                    complete = false;
+                }
+            }
+
+            return (decimal.Round(total, places), count, complete);
+        }
+
+        private async Task<decimal?> RateAsync(string from, string to, DateOnly day, CancellationToken cancellationToken)
+        {
+            if (_rates.TryGetValue((from, to, day), out var known))
+            {
+                return known;
+            }
+
+            decimal? rate = null;
+            try
+            {
+                var reading = await fxRates.GetRateDetailAsync(
+                    from, to, new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), cancellationToken);
+                if (ValuationRules.IsFresh(reading.AsOfDate, day))
+                {
+                    rate = reading.Rate;
+                }
+            }
+            catch (FxRateNotFoundException)
+            {
+            }
+
+            _rates[(from, to, day)] = rate;
+            return rate;
+        }
+    }
 
     private sealed record CustomerDeposit(
         int Id,

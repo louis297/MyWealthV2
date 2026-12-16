@@ -71,4 +71,33 @@ internal static class MonitoringFacts
             ORDER BY s.[Number] DESC
             """);
     }
+
+    /// <summary>The payer's bank recalls the receipt of a deposit: a debit line that names it, pulled and processed, which
+    /// reverses the deposit (deposit-matching, bank-returns).</summary>
+    public static async Task RecallAsync(Guid depositId)
+    {
+        string outsideId;
+        int tenantId;
+        string currency;
+        decimal amount;
+        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var deposit = await db.Transactions.IgnoreQueryFilters().AsNoTracking().Include(row => row.CashLegs)
+                .SingleAsync(row => row.PublicId == depositId);
+            var line = await db.BankStatementLines.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.MatchedTransactionId == deposit.Id);
+            (outsideId, tenantId, currency, amount) = (line.OutsideId, deposit.TenantId, line.Currency.Trim(), line.Amount);
+        }
+
+        var clientMoney = await BankFeedHttp.ClientMoneyAccountAsync(tenantId, currency);
+        BankFeedHttp.Feed.Add(clientMoney.AccountNumber, new MyWealthV2.Application.BankFeed.BankFeedLine(
+            "recall-" + Guid.NewGuid().ToString("N"), DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Debit,
+            amount, currency, "J SMITH", "12-3456-7890042-00", null, ReturnOf: outsideId, ReturnReason: "Payer's bank recalled the payment"));
+        await BankFeedHttp.RunAsync();
+        using var check = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var reversed = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Transactions.IgnoreQueryFilters()
+            .AnyAsync(row => row.PublicId == depositId && row.ReversedByTransactionId != null);
+        reversed.ShouldBeTrue();
+    }
 }
