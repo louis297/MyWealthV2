@@ -16,6 +16,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.PublicId).IsRequired();
         builder.Property(tenant => tenant.ReportingCurrency).HasColumnType("char(3)").IsFixedLength().IsRequired();
         builder.Property(tenant => tenant.IsActive).IsRequired();
+        builder.Property(tenant => tenant.ComplianceReserved).IsRequired();
         builder.Property(tenant => tenant.BrokerConnection).HasMaxLength(50);
         builder.Property(tenant => tenant.ScreeningConnection).HasMaxLength(ScreeningConnectionState.ConnectionMaxLength);
         builder.Ignore(tenant => tenant.Screening);

@@ -164,7 +164,7 @@ public class User : BaseAuditableEntity
         var valid = role switch
         {
             UserRole.SystemAdmin or UserRole.SimulatorOperator => tenantId is null && adviserId is null,
-            UserRole.TenantAdmin or UserRole.Adviser => tenantId is not null && adviserId is null,
+            UserRole.TenantAdmin or UserRole.Adviser or UserRole.ComplianceOfficer => tenantId is not null && adviserId is null,
             UserRole.Customer => tenantId is not null && adviserId is not null,
             _ => false
         };

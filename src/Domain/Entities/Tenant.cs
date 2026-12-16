@@ -35,6 +35,9 @@ public class Tenant : BaseAuditableEntity
 
     public bool AllowsCustodialAccounts { get; private set; }
 
+    /// <summary>Compliance-role R14: whether only the compliance officers of the Tenant hold the compliance permissions.</summary>
+    public bool ComplianceReserved { get; private set; }
+
     /// <summary>The configured broker connection the Tenant's orders go to, or null (orders R3).</summary>
     public string? BrokerConnection { get; private set; }
 
