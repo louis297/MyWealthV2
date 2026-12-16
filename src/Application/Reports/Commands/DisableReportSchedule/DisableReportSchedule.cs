@@ -5,7 +5,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Reports.Commands.DisableReportSchedule;
 
-[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate)]
+[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate + "," + Policies.DueDiligenceRegister)]
 public record DisableReportScheduleCommand(Guid Id) : IRequest;
 
 public class DisableReportScheduleCommandHandler(
@@ -23,6 +23,7 @@ public class DisableReportScheduleCommandHandler(
                                row => row.PublicId == request.Id && row.TenantId == tenantId,
                                cancellationToken)
                        ?? throw new NotFoundException("ReportSchedule", request.Id);
+        await ReportScheduleRules.EnsureRowShownAsync(db, currentUser, schedule, cancellationToken);
         var reportId = await db.Reports.AsNoTracking()
             .Where(row => row.Id == schedule.ReportId)
             .Select(row => row.PublicId)

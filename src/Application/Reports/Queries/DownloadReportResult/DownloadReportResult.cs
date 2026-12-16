@@ -6,7 +6,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Reports.Queries.DownloadReportResult;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
 public record DownloadReportResultQuery(Guid Id) : IRequest<ReportPdf>;
 
 public sealed record ReportPdf(byte[] Content);
@@ -27,8 +27,13 @@ public class DownloadReportResultHandler(
                         ?? throw new NotFoundException("ReportExecution", request.Id);
         var report = await db.Reports.AsNoTracking()
                          .SingleAsync(row => row.Id == execution.ReportId, cancellationToken);
-        var readPolicy = ReportScopes.ReadPolicy(report.Scope);
-        if (!currentUser.Holds(readPolicy))
+        // Compliance-role R13: a row of a report with a permission of its own is not found by a caller without it.
+        if (ReportPermissions.HidesRowsOf(report.Code, currentUser.Holds))
+        {
+            throw new NotFoundException("ReportExecution", request.Id);
+        }
+
+        if (!currentUser.Holds(ReportPermissions.ReadPolicy(report.Code, report.Scope)))
         {
             throw new ForbiddenAccessException();
         }
@@ -41,7 +46,7 @@ public class DownloadReportResultHandler(
                     db, currentUser, execution.ParametersJson, "ReportExecution", cancellationToken);
             }
         }
-        else if (role != UserRole.TenantAdmin)
+        else if (report.Scope == ReportScopes.Customer && role != UserRole.TenantAdmin)
         {
             await EnsureCustomerScopeAsync(execution.ParametersJson, tenantId, role, cancellationToken);
         }

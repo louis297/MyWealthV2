@@ -9,7 +9,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Queries.GetReportSchedules;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
 public record GetReportSchedulesQuery(string? Scope, Guid? CustomerId = null, bool? EveryCustomer = null)
     : IRequest<IReadOnlyList<ReportScheduleDto>>;
 
@@ -39,6 +39,7 @@ public class GetReportSchedulesQueryHandler(
                 ReportPublicId = report.PublicId,
                 ReportName = report.Name,
                 report.Code,
+                report.Scope,
                 schedule.ParametersJson,
                 schedule.Cron,
                 schedule.IsActive,
@@ -54,6 +55,11 @@ public class GetReportSchedulesQueryHandler(
         var items = new List<ReportScheduleDto>();
         foreach (var row in rows)
         {
+            if (!currentUser.Holds(ReportPermissions.ReadPolicy(row.Code, row.Scope)))
+            {
+                continue;
+            }
+
             var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
             // Report-batches R20: a schedule for every Customer is the firm's, listed for a TenantAdmin only.
             var visible = row.EveryCustomer
@@ -102,7 +108,7 @@ public class GetReportSchedulesQueryHandler(
         if (string.IsNullOrWhiteSpace(scope))
         {
             return ReportScopes.All
-                .Where(item => holds(ReadPolicy(item)))
+                .Where(item => ReportPermissions.ReadsSomeOf(item, holds))
                 .ToList();
         }
 
@@ -113,7 +119,7 @@ public class GetReportSchedulesQueryHandler(
             ]);
         }
 
-        if (!holds(ReadPolicy(scope)))
+        if (!ReportPermissions.ReadsSomeOf(scope, holds))
         {
             throw new ForbiddenAccessException();
         }
@@ -121,6 +127,4 @@ public class GetReportSchedulesQueryHandler(
         return [scope];
     }
 
-    private static string ReadPolicy(string scope) =>
-        ReportScopes.ReadPolicy(scope);
 }

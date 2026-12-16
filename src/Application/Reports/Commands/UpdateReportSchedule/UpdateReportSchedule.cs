@@ -8,7 +8,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Commands.UpdateReportSchedule;
 
-[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate)]
+[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate + "," + Policies.DueDiligenceRegister)]
 public class UpdateReportScheduleCommand : IRequest
 {
     public Guid Id { get; set; }
@@ -50,6 +50,7 @@ public class UpdateReportScheduleCommandHandler(
                                row => row.PublicId == request.Id && row.TenantId == tenantId,
                                cancellationToken)
                        ?? throw new NotFoundException("ReportSchedule", request.Id);
+        await ReportScheduleRules.EnsureRowShownAsync(db, currentUser, schedule, cancellationToken);
 
         // Report-batches R19: a schedule stays for one Customer or for every Customer.
         if (request.EveryCustomer is { } everyCustomer && everyCustomer != schedule.EveryCustomer)

@@ -10,7 +10,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Queries.GetReportExecutions;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
 public record GetReportExecutionsQuery(
     int Page = 1,
     int PageSize = 20,
@@ -53,6 +53,7 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
                 execution.PublicId,
                 ReportPublicId = report.PublicId,
                 ReportName = report.Name,
+                report.Code,
                 report.Scope,
                 execution.Status,
                 execution.TriggerKind,
@@ -69,6 +70,11 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
         var items = new List<ReportExecutionDto>();
         foreach (var row in rows)
         {
+            if (!currentUser.Holds(ReportPermissions.ReadPolicy(row.Code, row.Scope)))
+            {
+                continue;
+            }
+
             if (!ReportExecutionVisibility.TryReadParameters(row.ParametersJson, out var parameters))
             {
                 continue;
@@ -116,7 +122,7 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
         if (string.IsNullOrWhiteSpace(scope))
         {
             return ReportScopes.All
-                .Where(item => holds(ReadPolicy(item)))
+                .Where(item => ReportPermissions.ReadsSomeOf(item, holds))
                 .ToList();
         }
 
@@ -127,7 +133,7 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
             ]);
         }
 
-        if (!holds(ReadPolicy(scope)))
+        if (!ReportPermissions.ReadsSomeOf(scope, holds))
         {
             throw new ForbiddenAccessException();
         }
@@ -159,6 +165,4 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
         return kinds.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    private static string ReadPolicy(string scope) =>
-        ReportScopes.ReadPolicy(scope);
 }
