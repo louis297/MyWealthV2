@@ -51,7 +51,8 @@ public static class DueDiligenceFilePdf
                 page.Footer().PaddingTop(4).Row(row =>
                 {
                     row.RelativeItem().Text(content.FirmName).FontSize(7.5f);
-                    row.RelativeItem(2).AlignCenter().Text(content.FooterText).FontSize(7.5f);
+                    // The footer text keeps to one line: the id of a Customer and the time are long.
+                    row.RelativeItem(4).AlignCenter().Text(content.FooterText).FontSize(7.5f);
                     row.RelativeItem().AlignRight().Text(text =>
                     {
                         text.DefaultTextStyle(style => style.FontSize(7.5f));

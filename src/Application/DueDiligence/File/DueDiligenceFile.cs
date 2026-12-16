@@ -271,7 +271,7 @@ public static class DueDiligenceFile
                     lines.Add(FileLine.Field("Missing", List(items.Record.Missing), 1));
                     foreach (var party in items.Record.Parties)
                     {
-                        lines.Add(FileLine.Field($"Unverified ({NameOf(party.Id)})", List(party.Unverified), 1));
+                        lines.Add(FileLine.Field("Unverified", $"{NameOf(party.Id)}: {List(party.Unverified)}", 1));
                     }
                 }
             }
