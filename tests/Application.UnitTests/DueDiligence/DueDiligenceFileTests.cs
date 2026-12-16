@@ -195,7 +195,7 @@ public class DueDiligenceFileTests
         texts.ShouldContain("Rests on: V1");
         texts.ShouldContain("Answers: R1");
         texts.ShouldContain("Missing: None");
-        texts.ShouldContain("Unverified (Casey Ngata): None");
+        texts.ShouldContain("Unverified: Casey Ngata: None");
     }
 
     [Test]
