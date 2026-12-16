@@ -414,7 +414,11 @@ public static partial class RichSeedDueDiligence
 
                 // Account-monitoring §9.1: the alerts and the suspicion record, once.
                 var monitored = await TopUpMonitoringAsync(services, settings, people, directory, cancellationToken);
-                return screened + enhanced + reviewed + checkedRecords + monitored + await EntitiesAsync(services, password: null, cancellationToken);
+
+                // Due-diligence-file-and-register §9.1: the ends of a business relationship, once.
+                var ended = await RelationshipEndsAsync(services, cancellationToken);
+                return screened + enhanced + reviewed + checkedRecords + monitored + ended
+                       + await EntitiesAsync(services, password: null, cancellationToken);
             }
         }
 

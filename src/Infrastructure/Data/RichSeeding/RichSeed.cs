@@ -143,6 +143,11 @@ public static class RichSeed
             var entities = await RichSeedDueDiligence.EntitiesAsync(services, checks.Password!, cancellationToken);
             logger.LogInformation("Rich seed: {Records} records of a company and of trusts done", entities);
 
+            // Due-diligence-file-and-register §9.1: an end of a business relationship in force, and one withdrawn.
+            step = "ends of a business relationship";
+            var ends = await RichSeedDueDiligence.RelationshipEndsAsync(services, cancellationToken);
+            logger.LogInformation("Rich seed: {Ends} ends of a business relationship done", ends);
+
             step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
