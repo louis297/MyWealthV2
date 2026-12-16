@@ -75,16 +75,36 @@ public class MonitoringAlert : BaseAuditableEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>The subject kind each rule the check writes is about.</summary>
-    public static AlertSubjectKind SubjectKindOf(MonitoringRule rule) => throw new NotImplementedException();
+    public static AlertSubjectKind SubjectKindOf(MonitoringRule rule) => rule switch
+    {
+        MonitoringRule.PayerName or MonitoringRule.ExpectedDeposits => AlertSubjectKind.Transaction,
+        MonitoringRule.InAndOut or MonitoringRule.NewPayee => AlertSubjectKind.Withdrawal,
+        MonitoringRule.OwnerChange => AlertSubjectKind.InKindTransfer,
+        _ => throw new DomainException("An alert by hand has no subject.")
+    };
 
     /// <summary>The text trimmed when it is 1 to 2000 characters, else null.</summary>
-    public static string? Text(string? text) => throw new NotImplementedException();
+    public static string? Text(string? text) =>
+        text?.Trim() is { Length: > 0 and <= NoteMaxLength } trimmed ? trimmed : null;
 
     /// <summary>R15: an alert a person raises, with the Customer, an optional Account and a note.</summary>
     public static MonitoringAlert RaiseByPerson(
         int tenantId, int customerId, int? accountId, DueDiligenceActor by, string? note, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(by);
+        return new MonitoringAlert
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            AccountId = accountId,
+            Rule = MonitoringRule.RaisedByPerson,
+            RaisedAt = at,
+            RaisedByUserId = by.UserId,
+            RaisedByName = by.Name,
+            Note = Text(note) ?? throw new DomainException(NoteMessage),
+            Status = MonitoringAlertStatus.Open
+        };
     }
 
     /// <summary>R5, R8, R10 to R14: an alert the check writes for one fact of <paramref name="rule"/>. The fact key is
@@ -99,7 +119,29 @@ public class MonitoringAlert : BaseAuditableEntity
         string detailJson,
         DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        var kind = SubjectKindOf(rule);
+        if (string.IsNullOrWhiteSpace(detailJson))
+        {
+            throw new DomainException("An alert of a rule keeps its detail.");
+        }
+
+        return new MonitoringAlert
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            AccountId = accountId,
+            Rule = rule,
+            FactKey = FactKeyOf(subjectId),
+            SubjectKind = kind,
+            SubjectTransactionId = kind == AlertSubjectKind.Transaction ? subjectId : null,
+            SubjectWithdrawalId = kind == AlertSubjectKind.Withdrawal ? subjectId : null,
+            SubjectInKindTransferId = kind == AlertSubjectKind.InKindTransfer ? subjectId : null,
+            Band = band,
+            DetailJson = detailJson,
+            RaisedAt = at,
+            Status = MonitoringAlertStatus.Open
+        };
     }
 
     /// <summary>R5: the fact key of a subject.</summary>

@@ -44,8 +44,27 @@ public class RaiseMonitoringAlertCommandHandler(IApplicationDbContext db, ICurre
 {
     public async Task<Guid> Handle(RaiseMonitoringAlertCommand request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser, timeProvider);
-        throw new NotImplementedException();
+        // R1, R15: a Customer in the caller's scope, else 404.
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        int? accountId = null;
+        if (request.AccountId is { } accountPublicId)
+        {
+            accountId = await db.Accounts.AsNoTracking()
+                            .Where(account => account.PublicId == accountPublicId && account.CustomerId == customer.Id)
+                            .Select(account => (int?)account.Id)
+                            .SingleOrDefaultAsync(cancellationToken)
+                        ?? throw new ValidationException([new ValidationFailure("AccountId", RaiseMonitoringAlertCommand.AccountMessage)]);
+        }
+
+        var alert = MonitoringAlert.RaiseByPerson(
+            customer.TenantId!.Value,
+            customer.Id,
+            accountId,
+            DueDiligenceActions.Caller(currentUser),
+            request.Note,
+            timeProvider.GetUtcNow());
+        db.MonitoringAlerts.Add(alert);
+        await db.SaveChangesAsync(cancellationToken);
+        return alert.PublicId;
     }
 }

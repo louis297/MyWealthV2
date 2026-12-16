@@ -44,9 +44,34 @@ public class GetMonitoringAlertsQueryHandler(IApplicationDbContext db, ICurrentU
 {
     public async Task<PagedList<MonitoringAlertDto>> Handle(GetMonitoringAlertsQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        var statuses = ScreeningHitFilters.Names<MonitoringAlertStatus>(request.Status)
+                       ?? throw new ValidationException([new ValidationFailure("Status", GetMonitoringAlertsQueryValidator.StatusMessage)]);
+        var rules = ScreeningHitFilters.Names<MonitoringRule>(request.Rule)
+                    ?? throw new ValidationException([new ValidationFailure("Rule", GetMonitoringAlertsQueryValidator.RuleMessage)]);
+
+        // R9: by Tenant; an id that is no Customer of the Tenant gives an empty list.
+        var query = MonitoringAlertReads.OfTenant(db, currentUser)
+            .Where(alert => statuses.Contains(alert.Status) && rules.Contains(alert.Rule));
+        if (request.CustomerId is { } customerId)
+        {
+            query = query.Where(alert => db.Users.Any(user =>
+                user.Id == alert.CustomerId && user.PublicId == customerId && user.Role == UserRole.Customer));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var alerts = await query
+            .OrderBy(alert => alert.RaisedAt).ThenBy(alert => alert.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        var items = await MonitoringAlertReads.ItemsAsync(db, currentUser, alerts, cancellationToken);
+        return new PagedList<MonitoringAlertDto>
+        {
+            Items = items,
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = total
+        };
     }
 }
 
@@ -59,9 +84,10 @@ public class GetMonitoringAlertByIdQueryHandler(IApplicationDbContext db, ICurre
 {
     public async Task<MonitoringAlertDto> Handle(GetMonitoringAlertByIdQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        var alert = await MonitoringAlertReads.OfTenant(db, currentUser)
+                        .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
+                    ?? throw new NotFoundException("Monitoring alert", request.Id);
+        return (await MonitoringAlertReads.ItemsAsync(db, currentUser, [alert], cancellationToken))[0];
     }
 }
 
