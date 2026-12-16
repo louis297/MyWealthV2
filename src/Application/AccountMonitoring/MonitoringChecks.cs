@@ -136,6 +136,41 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
         }
 
         var withdrawals = facts.Withdrawals.Where(row => row.CustomerId == customerId).ToList();
+        var newDeposits = facts.Deposits.Where(row => row.CustomerId == customerId).Select(row => row.Id).ToHashSet();
+        var deposits = await DepositsOfAsync(customerId, cancellationToken);
+
+        // R10: PayerName, for a Customer with an approved submission, each new deposit whose payer does not hold the name.
+        if (settings.Runs(MonitoringRule.PayerName) && context is { Record: { } record, Approved: { } approved } && newDeposits.Count > 0)
+        {
+            var names = record.AccountNamesOf(approved);
+            var partyIds = record.PartiesIn(approved).Select(party => party.Id).ToList();
+            var linkOpen = await db.IdentityVerifications.IgnoreQueryFilters().AsNoTracking()
+                .AnyAsync(verification => partyIds.Contains(verification.PartyId)
+                                          && verification.WithdrawnAt == null
+                                          && verification.LinkMechanism == LinkMechanism.FirstPayment
+                                          && verification.LinkCompletedAt == null,
+                    cancellationToken);
+            foreach (var deposit in deposits.Where(row => newDeposits.Contains(row.Id)).OrderBy(row => row.Id))
+            {
+                if (!MonitoringRules.PayerDiffers(deposit.PayerName, names))
+                {
+                    continue;
+                }
+
+                var earlierDeposits = deposits.Count(row => row.Id < deposit.Id
+                    && MonitoringRules.SamePayer(row.PayerName, row.PayerAccount, deposit.PayerName, deposit.PayerAccount));
+                Raise(MonitoringRule.PayerName, deposit.AccountId, deposit.Id, new
+                {
+                    payerName = deposit.PayerName,
+                    payerAccount = deposit.PayerAccount,
+                    amount = deposit.Amount,
+                    currency = deposit.Currency,
+                    valueDate = deposit.ValueDate,
+                    earlierDeposits,
+                    firstPaymentLinkOpen = linkOpen
+                });
+            }
+        }
 
         // R13: NewPayee, a withdrawal to a nominated bank account verified fewer days before its request than the band's.
         if (settings.Runs(MonitoringRule.NewPayee) && withdrawals.Count > 0)
@@ -180,6 +215,35 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
         db.MonitoringAlerts.AddRange(alerts);
         await db.SaveChangesAsync(cancellationToken);
         return alerts.Count;
+    }
+
+    /// <summary>§4.3: the deposits of the Customer on Custodial accounts, posted from a bank statement line, reversed or
+    /// not; a Reversal is none.</summary>
+    private async Task<List<CustomerDeposit>> DepositsOfAsync(int customerId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking()
+                where transaction.Type != TransactionType.Reversal && transaction.BankReceiptDetail != null
+                from leg in transaction.CashLegs
+                join account in db.Accounts.IgnoreQueryFilters() on leg.AccountId equals account.Id
+                where account.CustomerId == customerId && account.CustodyMode == CustodyMode.Custodial
+                select new
+                {
+                    transaction.Id,
+                    AccountId = account.Id,
+                    transaction.BankReceiptDetail!.ValueDate,
+                    transaction.BankReceiptDetail.PayerName,
+                    transaction.BankReceiptDetail.PayerAccount,
+                    leg.Amount,
+                    leg.Currency,
+                    Reversed = transaction.ReversedByTransactionId != null
+                })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(row => new CustomerDeposit(
+                row.Id, row.AccountId, row.ValueDate, row.PayerName, row.PayerAccount, row.Amount, row.Currency.Trim(), row.Reversed))
+            .OrderBy(row => row.Id)
+            .ToList();
     }
 
     /// <summary>The UTC day of a time (§11, "Every time is UTC").</summary>
@@ -245,6 +309,16 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
     private sealed record FactCustomer(int Id, Guid PublicId);
 
     private sealed record NewDeposit(int Id, int AccountId, int CustomerId);
+
+    private sealed record CustomerDeposit(
+        int Id,
+        int AccountId,
+        DateOnly ValueDate,
+        string? PayerName,
+        string? PayerAccount,
+        decimal Amount,
+        string Currency,
+        bool Reversed);
 
     private sealed record NewWithdrawal(
         int Id,

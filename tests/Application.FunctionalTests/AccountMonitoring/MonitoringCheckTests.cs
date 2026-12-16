@@ -27,6 +27,7 @@ public class MonitoringCheckTests : TestBase
     public async Task ASecondRun_WritesNothing_AndNeitherDoesARunThatReadsTheSameFactAgain()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         var started = DateTimeOffset.UtcNow.AddMinutes(-5);
         await RequestAsync(world);
 
@@ -42,6 +43,7 @@ public class MonitoringCheckTests : TestBase
     public async Task ATenantWithNoRow_IsCheckedThroughTheTimeItWasCreated_AndCheckedThroughMovesToTheStartOfTheRun()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         await RequestAsync(world);
         (await MonitoringDb.CheckedThroughAsync(world.Tenant.Id)).ShouldBeNull();
         var start = DateTimeOffset.UtcNow.AddSeconds(5);
@@ -56,6 +58,7 @@ public class MonitoringCheckTests : TestBase
     public async Task AFactFromBeforeCheckedThroughAndItsHour_RaisesNone()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         await RequestAsync(world);
         await MonitoringDb.SetCheckedThroughAsync(world.Tenant.Id, DateTimeOffset.UtcNow.AddMinutes(61));
 
@@ -67,6 +70,7 @@ public class MonitoringCheckTests : TestBase
     public async Task AFactWithinTheHourBeforeCheckedThrough_IsReadAgain()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         await RequestAsync(world);
         await MonitoringDb.SetCheckedThroughAsync(world.Tenant.Id, DateTimeOffset.UtcNow.AddMinutes(50));
 
@@ -77,6 +81,7 @@ public class MonitoringCheckTests : TestBase
     public async Task AFailureForOneCustomer_DoesNotStopTheNext_CheckedThroughStays_AndTheNextRunReadsItsFactsAgain()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         var olgaAccount = await CustodialHttp.OpenCustodialAsync(world.TenantAdmin, world.Orders.People.OtherCustomer.PublicId);
         await RequestAsync(world);
         await RequestAsync(world, olgaAccount, world.TenantAdmin);
@@ -118,6 +123,7 @@ public class MonitoringCheckTests : TestBase
     public async Task TheCheck_ChangesNoRowVersionOfTheTransfer_NorOfTheTenant()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         var transfer = await RequestAsync(world);
         var transferVersion = (await TransferHttp.TransferAsync(transfer)).RowVersion;
         var tenantVersion = await TenantVersionAsync(world.Tenant.Id);
@@ -132,7 +138,9 @@ public class MonitoringCheckTests : TestBase
     public async Task TwoTenants_EachGetTheirOwnAlerts_FromTheirOwnCheck()
     {
         var north = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(north.Tenant.Id, [MonitoringRule.OwnerChange]);
         var south = await TransferWorld.CreateAsync("South Advisory", "south-advisory");
+        await MonitoringDb.SetMonitoringAsync(south.Tenant.Id, [MonitoringRule.OwnerChange]);
         await RequestAsync(north);
         await RequestAsync(south);
 

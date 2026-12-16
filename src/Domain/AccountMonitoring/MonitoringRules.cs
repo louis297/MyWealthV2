@@ -10,4 +10,15 @@ public static class MonitoringRules
     /// <paramref name="days"/>.</summary>
     public static bool NewPayee(DateOnly requestedOn, DateOnly verifiedOn, int days) =>
         requestedOn.DayNumber - verifiedOn.DayNumber < days;
+
+    /// <summary>R10: the payer name of a deposit does not hold one of the Customer's <paramref name="names"/>, by the
+    /// comparison of due-diligence-review R12. A payer name that is missing, or has no letter and no digit, differs: the
+    /// firm cannot tell who paid.</summary>
+    public static bool PayerDiffers(string? payerName, IEnumerable<string?> names) =>
+        throw new NotImplementedException();
+
+    /// <summary>R10: two payers are the same when their names reduce to the same text and their masked accounts are
+    /// equal.</summary>
+    public static bool SamePayer(string? nameA, string? accountA, string? nameB, string? accountB) =>
+        throw new NotImplementedException();
 }

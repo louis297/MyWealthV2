@@ -20,6 +20,7 @@ public class OwnerChangeRuleTests : TestBase
     public async Task ATransferThatChangesTheOwner_RaisesOneAlert_WithItsDirection_TheAccountAndTheBand(string direction)
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         var transfer = await RequestAsync(world, direction, changesOwner: true);
 
         var outcome = await MonitoringDb.CheckAsync(world.Tenant.Id);
@@ -42,6 +43,7 @@ public class OwnerChangeRuleTests : TestBase
     public async Task ATransferThatKeepsTheOwner_RaisesNothing()
     {
         var world = await TransferWorld.CreateAsync();
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.OwnerChange]);
         await RequestAsync(world, "In", changesOwner: false);
 
         (await MonitoringDb.CheckAsync(world.Tenant.Id)).Written.ShouldBe(0);
@@ -52,7 +54,7 @@ public class OwnerChangeRuleTests : TestBase
     public async Task WhileTheRuleIsOffTheList_ATransferRaisesNothing()
     {
         var world = await TransferWorld.CreateAsync();
-        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.PayerName, MonitoringRule.NewPayee]);
+        await MonitoringDb.SetMonitoringAsync(world.Tenant.Id, [MonitoringRule.NewPayee]);
         await RequestAsync(world, "In", changesOwner: true);
 
         (await MonitoringDb.CheckAsync(world.Tenant.Id)).Written.ShouldBe(0);
