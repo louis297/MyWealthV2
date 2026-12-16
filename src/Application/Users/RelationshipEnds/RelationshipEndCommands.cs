@@ -1,6 +1,13 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Exceptions;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Users.RelationshipEnds;
 
@@ -61,10 +68,23 @@ public sealed record RelationshipEndDto(
 
 public class StateRelationshipEndCommandValidator : AbstractValidator<StateRelationshipEndCommand>
 {
+    public StateRelationshipEndCommandValidator()
+    {
+        RuleFor(command => command.EndedOn).NotNull().WithMessage(BusinessRelationshipEnd.EndedOnMessage);
+        RuleFor(command => command.Note)
+            .Must(note => BusinessRelationshipEnd.Text(note, BusinessRelationshipEnd.NoteMaxLength) is not null)
+            .WithMessage(BusinessRelationshipEnd.NoteMessage);
+    }
 }
 
 public class WithdrawRelationshipEndCommandValidator : AbstractValidator<WithdrawRelationshipEndCommand>
 {
+    public WithdrawRelationshipEndCommandValidator()
+    {
+        RuleFor(command => command.Note)
+            .Must(note => BusinessRelationshipEnd.Text(note, BusinessRelationshipEnd.NoteMaxLength) is not null)
+            .WithMessage(BusinessRelationshipEnd.NoteMessage);
+    }
 }
 
 public class GetRelationshipEndsQueryValidator : AbstractValidator<GetRelationshipEndsQuery>
@@ -76,23 +96,102 @@ public class GetRelationshipEndsQueryValidator : AbstractValidator<GetRelationsh
     }
 }
 
-public class StateRelationshipEndCommandHandler
+public class StateRelationshipEndCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<StateRelationshipEndCommand, Guid>
 {
-    public Task<Guid> Handle(StateRelationshipEndCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Guid> Handle(StateRelationshipEndCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+
+        // R5: from the UTC day the Customer was created to the day after the current UTC day.
+        var now = timeProvider.GetUtcNow();
+        var endedOn = request.EndedOn!.Value;
+        if (endedOn < DateOnly.FromDateTime(customer.Created.UtcDateTime)
+            || endedOn > DateOnly.FromDateTime(now.UtcDateTime).AddDays(1))
+        {
+            throw new ValidationException([new ValidationFailure("EndedOn", BusinessRelationshipEnd.EndedOnMessage)]);
+        }
+
+        // R5: at most one end in force; the filtered unique index holds it under a race.
+        if (await BusinessRelationships.HasEndInForceAsync(db, customer.Id, cancellationToken))
+        {
+            throw InForce();
+        }
+
+        // R5: no Account of the Customer is Open, of either custody mode.
+        if (await db.Accounts.IgnoreQueryFilters()
+                .AnyAsync(account => account.CustomerId == customer.Id && account.Status == AccountStatus.Open, cancellationToken))
+        {
+            throw new ValidationException([new ValidationFailure("Accounts", BusinessRelationshipEnd.OpenAccountMessage)]);
+        }
+
+        var caller = currentUser.Person!;
+        var end = BusinessRelationshipEnd.State(
+            customer.TenantId!.Value, customer.Id, endedOn, request.Note, caller.Id, caller.Name, now);
+        db.BusinessRelationshipEnds.Add(end);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (ValidationException)
+        {
+            throw InForce();
+        }
+
+        return end.PublicId;
+    }
+
+    private static ValidationException InForce() =>
+        new([new ValidationFailure("Status", BusinessRelationshipEnd.InForceMessage)]);
 }
 
-public class WithdrawRelationshipEndCommandHandler
+public class WithdrawRelationshipEndCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<WithdrawRelationshipEndCommand>
 {
-    public Task Handle(WithdrawRelationshipEndCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task Handle(WithdrawRelationshipEndCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var end = await db.BusinessRelationshipEnds
+                      .SingleOrDefaultAsync(row => row.PublicId == request.EndId && row.CustomerId == customer.Id, cancellationToken)
+                  ?? throw new NotFoundException("RelationshipEnd", request.EndId);
+        if (!end.InForce)
+        {
+            throw new ValidationException([new ValidationFailure("Status", BusinessRelationshipEnd.WithdrawnMessage)]);
+        }
+
+        // R6: one person may state and withdraw; the four-eyes rule does not apply.
+        var caller = currentUser.Person!;
+        end.Withdraw(caller.Id, caller.Name, timeProvider.GetUtcNow(), request.Note);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyException();
+        }
+    }
 }
 
-public class GetRelationshipEndsQueryHandler
+public class GetRelationshipEndsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetRelationshipEndsQuery, PagedList<RelationshipEndDto>>
 {
-    public Task<PagedList<RelationshipEndDto>> Handle(GetRelationshipEndsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<RelationshipEndDto>> Handle(GetRelationshipEndsQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var ends = db.BusinessRelationshipEnds.AsNoTracking().Where(row => row.CustomerId == customer.Id);
+        var totalCount = await ends.CountAsync(cancellationToken);
+        var page = await ends
+            .OrderByDescending(row => row.RecordedAt).ThenByDescending(row => row.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        return new PagedList<RelationshipEndDto>
+        {
+            Items = await BusinessRelationships.ItemsAsync(db, page, cancellationToken),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
 }

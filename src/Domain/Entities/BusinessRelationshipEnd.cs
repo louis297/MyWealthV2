@@ -72,7 +72,7 @@ public class BusinessRelationshipEnd : BaseAuditableEntity
             TenantId = tenantId,
             CustomerId = customerId,
             EndedOn = endedOn,
-            Note = note ?? string.Empty,
+            Note = Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage),
             RecordedByUserId = recordedByUserId,
             RecordedByName = recordedByName,
             RecordedAt = recordedAt
@@ -81,6 +81,15 @@ public class BusinessRelationshipEnd : BaseAuditableEntity
     /// <summary>R6: withdraws it with who, when and the note, trimmed. Refuses an end that is already withdrawn.</summary>
     public void Withdraw(int withdrawnByUserId, string withdrawnByName, DateTimeOffset withdrawnAt, string? note)
     {
+        if (!InForce)
+        {
+            throw new DomainException(WithdrawnMessage);
+        }
+
+        WithdrawalNote = Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage);
+        WithdrawnByUserId = withdrawnByUserId;
+        WithdrawnByName = withdrawnByName;
+        WithdrawnAt = withdrawnAt;
     }
 
     /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>

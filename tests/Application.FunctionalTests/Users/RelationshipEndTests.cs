@@ -85,7 +85,8 @@ public class RelationshipEndTests : TestBase
     {
         var world = await NominatedWorld.CreateAsync();
         var admin = world.TenantAdmin.AccessToken;
-        await AccountHttp.OpenAccountAsync(admin, world.Customer.PublicId, currency: "USD", custodyMode: custodyMode);
+        await AccountHttp.OpenAccountAsync(
+            admin, world.Customer.PublicId, type: custodyMode == "Custodial" ? "Brokerage" : "Bank", currency: "USD", custodyMode: custodyMode);
 
         (await DecisionHttp.ErrorsAtAsync(await StateAsync(admin, world.Customer.PublicId), "Accounts"))
             .ShouldBe([BusinessRelationshipEnd.OpenAccountMessage]);
