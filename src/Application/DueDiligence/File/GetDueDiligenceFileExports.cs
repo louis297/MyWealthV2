@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.DueDiligence.File;
 
@@ -32,10 +33,39 @@ public class GetDueDiligenceFileExportsQueryValidator : AbstractValidator<GetDue
     }
 }
 
-public class GetDueDiligenceFileExportsQueryHandler
+public class GetDueDiligenceFileExportsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetDueDiligenceFileExportsQuery, PagedList<DueDiligenceFileExportDto>>
 {
-    public Task<PagedList<DueDiligenceFileExportDto>> Handle(
-        GetDueDiligenceFileExportsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<DueDiligenceFileExportDto>> Handle(
+        GetDueDiligenceFileExportsQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var exports = db.DueDiligenceFileExports.AsNoTracking().Where(row => row.CustomerId == customer.Id);
+        var totalCount = await exports.CountAsync(cancellationToken);
+        var page = await exports
+            .OrderByDescending(row => row.MadeAt).ThenByDescending(row => row.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        var ids = page.Select(row => row.MadeByUserId).Distinct().ToList();
+        var publicIds = await db.Users.AsNoTracking().IgnoreQueryFilters()
+            .Where(user => ids.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.PublicId, cancellationToken);
+        return new PagedList<DueDiligenceFileExportDto>
+        {
+            Items = page
+                .Select(row => new DueDiligenceFileExportDto(
+                    row.PublicId,
+                    new FileExportPersonDto(publicIds[row.MadeByUserId], row.MadeByName),
+                    row.MadeAt,
+                    row.Reason,
+                    row.WithCopies,
+                    row.CopiesIncluded,
+                    row.CopiesMissing))
+                .ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
 }
