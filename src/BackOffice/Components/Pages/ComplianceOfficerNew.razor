@@ -1,0 +1,98 @@
+@page "/compliance-officers/new"
+@* BO37, BO38 (compliance-role R25): a SystemAdmin creates a compliance officer of an enabled tenant. *@
+@inject IPlatformApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>New compliance officer</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">New compliance officer</MudText>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<MudPaper Class="pa-4" Outlined="true">
+    <EditForm Model="form" OnValidSubmit="Create" FormName="new-compliance-officer">
+        <MudStack Spacing="3" Style="max-width: 28rem;">
+            <MudSelect T="string" @bind-Value="form.TenantId" Label="Tenant" Variant="Variant.Outlined" ToStringFunc="TenantName">
+                @foreach (var tenant in tenants)
+                {
+                    <MudSelectItem T="string" Value="@tenant.Id.ToString()">@tenant.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudTextField @bind-Value="form.Name" Label="Name" Variant="Variant.Outlined"
+                          Error="@(fieldErrors.ContainsKey("Name"))" ErrorText="@fieldErrors.GetValueOrDefault("Name")" />
+            <MudTextField @bind-Value="form.Email" Label="Email" Variant="Variant.Outlined"
+                          Error="@(fieldErrors.ContainsKey("Email"))" ErrorText="@fieldErrors.GetValueOrDefault("Email")" />
+            <MudTextField @bind-Value="form.Password" Label="Password" InputType="InputType.Password" Variant="Variant.Outlined"
+                          Error="@(fieldErrors.ContainsKey("Password"))" ErrorText="@fieldErrors.GetValueOrDefault("Password")" />
+            <MudText Typo="Typo.caption">@ComplianceOfficerText.FirstPassword</MudText>
+            <MudStack Row="true" Spacing="2">
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Create</MudButton>
+                <MudButton Variant="Variant.Text" Href="/compliance-officers">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tenantId")]
+    public string? TenantQuery { get; set; }
+
+    private readonly FormModel form = new();
+    private IReadOnlyList<TenantItem> tenants = [];
+    private string? error;
+    private IReadOnlyDictionary<string, string> fieldErrors = new Dictionary<string, string>();
+
+    private string TenantName(string? id) =>
+        tenants.FirstOrDefault(tenant => tenant.Id.ToString() == id)?.Name ?? "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var tenantPage = await Api.ListTenantsAsync(1, 100, true, null);
+            tenants = tenantPage.Items;
+        }
+        catch (PlatformApiException exception)
+        {
+            error = exception.Message;
+            return;
+        }
+
+        var requested = Guid.TryParse(TenantQuery, out var parsed)
+            ? tenants.FirstOrDefault(tenant => tenant.Id == parsed)
+            : null;
+        form.TenantId = (requested ?? tenants.FirstOrDefault())?.Id.ToString() ?? "";
+    }
+
+    private async Task Create()
+    {
+        if (!Guid.TryParse(form.TenantId, out var tenantId) || tenants.All(tenant => tenant.Id != tenantId))
+        {
+            error = "Choose an active tenant.";
+            return;
+        }
+
+        try
+        {
+            var id = await Api.CreateComplianceOfficerAsync(tenantId, form.Name, form.Email, form.Password);
+            Navigation.NavigateTo($"/compliance-officers/{id}");
+        }
+        catch (PlatformApiException exception)
+        {
+            // BO37: a 400 is shown at its field; anything else above the form.
+            fieldErrors = ValidationErrors.From(exception);
+            error = fieldErrors.Count > 0 ? null : exception.Message;
+        }
+    }
+
+    private sealed class FormModel
+    {
+        public string TenantId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}
