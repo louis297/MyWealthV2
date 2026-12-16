@@ -44,7 +44,8 @@ public class GenerateDueDiligenceRegisterReportTests : TestBase
         text.ShouldContain($"Year counted: {yesterday.AddYears(-1).AddDays(1):yyyy-MM-dd} to {yesterday:yyyy-MM-dd}");
         text.ShouldContain(world.Customer.Name);
         text.ShouldContain("Olga Other");
-        text.ShouldContain("Low (Low)");
+        text.ShouldContain("Standard, Low");
+        text.ShouldContain("(Low)");
         text.ShouldContain($"Ended {DateTime.UtcNow:yyyy-MM-dd}.");
 
         var download = await TenantHttp.Send(HttpMethod.Get, $"/reports/executions/{executionId}/download", world.SecondTenantAdmin.AccessToken);
