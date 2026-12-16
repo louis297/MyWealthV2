@@ -3,7 +3,7 @@ title: Custodial accounts roadmap
 status: note
 language: en
 created: 2026-11-19
-updated: 2026-12-11
+updated: 2026-12-17
 related:
   - ../future-plans.md
   - fif-roadmap.md
@@ -48,6 +48,7 @@ related:
   - ../features/demo-tenant-seed.md
   - ../features/adjustment-review.md
   - valuation-roadmap.md
+  - ../features/compliance-role.md
 ---
 
 # Custodial accounts roadmap
@@ -461,7 +462,7 @@ Each question has a status. Decided items were confirmed in discussion on 2026-1
 | D2 | When is a flow's Transaction booked? | **Decided:** at processing time, with outside dates in detail rows (P4). Booking at the outside date needs balance checks as of a date and a rule for every stored result of the past. It is LR7 of [ledger-replay-roadmap.md](ledger-replay-roadmap.md), decided not to open (its Q11, 2026-11-29). **Revisited 2026-11-30:** LR7 was opened by choice, and [outside-date-booking](../features/outside-date-booking.md) (accepted 2026-11-30) books a deposit, a payout, a fill and an in-kind transfer on the outside date of their record while that day is an open day of the Account and the entry fits there. Every other write, and these four in every other case, keep this answer. | F2 |
 | D3 | How do instructions sit with posting §1 ("maker-checker is a status on the same row, not a second resource")? | **Decided:** instructions (withdrawal, order, in-kind transfer) are separate aggregates that talk to an outside party; the Transaction is posted when the outside party confirms. Posting §1 stays the rule for reviewing a ledger entry itself (X1). The B6 spec amends posting §1 to say this. Amended by [adjustment-review.md](../features/adjustment-review.md) (accepted 2026-11-25): the review of an adjustment is also on a record of its own, the adjustment request, although it talks to no outside party. No Transaction gets a status, and posting §1 no longer plans one. | B6 |
 | D4 | New types (`Deposit`, `Withdrawal`) or the existing `TransferIn` / `TransferOut` with a source? | **Decided:** keep the existing types and add the source. Renames go with the type route moves (future-plans §4), for both modes at once. | B4 |
-| D5 | Who operates suspense, approvals, reconciliation and adjustments? | **Decided:** new permissions mapped to TenantAdmin first. A separate operations role (ADR 0013 amendment) only when one TenantAdmin doing everything gets in the way of the four-eyes rule. | F3 |
+| D5 | Who operates suspense, approvals, reconciliation and adjustments? | **Decided:** new permissions mapped to TenantAdmin first. A separate operations role (ADR 0013 amendment) only when one TenantAdmin doing everything gets in the way of the four-eyes rule. | F3 A compliance role exists since [compliance-role.md](../features/compliance-role.md) (accepted 2026-12-17, not landed): it holds the permissions of customer due diligence and none of the operations ones, so this answer stands and an operations role is still not opened. |
 | D6 | May a Customer act in the Customer Portal (request a withdrawal, add a nominated bank account, give consent)? | **Decided:** no. The Customer Portal stays read-only. Every action for a Customer is entered by the Adviser in the Adviser Portal on the Customer's behalf. The Customer sees its status. | B5, B6 |
 | D7 | Are unmatched receipts in the ledger (a suspense account) or only on the statement line? | **Decided:** only on the statement line. B7 adds unmatched lines to the comparison. | B4 |
 | D8 | Simulator storage | **Decided:** own database, own schema scripts applied by the same schema applicator, in a separate folder. | S0 |

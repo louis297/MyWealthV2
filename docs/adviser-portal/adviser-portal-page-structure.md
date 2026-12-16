@@ -3,7 +3,7 @@ title: Adviser Portal — Page structure
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-14
+updated: 2026-12-17
 related:
   - adviser-portal-due-diligence.md
   - README.md
@@ -24,6 +24,7 @@ related:
   - ../api-design.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../glossary.md
+  - ../features/compliance-role.md
 ---
 
 # Adviser Portal — Page structure
@@ -291,7 +292,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 
 | ID | Rule |
 | --- | --- |
-| PS16 | The customer page has the tabs **Accounts**, **Due diligence**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order: six, the most a page has (PS7). Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17); Due diligence is the tab of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1–DD22; accepted 2026-12-14, landed 2026-12-14). An Adviser and a TenantAdmin see all six. |
+| PS16 | The customer page has the tabs **Accounts**, **Due diligence**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order: six, the most a page has (PS7). Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17); Due diligence is the tab of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1–DD22; accepted 2026-12-14, landed 2026-12-14). An Adviser and a TenantAdmin see all six. For a ComplianceOfficer the page shows the header and the one tab Due diligence, and `/customers/:id` opens it ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed). |
 | PS17 | **The header** holds the name, a line with the email and the status, and "Edit" and "Disable" or "Enable" as today. "Created" and "Id" are a line of small text under it. |
 | PS18 | "New account" is on Accounts and "Add bank account" on Bank accounts. Each form returns to its tab. The Reports tab is PS25. |
 
@@ -528,3 +529,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-08 | [report-batches](../features/report-batches.md) | PS19, PS25: a fourth tab on `/reports` for a TenantAdmin, and a third value of the column **For**. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Routes: `/customers/:id/due-diligence` and the five routes under it. PS16: the tab Due diligence, second of six. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the routes of the tab Due diligence and PS16 (six tabs) as built. No rule changed |
+| 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | PS16: the customer page of a ComplianceOfficer has one tab. Accepted, not landed |

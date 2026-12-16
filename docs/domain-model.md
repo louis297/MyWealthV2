@@ -13,6 +13,7 @@ related:
   - features/adjustment-review.md
   - features/period-close.md
   - features/outside-date-booking.md
+  - features/compliance-role.md
 ---
 
 # Domain model
@@ -116,6 +117,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - A Tenant has an identity check connection or none; `Create` gives none (§8.38; accepted 2026-12-16, landed 2026-12-16).
 - A Tenant has monitoring settings: which monitoring rules the check works out, and their numbers for each band of risk rating; `Create` gives the starting value, all five rules (§8.39; accepted 2026-12-16, landed 2026-12-16).
 - A Tenant has record keeping settings: the years after the end of a business relationship for which the firm keeps its records, and the days after which a due diligence record that is due for review is overdue; `Create` gives the starting value, 5 and 30 (§8.40; accepted 2026-12-16, landed 2026-12-17).
+- A Tenant has `ComplianceReserved`, `false` on `Create`: whether only a ComplianceOfficer of the Tenant holds the compliance permissions. `ReserveCompliance(hasActiveOfficer)` refuses a Tenant with no Active ComplianceOfficer; `ReleaseCompliance()` always succeeds. No event. A Tenant that reserves compliance has at least one Active ComplianceOfficer, which is an Application rule, since a Tenant does not hold its people ([features/compliance-role.md](features/compliance-role.md) R14 to R17; accepted 2026-12-17, not landed).
 - A Tenant has **allowed custody modes**, `External`, `Custodial` or both, never none. `Create` allows both and keeps its signature. `SetAllowedCustodyModes` replaces the set and refuses an empty one; `Allows(CustodyMode)` reads it. No event. An account is opened only in a mode its Tenant allows at the time of open; Application holds that check, and narrowing the setting changes no existing account ([features/tenant-custody-modes.md](features/tenant-custody-modes.md)).
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
 - A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, a reopening to before `storedThrough` (the latest `ValuedThrough` of the Tenant's External accounts) or to none while it is set, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8; [features/closed-day-valuations.md](features/closed-day-valuations.md) R15). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
@@ -128,6 +130,7 @@ Role shape (CHECK-level, not a transition accident):
 - SystemAdmin: `TenantId` empty, `AdviserId` empty. Email unique **globally**.
 - SimulatorOperator: `TenantId` empty, `AdviserId` empty. Email unique among platform-level people (shared with SystemAdmin). No permission; never a `webapi` caller ([features/simulator.md](features/simulator.md), landed 2026-11-19).
 - TenantAdmin / Adviser: `TenantId` required, `AdviserId` empty.
+- ComplianceOfficer: `TenantId` required, `AdviserId` empty, as a TenantAdmin. Created by a SystemAdmin. `DisableComplianceOfficer(lastActiveWhileReserved)` refuses the last Active one of a Tenant that reserves compliance ([features/compliance-role.md](features/compliance-role.md) R2, R5 to R7; accepted 2026-12-17, not landed).
 - Customer: `TenantId` required, `AdviserId` required; target is same-tenant, Role=Adviser, not Disabled.
 - All five roles have a login principal: `IdentityUserId` required, points at an existing Identity user, one-to-one.
 
@@ -182,7 +185,7 @@ The domain **does** supply the login gate:
 
 ## 5. Enumerations (Phase 1)
 
-**UserRole:** `SystemAdmin`, `TenantAdmin`, `Adviser`, `Customer`, `SimulatorOperator` (value 4; ADR 0013 amendment 2026-11-19, landed)  
+**UserRole:** `SystemAdmin`, `TenantAdmin`, `Adviser`, `Customer`, `SimulatorOperator` (value 4; ADR 0013 amendment 2026-11-19, landed), `ComplianceOfficer` (value 5; ADR 0013 amendment 2026-12-17; [features/compliance-role.md](features/compliance-role.md), accepted 2026-12-17, not landed)  
 **UserStatus:** `PendingActivation`, `Active`, `Disabled`
 
 Phase 1 added no fifth role; `SimulatorOperator` comes from [ADR 0021](adr/0021-outside-parties-behind-ports.md). Do not add a role inside a tenant. Ledger permission names are registered when the ledger domain opens. Do not hang empty policies in Phase 1.
@@ -1179,3 +1182,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-16 | Account monitoring landed (§8.39; [features/account-monitoring.md](features/account-monitoring.md)): the types as §8.39 names them, with `TenantMonitoringSettings` as the stored row of the settings, `SuspicionRecordAlert` for the alerts a record names, `BandNumbers` for the numbers of a band, and `SuspicionRecordRefusal` for a refusal at its field. No rule changed |
 | 2026-12-16 | The due diligence file and the register (§4.1, §7, §8.40, §11): `BusinessRelationshipEnd`, `DueDiligenceFileExport`, `RecordKeepingSettings` and `Tenant.RecordKeeping`; a twelfth catalog row `due-diligence-register`. No event. [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17) |
 | 2026-12-17 | The due diligence file and the register landed (§8.40; [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md)): the types as §8.40 names them, with `TenantRecordKeepingSettings` as the stored row of the settings of a Tenant; `RecordKeepingSettings` holds `KeepUntil`, `IsOverdue` and `DueDays` |
+| 2026-12-17 | The compliance role (§4.1, §4.2, §5): `UserRole.ComplianceOfficer`, the shape of such a person and the guard of the last Active one; `Tenant.ComplianceReserved` with `ReserveCompliance` and `ReleaseCompliance`. No new type, table or event ([features/compliance-role.md](features/compliance-role.md)). Accepted, not landed |

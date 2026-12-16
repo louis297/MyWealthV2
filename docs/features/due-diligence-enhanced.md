@@ -29,6 +29,7 @@ related:
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
   - due-diligence-file-and-register.md
+  - compliance-role.md
 ---
 
 # Enhanced due diligence
@@ -155,7 +156,7 @@ What the example shows:
 - Simplified due diligence. `Simplified` stays a reserved name of the level (point 15).
 - A record of the additional measures of regulation 12AB (further information on a transaction, examining its purpose, enhanced monitoring, senior management approval of a transaction) as fields. The reason of the level, the reason of the rating and the note of the approval say what the firm decided. KY7 and KY10 give "enhanced monitoring" something to do.
 - Anything that follows from the level after the approval: a review date, a stricter rule, a line on a list (KY7, KY10, KY11). The review date has its spec ([due-diligence-review.md](due-diligence-review.md) R10; accepted 2026-12-15, landed 2026-12-15).
-- A mark of a senior manager on a person, and a compliance role: KY15 (R3).
+- A mark of a senior manager on a person, and a compliance role: KY15 (R3). The role has its spec, [compliance-role.md](compliance-role.md) (accepted 2026-12-17, not landed); it adds no mark of a senior manager (its point 14).
 - Structured facts of a source: an amount of wealth, a category of income, an employer. The source is a text and its evidence is documents with a note (point 7).
 - A fifth method of verification. Documents that the firm received without a certification are recorded with the method `Other` and a note, as today (point 10).
 - A waiver: a record at the enhanced level that is ready while its address or an examined source is not verified (R18).
@@ -190,9 +191,9 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** One new permission, `due-diligence.approve-enhanced`, held by the TenantAdmin only. No new route; every route keeps the policy it has. `POST …/due-diligence/approve` with `level` `Enhanced` needs `due-diligence.approve` and `due-diligence.approve-enhanced`: a caller who holds the first and not the second → 403, decided from the caller and the body before a Customer is loaded. Everything else is as in the three specs before: 401 and never 302 without a Bearer, 403 for a SystemAdmin and a Customer, 403 for a disabled current Tenant, and 404, not 403, for a Customer of another Tenant, a Customer who is not assigned to the calling Adviser, and an id of the path that does not belong to the Customer. |
-| R2 | **Who does what.** The Adviser of the Customer or a TenantAdmin writes the enhanced part, records the documents and the verifications, and submits. A TenantAdmin other than the submitter who holds `due-diligence.approve-enhanced` approves at the enhanced level. A decline and a return take what they take today (due-diligence-decision R10, R16). A Customer writes nothing and reads nothing of this spec (R37). |
-| R3 | **The senior person.** The roadmap asks that the approval at the enhanced level is one the firm reserves for a senior person. The platform holds no mark of a senior manager on a person and no fifth role. What it has is the permission of R1: while the TenantAdmin is the only role that decides, every TenantAdmin holds it, and a firm gives the role TenantAdmin to the people it lets approve at this level. The platform cannot tell a senior manager of the firm from another TenantAdmin, and an approval here does not say that one approved. A compliance role or a narrower grant is KY15, and the permission is what it will move. |
+| R1 | **Access.** One new permission, `due-diligence.approve-enhanced`, held by the TenantAdmin only. No new route; every route keeps the policy it has. `POST …/due-diligence/approve` with `level` `Enhanced` needs `due-diligence.approve` and `due-diligence.approve-enhanced`: a caller who holds the first and not the second → 403, decided from the caller and the body before a Customer is loaded. Everything else is as in the three specs before: 401 and never 302 without a Bearer, 403 for a SystemAdmin and a Customer, 403 for a disabled current Tenant, and 404, not 403, for a Customer of another Tenant, a Customer who is not assigned to the calling Adviser, and an id of the path that does not belong to the Customer. The permission is one of the eight compliance permissions: a ComplianceOfficer holds it with `due-diligence.approve`, and a TenantAdmin holds both unless the Tenant reserves compliance ([compliance-role.md](compliance-role.md) R8, R15; accepted 2026-12-17, not landed). |
+| R2 | **Who does what.** The Adviser of the Customer or a TenantAdmin writes the enhanced part, records the documents and the verifications, and submits. A TenantAdmin other than the submitter who holds `due-diligence.approve-enhanced` approves at the enhanced level. A decline and a return take what they take today (due-diligence-decision R10, R16). A Customer writes nothing and reads nothing of this spec (R37). A ComplianceOfficer writes the enhanced part and submits too, and approves at the enhanced level what another person submitted ([compliance-role.md](compliance-role.md) R10, R19; accepted 2026-12-17, not landed). |
+| R3 | **The senior person.** The roadmap asks that the approval at the enhanced level is one the firm reserves for a senior person. The platform holds no mark of a senior manager on a person and no fifth role. What it has is the permission of R1: while the TenantAdmin is the only role that decides, every TenantAdmin holds it, and a firm gives the role TenantAdmin to the people it lets approve at this level. The platform cannot tell a senior manager of the firm from another TenantAdmin, and an approval here does not say that one approved. A compliance role or a narrower grant is KY15, and the permission is what it will move. The compliance role is specified: every holder of the compliance permissions approves at both levels, the platform still tells no senior manager from another holder, and it adds no mark for one; in a Tenant that reserves compliance a director who is a TenantAdmin approves nothing ([compliance-role.md](compliance-role.md) R21; accepted 2026-12-17, not landed). |
 
 ### 4.2 The level and the enhanced part
 
@@ -686,7 +687,7 @@ Still open, not this slice:
 - A stricter rule for a record at the enhanced level (KY10). The review date and the line on a list have their spec (KY7: [due-diligence-review.md](due-diligence-review.md), accepted 2026-12-15, landed 2026-12-15)
 - A review interval for a circumstance, in place of one for the level: every trust is at the enhanced level. The circumstances, the beneficiaries of a trust and the exception of section 24(4) have their spec (KY8: [due-diligence-entities.md](due-diligence-entities.md) R14, R25 to R27, accepted 2026-12-15, landed 2026-12-15)
 - The level, the circumstances and the counts of the annual report on the register (KY11). Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17).
-- A compliance role that holds, or does not hold, `due-diligence.approve-enhanced` (KY15)
+- A compliance role that holds, or does not hold, `due-diligence.approve-enhanced` (KY15). Specified: [compliance-role.md](compliance-role.md) (accepted 2026-12-17, not landed), where every holder of the compliance permissions holds it. A mark of a senior manager is still open
 - A list of higher-risk countries on the Tenant (point 4)
 - The level on the Customer item and list (point 19)
 - A record of the additional measures of regulation 12AB (point 14)
@@ -776,3 +777,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R40: the due diligence file and the register. R31, R38: the register prints the level and reads two circumstances; the Customer item still carries no level. R41: the keep-until day. §2 "Out" and "Still open": the register has its spec. No rule changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1 to R3: the permission is one of the compliance permissions, and a ComplianceOfficer holds it; no mark of a senior manager. §2 "Out" and "Still open". No rule of the enhanced level changed. Accepted, not landed |

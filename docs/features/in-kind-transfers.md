@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - account-monitoring.md
   - ../roadmaps/custodial-roadmap.md
@@ -50,6 +50,7 @@ related:
   - adjustment-review.md
   - outside-date-booking.md
   - transaction-create-routes.md
+  - compliance-role.md
 ---
 
 # In-kind transfers and custodian reconciliation
@@ -175,7 +176,7 @@ The rule that distinguishes this slice: a security moves into or out of a Custod
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** New permissions: `in-kind-transfers.read` (TenantAdmin, Adviser, Customer), `in-kind-transfers.request` (TenantAdmin, Adviser), `in-kind-transfers.approve` (TenantAdmin), `custody-movements.manage` (TenantAdmin) and `custodian-reconciliations.manage` (TenantAdmin). SystemAdmin has none of them → 403 (roadmap D5); the safekeeping account routes and `GET /custodian-connections` take `tenants.manage` (SystemAdmin only). A Customer reads and never writes (roadmap D6). Missing / dead Bearer → 401, never 302. Policy fail → 403, checked before anything is read. A disabled current tenant → 403. The scope of a transfer is its Account's, as withdrawals R17: TenantAdmin any Account of the tenant; Adviser Accounts of assigned Customers; Customer own Accounts. A transfer outside scope, of another tenant, or missing → 404. A custody movement, a reconciliation or a safekeeping account of another Tenant, or a missing one → 404. No caller on `/in-kind-transfers`, `/custody-movements` or `/custodian-reconciliations` names a tenant: a `tenantId` in a query or body → 400. |
+| R1 | **Access.** New permissions: `in-kind-transfers.read` (TenantAdmin, Adviser, Customer), `in-kind-transfers.request` (TenantAdmin, Adviser), `in-kind-transfers.approve` (TenantAdmin), `custody-movements.manage` (TenantAdmin) and `custodian-reconciliations.manage` (TenantAdmin). SystemAdmin has none of them → 403 (roadmap D5); the safekeeping account routes and `GET /custodian-connections` take `tenants.manage` (SystemAdmin only). A Customer reads and never writes (roadmap D6). Missing / dead Bearer → 401, never 302. Policy fail → 403, checked before anything is read. A disabled current tenant → 403. The scope of a transfer is its Account's, as withdrawals R17: TenantAdmin any Account of the tenant; Adviser Accounts of assigned Customers; Customer own Accounts. A transfer outside scope, of another tenant, or missing → 404. A custody movement, a reconciliation or a safekeeping account of another Tenant, or a missing one → 404. No caller on `/in-kind-transfers`, `/custody-movements` or `/custodian-reconciliations` names a tenant: a `tenantId` in a query or body → 400. A ComplianceOfficer holds `in-kind-transfers.read` and none of the permissions that write: it reads the rows of the whole Tenant, as a TenantAdmin does, and a row of another Tenant or an unknown id → 404 ([compliance-role.md](compliance-role.md) R9, R12; accepted 2026-12-17, not landed). |
 
 ### 4.2 Custodian connections and safekeeping accounts
 
@@ -922,3 +923,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R22, R31: a transfer `In` for a restricted Customer → 400 `customer_restricted`, at the request and at the approval; a transfer `Out` is not refused. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R21: `changesBeneficialOwner` is read by a monitoring rule; it is still not acted on by the transfer. No rule changed. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R21: landed as written. No rule changed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the in-kind transfers of the Tenant, and requests and approves none. No rule changed. Accepted, not landed |

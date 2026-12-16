@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-12
-last_updated: 2026-11-27
+last_updated: 2026-12-17
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -14,6 +14,7 @@ related:
   - ../adr/0012-user-activation-invite-deferred.md
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../adr/0014-openiddict-authorization-code-pkce.md
+  - compliance-role.md
 ---
 
 # Identity & Auth
@@ -83,9 +84,9 @@ A person may complete authorization only for a client that allows that `Users.Ro
 | R1 | Non-SystemAdmin must submit a valid **enabled** tenantCode on hosted login. Compare Code case-insensitively. |
 | R2 | Resolve `tenantCode + email` → one Domain `Users` row → verify the password on that row’s `IdentityUserId`. Do not `UserManager.FindByEmail` across tenants. Do not log in with PublicId + password. |
 | R3 | `Status ≠ Active`, a disabled tenant, or a missing Identity link → authorization does not complete. Return the uniform failure (`Invalid login.`, §4.4) and do not enumerate the reason. |
-| R4 | A person may obtain tokens only from a client that allows that role. IdentityHost applies the allow-list **after** the password check and **before** it issues an authorization code. `client_id` comes from the current `/connect/authorize` request. Do not invent a parallel `?portal=` query. A Customer receives no adviser-management policies (`RolePermissions`). HTTP 403 on adviser-management routes stays. The portal `/forbidden` page is a second line only. |
+| R4 | A person may obtain tokens only from a client that allows that role. IdentityHost applies the allow-list **after** the password check and **before** it issues an authorization code. `client_id` comes from the current `/connect/authorize` request. Do not invent a parallel `?portal=` query. A Customer receives no adviser-management policies (`RolePermissions`). HTTP 403 on adviser-management routes stays. The portal `/forbidden` page is a second line only. A ComplianceOfficer obtains tokens on `adviser-portal` and on no other client ([compliance-role.md](compliance-role.md) R4; accepted 2026-12-17, not landed). |
 | R5 | Access is a short-lived JWT, signed asymmetrically. Refresh is revocable in the OpenIddict store. Access lasts 15 minutes; refresh 14 days absolute. Issuing a new refresh revokes the refresh that was presented. |
-| R6 | TenantAdmin, Adviser, Customer and SystemAdmin may call `GET /users/me` on a client that allows them. `PUT /users/me` updates `name` only (may include `rowVersion`). Email / Role / TenantId / Status / adviserId cannot change here. A SimulatorOperator token is 401 on `webapi` (§4.7). |
+| R6 | TenantAdmin, Adviser, Customer and SystemAdmin may call `GET /users/me` on a client that allows them. `PUT /users/me` updates `name` only (may include `rowVersion`). Email / Role / TenantId / Status / adviserId cannot change here. A SimulatorOperator token is 401 on `webapi` (§4.7). A ComplianceOfficer calls the same routes on `adviser-portal`. `GET /users/me` also carries `compliancePermissions`, `true` or `false`, for a TenantAdmin, an Adviser and a ComplianceOfficer: whether the caller holds the compliance permissions at that request; it is left out for a SystemAdmin and a Customer ([compliance-role.md](compliance-role.md) R22; accepted 2026-12-17, not landed). |
 | R7 | Password change requires the current password. On success, revoke that subject’s OpenIddict tokens. The caller must run the authorization-code flow again. Do not return tokens. The password change writes a new security stamp, so every identity cookie of that person is rejected the next time it is used (§4.3). |
 | R8 | The JWT does not expand permissions and does not carry internal ints. Subject / resource `id` are PublicId. |
 | R9 | Protocol paths stay on OpenIddict defaults. Callers follow discovery. Business code does not hard-code those strings. |
@@ -99,7 +100,7 @@ A person may complete authorization only for a client that allows that `Users.Ro
 | R17 | Phase 1 named policies are the seven names below. `GET /currencies` uses default `.RequireAuthorization()`. Do not register `currencies.read`. |
 | R18 | Password change, person disable, tenant disable, and logout revoke tokens. Disable / password change use domain events plus `ITokenRevocation`. Logout revokes on `identity` (R21). The User aggregate does not hold tokens. Password change, person disable and tenant disable revoke when the outbox delivers their event, not inside the request (§4.5). |
 | R19 | Identity may keep its `Email` column (framework). Uniqueness lives on Domain `Users`. |
-| R20 | Client allow-list: `adviser-portal` → TenantAdmin, Adviser. `customer-portal` → Customer. `back-office` → SystemAdmin. `simulator` → SimulatorOperator. Wrong role → no code, uniform failure. Do not say "no identity". The details of each client are in §4.2. |
+| R20 | Client allow-list: `adviser-portal` → TenantAdmin, Adviser. `customer-portal` → Customer. `back-office` → SystemAdmin. `simulator` → SimulatorOperator. Wrong role → no code, uniform failure. Do not say "no identity". The details of each client are in §4.2. `adviser-portal` also takes ComplianceOfficer ([compliance-role.md](compliance-role.md) R4; accepted 2026-12-17, not landed). |
 | R21 | End session is OpenIddict `GET/POST /connect/logout`. While `EnableEndSessionEndpointPassthrough` is on, IdentityHost **must** expose a matching action: `SignInManager.SignOutAsync()` then `SignOut(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme)`. That clears the hosted-login cookie. The client's holder sends `client_id` and `post_logout_redirect_uri` (the client's registered post-logout URI, §4.2: `{bffOrigin}/` for a portal). Revoke the refresh token at `POST /connect/revocation` (`token_type_hint=refresh_token`) before that redirect, or revoke the subject inside the action. Do **not** add `/auth/logout`. Do not remap the path. The caller of revocation and end-session is the client's holder (a BFF, Back Office, the simulator). `/connect/logout` signs out only the identity cookie scheme of its `client_id` (§4.3). |
 
 `RolePermissions` (ADR 0013). This slice registers the map. Customer APIs ship later.
@@ -122,7 +123,7 @@ Bearer arrives at webapi
   → handler scope (this tenant / assigned customers) — else 404
 ```
 
-The portal paints menus from `/users/me`.role. Role cannot change after create. Disable / password change revoke refresh; a short-lived access token dies on its own.
+The portal paints menus from `/users/me`.role. Role cannot change after create. What a role holds is asked with the role and one setting of the caller's Tenant, `compliance.reserved`, through `ICurrentUser.Holds(policy)`: a TenantAdmin of a Tenant that reserves compliance holds none of the eight compliance permissions. It is still code and no claim of the token, and the Adviser Portal paints what is behind those permissions from `compliancePermissions` of `/users/me` ([compliance-role.md](compliance-role.md) R15, R18, R22; accepted 2026-12-17, not landed). Disable / password change revoke refresh; a short-lived access token dies on its own.
 
 Login on `identity` is not this path:
 
@@ -144,7 +145,7 @@ Every client is confidential, uses authorization code + PKCE, and is seeded by `
 
 | ClientId | Holder | Roles allowed | Scopes and refresh | Redirect / post-logout | Secret and origin keys |
 | --- | --- | --- | --- | --- | --- |
-| `adviser-portal` | `bff-adviser-portal` ([bff-adviser-portal.md](bff-adviser-portal.md), ADR 0016) | TenantAdmin, Adviser | `openid`, `profile`, `offline_access`, `api`; refresh | `{bffOrigin}/signin-oidc` / `{bffOrigin}/` | `Identity:AdviserPortalClientSecret`; `Identity:PortalOrigins` |
+| `adviser-portal` | `bff-adviser-portal` ([bff-adviser-portal.md](bff-adviser-portal.md), ADR 0016) | TenantAdmin, Adviser, and ComplianceOfficer ([compliance-role.md](compliance-role.md) R4; accepted 2026-12-17, not landed) | `openid`, `profile`, `offline_access`, `api`; refresh | `{bffOrigin}/signin-oidc` / `{bffOrigin}/` | `Identity:AdviserPortalClientSecret`; `Identity:PortalOrigins` |
 | `customer-portal` | `bff-customer-portal` ([bff-customer-portal.md](bff-customer-portal.md)) | Customer | As `adviser-portal` | `{bffOrigin}/signin-oidc` / `{bffOrigin}/`, the BFF's https browser entry | `Identity:CustomerPortalClientSecret` (parameter `customer-portal-client-secret`) |
 | `back-office` | The Back Office Blazor host, no BFF ([back-office.md](../backoffice/back-office.md)). It holds the cookie session and the tokens and calls `webapi` with Bearer | SystemAdmin | As `adviser-portal` | `{backOfficeOrigin}/signin-oidc` / `{backOfficeOrigin}/` | `Identity:BackOfficeClientSecret` (parameter `back-office-client-secret`); `Identity:BackOfficeOrigin`, not part of `Identity:PortalOrigins` |
 | `simulator` | The simulator ([simulator.md](simulator.md) R1–R10, [ADR 0021](../adr/0021-outside-parties-behind-ports.md)) | SimulatorOperator | `openid`, `profile`, `email` only: no `offline_access`, no refresh grant, no `api` | `{simulatorOrigin}/signin-oidc` / `{simulatorOrigin}/` | `Identity:SimulatorClientSecret` (parameter `simulator-client-secret`); `Identity:SimulatorOrigin` |
@@ -365,7 +366,7 @@ Resource API (`webapi`):
 }
 ```
 
-`role` / `status` are camelCase enum names (`systemAdmin` / `tenantAdmin` / `adviser` / `customer`; `pendingActivation` / `active` / `disabled`). SystemAdmin: `tenantId`, `tenantCode`, and `adviserId` are null. Non-Customer: `adviserId` is null.
+`role` / `status` are camelCase enum names (`systemAdmin` / `tenantAdmin` / `adviser` / `customer`; `pendingActivation` / `active` / `disabled`). `role` also takes `complianceOfficer`, and the item of a TenantAdmin, an Adviser and a ComplianceOfficer also carries `"compliancePermissions": true` or `false` ([compliance-role.md](compliance-role.md) R22; accepted 2026-12-17, not landed). SystemAdmin: `tenantId`, `tenantCode`, and `adviserId` are null. Non-Customer: `adviserId` is null.
 
 `PUT /users/me` body: `{ "name", "rowVersion" }`.
 
@@ -542,3 +543,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-19 | [simulator.md](simulator.md) | §4.2, §4.3, §4.6, §4.7: client `simulator` and the role `SimulatorOperator` |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | — | R3: the uniform failure is locked (§11), so the "until locked" wording is gone. R21, §8: the post-logout URI is the client's own from §4.2 (`{bffOrigin}/` for a portal); the old public `adviser-portal` client table is gone. No rule changed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R4, R6, R20, §4.1, §4.2, §8: the role `ComplianceOfficer` on the client `adviser-portal`; `compliancePermissions` on `GET /users/me`; a permission is asked with the role and the Tenant's setting. Accepted, not landed |

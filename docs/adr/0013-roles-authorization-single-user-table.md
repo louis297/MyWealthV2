@@ -3,13 +3,14 @@ title: "ADR 0013: Four roles, code-mapped policies, one table per layer"
 status: accepted
 language: en
 date: 2026-09-01
-updated: 2026-11-19
+updated: 2026-12-17
 related:
   - 0005-shared-database-tenantid-isolation.md
   - 0006-email-password-jwt-authentication.md
   - 0012-user-activation-invite-deferred.md
   - 0014-openiddict-authorization-code-pkce.md
   - 0021-outside-parties-behind-ports.md
+  - ../features/compliance-role.md
 ---
 
 # ADR 0013: Four roles, code-mapped policies, one table per layer
@@ -72,6 +73,20 @@ Accepted with [ADR 0021](0021-outside-parties-behind-ports.md) rule 25 and [feat
 - Still true: tenants cannot invent roles; no Operations / ReadOnly / Support role inside a tenant. Operations work inside a tenant stays a set of permissions mapped to TenantAdmin first ([custodial-roadmap.md](../roadmaps/custodial-roadmap.md) D5).
 
 `CK_Users_RoleShape` (conceptual, after `0036`): `SystemAdmin` and `SimulatorOperator` → `TenantId` null, `AdviserId` null.
+
+### Amendment 2026-12-17: sixth role `ComplianceOfficer`, and a setting of the Tenant in the role → permission map
+
+Accepted with [features/compliance-role.md](../features/compliance-role.md) R2 to R18 (item KY15 of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md)). Not landed. Do not rewrite the decision in place; this amendment replaces "five values" with six, and adds one input to decision 2.
+
+- `UserRole.ComplianceOfficer = 5`. Tenant-level like TenantAdmin and Adviser: `TenantId` required, `AdviserId` null, `IdentityUserId` required. Its email is unique inside the Tenant, as every tenant person's is.
+- It is created by a SystemAdmin, on `/users/compliance-officers` under `compliance-officers.manage`, and by no person of the firm: the creator of an account chooses its first password ([ADR 0012](0012-user-activation-invite-deferred.md)), so a role that a TenantAdmin could create would be a second sign-in of that TenantAdmin.
+- It signs in on client `adviser-portal`, which now allows TenantAdmin, Adviser and ComplianceOfficer. No other client allows it.
+- `RolePermissions` grants it a fixed set: the eight **compliance permissions** (`due-diligence.approve`, `due-diligence.approve-enhanced`, `due-diligence.screen`, `customers.restrict`, `monitoring-alerts.manage`, `suspicion-records.manage`, `due-diligence.file`, `due-diligence.register`), `due-diligence.manage`, `tenants.read`, `users.me` and five reads of accounts and of what moves on them. A role holds all eight compliance permissions or none.
+- **Decision 2 gains one input.** `Role → permission` is still code, with no permission table, no `AspNetRoles` and no permission claims in the JWT. The function is now `RolePermissions.Has(role, policy, complianceReserved)`: a TenantAdmin of a Tenant whose `compliance.reserved` is `true` holds none of the eight compliance permissions, and every other grant is a function of the role alone. A request asks through its caller, `ICurrentUser.Holds(policy)`, with the Tenant that the status gate of each request already loads; no place asks with a role alone.
+- Still true: tenants cannot invent roles; no permission is granted to a person; a person with two roles has two accounts; scope checks stay in the handler. A ComplianceOfficer reads the Customers of the whole Tenant, as a holder of `customers.manage` does, by one scope function.
+- Not this amendment: an operations role for the money side. Operations work inside a tenant stays a set of permissions mapped to TenantAdmin ([custodial-roadmap.md](../roadmaps/custodial-roadmap.md) D5).
+
+`CK_Users_RoleShape` (conceptual, after `0092`): `TenantAdmin`, `Adviser` and `ComplianceOfficer` → `TenantId` required, `AdviserId` null.
 
 ## Alternatives considered
 
