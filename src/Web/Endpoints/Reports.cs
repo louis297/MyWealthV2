@@ -33,7 +33,8 @@ public class Reports : IEndpointGroup
         .AddRequirements(new AnyPermissionRequirement(
             Policies.ReportsCustomerCreate,
             Policies.ReportsBookCreate,
-            Policies.ReportsTenantCreate))
+            Policies.ReportsTenantCreate,
+            Policies.DueDiligenceRegister))
         .Build();
 
     private static readonly AuthorizationPolicy ReadReports = new AuthorizationPolicyBuilder()
@@ -42,7 +43,8 @@ public class Reports : IEndpointGroup
         .AddRequirements(new AnyPermissionRequirement(
             Policies.ReportsCustomerRead,
             Policies.ReportsBookRead,
-            Policies.ReportsTenantRead))
+            Policies.ReportsTenantRead,
+            Policies.DueDiligenceRegister))
         .Build();
 
     public static void Map(RouteGroupBuilder groupBuilder)

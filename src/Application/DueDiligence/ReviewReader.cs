@@ -88,7 +88,7 @@ internal static class ReviewReader
 
     /// <summary>Account-monitoring R23: whether <paramref name="currentUser"/> reads alerts and the reasons they raise.</summary>
     public static bool ReadsAlerts(ICurrentUser currentUser) =>
-        currentUser.Role is { } role && Common.Security.RolePermissions.Has(role, Common.Security.Policies.MonitoringAlertsManage);
+        currentUser.Holds(Common.Security.Policies.MonitoringAlertsManage);
 
     /// <summary>R34: <c>review</c> on the staff read, or null for a record that is not approved.</summary>
     public static async Task<DueDiligenceReviewStateDto?> StateAsync(

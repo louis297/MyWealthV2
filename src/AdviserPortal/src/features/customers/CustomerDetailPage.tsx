@@ -1,6 +1,8 @@
 import { TaxDetailsSection } from "@/features/interest/TaxDetailsSection";
 import { useState } from "react";
 import { Link, Outlet, useParams } from "react-router";
+import { useAppSelector } from "@/app/hooks";
+import { isComplianceOfficer } from "@/features/session/roles";
 import {
   ConflictNotice,
   CustodyTag,
@@ -44,6 +46,8 @@ function isStatus(error: unknown, status: number) {
  */
 export function CustomerDetailPage() {
   const { id } = useParams();
+  // compliance-role R23: an officer sees the header and the one tab Due diligence, and changes nothing of the Customer.
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
   const [disableCustomer] = useDisableCustomerMutation();
   const [enableCustomer] = useEnableCustomerMutation();
@@ -95,6 +99,7 @@ export function CustomerDetailPage() {
             </span>
           }
           actions={
+            officer ? null : (
             <>
               <Link to={`${base}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                 Edit
@@ -109,6 +114,7 @@ export function CustomerDetailPage() {
                 </Button>
               )}
             </>
+            )
           }
         />
         <p className="text-xs text-muted-foreground">
@@ -119,14 +125,18 @@ export function CustomerDetailPage() {
       {conflict ? <ConflictNotice /> : null}
       <PageTabs
         label="Customer pages"
-        tabs={[
-          { to: base, label: "Accounts", end: true },
-          { to: `${base}/due-diligence`, label: "Due diligence" },
-          { to: `${base}/performance`, label: "Performance" },
-          { to: `${base}/tax`, label: "Tax details" },
-          { to: `${base}/bank-accounts`, label: "Bank accounts" },
-          { to: `${base}/reports`, label: "Reports" },
-        ]}
+        tabs={
+          officer
+            ? [{ to: `${base}/due-diligence`, label: "Due diligence" }]
+            : [
+                { to: base, label: "Accounts", end: true },
+                { to: `${base}/due-diligence`, label: "Due diligence" },
+                { to: `${base}/performance`, label: "Performance" },
+                { to: `${base}/tax`, label: "Tax details" },
+                { to: `${base}/bank-accounts`, label: "Bank accounts" },
+                { to: `${base}/reports`, label: "Reports" },
+              ]
+        }
       />
       <Outlet />
     </Page>

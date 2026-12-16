@@ -16,6 +16,7 @@ related:
   - features/adjustment-review.md
   - features/period-close.md
   - features/outside-date-booking.md
+  - features/compliance-role.md
 ---
 
 # API design
@@ -49,7 +50,7 @@ A first-party portal does not issue tokens, and its browser does not hold them. 
 
 A third process, the simulator (`simulator`, [features/simulator.md](features/simulator.md) §8, landed 2026-11-19), has its own HTTP surfaces: a control surface for a person behind sign-in on client `simulator`, and a party surface for the platform behind an API key on an internal port. Neither is a `webapi` resource, and the conventions in this document do not apply to them.
 
-OIDC clients and the roles each allows: `adviser-portal` (TenantAdmin, Adviser), `customer-portal` (Customer), `back-office` (SystemAdmin) and `simulator` (SimulatorOperator). The two portal clients are confidential and held by their BFF (ADR 0016). The client × role allow-list is identity-auth's: a Customer with a correct password does not receive an authorization code for `adviser-portal`. Adviser-management resource routes stay 403 for Customer.
+OIDC clients and the roles each allows: `adviser-portal` (TenantAdmin, Adviser, and ComplianceOfficer: [features/compliance-role.md](features/compliance-role.md) R4; accepted 2026-12-17, landed 2026-12-17), `customer-portal` (Customer), `back-office` (SystemAdmin) and `simulator` (SimulatorOperator). The two portal clients are confidential and held by their BFF (ADR 0016). The client × role allow-list is identity-auth's: a Customer with a correct password does not receive an authorization code for `adviser-portal`. Adviser-management resource routes stay 403 for Customer.
 
 ---
 
@@ -104,6 +105,7 @@ Protocol scopes (not permissions): `openid`, `profile`, `offline_access`, `api`.
 | SystemAdmin | Hosted login on `back-office`, no tenantCode. `adviser-portal` issues no code (identity-auth §4.2) | `/tenants` manage + `GET /tenants/by-code/{code}`, `/users/tenant-admins`, `/users/me`, `/currencies` |
 | TenantAdmin | Hosted login on `adviser-portal` + tenantCode | `/users/advisers`, tenant `/users/customers`, `GET /tenants/by-code/{own}`, `GET /tenants/{own}/ledger-check` (another Tenant's id → 404), `/users/me`, `/currencies` |
 | Adviser | Hosted login on `adviser-portal` + tenantCode | Assigned `/users/customers`, `GET /tenants/by-code/{own}`, `/users/me`, `/currencies` |
+| ComplianceOfficer | Hosted login on `adviser-portal` + tenantCode ([features/compliance-role.md](features/compliance-role.md) R4; accepted 2026-12-17, landed 2026-12-17) | The Customers of the whole Tenant, read only, with their due diligence records to read, prepare and decide; the hits, alerts, suspicion records, restrictions and files of the Tenant; the Due Diligence Register; the Accounts and what moves on them, read only; `GET /tenants/by-code/{own}`, `/users/me`, `/currencies`. Every write of a Customer, an Account or money → 403 |
 | Customer | Hosted login on `customer-portal` + tenantCode. `adviser-portal` issues no code | The routes §3.1 grants a Customer, for the caller's own data only. `/users/advisers`, `/users/customers`, `/users/tenant-admins`, `/tenants` including by-code → 403 |
 
 Disable / enable for people: `POST /{id}/disable`, `POST /{id}/enable` (`Disabled` ↔ `Active`). Not a physical delete. Disabling an Adviser requires assigned non-disabled Customers to be handled first. Disabling the last TenantAdmin is allowed in Phase 1 (known gap).
@@ -120,76 +122,81 @@ A spec that adds a permission or changes a grant updates this table in the chang
 
 The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-single-user-table.md) amendment 2026-11-19) holds no permission and has no column. `webapi` answers 401 to its token on every route ([features/simulator.md](features/simulator.md) R3).
 
-| Permission | SystemAdmin | TenantAdmin | Adviser | Customer | Owner |
-| --- | --- | --- | --- | --- | --- |
-| `tenants.manage` | ✓ | | | | [tenants](features/tenants.md) |
-| `tenants.read` | ✓ | ✓ | ✓ | | [tenants](features/tenants.md) |
-| `tenant-admins.manage` | ✓ | | | | [tenant-admins](features/tenant-admins.md) |
-| `advisers.manage` | | ✓ | | | [advisers](features/advisers.md) |
-| `customers.manage` | | ✓ | | | [customers](features/customers.md) |
-| `customers.manage-own` | | | ✓ | | [customers](features/customers.md) |
-| `customers.restrict` | | ✓ | | | [due-diligence-decision](features/due-diligence-decision.md) (accepted 2026-12-14, landed 2026-12-14) |
-| `due-diligence.approve` | | ✓ | | | [due-diligence-decision](features/due-diligence-decision.md) (accepted 2026-12-14, landed 2026-12-14) |
-| `due-diligence.approve-enhanced` | | ✓ | | | [due-diligence-enhanced](features/due-diligence-enhanced.md) (accepted 2026-12-14, landed 2026-12-14) |
-| `due-diligence.screen` | | ✓ | | | [due-diligence-screening](features/due-diligence-screening.md) (accepted 2026-12-14, landed 2026-12-15) |
-| `monitoring-alerts.manage` | | ✓ | | | [account-monitoring](features/account-monitoring.md) (accepted 2026-12-16, landed 2026-12-16) |
-| `suspicion-records.manage` | | ✓ | | | [account-monitoring](features/account-monitoring.md) (accepted 2026-12-16, landed 2026-12-16) |
-| `due-diligence.file` | | ✓ | | | [due-diligence-file-and-register](features/due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17) |
-| `users.me` | ✓ | ✓ | ✓ | ✓ | [identity-auth](features/identity-auth.md) |
-| `instruments.read` | ✓ | ✓ | ✓ | | [instruments](features/instruments.md) |
-| `instruments.create` | ✓ | ✓ | ✓ | | [instruments](features/instruments.md) |
-| `instruments.manage` | ✓ | ✓ | | | [instruments](features/instruments.md) |
-| `accounts.read` | ✓ | ✓ | ✓ | ✓ | [accounts](features/accounts.md); Customer: Customer Portal, 2026-11-02 |
-| `accounts.create` | ✓ | ✓ | ✓ | | [accounts](features/accounts.md) |
-| `accounts.manage` | ✓ | ✓ | ✓ | | [accounts](features/accounts.md) |
-| `transactions.read` | ✓ | ✓ | ✓ | ✓ | [posting](features/posting.md); Customer: Customer Portal, 2026-11-02 |
-| `transactions.create` | ✓ | ✓ | ✓ | | [posting](features/posting.md) |
-| `transactions.adjust` | | ✓ | | | [adjustments](features/adjustments.md) (accepted 2026-11-19); every `/adjustment-requests` route since [adjustment-review](features/adjustment-review.md) (accepted 2026-11-25) |
-| `statement-lines.manage` | | ✓ | | | [deposit-matching](features/deposit-matching.md) (accepted 2026-11-20) |
-| `nominated-bank-accounts.read` | | ✓ | ✓ | ✓ | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `nominated-bank-accounts.manage` | | ✓ | ✓ | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `nominated-bank-accounts.verify` | | ✓ | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `withdrawals.read` | | ✓ | ✓ | ✓ | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `withdrawals.request` | | ✓ | ✓ | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `withdrawals.approve` | | ✓ | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
-| `account-closures.read` | | ✓ | ✓ | ✓ | [account-closure](features/account-closure.md) (accepted 2026-11-22) |
-| `account-closures.request` | | ✓ | ✓ | | [account-closure](features/account-closure.md) (accepted 2026-11-22) |
-| `bank-reconciliations.manage` | | ✓ | | | [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
-| `interest-rates.read` | | ✓ | ✓ | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
-| `interest-rates.manage` | | ✓ | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
-| `interest-runs.read` | ✓ | ✓ | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
-| `interest-runs.start` | ✓ | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
-| `valuation-runs.read` | ✓ | ✓ | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
-| `valuation-runs.start` | ✓ | | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
-| `advisory-fee-runs.read` | ✓ | ✓ | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
-| `advisory-fee-runs.start` | ✓ | | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
-| `advisory-fee-charges.waive` | | ✓ | | | [advisory-fee-collection](features/advisory-fee-collection.md) (accepted 2026-12-02) |
-| `ledger-check.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the read is [ledger-check](features/ledger-check.md) |
-| `ledger-replays.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the reads are [ledger-replay](features/ledger-replay.md). A ledger repair stays `tenants.manage` |
-| `corporate-actions.read` | | ✓ | ✓ | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
-| `corporate-actions.manage` | | ✓ | | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
-| `orders.read` | | ✓ | ✓ | ✓ | [orders](features/orders.md) (accepted 2026-11-23) |
-| `orders.place` | | ✓ | ✓ | | [orders](features/orders.md) (accepted 2026-11-23) |
-| `trade-settlements.manage` | | ✓ | | | [trade-settlement](features/trade-settlement.md) (accepted 2026-11-23) |
-| `rebalances.read` | | ✓ | ✓ | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
-| `rebalances.confirm` | | ✓ | ✓ | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
-| `migration-batches.manage` | | ✓ | | | [migration-batches](features/migration-batches.md) (accepted 2026-11-24) |
-| `period-close.manage` | | ✓ | | | [period-close](features/period-close.md) (accepted 2026-11-30) |
-| `in-kind-transfers.read` | | ✓ | ✓ | ✓ | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
-| `in-kind-transfers.request` | | ✓ | ✓ | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
-| `in-kind-transfers.approve` | | ✓ | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
-| `custody-movements.manage` | | ✓ | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
-| `custodian-reconciliations.manage` | | ✓ | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
-| `portfolios.read` | ✓ | ✓ | ✓ | | [portfolios](features/portfolios.md) |
-| `portfolios.manage` | ✓ | ✓ | ✓ | | [portfolios](features/portfolios.md) |
-| `reports.customer.read` | | ✓ | ✓ | ✓ | [reports](features/reports.md) |
-| `reports.customer.create` | | ✓ | ✓ | ✓ | [reports](features/reports.md); Customer: Customer Portal, 2026-11-02 |
-| `reports.book.read` | | ✓ | ✓ | | [reports](features/reports.md) |
-| `reports.book.create` | | ✓ | ✓ | | [reports](features/reports.md) |
-| `reports.tenant.read` | | ✓ | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
-| `reports.tenant.create` | | ✓ | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
-| `fees.read` | ✓ | ✓ | ✓ | | [trade-fees](features/trade-fees.md) (landed); also the fee income read, [fee-income-report](features/fee-income-report.md) (accepted 2026-12-10, landed 2026-12-10) |
-| `fees.manage` | ✓ | ✓ | | | [trade-fees](features/trade-fees.md) (landed) |
+| Permission | SystemAdmin | TenantAdmin | Adviser | ComplianceOfficer | Customer | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tenants.manage` | ✓ | | | | | [tenants](features/tenants.md) |
+| `tenants.read` | ✓ | ✓ | ✓ | ✓ | | [tenants](features/tenants.md) |
+| `tenant-admins.manage` | ✓ | | | | | [tenant-admins](features/tenant-admins.md) |
+| `compliance-officers.manage` | ✓ | | | | | [compliance-role](features/compliance-role.md) (accepted 2026-12-17, landed 2026-12-17) |
+| `advisers.manage` | | ✓ | | | | [advisers](features/advisers.md) |
+| `customers.manage` | | ✓ | | | | [customers](features/customers.md) |
+| `customers.manage-own` | | | ✓ | | | [customers](features/customers.md) |
+| `customers.restrict` | | ✓ ¹ | | ✓ | | [due-diligence-decision](features/due-diligence-decision.md) (accepted 2026-12-14, landed 2026-12-14) |
+| `due-diligence.approve` | | ✓ ¹ | | ✓ | | [due-diligence-decision](features/due-diligence-decision.md) (accepted 2026-12-14, landed 2026-12-14) |
+| `due-diligence.approve-enhanced` | | ✓ ¹ | | ✓ | | [due-diligence-enhanced](features/due-diligence-enhanced.md) (accepted 2026-12-14, landed 2026-12-14) |
+| `due-diligence.screen` | | ✓ ¹ | | ✓ | | [due-diligence-screening](features/due-diligence-screening.md) (accepted 2026-12-14, landed 2026-12-15) |
+| `monitoring-alerts.manage` | | ✓ ¹ | | ✓ | | [account-monitoring](features/account-monitoring.md) (accepted 2026-12-16, landed 2026-12-16) |
+| `suspicion-records.manage` | | ✓ ¹ | | ✓ | | [account-monitoring](features/account-monitoring.md) (accepted 2026-12-16, landed 2026-12-16) |
+| `due-diligence.file` | | ✓ ¹ | | ✓ | | [due-diligence-file-and-register](features/due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17) |
+| `due-diligence.register` | | ✓ ¹ | | ✓ | | [compliance-role](features/compliance-role.md) (accepted 2026-12-17, landed 2026-12-17): the Due Diligence Register, in the place of `reports.tenant.*` for that report |
+| `due-diligence.manage` | | | | ✓ | | [compliance-role](features/compliance-role.md) (accepted 2026-12-17, landed 2026-12-17): read the Customers of the whole Tenant and prepare any due diligence record |
+| `users.me` | ✓ | ✓ | ✓ | ✓ | ✓ | [identity-auth](features/identity-auth.md) |
+| `instruments.read` | ✓ | ✓ | ✓ | | | [instruments](features/instruments.md) |
+| `instruments.create` | ✓ | ✓ | ✓ | | | [instruments](features/instruments.md) |
+| `instruments.manage` | ✓ | ✓ | | | | [instruments](features/instruments.md) |
+| `accounts.read` | ✓ | ✓ | ✓ | ✓ | ✓ | [accounts](features/accounts.md); Customer: Customer Portal, 2026-11-02 |
+| `accounts.create` | ✓ | ✓ | ✓ | | | [accounts](features/accounts.md) |
+| `accounts.manage` | ✓ | ✓ | ✓ | | | [accounts](features/accounts.md) |
+| `transactions.read` | ✓ | ✓ | ✓ | ✓ | ✓ | [posting](features/posting.md); Customer: Customer Portal, 2026-11-02 |
+| `transactions.create` | ✓ | ✓ | ✓ | | | [posting](features/posting.md) |
+| `transactions.adjust` | | ✓ | | | | [adjustments](features/adjustments.md) (accepted 2026-11-19); every `/adjustment-requests` route since [adjustment-review](features/adjustment-review.md) (accepted 2026-11-25) |
+| `statement-lines.manage` | | ✓ | | | | [deposit-matching](features/deposit-matching.md) (accepted 2026-11-20) |
+| `nominated-bank-accounts.read` | | ✓ | ✓ | ✓ | ✓ | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `nominated-bank-accounts.manage` | | ✓ | ✓ | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `nominated-bank-accounts.verify` | | ✓ | | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `withdrawals.read` | | ✓ | ✓ | ✓ | ✓ | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `withdrawals.request` | | ✓ | ✓ | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `withdrawals.approve` | | ✓ | | | | [withdrawals](features/withdrawals.md) (accepted 2026-11-20) |
+| `account-closures.read` | | ✓ | ✓ | | ✓ | [account-closure](features/account-closure.md) (accepted 2026-11-22) |
+| `account-closures.request` | | ✓ | ✓ | | | [account-closure](features/account-closure.md) (accepted 2026-11-22) |
+| `bank-reconciliations.manage` | | ✓ | | | | [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
+| `interest-rates.read` | | ✓ | ✓ | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
+| `interest-rates.manage` | | ✓ | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
+| `interest-runs.read` | ✓ | ✓ | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
+| `interest-runs.start` | ✓ | | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
+| `valuation-runs.read` | ✓ | ✓ | | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
+| `valuation-runs.start` | ✓ | | | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
+| `advisory-fee-runs.read` | ✓ | ✓ | | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
+| `advisory-fee-runs.start` | ✓ | | | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
+| `advisory-fee-charges.waive` | | ✓ | | | | [advisory-fee-collection](features/advisory-fee-collection.md) (accepted 2026-12-02) |
+| `ledger-check.read` | ✓ | ✓ | | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the read is [ledger-check](features/ledger-check.md) |
+| `ledger-replays.read` | ✓ | ✓ | | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the reads are [ledger-replay](features/ledger-replay.md). A ledger repair stays `tenants.manage` |
+| `corporate-actions.read` | | ✓ | ✓ | | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
+| `corporate-actions.manage` | | ✓ | | | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
+| `orders.read` | | ✓ | ✓ | | ✓ | [orders](features/orders.md) (accepted 2026-11-23) |
+| `orders.place` | | ✓ | ✓ | | | [orders](features/orders.md) (accepted 2026-11-23) |
+| `trade-settlements.manage` | | ✓ | | | | [trade-settlement](features/trade-settlement.md) (accepted 2026-11-23) |
+| `rebalances.read` | | ✓ | ✓ | | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
+| `rebalances.confirm` | | ✓ | ✓ | | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
+| `migration-batches.manage` | | ✓ | | | | [migration-batches](features/migration-batches.md) (accepted 2026-11-24) |
+| `period-close.manage` | | ✓ | | | | [period-close](features/period-close.md) (accepted 2026-11-30) |
+| `in-kind-transfers.read` | | ✓ | ✓ | ✓ | ✓ | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
+| `in-kind-transfers.request` | | ✓ | ✓ | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
+| `in-kind-transfers.approve` | | ✓ | | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
+| `custody-movements.manage` | | ✓ | | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
+| `custodian-reconciliations.manage` | | ✓ | | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
+| `portfolios.read` | ✓ | ✓ | ✓ | | | [portfolios](features/portfolios.md) |
+| `portfolios.manage` | ✓ | ✓ | ✓ | | | [portfolios](features/portfolios.md) |
+| `reports.customer.read` | | ✓ | ✓ | | ✓ | [reports](features/reports.md) |
+| `reports.customer.create` | | ✓ | ✓ | | ✓ | [reports](features/reports.md); Customer: Customer Portal, 2026-11-02 |
+| `reports.book.read` | | ✓ | ✓ | | | [reports](features/reports.md) |
+| `reports.book.create` | | ✓ | ✓ | | | [reports](features/reports.md) |
+| `reports.tenant.read` | | ✓ | | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
+| `reports.tenant.create` | | ✓ | | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
+| `fees.read` | ✓ | ✓ | ✓ | | | [trade-fees](features/trade-fees.md) (landed); also the fee income read, [fee-income-report](features/fee-income-report.md) (accepted 2026-12-10, landed 2026-12-10) |
+| `fees.manage` | ✓ | ✓ | | | | [trade-fees](features/trade-fees.md) (landed) |
+
+¹ Unless the Tenant reserves compliance. The eight rows with this mark are the **compliance permissions**: a role holds all of them or none. While `compliance.reserved` of the Tenant is `true`, a TenantAdmin of that Tenant holds none of the eight; a ComplianceOfficer holds them under either value. The column `ComplianceOfficer`, the three new rows and this mark are accepted 2026-12-17, landed 2026-12-17 ([features/compliance-role.md](features/compliance-role.md) R8, R9, R15), so until the slice lands `RolePermissions` in code has neither.
 
 ---
 
@@ -352,6 +359,7 @@ Access lifetime is 15 minutes. Refresh lifetime is 14 days absolute. Hosted logi
 ```text
 /users/me
 /users/tenant-admins
+/users/compliance-officers
 /users/advisers
 /users/customers
 ```
@@ -362,6 +370,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | --- | --- | --- | --- |
 | Current user | `/users/me` | GET, PUT, PUT password | `users.me` |
 | Tenant admins | `/users/tenant-admins` | list / get / create / update / disable / enable | `tenant-admins.manage` |
+| Compliance officers | `/users/compliance-officers` | same ([features/compliance-role.md](features/compliance-role.md) R5 to R7; accepted 2026-12-17, landed 2026-12-17) | `compliance-officers.manage` |
 | Advisers | `/users/advisers` | same | `advisers.manage` |
 | Customers | `/users/customers` | same; sub-resource `…/{customerId}/tax-profile` GET / PUT (features/interest-run.md); `…/{customerId}/tax-years/{taxYear}` GET (features/tax-year-events.md, its cost and threshold fields features/tax-cost-threshold.md, its FIF income fields features/fif-income.md, its closed mark features/closed-tax-year.md, `accounts.read`); `…/{id}/performance` GET (features/customer-performance.md, `accounts.read`); `…/{customerId}/due-diligence` GET / PUT (features/due-diligence-records.md; accepted 2026-12-12, landed 2026-12-12); `…/{customerId}/due-diligence/…` the evidence of identity, ten routes (features/due-diligence-evidence.md; accepted 2026-12-13, landed 2026-12-14); `…/{customerId}/due-diligence/…` the decision, six actions and two reads, and `…/{customerId}/restrictions` set / lift / list (features/due-diligence-decision.md; accepted 2026-12-14, landed 2026-12-14); `…/{customerId}/due-diligence/screening`, `…/screenings`, an own search, a request and four actions on a hit (features/due-diligence-screening.md; accepted 2026-12-14, landed 2026-12-15); `…/{customerId}/due-diligence/review`, its reasons, a check, a no-update decision and the list of those decisions (features/due-diligence-review.md; accepted 2026-12-15, landed 2026-12-15); the record, its evidence and its screenings also take a company or a trust and related parties, on the same routes (features/due-diligence-entities.md; accepted 2026-12-15, landed 2026-12-15); `…/{customerId}/due-diligence/parties/{partyId}/identity-checks` ask, `…/identity-checks/{checkId}/cancel` and `…/verifications/{verificationId}/link/complete` (features/due-diligence-identity-checks.md; accepted 2026-12-16, landed 2026-12-16); `…/{customerId}/account-activity` GET (features/account-monitoring.md; accepted 2026-12-16, landed 2026-12-16); `…/{customerId}/relationship-ends` state / withdraw / list, and `…/{customerId}/due-diligence/file` make (a PDF, or a ZIP with the copies) with `…/file/exports` the list of files made (features/due-diligence-file-and-register.md; accepted 2026-12-16, landed 2026-12-17) | `customers.manage` or `customers.manage-own`; the tax year read and the performance read `accounts.read`; approve and decline `due-diligence.approve`; a restriction `customers.restrict`; screenings and hits `due-diligence.screen`; a no-update decision `due-diligence.approve`; the end of a business relationship `customers.manage`; a due diligence file `due-diligence.file` |
 | Currencies | `/currencies` | GET | Authenticated |
@@ -428,7 +437,8 @@ Field rules belong in each Feature Spec. This section only locks the catalog and
 | PUT | `/users/me` | 204 |
 | PUT | `/users/me/password` | 204 |
 
-- Every authenticated role may call these (including Customer and SystemAdmin).
+- Every authenticated role may call these (including Customer and SystemAdmin). 
+- `GET /users/me` also carries `compliancePermissions`, `true` or `false`, for a TenantAdmin, an Adviser and a ComplianceOfficer: whether the caller holds the eight compliance permissions at that request. `role` also takes `complianceOfficer` ([features/compliance-role.md](features/compliance-role.md) R22; accepted 2026-12-17, landed 2026-12-17).
 - Profile PUT updates `name` only (may include `rowVersion`). Email / Role / TenantId / Status cannot change here.
 - Password change requires the current password. On success, revoke that subject’s OpenIddict tokens. The caller must run the authorization-code flow again.
 - Not a token endpoint. Do not return tokens.
@@ -476,6 +486,7 @@ Lookup: `GET /tenants/by-code/{code}` uses `tenants.read` (SystemAdmin, TenantAd
 - `identityChecks` (accepted 2026-12-16, landed 2026-12-16; [features/due-diligence-identity-checks.md](features/due-diligence-identity-checks.md) R6, R35): the item carries `{ connection, country, countryName }`; `connection` is a configured identity check connection or `null`, and the country is read only. Optional on POST (omitted or `null`: no connection) and on PUT (omitted or `null`: unchanged; present: it replaces the setting, and `connection` must be in it); an unknown connection or a wrong shape → 400 `errors.IdentityChecks`. `GET /identity-check-connections` (`tenants.manage`) lists `{ name, adapter, country, countryName, checks }`, where `checks` is `{ lastSucceededAt, lastFailedAt, lastFailure }` or `null`.
 - `monitoring` (accepted 2026-12-16, landed 2026-12-16; [features/account-monitoring.md](features/account-monitoring.md) R30 to R33): the item carries `{ rules, expectedDepositsPercent, inAndOutDays, inAndOutPercent, newPayeeDays }` for a caller who holds `tenants.manage` or `monitoring-alerts.manage`, and leaves it out for any other. `POST /tenants` and `PUT /tenants/{id}` take it as optional: omitted or `null` gives the starting value on create and leaves it unchanged on update; when sent, all five members; a wrong shape → 400 `errors.Monitoring`.
 - `recordKeeping` (accepted 2026-12-16, landed 2026-12-17; [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md) R11 to R13): the item carries `{ retentionYears, reviewOverdueDays }` for every caller who reads it: the years after the end of a business relationship for which the firm keeps its records (5 to 50, 5 to start), and the days after which a due diligence record that is due for review is overdue (1 to 365, 30 to start). `POST /tenants` and `PUT /tenants/{id}` take it as optional: omitted or `null` gives the starting value on create and leaves it unchanged on update; when sent, both members; a wrong shape → 400 `errors.RecordKeeping`.
+- `compliance` (accepted 2026-12-17, landed 2026-12-17; [features/compliance-role.md](features/compliance-role.md) R14 to R17): the item carries `{ reserved }`, `true` or `false`, for every caller who reads the item. `POST /tenants` and `PUT /tenants/{id}` take it as an optional member; a wrong shape, and `"reserved": true` for a Tenant with no Active ComplianceOfficer → 400 `errors.Compliance`. While it is `true` a TenantAdmin of the Tenant holds none of the compliance permissions (§3.1).
 - `code` is immutable after create (login key). Reporting currency may change (no ledger balance is keyed on it).
 - After disable, that Code must not complete login; existing refresh fails once the outbox delivers `TenantDisabled`. Its people get 403 from `webapi` at once. Person `Status` is not bulk-updated.
 - Field rules: [features/tenants.md](features/tenants.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/orders.md](features/orders.md) R3, R4.
@@ -501,10 +512,11 @@ Phase 1 create may set a password and land in `Active` (invitation is not built;
 | Resource | Caller | Create required | List scope |
 | --- | --- | --- | --- |
 | `/users/tenant-admins` | SystemAdmin | `tenantId` (PublicId), `name`, `email`, `password` | Optional tenant filter. Field rules: [features/tenant-admins.md](features/tenant-admins.md) |
+| `/users/compliance-officers` | SystemAdmin | `tenantId` (PublicId), `name`, `email`, `password` | Optional tenant filter. Disable of the last Active officer of a Tenant that reserves compliance → 400. Field rules: [features/compliance-role.md](features/compliance-role.md) R5 to R7 (accepted 2026-12-17, landed 2026-12-17) |
 | `/users/advisers` | TenantAdmin | `name`, `email`, `password` | Current tenant. Field rules: [features/advisers.md](features/advisers.md) |
-| `/users/customers` | TenantAdmin; Adviser (assigned) | `name`, `email`, `password`, `adviserId` | TenantAdmin: tenant; Adviser: self only. Field rules: [features/customers.md](features/customers.md) |
+| `/users/customers` | TenantAdmin; Adviser (assigned) | `name`, `email`, `password`, `adviserId` | TenantAdmin: tenant; Adviser: self only. Field rules: [features/customers.md](features/customers.md). A ComplianceOfficer lists and reads the Customers of the tenant with `due-diligence.manage` and writes none; the same name is a third one, beside `customers.manage` and `customers.manage-own`, on the routes that read and prepare a due diligence record, on `GET /review-reasons`, on the alert by hand and on the account activity ([features/compliance-role.md](features/compliance-role.md) R10, R11; accepted 2026-12-17, landed 2026-12-17) |
 
-Shared actions (`{collection}` = `tenant-admins` / `advisers` / `customers`):
+Shared actions (`{collection}` = `tenant-admins` / `compliance-officers` / `advisers` / `customers`):
 
 | Method | Route | Success |
 | --- | --- | --- |
@@ -739,7 +751,7 @@ The Fee Income Report (accepted 2026-12-10, landed 2026-12-10, [features/fee-inc
 
 The Custodian Reconciliation Report (accepted 2026-12-11, landed 2026-12-11, [features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) adds the report `custodian-reconciliation`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`). Parameters `{ safekeepingAccountId, reconciliationId? }`: no `safekeepingAccountId` → 400 `errors.safekeepingAccountId`; a value that is not a GUID or an unknown field, `period` too → 400 `errors.parameters`; a safekeeping account that is not the Tenant's, or a `reconciliationId` that is not a run of it → 404. A request without `reconciliationId` for an account with no stored run → 400 `errors.safekeepingAccountId`. A schedule takes `{ safekeepingAccountId }`; `reconciliationId` on a schedule → 400 `errors.reconciliationId`. The report prints one stored custodian reconciliation, the named run or the newest; it starts none.
 
-The Due Diligence Register (accepted 2026-12-16, landed 2026-12-17, [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md) R32 to R48): report `due-diligence-register` (PublicId `4c9e7b15-2a6d-4f83-b1c7-8e3f0d5a2acc`), scope `Tenant`, `reports.tenant.*`, manual and scheduled. Parameters of a request: `{ to }`, optional, the last day of the year its counts are for, a day from 2000-01-01 to the current UTC day (400 `errors.to`); any other field, `from` and `period` too → 400 `errors.parameters`. A schedule takes `{}`, and `to` on a schedule → 400 `errors.to`; each run counts the year that ends on the day before it. No `asOf`. The report prints one line for every Customer of the Tenant as the platform holds them when the PDF is made, with the state of the due diligence record, the level, the risk rating, the days of the approvals and the reviews, three marks and the keep-until day, and counts of Customers of now and of the year. No route gives the register as data.
+The Due Diligence Register (accepted 2026-12-16, landed 2026-12-17, [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md) R32 to R48): report `due-diligence-register` (PublicId `4c9e7b15-2a6d-4f83-b1c7-8e3f0d5a2acc`), scope `Tenant`, `reports.tenant.*`, manual and scheduled. Parameters of a request: `{ to }`, optional, the last day of the year its counts are for, a day from 2000-01-01 to the current UTC day (400 `errors.to`); any other field, `from` and `period` too → 400 `errors.parameters`. A schedule takes `{}`, and `to` on a schedule → 400 `errors.to`; each run counts the year that ends on the day before it. No `asOf`. The report prints one line for every Customer of the Tenant as the platform holds them when the PDF is made, with the state of the due diligence record, the level, the risk rating, the days of the approvals and the reviews, three marks and the keep-until day, and counts of Customers of now and of the year. No route gives the register as data. Since the compliance role a request, a schedule, a list, a read and a download of this report take `due-diligence.register` in the place of `reports.tenant.create` and `reports.tenant.read`, and its executions and schedules are seen by the holders of that permission ([features/compliance-role.md](features/compliance-role.md) R13; accepted 2026-12-17, landed 2026-12-17).
 
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
@@ -1127,3 +1139,5 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-12-16 | Account monitoring landed ([features/account-monitoring.md](features/account-monitoring.md)): as §3.1, §6, §7.3 and §7.4 say. The messages the rules do not spell out are in the spec's "Found while building"; a closing that names an alert of another Tenant is 400 `errors.Alerts`, as R21 says. No rule changed |
 | 2026-12-16 | The due diligence file and the register (§3.1, §4.2, §6, §7.3, §7.4, §7.6, §7.8): the permission `due-diligence.file` (TenantAdmin); the routes of an end of a business relationship and of a due diligence file under `/users/customers`; `relationship` on the Customer item; the problem code `business_relationship_ended` on opening and reopening an account; `recordKeeping` on the Tenant; the report `due-diligence-register`. [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17) |
 | 2026-12-17 | The due diligence file and the register landed ([features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md)): as §3.1, §4.2, §6, §7.3, §7.4, §7.6 and §7.8 say. The messages the rules do not spell out are in the spec: `Note is required and must be at most 1000 characters.` and `Copies must be true or false.`; `copies` of `null` is `false` |
+| 2026-12-17 | The compliance role (§1, §3, §3.1, §6, §7.1, §7.3, §7.4, §7.8): a sixth role `ComplianceOfficer` on the client `adviser-portal`, with a column in the role table; three permissions, `compliance-officers.manage` (SystemAdmin), `due-diligence.manage` (ComplianceOfficer) and `due-diligence.register`; the eight compliance permissions, which a TenantAdmin holds unless the Tenant reserves compliance; the people routes `/users/compliance-officers`; `compliancePermissions` on `GET /users/me`; `compliance` on the tenant item; a third name on the routes that read a Customer and prepare a due diligence record; the permission of the Due Diligence Register ([features/compliance-role.md](features/compliance-role.md)). Accepted, landed 2026-12-17 |
+| 2026-12-17 | The compliance role landed ([features/compliance-role.md](features/compliance-role.md)): as §1, §3, §3.1, §6, §7.1, §7.3, §7.4 and §7.8 say. `compliancePermissions` is left out of `GET /users/me` (a JSON null is not written) for a role outside the allow-list of `adviser-portal`. An execution and a schedule of the Due Diligence Register answer 404 to a caller of the Tenant without `due-diligence.register`, on a read, a download, a change and a disable; a caller without the permission of any other report still gets 403. The detail of `customer_restricted` ends `The firm can lift the restriction.` No other rule changed |

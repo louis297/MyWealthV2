@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-11-26
+last_updated: 2026-12-17
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -16,6 +16,7 @@ related:
   - identity-auth.md
   - tenants.md
   - tenant-admins.md
+  - compliance-role.md
 ---
 
 # Advisers
@@ -92,7 +93,7 @@ A TenantAdmin creates an Adviser in **their** tenant (`name`, `email`, `password
 | R14 | PUT / disable / enable require `rowVersion`. Conflict 409. Missing 400. Same encoding as `/users/me`. |
 | R15 | No physical delete. |
 | R16 | List is current tenant, `Role=Adviser` only. Every item includes `status` and `isActive`. `enabledOnly` omitted/`false` = every Status; `true` = `IsActive = 1`; any other value 400. `page` default 1, `pageSize` default 20 max 100. Optional `search`: Name / Email contains (CI) or person PublicId exact. Sort name then email. No `tenantId=` or `status=` query. |
-| R17 | **Cross-tenant 404**: another tenant’s Adviser PublicId → GET/PUT/disable/enable 404, same as missing. Same-tenant PublicId whose Role is not Adviser (TenantAdmin / Customer) → 404. Two-tenant fixture required. |
+| R17 | **Cross-tenant 404**: another tenant’s Adviser PublicId → GET/PUT/disable/enable 404, same as missing. Same-tenant PublicId whose Role is not Adviser (TenantAdmin / Customer) → 404. Two-tenant fixture required. A person of the role `ComplianceOfficer` is not in this collection, and its PublicId → 404 here: compliance officers have routes of their own, `/users/compliance-officers`, which a SystemAdmin calls ([compliance-role.md](compliance-role.md) R5, R6; accepted 2026-12-17, landed 2026-12-17). |
 | R18 | Do not seed a demo Adviser. Tests create people. |
 
 ---
@@ -277,3 +278,12 @@ Locked 2026-09-14:
 
 1. Assigned-customer guard lives on `User.DisableAdviser(bool)`. Application only counts. `Disable()` stays for other roles.
 2. That 400 does **not** share §4.1 `disabled`. `target=user` waits for the customers slice.
+
+---
+
+## 12. History
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R17: a ComplianceOfficer is not in this collection. No rule changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R17: landed as written. No rule changed |

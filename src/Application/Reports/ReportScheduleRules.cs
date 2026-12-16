@@ -70,6 +70,24 @@ public static class ReportScheduleRules
         }
     }
 
+    /// <summary>Compliance-role R13: a schedule of a report with a permission of its own is not found by a caller without
+    /// it, as a row that is not theirs.</summary>
+    public static async Task EnsureRowShownAsync(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        ReportSchedule schedule,
+        CancellationToken cancellationToken)
+    {
+        var code = await db.Reports.AsNoTracking()
+            .Where(row => row.Id == schedule.ReportId)
+            .Select(row => row.Code)
+            .SingleAsync(cancellationToken);
+        if (ReportPermissions.HidesRowsOf(code, currentUser.Holds))
+        {
+            throw new NotFoundException("ReportSchedule", schedule.PublicId);
+        }
+    }
+
     /// <summary>
     /// The catalog report a schedule may name: granted, active, allowing <c>scheduled</c>, inside the caller's create
     /// policy, and with a schedule side. Returns it with that side and the checked caller.
@@ -101,8 +119,8 @@ public static class ReportScheduleRules
             throw new NotFoundException("Report", report.PublicId);
         }
 
-        var createPolicy = ReportScopes.CreatePolicy(report.Scope);
-        if (!RolePermissions.Has(role, createPolicy))
+        var createPolicy = ReportPermissions.CreatePolicy(report.Code, report.Scope);
+        if (!currentUser.Holds(createPolicy))
         {
             throw new ForbiddenAccessException();
         }
@@ -119,7 +137,7 @@ public static class ReportScheduleRules
     {
         ArgumentNullException.ThrowIfNull(scheduled);
         ArgumentNullException.ThrowIfNull(registry);
-        if (!RolePermissions.Has(scheduled.Caller.Role, Policies.ReportsTenantCreate))
+        if (!scheduled.Caller.User.Holds(Policies.ReportsTenantCreate))
         {
             throw new ForbiddenAccessException();
         }

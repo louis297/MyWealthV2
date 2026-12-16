@@ -42,7 +42,7 @@ import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
-import { roles } from "@/features/session/roles";
+import { holdsCompliancePermissions } from "@/features/session/roles";
 import { problemCode } from "@/shared/api/problem";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -58,7 +58,8 @@ const fresh = { refetchOnMountOrArgChange: true } as const;
 export function CustomerDueDiligenceTab() {
   const { id = "" } = useParams();
   const me = useAppSelector((state) => state.session.currentUser);
-  const isTenantAdmin = me?.role === roles.tenantAdmin;
+  // KY15 R24, the spec of the role ComplianceOfficer: the rating column and the restriction section follow the set of permissions, not the role.
+  const holdsSet = holdsCompliancePermissions(me);
   const [submissionsPage, setSubmissionsPage] = useState(1);
   const record = useGetDueDiligenceQuery(id, { skip: !id, ...fresh });
   const evidence = useGetEvidenceQuery(id, { skip: !id, ...fresh });
@@ -98,7 +99,7 @@ export function CustomerDueDiligenceTab() {
                     <TableHead>Status</TableHead>
                     <TableHead>Submitted</TableHead>
                     <TableHead>Decided</TableHead>
-                    {isTenantAdmin ? <TableHead>Risk rating</TableHead> : null}
+                    {holdsSet ? <TableHead>Risk rating</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -126,7 +127,7 @@ export function CustomerDueDiligenceTab() {
                               ? `Discarded by ${item.discarded.by.name} on ${formatInstant(item.discarded.at)}`
                               : null}
                         </TableCell>
-                        {isTenantAdmin ? (
+                        {holdsSet ? (
                           <TableCell>{item.decision?.riskRating ? riskRatingLabel(item.decision.riskRating) : null}</TableCell>
                         ) : null}
                       </TableRow>
@@ -139,7 +140,7 @@ export function CustomerDueDiligenceTab() {
           <Pager page={submissionsPage} pageSize={20} totalCount={submissions.data.totalCount} onPage={setSubmissionsPage} />
         </Section>
       ) : null}
-      {isTenantAdmin ? <RestrictionSection customerId={id} /> : null}
+      {holdsSet ? <RestrictionSection customerId={id} /> : null}
     </div>
   );
 }

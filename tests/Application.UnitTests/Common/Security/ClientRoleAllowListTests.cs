@@ -11,6 +11,7 @@ public class ClientRoleAllowListTests
     [TestCase(UserRole.TenantAdmin, true)]
     [TestCase(UserRole.Adviser, true)]
     [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.ComplianceOfficer, true)]
     public void AdviserPortal_AllowsFirmStaffOnly(UserRole role, bool expected)
     {
         ClientRoleAllowList.Allows("adviser-portal", role).ShouldBe(expected);
@@ -32,6 +33,15 @@ public class ClientRoleAllowListTests
     public void CustomerPortal_AllowsCustomerOnly(UserRole role, bool expected)
     {
         ClientRoleAllowList.Allows("customer-portal", role).ShouldBe(expected);
+    }
+
+    // Compliance-role R4: the role signs in on adviser-portal and on no other client.
+    [TestCase("back-office")]
+    [TestCase("customer-portal")]
+    [TestCase("simulator")]
+    public void AComplianceOfficer_IsRefusedByEveryOtherClient(string clientId)
+    {
+        ClientRoleAllowList.Allows(clientId, UserRole.ComplianceOfficer).ShouldBeFalse();
     }
 
     [TestCase(null)]

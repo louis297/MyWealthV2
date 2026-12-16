@@ -6,7 +6,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Reports.Queries.GetReportExecution;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
 public record GetReportExecutionQuery(Guid Id) : IRequest<ReportExecutionDto>;
 
 public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
@@ -26,6 +26,7 @@ public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUs
                           execution.PublicId,
                           ReportPublicId = report.PublicId,
                           ReportName = report.Name,
+                          report.Code,
                           report.Scope,
                           execution.Status,
                           execution.TriggerKind,
@@ -35,7 +36,13 @@ public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUs
                       }).SingleOrDefaultAsync(cancellationToken)
                   ?? throw new NotFoundException("ReportExecution", request.Id);
 
-        if (!RolePermissions.Has(role, ReportScopes.ReadPolicy(row.Scope)))
+        // Compliance-role R13: a row of a report with a permission of its own is not found by a caller without it.
+        if (ReportPermissions.HidesRowsOf(row.Code, currentUser.Holds))
+        {
+            throw new NotFoundException("ReportExecution", request.Id);
+        }
+
+        if (!currentUser.Holds(ReportPermissions.ReadPolicy(row.Code, row.Scope)))
         {
             throw new ForbiddenAccessException();
         }

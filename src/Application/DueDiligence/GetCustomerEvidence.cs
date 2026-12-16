@@ -7,7 +7,7 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-evidence R1, R28, R30, R31: <c>GET /users/customers/{customerId}/due-diligence/evidence</c>.
 /// Not recorded: it holds no full number and no copy.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetCustomerEvidenceQuery(Guid CustomerId) : IRequest<CustomerEvidenceDto>;
 
 public class GetCustomerEvidenceQueryHandler(

@@ -10,7 +10,12 @@ public sealed record TenantItem(
     string RowVersion,
     string? BrokerConnection = null,
     DateOnly? ClosedThrough = null,
-    FirmDetailsItem? FirmDetails = null);
+    FirmDetailsItem? FirmDetails = null,
+    ComplianceItem? Compliance = null);
+
+/// <summary>Compliance-role R14 (BO39): whether only the compliance officers of the tenant hold the compliance
+/// permissions.</summary>
+public sealed record ComplianceItem(bool Reserved);
 
 /// <summary>Customer-statement R30: the firm details of a tenant, each a text or null.</summary>
 public sealed record FirmDetailsItem(string? Name, string? Address, string? Contact, string? Note);
@@ -32,6 +37,22 @@ public sealed record TenantAdminItem(
 
 public sealed record TenantAdminPage(
     IReadOnlyList<TenantAdminItem> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
+
+/// <summary>BO37: a compliance officer, the item of a TenantAdmin.</summary>
+public sealed record ComplianceOfficerItem(
+    Guid Id,
+    Guid TenantId,
+    string Name,
+    string Email,
+    string Status,
+    bool IsActive,
+    string RowVersion);
+
+public sealed record ComplianceOfficerPage(
+    IReadOnlyList<ComplianceOfficerItem> Items,
     int Page,
     int PageSize,
     int TotalCount);

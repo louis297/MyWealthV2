@@ -13,7 +13,7 @@ import {
 import { AttentionText } from "@/features/dueDiligence/dueDiligenceParts";
 import { problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
-import { roles } from "@/features/session/roles";
+import { holdsCompliancePermissions } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -30,7 +30,7 @@ export function RestrictionNotice({ customerId }: { customerId: string }) {
         This customer is restricted. No new Custodial account, receipt, buy order, rebalance or transfer in is taken.
         Withdrawals, sell orders, transfers out and an account closure go on.
       </p>
-      {me?.role !== roles.tenantAdmin ? (
+      {!holdsCompliancePermissions(me) ? (
         <p className="text-status-attention-foreground">A firm administrator can lift the restriction.</p>
       ) : null}
     </div>

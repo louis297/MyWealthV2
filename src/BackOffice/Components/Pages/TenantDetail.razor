@@ -17,6 +17,7 @@
     <MudStack Row="true" Spacing="2" Class="mb-4">
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/config")">Configuration</MudButton>
         <MudButton Variant="Variant.Outlined" Href="@($"/tenant-admins?tenantId={Id}")">Tenant admins</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="@($"/compliance-officers?tenantId={Id}")">Compliance officers</MudButton>
         <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}/ledger-check")">Ledger check</MudButton>
         <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}/ledger-replays")">Ledger replays</MudButton>
     </MudStack>
@@ -76,6 +77,21 @@
                             <MudText Typo="Typo.caption" Color="Color.Error">@firmError</MudText>
                         }
                     </MudStack>
+                    @* BO39 (compliance-role R26): reserved compliance, written with the name and the rowVersion this page holds. *@
+                    <MudStack Spacing="1">
+                        <MudText Typo="Typo.subtitle2">Compliance</MudText>
+                        <div>
+                            <MudText Typo="Typo.caption">Reserved for compliance officers</MudText>
+                            <MudText Typo="Typo.body1">@(item.Compliance?.Reserved == true ? "Yes" : "No")</MudText>
+                        </div>
+                        <MudCheckBox T="bool" @bind-Value="form.ComplianceReserved" Label="Only compliance officers decide on due diligence"
+                                     UserAttributes="@(new Dictionary<string, object?> { ["data-compliance"] = "reserved" })" />
+                        <MudText Typo="Typo.caption">While this is on, firm administrators cannot approve due diligence records, and cannot read risk ratings, screening hits, alerts, suspicion records and due diligence files. Turning it off gives all of that to every firm administrator again.</MudText>
+                        @if (complianceError is not null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Error">@complianceError</MudText>
+                        }
+                    </MudStack>
                     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!custody.CanSubmit)">Save</MudButton>
                 </MudStack>
             </EditForm>
@@ -104,6 +120,7 @@
     private string? error;
     private string? brokerError;
     private string? firmError;
+    private string? complianceError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -121,6 +138,8 @@
             form.FirmAddress = item.FirmDetails?.Address ?? "";
             form.FirmContact = item.FirmDetails?.Contact ?? "";
             form.FirmNote = item.FirmDetails?.Note ?? "";
+            // BO39: the checkbox follows the item's compliance.reserved.
+            form.ComplianceReserved = item.Compliance?.Reserved ?? false;
             brokerOptions = BrokerConnectionChoice.Options(await Api.ListBrokerConnectionsAsync(), create: false, item.BrokerConnection);
         }
         catch (PlatformApiException exception)
@@ -140,11 +159,13 @@
         {
             await Api.UpdateTenantAsync(
                 Id, form.Name, form.ReportingCurrency, custody.ToList(), item.RowVersion, BrokerConnectionChoice.ToBody(form.BrokerConnection),
-                form.FirmDetails());
+                form.FirmDetails(), new ComplianceItem(form.ComplianceReserved));
             item = await Api.GetTenantAsync(Id);
+            form.ComplianceReserved = item.Compliance?.Reserved ?? false;
             error = null;
             brokerError = null;
             firmError = null;
+            complianceError = null;
         }
         catch (PlatformApiException exception)
         {
@@ -153,9 +174,11 @@
             brokerError = errors.GetValueOrDefault("BrokerConnection");
             // BO36: a refused firm detail is shown at its group.
             firmError = errors.GetValueOrDefault("FirmDetails");
+            // BO39: a refused compliance setting is shown at its group with the server's sentence.
+            complianceError = errors.GetValueOrDefault("Compliance");
             error = exception.Status == 409
                 ? "This tenant changed. Reload the page."
-                : brokerError is null && firmError is null ? exception.Message : null;
+                : brokerError is null && firmError is null && complianceError is null ? exception.Message : null;
         }
     }
 
@@ -190,6 +213,7 @@
         public string FirmAddress { get; set; } = "";
         public string FirmContact { get; set; } = "";
         public string FirmNote { get; set; } = "";
+        public bool ComplianceReserved { get; set; }
 
         /// <summary>BO36: the four values, a field left empty as an empty text.</summary>
         public FirmDetailsItem FirmDetails() => new(FirmName ?? "", FirmAddress ?? "", FirmContact ?? "", FirmNote ?? "");

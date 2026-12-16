@@ -40,6 +40,7 @@ related:
   - ../glossary.md
   - ../known-issues/request-log-prints-record-requests.md
   - due-diligence-file-and-register.md
+  - compliance-role.md
 ---
 
 # Electronic identity checks
@@ -199,7 +200,7 @@ What the example shows:
 - A review reason, a list or a notice for a link that stays open (point 14).
 - A limit on what a Customer may do while a link is open. The platform has no transaction limit to offer (§11, "Found while writing").
 - A count of the checks of a Tenant, a price and a bill (R16, point 17).
-- A permission of its own for asking, and a compliance role: KY15.
+- A permission of its own for asking, and a compliance role: KY15. Its spec: [compliance-role.md](compliance-role.md) (accepted 2026-12-17, landed 2026-12-17). The role asks with `due-diligence.manage`; asking has no permission of its own (its point 12).
 - A check of a pathway of the code. A person records the method and the link, and the platform checks neither (due-diligence-evidence R6).
 - The Customer's own tick of a consent in the Customer Portal: KY12.
 - The end of retention: KY16 (R47).
@@ -233,8 +234,8 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** No new permission. Every route of this spec under `/users/customers/{customerId}/due-diligence` takes `customers.manage` (TenantAdmin) or `customers.manage-own` (Adviser), with the scope of every `/users/customers` route (customers R17), as the routes of the evidence do (due-diligence-evidence R1). `GET /identity-check-connections` takes `tenants.manage`. Missing or dead Bearer → 401, never 302. A SystemAdmin and a Customer → 403 on the routes under a Customer. A disabled current Tenant → 403 (identity-auth §4.5). Every id in a path or a body is a PublicId. A Customer of another Tenant, a Customer who is not assigned to the calling Adviser, an id that is not a Customer, an unknown id, and a party, an identity check or a verification that does not belong to the Customer in the path → 404, not 403. |
-| R2 | **Who does what.** The Adviser of the Customer or a TenantAdmin asks for a check, cancels one, reads the answer and completes a link: the people who record evidence (due-diligence-evidence R2). The `worker` sends a check and stores the answer. A SystemAdmin gives a Tenant its connection. A Customer writes nothing and reads nothing of this spec (R34). |
+| R1 | **Access.** No new permission. Every route of this spec under `/users/customers/{customerId}/due-diligence` takes `customers.manage` (TenantAdmin) or `customers.manage-own` (Adviser), with the scope of every `/users/customers` route (customers R17), as the routes of the evidence do (due-diligence-evidence R1). `GET /identity-check-connections` takes `tenants.manage`. Missing or dead Bearer → 401, never 302. A SystemAdmin and a Customer → 403 on the routes under a Customer. A disabled current Tenant → 403 (identity-auth §4.5). Every id in a path or a body is a PublicId. A Customer of another Tenant, a Customer who is not assigned to the calling Adviser, an id that is not a Customer, an unknown id, and a party, an identity check or a verification that does not belong to the Customer in the path → 404, not 403. The staff routes of this spec that take the two names also take a third, `due-diligence.manage`, which a ComplianceOfficer holds, with every Customer of the Tenant in scope ([compliance-role.md](compliance-role.md) R10, R11; accepted 2026-12-17, landed 2026-12-17). |
+| R2 | **Who does what.** The Adviser of the Customer or a TenantAdmin asks for a check, cancels one, reads the answer and completes a link: the people who record evidence (due-diligence-evidence R2). The `worker` sends a check and stores the answer. A SystemAdmin gives a Tenant its connection. A Customer writes nothing and reads nothing of this spec (R34). A ComplianceOfficer asks, cancels, reads and completes too, for any Customer of the Tenant ([compliance-role.md](compliance-role.md) R10; accepted 2026-12-17, landed 2026-12-17). |
 | R3 | **A Disabled Customer, and a Customer with no record.** The checks of a Disabled Customer are asked for, read and cancelled as those of an Active one (due-diligence-evidence R3). A Customer with no record has no party, so there is nothing to check. |
 
 ### 4.2 The provider and its connection
@@ -755,7 +756,7 @@ Still open, not this slice:
 - A review reason for a link that stays open (point 14)
 - A count of the checks of a Tenant (point 17)
 - The checks and the links of a file, in the file and the register (KY11). The file prints them; the register does not. Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17).
-- A permission of its own, held by a compliance role (KY15)
+- A permission of its own, held by a compliance role (KY15). The role is specified: [compliance-role.md](compliance-role.md) (accepted 2026-12-17, landed 2026-12-17); asking still has no permission of its own
 - The end of retention (KY16). The keep-until day is shown since [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17)
 - The setting of a Tenant written by a TenantAdmin (point 16)
 
@@ -840,3 +841,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R30: landed as written. No rule changed |
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R45: the due diligence file prints the checks and the links. R47 and "Still open": the keep-until day. No rule changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1, R2: `due-diligence.manage` as a third name, and a ComplianceOfficer among the people who ask. §2 "Out" and "Still open": the compliance role has its spec. No rule of a check changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |

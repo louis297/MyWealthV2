@@ -32,7 +32,8 @@ public static class ReportExecutionVisibility
         ICurrentUser currentUser,
         IReadOnlyDictionary<Guid, int?> customerAdvisers)
     {
-        if (role == UserRole.TenantAdmin)
+        // Compliance-role R13: a row of a Tenant-scoped report is the firm's; who reads it is the permission of its report.
+        if (role == UserRole.TenantAdmin || scope == ReportScopes.Tenant)
         {
             return true;
         }

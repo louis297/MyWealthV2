@@ -6,12 +6,12 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-decision R40, R41: <c>GET …/due-diligence/submissions</c>, newest number first.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetDueDiligenceSubmissionsQuery(Guid CustomerId, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<DueDiligenceSubmissionDto>>;
 
 /// <summary>Due-diligence-decision R40, R41: <c>GET …/due-diligence/submissions/{number}</c>, with its content.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetDueDiligenceSubmissionQuery(Guid CustomerId, int Number) : IRequest<DueDiligenceSubmissionItemDto>;
 
 public class GetDueDiligenceSubmissionsQueryValidator : AbstractValidator<GetDueDiligenceSubmissionsQuery>

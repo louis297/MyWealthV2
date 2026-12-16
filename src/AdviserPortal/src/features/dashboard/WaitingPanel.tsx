@@ -23,11 +23,11 @@ const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
  * adviser-portal-dashboard-work-first WF6: the nav items whose count the user sees, in the order of the nav. A user
  * with none sees no panel.
  */
-export function waitingLines(role: string | null | undefined) {
+export function waitingLines(role: string | null | undefined, compliancePermissions?: boolean) {
   return visibleNavGroups(role)
     .flatMap((group) => group.items)
     .flatMap((item) =>
-      item.count && navCountVisible[item.count](role) ? [{ ...item, ...lineOf[item.count], count: item.count }] : [],
+      item.count && navCountVisible[item.count](role, compliancePermissions) ? [{ ...item, ...lineOf[item.count], count: item.count }] : [],
     );
 }
 
@@ -36,9 +36,10 @@ export function waitingLines(role: string | null | undefined) {
  * the firm. They are the counts of the nav, read from the same requests.
  */
 export function WaitingPanel({ className }: { className?: string }) {
-  const role = useAppSelector((state) => state.session.currentUser?.role);
-  const counts = useNavCounts(role);
-  const lines = waitingLines(role);
+  const me = useAppSelector((state) => state.session.currentUser);
+  const role = me?.role;
+  const counts = useNavCounts(role, me?.compliancePermissions);
+  const lines = waitingLines(role, me?.compliancePermissions);
   if (lines.length === 0) {
     return null;
   }

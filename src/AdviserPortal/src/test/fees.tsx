@@ -16,11 +16,14 @@ export const currencies = [
 ];
 
 export function feeUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
+  // compliance-role R22: a TenantAdmin of a Tenant that does not reserve compliance holds the set; an Adviser does not.
+  const role = overrides.role ?? "tenantAdmin";
   return {
+    compliancePermissions: role === "tenantAdmin" || role === "complianceOfficer",
     id: "11111111-1111-1111-1111-111111111111",
     name: "Pat Admin",
     email: "pat@north.example",
-    role: "tenantAdmin",
+    role,
     status: "active",
     tenantId,
     tenantCode: "north-advisory",

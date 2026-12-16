@@ -35,6 +35,9 @@ public class Tenant : BaseAuditableEntity
 
     public bool AllowsCustodialAccounts { get; private set; }
 
+    /// <summary>Compliance-role R14: whether only the compliance officers of the Tenant hold the compliance permissions.</summary>
+    public bool ComplianceReserved { get; private set; }
+
     /// <summary>The configured broker connection the Tenant's orders go to, or null (orders R3).</summary>
     public string? BrokerConnection { get; private set; }
 
@@ -127,6 +130,27 @@ public class Tenant : BaseAuditableEntity
         tenant.SetRecordKeeping(RecordKeepingSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
+    }
+
+    /// <summary>Compliance-role R16: reserves compliance, once the Tenant has an Active ComplianceOfficer.</summary>
+    public void ReserveCompliance(bool hasActiveOfficer)
+    {
+        if (!hasActiveOfficer)
+        {
+            throw new DomainException(ReserveComplianceMessage);
+        }
+
+        ComplianceReserved = true;
+    }
+
+    /// <summary>Compliance-role R16: the sentence of the refusal.</summary>
+    public const string ReserveComplianceMessage =
+        "Compliance can be reserved once the tenant has an active compliance officer.";
+
+    /// <summary>Compliance-role R16: stops reserving compliance; always taken.</summary>
+    public void ReleaseCompliance()
+    {
+        ComplianceReserved = false;
     }
 
     public void Rename(string name)

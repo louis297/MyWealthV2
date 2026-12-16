@@ -111,7 +111,7 @@ public class RequestAccountClosureCommandHandler(
 
         // Advisory-fee-at-closure R1: only a caller who may waive an advisory fee charge asks to waive, whatever is owed.
         var waive = request.WaiveAdvisoryFee == true;
-        if (waive && (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.AdvisoryFeeChargesWaive)))
+        if (waive && (!currentUser.Holds(Policies.AdvisoryFeeChargesWaive)))
         {
             throw new ForbiddenAccessException();
         }

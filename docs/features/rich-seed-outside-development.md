@@ -6,6 +6,7 @@ owner: ""
 created: 2026-12-04
 last_updated: 2026-12-17
 related:
+  - compliance-role.md
   - due-diligence-file-and-register.md
   - account-monitoring.md
   - ../glossary.md
@@ -39,7 +40,7 @@ The rich seed is Development only today (rich-demo-seed R2), and it stands on ro
 This slice makes four changes:
 
 1. **Any environment.** Both commands run where they are started. Outside Development the platform side needs a password from configuration, and gives it to every person it creates.
-2. **Seed base.** The platform side first ensures what it stands on: it runs the demo seed, then adds the four people and the firm settings where they are missing. In Development they exist already, so this step writes nothing there.
+2. **Seed base.** The platform side first ensures what it stands on: it runs the demo seed, then adds the five people and the firm settings where they are missing. In Development they exist already, so this step writes nothing there.
 3. **Real prices stay real.** A price or rate series that the worker's jobs keep up to date gets no invented row among its real ones. The seed only continues it backwards to the start of the seed window. A series nobody feeds (the NZD and JPY instruments, and every series in a Development database without the jobs) is written from its opening value through the run day, and a later run of the platform side continues it (the top-up run, [market-data-on-demand.md](market-data-on-demand.md) §4.1).
 4. **Checked before it writes.** The platform side checks what it needs before its first write, because a run that fails half-way cannot be undone on the VPS except by restoring a backup.
 
@@ -54,7 +55,7 @@ It adds no script, no route, no policy and no reset. The visitors' demo ([future
 - `webapi --seed-rich` and `simulator --seed-rich` in any environment (§4.1)
 - `RichSeed:Password`, the password of every person the platform side creates (R2)
 - The checks before the first write, on both sides (R3, R19)
-- The seed base: the demo seed, four people and the firm settings (§4.2)
+- The seed base: the demo seed, five people and the firm settings (§4.2)
 - The SystemAdmin who starts the three runs (R10)
 - Prices and rates: the opening price of the demo catalog, live series, the source `Seed`, and the price of a planned trade (§4.4)
 - `deploy/compose.yml` and `deploy/.env.example`: the key `RICH_SEED_PASSWORD` for `webapi`
@@ -112,7 +113,7 @@ The **seed base** is what the rich seed stands on. The platform side ensures it 
 | ID | Rule |
 | --- | --- |
 | R5 | **The demo seed first.** The platform side runs the demo seed as `webapi --seed-demo` does, with its own rules and in its own transaction ([demo-tenant-seed.md](demo-tenant-seed.md)). On a database without tenant `demo` this creates it with reporting currency `USD`. The operator does not have to run `--seed-demo` first. |
-| R6 | **People.** In tenant `demo`: TenantAdmin `tenant-admin@localhost` (`Tenant Admin`), TenantAdmin `tenant-admin-b@localhost` (`Tenant Admin B`), Adviser `adviser@localhost` (`Demo Adviser`), and Customer `customer@localhost` (`Demo Customer`) of that Adviser. Each is Active with a confirmed email and the password of R2, written with its identity row in one transaction, as `DevelopmentIdentitySeeder` writes a person. A person is missing when tenant `demo` has no person of that role and email. |
+| R6 | **People.** In tenant `demo`: TenantAdmin `tenant-admin@localhost` (`Tenant Admin`), TenantAdmin `tenant-admin-b@localhost` (`Tenant Admin B`), Adviser `adviser@localhost` (`Demo Adviser`), Customer `customer@localhost` (`Demo Customer`) of that Adviser, and ComplianceOfficer `compliance-officer@localhost` (`Compliance Officer`) ([compliance-role.md](compliance-role.md) R28; accepted 2026-12-17, landed 2026-12-17). Each is Active with a confirmed email and the password of R2, written with its identity row in one transaction, as `DevelopmentIdentitySeeder` writes a person. A person is missing when tenant `demo` has no person of that role and email. No seeded Tenant reserves compliance. |
 | R7 | **Firm settings.** In tenant `demo`, as `TestSeed` writes them: an active client money account in USD and in NZD (`SIM-DEMO-USD`, `SIM-DEMO-NZD`, bank connection `simulator`) where the tenant has no active one of that currency; an active safekeeping account in USD and in NZD (`SIM-DEMO-CUSTODY-USD`, `SIM-DEMO-CUSTODY-NZD`, custodian connection `simulator`) by the same test; the advisory fee schedules in NZD and USD from 2026-01-01; the USD trade fee schedule from the day after its cut-off date; and the instruments `ACME.SIM` and `KIWI.SIM` with their tax attributes, those of [demo-catalog-tax-years.md](demo-catalog-tax-years.md) §5.1 (tax years 2026 and 2027), when `webapi` has a market data connection named `simulator`. The seed base runs only on a rich seed run that passes the marker check (R3), so on a database where the rich seed has already run the two instruments keep what they had, and a person adds the row of tax year 2026 in the Back Office when it is needed ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R10). |
 | R8 | **One definition.** The rows of R6 and R7 have one definition in Infrastructure, as the demo catalog has. On a Development start `DevelopmentIdentitySeeder` and `TestSeed` write them from it, with the Development password, so a Development database is the same as before this slice. |
 | R9 | **Nothing else.** The seed base writes no Account, Transaction, Holding, portfolio, price or rate. `TestSeed`'s other rows stay Development only: tenant `demo2`, the demo Customer's five Accounts and their Transactions, the portfolio, the nominated bank account, the tax profile, the interest rate schedules, `NZD-CASH`, and the prices and rates of 2026-01-01 to 2026-03-31. Outside Development the demo Customer therefore has no Account. |
@@ -346,3 +347,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R3: a top-up run also writes the identity checks of rich-demo-seed R4. Landed with the code |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R3: a top-up run also writes the alerts and the suspicion record of rich-demo-seed R4. Landed with the code |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R3: a top-up run also states the two ends of a business relationship of rich-demo-seed R4. Landed with the code |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R6: the fifth person, ComplianceOfficer `compliance-officer@localhost` (`Compliance Officer`), Active, with the password of R2; a run adds it where it is missing. Landed with the code |

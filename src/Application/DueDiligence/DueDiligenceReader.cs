@@ -17,7 +17,7 @@ internal static class DueDiligenceReader
     /// <summary>Due-diligence-decision R40: whether the caller reads the rating, its reason and the note of an
     /// approval.</summary>
     public static bool ReadsRating(ICurrentUser currentUser) =>
-        currentUser.Role is { } role && RolePermissions.Has(role, Policies.DueDiligenceApprove);
+        currentUser.Holds(Policies.DueDiligenceApprove);
 
     /// <summary>The Customer for a TenantAdmin (the tenant) or the assigned Adviser; else 404. The same load as the
     /// tax profile routes.</summary>

@@ -9,7 +9,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// Due-diligence-decision R10, R13: <c>POST /users/customers/{customerId}/due-diligence/return</c>. A class whose
 /// <see cref="ToString"/> names the Customer only, never the note (R46).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class ReturnDueDiligenceCommand : IRequest
 {

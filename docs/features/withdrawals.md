@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-20
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - account-monitoring.md
   - ../roadmaps/custodial-roadmap.md
@@ -42,6 +42,7 @@ related:
   - period-close.md
   - outside-date-booking.md
   - transaction-create-routes.md
+  - compliance-role.md
 ---
 
 # Nominated bank accounts and withdrawals
@@ -171,7 +172,7 @@ The rule that distinguishes this slice: money leaves a Custodial account only as
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** New permissions: `nominated-bank-accounts.read` (TenantAdmin, Adviser, Customer), `nominated-bank-accounts.manage` (TenantAdmin, Adviser) and `nominated-bank-accounts.verify` (TenantAdmin). SystemAdmin has none of them → 403. Missing / dead Bearer → 401, never 302. A disabled current tenant → 403. Scope is the Customer's: TenantAdmin any Customer of the tenant; Adviser assigned Customers only; Customer own only. A nominated bank account outside the caller's scope, of another tenant, or missing → 404. No caller names a tenant; a `tenantId` in a query or body → 400. |
+| R1 | **Access.** New permissions: `nominated-bank-accounts.read` (TenantAdmin, Adviser, Customer), `nominated-bank-accounts.manage` (TenantAdmin, Adviser) and `nominated-bank-accounts.verify` (TenantAdmin). SystemAdmin has none of them → 403. Missing / dead Bearer → 401, never 302. A disabled current tenant → 403. Scope is the Customer's: TenantAdmin any Customer of the tenant; Adviser assigned Customers only; Customer own only. A nominated bank account outside the caller's scope, of another tenant, or missing → 404. No caller names a tenant; a `tenantId` in a query or body → 400. A ComplianceOfficer holds `nominated-bank-accounts.read` and `withdrawals.read` and none of the permissions that write: it reads the rows of the whole Tenant, as a TenantAdmin does, and a row of another Tenant or an unknown id → 404 ([compliance-role.md](compliance-role.md) R9, R12; accepted 2026-12-17, landed 2026-12-17). |
 | R2 | **Fields.** `customerId` (Customer PublicId), `currency` (an enabled currency of the catalog, else 400 `errors.Currency`), `bankName` (trimmed, 1–100), `accountName` (the holder's name as the bank shows it, trimmed, 1–140) and `accountNumber` (trimmed, 1–34 characters of letters, digits, spaces and hyphens, no two spaces in a row; the client-money-accounts R2 shape). Each refused with its own `errors` key. |
 | R3 | **Full account number.** The number is stored and returned in full on the nominated bank account item to every caller who can read it, the Customer included: the platform pays to it and the Adviser and TenantAdmin must check it. The withdrawal item and the payment detail show it masked (R25, R41). It is never written to a log. |
 | R4 | **Add.** `POST /nominated-bank-accounts` with the R2 fields → 201 `{ "id" }`. The Customer must be in scope (else 404) and not Disabled (else 400 `disabled` / `target=user`). The new row is `Pending`, with the caller and time as added by and at. The body must not carry `status`, `tenantId` or `id` (400). No `Idempotency-Key`: the duplicate rule (R5) refuses a second add. |
@@ -778,3 +779,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R12, R18: the day a nominated bank account was verified and the request of a withdrawal are read by two monitoring rules; nothing is refused. No rule changed. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R12, R18: landed as written. No rule changed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the nominated bank accounts and the withdrawals of the Tenant, and adds, verifies, requests and approves none. No rule changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written; the reads take a ComplianceOfficer with the scope functions as they were. No rule changed |

@@ -9,8 +9,9 @@ public interface IPlatformApi
     /// <summary>Orders BO26: <paramref name="brokerConnection"/> is a configured connection, or null for none.</summary>
     Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Orders BO26: a null <paramref name="brokerConnection"/> leaves the tenant's connection as it is.</summary>
-    Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default);
+    /// <summary>Orders BO26: a null <paramref name="brokerConnection"/> leaves the tenant's connection as it is. BO39: a null
+    /// <paramref name="compliance"/> sends no <c>compliance</c>.</summary>
+    Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, ComplianceItem? compliance = null, CancellationToken cancellationToken = default);
 
     Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
@@ -27,6 +28,19 @@ public interface IPlatformApi
     Task DisableTenantAdminAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
     Task EnableTenantAdminAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>BO37: the people of the role ComplianceOfficer, as the TenantAdmins.</summary>
+    Task<ComplianceOfficerPage> ListComplianceOfficersAsync(int page, int pageSize, Guid? tenantId, bool? enabledOnly, string? search, CancellationToken cancellationToken = default);
+
+    Task<ComplianceOfficerItem> GetComplianceOfficerAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateComplianceOfficerAsync(Guid tenantId, string name, string email, string password, CancellationToken cancellationToken = default);
+
+    Task UpdateComplianceOfficerAsync(Guid id, string name, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task DisableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ReportGrantItem>> ListReportGrantsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

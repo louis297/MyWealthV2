@@ -9,7 +9,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// full document number. A query, because it returns what the caller asked for; the row it writes is the platform's own
 /// record of the asking, committed before anything is returned.
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetIdentityDocumentQuery(Guid CustomerId, Guid DocumentId) : IRequest<IdentityDocumentDto>;
 
 public class GetIdentityDocumentQueryHandler(

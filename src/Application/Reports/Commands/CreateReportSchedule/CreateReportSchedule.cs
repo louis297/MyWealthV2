@@ -6,7 +6,7 @@ using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.Reports.Commands.CreateReportSchedule;
 
-[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate)]
+[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate + "," + Policies.DueDiligenceRegister)]
 public class CreateReportScheduleCommand : IRequest<Guid>
 {
     public Guid ReportId { get; set; }

@@ -4,11 +4,19 @@ namespace MyWealthV2.Application.Common.Security;
 
 public static class RolePermissions
 {
+    private static readonly HashSet<string> Compliance =
+    [
+        Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.DueDiligenceScreen,
+        Policies.CustomersRestrict, Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage,
+        Policies.DueDiligenceFile, Policies.DueDiligenceRegister
+    ];
+
     private static readonly Dictionary<UserRole, HashSet<string>> Map = new()
     {
         [UserRole.SystemAdmin] =
         [
             Policies.TenantsManage, Policies.TenantsRead, Policies.TenantAdminsManage, Policies.UsersMe,
+            Policies.ComplianceOfficersManage,
             Policies.InstrumentsRead, Policies.InstrumentsCreate, Policies.InstrumentsManage,
             Policies.AccountsRead, Policies.AccountsCreate, Policies.AccountsManage,
             Policies.TransactionsRead, Policies.TransactionsCreate,
@@ -46,10 +54,7 @@ public static class RolePermissions
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
             Policies.ReportsBookRead, Policies.ReportsBookCreate,
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
-            Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.DueDiligenceScreen,
-            Policies.CustomersRestrict,
-            Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage,
-            Policies.DueDiligenceFile
+            .. Compliance
         ],
         [UserRole.Adviser] =
         [
@@ -70,6 +75,16 @@ public static class RolePermissions
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
             Policies.ReportsBookRead, Policies.ReportsBookCreate
         ],
+        // Compliance-role R9: the compliance permissions, the Customers of the whole Tenant with their records, and five
+        // reads of accounts and of what moves on them. No write of a Customer, an Account or the money.
+        [UserRole.ComplianceOfficer] =
+        [
+            .. Compliance,
+            Policies.DueDiligenceManage,
+            Policies.TenantsRead, Policies.UsersMe,
+            Policies.AccountsRead, Policies.TransactionsRead, Policies.WithdrawalsRead,
+            Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead
+        ],
         [UserRole.Customer] =
         [
             Policies.UsersMe,
@@ -85,6 +100,14 @@ public static class RolePermissions
         ]
     };
 
-    public static bool Has(UserRole role, string policy) =>
-        Map.TryGetValue(role, out var policies) && policies.Contains(policy);
+    /// <summary>Compliance-role R8: the compliance permissions, held all together or not at all.</summary>
+    public static IReadOnlyList<string> CompliancePermissions { get; } = [.. Compliance];
+
+    /// <summary>Compliance-role R18: what <paramref name="role"/> holds in a Tenant whose <c>ComplianceReserved</c> is
+    /// <paramref name="complianceReserved"/>. A request asks through <c>ICurrentUser.Holds</c>.</summary>
+    public static bool Has(UserRole role, string policy, bool complianceReserved) =>
+        Map.TryGetValue(role, out var policies)
+        && policies.Contains(policy)
+        // R15: while the Tenant reserves compliance, a TenantAdmin holds none of the eight.
+        && !(role == UserRole.TenantAdmin && complianceReserved && Compliance.Contains(policy));
 }

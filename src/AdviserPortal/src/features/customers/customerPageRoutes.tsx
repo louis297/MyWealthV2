@@ -1,4 +1,5 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
+import { useAppSelector } from "@/app/hooks";
 import {
   CustomerAccountsTab,
   CustomerBankAccountsTab,
@@ -12,6 +13,17 @@ import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentFo
 import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
 import { VerificationForm } from "@/features/dueDiligence/VerificationForm";
+import { RoleGate } from "@/features/session/RoleGate";
+import { isComplianceOfficer, roles } from "@/features/session/roles";
+
+/** compliance-role R23: `/customers/:id` opens the tab Accounts, and for a ComplianceOfficer the tab Due diligence. */
+function CustomerIndexTab() {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  if (isComplianceOfficer(role)) {
+    return <Navigate to="due-diligence" replace />;
+  }
+  return <CustomerAccountsTab />;
+}
 
 /**
  * adviser-portal-page-structure PS16 and adviser-portal-due-diligence "Routes": the routes under the header of a
@@ -19,15 +31,21 @@ import { VerificationForm } from "@/features/dueDiligence/VerificationForm";
  * the tabs.
  */
 export const customerPageRoutes: RouteObject[] = [
-  { index: true, element: <CustomerAccountsTab /> },
+  { index: true, element: <CustomerIndexTab /> },
   { path: "due-diligence", element: <CustomerDueDiligenceTab /> },
   { path: "due-diligence/edit", element: <DueDiligenceRecordForm /> },
   { path: "due-diligence/documents/new", element: <IdentityDocumentForm /> },
   { path: "due-diligence/documents/:documentId", element: <IdentityDocumentPage /> },
   { path: "due-diligence/verifications/new", element: <VerificationForm /> },
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
-  { path: "performance", element: <CustomerPerformanceTab /> },
-  { path: "tax", element: <CustomerTaxTab /> },
-  { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
-  { path: "reports", element: <CustomerReportsTab /> },
+  {
+    // compliance-role R23: the tabs other than Due diligence are the TenantAdmin's and the Adviser's.
+    element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+    children: [
+      { path: "performance", element: <CustomerPerformanceTab /> },
+      { path: "tax", element: <CustomerTaxTab /> },
+      { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
+      { path: "reports", element: <CustomerReportsTab /> },
+    ],
+  },
 ];

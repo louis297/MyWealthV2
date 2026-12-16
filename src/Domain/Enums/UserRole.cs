@@ -6,5 +6,6 @@ public enum UserRole
     TenantAdmin = 1,
     Adviser = 2,
     Customer = 3,
-    SimulatorOperator = 4
+    SimulatorOperator = 4,
+    ComplianceOfficer = 5
 }

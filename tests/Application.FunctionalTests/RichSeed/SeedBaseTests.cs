@@ -16,18 +16,21 @@ public class SeedBaseTests : TestBase
     private const string Password = "Seed-base-password-1";
 
     [Test]
-    public async Task OnADemoTenantWithoutPeople_WritesTheFourPeople_WithThePassword()
+    public async Task OnADemoTenantWithoutPeople_WritesTheFivePeople_WithThePassword()
     {
         await RunDemoSeedAsync();
 
         await EnsureBaseAsync();
 
         var people = await PeopleOfDemoAsync();
-        people.Count.ShouldBe(4);
+        people.Count.ShouldBe(5);
         Person(people, DevelopmentIdentitySeeder.TenantAdminEmail).ShouldBe((UserRole.TenantAdmin, "Tenant Admin", UserStatus.Active));
         Person(people, DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail).ShouldBe((UserRole.TenantAdmin, "Tenant Admin B", UserStatus.Active));
         Person(people, DevelopmentIdentitySeeder.AdviserEmail).ShouldBe((UserRole.Adviser, "Demo Adviser", UserStatus.Active));
         Person(people, TestSeed.DemoCustomerEmail).ShouldBe((UserRole.Customer, "Demo Customer", UserStatus.Active));
+        // Compliance-role R28: the fifth person, a ComplianceOfficer.
+        Person(people, "compliance-officer@localhost").ShouldBe((UserRole.ComplianceOfficer, "Compliance Officer", UserStatus.Active));
+        people.Single(row => row.Email == "compliance-officer@localhost").AdviserId.ShouldBeNull();
         var adviser = people.Single(row => row.Email == DevelopmentIdentitySeeder.AdviserEmail);
         people.Single(row => row.Email == TestSeed.DemoCustomerEmail).AdviserId.ShouldBe(adviser.Id);
 

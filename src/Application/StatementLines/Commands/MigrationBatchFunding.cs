@@ -26,7 +26,7 @@ internal static class MigrationBatchFunding
         string? note,
         CancellationToken cancellationToken)
     {
-        if (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.MigrationBatchesManage))
+        if (!currentUser.Holds(Policies.MigrationBatchesManage))
         {
             throw new ForbiddenAccessException();
         }

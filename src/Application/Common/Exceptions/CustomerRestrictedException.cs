@@ -7,4 +7,4 @@ public sealed class CustomerRestrictedException(string action)
         ProblemKind.Rule,
         "customer_restricted",
         "Customer is restricted",
-        $"Cannot {action} while the customer is restricted. A firm administrator can lift the restriction.");
+        $"Cannot {action} while the customer is restricted. The firm can lift the restriction.");

@@ -47,7 +47,7 @@ public class WithdrawRelationshipEndCommand : IRequest
 
 /// <summary>Due-diligence-file-and-register R10: <c>GET /users/customers/{customerId}/relationship-ends</c>, newest
 /// first.</summary>
-[Authorize(Policy = Policies.CustomersManage)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.DueDiligenceManage)]
 public record GetRelationshipEndsQuery(Guid CustomerId, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<RelationshipEndDto>>;
 

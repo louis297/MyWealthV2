@@ -30,6 +30,9 @@ public static class DevelopmentIdentitySeeder
     /// <summary>Adjustment review §9.1: a second TenantAdmin of the demo firm, so that an adjustment can be approved.</summary>
     public const string DemoSecondTenantAdminEmail = "tenant-admin-b@localhost";
 
+    /// <summary>Compliance-role R28: the ComplianceOfficer of tenant <c>demo</c>.</summary>
+    public const string DemoComplianceOfficerEmail = "compliance-officer@localhost";
+
     public const string SecondTenantCode = "demo2";
     public const string SecondTenantName = "Demo Advisory 2";
 

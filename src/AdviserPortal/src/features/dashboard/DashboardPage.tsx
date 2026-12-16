@@ -15,9 +15,9 @@ import { waitingLines, WaitingPanel } from "@/features/dashboard/WaitingPanel";
  */
 export function DashboardPage() {
   const { data, isLoading } = useGetNetWorthQuery();
-  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const me = useAppSelector((state) => state.session.currentUser);
   // WF8: a user with no line has no panel, and the row is two columns.
-  const panel = waitingLines(role).length > 0;
+  const panel = waitingLines(me?.role, me?.compliancePermissions).length > 0;
 
   return (
     <Page>

@@ -1118,13 +1118,14 @@ public partial class BackOfficePageTests
             TenantReads.Add(id);
             return Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
                 id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null,
-                new FirmDetailsItem("North Advisory Limited", "1 Example Street\nWellington 6011", "Questions: statements@north.example", null)));
+                new FirmDetailsItem("North Advisory Limited", "1 Example Street\nWellington 6011", "Questions: statements@north.example", null),
+                new ComplianceItem(id == ReservedTenantId)));
         }
 
         public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(TenantId);
 
-        public Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default) =>
+        public Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, ComplianceItem? compliance = null, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
         public List<BrokerConnectionItem> BrokerConnections { get; set; } = [new("simulator", "Simulator", null)];

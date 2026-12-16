@@ -11,7 +11,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Commands.RequestReport;
 
-[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate)]
+[Authorize(Policy = Policies.ReportsCustomerCreate + "," + Policies.ReportsBookCreate + "," + Policies.ReportsTenantCreate + "," + Policies.DueDiligenceRegister)]
 public class RequestReportCommand : IRequest<Guid>
 {
     public Guid ReportId { get; set; }
@@ -63,8 +63,8 @@ public class RequestReportCommandHandler(
             throw new NotFoundException("Report", report.PublicId);
         }
 
-        var createPolicy = ReportScopes.CreatePolicy(report.Scope);
-        if (!RolePermissions.Has(role, createPolicy))
+        var createPolicy = ReportPermissions.CreatePolicy(report.Code, report.Scope);
+        if (!currentUser.Holds(createPolicy))
         {
             throw new ForbiddenAccessException();
         }

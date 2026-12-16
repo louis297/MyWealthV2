@@ -3,7 +3,7 @@ title: "Known issue — the four-eyes rule separates accounts, not people"
 status: open
 language: en
 created: 2026-11-27
-updated: 2026-12-14
+updated: 2026-12-17
 related:
   - ../features/withdrawals.md
   - ../features/in-kind-transfers.md
@@ -15,6 +15,7 @@ related:
   - ../features/identity-auth.md
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0013-roles-authorization-single-user-table.md
+  - ../features/compliance-role.md
 ---
 
 # Known issue: the four-eyes rule separates accounts, not people
@@ -28,7 +29,7 @@ The four-eyes rule on cash and securities that leave a Custodial account compare
 - a nominated bank account is verified by a TenantAdmin other than the person who added it ([withdrawals.md](../features/withdrawals.md));
 - a withdrawal is approved by a TenantAdmin other than its requester ([withdrawals.md](../features/withdrawals.md)); the payout of an account closure is an ordinary withdrawal ([account-closure.md](../features/account-closure.md));
 - an in-kind transfer is approved by a TenantAdmin other than its requester ([in-kind-transfers.md](../features/in-kind-transfers.md));
-- a due diligence record is approved or declined by a TenantAdmin other than the person who submitted it ([due-diligence-decision.md](../features/due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14). Nothing leaves an account by it; what it opens is the gate on Custodial accounts, so one person on both sides can take on a Customer alone. An approval at the enhanced level is the same rule with the same gap: its permission, `due-diligence.approve-enhanced`, is held by the same role and does not close it ([due-diligence-enhanced.md](../features/due-diligence-enhanced.md) R3; accepted 2026-12-14, landed 2026-12-14). The confirmation of a screening hit as not a match is one more rule with the same gap: the person who confirms is compared with the person who proposed it, by id ([due-diligence-screening.md](../features/due-diligence-screening.md) R28; accepted 2026-12-14, landed 2026-12-15). One person on both sides can dismiss a possible match on a list of politically exposed persons or of sanctions alone.
+- a due diligence record is approved or declined by a TenantAdmin other than the person who submitted it ([due-diligence-decision.md](../features/due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14). Nothing leaves an account by it; what it opens is the gate on Custodial accounts, so one person on both sides can take on a Customer alone. An approval at the enhanced level is the same rule with the same gap: its permission, `due-diligence.approve-enhanced`, is held by the same role and does not close it ([due-diligence-enhanced.md](../features/due-diligence-enhanced.md) R3; accepted 2026-12-14, landed 2026-12-14). The confirmation of a screening hit as not a match is one more rule with the same gap: the person who confirms is compared with the person who proposed it, by id ([due-diligence-screening.md](../features/due-diligence-screening.md) R28; accepted 2026-12-14, landed 2026-12-15). One person on both sides can dismiss a possible match on a list of politically exposed persons or of sanctions alone. Since the compliance role ([compliance-role.md](../features/compliance-role.md) R6, R15, R19; accepted 2026-12-17, landed 2026-12-17) the person who decides on a record or confirms a hit is a holder of the compliance permissions, and a Tenant may reserve those to its compliance officers, whom only a SystemAdmin creates. In such a Tenant a TenantAdmin who signs in as an Adviser they created can submit and cannot decide, so for these two rules the gap is no longer inside one TenantAdmin's hands. What is left there: the SystemAdmin who created an officer knew the first password, nothing makes the officer change it, and two officers may be one human. In a Tenant that does not reserve compliance, and for withdrawals, nominated bank accounts and in-kind transfers in every Tenant, nothing changes.
 
 The rule does not check that the two ids belong to two people, and a TenantAdmin decides who the other person is:
 
@@ -47,7 +48,7 @@ Not affected: adjustment requests and migration batches. Both sides of those nee
 
 ## What still holds
 
-- Two different accounts always act. `Withdrawals.RequestedByUserId`, `Withdrawals.DecisionByUserId`, `NominatedBankAccounts.AddedByUserId`, `NominatedBankAccounts.ReviewedByUserId` and `Users.CreatedBy` record who did what.
+- Two different accounts always act. `Withdrawals.RequestedByUserId`, `Withdrawals.DecisionByUserId`, `NominatedBankAccounts.AddedByUserId`, `NominatedBankAccounts.ReviewedByUserId` and `Users.CreatedBy` record who did what. A decision on a due diligence record and an action on a hit keep the person by id and by name, whatever the role.
 - The bank reconciliation runs every day ([bank-reconciliation.md](../features/bank-reconciliation.md)).
 
 ## How to check

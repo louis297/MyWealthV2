@@ -49,7 +49,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   const { pathname } = useLocation();
   const role = me?.role;
   // D88, D90, D103, DD24: the four counts of the nav. The Dashboard reads the same requests.
-  const states = useNavCounts(role);
+  const states = useNavCounts(role, me?.compliancePermissions);
   const counts: Record<NavCount, number | undefined> = {
     dueDiligence: states.dueDiligence.count,
     transfers: states.transfers.count,

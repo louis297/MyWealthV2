@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-25
-last_updated: 2026-12-06
+last_updated: 2026-12-17
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -44,6 +44,7 @@ related:
   - dividends.md
   - period-close.md
   - transaction-create-routes.md
+  - compliance-role.md
 ---
 
 # Posting
@@ -146,7 +147,7 @@ Which types a person may enter by hand depends on the custody mode of the Accoun
 
 | ID | Rule |
 | --- | --- |
-| R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant's transaction id is allowed. |
+| R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant's transaction id is allowed. A ComplianceOfficer holds `transactions.read` and none of the permissions that write: it reads the rows of the whole Tenant, as a TenantAdmin does, and a row of another Tenant or an unknown id → 404 ([compliance-role.md](compliance-role.md) R9, R12; accepted 2026-12-17, landed 2026-12-17). |
 | R2 | Path `{id}` and JSON `id` are `PublicId`. Internal ints never appear. Create / reverse return `201 { "id" }` only. |
 | R3 | Routes live at `/transactions`. Not under `/users`. Not nested under `/accounts/{id}` as the collection root (account filter is a query). |
 | R4 | TenantAdmin / Adviser: tenant = token `TenantId`. Create / list must **omit** `tenantId` (400 if present). Missing current tenant → 404. Current tenant disabled → 403 on every verb, reads included (identity-auth §4.5). SystemAdmin naming a disabled tenant on **create** → 400 `disabled` / `target=tenant`. |
@@ -492,3 +493,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: the names beside the ids on each leg |
 | 2026-12-05 | [account-performance.md](account-performance.md) | §5: what a leg is to a return is R7 there (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R5, R21, §5, §7, §8: a create route per type, `POST /transactions` removed. R8, R17, R20: a positive `amount` on `transfer-out` and `close-out`, the leg still signed. R16: removed. R19: the `opening` route |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the Transactions of the Tenant and writes none. No rule changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |

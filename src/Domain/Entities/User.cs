@@ -111,6 +111,27 @@ public class User : BaseAuditableEntity
         Disable();
     }
 
+    /// <summary>Compliance-role R7: disables a ComplianceOfficer, unless it is the last Active one of a Tenant that
+    /// reserves compliance.</summary>
+    public void DisableComplianceOfficer(bool lastActiveWhileReserved)
+    {
+        if (Role != UserRole.ComplianceOfficer)
+        {
+            throw new DomainException("Only a ComplianceOfficer can be disabled with DisableComplianceOfficer.");
+        }
+
+        if (lastActiveWhileReserved)
+        {
+            throw new DomainException(LastOfficerMessage);
+        }
+
+        Disable();
+    }
+
+    /// <summary>Compliance-role R7: the sentence of the refusal.</summary>
+    public const string LastOfficerMessage =
+        "Turn off reserved compliance for the tenant, or add another compliance officer, before disabling this one.";
+
     public void Disable()
     {
         if (Status is not (UserStatus.Active or UserStatus.PendingActivation))
@@ -164,7 +185,7 @@ public class User : BaseAuditableEntity
         var valid = role switch
         {
             UserRole.SystemAdmin or UserRole.SimulatorOperator => tenantId is null && adviserId is null,
-            UserRole.TenantAdmin or UserRole.Adviser => tenantId is not null && adviserId is null,
+            UserRole.TenantAdmin or UserRole.Adviser or UserRole.ComplianceOfficer => tenantId is not null && adviserId is null,
             UserRole.Customer => tenantId is not null && adviserId is not null,
             _ => false
         };

@@ -7,7 +7,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Queries.GetReports;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
 public record GetReportsQuery(string? Scope) : IRequest<IReadOnlyList<ReportCatalogDto>>;
 
 public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IReportRequestsRegistry registry)
@@ -19,7 +19,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
     {
         var role = currentUser.Role ?? throw new UnauthorizedAccessException();
         var tenantId = currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
-        var scopes = ReadableScopes(role, request.Scope);
+        var scopes = ReadableScopes(currentUser.Holds, request.Scope);
 
         var rows = await (
             from grant in db.TenantReports.AsNoTracking()
@@ -36,7 +36,8 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
                 report.AllowedTriggers
             }).ToListAsync(cancellationToken);
 
-        return rows.Select(row => new ReportCatalogDto
+        // Compliance-role R13: a report with a permission of its own is listed to a holder of it only.
+        return rows.Where(row => currentUser.Holds(ReportPermissions.ReadPolicy(row.Code, row.Scope))).Select(row => new ReportCatalogDto
         {
             Id = row.PublicId,
             Code = row.Code,
@@ -48,12 +49,12 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
         }).ToList();
     }
 
-    private static IReadOnlyList<string> ReadableScopes(Domain.Enums.UserRole role, string? scope)
+    private static IReadOnlyList<string> ReadableScopes(Func<string, bool> holds, string? scope)
     {
         if (string.IsNullOrWhiteSpace(scope))
         {
             return ReportScopes.All
-                .Where(item => RolePermissions.Has(role, ReadPolicy(item)))
+                .Where(item => ReportPermissions.ReadsSomeOf(item, holds))
                 .ToList();
         }
 
@@ -64,7 +65,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
             ]);
         }
 
-        if (!RolePermissions.Has(role, ReadPolicy(scope)))
+        if (!ReportPermissions.ReadsSomeOf(scope, holds))
         {
             throw new ForbiddenAccessException();
         }
@@ -72,6 +73,4 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
         return [scope];
     }
 
-    private static string ReadPolicy(string scope) =>
-        ReportScopes.ReadPolicy(scope);
 }

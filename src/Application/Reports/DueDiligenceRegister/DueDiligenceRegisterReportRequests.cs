@@ -24,7 +24,8 @@ public sealed class DueDiligenceRegisterReportRequests(TimeProvider time) : ISch
     public Task EnsureScheduleInScopeAsync(ReportSchedule schedule, ReportCaller caller, CancellationToken cancellationToken) =>
         Task.CompletedTask;
 
-    // R33: a schedule is visible to every TenantAdmin of the Tenant.
+    // R33; compliance-role R13: a schedule is visible to every holder of due-diligence.register in the Tenant, whom the
+    // read of the schedules keeps to.
     public bool IsScheduleVisible(JsonElement parameters, ReportCaller caller, IReadOnlyDictionary<Guid, int?> customerAdvisers)
     {
         ArgumentNullException.ThrowIfNull(caller);

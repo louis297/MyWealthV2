@@ -3,6 +3,7 @@ export const roles = {
   tenantAdmin: "tenantAdmin",
   adviser: "adviser",
   customer: "customer",
+  complianceOfficer: "complianceOfficer",
 } as const;
 
 export type Role = (typeof roles)[keyof typeof roles];
@@ -11,19 +12,32 @@ export function isRole(value: string | null | undefined): value is Role {
   return value === roles.systemAdmin
     || value === roles.tenantAdmin
     || value === roles.adviser
-    || value === roles.customer;
+    || value === roles.customer
+    || value === roles.complianceOfficer;
 }
 
+/** The roles of the client adviser-portal (compliance-role R4). */
 export function canUseAdviserPortal(role: string | null | undefined) {
-  return role === roles.tenantAdmin || role === roles.adviser;
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
 export function shouldLoadTenant(role: string | null | undefined, tenantCode: string | null | undefined) {
-  return Boolean(tenantCode) && (role === roles.tenantAdmin || role === roles.adviser);
+  return Boolean(tenantCode) && canUseAdviserPortal(role);
 }
 
+/** `/customers` and the tab Due diligence; a ComplianceOfficer has them too (compliance-role R23). */
 export function canAccessCustomers(role: string | null | undefined) {
-  return role === roles.tenantAdmin || role === roles.adviser;
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
+/** compliance-role R23: a ComplianceOfficer reads every Customer and writes none. */
+export function isComplianceOfficer(role: string | null | undefined) {
+  return role === roles.complianceOfficer;
+}
+
+/** Who reads the Customers of the whole firm (compliance-role R11, R24): a TenantAdmin and a ComplianceOfficer. */
+export function readsWholeFirm(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.complianceOfficer;
 }
 
 export function canAccessDashboard(role: string | null | undefined) {
@@ -31,7 +45,7 @@ export function canAccessDashboard(role: string | null | undefined) {
 }
 
 export function canAccessReports(role: string | null | undefined) {
-  return role === roles.tenantAdmin || role === roles.adviser;
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
 export function canAccessPortfolios(role: string | null | undefined) {
@@ -51,7 +65,7 @@ export function canAccessAdvisers(role: string | null | undefined) {
 }
 
 export function canAccessProfile(role: string | null | undefined) {
-  return role === roles.tenantAdmin || role === roles.adviser;
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
 export function canAccessFees(role: string | null | undefined) {
@@ -143,12 +157,16 @@ export function canAccessInKindTransfers(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser;
 }
 
-/** in-kind-transfers.approve: approve, reject and set aside, and the count waiting for approval (D88, D89). */
-/** due-diligence.approve: the count of the due diligence records waiting for a decision (adviser-portal-due-diligence). */
-export function canApproveDueDiligence(role: string | null | undefined) {
-  return role === roles.tenantAdmin;
+/**
+ * compliance-role R22, R24: whether the current user holds the compliance permissions, as the server says on
+ * `GET /users/me`. A TenantAdmin of a Tenant that reserves compliance does not; the gates of the tab Due diligence ask
+ * this and not the role.
+ */
+export function holdsCompliancePermissions(me: { compliancePermissions?: boolean } | null | undefined) {
+  return me?.compliancePermissions === true;
 }
 
+/** in-kind-transfers.approve: approve, reject and set aside, and the count waiting for approval (D88, D89). */
 export function canApproveInKindTransfers(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }

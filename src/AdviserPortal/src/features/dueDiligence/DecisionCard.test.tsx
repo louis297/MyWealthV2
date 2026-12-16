@@ -108,7 +108,7 @@ describe("the decision card (adviser-portal-due-diligence DD6, DD7)", () => {
     expect(within(decisionCard()).getByText("The record is not submitted.")).toBeInTheDocument();
   });
 
-  it("tells the TenantAdmin who submitted that another decides, with no control", async () => {
+  it("tells a holder of the set who submitted that another person decides, with no control", async () => {
     renderCard(
       admin({ id: morgan.id, name: morgan.name }),
       world({
@@ -120,15 +120,15 @@ describe("the decision card (adviser-portal-due-diligence DD6, DD7)", () => {
 
     await screen.findByRole("heading", { name: "Decision" });
     const card = decisionCard();
-    expect(within(card).getByText("You submitted this record. Another firm administrator decides.")).toBeInTheDocument();
+    expect(within(card).getByText("You submitted this record. Another person decides.")).toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
     expect(within(card).queryByLabelText("Risk rating")).not.toBeInTheDocument();
   });
 
-  it("tells an Adviser that a firm administrator decides, with no card", async () => {
+  it("tells an Adviser that the record waits for a decision, with no card", async () => {
     renderCard(adviserMe());
 
-    expect(await screen.findByText("A firm administrator decides on this record.")).toBeInTheDocument();
+    expect(await screen.findByText("This record waits for a decision.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Decision" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });

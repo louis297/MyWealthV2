@@ -5,7 +5,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Users.Queries.GetCustomerById;
 
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetCustomerByIdQuery(Guid Id) : IRequest<CustomerDto>;
 
 public class GetCustomerByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)

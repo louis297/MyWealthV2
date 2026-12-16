@@ -59,7 +59,7 @@ public sealed class AccountActivityDto
 }
 
 /// <summary>Account-monitoring R35: <c>GET /users/customers/{customerId}/account-activity</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public sealed record GetCustomerAccountActivityQuery(Guid CustomerId) : IRequest<AccountActivityDto>;
 
 public class GetCustomerAccountActivityQueryHandler(

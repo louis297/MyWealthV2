@@ -59,11 +59,12 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string rowVersion,
         string? brokerConnection = null,
         FirmDetailsItem? firmDetails = null,
+        ComplianceItem? compliance = null,
         CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Put,
             $"/tenants/{id}",
-            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, rowVersion }, Json),
+            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, compliance, rowVersion }, Json),
             cancellationToken);
 
     public Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
@@ -131,6 +132,68 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Post,
             $"/users/tenant-admins/{id}/enable",
+            RowVersion(rowVersion),
+            cancellationToken);
+
+    public async Task<ComplianceOfficerPage> ListComplianceOfficersAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId,
+        bool? enabledOnly,
+        string? search,
+        CancellationToken cancellationToken = default)
+    {
+        var path = Query("/users/compliance-officers", new Dictionary<string, string?>
+        {
+            ["page"] = page.ToString(),
+            ["pageSize"] = pageSize.ToString(),
+            ["tenantId"] = tenantId?.ToString(),
+            ["enabledOnly"] = Flag(enabledOnly),
+            ["search"] = search
+        });
+        return await ReadAsync<ComplianceOfficerPage>(HttpMethod.Get, path, json: null, cancellationToken);
+    }
+
+    public Task<ComplianceOfficerItem> GetComplianceOfficerAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ReadAsync<ComplianceOfficerItem>(HttpMethod.Get, $"/users/compliance-officers/{id}", json: null, cancellationToken);
+
+    public async Task<Guid> CreateComplianceOfficerAsync(
+        Guid tenantId,
+        string name,
+        string email,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        var created = await ReadAsync<Created>(
+            HttpMethod.Post,
+            "/users/compliance-officers",
+            JsonSerializer.Serialize(new { tenantId, name, email, password }, Json),
+            cancellationToken);
+        return created.Id;
+    }
+
+    public Task UpdateComplianceOfficerAsync(
+        Guid id,
+        string name,
+        string rowVersion,
+        CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Put,
+            $"/users/compliance-officers/{id}",
+            JsonSerializer.Serialize(new { name, rowVersion }, Json),
+            cancellationToken);
+
+    public Task DisableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Post,
+            $"/users/compliance-officers/{id}/disable",
+            RowVersion(rowVersion),
+            cancellationToken);
+
+    public Task EnableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Post,
+            $"/users/compliance-officers/{id}/enable",
             RowVersion(rowVersion),
             cancellationToken);
 

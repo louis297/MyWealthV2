@@ -5,7 +5,7 @@ using MyWealthV2.Application.Common.Security;
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-decision R11, R14: <c>POST /users/customers/{customerId}/due-diligence/submissions</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class StartDueDiligenceSubmissionCommand : IRequest<StartedSubmissionDto>
 {
@@ -18,7 +18,7 @@ public class StartDueDiligenceSubmissionCommand : IRequest<StartedSubmissionDto>
 }
 
 /// <summary>Due-diligence-decision R12: <c>POST /users/customers/{customerId}/due-diligence/discard</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class DiscardDueDiligenceSubmissionCommand : IRequest
 {

@@ -5,7 +5,7 @@ using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Users.Queries.GetCustomers;
 
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetCustomersQuery(
     int Page = 1,
     int PageSize = 20,

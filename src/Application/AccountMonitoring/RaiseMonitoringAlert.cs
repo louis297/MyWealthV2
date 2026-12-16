@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.AccountMonitoring;
 /// Account-monitoring R15: <c>POST /monitoring-alerts</c>, an alert a person of the firm raises by hand, with the
 /// Customer, an optional Account and a note. A class whose <see cref="ToString"/> names the ids only, never the note (R40).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class RaiseMonitoringAlertCommand : IRequest<Guid>
 {

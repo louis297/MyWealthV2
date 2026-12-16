@@ -19,7 +19,7 @@ import { fetchFullDocument } from "@/features/dueDiligence/documentFiles";
 import { documentTypeLabel, fileKindLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { AttentionText, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { problemsOf } from "@/features/dueDiligence/problems";
-import { roles } from "@/features/session/roles";
+import { readsWholeFirm } from "@/features/session/roles";
 import { problemCode } from "@/shared/api/problem";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -42,7 +42,8 @@ export function fileSize(bytes: number): string {
 export function IdentityDocumentPage() {
   const { id = "", documentId = "" } = useParams();
   const me = useAppSelector((state) => state.session.currentUser);
-  const isTenantAdmin = me?.role === roles.tenantAdmin;
+  // KY15 R24, the spec of the role ComplianceOfficer: "Who read this" is for the callers who read the whole firm.
+  const isTenantAdmin = readsWholeFirm(me?.role);
   const navigate = useNavigate();
   const evidence = useGetEvidenceQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const [removeDocument] = useRemoveDocumentMutation();

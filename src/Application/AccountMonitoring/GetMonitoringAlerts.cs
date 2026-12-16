@@ -103,7 +103,7 @@ internal static class MonitoringAlertReads
     {
         var view = await MonitoringAlertView.CreateAsync(db, alerts, cancellationToken);
         var items = alerts.Select(view.Item).ToList();
-        if (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.SuspicionRecordsManage))
+        if (!currentUser.Holds(Policies.SuspicionRecordsManage))
         {
             return items;
         }
