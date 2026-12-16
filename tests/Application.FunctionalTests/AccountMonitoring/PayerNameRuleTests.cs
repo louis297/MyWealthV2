@@ -24,7 +24,7 @@ public class PayerNameRuleTests : TestBase
     public async Task ADepositFromAPayerWithAnotherName_RaisesOneAlert_WithThePayerAndTheAmount()
     {
         var (world, account) = await WorldAsync();
-        var deposit = await MonitoringFacts.DepositAsync(account, 5000.00m, "RIVERS S", "12-3456-7894410-00", new DateOnly(2027, 1, 11));
+        var deposit = await MonitoringFacts.DepositAsync(account, 5000.00m, "RIVERS S", "12-3456-789-4410", new DateOnly(2027, 1, 11));
 
         await MonitoringDb.CheckAsync(world.Tenant.Id);
 
@@ -69,10 +69,10 @@ public class PayerNameRuleTests : TestBase
     public async Task ASecondDepositOfThePayer_CountsTheEarlierOne()
     {
         var (world, account) = await WorldAsync();
-        await MonitoringFacts.DepositAsync(account, 100m, "RIVERS S", "12-3456-7894410-00");
+        await MonitoringFacts.DepositAsync(account, 100m, "RIVERS S", "12-3456-789-4410");
         await MonitoringDb.CheckAsync(world.Tenant.Id);
-        await MonitoringFacts.DepositAsync(account, 200m, "Rivers, S.", "12-3456-7894410-00");
-        await MonitoringFacts.DepositAsync(account, 300m, "RIVERS S", "12-3456-7890001-00");
+        await MonitoringFacts.DepositAsync(account, 200m, "Rivers, S.", "12-3456-789-4410");
+        await MonitoringFacts.DepositAsync(account, 300m, "RIVERS S", "12-3456-789-0001");
 
         await MonitoringDb.CheckAsync(world.Tenant.Id);
 

@@ -20,7 +20,7 @@ public sealed record MonitoringCheckOutcome(int Customers, int Written, int Fail
 /// every Customer was written, <c>checkedThrough</c> becomes the time the check started. It reads local tables only,
 /// changes no row of another aggregate, and closes nothing.
 /// </summary>
-public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks> logger)
+public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currencies, ILogger<MonitoringChecks> logger)
 {
     /// <summary>R17: the overlap with the last run.</summary>
     public static readonly TimeSpan Overlap = TimeSpan.FromHours(1);
@@ -163,7 +163,7 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
                 {
                     payerName = deposit.PayerName,
                     payerAccount = deposit.PayerAccount,
-                    amount = deposit.Amount,
+                    amount = InCurrency(deposit.Amount, deposit.Currency),
                     currency = deposit.Currency,
                     valueDate = deposit.ValueDate,
                     earlierDeposits,
@@ -245,6 +245,10 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
             .OrderBy(row => row.Id)
             .ToList();
     }
+
+    /// <summary>An amount with the decimal places of its currency, as the routes show amounts.</summary>
+    private decimal InCurrency(decimal amount, string currency) =>
+        currencies.TryGet(currency) is { } known ? decimal.Round(amount, known.DecimalPlaces) : amount;
 
     /// <summary>The UTC day of a time (§11, "Every time is UTC").</summary>
     private static DateOnly UtcDay(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);

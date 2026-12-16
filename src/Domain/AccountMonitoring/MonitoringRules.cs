@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.DueDiligence;
+
 namespace MyWealthV2.Domain.AccountMonitoring;
 
 /// <summary>
@@ -15,10 +17,11 @@ public static class MonitoringRules
     /// comparison of due-diligence-review R12. A payer name that is missing, or has no letter and no digit, differs: the
     /// firm cannot tell who paid.</summary>
     public static bool PayerDiffers(string? payerName, IEnumerable<string?> names) =>
-        throw new NotImplementedException();
+        !AccountNameComparison.HoldsAny(payerName, names);
 
     /// <summary>R10: two payers are the same when their names reduce to the same text and their masked accounts are
     /// equal.</summary>
     public static bool SamePayer(string? nameA, string? accountA, string? nameB, string? accountB) =>
-        throw new NotImplementedException();
+        AccountNameComparison.Reduce(nameA) == AccountNameComparison.Reduce(nameB)
+        && string.Equals(accountA, accountB, StringComparison.Ordinal);
 }
