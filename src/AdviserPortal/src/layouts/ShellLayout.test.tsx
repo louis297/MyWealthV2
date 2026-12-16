@@ -510,6 +510,30 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     expect(countIn(groupLabel(/^Customers and accounts/))).toBe("5");
   });
 
+  it("shows a ComplianceOfficer the records waiting for a decision on Customers (DD24; compliance-role R24)", async () => {
+    const { requests } = renderFees(
+      feeUser({ role: "complianceOfficer", name: "Morgan Reid" }),
+      shell,
+      "/reports",
+      serve({ transfers: 0, movements: 0, adjustments: 0, customers: 3 }),
+    );
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Customers/ }))).toBe("3"));
+    expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(0);
+  });
+
+  it("shows a TenantAdmin without the compliance permissions no count on Customers and sends no such call (DD24)", async () => {
+    const { requests } = renderFees(
+      feeUser({ compliancePermissions: false }),
+      shell,
+      "/reports",
+      serve({ transfers: 0, movements: 0, adjustments: 0, customers: 5 }),
+    );
+
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(0);
+  });
+
   it("shows the sum on a group that is kept as folded (NG7)", async () => {
     localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
     renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 7, adjustments: 0 }));

@@ -11,6 +11,8 @@ export type CurrentUser = {
   tenantCode: string | null;
   adviserId: string | null;
   rowVersion: string;
+  /** compliance-role R22: whether the caller holds the compliance permissions; given to the roles of the portal. */
+  compliancePermissions?: boolean;
 };
 
 export type SessionState = {
