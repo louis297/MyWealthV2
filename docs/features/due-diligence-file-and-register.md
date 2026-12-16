@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-16
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/reports-roadmap.md
@@ -60,7 +60,7 @@ This slice adds four things:
 
 New: the resource `/users/customers/{customerId}/relationship-ends` (three routes); `POST /users/customers/{customerId}/due-diligence/file` and `GET …/due-diligence/file/exports`; one permission, `due-diligence.file`, held by the TenantAdmin; one problem code, `business_relationship_ended`; `recordKeeping` on the Tenant; `relationship` on the Customer item; the catalog report `due-diligence-register`; one host setting, `DueDiligence:Documents:MaxArchiveBytes`; a form on `/reports` of the Adviser Portal; one script; five glossary terms. No domain event, outbox event, port, job or queue. No change to a due diligence record, to its evidence, to a screening, to a review reason or to an alert. No simulator change.
 
-**Status is `accepted` (2026-12-16), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-16. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
+**Status is `accepted` (2026-12-16), landed 2026-12-17.** It is a build contract. Where the code and its tests are: §14. The twenty-four points of §11 were confirmed as recommended on 2026-12-16. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which hands over a file made here has produced the records the law asks for, that a count of the register is an answer of the firm's annual report, or that a record may be destroyed on the day the platform shows (roadmap P9). §11 names what was read for it.
 
@@ -698,6 +698,19 @@ Five glossary terms are new, accepted with this spec, in [glossary.md](../glossa
 - **The four-eyes rule is not here.** One person states an end and one makes a file. Neither moves money, and the known issue of that rule does not grow.
 - **The end of a relationship does not stop the daily checks.** A Customer who has left and is not Disabled is still checked for review reasons and screened again every 30 days, with a name and a date of birth sent to the provider. Disabling the Customer stops both. Whether an end should stop them by itself is a small change to two jobs, and it is in "Still open".
 
+### Found while building
+
+- **The day of the rich seed's end.** §9.1 first said that the seed's end is 40 days before the seed's day. The seed creates its Customers on the day it runs, and R5 takes no day before a Customer was created, so the end is on the seed's day (§9.1 says so now). The two Customers are the first rich-seed Customers by email that hold no open account; every active one of the seed holds an External account, so at every scale they are the two Disabled Customers, who hold none.
+- **How the file reads what the routes give (R20).** The reader asks the handler of each route for its item, with the caller of the request and with no paging, and not through the request pipeline, whose validators cap a page at 100: the caller holds `due-diligence.file`, which only a role with the four permissions of R18 holds, so every part is there. The alerts are read through the view of the alert route and not its handler, so that the suspicion records that name an alert are never loaded (R19). Every reason of the record is read through `GET …/review/reasons`, since the review read lists the open ones only.
+- **The words R21 to R31 leave to the builder.** A party is printed by the name the read gives, and a former party by the name of the latest submission that holds it. A party's unverified items read "Unverified: {name}: {items}", as a long name overflowed a label on the page. A copy reads "{content type}, {size} bytes, SHA-256 {hash}, uploaded {time} by {name}", with "; in the archive as {name}" or the sentence of R16 in an archive. The detail of a review reason is said in words (`The review day … came`, `The tax residency changed from … to …`, …), naming a verification by its number and a hit, an alert or a bank account by its id. The sentence (a) of R31 leaves out the full stop that ends a reason.
+- **`copies` is read as a JSON value**, so that a value that is no boolean is refused at `errors.Copies` and not as a body that does not bind; `null` is taken as `false`.
+- **The archive is built in memory** with `System.IO.Compression`: the limit of R16 holds what a request may hold. The copies the evidence read returns are numbered in the order of section 3 by one function, which the PDF and the archive both call.
+- **The register's year of a Customer** reads the stored `Created` of the Customer and of the first Account, and the UTC day of the decision of the first approved submission; the shares of R40 are rounded by the largest remainder to one decimal place, so that they add up to 100.0. A Tenant with no Customer has five shares of 0.0.
+- **The rows of the register's PDF** wrap within their column; the PDF was looked at with the rich seed (the file of the seed's approved trust, six pages, and of the Customer with the most submissions, three, four pages; and the register of the seeded firm, three pages; the seed has no trust with three submissions), and the footer of the file was kept to one line.
+- **The commits differ from §12 in four places:** the mapping of each table landed with the behaviour that first reads it, not with the script; sections 1 to 9 of the file landed as one behaviour with two red commits (lines 6 to 8 of §12), as one builder writes them; the lines and the counts of the register's reader landed as one behaviour (lines 11 and 12); and the tests that nothing of a text reaches a log (line 14) were one commit, since they passed from the start.
+- **Earlier tests that changed:** the tests that list every catalog report name the twelfth, and the counts and log lines of the demo seed's grants say twelve; the integration tests that delete their Tenants delete the Tenant's record keeping settings first, as they delete its monitoring settings.
+- **The privacy tests of R19 and R55 passed from the start:** the commands print their ids only, and the file has no field for a suspicion record.
+
 Still open, not this slice:
 
 - The pages: the file, the list of files made and the end of a relationship in the Adviser Portal, and `recordKeeping` in the Back Office
@@ -744,7 +757,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-16), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-16), and the rows marked "with the code" when it landed (2026-12-17). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -781,3 +794,21 @@ Each doc was changed in place when this spec was accepted (2026-12-16), except t
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0017-background-worker.md](../adr/0017-background-worker.md) | None: the table of permissions is in api-design, and no job is added |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built; the row "NZ regulation and record retention" points to it. With the code: §3, §6 and §7, what is built, and twelve catalog reports |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY11 accepted. "Current work" of the README names this spec as open |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Tables and mapping (§6) | `database/schema/0091_due_diligence_file_and_register.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceRecordConfiguration.cs` (`BusinessRelationshipEndConfiguration`, `DueDiligenceFileExportConfiguration`), `TenantConfiguration.cs`; `src/Infrastructure/Data/ApplicationDbContext.cs` | integration `AppliedSchema/DueDiligenceFileAndRegisterSchemaTests.cs`, `AppliedSchema/TenantCompositeKeysSchemaTests.cs`, `AppliedSchema/ReportsSchemaTests.cs` |
+| The record keeping settings (R9, R11 to R13) | `src/Domain/DueDiligence/RecordKeepingSettings.cs`; `src/Domain/Entities/Tenant.cs`, `TenantRecordKeepingSettings.cs`; `src/Application/Tenants/RecordKeepingRule.cs`, `TenantDto.cs`, `CreateTenant.cs`, `UpdateTenant.cs` | unit `Entities/TenantRecordKeepingSettingsTests.cs`; functional `Tenants/TenantRecordKeepingSettingsTests.cs` |
+| The end of a business relationship (R4 to R6, R10) | `src/Domain/Entities/BusinessRelationshipEnd.cs`; `src/Application/Users/RelationshipEnds/RelationshipEndCommands.cs`, `BusinessRelationships.cs`; `src/Web/Endpoints/RelationshipEnds.cs` | unit `Entities/BusinessRelationshipEndTests.cs`, `Users/RelationshipEndValidatorTests.cs`; functional `Users/RelationshipEndTests.cs` (with `RelationshipHttp.cs`) |
+| `relationship` on the Customer item (R9, R10) | `src/Application/Users/CustomerDto.cs`, `CustomerStates.cs`, `GetCustomers.cs`, `GetCustomerById.cs` | functional `Users/CustomerRelationshipTests.cs` |
+| No account while an end is in force (R7, R8) | `src/Application/Common/Exceptions/BusinessRelationshipEndedException.cs`; `BusinessRelationships.EnsureNotEndedAsync`; `src/Application/Accounts/Commands/CreateAccount/CreateAccount.cs`, `ReopenAccount/ReopenAccount.cs` | functional `Accounts/RelationshipEndedAccountTests.cs` |
+| The file (R1, R14 to R31) | `src/Domain/Entities/DueDiligenceFileExport.cs`; `src/Application/DueDiligence/File/` (`MakeDueDiligenceFile.cs`, `GetDueDiligenceFileExports.cs`, `DueDiligenceFileReader.cs`, `DueDiligenceFileItems.cs`, `DueDiligenceFile.cs`, `DueDiligenceFileContent.cs`, `DueDiligenceFilePdf.cs`, `DueDiligenceFileArchive.cs`); `src/Application/DueDiligence/IdentityDocumentStorageOptions.cs`; `src/Application/Common/Security/Policies.cs`, `RolePermissions.cs`; `src/Web/Endpoints/DueDiligenceFiles.cs`, `DependencyInjection.cs` | unit `DueDiligence/DueDiligenceFileTests.cs`, `DueDiligenceFileSectionsTests.cs` (with `DueDiligenceFileFixture.cs`), `MakeDueDiligenceFileValidatorTests.cs`, `Common/Security/RolePermissionsTests.cs`; functional `DueDiligence/DueDiligenceFileTests.cs`, `DueDiligenceFileArchiveTests.cs`, `DocumentStoreHostingTests.cs` (with `FileHttp.cs`) |
+| The register (R32 to R48) | `src/Application/Reports/DueDiligenceRegister/` (`DueDiligenceRegisterBinder.cs`, `DueDiligenceRegisterReportRequests.cs`, `DueDiligenceRegisterReader.cs`, `DueDiligenceRegisterRead.cs`, `DueDiligenceRegisterReport.cs`, `DueDiligenceRegisterContent.cs`, `DueDiligenceRegisterPdf.cs`, `DueDiligenceRegisterReportGenerator.cs`); `src/Application/Reports/ReportServices.cs` | unit `Reports/DueDiligenceRegisterBinderTests.cs`, `Reports/DueDiligenceRegisterReportTests.cs`; functional `Reports/DueDiligenceRegister/RequestDueDiligenceRegisterReportTests.cs`, `DueDiligenceRegisterReaderTests.cs`, `GenerateDueDiligenceRegisterReportTests.cs` (with `RegisterReportHttp.cs`) |
+| Privacy (R19, R53 to R55) | the `ToString()` of the command classes | functional `DueDiligence/DueDiligenceFilePrivacyTests.cs` |
+| Adviser Portal (R49, R50) | `src/AdviserPortal/src/features/reports/DueDiligenceRegisterGenerate.tsx`, `ReportsPage.tsx`, `ReportSchedules.tsx`, `ReportHistory.tsx`, `cron.ts`, `reportLabels.ts` | `ReportsPage.test.tsx` (D132), `cron.test.ts` |
+| Seeds (R52, §9.1) | `src/Infrastructure/Data/DemoCatalog.cs`; `src/Infrastructure/Data/RichSeeding/RichSeedDueDiligence.RelationshipEnds.cs`, `RichSeedDueDiligence.cs`, `RichSeed.cs`; `tests/Application.FunctionalTests/FunctionalTestSetup.cs` (the catalog row) | integration `AppliedSchema/TestSeedReportsTests.cs`, `DemoTenantSeedTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs` |
+

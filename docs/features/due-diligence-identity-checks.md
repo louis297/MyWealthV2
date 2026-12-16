@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-16
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - account-monitoring.md
   - ../roadmaps/kyc-roadmap.md
@@ -319,9 +319,9 @@ The sixth party of [simulator.md](simulator.md) §4.6. Every party route follows
 
 | ID | Rule |
 | --- | --- |
-| R45 | **Nowhere else.** A check, its results, a consent and a link are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of R18, to the provider of the Tenant's connection, and nothing more. It is the second thing that leaves, beside the check of a screening (due-diligence-screening R56), and the first that carries a document number. One document prints them since, the due diligence file of a Customer, for a holder of `due-diligence.file`: every check with its consent and its results, and every link. The register prints nothing of them ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R53; accepted 2026-12-16, not landed). |
+| R45 | **Nowhere else.** A check, its results, a consent and a link are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of R18, to the provider of the Tenant's connection, and nothing more. It is the second thing that leaves, beside the check of a screening (due-diligence-screening R56), and the first that carries a document number. One document prints them since, the due diligence file of a Customer, for a holder of `due-diligence.file`: every check with its consent and its results, and every link. The register prints nothing of them ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R53; accepted 2026-12-16, landed 2026-12-17). |
 | R46 | **Not in a log.** No log line, validation message or problem detail carries a name or a date of birth that was checked, a document number, a result, a detail of a source, a consent text, a note, or the payer of a receipt. The adapter logs no body of a request or of a response, and a failure is logged by its kind. The request log names the command, the caller, the Customer and the ids of the path; each command of this spec that carries a text is a class whose `ToString()` prints that and nothing else ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for writes that succeed, writes that fail and a run of the job. |
-| R47 | **What stays.** A check, its results and a link are never deleted. They are records of how an identity was verified, which the Act asks a firm to keep for at least 5 years after the business relationship ends (section 50; due-diligence-evidence R39); this slice deletes nothing by a date, and the end of that time is KY16. A check keeps no document number, so the removal of a document still clears the number everywhere on the platform (due-diligence-evidence R14). Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, not landed). |
+| R47 | **What stays.** A check, its results and a link are never deleted. They are records of how an identity was verified, which the Act asks a firm to keep for at least 5 years after the business relationship ends (section 50; due-diligence-evidence R39); this slice deletes nothing by a date, and the end of that time is KY16. A check keeps no document number, so the removal of a document still clears the number everywhere on the platform (due-diligence-evidence R14). Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, landed 2026-12-17). |
 
 Policies: none added.
 
@@ -754,9 +754,9 @@ Still open, not this slice:
 - An alert when the payer of a deposit is not the Customer, and a limit on an account while a link is open (KY10). KY10 has its spec: the alert is the rule `PayerName`, and a limit while a link is open is not taken up ([account-monitoring.md](account-monitoring.md) R10, §2; accepted 2026-12-16, landed 2026-12-16)
 - A review reason for a link that stays open (point 14)
 - A count of the checks of a Tenant (point 17)
-- The checks and the links of a file, in the file and the register (KY11). The file prints them; the register does not. Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed).
+- The checks and the links of a file, in the file and the register (KY11). The file prints them; the register does not. Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17).
 - A permission of its own, held by a compliance role (KY15)
-- The end of retention (KY16). The keep-until day is shown since [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed)
+- The end of retention (KY16). The keep-until day is shown since [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17)
 - The setting of a Tenant written by a TenantAdmin (point 16)
 
 ---
@@ -839,3 +839,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R30: a first deposit from another payer raises an alert that says the link is open. "Still open": the alert has its spec, and a limit while a link is open is not taken up. No rule changed. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R30: landed as written. No rule changed |
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R45: the due diligence file prints the checks and the links. R47 and "Still open": the keep-until day. No rule changed. Accepted, not landed |
+| 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
