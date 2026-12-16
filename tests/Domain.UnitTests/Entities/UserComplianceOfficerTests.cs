@@ -43,6 +43,36 @@ public class UserComplianceOfficerTests
             adviserId: 2));
     }
 
+    // R7: the last Active officer of a Tenant that reserves compliance is not disabled.
+    [Test]
+    public void DisableComplianceOfficer_TheLastActiveWhileReserved_IsRefused()
+    {
+        var user = Officer();
+
+        Should.Throw<DomainException>(() => user.DisableComplianceOfficer(lastActiveWhileReserved: true))
+            .Message.ShouldBe(
+                "Turn off reserved compliance for the tenant, or add another compliance officer, before disabling this one.");
+        user.Status.ShouldBe(UserStatus.Active);
+    }
+
+    [Test]
+    public void DisableComplianceOfficer_AnotherOne_IsDisabled()
+    {
+        var user = Officer();
+
+        user.DisableComplianceOfficer(lastActiveWhileReserved: false);
+
+        user.Status.ShouldBe(UserStatus.Disabled);
+    }
+
+    [Test]
+    public void DisableComplianceOfficer_OfAnotherRole_IsRefused()
+    {
+        var user = User.Create(UserRole.TenantAdmin, "Taylor", "taylor@firm", "id-admin", tenantId: 10);
+
+        Should.Throw<DomainException>(() => user.DisableComplianceOfficer(lastActiveWhileReserved: false));
+    }
+
     internal static User Officer() => User.Create(
         UserRole.ComplianceOfficer,
         name: "Morgan",

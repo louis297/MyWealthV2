@@ -111,6 +111,13 @@ public class User : BaseAuditableEntity
         Disable();
     }
 
+    /// <summary>Compliance-role R7: disables a ComplianceOfficer, unless it is the last Active one of a Tenant that
+    /// reserves compliance.</summary>
+    public void DisableComplianceOfficer(bool lastActiveWhileReserved)
+    {
+        throw new NotImplementedException();
+    }
+
     public void Disable()
     {
         if (Status is not (UserStatus.Active or UserStatus.PendingActivation))
