@@ -633,4 +633,96 @@ internal static class RichSeedDueDiligenceChecks
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.DueDiligenceRecords.IgnoreQueryFilters().CountAsync();
     }
+
+    /// <summary>Account-monitoring §9.1: the alerts by hand in their states, the closings by the demo TenantAdmin, the
+    /// reason of the alert that was not explained, the alert of the rule NewPayee, the suspicion record, and
+    /// checkedThrough at the end of the seed.</summary>
+    internal static async Task Run_RaisesAlertsInTheirStates_ASuspicionRecord_AndChecksTheDemoTenantThroughTheEndOfTheSeed(
+        DateTimeOffset seedStarted)
+    {
+        var settings = RichSeedWholeRunTests.Settings;
+        var plan = RichSeedPeople.Plan(settings);
+        var states = RichSeedDueDiligence.MonitoringCustomers(settings, plan);
+        states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.MonitoringStateOrder);
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+        foreach (var (customer, state) in states)
+        {
+            var person = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters().SingleAsync(row => row.Email == customer.Email);
+            var adviser = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters().SingleAsync(row => row.Email == customer.AdviserEmail);
+            var alert = (await db.MonitoringAlerts.AsNoTracking().IgnoreQueryFilters()
+                    .Where(row => row.CustomerId == person.Id && row.Rule == MonitoringRule.RaisedByPerson).ToListAsync())
+                .ShouldHaveSingleItem(state);
+            (alert.RaisedByUserId, alert.Note).ShouldBe(((int?)adviser.Id, (string?)RichSeedDueDiligence.MonitoringAlertNote));
+            var reasons = await db.DueDiligenceReviewReasons.AsNoTracking().IgnoreQueryFilters()
+                .Where(reason => reason.AlertId == alert.Id).ToListAsync();
+            switch (state)
+            {
+                case "Open":
+                    alert.Status.ShouldBe(MonitoringAlertStatus.Open);
+                    reasons.ShouldBeEmpty();
+                    break;
+                case "Explained":
+                    (alert.Status, alert.Outcome, alert.ClosedByUserId).ShouldBe(
+                        (MonitoringAlertStatus.Closed, (AlertOutcome?)AlertOutcome.Explained, (int?)tenantAdmin.Id));
+                    reasons.ShouldBeEmpty();
+                    break;
+                case "Unexplained":
+                    (alert.Status, alert.Outcome, alert.ClosedByUserId).ShouldBe(
+                        (MonitoringAlertStatus.Closed, (AlertOutcome?)AlertOutcome.Unexplained, (int?)tenantAdmin.Id));
+                    reasons.ShouldHaveSingleItem().Kind.ShouldBe(ReviewReasonKind.MonitoringAlert);
+                    var record = await db.SuspicionRecords.AsNoTracking().IgnoreQueryFilters().Include(row => row.Alerts)
+                        .Where(row => row.CustomerId == person.Id).ToListAsync();
+                    var suspicion = record.ShouldHaveSingleItem();
+                    (suspicion.Status, suspicion.Reference, suspicion.Grounds, suspicion.OpenedByUserId).ShouldBe(
+                        (SuspicionStatus.Reported, (string?)RichSeedDueDiligence.SuspicionReference, RichSeedDueDiligence.SuspicionGrounds,
+                            tenantAdmin.Id));
+                    suspicion.Alerts.Select(row => row.AlertId).ShouldBe([alert.Id]);
+                    break;
+            }
+        }
+
+        var newPayee = await db.MonitoringAlerts.AsNoTracking().IgnoreQueryFilters()
+            .Where(row => row.Rule == MonitoringRule.NewPayee).ToListAsync();
+        newPayee.ShouldHaveSingleItem().Status.ShouldBe(MonitoringAlertStatus.Open);
+        newPayee[0].SubjectWithdrawalId.ShouldNotBeNull();
+        (await db.SuspicionRecords.IgnoreQueryFilters().CountAsync()).ShouldBe(1);
+
+        var demo = await db.Tenants.AsNoTracking().IgnoreQueryFilters().SingleAsync(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode);
+        var checkedThrough = await db.MonitoringCheckStates.AsNoTracking().IgnoreQueryFilters()
+            .Where(state => state.TenantId == demo.Id).Select(state => state.CheckedThrough).SingleAsync();
+        checkedThrough.ShouldBeGreaterThan(seedStarted);
+        var latestAlert = await db.MonitoringAlerts.AsNoTracking().IgnoreQueryFilters().MaxAsync(row => row.RaisedAt);
+        checkedThrough.ShouldBeGreaterThanOrEqualTo(latestAlert);
+    }
+
+    /// <summary>Removes the alerts, the suspicion records and the reasons of alerts of the rich seed's Customers, as on a
+    /// database the seed ran on before account monitoring existed.</summary>
+    internal static async Task RemoveTheMonitoringOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @alerts TABLE ([Id] int);
+            INSERT INTO @alerts SELECT [a].[Id] FROM [MonitoringAlerts] AS [a]
+                JOIN [Users] AS [u] ON [u].[Id] = [a].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
+            DELETE FROM [SuspicionRecordAlerts] WHERE [AlertId] IN (SELECT [Id] FROM @alerts);
+            DELETE FROM [SuspicionRecords] WHERE [CustomerId] IN (SELECT [Id] FROM [Users] WHERE [Email] LIKE N'rich-customer-%');
+            DELETE FROM [DueDiligenceSubmissionReviewReasons]
+                WHERE [ReasonId] IN (SELECT [Id] FROM [DueDiligenceReviewReasons] WHERE [AlertId] IN (SELECT [Id] FROM @alerts));
+            DELETE FROM [DueDiligenceReviewReasons] WHERE [AlertId] IN (SELECT [Id] FROM @alerts);
+            DELETE FROM [MonitoringAlerts] WHERE [Id] IN (SELECT [Id] FROM @alerts);
+            """);
+    }
+
+    /// <summary>The alerts of the rich seed's Customers.</summary>
+    internal static async Task<int> MonitoringAlertCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.MonitoringAlerts.IgnoreQueryFilters()
+            .CountAsync(alert => db.DomainUsers.Any(person => person.Id == alert.CustomerId && person.Email.StartsWith("rich-customer-")));
+    }
 }

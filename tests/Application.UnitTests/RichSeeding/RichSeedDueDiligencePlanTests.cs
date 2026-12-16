@@ -142,4 +142,25 @@ public class RichSeedDueDiligencePlanTests
         states.Select(state => state.State).ShouldBe(RichSeedDueDiligence.ReviewStateOrder.Take(states.Count));
         states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(states.Count);
     }
+
+    [Test]
+    public void TheAlertsByHand_AreOnApprovedCustomersOfTheirOwn_NotTheRestrictedOneAndNotOneTheReviewMakesDue()
+    {
+        // Account-monitoring §9.1: an alert left open, one closed as explained and one closed as not explained, each on
+        // its own Custodial Customer, those with no other part of the seed first.
+        foreach (var settings in new[] { Full, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m) })
+        {
+            var people = RichSeedPeople.Plan(settings);
+            var custodial = RichSeedDueDiligence.CustodialCustomers(settings, people);
+            var (restricted, _) = RichSeedDueDiligence.RestrictedCustomers(settings, people);
+            var review = RichSeedDueDiligence.ReviewCustomers(settings, people).Select(entry => entry.Customer).ToList();
+
+            var states = RichSeedDueDiligence.MonitoringCustomers(settings, people);
+
+            states.Select(state => state.State).ShouldBe(["Unexplained", "Open", "Explained"]);
+            states.Select(state => state.Customer.Email).Distinct().Count().ShouldBe(3);
+            states.ShouldAllBe(state => custodial.Contains(state.Customer));
+            states.Select(state => state.Customer).ShouldNotContain(customer => customer == restricted || review.Contains(customer));
+        }
+    }
 }
