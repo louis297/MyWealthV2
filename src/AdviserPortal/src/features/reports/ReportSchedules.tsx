@@ -26,6 +26,7 @@ import {
 import { hasFirmReport, takesBatch } from "@/features/reports/reportCatalog";
 import {
   balancesAtEndOf,
+  dueDiligenceRegisterCode,
   reportFor,
   reportForItem,
   reportScheduleStatus,
@@ -67,9 +68,15 @@ function openingPeriod(report: ReportCatalogItem | undefined): SchedulePeriod {
   return report?.code === "customer-statement" ? "LastQuarter" : "LastMonth";
 }
 
-/** D131: a new schedule of the Custodian Reconciliation Report opens after the daily reconciliation of 17:10 UTC. */
+/** D131: a new schedule of the Custodian Reconciliation Report opens after the daily reconciliation of 17:10 UTC;
+ * D132: one of the Due Diligence Register at 02:00. */
 function openingTime(report: ReportCatalogItem | undefined): string {
-  return report?.code === "custodian-reconciliation" ? "17:30" : "09:00";
+  return report?.code === "custodian-reconciliation" ? "17:30" : report?.code === dueDiligenceRegisterCode ? "02:00" : "09:00";
+}
+
+/** D132: a new schedule of the Due Diligence Register opens with "Yearly, on 1 July". */
+function openingPreset(report: ReportCatalogItem | undefined): CronPreset {
+  return report?.code === dueDiligenceRegisterCode ? "yearly" : "daily";
 }
 
 /** D119: the days of the month a schedule period may run on; on the 3rd the last day of a period has final prices. */
@@ -298,7 +305,9 @@ function ScheduleForm({
   const [clientMoneyAccountId, setClientMoneyAccountId] = useState(
     typeof parameters.clientMoneyAccountId === "string" ? parameters.clientMoneyAccountId : "",
   );
-  const [preset, setPreset] = useState<CronPreset>(parsed?.preset ?? "daily");
+  const [preset, setPreset] = useState<CronPreset>(
+    parsed?.preset ?? openingPreset(reports.find((item) => item.id === (editing?.reportId ?? (reports.length === 1 ? reports[0].id : "")))),
+  );
   const [safekeepingAccountId, setSafekeepingAccountId] = useState(
     typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : "",
   );
@@ -318,6 +327,8 @@ function ScheduleForm({
   const periodReport = forEveryCustomer || firmPeriodReport || periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
   const custodianReport = report?.code === "custodian-reconciliation";
+  // D132: the register's schedule has no parameter; each run counts the year to the day before it.
+  const registerReport = report?.code === dueDiligenceRegisterCode;
   const periodOnlyReport = forEveryCustomer || firmPeriodReport || periodOnlyReportCodes.includes(report?.code ?? "");
   const balancesReport = report?.code === "adviser-balances";
   const needsAdviser = balancesReport && role === roles.tenantAdmin;
@@ -349,6 +360,8 @@ function ScheduleForm({
       ? { clientMoneyAccountId }
       : custodianReport
         ? { safekeepingAccountId }
+        : registerReport
+        ? {}
         : forEveryCustomer || firmPeriodReport
         ? { period }
         : periodOnlyReport
@@ -418,6 +431,7 @@ function ScheduleForm({
             if (!editing) {
               setPeriod(openingPeriod(reports.find((item) => item.id === event.target.value)));
               setTime(openingTime(reports.find((item) => item.id === event.target.value)));
+              setPreset(openingPreset(reports.find((item) => item.id === event.target.value)));
             }
           }}
           required
@@ -502,7 +516,7 @@ function ScheduleForm({
             activeOnly
             keep={typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : undefined}
           />
-        ) : periodOnlyReport ? null : (
+        ) : periodOnlyReport || registerReport ? null : (
           <>
             <CheckField
               checked={pastBalances ? false : includeClosedAccounts}
@@ -543,6 +557,7 @@ function ScheduleForm({
           <SelectItem value="daily">Daily</SelectItem>
           <SelectItem value="weekly">Weekly</SelectItem>
           <SelectItem value="monthly">Monthly</SelectItem>
+          {registerReport ? <SelectItem value="yearly">Yearly, on 1 July</SelectItem> : null}
         </SelectField>
       )}
       <TextField
@@ -555,6 +570,7 @@ function ScheduleForm({
         required
       />
       {custodianReport ? <Muted>The daily reconciliation runs at 17:10 UTC. A later time prints the run of the same day.</Muted> : null}
+      {registerReport ? <Muted>Each run counts the year that ends on the day before it.</Muted> : null}
       <CheckField checked={isActive} onChange={(event) => setIsActive(event.target.checked)}>
         Active
       </CheckField>

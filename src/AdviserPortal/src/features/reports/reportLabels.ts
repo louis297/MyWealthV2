@@ -94,6 +94,9 @@ export function balancesAtEndOf(period: SchedulePeriod): string {
  * balances at its end; a schedule with no period reads as a run does.
  */
 export function scheduleParametersSummary(code: string | undefined, parameters: Record<string, unknown>): string | null {
+  if (code === dueDiligenceRegisterCode) {
+    return registerParametersSummary(parameters);
+  }
   if ("period" in parameters) {
     if (!isSchedulePeriod(parameters.period)) {
       return null;
@@ -101,4 +104,12 @@ export function scheduleParametersSummary(code: string | undefined, parameters: 
     return code === "adviser-balances" ? balancesAtEndOf(parameters.period) : schedulePeriodLabels[parameters.period];
   }
   return parametersSummary(parameters);
+}
+
+/** D132: the report whose parameters name the last day of a counting year, or none for the day before the run. */
+export const dueDiligenceRegisterCode = "due-diligence-register";
+
+/** D132: the year of a schedule or a run of the Due Diligence Register in words. */
+export function registerParametersSummary(parameters: Record<string, unknown>): string {
+  return typeof parameters.to === "string" ? `Year to ${parameters.to}` : "Year to the day before the run";
 }

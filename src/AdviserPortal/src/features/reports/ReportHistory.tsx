@@ -12,7 +12,13 @@ import {
 import { CustodianReportParameters, namesSafekeepingAccount } from "@/features/reports/CustodianReconciliationGenerate";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
-import { parametersSummary, reportExecutionStatusTone, reportFor } from "@/features/reports/reportLabels";
+import {
+  dueDiligenceRegisterCode,
+  parametersSummary,
+  registerParametersSummary,
+  reportExecutionStatusTone,
+  reportFor,
+} from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -116,6 +122,9 @@ export function ReportHistory({
                     <TableCell>
                       {namesSafekeepingAccount(item.parameters) ? (
                         <CustodianReportParameters parameters={item.parameters} />
+                      ) : catalog.data?.find((report) => report.id === item.reportId)?.code === dueDiligenceRegisterCode ? (
+                        // D132: the year of a run of the Due Diligence Register.
+                        registerParametersSummary(item.parameters)
                       ) : (
                         (parametersSummary(item.parameters) ?? "")
                       )}
