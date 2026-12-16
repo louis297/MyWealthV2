@@ -64,7 +64,7 @@ public class RequestReportCommandHandler(
         }
 
         var createPolicy = ReportScopes.CreatePolicy(report.Scope);
-        if (!RolePermissions.Has(role, createPolicy))
+        if (!currentUser.Holds(createPolicy))
         {
             throw new ForbiddenAccessException();
         }

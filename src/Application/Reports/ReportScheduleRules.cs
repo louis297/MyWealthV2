@@ -102,7 +102,7 @@ public static class ReportScheduleRules
         }
 
         var createPolicy = ReportScopes.CreatePolicy(report.Scope);
-        if (!RolePermissions.Has(role, createPolicy))
+        if (!currentUser.Holds(createPolicy))
         {
             throw new ForbiddenAccessException();
         }
@@ -119,7 +119,7 @@ public static class ReportScheduleRules
     {
         ArgumentNullException.ThrowIfNull(scheduled);
         ArgumentNullException.ThrowIfNull(registry);
-        if (!RolePermissions.Has(scheduled.Caller.Role, Policies.ReportsTenantCreate))
+        if (!scheduled.Caller.User.Holds(Policies.ReportsTenantCreate))
         {
             throw new ForbiddenAccessException();
         }

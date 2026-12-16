@@ -24,6 +24,10 @@ public class CurrentUser(IHttpContextAccessor httpContextAccessor, IApplicationD
 
     public User? Person => Snapshot?.User;
 
+    public bool Holds(string policy) =>
+        Snapshot is { } snapshot
+        && RolePermissions.Has(snapshot.User.Role, policy, snapshot.Tenant?.ComplianceReserved ?? false);
+
     private CurrentUserSnapshot? Snapshot
     {
         get

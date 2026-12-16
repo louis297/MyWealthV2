@@ -10,8 +10,7 @@ public sealed class AnyPermissionHandler(ICurrentUser currentUser) : Authorizati
         AuthorizationHandlerContext context,
         AnyPermissionRequirement requirement)
     {
-        if (currentUser.Role is { } role
-            && requirement.Policies.Any(policy => RolePermissions.Has(role, policy)))
+        if (requirement.Policies.Any(currentUser.Holds))
         {
             context.Succeed(requirement);
         }

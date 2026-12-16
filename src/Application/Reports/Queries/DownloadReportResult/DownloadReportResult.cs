@@ -28,7 +28,7 @@ public class DownloadReportResultHandler(
         var report = await db.Reports.AsNoTracking()
                          .SingleAsync(row => row.Id == execution.ReportId, cancellationToken);
         var readPolicy = ReportScopes.ReadPolicy(report.Scope);
-        if (!RolePermissions.Has(role, readPolicy))
+        if (!currentUser.Holds(readPolicy))
         {
             throw new ForbiddenAccessException();
         }

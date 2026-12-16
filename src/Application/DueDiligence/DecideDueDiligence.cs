@@ -93,7 +93,7 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
     {
         // Due-diligence-enhanced R1: from the caller and the body, before the Customer is loaded.
         if (ApproveEnhancedPermission.Refuses(
-                request.Level, policy => currentUser.Role is { } role && RolePermissions.Has(role, policy)))
+                request.Level, policy => currentUser.Holds(policy)))
         {
             throw new ForbiddenAccessException();
         }

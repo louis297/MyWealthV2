@@ -50,16 +50,15 @@ public class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCo
             .Must(isActive => isActive is null)
             .WithMessage("IsActive cannot be set.");
 
-        When(_ => currentUser.Role is { } role && RolePermissions.Has(role, Policies.CustomersManage), () =>
+        When(_ => currentUser.Holds(Policies.CustomersManage), () =>
         {
             RuleFor(command => command.AdviserId)
                 .NotEmpty()
                 .WithMessage("AdviserId is required.");
         });
 
-        When(_ => currentUser.Role is { } role
-                  && RolePermissions.Has(role, Policies.CustomersManageOwn)
-                  && !RolePermissions.Has(role, Policies.CustomersManage), () =>
+        When(_ => currentUser.Holds(Policies.CustomersManageOwn)
+                  && !currentUser.Holds(Policies.CustomersManage), () =>
         {
             RuleFor(command => command.AdviserId)
                 .Must(adviserId => adviserId is null || adviserId == currentUser.PublicId)
@@ -147,7 +146,7 @@ public class CreateCustomerCommandHandler(
         int tenantId,
         CancellationToken cancellationToken)
     {
-        if (currentUser.Role is { } role && RolePermissions.Has(role, Policies.CustomersManage))
+        if (currentUser.Holds(Policies.CustomersManage))
         {
             var publicId = adviserPublicId
                            ?? throw new NotFoundException("Adviser", "current");

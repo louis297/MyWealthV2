@@ -42,8 +42,7 @@ public static class MonitoringSettingsRule
 
     /// <summary>R33: whether <paramref name="currentUser"/> reads <c>monitoring</c> on the tenant item.</summary>
     public static bool Reads(ICurrentUser currentUser) =>
-        currentUser.Role is { } role
-        && (RolePermissions.Has(role, Policies.TenantsManage) || RolePermissions.Has(role, Policies.MonitoringAlertsManage));
+        currentUser.Holds(Policies.TenantsManage) || currentUser.Holds(Policies.MonitoringAlertsManage);
 
     public static TenantMonitoringDto ToDto(MonitoringSettings settings) =>
         new(

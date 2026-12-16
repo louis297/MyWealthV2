@@ -27,7 +27,7 @@ internal static class DividendReceipt
         string note,
         CancellationToken cancellationToken)
     {
-        if (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.CorporateActionsManage))
+        if (!currentUser.Holds(Policies.CorporateActionsManage))
         {
             throw new ForbiddenAccessException();
         }

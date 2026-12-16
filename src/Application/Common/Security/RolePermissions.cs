@@ -85,6 +85,8 @@ public static class RolePermissions
         ]
     };
 
-    public static bool Has(UserRole role, string policy) =>
+    /// <summary>Compliance-role R18: what <paramref name="role"/> holds in a Tenant whose <c>ComplianceReserved</c> is
+    /// <paramref name="complianceReserved"/>. A request asks through <c>ICurrentUser.Holds</c>.</summary>
+    public static bool Has(UserRole role, string policy, bool complianceReserved) =>
         Map.TryGetValue(role, out var policies) && policies.Contains(policy);
 }

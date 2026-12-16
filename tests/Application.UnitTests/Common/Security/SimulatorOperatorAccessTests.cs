@@ -18,7 +18,7 @@ public class SimulatorOperatorAccessTests
     [TestCaseSource(nameof(AllPolicies))]
     public void RolePermissions_GrantsTheOperatorNothing(string policy)
     {
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(UserRole.SystemAdmin, false)]

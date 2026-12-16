@@ -24,11 +24,7 @@ public static class ReviewReasonAccess
             })
             .ToList();
 
-    /// <summary>The kinds <paramref name="role"/> may read.</summary>
-    public static IReadOnlyList<ReviewReasonKind> Readable(UserRole role) =>
-        Readable(policy => RolePermissions.Has(role, policy));
-
     /// <summary>The kinds the current user may read; none without a role.</summary>
     public static IReadOnlyList<ReviewReasonKind> Readable(ICurrentUser currentUser) =>
-        currentUser.Role is { } role ? Readable(role) : [];
+        currentUser.Role is null ? [] : Readable(currentUser.Holds);
 }

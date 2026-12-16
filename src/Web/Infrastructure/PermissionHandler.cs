@@ -10,7 +10,7 @@ public sealed class PermissionHandler(ICurrentUser currentUser) : AuthorizationH
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
-        if (currentUser.Role is { } role && RolePermissions.Has(role, requirement.Policy))
+        if (currentUser.Holds(requirement.Policy))
         {
             context.Succeed(requirement);
         }

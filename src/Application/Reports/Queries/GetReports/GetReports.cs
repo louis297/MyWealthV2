@@ -19,7 +19,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
     {
         var role = currentUser.Role ?? throw new UnauthorizedAccessException();
         var tenantId = currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
-        var scopes = ReadableScopes(role, request.Scope);
+        var scopes = ReadableScopes(currentUser.Holds, request.Scope);
 
         var rows = await (
             from grant in db.TenantReports.AsNoTracking()
@@ -48,12 +48,12 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
         }).ToList();
     }
 
-    private static IReadOnlyList<string> ReadableScopes(Domain.Enums.UserRole role, string? scope)
+    private static IReadOnlyList<string> ReadableScopes(Func<string, bool> holds, string? scope)
     {
         if (string.IsNullOrWhiteSpace(scope))
         {
             return ReportScopes.All
-                .Where(item => RolePermissions.Has(role, ReadPolicy(item)))
+                .Where(item => holds(ReadPolicy(item)))
                 .ToList();
         }
 
@@ -64,7 +64,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
             ]);
         }
 
-        if (!RolePermissions.Has(role, ReadPolicy(scope)))
+        if (!holds(ReadPolicy(scope)))
         {
             throw new ForbiddenAccessException();
         }

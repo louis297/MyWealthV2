@@ -152,7 +152,7 @@ public class MatchScreeningHitCommandHandler(IApplicationDbContext db, ICurrentU
         var (customer, hit) = await ScreeningHitActions.LoadAsync(db, currentUser, request, cancellationToken);
 
         // R1: after the hit was found in the caller's scope, from the caller and the kind of the hit.
-        if (SanctionsMatchPermission.Refuses(hit.Kind, policy => currentUser.Role is { } role && RolePermissions.Has(role, policy)))
+        if (SanctionsMatchPermission.Refuses(hit.Kind, policy => currentUser.Holds(policy)))
         {
             throw new ForbiddenAccessException();
         }

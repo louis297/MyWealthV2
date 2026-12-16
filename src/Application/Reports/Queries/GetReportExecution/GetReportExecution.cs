@@ -35,7 +35,7 @@ public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUs
                       }).SingleOrDefaultAsync(cancellationToken)
                   ?? throw new NotFoundException("ReportExecution", request.Id);
 
-        if (!RolePermissions.Has(role, ReportScopes.ReadPolicy(row.Scope)))
+        if (!currentUser.Holds(ReportScopes.ReadPolicy(row.Scope)))
         {
             throw new ForbiddenAccessException();
         }

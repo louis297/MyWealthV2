@@ -58,7 +58,9 @@ public class ReviewReasonAccessTests
     [Test]
     public void TheRolesOfToday_ReadAsTheRuleSays()
     {
-        ReviewReasonAccess.Readable(UserRole.TenantAdmin).ShouldBe(Enum.GetValues<ReviewReasonKind>());
-        ReviewReasonAccess.Readable(UserRole.Adviser).ShouldBe(Everyone);
+        ReviewReasonAccess.Readable(policy => RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false))
+            .ShouldBe(Enum.GetValues<ReviewReasonKind>());
+        ReviewReasonAccess.Readable(policy => RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false))
+            .ShouldBe(Everyone);
     }
 }

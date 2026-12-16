@@ -82,7 +82,7 @@ public static class ScreeningReader
 {
     /// <summary>R1, R41: whether the caller reads the screening, its hits and the two indicators of R38.</summary>
     public static bool ReadsScreening(ICurrentUser currentUser) =>
-        currentUser.Role is { } role && RolePermissions.Has(role, Policies.DueDiligenceScreen);
+        currentUser.Holds(Policies.DueDiligenceScreen);
 
     /// <summary>R16 for <paramref name="record"/>, from <paramref name="screenings"/> and <paramref name="hits"/> of its
     /// parties.</summary>

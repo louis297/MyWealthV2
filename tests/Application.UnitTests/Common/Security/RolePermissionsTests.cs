@@ -37,7 +37,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.TenantsRead, false)]
     public void Has_MatchesPhase1Map(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -47,7 +47,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.SimulatorOperator, false)]
     public void DueDiligenceApprove_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
-        RolePermissions.Has(role, Policies.DueDiligenceApprove).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.DueDiligenceApprove, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -58,7 +58,7 @@ public class RolePermissionsTests
     public void DueDiligenceApproveEnhanced_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
         Policies.DueDiligenceApproveEnhanced.ShouldBe("due-diligence.approve-enhanced");
-        RolePermissions.Has(role, Policies.DueDiligenceApproveEnhanced).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.DueDiligenceApproveEnhanced, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -69,7 +69,7 @@ public class RolePermissionsTests
     public void DueDiligenceScreen_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
         Policies.DueDiligenceScreen.ShouldBe("due-diligence.screen");
-        RolePermissions.Has(role, Policies.DueDiligenceScreen).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.DueDiligenceScreen, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -79,7 +79,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.SimulatorOperator, false)]
     public void CustomersRestrict_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
-        RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.CustomersRestrict, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -91,8 +91,8 @@ public class RolePermissionsTests
     {
         Policies.MonitoringAlertsManage.ShouldBe("monitoring-alerts.manage");
         Policies.SuspicionRecordsManage.ShouldBe("suspicion-records.manage");
-        RolePermissions.Has(role, Policies.MonitoringAlertsManage).ShouldBe(expected);
-        RolePermissions.Has(role, Policies.SuspicionRecordsManage).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.MonitoringAlertsManage, complianceReserved: false).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.SuspicionRecordsManage, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, false)]
@@ -103,22 +103,22 @@ public class RolePermissionsTests
     public void DueDiligenceFile_IsTheTenantAdminsOnly(UserRole role, bool expected)
     {
         Policies.DueDiligenceFile.ShouldBe("due-diligence.file");
-        RolePermissions.Has(role, Policies.DueDiligenceFile).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.DueDiligenceFile, complianceReserved: false).ShouldBe(expected);
     }
 
     // Due-diligence-file-and-register R18: a file reads through four permissions, so every role that holds it holds them.
     [Test]
     public void EveryRoleThatHoldsDueDiligenceFile_HoldsTheFourItReadsThrough()
     {
-        var holders = Enum.GetValues<UserRole>().Where(role => RolePermissions.Has(role, Policies.DueDiligenceFile)).ToList();
+        var holders = Enum.GetValues<UserRole>().Where(role => RolePermissions.Has(role, Policies.DueDiligenceFile, complianceReserved: false)).ToList();
 
         holders.ShouldNotBeEmpty();
         foreach (var role in holders)
         {
-            RolePermissions.Has(role, Policies.DueDiligenceApprove).ShouldBeTrue(role.ToString());
-            RolePermissions.Has(role, Policies.DueDiligenceScreen).ShouldBeTrue(role.ToString());
-            RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBeTrue(role.ToString());
-            RolePermissions.Has(role, Policies.MonitoringAlertsManage).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.DueDiligenceApprove, complianceReserved: false).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.DueDiligenceScreen, complianceReserved: false).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.CustomersRestrict, complianceReserved: false).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.MonitoringAlertsManage, complianceReserved: false).ShouldBeTrue(role.ToString());
         }
     }
 
@@ -136,7 +136,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.InstrumentsManage, false)]
     public void Has_MatchesInstrumentsMap(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, Policies.AccountsRead, true)]
@@ -153,7 +153,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.AccountsManage, false)]
     public void Has_MatchesAccountsMap(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, Policies.TransactionsRead, true)]
@@ -170,7 +170,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.TransactionsAdjust, false)]
     public void Has_MatchesTransactionsMap(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, Policies.ReportsCustomerRead, false)]
@@ -199,7 +199,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.ReportsTenantCreate, false)]
     public void Has_MatchesReportsMap(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.SystemAdmin, Policies.PortfoliosRead, true)]
@@ -212,7 +212,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.Customer, Policies.PortfoliosManage, false)]
     public void Has_MatchesPortfoliosMap(UserRole role, string policy, bool expected)
     {
-        RolePermissions.Has(role, policy).ShouldBe(expected);
+        RolePermissions.Has(role, policy, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.TenantAdmin, true)]
@@ -222,7 +222,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.SimulatorOperator, false)]
     public void StatementLinesManage_IsTenantAdminOnly(UserRole role, bool expected)
     {
-        RolePermissions.Has(role, Policies.StatementLinesManage).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.StatementLinesManage, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(UserRole.TenantAdmin, true)]
@@ -232,7 +232,7 @@ public class RolePermissionsTests
     [TestCase(UserRole.SimulatorOperator, false)]
     public void BankReconciliationsManage_IsTenantAdminOnly(UserRole role, bool expected)
     {
-        RolePermissions.Has(role, Policies.BankReconciliationsManage).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.BankReconciliationsManage, complianceReserved: false).ShouldBe(expected);
     }
 
     [TestCase(Policies.NominatedBankAccountsRead, true, true, true)]
@@ -240,11 +240,11 @@ public class RolePermissionsTests
     [TestCase(Policies.NominatedBankAccountsVerify, true, false, false)]
     public void NominatedBankAccounts_MatchTheWithdrawalsGrants(string policy, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.WithdrawalsRead, true, true, true)]
@@ -252,22 +252,22 @@ public class RolePermissionsTests
     [TestCase(Policies.WithdrawalsApprove, true, false, false)]
     public void Withdrawals_MatchTheWithdrawalsGrants(string policy, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.AccountClosuresRead, true, true, true)]
     [TestCase(Policies.AccountClosuresRequest, true, true, false)]
     public void AccountClosures_MatchTheAccountClosureGrants(string policy, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.InterestRatesRead, false, true, true, false)]
@@ -276,22 +276,22 @@ public class RolePermissionsTests
     [TestCase(Policies.InterestRunsStart, true, false, false, false)]
     public void Interest_MatchTheInterestRunGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBe(systemAdmin);
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.ValuationRunsRead, true, true, false, false)]
     [TestCase(Policies.ValuationRunsStart, true, false, false, false)]
     public void Valuations_MatchTheValuationRunGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBe(systemAdmin);
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     // advisory-fee-accrual R1: the runs are read by a SystemAdmin and a TenantAdmin and started by a SystemAdmin; the
@@ -304,11 +304,11 @@ public class RolePermissionsTests
     [TestCase(Policies.AdvisoryFeeChargesWaive, false, true, false, false)]
     public void AdvisoryFees_MatchTheAdvisoryFeeGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBe(systemAdmin);
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     // tenant-admin-ledger-reads R1: the two reads are a SystemAdmin's and a TenantAdmin's; a repair stays tenants.manage.
@@ -317,62 +317,62 @@ public class RolePermissionsTests
     [TestCase(Policies.TenantsManage, true, false, false, false)]
     public void Ledger_MatchTheLedgerReadGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBe(systemAdmin);
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.OrdersRead, true, true, true)]
     [TestCase(Policies.OrdersPlace, true, true, false)]
     public void Orders_MatchTheOrderGrants(string policy, bool tenantAdmin, bool adviser, bool customer)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [Test]
     public void MigrationBatchesManage_IsTenantAdminOnly()
     {
-        RolePermissions.Has(UserRole.TenantAdmin, Policies.MigrationBatchesManage).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, Policies.MigrationBatchesManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.Customer, Policies.MigrationBatchesManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, Policies.MigrationBatchesManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, Policies.MigrationBatchesManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.MigrationBatchesManage, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.MigrationBatchesManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.Customer, Policies.MigrationBatchesManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.MigrationBatchesManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, Policies.MigrationBatchesManage, complianceReserved: false).ShouldBeFalse();
     }
 
     [Test]
     public void PeriodCloseManage_IsTenantAdminOnly()
     {
         // Period-close R1: a SystemAdmin reads the close date on the Tenant item and cannot change it.
-        RolePermissions.Has(UserRole.TenantAdmin, Policies.PeriodCloseManage).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, Policies.PeriodCloseManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.Customer, Policies.PeriodCloseManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, Policies.PeriodCloseManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, Policies.PeriodCloseManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.PeriodCloseManage, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.PeriodCloseManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.Customer, Policies.PeriodCloseManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.PeriodCloseManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, Policies.PeriodCloseManage, complianceReserved: false).ShouldBeFalse();
     }
 
     [Test]
     public void InKindTransfersRead_IsTenantAdminAdviserAndCustomer()
     {
-        RolePermissions.Has(UserRole.TenantAdmin, Policies.InKindTransfersRead).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, Policies.InKindTransfersRead).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Customer, Policies.InKindTransfersRead).ShouldBeTrue();
-        RolePermissions.Has(UserRole.SystemAdmin, Policies.InKindTransfersRead).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, Policies.InKindTransfersRead).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.InKindTransfersRead, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.InKindTransfersRead, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Customer, Policies.InKindTransfersRead, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.InKindTransfersRead, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, Policies.InKindTransfersRead, complianceReserved: false).ShouldBeFalse();
     }
 
     [Test]
     public void InKindTransfersRequest_IsTenantAdminAndAdviser()
     {
-        RolePermissions.Has(UserRole.TenantAdmin, Policies.InKindTransfersRequest).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, Policies.InKindTransfersRequest).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Customer, Policies.InKindTransfersRequest).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, Policies.InKindTransfersRequest).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.InKindTransfersRequest, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.InKindTransfersRequest, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Customer, Policies.InKindTransfersRequest, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.InKindTransfersRequest, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.InKindTransfersApprove)]
@@ -380,31 +380,31 @@ public class RolePermissionsTests
     [TestCase(Policies.CustodianReconciliationsManage)]
     public void InKindTransferAdminPermissions_AreTenantAdminOnly(string policy)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
     [Test]
     public void TradeSettlementsManage_IsTenantAdminOnly()
     {
-        RolePermissions.Has(UserRole.TenantAdmin, Policies.TradeSettlementsManage).ShouldBeTrue();
-        RolePermissions.Has(UserRole.Adviser, Policies.TradeSettlementsManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.Customer, Policies.TradeSettlementsManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, Policies.TradeSettlementsManage).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, Policies.TradeSettlementsManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.TradeSettlementsManage, complianceReserved: false).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.TradeSettlementsManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.Customer, Policies.TradeSettlementsManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.TradeSettlementsManage, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, Policies.TradeSettlementsManage, complianceReserved: false).ShouldBeFalse();
     }
 
     [TestCase(Policies.CorporateActionsRead, true, true)]
     [TestCase(Policies.CorporateActionsManage, true, false)]
     public void CorporateActions_MatchTheCorporateActionGrants(string policy, bool tenantAdmin, bool adviser)
     {
-        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
-        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
-        RolePermissions.Has(UserRole.Customer, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBeFalse();
-        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+        RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy, complianceReserved: false).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 }

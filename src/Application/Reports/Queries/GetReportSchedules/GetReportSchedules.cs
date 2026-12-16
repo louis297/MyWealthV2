@@ -25,7 +25,7 @@ public class GetReportSchedulesQueryHandler(
     {
         var role = currentUser.Role ?? throw new UnauthorizedAccessException();
         var tenantId = currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
-        var scopes = ReadableScopes(role, request.Scope);
+        var scopes = ReadableScopes(currentUser.Holds, request.Scope);
 
         var rows = await (
             from schedule in db.ReportSchedules.AsNoTracking()
@@ -57,7 +57,7 @@ public class GetReportSchedulesQueryHandler(
             var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
             // Report-batches R20: a schedule for every Customer is the firm's, listed for a TenantAdmin only.
             var visible = row.EveryCustomer
-                ? RolePermissions.Has(role, Policies.ReportsTenantRead)
+                ? currentUser.Holds(Policies.ReportsTenantRead)
                 : registry.FindScheduled(row.Code) is { } requests
                     ? requests.IsScheduleVisible(parameters, caller, customerAdvisers)
                     : role != UserRole.Customer;
@@ -97,12 +97,12 @@ public class GetReportSchedulesQueryHandler(
             EveryCustomer = everyCustomer
         };
 
-    private static IReadOnlyList<string> ReadableScopes(UserRole role, string? scope)
+    private static IReadOnlyList<string> ReadableScopes(Func<string, bool> holds, string? scope)
     {
         if (string.IsNullOrWhiteSpace(scope))
         {
             return ReportScopes.All
-                .Where(item => RolePermissions.Has(role, ReadPolicy(item)))
+                .Where(item => holds(ReadPolicy(item)))
                 .ToList();
         }
 
@@ -113,7 +113,7 @@ public class GetReportSchedulesQueryHandler(
             ]);
         }
 
-        if (!RolePermissions.Has(role, ReadPolicy(scope)))
+        if (!holds(ReadPolicy(scope)))
         {
             throw new ForbiddenAccessException();
         }
