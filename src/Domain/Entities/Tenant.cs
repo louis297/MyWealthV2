@@ -124,6 +124,7 @@ public class Tenant : BaseAuditableEntity
         tenant.SetScreening(ScreeningSettings.Starting);
         tenant.SetReview(ReviewSettings.Starting);
         tenant.SetMonitoring(MonitoringSettings.Starting);
+        tenant.SetRecordKeeping(RecordKeepingSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
     }
@@ -228,6 +229,15 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Due-diligence-file-and-register R11: both numbers, replaced together.</summary>
     public void SetRecordKeeping(RecordKeepingSettings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (RecordKeepingRow is null)
+        {
+            RecordKeepingRow = TenantRecordKeepingSettings.From(settings);
+        }
+        else
+        {
+            RecordKeepingRow.Apply(settings);
+        }
     }
 
     /// <summary>Account-monitoring R30: the rules and their numbers, replaced together.</summary>
