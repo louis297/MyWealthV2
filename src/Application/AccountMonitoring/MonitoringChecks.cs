@@ -235,6 +235,50 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
             }
         }
 
+        // R12: InAndOut, what came in within the window that ends on the day of the request against what is asked out.
+        if (settings.Runs(MonitoringRule.InAndOut) && withdrawals.Count > 0)
+        {
+            var days = settings.InAndOutDays.For(context.Band);
+            var percent = settings.InAndOutPercent;
+            var asked = await WithdrawalsOfAsync(customerId, cancellationToken);
+            foreach (var withdrawal in withdrawals.OrderBy(row => row.Id))
+            {
+                var to = UtcDay(withdrawal.RequestedAt);
+                var from = to.AddDays(-days);
+                var paidIn = await fold.SumAsync(
+                    deposits.Where(row => !row.Reversed && row.ValueDate >= from && row.ValueDate <= to)
+                        .Select(row => (row.Amount, row.Currency, row.ValueDate)),
+                    withdrawal.Currency,
+                    cancellationToken);
+
+                // This withdrawal, and every other one asked for in the window before it that is still asked for.
+                var others = asked.Where(row => row.Id < withdrawal.Id
+                                                && UtcDay(row.RequestedAt) >= from
+                                                && UtcDay(row.RequestedAt) <= to
+                                                && !Withdrawn.Contains(row.Status))
+                    .Select(row => (row.Amount, row.Currency, UtcDay(row.RequestedAt)));
+                var paidOut = await fold.SumAsync(
+                    others.Prepend((withdrawal.Amount, withdrawal.Currency, to)), withdrawal.Currency, cancellationToken);
+                if (MonitoringRules.InAndOut(paidIn.Amount, paidOut.Amount, percent))
+                {
+                    Raise(MonitoringRule.InAndOut, withdrawal.AccountId, withdrawal.Id, new
+                    {
+                        amount = InCurrency(withdrawal.Amount, withdrawal.Currency),
+                        currency = withdrawal.Currency,
+                        paidIn = paidIn.Amount,
+                        paidOut = paidOut.Amount,
+                        deposits = paidIn.Count,
+                        withdrawals = paidOut.Count,
+                        days,
+                        percent,
+                        from,
+                        to,
+                        complete = paidIn.Complete && paidOut.Complete
+                    });
+                }
+            }
+        }
+
         // R14: OwnerChange, the flag of the transfer, in either direction.
         if (settings.Runs(MonitoringRule.OwnerChange))
         {
@@ -281,6 +325,24 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
                 row.Id, row.AccountId, row.ValueDate, row.PayerName, row.PayerAccount, row.Amount, row.Currency.Trim(), row.Reversed))
             .OrderBy(row => row.Id)
             .ToList();
+    }
+
+    /// <summary>R12: the withdrawals that are no longer asked for.</summary>
+    private static readonly WithdrawalStatus[] Withdrawn =
+        [WithdrawalStatus.Rejected, WithdrawalStatus.Cancelled, WithdrawalStatus.Failed, WithdrawalStatus.Returned];
+
+    /// <summary>R12: the withdrawals of the Customer from Custodial accounts.</summary>
+    private async Task<List<NewWithdrawal>> WithdrawalsOfAsync(int customerId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from withdrawal in db.Withdrawals.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters() on withdrawal.AccountId equals account.Id
+                where account.CustomerId == customerId && account.CustodyMode == CustodyMode.Custodial
+                select new NewWithdrawal(
+                    withdrawal.Id, account.Id, account.CustomerId, withdrawal.RequestedAt, withdrawal.NominatedBankAccountId,
+                    withdrawal.Amount, withdrawal.Currency, withdrawal.Status))
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => row with { Currency = row.Currency.Trim() }).ToList();
     }
 
     /// <summary>An amount with the decimal places of its currency, as the routes show amounts.</summary>
@@ -344,7 +406,7 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
             .OrderBy(user => user.Id)
             .Select(user => new FactCustomer(user.Id, user.PublicId))
             .ToListAsync(cancellationToken);
-        return new NewFacts(customers, deposits, withdrawals, transfers);
+        return new NewFacts(customers, deposits, withdrawals.Select(row => row with { Currency = row.Currency.Trim() }).ToList(), transfers);
     }
 
     private sealed record FactCustomer(int Id, Guid PublicId);

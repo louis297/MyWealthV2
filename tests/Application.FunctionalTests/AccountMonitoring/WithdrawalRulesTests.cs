@@ -96,6 +96,116 @@ public class WithdrawalRulesTests : TestBase
         (await MonitoringDb.CheckAsync(world.Tenant.Id)).Written.ShouldBe(0);
     }
 
+    [TestCase(500, true)]
+    [TestCase(499, false)]
+    public async Task AWithdrawalAfterADepositOfTheWindow_RaisesInAndOut_WhenTheSmallerIsAtLeastThePercentOfTheLarger(int amount, bool raises)
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 1000m);
+        await world.RequestAsync(amount);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).Count.ShouldBe(raises ? 1 : 0);
+    }
+
+    [Test]
+    public async Task TheDetailOfInAndOut_HoldsTheAmountsTheCountsAndTheWindow()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 1000m);
+        var withdrawal = await world.RequestAsync(600m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        var alert = (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldHaveSingleItem();
+        var item = await MonitoringHttp.GetAsync(world.TenantAdmin, $"/monitoring-alerts/{alert.PublicId}");
+        item.GetProperty("subject").GetProperty("id").GetGuid().ShouldBe(withdrawal);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        JsonSerializer.Serialize(item.GetProperty("detail")).ShouldBe(
+            $$"""{"amount":600.00,"currency":"USD","paidIn":1000.00,"paidOut":600.00,"deposits":1,"withdrawals":1,"days":7,"percent":50,"from":"{{today.AddDays(-7):yyyy-MM-dd}}","to":"{{today:yyyy-MM-dd}}","complete":true}""");
+    }
+
+    [Test]
+    public async Task OneWithdrawal_RaisesAnAlertOfEachOfTwoRules()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 1000m);
+        await world.RequestAsync(600m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        (await MonitoringDb.AlertsAsync(world.Customer.PublicId))
+            .Where(alert => alert.SubjectKind == AlertSubjectKind.Withdrawal)
+            .Select(alert => alert.Rule).Order().ShouldBe([MonitoringRule.InAndOut, MonitoringRule.NewPayee]);
+    }
+
+    [Test]
+    public async Task ADepositBeforeTheWindow_IsNotCounted()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 0m);
+        await MonitoringFacts.DepositAsync(world.AccountId, 1000m, valueDate: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-8));
+        await world.RequestAsync(900m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task TheDaysOfTheWindow_AreThoseOfTheBand()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 0m);
+        await MonitoringDb.SetBandAsync(world.Customer.PublicId, RiskBand.Medium);
+        await MonitoringFacts.DepositAsync(world.AccountId, 1000m, valueDate: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10));
+        await world.RequestAsync(900m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        var alert = (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldHaveSingleItem();
+        JsonDocument.Parse(alert.DetailJson!).RootElement.GetProperty("days").GetInt32().ShouldBe(14);
+    }
+
+    [Test]
+    public async Task TwoWithdrawalsThatTogetherPassTheLine_RaiseTheAlertOnTheSecond()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 1000m);
+        await world.RequestAsync(300m);
+        var second = await world.RequestAsync(250m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        var alert = (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldHaveSingleItem();
+        var detail = JsonDocument.Parse(alert.DetailJson!).RootElement;
+        detail.GetProperty("paidOut").GetDecimal().ShouldBe(550m);
+        detail.GetProperty("withdrawals").GetInt32().ShouldBe(2);
+        (await MonitoringHttp.GetAsync(world.TenantAdmin, $"/monitoring-alerts/{alert.PublicId}"))
+            .GetProperty("subject").GetProperty("id").GetGuid().ShouldBe(second);
+    }
+
+    [TestCase("reject")]
+    [TestCase("cancel")]
+    public async Task ARejectedOrCancelledWithdrawal_IsLeftOutOfWhatIsAskedOut(string action)
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 1000m);
+        var first = await world.RequestAsync(300m);
+        var token = action == "reject" ? world.TenantAdmin : world.Adviser;
+        (await WithdrawalHttp.ActAsync(token, first, action, "Not now.")).StatusCode.ShouldBe(System.Net.HttpStatusCode.NoContent);
+        await world.RequestAsync(250m);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task NothingCameIn_RaisesNoInAndOut()
+    {
+        var world = await WithdrawalWorld.CreateAsync(funding: 0m);
+        await WithdrawalDb.InsertAsync(world.AccountId, 100m, WithdrawalStatus.Requested);
+
+        await MonitoringDb.CheckAsync(world.Tenant.Id);
+
+        (await AlertsOfAsync(world.Customer.PublicId, MonitoringRule.InAndOut)).ShouldBeEmpty();
+    }
+
     private static async Task<Guid> PayeeOfAsync(int nominatedBankAccountId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();

@@ -29,4 +29,9 @@ public static class MonitoringRules
     /// 100. An expectation of 0 is an expectation: the first deposit passes it.</summary>
     public static bool DepositsExceed(decimal received, decimal expected, int percent) =>
         received > expected * percent / 100m;
+
+    /// <summary>R12: something came in, and the smaller of what came in and what is asked out is at least
+    /// <paramref name="percent"/> percent of the larger.</summary>
+    public static bool InAndOut(decimal paidIn, decimal paidOut, int percent) =>
+        throw new NotImplementedException();
 }

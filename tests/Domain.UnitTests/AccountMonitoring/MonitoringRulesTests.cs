@@ -84,4 +84,23 @@ public class MonitoringRulesTests
         MonitoringRules.DepositsExceed(0.01m, 0m, 200).ShouldBeTrue();
         MonitoringRules.DepositsExceed(0m, 0m, 200).ShouldBeFalse();
     }
+
+    [TestCase("0", "140000", false)]
+    [TestCase("150000", "140000", true)]
+    [TestCase("1000", "490", false)]
+    [TestCase("1000", "500", true)]
+    [TestCase("1000", "1000", true)]
+    [TestCase("490", "1000", false)]
+    [TestCase("500", "1000", true)]
+    public void InAndOut_TheSmallerIsAShareOfTheLarger_InBothOrders(string paidIn, string paidOut, bool raises)
+    {
+        MonitoringRules.InAndOut(decimal.Parse(paidIn), decimal.Parse(paidOut), 50).ShouldBe(raises);
+    }
+
+    [Test]
+    public void InAndOut_At100Percent_TheTwoAreEqual()
+    {
+        MonitoringRules.InAndOut(1000m, 1000m, 100).ShouldBeTrue();
+        MonitoringRules.InAndOut(1000m, 999.99m, 100).ShouldBeFalse();
+    }
 }
