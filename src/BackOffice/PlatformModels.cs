@@ -36,6 +36,22 @@ public sealed record TenantAdminPage(
     int PageSize,
     int TotalCount);
 
+/// <summary>BO37: a compliance officer, the item of a TenantAdmin.</summary>
+public sealed record ComplianceOfficerItem(
+    Guid Id,
+    Guid TenantId,
+    string Name,
+    string Email,
+    string Status,
+    bool IsActive,
+    string RowVersion);
+
+public sealed record ComplianceOfficerPage(
+    IReadOnlyList<ComplianceOfficerItem> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);
+
 public sealed record ReportGrantItem(
     Guid Id,
     string Code,

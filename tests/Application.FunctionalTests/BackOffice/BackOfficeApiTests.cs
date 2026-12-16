@@ -121,6 +121,46 @@ public class BackOfficeApiTests
     }
 
     [Test]
+    public async Task ComplianceOfficerCalls_UseTheirRoutes_WithTheRowVersion()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":20,"totalCount":0}""");
+        api.Enqueue(HttpStatusCode.OK, AdminJson());
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{PersonId}}"}""");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        await platform.ListComplianceOfficersAsync(1, 20, TenantId, true, "morgan");
+        var item = await platform.GetComplianceOfficerAsync(PersonId);
+        await platform.CreateComplianceOfficerAsync(TenantId, "Morgan", "morgan@firm", "Password1!");
+        await platform.UpdateComplianceOfficerAsync(PersonId, "Morgan R", "rv1");
+        await platform.DisableComplianceOfficerAsync(PersonId, "rv1");
+        await platform.EnableComplianceOfficerAsync(PersonId, "rv2");
+
+        item.Id.ShouldBe(PersonId);
+        AssertRequest(
+            api.Requests[0],
+            "GET",
+            $"/users/compliance-officers?page=1&pageSize=20&tenantId={TenantId}&enabledOnly=true&search=morgan");
+        AssertRequest(api.Requests[1], "GET", $"/users/compliance-officers/{PersonId}");
+        AssertRequest(api.Requests[2], "POST", "/users/compliance-officers");
+        Body(api.Requests[2]).GetProperty("tenantId").GetGuid().ShouldBe(TenantId);
+        Body(api.Requests[2]).GetProperty("name").GetString().ShouldBe("Morgan");
+        Body(api.Requests[2]).GetProperty("email").GetString().ShouldBe("morgan@firm");
+        Body(api.Requests[2]).GetProperty("password").GetString().ShouldBe("Password1!");
+        AssertRequest(api.Requests[3], "PUT", $"/users/compliance-officers/{PersonId}");
+        Body(api.Requests[3]).GetProperty("name").GetString().ShouldBe("Morgan R");
+        Body(api.Requests[3]).GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        Body(api.Requests[3]).TryGetProperty("email", out _).ShouldBeFalse();
+        AssertRequest(api.Requests[4], "POST", $"/users/compliance-officers/{PersonId}/disable");
+        Body(api.Requests[4]).GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        AssertRequest(api.Requests[5], "POST", $"/users/compliance-officers/{PersonId}/enable");
+        Body(api.Requests[5]).GetProperty("rowVersion").GetString().ShouldBe("rv2");
+    }
+
+    [Test]
     public async Task ReportGrantCalls_UseTheExistingShapes()
     {
         var api = new ScriptedHandler();

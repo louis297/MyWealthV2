@@ -28,6 +28,19 @@ public interface IPlatformApi
 
     Task EnableTenantAdminAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
+    /// <summary>BO37: the people of the role ComplianceOfficer, as the TenantAdmins.</summary>
+    Task<ComplianceOfficerPage> ListComplianceOfficersAsync(int page, int pageSize, Guid? tenantId, bool? enabledOnly, string? search, CancellationToken cancellationToken = default);
+
+    Task<ComplianceOfficerItem> GetComplianceOfficerAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateComplianceOfficerAsync(Guid tenantId, string name, string email, string password, CancellationToken cancellationToken = default);
+
+    Task UpdateComplianceOfficerAsync(Guid id, string name, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task DisableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ReportGrantItem>> ListReportGrantsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
     Task GrantReportAsync(Guid tenantId, Guid reportId, CancellationToken cancellationToken = default);

@@ -134,6 +134,26 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             RowVersion(rowVersion),
             cancellationToken);
 
+    public Task<ComplianceOfficerPage> ListComplianceOfficersAsync(
+        int page, int pageSize, Guid? tenantId, bool? enabledOnly, string? search, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
+    public Task<ComplianceOfficerItem> GetComplianceOfficerAsync(Guid id, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
+    public Task<Guid> CreateComplianceOfficerAsync(
+        Guid tenantId, string name, string email, string password, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
+    public Task UpdateComplianceOfficerAsync(Guid id, string name, string rowVersion, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
+    public Task DisableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
+    public Task EnableComplianceOfficerAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
+
     public Task<IReadOnlyList<ReportGrantItem>> ListReportGrantsAsync(
         Guid tenantId,
         CancellationToken cancellationToken = default) =>
