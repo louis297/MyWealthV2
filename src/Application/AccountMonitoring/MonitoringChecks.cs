@@ -32,10 +32,61 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
     /// <summary>Checks the Tenant <paramref name="tenantId"/>, started at <paramref name="now"/>.</summary>
     public virtual async Task<MonitoringCheckOutcome> CheckAsync(int tenantId, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        await Task.CompletedTask;
-        _facts = null;
-        _ = (db, logger, tenantId, now);
-        return new MonitoringCheckOutcome(0, 0, 0);
+        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken);
+        var settings = tenant.Monitoring;
+
+        // R19: a Tenant created after the script has no row yet; it is checked through the time it was created.
+        var checkedThrough = await db.MonitoringCheckStates.IgnoreQueryFilters().AsNoTracking()
+                                 .Where(state => state.TenantId == tenantId)
+                                 .Select(state => (DateTimeOffset?)state.CheckedThrough)
+                                 .SingleOrDefaultAsync(cancellationToken)
+                             ?? tenant.Created;
+        var facts = await NewFactsAsync(tenantId, checkedThrough - Overlap, cancellationToken);
+        _facts = facts;
+
+        var written = 0;
+        var failed = 0;
+        foreach (var customer in facts.Customers)
+        {
+            try
+            {
+                written += await CheckCustomerAsync(tenantId, settings, customer.Id, now, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // R17, R40: a failure for one Customer does not stop the next; ids and the type only.
+                failed++;
+                logger.LogError(
+                    "The monitoring check of customer {CustomerId} failed with {FailureType}; the run goes on.",
+                    customer.PublicId, exception.GetType().Name);
+            }
+            finally
+            {
+                db.ClearTrackedChanges();
+            }
+        }
+
+        if (failed == 0)
+        {
+            var state = await db.MonitoringCheckStates.IgnoreQueryFilters()
+                .SingleOrDefaultAsync(row => row.TenantId == tenantId, cancellationToken);
+            if (state is null)
+            {
+                db.MonitoringCheckStates.Add(MonitoringCheckState.Create(tenantId, now));
+            }
+            else
+            {
+                state.Advance(now);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            db.ClearTrackedChanges();
+        }
+
+        logger.LogInformation(
+            "The monitoring check of tenant {TenantId} read {Customers} customer(s), wrote {Written} alert(s) and failed for {Failed}.",
+            tenant.PublicId, facts.Customers.Count, written, failed);
+        return new MonitoringCheckOutcome(facts.Customers.Count, written, failed);
     }
 
     /// <summary>Writes the alerts of the new facts of one Customer and returns how many, retried once when another check
