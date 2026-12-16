@@ -59,3 +59,26 @@ public class MonitoringAlerts : IEndpointGroup
         return TypedResults.NoContent();
     }
 }
+
+/// <summary>Account-monitoring R35: <c>GET /users/customers/{customerId}/account-activity</c>, with
+/// <c>customers.manage</c> or <c>customers.manage-own</c> and the scope of every <c>/users/customers</c> route.</summary>
+public class AccountActivity : IEndpointGroup
+{
+    public static string RoutePrefix => "/users/customers";
+
+    private static readonly AuthorizationPolicy ManageOrOwn = new AuthorizationPolicyBuilder()
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
+        .Build();
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        groupBuilder.MapGet(GetCustomerAccountActivity, "{customerId:guid}/account-activity").RequireAuthorization(ManageOrOwn);
+    }
+
+    [EndpointSummary("Read the account activity of a customer")]
+    [EndpointDescription("The deposits, the payouts, the in-kind transfers and the payers of the Custodial accounts of a Customer in the 365 days to today, beside the expected deposits of the approved due diligence record.")]
+    public static async Task<Ok<AccountActivityDto>> GetCustomerAccountActivity(ISender sender, Guid customerId) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerAccountActivityQuery(customerId)));
+}
