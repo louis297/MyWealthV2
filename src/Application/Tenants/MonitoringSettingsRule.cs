@@ -57,8 +57,6 @@ public static class MonitoringSettingsRule
 
     private static MonitoringSettings? Read(JsonElement value)
     {
-        return null;
-#pragma warning disable CS0162
         if (Exactly(value, Members) is not { } members)
         {
             return null;

@@ -7,7 +7,12 @@ namespace MyWealthV2.Domain.AccountMonitoring;
 public sealed record BandNumbers(int Low, int Medium, int High)
 {
     /// <summary>R32: the number of <paramref name="band"/>.</summary>
-    public int For(RiskBand band) => throw new NotImplementedException();
+    public int For(RiskBand band) => band switch
+    {
+        RiskBand.Low => Low,
+        RiskBand.Medium => Medium,
+        _ => High
+    };
 
     internal bool Within(int min, int max) => new[] { Low, Medium, High }.All(number => number >= min && number <= max);
 }
@@ -76,7 +81,19 @@ public sealed record MonitoringSettings
         int inAndOutPercent,
         BandNumbers newPayeeDays)
     {
-        throw new NotImplementedException();
+        if (rules is null
+            || rules.Any(rule => !CheckRules.Contains(rule))
+            || rules.Distinct().Count() != rules.Count
+            || expectedDepositsPercent is null || !expectedDepositsPercent.Within(PercentMin, PercentMax)
+            || inAndOutDays is null || !inAndOutDays.Within(DaysMin, DaysMax)
+            || inAndOutPercent < InAndOutPercentMin || inAndOutPercent > InAndOutPercentMax
+            || newPayeeDays is null || !newPayeeDays.Within(DaysMin, DaysMax))
+        {
+            throw new DomainException(ShapeMessage);
+        }
+
+        return new MonitoringSettings(
+            CheckRules.Where(rules.Contains).ToList(), expectedDepositsPercent, inAndOutDays, inAndOutPercent, newPayeeDays);
     }
 
     public bool Equals(MonitoringSettings? other) =>
