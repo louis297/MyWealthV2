@@ -95,6 +95,33 @@ public class RolePermissionsTests
         RolePermissions.Has(role, Policies.SuspicionRecordsManage).ShouldBe(expected);
     }
 
+    [TestCase(UserRole.SystemAdmin, false)]
+    [TestCase(UserRole.TenantAdmin, true)]
+    [TestCase(UserRole.Adviser, false)]
+    [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.SimulatorOperator, false)]
+    public void DueDiligenceFile_IsTheTenantAdminsOnly(UserRole role, bool expected)
+    {
+        Policies.DueDiligenceFile.ShouldBe("due-diligence.file");
+        RolePermissions.Has(role, Policies.DueDiligenceFile).ShouldBe(expected);
+    }
+
+    // Due-diligence-file-and-register R18: a file reads through four permissions, so every role that holds it holds them.
+    [Test]
+    public void EveryRoleThatHoldsDueDiligenceFile_HoldsTheFourItReadsThrough()
+    {
+        var holders = Enum.GetValues<UserRole>().Where(role => RolePermissions.Has(role, Policies.DueDiligenceFile)).ToList();
+
+        holders.ShouldNotBeEmpty();
+        foreach (var role in holders)
+        {
+            RolePermissions.Has(role, Policies.DueDiligenceApprove).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.DueDiligenceScreen).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBeTrue(role.ToString());
+            RolePermissions.Has(role, Policies.MonitoringAlertsManage).ShouldBeTrue(role.ToString());
+        }
+    }
+
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsRead, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsCreate, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsManage, true)]

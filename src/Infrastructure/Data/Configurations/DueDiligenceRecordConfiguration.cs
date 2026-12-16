@@ -182,6 +182,26 @@ public class BusinessRelationshipEndConfiguration : IEntityTypeConfiguration<Bus
     }
 }
 
+/// <summary>Due-diligence-file-and-register §6: the records of a file made (script 0091).</summary>
+public class DueDiligenceFileExportConfiguration : IEntityTypeConfiguration<DueDiligenceFileExport>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceFileExport> builder)
+    {
+        builder.ToTable("DueDiligenceFileExports");
+        builder.Property(export => export.PublicId).IsRequired();
+        builder.Property(export => export.MadeByName).HasMaxLength(200).IsRequired();
+        builder.Property(export => export.Reason).HasMaxLength(DueDiligenceFileExport.ReasonMaxLength).IsRequired();
+        builder.Property(export => export.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.HasIndex(export => export.PublicId).IsUnique();
+        builder.HasIndex(export => new { export.CustomerId, export.MadeAt });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(export => export.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceFileExports_Users_TenantId_CustomerId");
+    }
+}
+
 /// <summary>Due-diligence-records §6: the parties of a record; one of the role Customer.</summary>
 public class DueDiligencePartyConfiguration : IEntityTypeConfiguration<DueDiligenceParty>
 {
