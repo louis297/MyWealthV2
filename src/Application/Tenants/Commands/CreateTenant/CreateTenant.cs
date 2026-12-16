@@ -50,6 +50,9 @@ public class CreateTenantCommand : IRequest<Guid>
     /// <summary>Due-diligence-file-and-register R11: omitted or null gives 5 years and 30 days on a create, and leaves the
     /// settings on an update; sent, it replaces them, and both members must be in it.</summary>
     public JsonElement? RecordKeeping { get; init; }
+
+    /// <summary>Compliance-role R14: <c>{ "reserved" }</c>; omitted or null leaves the setting.</summary>
+    public JsonElement? Compliance { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -77,6 +80,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
         RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
         RuleFor(command => command.RecordKeeping).Must(RecordKeepingRule.IsShape).WithMessage(RecordKeepingSettings.ShapeMessage);
+        RuleFor(command => command.Compliance).Must(ComplianceRule.IsShape).WithMessage(ComplianceRule.ShapeMessage);
     }
 }
 
@@ -164,6 +168,9 @@ public class CreateTenantCommandHandler(
         {
             tenant.SetRecordKeeping(recordKeeping);
         }
+
+        // Compliance-role R16: a new Tenant has no officer, so true is refused and false keeps the starting value.
+        await ComplianceRule.ApplyAsync(db, tenant, ComplianceRule.Parse(request.Compliance), cancellationToken);
 
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(cancellationToken);

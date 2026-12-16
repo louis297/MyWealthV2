@@ -1,3 +1,5 @@
+using System.Net;
+using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Users.TenantAdmins;
 using MyWealthV2.Domain.Entities;
 
@@ -18,5 +20,14 @@ internal static class ComplianceFixture
         var id = await ComplianceOfficerTests.CreateAsync(admin, tenant.PublicId, name, email);
         var tokens = await FunctionalTestSetup.Oidc.SignInAsync(email, Password, tenant.Code);
         return (id, tokens.AccessToken);
+    }
+
+    /// <summary>Writes <c>compliance.reserved</c> of <paramref name="tenant"/> through the tenant route, as the SystemAdmin.
+    /// A Tenant reserves compliance only with an Active officer, so call <see cref="OfficerAsync"/> first.</summary>
+    public static async Task ReserveAsync(Tenant tenant, bool reserved = true)
+    {
+        var admin = (await TenantAdminHttp.SignInSystemAdmin()).AccessToken;
+        var response = await TenantComplianceTests.UpdateAsync(admin, tenant.PublicId, new { reserved });
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
     }
 }

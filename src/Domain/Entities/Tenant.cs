@@ -135,13 +135,22 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Compliance-role R16: reserves compliance, once the Tenant has an Active ComplianceOfficer.</summary>
     public void ReserveCompliance(bool hasActiveOfficer)
     {
-        throw new NotImplementedException();
+        if (!hasActiveOfficer)
+        {
+            throw new DomainException(ReserveComplianceMessage);
+        }
+
+        ComplianceReserved = true;
     }
+
+    /// <summary>Compliance-role R16: the sentence of the refusal.</summary>
+    public const string ReserveComplianceMessage =
+        "Compliance can be reserved once the tenant has an active compliance officer.";
 
     /// <summary>Compliance-role R16: stops reserving compliance; always taken.</summary>
     public void ReleaseCompliance()
     {
-        throw new NotImplementedException();
+        ComplianceReserved = false;
     }
 
     public void Rename(string name)

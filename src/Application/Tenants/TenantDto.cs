@@ -48,6 +48,10 @@ public sealed class TenantDto
     /// <summary>The record keeping settings (due-diligence-file-and-register R11), for every caller who reads the item.</summary>
     public required TenantRecordKeepingDto RecordKeeping { get; init; }
 
+    /// <summary>Whether only the compliance officers hold the compliance permissions (compliance-role R14), for every
+    /// caller who reads the item.</summary>
+    public required TenantComplianceDto Compliance { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -76,6 +80,7 @@ public sealed class TenantDto
         Review = ReviewRule.ToDto(tenant.Review),
         Monitoring = readsMonitoring ? MonitoringSettingsRule.ToDto(tenant.Monitoring) : null,
         RecordKeeping = RecordKeepingRule.ToDto(tenant.RecordKeeping),
+        Compliance = ComplianceRule.ToDto(tenant),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created
