@@ -145,6 +145,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks => Set<DueDiligenceReviewCheck>();
 
+    public DbSet<MonitoringAlert> MonitoringAlerts => Set<MonitoringAlert>();
+
     public DbSet<SafekeepingAccount> SafekeepingAccounts => Set<SafekeepingAccount>();
 
     public DbSet<CustodianFeedCursor> CustodianFeedCursors => Set<CustodianFeedCursor>();
