@@ -266,6 +266,15 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
+  it("shows a ComplianceOfficer two groups with Reports and Customers (NG2; compliance-role R23)", () => {
+    renderShell(user({ role: "complianceOfficer", name: "Morgan Reid" }));
+
+    expect(shownNav()).toEqual([
+      ["Overview", ["Reports", "/reports"]],
+      ["Customers and accounts", ["Customers", "/customers"]],
+    ]);
+  });
+
   it("shows a leftover session of another role no group and no item (NG2)", () => {
     renderShell(user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }), false);
 
