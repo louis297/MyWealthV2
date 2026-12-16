@@ -31,7 +31,7 @@ internal static class RestrictionHttp
         var problem = await ProblemResponse.ReadAsync(response);
         problem.Code.ShouldBe("customer_restricted");
         problem.Title.ShouldBe("Customer is restricted");
-        problem.Detail.ShouldBe($"Cannot {action} while the customer is restricted. A firm administrator can lift the restriction.");
+        problem.Detail.ShouldBe($"Cannot {action} while the customer is restricted. The firm can lift the restriction.");
         content.ShouldNotContain(Reason);
     }
 }
