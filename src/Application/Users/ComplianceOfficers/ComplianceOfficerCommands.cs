@@ -178,9 +178,22 @@ public class DisableComplianceOfficerCommandHandler(IApplicationDbContext db)
             return;
         }
 
+        // R7: the last Active officer of a Tenant that reserves compliance stays.
+        var reserved = await db.Tenants.AsNoTracking()
+            .Where(row => row.Id == person.TenantId)
+            .Select(row => row.ComplianceReserved)
+            .SingleAsync(cancellationToken);
+        var lastActiveWhileReserved = reserved
+            && !await db.Users.AnyAsync(
+                row => row.TenantId == person.TenantId
+                       && row.Role == UserRole.ComplianceOfficer
+                       && row.Status == UserStatus.Active
+                       && row.Id != person.Id,
+                cancellationToken);
+
         try
         {
-            person.DisableComplianceOfficer(lastActiveWhileReserved: false);
+            person.DisableComplianceOfficer(lastActiveWhileReserved);
         }
         catch (Domain.Exceptions.DomainException)
         {
