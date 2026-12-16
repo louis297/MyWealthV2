@@ -9,8 +9,9 @@ public interface IPlatformApi
     /// <summary>Orders BO26: <paramref name="brokerConnection"/> is a configured connection, or null for none.</summary>
     Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default);
 
-    /// <summary>Orders BO26: a null <paramref name="brokerConnection"/> leaves the tenant's connection as it is.</summary>
-    Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default);
+    /// <summary>Orders BO26: a null <paramref name="brokerConnection"/> leaves the tenant's connection as it is. BO39: a null
+    /// <paramref name="compliance"/> sends no <c>compliance</c>.</summary>
+    Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, ComplianceItem? compliance = null, CancellationToken cancellationToken = default);
 
     Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 

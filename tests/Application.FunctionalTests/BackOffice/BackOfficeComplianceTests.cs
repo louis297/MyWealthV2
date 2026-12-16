@@ -11,6 +11,11 @@ public partial class BackOfficePageTests
 {
     private static readonly Guid OfficerId = Guid.Parse("0ff1ce00-0000-0000-0000-000000000001");
 
+    private static readonly Guid ReservedTenantId = Guid.Parse("4e5e4ed0-0000-0000-0000-000000000001");
+
+    private const string ReservedSentence =
+        "While this is on, firm administrators cannot approve due diligence records, and cannot read risk ratings, screening hits, alerts, suspicion records and due diligence files. Turning it off gives all of that to every firm administrator again.";
+
     private const string FirstPasswordSentence = "You choose the first password. Ask the person to change it at the first sign-in.";
 
     [Test]
@@ -93,6 +98,44 @@ public partial class BackOfficePageTests
 
         ComplianceOfficerText.Refusal(exception).ShouldBe(sentence);
         ComplianceOfficerText.Refusal(new PlatformApiException(409, "stale")).ShouldBe("This compliance officer changed. Reload the page.");
+    }
+
+    [Test]
+    public async Task TenantDetail_ShowsTheGroupCompliance_AndTheCheckboxFollowsTheItem()
+    {
+        var reserved = await GetAsync($"/tenants/{ReservedTenantId}");
+        var open = await GetAsync($"/tenants/{TenantId}");
+
+        foreach (var body in new[] { reserved, open })
+        {
+            body.ShouldContain(">Compliance<");
+            body.ShouldContain("Reserved for compliance officers");
+            body.ShouldContain("Only compliance officers decide on due diligence");
+            body.ShouldContain(ReservedSentence);
+            body.IndexOf("Firm details", StringComparison.Ordinal).ShouldBeLessThan(body.IndexOf(">Compliance<", StringComparison.Ordinal));
+        }
+
+        ComplianceBox(reserved).ShouldContain(" checked");
+        Regex.IsMatch(reserved, "Reserved for compliance officers[\\s\\S]{0,200}?>Yes<").ShouldBeTrue();
+        ComplianceBox(open).ShouldNotContain(" checked");
+        Regex.IsMatch(open, "Reserved for compliance officers[\\s\\S]{0,200}?>No<").ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task TenantNew_HasNoGroupCompliance()
+    {
+        var body = await GetAsync("/tenants/new");
+
+        body.ShouldNotContain("Reserved for compliance officers");
+        body.ShouldNotContain("Only compliance officers decide on due diligence");
+        body.ShouldNotContain("data-compliance");
+    }
+
+    private static string ComplianceBox(string body)
+    {
+        var match = Regex.Match(body, "<input[^>]*data-compliance=\"reserved\"[^>]*>");
+        match.Success.ShouldBeTrue("no compliance box");
+        return match.Value;
     }
 
     private sealed partial class StubApi

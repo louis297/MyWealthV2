@@ -121,6 +121,29 @@ public class BackOfficeApiTests
     }
 
     [Test]
+    public async Task TheTenantCalls_ReadAndSendCompliance_AndTheCreateSendsNone()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1","compliance":{"reserved":true}}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{TenantId}}"}""");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.UpdateTenantAsync(TenantId, "North", "NZD", ["External"], "rv1", compliance: new ComplianceItem(false));
+        await platform.CreateTenantAsync("North", "north", "NZD", ["External"]);
+
+        item.Compliance.ShouldBe(new ComplianceItem(true));
+        var sent = Body(api.Requests[1]);
+        sent.GetProperty("compliance").GetProperty("reserved").GetBoolean().ShouldBeFalse();
+        sent.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        sent.GetProperty("name").GetString().ShouldBe("North");
+        Body(api.Requests[2]).TryGetProperty("compliance", out _).ShouldBeFalse();
+    }
+
+    [Test]
     public async Task ComplianceOfficerCalls_UseTheirRoutes_WithTheRowVersion()
     {
         var api = new ScriptedHandler();

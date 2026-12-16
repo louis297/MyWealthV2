@@ -59,6 +59,7 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string rowVersion,
         string? brokerConnection = null,
         FirmDetailsItem? firmDetails = null,
+        ComplianceItem? compliance = null,
         CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Put,
