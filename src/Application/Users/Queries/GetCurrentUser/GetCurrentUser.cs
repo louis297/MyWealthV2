@@ -28,6 +28,11 @@ public class GetCurrentUserQueryHandler(ICurrentUser currentUser, IApplicationDb
                 .SingleOrDefaultAsync(row => row.Id == adviserId, cancellationToken);
         }
 
-        return CurrentUserDto.From(person, tenant, adviser);
+        // R22: one name of the set says it, since a role holds the eight together (R8).
+        bool? compliancePermissions = ClientRoleAllowList.Allows("adviser-portal", person.Role)
+            ? currentUser.Holds(Policies.DueDiligenceApprove)
+            : null;
+
+        return CurrentUserDto.From(person, tenant, adviser, compliancePermissions);
     }
 }
