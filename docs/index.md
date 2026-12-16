@@ -26,6 +26,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-17 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-17 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-17 | [A compliance role](features/compliance-role.md) | review | features |
 | 2026-12-17 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-17 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-17 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
