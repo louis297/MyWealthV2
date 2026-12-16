@@ -37,25 +37,79 @@ public class GetComplianceOfficersQueryValidator : AbstractValidator<GetComplian
     }
 }
 
-public class GetComplianceOfficersQueryHandler
+public class GetComplianceOfficersQueryHandler(IApplicationDbContext db)
     : IRequestHandler<GetComplianceOfficersQuery, PagedList<ComplianceOfficerDto>>
 {
-    public Task<PagedList<ComplianceOfficerDto>> Handle(
+    public async Task<PagedList<ComplianceOfficerDto>> Handle(
         GetComplianceOfficersQuery request,
         CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var query =
+            from user in db.Users.AsNoTracking()
+            join tenant in db.Tenants.AsNoTracking() on user.TenantId equals tenant.Id
+            where user.Role == UserRole.ComplianceOfficer
+            select new { user, tenant };
+
+        if (Guid.TryParse(request.TenantId, out var tenantPublicId))
+        {
+            query = query.Where(row => row.tenant.PublicId == tenantPublicId);
+        }
+
+        if (bool.TryParse(request.EnabledOnly, out var enabledOnly) && enabledOnly)
+        {
+            query = query.Where(row => row.user.IsActive);
+        }
+
+        var search = request.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            if (Guid.TryParse(search, out var publicId))
+            {
+                query = query.Where(row =>
+                    row.user.PublicId == publicId
+                    || row.user.Name.Contains(search)
+                    || row.user.Email.Contains(search));
+            }
+            else
+            {
+                query = query.Where(row => row.user.Name.Contains(search) || row.user.Email.Contains(search));
+            }
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderBy(row => row.user.Name)
+            .ThenBy(row => row.user.Email)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedList<ComplianceOfficerDto>
+        {
+            Items = items.Select(row => ComplianceOfficerDto.From(row.user, row.tenant)).ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
     }
 }
 
 [Authorize(Policy = Policies.ComplianceOfficersManage)]
 public record GetComplianceOfficerByIdQuery(Guid Id) : IRequest<ComplianceOfficerDto>;
 
-public class GetComplianceOfficerByIdQueryHandler
+public class GetComplianceOfficerByIdQueryHandler(IApplicationDbContext db)
     : IRequestHandler<GetComplianceOfficerByIdQuery, ComplianceOfficerDto>
 {
-    public Task<ComplianceOfficerDto> Handle(GetComplianceOfficerByIdQuery request, CancellationToken cancellationToken)
+    public async Task<ComplianceOfficerDto> Handle(GetComplianceOfficerByIdQuery request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var row = await (
+                      from user in db.Users.AsNoTracking()
+                      join tenant in db.Tenants.AsNoTracking() on user.TenantId equals tenant.Id
+                      where user.PublicId == request.Id && user.Role == UserRole.ComplianceOfficer
+                      select new { user, tenant }
+                  ).SingleOrDefaultAsync(cancellationToken)
+                  ?? throw new NotFoundException("ComplianceOfficer", request.Id);
+
+        return ComplianceOfficerDto.From(row.user, row.tenant);
     }
 }

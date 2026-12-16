@@ -47,12 +47,60 @@ public class CreateComplianceOfficerCommandValidator : AbstractValidator<CreateC
     }
 }
 
-public class CreateComplianceOfficerCommandHandler
+public class CreateComplianceOfficerCommandHandler(IApplicationDbContext db, IIdentityService identityService)
     : IRequestHandler<CreateComplianceOfficerCommand, Guid>
 {
-    public Task<Guid> Handle(CreateComplianceOfficerCommand request, CancellationToken cancellationToken)
+    public async Task<Guid> Handle(CreateComplianceOfficerCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var name = request.Name.Trim();
+        var email = request.Email.Trim();
+
+        var tenant = await db.Tenants.SingleOrDefaultAsync(
+                         row => row.PublicId == request.TenantId, cancellationToken)
+                     ?? throw new NotFoundException("Tenant", request.TenantId);
+
+        if (!tenant.IsActive)
+        {
+            throw new TargetDisabledException(
+                "tenant",
+                tenant.PublicId,
+                "Tenant is disabled",
+                "Cannot create a compliance officer while the tenant is disabled. Enable the tenant first.");
+        }
+
+        if (await db.Users.AnyAsync(
+                person => person.TenantId == tenant.Id && person.Email == email, cancellationToken))
+        {
+            throw new ValidationException([
+                new ValidationFailure(nameof(CreateComplianceOfficerCommand.Email),
+                    "Email must be unique inside the tenant.")
+            ]);
+        }
+
+        var publicId = Guid.NewGuid();
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            var (result, identityUserId) = await identityService.CreateLoginAsync(
+                publicId.ToString(), email, request.Password, tenant.Id);
+            if (!result.Succeeded)
+            {
+                throw new ValidationException(
+                    result.Errors.Select(error =>
+                        new ValidationFailure(nameof(CreateComplianceOfficerCommand.Password), error)));
+            }
+
+            db.Users.Add(User.Create(
+                UserRole.ComplianceOfficer,
+                name,
+                email,
+                identityUserId,
+                tenant.Id,
+                withPassword: true,
+                publicId: publicId));
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
+
+        return publicId;
     }
 }
 
@@ -92,12 +140,14 @@ public class UpdateComplianceOfficerCommandValidator : AbstractValidator<UpdateC
     }
 }
 
-public class UpdateComplianceOfficerCommandHandler
+public class UpdateComplianceOfficerCommandHandler(IApplicationDbContext db)
     : IRequestHandler<UpdateComplianceOfficerCommand>
 {
-    public Task Handle(UpdateComplianceOfficerCommand request, CancellationToken cancellationToken)
+    public async Task Handle(UpdateComplianceOfficerCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var person = await ComplianceOfficerRows.LoadAsync(db, request.Id, request.RowVersion, cancellationToken);
+        person.ChangeName(request.Name!.Trim());
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
 
@@ -117,12 +167,27 @@ public class DisableComplianceOfficerCommandValidator : AbstractValidator<Disabl
     }
 }
 
-public class DisableComplianceOfficerCommandHandler
+public class DisableComplianceOfficerCommandHandler(IApplicationDbContext db)
     : IRequestHandler<DisableComplianceOfficerCommand>
 {
-    public Task Handle(DisableComplianceOfficerCommand request, CancellationToken cancellationToken)
+    public async Task Handle(DisableComplianceOfficerCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var person = await ComplianceOfficerRows.LoadAsync(db, request.Id, request.RowVersion, cancellationToken);
+        if (person.Status == UserStatus.Disabled)
+        {
+            return;
+        }
+
+        try
+        {
+            person.DisableComplianceOfficer(lastActiveWhileReserved: false);
+        }
+        catch (Domain.Exceptions.DomainException)
+        {
+            throw new ValidationException([new ValidationFailure(string.Empty, User.LastOfficerMessage)]);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
 
@@ -142,12 +207,38 @@ public class EnableComplianceOfficerCommandValidator : AbstractValidator<EnableC
     }
 }
 
-public class EnableComplianceOfficerCommandHandler
+public class EnableComplianceOfficerCommandHandler(IApplicationDbContext db)
     : IRequestHandler<EnableComplianceOfficerCommand>
 {
-    public Task Handle(EnableComplianceOfficerCommand request, CancellationToken cancellationToken)
+    public async Task Handle(EnableComplianceOfficerCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var person = await ComplianceOfficerRows.LoadAsync(db, request.Id, request.RowVersion, cancellationToken);
+        if (person.Status == UserStatus.Active)
+        {
+            return;
+        }
+
+        person.Enable();
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
 
+internal static class ComplianceOfficerRows
+{
+    /// <summary>The officer with <paramref name="id"/>, tracked; 404 for another role, 409 for a stale row version.</summary>
+    public static async Task<User> LoadAsync(
+        IApplicationDbContext db, Guid id, string? rowVersion, CancellationToken cancellationToken)
+    {
+        var person = await db.Users.SingleOrDefaultAsync(
+                         row => row.PublicId == id && row.Role == UserRole.ComplianceOfficer, cancellationToken)
+                     ?? throw new NotFoundException("ComplianceOfficer", id);
+
+        var expected = Convert.ToBase64String(person.RowVersion ?? []);
+        if (!string.Equals(expected, rowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+
+        return person;
+    }
+}
