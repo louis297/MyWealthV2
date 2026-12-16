@@ -28,6 +28,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
 | 2026-12-16 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-16 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
+| 2026-12-16 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | review | features |
 | 2026-12-16 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-16 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-16 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
