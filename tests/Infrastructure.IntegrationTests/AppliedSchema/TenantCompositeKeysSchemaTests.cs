@@ -1026,8 +1026,114 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligenceVerifications_Users_TenantId_LinkCompletedByUserId", "Users",
             IdentityCheckRows() + DueDiligenceLinkedVerificationRow(completedBy: "@{p}_adviser")),
         ("FK_DueDiligenceVerifications_Transactions_TenantId_LinkReceiptTransactionId", "Transactions",
-            IdentityCheckRows() + DueDiligenceLinkedVerificationRow(receipt: "@{p}_buy"))
+            IdentityCheckRows() + DueDiligenceLinkedVerificationRow(receipt: "@{p}_buy")),
+        ("FK_MonitoringAlerts_Users_TenantId_CustomerId", "Users",
+            MonitoringRows() + MonitoringAlertRow(customer: "@{p}_customer")),
+        ("FK_MonitoringAlerts_Users_TenantId_RaisedByUserId", "Users",
+            MonitoringRows() + MonitoringAlertByHandRow(raisedBy: "@{p}_adviser")),
+        ("FK_MonitoringAlerts_Users_TenantId_ClosedByUserId", "Users",
+            MonitoringRows() + MonitoringAlertRow(closedBy: "@{p}_adviser")),
+        ("FK_MonitoringAlerts_Accounts_TenantId_AccountId", "Accounts",
+            MonitoringRows() + MonitoringAlertRow(account: "@{p}_bank")),
+        ("FK_MonitoringAlerts_Transactions_TenantId_SubjectTransactionId", "Transactions",
+            MonitoringRows() + MonitoringAlertRow(subject: "0, @{p}_buy, NULL, NULL")),
+        ("FK_MonitoringAlerts_Withdrawals_TenantId_SubjectWithdrawalId", "Withdrawals",
+            MonitoringRows() + MonitoringAlertRow(subject: "1, NULL, @{p}_withdrawal, NULL")),
+        ("FK_MonitoringAlerts_InKindTransfers_TenantId_SubjectInKindTransferId", "InKindTransfers",
+            MonitoringRows() + MonitoringAlertRow(subject: "2, NULL, NULL, @{p}_transfer")),
+        ("FK_SuspicionRecords_Users_TenantId_CustomerId", "Users",
+            MonitoringRows() + SuspicionRecordRow(customer: "@{p}_customer")),
+        ("FK_SuspicionRecords_Users_TenantId_OpenedByUserId", "Users",
+            MonitoringRows() + SuspicionRecordRow(openedBy: "@{p}_adviser")),
+        ("FK_SuspicionRecords_Users_TenantId_DecidedByUserId", "Users",
+            MonitoringRows() + SuspicionRecordRow(decidedBy: "@{p}_adviser")),
+        ("FK_SuspicionRecordAlerts_SuspicionRecords_TenantId_SuspicionRecordId", "SuspicionRecords",
+            MonitoringRows() + SuspicionRecordAlertRow(record: "@{p}_suspicion")),
+        ("FK_SuspicionRecordAlerts_MonitoringAlerts_TenantId_AlertId", "MonitoringAlerts",
+            MonitoringRows() + SuspicionRecordAlertRow(alert: "@{p}_alert")),
+        ("FK_DueDiligenceReviewReasons_MonitoringAlerts_TenantId_AlertId", "MonitoringAlerts",
+            MonitoringRows() + DueDiligenceReviewReasonDetailRow(7, "[AlertId]", "@{p}_alert"))
     ];
+
+    /// <summary><see cref="ReviewRows"/> with, for each tenant, a withdrawal (<c>@{prefix}_withdrawal</c>), an in-kind
+    /// transfer (<c>@{prefix}_transfer</c>), an alert by hand (<c>@{prefix}_alert</c>) and a suspicion record
+    /// (<c>@{prefix}_suspicion</c>) of its Customer (script 0090).</summary>
+    private static string MonitoringRows() =>
+        ReviewRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [Withdrawals]
+                ([PublicId], [TenantId], [AccountId], [NominatedBankAccountId], [Amount], [Currency], [Reference], [Status],
+                 [RequestedByUserId], [RequestedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_bank, @{prefix}_nba, 300, 'USD', N'REF', 0, @{prefix}_adviser,
+                    SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_withdrawal int = SCOPE_IDENTITY();
+            INSERT INTO [InKindTransfers]
+                ([PublicId], [TenantId], [AccountId], [InstrumentId], [Direction], [Quantity], [Currency], [ChangesBeneficialOwner],
+                 [CounterpartyName], [CounterpartyAccount], [CounterpartyHolderName], [Status], [RequestedByUserId], [RequestedAt],
+                 [Attempts], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_brokerage, @{prefix}_instrument, 1, 4, 'USD', 1, N'Harbour Brokers',
+                    N'HB-0044172', N'J Smith', 0, @{prefix}_adviser, SYSDATETIMEOFFSET(), 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_transfer int = SCOPE_IDENTITY();
+            INSERT INTO [MonitoringAlerts]
+                ([PublicId], [TenantId], [CustomerId], [Rule], [RaisedAt], [RaisedByUserId], [RaisedByName], [Note], [Status],
+                 [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_customer, 5, SYSDATETIMEOFFSET(), @{prefix}_adviser, N'Adviser',
+                    N'A note.', 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_alert int = SCOPE_IDENTITY();
+            INSERT INTO [SuspicionRecords]
+                ([PublicId], [TenantId], [CustomerId], [FormedOn], [Grounds], [OpenedByUserId], [OpenedByName], [OpenedAt],
+                 [Status], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_customer, '2027-03-05', N'Sample grounds.', @{prefix}_adviser,
+                    N'Admin', SYSDATETIMEOFFSET(), 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_suspicion int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>An alert the check wrote for tenant <c>a</c>; the optional columns point at the parent under test.
+    /// <paramref name="subject"/> is the kind and the three subject columns. With <paramref name="closedBy"/> it is
+    /// closed (script 0090).</summary>
+    private static string MonitoringAlertRow(
+        string customer = "@a_customer",
+        string account = "@a_bank",
+        string subject = "0, @a_buy, NULL, NULL",
+        string closedBy = "NULL") => $"""
+        INSERT INTO [MonitoringAlerts]
+            ([PublicId], [TenantId], [CustomerId], [AccountId], [Rule], [FactKey], [SubjectKind], [SubjectTransactionId],
+             [SubjectWithdrawalId], [SubjectInKindTransferId], [Band], [DetailJson], [RaisedAt], [Status], [Outcome],
+             [ClosedAt], [ClosedByUserId], [ClosedByName], [ClosingNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, {account}, 0, N'key', {subject}, 0, N'{EmptyJson}', SYSDATETIMEOFFSET(),
+                {(closedBy == "NULL" ? "0, NULL, NULL, NULL, NULL, NULL" : $"1, 0, SYSDATETIMEOFFSET(), {closedBy}, N'Admin', N'Explained.'")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>An alert raised by hand for the Customer of tenant <c>a</c> (script 0090).</summary>
+    private static string MonitoringAlertByHandRow(string raisedBy) => $"""
+        INSERT INTO [MonitoringAlerts]
+            ([PublicId], [TenantId], [CustomerId], [Rule], [RaisedAt], [RaisedByUserId], [RaisedByName], [Note], [Status],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, @a_customer, 5, SYSDATETIMEOFFSET(), {raisedBy}, N'Adviser', N'A note.', 0,
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A suspicion record of tenant <c>a</c>; the optional columns point at the parent under test. With
+    /// <paramref name="decidedBy"/> it is decided as not reported (script 0090).</summary>
+    private static string SuspicionRecordRow(
+        string customer = "@a_customer", string openedBy = "@a_adviser", string decidedBy = "NULL") => $"""
+        INSERT INTO [SuspicionRecords]
+            ([PublicId], [TenantId], [CustomerId], [FormedOn], [Grounds], [OpenedByUserId], [OpenedByName], [OpenedAt],
+             [Status], [DecidedByUserId], [DecidedByName], [DecidedAt], [DecisionNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, '2027-03-05', N'Sample grounds.', {openedBy}, N'Admin', SYSDATETIMEOFFSET(),
+                {(decidedBy == "NULL" ? "0, NULL, NULL, NULL, NULL" : $"2, {decidedBy}, N'Admin', SYSDATETIMEOFFSET(), N'No grounds.'")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>An alert that a suspicion record of tenant <c>a</c> names (script 0090).</summary>
+    private static string SuspicionRecordAlertRow(string record = "@a_suspicion", string alert = "@a_alert") => $"""
+        INSERT INTO [SuspicionRecordAlerts] ([SuspicionRecordId], [AlertId], [TenantId]) VALUES ({record}, {alert}, @a_tenant);
+
+        """;
 
     /// <summary><see cref="EvidenceRows"/> with an answered identity check of the Customer party
     /// (<c>@{prefix}_ddcheck</c>) of each tenant (script 0089).</summary>
@@ -1646,7 +1752,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
