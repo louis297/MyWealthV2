@@ -49,14 +49,36 @@ public class OpenSuspicionRecordCommandValidator : AbstractValidator<OpenSuspici
     }
 }
 
-public class OpenSuspicionRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class OpenSuspicionRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<OpenSuspicionRecordCommand, Guid>
 {
     public async Task<Guid> Handle(OpenSuspicionRecordCommand request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        // R1, R25: a Customer of the caller's Tenant, else 404.
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var named = request.Alerts ?? [];
+        var alertIds = await db.MonitoringAlerts.AsNoTracking()
+            .Where(alert => named.Contains(alert.PublicId) && alert.CustomerId == customer.Id)
+            .Select(alert => alert.Id)
+            .ToListAsync(cancellationToken);
+        if (alertIds.Count != named.Count)
+        {
+            throw new ValidationException([new ValidationFailure("Alerts", SuspicionRecord.AlertsMessage)]);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var record = SuspicionRecordActions.Act(() => SuspicionRecord.Open(
+            customer.TenantId!.Value,
+            customer.Id,
+            request.FormedOn!.Value,
+            request.Grounds,
+            alertIds,
+            DueDiligenceActions.Caller(currentUser),
+            now,
+            SuspicionRecordActions.LatestDay(now)));
+        db.SuspicionRecords.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+        return record.PublicId;
     }
 }
 
@@ -105,14 +127,41 @@ public class DecideSuspicionRecordCommandValidator : AbstractValidator<DecideSus
     }
 }
 
-public class DecideSuspicionRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class DecideSuspicionRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<DecideSuspicionRecordCommand>
 {
     public async Task Handle(DecideSuspicionRecordCommand request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        var record = await db.SuspicionRecords
+                         .SingleOrDefaultAsync(row => row.PublicId == request.Id && row.TenantId == currentUser.TenantId, cancellationToken)
+                     ?? throw new NotFoundException("Suspicion record", request.Id);
+        if (!string.Equals(Convert.ToBase64String(record.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+
+        var now = timeProvider.GetUtcNow();
+        SuspicionRecordActions.Act(() =>
+        {
+            record.Decide(
+                DecideSuspicionRecordCommand.DecisionValue(request.Decision)!.Value,
+                request.ReportedOn,
+                request.Reference,
+                request.Note,
+                DueDiligenceActions.Caller(currentUser),
+                now,
+                SuspicionRecordActions.LatestDay(now));
+            return record;
+        });
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyException();
+        }
     }
 }
 
@@ -141,9 +190,28 @@ public class GetSuspicionRecordsQueryHandler(IApplicationDbContext db, ICurrentU
 {
     public async Task<PagedList<SuspicionRecordDto>> Handle(GetSuspicionRecordsQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        var statuses = ScreeningHitFilters.Names<SuspicionStatus>(request.Status)
+                       ?? throw new ValidationException([new ValidationFailure("Status", GetSuspicionRecordsQueryValidator.StatusMessage)]);
+        var query = db.SuspicionRecords.AsNoTracking().Include(record => record.Alerts)
+            .Where(record => record.TenantId == currentUser.TenantId && statuses.Contains(record.Status));
+        if (request.CustomerId is { } customerId)
+        {
+            query = query.Where(record => db.Users.Any(user => user.Id == record.CustomerId && user.PublicId == customerId));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var records = await query
+            .OrderByDescending(record => record.OpenedAt).ThenByDescending(record => record.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        return new PagedList<SuspicionRecordDto>
+        {
+            Items = await SuspicionRecordView.ItemsAsync(db, records, cancellationToken),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = total
+        };
     }
 }
 
@@ -156,9 +224,10 @@ public class GetSuspicionRecordByIdQueryHandler(IApplicationDbContext db, ICurre
 {
     public async Task<SuspicionRecordDto> Handle(GetSuspicionRecordByIdQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser);
-        throw new NotImplementedException();
+        var record = await db.SuspicionRecords.AsNoTracking().Include(row => row.Alerts)
+                         .SingleOrDefaultAsync(row => row.PublicId == request.Id && row.TenantId == currentUser.TenantId, cancellationToken)
+                     ?? throw new NotFoundException("Suspicion record", request.Id);
+        return (await SuspicionRecordView.ItemsAsync(db, [record], cancellationToken))[0];
     }
 }
 

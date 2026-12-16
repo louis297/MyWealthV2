@@ -103,7 +103,36 @@ internal static class MonitoringAlertReads
     {
         var view = await MonitoringAlertView.CreateAsync(db, alerts, cancellationToken);
         var items = alerts.Select(view.Item).ToList();
-        _ = currentUser;
-        return items;
+        if (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.SuspicionRecordsManage))
+        {
+            return items;
+        }
+
+        // R28: the records that name each alert, for a caller who holds suspicion-records.manage only.
+        var alertIds = alerts.Select(alert => alert.Id).ToList();
+        var named = (await db.SuspicionRecordAlerts.AsNoTracking()
+                .Where(row => alertIds.Contains(row.AlertId))
+                .Join(db.SuspicionRecords.AsNoTracking(), row => row.SuspicionRecordId, record => record.Id,
+                    (row, record) => new { row.AlertId, record.PublicId, record.Id })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => row.AlertId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(row => row.Id).Select(row => row.PublicId).ToList());
+        return alerts.Select((alert, index) => new MonitoringAlertDto
+        {
+            Id = items[index].Id,
+            Customer = items[index].Customer,
+            AccountId = items[index].AccountId,
+            Rule = items[index].Rule,
+            Status = items[index].Status,
+            RaisedAt = items[index].RaisedAt,
+            RaisedBy = items[index].RaisedBy,
+            Note = items[index].Note,
+            Subject = items[index].Subject,
+            Band = items[index].Band,
+            Detail = items[index].Detail,
+            Closed = items[index].Closed,
+            ReviewReason = items[index].ReviewReason,
+            SuspicionRecords = named.TryGetValue(alert.Id, out var records) ? records : []
+        }).ToList();
     }
 }

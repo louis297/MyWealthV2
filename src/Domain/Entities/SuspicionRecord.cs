@@ -87,7 +87,33 @@ public class SuspicionRecord : BaseAuditableEntity
         DateTimeOffset at,
         DateOnly latestDay)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(by);
+        ArgumentNullException.ThrowIfNull(alertIds);
+        if (formedOn < EarliestDay || formedOn > latestDay)
+        {
+            throw new SuspicionRecordRefusal("FormedOn", FormedOnMessage);
+        }
+
+        var text = Text(grounds, GroundsMaxLength) ?? throw new SuspicionRecordRefusal("Grounds", GroundsMessage);
+        if (alertIds.Count > AlertsMax || alertIds.Distinct().Count() != alertIds.Count)
+        {
+            throw new SuspicionRecordRefusal("Alerts", AlertsMessage);
+        }
+
+        var record = new SuspicionRecord
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            FormedOn = formedOn,
+            Grounds = text,
+            OpenedByUserId = by.UserId,
+            OpenedByName = by.Name,
+            OpenedAt = at,
+            Status = SuspicionStatus.Open
+        };
+        record._alerts.AddRange(alertIds.Select(alertId => SuspicionRecordAlert.Create(tenantId, alertId)));
+        return record;
     }
 
     /// <summary>R26: the decision, by one person, while the record is <c>Open</c>. <c>Reported</c> takes the day of the
@@ -102,7 +128,55 @@ public class SuspicionRecord : BaseAuditableEntity
         DateTimeOffset at,
         DateOnly latestDay)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status != SuspicionStatus.Open)
+        {
+            throw new SuspicionRecordRefusal("Status", $"The suspicion record is {Status} and cannot be decided.");
+        }
+
+        string? cleanNote = null;
+        if (note is not null)
+        {
+            cleanNote = Text(note, NoteMaxLength) ?? throw new SuspicionRecordRefusal("Note", NoteMessage);
+        }
+
+        switch (decision)
+        {
+            case SuspicionStatus.Reported:
+                if (reportedOn is not { } day || day < FormedOn || day > latestDay)
+                {
+                    throw new SuspicionRecordRefusal("ReportedOn", ReportedOnMessage);
+                }
+
+                Reference = Text(reference, ReferenceMaxLength) ?? throw new SuspicionRecordRefusal("Reference", ReferenceMessage);
+                ReportedOn = day;
+                break;
+            case SuspicionStatus.NotReported:
+                if (reportedOn is not null)
+                {
+                    throw new SuspicionRecordRefusal("ReportedOn", ReportedOnMessage);
+                }
+
+                if (reference is not null)
+                {
+                    throw new SuspicionRecordRefusal("Reference", ReferenceMessage);
+                }
+
+                if (cleanNote is null)
+                {
+                    throw new SuspicionRecordRefusal("Note", NoteMessage);
+                }
+
+                break;
+            default:
+                throw new SuspicionRecordRefusal("Decision", DecisionMessage);
+        }
+
+        DecisionNote = cleanNote;
+        DecidedByUserId = by.UserId;
+        DecidedByName = by.Name;
+        DecidedAt = at;
+        Status = decision;
     }
 }
 
