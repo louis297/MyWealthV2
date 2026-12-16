@@ -18,6 +18,8 @@ public static class ReviewReasonAccess
             {
                 ReviewReasonKind.ScreeningMatch => holds(Policies.DueDiligenceScreen),
                 ReviewReasonKind.RiskRatingNotOnList => holds(Policies.DueDiligenceApprove),
+                // Account-monitoring R23: read as an alert is.
+                ReviewReasonKind.MonitoringAlert => holds(Policies.MonitoringAlertsManage),
                 _ => true
             })
             .ToList();

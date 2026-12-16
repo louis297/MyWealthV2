@@ -149,7 +149,23 @@ public class MonitoringAlert : BaseAuditableEntity
     /// <summary>R21: closes the alert with an outcome and a note, by one person. A closed alert is not closed again.</summary>
     public void Close(AlertOutcome outcome, string? note, DueDiligenceActor by, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status != MonitoringAlertStatus.Open)
+        {
+            throw new DomainException(ClosedMessage);
+        }
+
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new DomainException("An alert is closed as Explained or Unexplained.");
+        }
+
+        ClosingNote = Text(note) ?? throw new DomainException(NoteMessage);
+        Outcome = outcome;
+        ClosedByUserId = by.UserId;
+        ClosedByName = by.Name;
+        ClosedAt = at;
+        Status = MonitoringAlertStatus.Closed;
     }
 
     /// <summary>R5: the fact key of a subject.</summary>

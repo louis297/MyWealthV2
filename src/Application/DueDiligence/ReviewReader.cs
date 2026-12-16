@@ -79,11 +79,16 @@ internal static class ReviewReader
         return new ReviewDates(lastReviewedAt, next);
     }
 
-    /// <summary>R38: the kinds a caller who reads screening and ratings as said may read.</summary>
-    public static IReadOnlyList<ReviewReasonKind> Readable(bool readsScreening, bool readsRating) =>
+    /// <summary>R38: the kinds a caller who reads screening, ratings and alerts as said may read.</summary>
+    public static IReadOnlyList<ReviewReasonKind> Readable(bool readsScreening, bool readsRating, bool readsAlerts) =>
         ReviewReasonAccess.Readable(policy =>
             (policy == Common.Security.Policies.DueDiligenceScreen && readsScreening)
-            || (policy == Common.Security.Policies.DueDiligenceApprove && readsRating));
+            || (policy == Common.Security.Policies.DueDiligenceApprove && readsRating)
+            || (policy == Common.Security.Policies.MonitoringAlertsManage && readsAlerts));
+
+    /// <summary>Account-monitoring R23: whether <paramref name="currentUser"/> reads alerts and the reasons they raise.</summary>
+    public static bool ReadsAlerts(ICurrentUser currentUser) =>
+        currentUser.Role is { } role && Common.Security.RolePermissions.Has(role, Common.Security.Policies.MonitoringAlertsManage);
 
     /// <summary>R34: <c>review</c> on the staff read, or null for a record that is not approved.</summary>
     public static async Task<DueDiligenceReviewStateDto?> StateAsync(
@@ -91,6 +96,7 @@ internal static class ReviewReader
         DueDiligenceRecord? record,
         bool readsScreening,
         bool readsRating,
+        bool readsAlerts,
         CancellationToken cancellationToken)
     {
         if (record?.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
@@ -99,7 +105,7 @@ internal static class ReviewReader
         }
 
         var open = await OpenAsync(db, record.Id, cancellationToken);
-        var kinds = Readable(readsScreening, readsRating);
+        var kinds = Readable(readsScreening, readsRating, readsAlerts);
         var reasons = open.Select(reason => reason.Kind).Where(kinds.Contains).Distinct().Order()
             .Select(kind => kind.ToString()).ToList();
         var dates = await DatesAsync(db, record.TenantId, record.Id, approved, cancellationToken);

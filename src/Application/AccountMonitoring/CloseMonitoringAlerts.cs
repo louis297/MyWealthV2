@@ -59,8 +59,39 @@ public class CloseMonitoringAlertsCommandHandler(IApplicationDbContext db, ICurr
 {
     public async Task Handle(CloseMonitoringAlertsCommand request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser, timeProvider);
-        throw new NotImplementedException();
+        var ids = request.Alerts!;
+        var outcome = CloseMonitoringAlertsCommand.OutcomeValue(request.Outcome)!.Value;
+
+        // R21: each an open alert of the caller's Tenant, all of one Customer; else nothing is written.
+        var alerts = await db.MonitoringAlerts
+            .Where(alert => ids.Contains(alert.PublicId)
+                            && alert.TenantId == currentUser.TenantId
+                            && alert.Status == MonitoringAlertStatus.Open)
+            .ToListAsync(cancellationToken);
+        if (alerts.Count != ids.Count || alerts.Select(alert => alert.CustomerId).Distinct().Count() != 1)
+        {
+            throw new ValidationException([new ValidationFailure("Alerts", CloseMonitoringAlertsCommand.AlertsMessage)]);
+        }
+
+        var by = DueDiligenceActions.Caller(currentUser);
+        var at = timeProvider.GetUtcNow();
+        foreach (var alert in alerts)
+        {
+            alert.Close(outcome, request.Note, by, at);
+        }
+
+        // R23: an alert that is not explained makes an approved record due for review; a record that is not approved
+        // gets no reason, and the alert is closed all the same.
+        if (outcome == AlertOutcome.Unexplained
+            && await ReviewReader.ApprovedAsync(db, alerts[0].CustomerId, cancellationToken) is { } approved)
+        {
+            foreach (var alert in alerts)
+            {
+                db.DueDiligenceReviewReasons.Add(
+                    DueDiligenceReviewReason.RaiseForAlert(approved.TenantId, approved.RecordId, approved.SubmissionId, alert.Id, at));
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

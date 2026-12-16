@@ -124,7 +124,10 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
     public static DueDiligenceReviewReason RaiseForAlert(
         int tenantId, int recordId, int submissionId, int alertId, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.MonitoringAlert,
+            alertId.ToString(CultureInfo.InvariantCulture), at);
+        reason.AlertId = alertId;
+        return reason;
     }
 
     /// <summary>R12: a nominated bank account whose name does not hold the family name. Fact key: the account.</summary>
