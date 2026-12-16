@@ -42,3 +42,16 @@ public class MonitoringAlertConfiguration : IEntityTypeConfiguration<MonitoringA
             .HasConstraintName("FK_MonitoringAlerts_InKindTransfers_TenantId_SubjectInKindTransferId");
     }
 }
+
+/// <summary>Account-monitoring §6: the time through which the facts of a Tenant were checked (script 0090).</summary>
+public class MonitoringCheckStateConfiguration : IEntityTypeConfiguration<MonitoringCheckState>
+{
+    public void Configure(EntityTypeBuilder<MonitoringCheckState> builder)
+    {
+        builder.ToTable("MonitoringCheckStates");
+        builder.HasKey(state => state.TenantId);
+        builder.Property(state => state.TenantId).ValueGeneratedNever();
+        builder.HasOne<Tenant>().WithMany().HasForeignKey(state => state.TenantId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_MonitoringCheckStates_Tenants_TenantId");
+    }
+}

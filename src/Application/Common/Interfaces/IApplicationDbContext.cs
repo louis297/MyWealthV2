@@ -106,6 +106,8 @@ public interface IApplicationDbContext
 
     DbSet<MonitoringAlert> MonitoringAlerts { get; }
 
+    DbSet<MonitoringCheckState> MonitoringCheckStates { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

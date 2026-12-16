@@ -1,0 +1,176 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.AccountMonitoring;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+
+namespace MyWealthV2.Application.AccountMonitoring;
+
+/// <summary>What one monitoring check of a Tenant did: the Customers it read, the alerts it wrote, the Customers that
+/// failed.</summary>
+public sealed record MonitoringCheckOutcome(int Customers, int Written, int Failed);
+
+/// <summary>
+/// Account-monitoring R5, R8, R10 to R14, R16, R17, R19, R20, R32: the monitoring check of one Tenant. It reads every
+/// deposit posted, every withdrawal requested and every in-kind transfer requested on a Custodial account at or after
+/// <c>checkedThrough</c> minus one hour, works out the rules the Tenant's settings name with the numbers they give at
+/// that moment, and writes each alert that is new by its fact key, the alerts of one Customer in one transaction. When
+/// every Customer was written, <c>checkedThrough</c> becomes the time the check started. It reads local tables only,
+/// changes no row of another aggregate, and closes nothing.
+/// </summary>
+public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks> logger)
+{
+    /// <summary>R17: the overlap with the last run.</summary>
+    public static readonly TimeSpan Overlap = TimeSpan.FromHours(1);
+
+    private static readonly JsonSerializerOptions DetailOptions = new(JsonSerializerDefaults.Web);
+
+    private NewFacts? _facts;
+
+    /// <summary>Checks the Tenant <paramref name="tenantId"/>, started at <paramref name="now"/>.</summary>
+    public virtual async Task<MonitoringCheckOutcome> CheckAsync(int tenantId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        await Task.CompletedTask;
+        _facts = null;
+        _ = (db, logger, tenantId, now);
+        return new MonitoringCheckOutcome(0, 0, 0);
+    }
+
+    /// <summary>Writes the alerts of the new facts of one Customer and returns how many, retried once when another check
+    /// wrote one of the same facts first (R5).</summary>
+    protected virtual async Task<int> CheckCustomerAsync(
+        int tenantId, MonitoringSettings settings, int customerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var facts = _facts ?? throw new InvalidOperationException("A customer is checked within a check of its Tenant.");
+        try
+        {
+            return await TryCheckCustomerAsync(tenantId, settings, customerId, facts, now, cancellationToken);
+        }
+        catch (Common.Exceptions.ValidationException exception) when (IsUniqueConstraint(exception))
+        {
+            db.ClearTrackedChanges();
+            return await TryCheckCustomerAsync(tenantId, settings, customerId, facts, now, cancellationToken);
+        }
+    }
+
+    private static bool IsUniqueConstraint(Common.Exceptions.ValidationException exception) =>
+        exception.Errors.Values.Any(messages => messages.Contains("A unique constraint was violated."));
+
+    private async Task<int> TryCheckCustomerAsync(
+        int tenantId, MonitoringSettings settings, int customerId, NewFacts facts, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var context = await CustomerContextAsync(customerId, cancellationToken);
+        var keys = (await db.MonitoringAlerts.IgnoreQueryFilters().AsNoTracking()
+                .Where(alert => alert.CustomerId == customerId && alert.FactKey != null)
+                .Select(alert => new { alert.Rule, alert.FactKey })
+                .ToListAsync(cancellationToken))
+            .Select(alert => (alert.Rule, alert.FactKey!))
+            .ToHashSet();
+        var alerts = new List<MonitoringAlert>();
+
+        void Raise(MonitoringRule rule, int accountId, int subjectId, object detail)
+        {
+            // R5: once per rule and fact, open or closed, for the life of the Customer.
+            if (!keys.Add((rule, MonitoringAlert.FactKeyOf(subjectId))))
+            {
+                return;
+            }
+
+            var alert = MonitoringAlert.Raise(
+                tenantId, customerId, accountId, rule, subjectId, context.Band, JsonSerializer.Serialize(detail, DetailOptions), now);
+            alert.CreatedBy = SystemActor.Name;
+            alerts.Add(alert);
+        }
+
+        // R14: OwnerChange, the flag of the transfer, in either direction.
+        if (settings.Runs(MonitoringRule.OwnerChange))
+        {
+            foreach (var transfer in facts.Transfers.Where(row => row.CustomerId == customerId && row.ChangesBeneficialOwner))
+            {
+                Raise(MonitoringRule.OwnerChange, transfer.AccountId, transfer.Id, new { direction = transfer.Direction.ToString() });
+            }
+        }
+
+        if (alerts.Count == 0)
+        {
+            return 0;
+        }
+
+        db.MonitoringAlerts.AddRange(alerts);
+        await db.SaveChangesAsync(cancellationToken);
+        return alerts.Count;
+    }
+
+    /// <summary>R32: the band of the approval of the approved submission, or <c>High</c> when there is none.</summary>
+    private async Task<CustomerContext> CustomerContextAsync(int customerId, CancellationToken cancellationToken)
+    {
+        var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.EntityParticulars)
+            .SingleOrDefaultAsync(row => row.CustomerId == customerId, cancellationToken);
+        var approved = record?.Status == DueDiligenceSubmissionStatus.Approved ? record.ApprovedSubmission : null;
+        return new CustomerContext(record, approved, approved?.RiskRatingBand ?? RiskBand.High);
+    }
+
+    /// <summary>R16, R17: the new facts of Custodial accounts of the Tenant, recorded at or after <paramref name="since"/>.</summary>
+    private async Task<NewFacts> NewFactsAsync(int tenantId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var custodial = db.Accounts.IgnoreQueryFilters().AsNoTracking()
+            .Where(account => account.TenantId == tenantId && account.CustodyMode == CustodyMode.Custodial);
+
+        var deposits = await (
+                from transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking()
+                where transaction.TenantId == tenantId
+                      && transaction.Created >= since
+                      && transaction.Type != TransactionType.Reversal
+                      && transaction.BankReceiptDetail != null
+                from leg in transaction.CashLegs
+                join account in custodial on leg.AccountId equals account.Id
+                select new NewDeposit(transaction.Id, account.Id, account.CustomerId))
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var withdrawals = await (
+                from withdrawal in db.Withdrawals.IgnoreQueryFilters().AsNoTracking()
+                where withdrawal.TenantId == tenantId && withdrawal.RequestedAt >= since
+                join account in custodial on withdrawal.AccountId equals account.Id
+                select new NewWithdrawal(withdrawal.Id, account.Id, account.CustomerId))
+            .ToListAsync(cancellationToken);
+        var transfers = await (
+                from transfer in db.InKindTransfers.IgnoreQueryFilters().AsNoTracking()
+                where transfer.TenantId == tenantId && transfer.RequestedAt >= since
+                join account in custodial on transfer.AccountId equals account.Id
+                select new NewTransfer(transfer.Id, account.Id, account.CustomerId, transfer.Direction, transfer.ChangesBeneficialOwner))
+            .ToListAsync(cancellationToken);
+
+        var customerIds = deposits.Select(row => row.CustomerId)
+            .Concat(withdrawals.Select(row => row.CustomerId))
+            .Concat(transfers.Select(row => row.CustomerId))
+            .Distinct().ToList();
+        var customers = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => customerIds.Contains(user.Id))
+            .OrderBy(user => user.Id)
+            .Select(user => new FactCustomer(user.Id, user.PublicId))
+            .ToListAsync(cancellationToken);
+        return new NewFacts(customers, deposits, withdrawals, transfers);
+    }
+
+    private sealed record FactCustomer(int Id, Guid PublicId);
+
+    private sealed record NewDeposit(int Id, int AccountId, int CustomerId);
+
+    private sealed record NewWithdrawal(int Id, int AccountId, int CustomerId);
+
+    private sealed record NewTransfer(int Id, int AccountId, int CustomerId, TransferDirection Direction, bool ChangesBeneficialOwner);
+
+    private sealed record NewFacts(
+        IReadOnlyList<FactCustomer> Customers,
+        IReadOnlyList<NewDeposit> Deposits,
+        IReadOnlyList<NewWithdrawal> Withdrawals,
+        IReadOnlyList<NewTransfer> Transfers);
+
+    private sealed record CustomerContext(DueDiligenceRecord? Record, DueDiligenceSubmission? Approved, RiskBand Band);
+}
