@@ -93,4 +93,15 @@ public static class Policies
     /// It reads through <see cref="DueDiligenceApprove"/>, <see cref="DueDiligenceScreen"/>, <see cref="CustomersRestrict"/>
     /// and <see cref="MonitoringAlertsManage"/>, so it is given only to a role that holds them. Held by the TenantAdmin only.</summary>
     public const string DueDiligenceFile = "due-diligence.file";
+
+    /// <summary>Compliance-role R1: the six routes of <c>/users/compliance-officers</c>. Held by the SystemAdmin only.</summary>
+    public const string ComplianceOfficersManage = "compliance-officers.manage";
+
+    /// <summary>Compliance-role R10: read the Customers of the whole Tenant and read and prepare the due diligence record
+    /// of any of them, with no write of a Customer. Held by the ComplianceOfficer only.</summary>
+    public const string DueDiligenceManage = "due-diligence.manage";
+
+    /// <summary>Compliance-role R13: the Due Diligence Register, in the place of <c>reports.tenant.*</c>. One of the
+    /// compliance permissions.</summary>
+    public const string DueDiligenceRegister = "due-diligence.register";
 }

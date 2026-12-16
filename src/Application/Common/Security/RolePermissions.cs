@@ -85,6 +85,9 @@ public static class RolePermissions
         ]
     };
 
+    /// <summary>Compliance-role R8: the compliance permissions, held all together or not at all.</summary>
+    public static IReadOnlyList<string> CompliancePermissions { get; } = [];
+
     /// <summary>Compliance-role R18: what <paramref name="role"/> holds in a Tenant whose <c>ComplianceReserved</c> is
     /// <paramref name="complianceReserved"/>. A request asks through <c>ICurrentUser.Holds</c>.</summary>
     public static bool Has(UserRole role, string policy, bool complianceReserved) =>
