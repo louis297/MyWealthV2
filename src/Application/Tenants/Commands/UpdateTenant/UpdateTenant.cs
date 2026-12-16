@@ -43,6 +43,10 @@ public class UpdateTenantCommand : IRequest
     /// settings on an update.</summary>
     public JsonElement? Review { get; init; }
 
+    /// <summary>Account-monitoring R30: omitted or null gives the starting settings on a create, and leaves the settings
+    /// on an update; sent, it replaces them, and all five members must be in it.</summary>
+    public JsonElement? Monitoring { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }
@@ -67,6 +71,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
         RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Domain.Entities.Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
+        RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
     }
 }
 
@@ -159,6 +164,12 @@ public class UpdateTenantCommandHandler(
         if (ReviewRule.Parse(request.Review) is { } review)
         {
             tenant.SetReview(review);
+        }
+
+        // Account-monitoring R30: omitted or null keeps the starting value or the settings; sent, it replaces them.
+        if (MonitoringSettingsRule.Parse(request.Monitoring) is { } monitoring)
+        {
+            tenant.SetMonitoring(monitoring);
         }
 
         if (request.RiskRatings is null)

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Domain.Entities;
 
@@ -39,6 +40,11 @@ public sealed class TenantDto
     /// <summary>The review settings (due-diligence-review R30, R42).</summary>
     public required TenantReviewDto Review { get; init; }
 
+    /// <summary>The monitoring settings (account-monitoring R30, R33): only for a caller who holds <c>tenants.manage</c> or
+    /// <c>monitoring-alerts.manage</c>; left out for any other.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TenantMonitoringDto? Monitoring { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -49,7 +55,8 @@ public sealed class TenantDto
         Tenant tenant,
         IReadOnlyList<string> clientMoneyCurrencies,
         IScreeningConnections screeningConnections,
-        IIdentityCheckConnections identityCheckConnections) => new()
+        IIdentityCheckConnections identityCheckConnections,
+        bool readsMonitoring) => new()
     {
         Id = tenant.PublicId,
         Name = tenant.Name,
@@ -64,6 +71,7 @@ public sealed class TenantDto
         Screening = ScreeningRule.ToDto(tenant.Screening, screeningConnections),
         IdentityChecks = IdentityChecksRule.ToDto(tenant.IdentityCheckConnection, identityCheckConnections),
         Review = ReviewRule.ToDto(tenant.Review),
+        Monitoring = readsMonitoring ? MonitoringSettingsRule.ToDto(tenant.Monitoring) : null,
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

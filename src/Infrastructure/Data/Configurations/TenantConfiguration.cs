@@ -34,6 +34,16 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Navigation(tenant => tenant.RiskRatingRows)
             .HasField("_riskRatingRows")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        // Account-monitoring R30: the monitoring settings in a table of their own (script 0090).
+        builder.Ignore(tenant => tenant.Monitoring);
+        builder.OwnsOne(tenant => tenant.MonitoringRow, settings =>
+        {
+            settings.ToTable("TenantMonitoringSettings");
+            settings.WithOwner().HasForeignKey("TenantId");
+            settings.Property<int>("TenantId").HasColumnName("TenantId");
+            settings.HasKey("TenantId");
+            settings.Ignore(row => row.Settings);
+        });
         builder.Property(tenant => tenant.FirmName).HasMaxLength(FirmDetails.NameMaxLength);
         builder.Property(tenant => tenant.FirmAddress).HasMaxLength(FirmDetails.AddressMaxLength);
         builder.Property(tenant => tenant.FirmContact).HasMaxLength(FirmDetails.ContactMaxLength);

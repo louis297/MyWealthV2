@@ -26,6 +26,6 @@ public class GetTenantByCodeQueryHandler(IApplicationDbContext db, ICurrentUser 
                      ?? throw new NotFoundException("Tenant", request.Code);
 
         var currencies = await TenantClientMoneyCurrencies.ForTenantsAsync(db, [tenant.Id], cancellationToken);
-        return TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections);
+        return TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections, MonitoringSettingsRule.Reads(currentUser));
     }
 }

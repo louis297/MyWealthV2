@@ -69,7 +69,7 @@ public class GetTenantsQueryHandler(IApplicationDbContext db, IScreeningConnecti
 
         return new PagedList<TenantDto>
         {
-            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections)).ToList(),
+            Items = items.Select(tenant => TenantDto.From(tenant, currencies[tenant.Id], screeningConnections, identityCheckConnections, true)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

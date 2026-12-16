@@ -367,6 +367,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
                 || clrType == typeof(ApplicationUser)
                 || clrType == typeof(OutboxMessage)
                 || entityType.BaseType is not null
+                || entityType.IsOwned()
                 || clrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) == true)
             {
                 continue;
