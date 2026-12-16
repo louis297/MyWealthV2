@@ -154,7 +154,8 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
                 var to = deposit.ValueDate;
                 var from = to.AddDays(-364);
                 var sum = await fold.SumAsync(
-                    deposits.Where(row => !row.Reversed && row.ValueDate >= from && row.ValueDate <= to)
+                    // The sum this deposit leaves: the deposits posted up to it, so a later read of it finds the same.
+                    deposits.Where(row => row.Id <= deposit.Id && !row.Reversed && row.ValueDate >= from && row.ValueDate <= to)
                         .Select(row => (row.Amount, row.Currency, row.ValueDate)),
                     expected.Currency,
                     cancellationToken);

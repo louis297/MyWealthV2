@@ -28,5 +28,5 @@ public static class MonitoringRules
     /// <summary>R11: the deposits received are more than the expected amount times <paramref name="percent"/>, divided by
     /// 100. An expectation of 0 is an expectation: the first deposit passes it.</summary>
     public static bool DepositsExceed(decimal received, decimal expected, int percent) =>
-        throw new NotImplementedException();
+        received > expected * percent / 100m;
 }
