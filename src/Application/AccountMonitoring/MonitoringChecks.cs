@@ -135,6 +135,34 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
             alerts.Add(alert);
         }
 
+        var withdrawals = facts.Withdrawals.Where(row => row.CustomerId == customerId).ToList();
+
+        // R13: NewPayee, a withdrawal to a nominated bank account verified fewer days before its request than the band's.
+        if (settings.Runs(MonitoringRule.NewPayee) && withdrawals.Count > 0)
+        {
+            var payeeIds = withdrawals.Select(row => row.NominatedBankAccountId).Distinct().ToList();
+            var payees = await db.NominatedBankAccounts.IgnoreQueryFilters().AsNoTracking()
+                .Where(payee => payeeIds.Contains(payee.Id))
+                .Select(payee => new { payee.Id, payee.PublicId, payee.ReviewedAt })
+                .ToDictionaryAsync(payee => payee.Id, cancellationToken);
+            var days = settings.NewPayeeDays.For(context.Band);
+            foreach (var withdrawal in withdrawals)
+            {
+                if (payees[withdrawal.NominatedBankAccountId] is not { ReviewedAt: { } verifiedAt } payee)
+                {
+                    continue;
+                }
+
+                var requestedOn = UtcDay(withdrawal.RequestedAt);
+                var verifiedOn = UtcDay(verifiedAt);
+                if (MonitoringRules.NewPayee(requestedOn, verifiedOn, days))
+                {
+                    Raise(MonitoringRule.NewPayee, withdrawal.AccountId, withdrawal.Id,
+                        new { nominatedBankAccount = payee.PublicId, verifiedOn, requestedOn, days });
+                }
+            }
+        }
+
         // R14: OwnerChange, the flag of the transfer, in either direction.
         if (settings.Runs(MonitoringRule.OwnerChange))
         {
@@ -153,6 +181,9 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
         await db.SaveChangesAsync(cancellationToken);
         return alerts.Count;
     }
+
+    /// <summary>The UTC day of a time (§11, "Every time is UTC").</summary>
+    private static DateOnly UtcDay(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);
 
     /// <summary>R32: the band of the approval of the approved submission, or <c>High</c> when there is none.</summary>
     private async Task<CustomerContext> CustomerContextAsync(int customerId, CancellationToken cancellationToken)
@@ -188,7 +219,9 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
                 from withdrawal in db.Withdrawals.IgnoreQueryFilters().AsNoTracking()
                 where withdrawal.TenantId == tenantId && withdrawal.RequestedAt >= since
                 join account in custodial on withdrawal.AccountId equals account.Id
-                select new NewWithdrawal(withdrawal.Id, account.Id, account.CustomerId))
+                select new NewWithdrawal(
+                    withdrawal.Id, account.Id, account.CustomerId, withdrawal.RequestedAt, withdrawal.NominatedBankAccountId,
+                    withdrawal.Amount, withdrawal.Currency, withdrawal.Status))
             .ToListAsync(cancellationToken);
         var transfers = await (
                 from transfer in db.InKindTransfers.IgnoreQueryFilters().AsNoTracking()
@@ -213,7 +246,15 @@ public class MonitoringChecks(IApplicationDbContext db, ILogger<MonitoringChecks
 
     private sealed record NewDeposit(int Id, int AccountId, int CustomerId);
 
-    private sealed record NewWithdrawal(int Id, int AccountId, int CustomerId);
+    private sealed record NewWithdrawal(
+        int Id,
+        int AccountId,
+        int CustomerId,
+        DateTimeOffset RequestedAt,
+        int NominatedBankAccountId,
+        decimal Amount,
+        string Currency,
+        WithdrawalStatus Status);
 
     private sealed record NewTransfer(int Id, int AccountId, int CustomerId, TransferDirection Direction, bool ChangesBeneficialOwner);
 

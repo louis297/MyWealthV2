@@ -71,4 +71,43 @@ internal static class MonitoringDb
             .OrderBy(alert => alert.Id)
             .ToListAsync();
     }
+
+    /// <summary>Moves the time a nominated bank account was verified (withdrawals R12).</summary>
+    public static async Task SetVerifiedAtAsync(Guid nominatedBankAccountPublicId, DateTimeOffset at)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [NominatedBankAccounts] SET [ReviewedAt] = {at} WHERE [PublicId] = {nominatedBankAccountPublicId}");
+    }
+
+    /// <summary>Gives the approved submission of a Customer's record another band (due-diligence-decision R20).</summary>
+    public static async Task SetBandAsync(Guid customerPublicId, RiskBand band)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customer = await db.DomainUsers.IgnoreQueryFilters().SingleAsync(user => user.PublicId == customerPublicId);
+        var name = band.ToString();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE [DueDiligenceSubmissions] SET [RiskRatingBand] = {(int)band}, [RiskRatingName] = {name}
+            WHERE [RiskRatingBand] IS NOT NULL
+              AND [RecordId] IN (SELECT [Id] FROM [DueDiligenceRecords] WHERE [CustomerId] = {customer.Id})
+            """);
+    }
+
+    /// <summary>A Custodial account of a Customer written straight to the database, past the gate of an approved
+    /// record (due-diligence-decision R26), as an account from before that gate is.</summary>
+    public static async Task<Guid> InsertCustodialAccountAsync(Guid customerPublicId, string currency = "USD")
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customer = await db.DomainUsers.IgnoreQueryFilters().SingleAsync(user => user.PublicId == customerPublicId);
+        var code = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == currency);
+        var account = Account.Create(customer.TenantId!.Value, customer.Id, "From before the gate", AccountType.Brokerage,
+            CustodyMode.Custodial, code);
+        account.CreatedBy = "test";
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync();
+        return account.PublicId;
+    }
 }
