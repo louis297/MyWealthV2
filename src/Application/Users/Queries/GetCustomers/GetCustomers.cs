@@ -165,11 +165,17 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
         var ids = items.Select(row => row.user.Id).ToList();
         var dueDiligence = await CustomerStates.DueDiligenceAsync(db, ids, cancellationToken);
         var restrictedIds = await CustomerRestrictions.RestrictedAmongAsync(db, ids, cancellationToken);
+        var ends = await CustomerStates.EndsInForceAsync(db, ids, cancellationToken);
         return new PagedList<CustomerDto>
         {
             Items = items
                 .Select(row => CustomerDto.From(
-                    row.user, row.tenant, row.adviser, dueDiligence[row.user.Id], restrictedIds.Contains(row.user.Id)))
+                    row.user,
+                    row.tenant,
+                    row.adviser,
+                    dueDiligence[row.user.Id],
+                    restrictedIds.Contains(row.user.Id),
+                    ends.GetValueOrDefault(row.user.Id)))
                 .ToList(),
             Page = request.Page,
             PageSize = request.PageSize,

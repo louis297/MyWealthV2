@@ -30,6 +30,8 @@ public class GetCustomerByIdQueryHandler(IApplicationDbContext db, ICurrentUser 
 
         var dueDiligence = await CustomerStates.DueDiligenceAsync(db, [row.user.Id], cancellationToken);
         var restricted = await CustomerRestrictions.IsRestrictedAsync(db, row.user.Id, cancellationToken);
-        return CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id], restricted);
+        var ends = await CustomerStates.EndsInForceAsync(db, [row.user.Id], cancellationToken);
+        return CustomerDto.From(
+            row.user, row.tenant, row.adviser, dueDiligence[row.user.Id], restricted, ends.GetValueOrDefault(row.user.Id));
     }
 }

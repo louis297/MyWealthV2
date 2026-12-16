@@ -28,8 +28,17 @@ public sealed class CustomerDto
     /// <summary>Due-diligence-decision R38, R42: the Customer has a restriction in force. Never the reason.</summary>
     public required bool Restricted { get; init; }
 
+    /// <summary>Due-diligence-file-and-register R9, R10: the end of the business relationship in force with the
+    /// keep-until day, or null. Never the note.</summary>
+    public required CustomerRelationshipDto? Relationship { get; init; }
+
     public static CustomerDto From(
-        User user, Tenant tenant, User adviser, CustomerDueDiligenceDto dueDiligence, bool restricted) => new()
+        User user,
+        Tenant tenant,
+        User adviser,
+        CustomerDueDiligenceDto dueDiligence,
+        bool restricted,
+        DateOnly? endedOn) => new()
     {
         Id = user.PublicId,
         TenantId = tenant.PublicId,
@@ -41,12 +50,16 @@ public sealed class CustomerDto
         RowVersion = Convert.ToBase64String(user.RowVersion ?? []),
         Created = user.Created,
         DueDiligence = dueDiligence,
-        Restricted = restricted
+        Restricted = restricted,
+        Relationship = null
     };
 
     private static string ToCamelCase(string value) =>
         string.IsNullOrEmpty(value) ? value : char.ToLowerInvariant(value[0]) + value[1..];
 }
+
+/// <summary>Due-diligence-file-and-register R10: the day of the end in force and the keep-until day of R9.</summary>
+public sealed record CustomerRelationshipDto(DateOnly EndedOn, DateOnly KeepUntil);
 
 /// <summary>Due-diligence-decision R42: the status of a record, the change beside an approval and since when; no rating,
 /// no level and no name of a person.</summary>
