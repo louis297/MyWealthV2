@@ -9,5 +9,5 @@ public static class MonitoringRules
     /// <summary>R13: the UTC day of the request minus the UTC day the nominated bank account was verified is less than
     /// <paramref name="days"/>.</summary>
     public static bool NewPayee(DateOnly requestedOn, DateOnly verifiedOn, int days) =>
-        throw new NotImplementedException();
+        requestedOn.DayNumber - verifiedOn.DayNumber < days;
 }

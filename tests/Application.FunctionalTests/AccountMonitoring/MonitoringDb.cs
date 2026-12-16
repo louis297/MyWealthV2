@@ -4,6 +4,8 @@ using MyWealthV2.Application.AccountMonitoring;
 using MyWealthV2.Domain.AccountMonitoring;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ValueObjects;
+using MyWealthV2.Infrastructure.Accounts;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.AccountMonitoring;
@@ -104,7 +106,7 @@ internal static class MonitoringDb
         var customer = await db.DomainUsers.IgnoreQueryFilters().SingleAsync(user => user.PublicId == customerPublicId);
         var code = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == currency);
         var account = Account.Create(customer.TenantId!.Value, customer.Id, "From before the gate", AccountType.Brokerage,
-            CustodyMode.Custodial, code);
+            CustodyMode.Custodial, code, DepositReference.Generate(CryptoRandomSymbols.Instance));
         account.CreatedBy = "test";
         db.Accounts.Add(account);
         await db.SaveChangesAsync();
