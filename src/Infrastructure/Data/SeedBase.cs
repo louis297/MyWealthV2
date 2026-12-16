@@ -38,13 +38,15 @@ public static class SeedBase
     /// <summary>Simulated instruments §9.1: the market data connection that prices the simulated instruments.</summary>
     public const string SimulatorMarketDataConnection = "simulator";
 
-    /// <summary>R6: the four people of tenant <c>demo</c>, in the order they are written.</summary>
+    /// <summary>R6: the five people of tenant <c>demo</c>, in the order they are written; the fifth is the ComplianceOfficer
+    /// of compliance-role R28.</summary>
     public static IReadOnlyList<SeedBasePerson> People { get; } =
     [
         new(UserRole.TenantAdmin, "Tenant Admin", DevelopmentIdentitySeeder.TenantAdminEmail),
         new(UserRole.Adviser, "Demo Adviser", DevelopmentIdentitySeeder.AdviserEmail),
         new(UserRole.TenantAdmin, "Tenant Admin B", DevelopmentIdentitySeeder.DemoSecondTenantAdminEmail),
-        new(UserRole.Customer, TestSeed.DemoCustomerName, TestSeed.DemoCustomerEmail, DevelopmentIdentitySeeder.AdviserEmail)
+        new(UserRole.Customer, TestSeed.DemoCustomerName, TestSeed.DemoCustomerEmail, DevelopmentIdentitySeeder.AdviserEmail),
+        new(UserRole.ComplianceOfficer, "Compliance Officer", DevelopmentIdentitySeeder.DemoComplianceOfficerEmail)
     ];
 
     /// <summary>
