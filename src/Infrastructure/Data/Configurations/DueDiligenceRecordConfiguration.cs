@@ -158,6 +158,50 @@ public class CustomerRestrictionConfiguration : IEntityTypeConfiguration<Custome
     }
 }
 
+/// <summary>Due-diligence-file-and-register §6: the ends of a business relationship of a Customer (script 0091).</summary>
+public class BusinessRelationshipEndConfiguration : IEntityTypeConfiguration<BusinessRelationshipEnd>
+{
+    public void Configure(EntityTypeBuilder<BusinessRelationshipEnd> builder)
+    {
+        builder.ToTable("BusinessRelationshipEnds");
+        builder.Ignore(end => end.InForce);
+        builder.Property(end => end.PublicId).IsRequired();
+        builder.Property(end => end.Note).HasMaxLength(BusinessRelationshipEnd.NoteMaxLength).IsRequired();
+        builder.Property(end => end.RecordedByName).HasMaxLength(200).IsRequired();
+        builder.Property(end => end.WithdrawnByName).HasMaxLength(200);
+        builder.Property(end => end.WithdrawalNote).HasMaxLength(BusinessRelationshipEnd.NoteMaxLength);
+        builder.Property(end => end.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(end => end.RowVersion).IsRowVersion();
+        builder.HasIndex(end => end.PublicId).IsUnique();
+        builder.HasIndex(end => end.CustomerId).IsUnique().HasFilter("[WithdrawnAt] IS NULL");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(end => end.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_BusinessRelationshipEnds_Users_TenantId_CustomerId");
+    }
+}
+
+/// <summary>Due-diligence-file-and-register §6: the records of a file made (script 0091).</summary>
+public class DueDiligenceFileExportConfiguration : IEntityTypeConfiguration<DueDiligenceFileExport>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceFileExport> builder)
+    {
+        builder.ToTable("DueDiligenceFileExports");
+        builder.Property(export => export.PublicId).IsRequired();
+        builder.Property(export => export.MadeByName).HasMaxLength(200).IsRequired();
+        builder.Property(export => export.Reason).HasMaxLength(DueDiligenceFileExport.ReasonMaxLength).IsRequired();
+        builder.Property(export => export.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.HasIndex(export => export.PublicId).IsUnique();
+        builder.HasIndex(export => new { export.CustomerId, export.MadeAt });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(export => export.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceFileExports_Users_TenantId_CustomerId");
+    }
+}
+
 /// <summary>Due-diligence-records §6: the parties of a record; one of the role Customer.</summary>
 public class DueDiligencePartyConfiguration : IEntityTypeConfiguration<DueDiligenceParty>
 {

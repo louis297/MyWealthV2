@@ -48,7 +48,8 @@ public static class RolePermissions
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
             Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.DueDiligenceScreen,
             Policies.CustomersRestrict,
-            Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage
+            Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage,
+            Policies.DueDiligenceFile
         ],
         [UserRole.Adviser] =
         [

@@ -88,4 +88,9 @@ public static class Policies
 
     /// <summary>Account-monitoring R1, R28: open, read and decide suspicion records. Held by the TenantAdmin only.</summary>
     public const string SuspicionRecordsManage = "suspicion-records.manage";
+
+    /// <summary>Due-diligence-file-and-register R1, R18: make the due diligence file of a Customer and read who made one.
+    /// It reads through <see cref="DueDiligenceApprove"/>, <see cref="DueDiligenceScreen"/>, <see cref="CustomersRestrict"/>
+    /// and <see cref="MonitoringAlertsManage"/>, so it is given only to a role that holds them. Held by the TenantAdmin only.</summary>
+    public const string DueDiligenceFile = "due-diligence.file";
 }

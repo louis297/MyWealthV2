@@ -31,4 +31,18 @@ public class DocumentStoreHostingTests
 
         StartupFailure.Capture(factory).ShouldContain(IdentityDocumentStorageOptions.MaxFileBytesKey);
     }
+
+    // Due-diligence-file-and-register R16: the limit of an archive, from 1 MiB to 1 GiB.
+    [TestCase("1048575")]
+    [TestCase("1073741825")]
+    [TestCase("0")]
+    public void AMaxArchiveBytesOutOfRange_StopsWebApi(string max)
+    {
+        using var factory = new WebApiFactory(FunctionalTestSetup.ConnectionString, settings: new Dictionary<string, string>
+        {
+            [IdentityDocumentStorageOptions.MaxArchiveBytesKey] = max
+        });
+
+        StartupFailure.Capture(factory).ShouldContain(IdentityDocumentStorageOptions.MaxArchiveBytesKey);
+    }
 }

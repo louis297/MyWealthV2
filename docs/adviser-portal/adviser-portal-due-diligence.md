@@ -3,7 +3,7 @@ title: Adviser Portal — Due diligence pages
 status: accepted
 language: en
 created: 2026-12-14
-updated: 2026-12-16
+updated: 2026-12-17
 related:
   - README.md
   - frontend-conventions.md
@@ -719,7 +719,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - A help text on the pathways of the code of practice.
 - The mark of a restricted Customer on the page of an account and on the forms that it refuses.
 - Something for an Adviser on the Dashboard: records returned to them, and records declined.
-- A download of a copy, and the whole file of a Customer for someone outside the firm (KY11).
+- A download of a copy, and the whole file of a Customer for someone outside the firm (KY11). The file has its routes since [due-diligence-file-and-register.md](../features/due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17): `POST …/due-diligence/file` makes it, as a PDF or as an archive with the copies, and `GET …/due-diligence/file/exports` lists the files made. No page calls them yet.
 - A print view of a submission.
 - The Back Office form for the risk ratings of a firm.
 - The pages of the enhanced level: the enhanced part and the source of wealth on the form of the record, supporting documents, a verification of an address or of a source, the indicators, and the level on the decision card. A portal spec of its own ([due-diligence-enhanced.md](../features/due-diligence-enhanced.md) §9; accepted 2026-12-14, landed 2026-12-14). Until it lands, the decision card sends `Standard`, and a save of the form of the record clears an enhanced part that was written over the API.
@@ -728,6 +728,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - The pages of a company and a trust: the kind of holder and the fields of an entity on the form of the record, a block for each party with what it is to the Customer and what is missing and unverified, adding a party and taking one out, the former parties, the entity documents and the verification of a structure and of an authority, the two circumstances and the statement for a trust, and the rates of a company on the tax profile form. A portal spec of its own ([due-diligence-entities.md](../features/due-diligence-entities.md) §9; accepted 2026-12-15, landed 2026-12-15). Until it lands, these pages are a contract for the record of an `Individual` with one party: the form sends that kind, and a record of a company or a trust is written over the API only.
 - The pages of the identity checks: the checks of a party with what each source said, "Ask for a check" with the choice of a document and the consent, "Cancel", the choice of checks and the link on the verification form, "Complete the link" with the choice of a deposit, and `linkOpen` beside the party and on the decision card. A portal spec of its own ([due-diligence-identity-checks.md](../features/due-diligence-identity-checks.md) §9; accepted 2026-12-16, landed 2026-12-16). Until it lands, the verification form records an electronic verification with a typed source as before, and a check is asked for and a link is stated and completed over the API only.
 - The pages of account monitoring: the list of alerts for a TenantAdmin with a count beside "Waiting for someone", an alert with its detail in words, the closing of one alert and of several, "Tell the firm" on the customer page for an Adviser, the account activity beside the expectation, and the suspicion records for the people with the permission. A portal spec of its own ([account-monitoring.md](../features/account-monitoring.md) §9; accepted 2026-12-16, landed 2026-12-16). Until it lands, alerts are written from the first run of the job and are read and closed over the API only.
+- The pages of the due diligence file and of the end of a business relationship: on this tab, for a TenantAdmin, "Make the file" with its reason and the choice of copies, a download that the browser does not keep, and the list of files made; in the header of the customer page, the end of the relationship with the keep-until day, and for a TenantAdmin the actions to state and to withdraw it; on the New account form, the sentence of `business_relationship_ended` before the form is sent. A portal spec of its own, with the pages of KY5 to KY10 ([due-diligence-file-and-register.md](../features/due-diligence-file-and-register.md) §9; accepted 2026-12-16, landed 2026-12-17). Until it lands, a file is made and an end is stated over the API only, and the New account form shows the server's sentence.
 - Rule R25 on the Customer Portal BFF.
 - Whether Firefox and Safari frame a PDF from an object URL under the BFF's frame policy, as Chromium does.
 

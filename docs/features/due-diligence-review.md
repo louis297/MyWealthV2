@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-15
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -36,6 +36,7 @@ related:
   - ../glossary.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
+  - due-diligence-file-and-register.md
 ---
 
 # Ongoing due diligence: reasons to review
@@ -140,7 +141,7 @@ What the example shows:
 - A page. The Adviser Portal gets the reasons of a record, the no-update decision and the list of what is due from a portal spec of its own, and the Back Office gets the settings from another (§9).
 - Anything that stops because a record is due, or has been due for long. What stops a Customer is a restriction, which a person sets (due-diligence-decision R30; roadmap Q4).
 - A submission that the platform starts by itself, and a status the platform changes by itself (R8, point 9).
-- A word for a record that has been due for more than a number of days ("overdue"), and a setting for that number: KY11, whose register prints it. A reason carries the time it was raised.
+- A word for a record that has been due for more than a number of days ("overdue"), and a setting for that number: KY11, whose register prints it. A reason carries the time it was raised. The word, the setting and the register have their spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) R11, R13 (accepted 2026-12-16, landed 2026-12-17).
 - A reason for a hit that nobody has decided. Such a hit is on the list of hits (due-diligence-screening R44), with a decision of its own (R17, point 3).
 - A reason for an expired document (R18, point 4).
 - An alert of account monitoring as a reason: KY10 adds the kind when it has alerts. The review of a Customer's account activity that section 31(4)(a) of the Act asks for is that item. KY10 has its spec: an alert that a person closes as not explained raises a reason of the kind `MonitoringAlert`, and the account activity of 365 days is a read beside the expectation ([account-monitoring.md](account-monitoring.md) R23, R35; accepted 2026-12-16, landed 2026-12-16).
@@ -152,7 +153,7 @@ What the example shows:
 - A notice to anyone. A person finds a record that is due on a list (R39, R40).
 - A compliance role: KY15.
 - Review settings written by a TenantAdmin (point 14).
-- The end of a business relationship as a fact, and the day a record may be destroyed: KY11, KY16.
+- The end of a business relationship as a fact, and the day a record may be destroyed: KY11, KY16. The end has its rules, and the keep-until day is shown: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) R4 to R9 (accepted 2026-12-16, landed 2026-12-17). The removal is still KY16.
 
 ---
 
@@ -194,8 +195,8 @@ What the example shows:
 | R4 | **Review reason.** A stored line that says why an approved due diligence record should be looked at again. It belongs to the record. It has a `kind` (§4.3), the time it was raised, who raised it (a person for `RaisedByPerson`, nobody for a reason the check wrote), the detail of its kind, and a status: `Open` or `Closed`. A closed reason keeps how it was closed (R24, R25). A reason is never deleted, and nothing of it changes but its status and what closed it. From KY10 a reason may also be raised by a person's closing of an alert of account monitoring (R16a). |
 | R5 | **Raised against the approved submission.** A reason is raised only while the record is `Approved`, and it keeps the number of the approved submission of that moment (due-diligence-decision R5): it says that something may no longer be as that approval had it. A record that was never approved has no reason; what it lacks is on `missing`, `unverified` and its status. |
 | R6 | **Once per fact.** Each reason the check writes has a **fact key**, worked out by its kind (§4.3). A record has at most one reason of a kind with a fact key, open or closed, for the life of the record: the check never raises a second one. So a fact that a person looked at and closed does not come back the next day. A new fact has another key: another due date, another hit, another verification. A reason a person raises has no key and is always written. |
-| R7 | **Due for review.** A record is **due for review** while it has a reason that is `Open`. `dueSince` is the time the oldest of them was raised. Both are worked out at the read and are not stored. |
-| R8 | **Due stops nothing, and reopens nothing.** No flow reads a reason or that a record is due. The gate of KY3 opens for an approved record, due or not; a receipt is matched, an order is placed and a withdrawal is paid as before (due-diligence-decision R28). Being due is not a status: the record stays `Approved`, its `change` is as before, and the Customer reads `Approved` (R41). The platform starts no submission, returns none, and takes no approval back, whatever the reason and however long it has been open. A firm that wants to stop a Customer sets a restriction (due-diligence-decision R30). This is the roadmap's Q4. |
+| R7 | **Due for review.** A record is **due for review** while it has a reason that is `Open`. `dueSince` is the time the oldest of them was raised. Both are worked out at the read and are not stored. A record that has been due for more than `reviewOverdueDays` of the Tenant is **overdue for review**; that too is worked out at a read, and only the due diligence file and the register print it ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R11, R13; accepted 2026-12-16, landed 2026-12-17). |
+| R8 | **Due stops nothing, and reopens nothing.** No flow reads a reason or that a record is due. The gate of KY3 opens for an approved record, due or not; a receipt is matched, an order is placed and a withdrawal is paid as before (due-diligence-decision R28). Being due is not a status: the record stays `Approved`, its `change` is as before, and the Customer reads `Approved` (R41). The platform starts no submission, returns none, and takes no approval back, whatever the reason and however long it has been open. A firm that wants to stop a Customer sets a restriction (due-diligence-decision R30). This is the roadmap's Q4. Being overdue stops nothing either ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R13; accepted 2026-12-16, landed 2026-12-17). |
 | R9 | **What a reason is not.** It is not a finding about a Customer, and it does not say that anything is wrong: it says that a fact the platform holds has changed, or that a day has come. It is not an alert of account monitoring and not a record of a suspicion (KY10). The note of a reason a person raises is read by everyone who reads the record (R38), so it is not the place for a suspicion or for a report to the Police, which a firm discloses to few people (the Act, section 46; due-diligence-enhanced R8). |
 
 ### 4.3 The kinds
@@ -263,9 +264,9 @@ Seven kinds, and from KY10 an eighth. The check writes the first six; a person w
 
 | ID | Rule |
 | --- | --- |
-| R43 | **Nowhere else.** A reason, its note, a no-update decision and its note are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised, and nothing leaves the platform. |
+| R43 | **Nowhere else.** A reason, its note, a no-update decision and its note are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised, and nothing leaves the platform. Two documents print them since: the due diligence file of a Customer, for a holder of `due-diligence.file`, with every reason and every no-update decision with its note; and the Due Diligence Register, with the days of the last and the next review and whether each record is due or overdue, and no reason ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R53; accepted 2026-12-16, landed 2026-12-17). |
 | R44 | **Not in a log.** No log line, validation message or problem detail carries a note of this spec. The job logs the Tenant, the Customer's PublicId and a count, and a failure by its type. The request log names the command, the caller, the Customer and the ids of the path; each command of this spec that carries a note is a class whose `ToString()` prints that and nothing else ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for writes that succeed, writes that fail and a run of the job. |
-| R45 | **What stays.** A reason and a no-update decision are never deleted. With the approvals, they are the dates on which a record and its risk rating were reviewed, which the supervisor asks a firm to keep (regulation 12AC(2); the risk-rating guidance, paragraph 27, as §11 quotes it) for at least 5 years after the business relationship ends; this slice deletes nothing by a date, and the end of that time is KY16. |
+| R45 | **What stays.** A reason and a no-update decision are never deleted. With the approvals, they are the dates on which a record and its risk rating were reviewed, which the supervisor asks a firm to keep (regulation 12AC(2); the risk-rating guidance, paragraph 27, as §11 quotes it) for at least 5 years after the business relationship ends; this slice deletes nothing by a date, and the end of that time is KY16. Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, landed 2026-12-17). |
 
 Policies added: none.
 
@@ -642,7 +643,7 @@ Each point states the recommendation, written into the rules above, and the alte
 13. **Two kinds are settings, and four are always raised** (R30; the item's "each a Tenant setting"). Recommended: `changes` holds what a firm chooses to call a trigger. A match, withdrawn evidence and a rating that left the list say that an approval no longer rests on what it rested on; a firm that could turn them off would have a list that hides them. The date is governed by its numbers. Alternative: one switch per kind.
 14. **The settings are written by a SystemAdmin with the Tenant, and every Tenant that exists gets the starting values** (R30, R31, §9.1). Recommended: no route, no page and no permission, as for the risk ratings and the screening. Its cost is in §9: on a host with old approvals, reasons appear on the first day and can be closed over the API only until the pages land. Alternatives: a TenantAdmin writes them, which is closer to "the firm's own programme"; or the Tenants that exist start with no number and no change.
 15. **A daily job and a check of one record on demand, with no stored run** (R19 to R22; roadmap §1.4). Recommended: the check reads local tables, writes each reason once and can run again at any time, so a run has nothing to report but its failures, which Hangfire holds; each record says when it was last checked. Alternative: a stored run with its counts and a trigger for a whole Tenant, as the interest run has.
-16. **The daily check leaves out a Disabled Customer and a disabled Tenant** (R3, R20). Recommended, as the repeated screening does. The platform does not know when a business relationship ends; a Customer who is disabled is its nearest fact. A person can still have such a record checked. Alternative: every approved record is checked, whatever the Customer's status.
+16. **The daily check leaves out a Disabled Customer and a disabled Tenant** (R3, R20). Recommended, as the repeated screening does. The platform does not know when a business relationship ends; a Customer who is disabled is its nearest fact. A person can still have such a record checked. Alternative: every approved record is checked, whatever the Customer's status. Since [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17) a TenantAdmin states the end of a business relationship; the check does not read it, and still leaves out a Disabled Customer.
 17. **A person raises a reason by hand, an Adviser too** (R16). Recommended: the supervisor's first example of a trigger is what a person learns in their work with a customer, and the Adviser is that person. The note is read by everyone who reads the record, so it is not the place for a suspicion. Alternative: only a TenantAdmin raises one.
 18. **Who reads which reason** (R34, R38; roadmap Q9). Recommended: a reason is read by whoever may read the fact behind it, as an indicator is. An Adviser reads that a record is due also when they may read none of its reasons, and reads `ScheduledReview`, since they prepare the review; they do not read the next review day, which follows from the rating. Alternative: every reason is read by a TenantAdmin only, and an Adviser reads `reviewDue` alone.
 19. **One list of the firm's reasons, and a mark with a filter on the Customer list** (R39, R40; the item's "the list of KY4"). Recommended. The Customers list is ordered by name and shows the state of a record; the list of reasons is ordered by age and says why. It is a new prefix on the BFF, which the portal spec adds. Alternative: only the mark and the filter, and the reason is read on each record.
@@ -692,7 +693,7 @@ Still open, not this slice:
 - What a page says to a Customer when a review asks them for something
 - An alert as a kind of reason, and the review of account activity (KY10): its spec is [account-monitoring.md](account-monitoring.md) (accepted 2026-12-16, landed 2026-12-16)
 - A change of the people behind an entity as a kind of reason: not taken up by KY8, where such a change is a new submission ([due-diligence-entities.md](due-diligence-entities.md) R35 and point 20, accepted 2026-12-15, landed 2026-12-15)
-- The dates of the last and the next review in the register, and a word for "overdue" (KY11)
+- The dates of the last and the next review in the register, and a word for "overdue" (KY11). Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, landed 2026-12-17).
 - A compliance role, and a permission of its own for the no-update decision (KY15)
 - A second person for a no-update decision (point 11)
 - A reason for an expired document that a firm may turn on (point 4)
@@ -785,3 +786,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R4, §4.3, R16a, R17: an eighth kind, `MonitoringAlert`, written by the closing of an alert as `Unexplained`. R38, R39: who reads it and names it, and the filter `kind`. §5, §6: the enum and the column `AlertId`. §2 "Out" and "Still open": an alert has its spec. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R4, §4.3, R16a, R17, R38, R39, §5, §6: landed as written. The staff read takes whether its caller reads alerts beside screening and ratings, and the message of the filter `kind` names the eighth kind. No rule changed |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R43: the due diligence file and the register. R7, R8: "overdue for review", which stops nothing. R45: the keep-until day. §2 "Out", point 16 and "Still open": the word "overdue", the register and the end of a business relationship have their spec. No rule of a reason changed. Accepted, not landed |
+| 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |

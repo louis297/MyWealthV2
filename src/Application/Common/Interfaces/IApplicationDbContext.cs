@@ -44,6 +44,10 @@ public interface IApplicationDbContext
 
     DbSet<CustomerRestriction> CustomerRestrictions { get; }
 
+    DbSet<BusinessRelationshipEnd> BusinessRelationshipEnds { get; }
+
+    DbSet<DueDiligenceFileExport> DueDiligenceFileExports { get; }
+
     DbSet<TenantRiskRating> TenantRiskRatings { get; }
 
     DbSet<InterestRateSchedule> InterestRateSchedules { get; }

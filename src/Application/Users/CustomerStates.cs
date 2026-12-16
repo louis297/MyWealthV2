@@ -70,4 +70,12 @@ internal static class CustomerStates
             id => id,
             id => states.GetValueOrDefault(id) ?? CustomerDueDiligenceDto.None);
     }
+
+    /// <summary>Due-diligence-file-and-register R10: the day of the end in force of each Customer of
+    /// <paramref name="customerIds"/> that has one.</summary>
+    public static Task<Dictionary<int, DateOnly?>> EndsInForceAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> customerIds, CancellationToken cancellationToken) =>
+        db.BusinessRelationshipEnds.AsNoTracking().IgnoreQueryFilters()
+            .Where(end => customerIds.Contains(end.CustomerId) && end.WithdrawnAt == null)
+            .ToDictionaryAsync(end => end.CustomerId, end => (DateOnly?)end.EndedOn, cancellationToken);
 }

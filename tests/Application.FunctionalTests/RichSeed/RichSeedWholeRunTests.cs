@@ -72,6 +72,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer();
         await RichSeedDueDiligenceChecks.Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation();
         await RichSeedDueDiligenceChecks.Run_RaisesAlertsInTheirStates_ASuspicionRecord_AndChecksTheDemoTenantThroughTheEndOfTheSeed(seedStarted);
+        await RichSeedDueDiligenceChecks.Run_EndsTheRelationshipOfACustomerWithNoOpenAccount_AndWithdrawsTheEndOfASecond();
 
         await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
         await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
@@ -130,6 +131,15 @@ public class RichSeedWholeRunTests : TestBase
         var identityChecks = await RichSeedDueDiligenceChecks.IdentityCheckCountAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await RichSeedDueDiligenceChecks.IdentityCheckCountAsync()).ShouldBe(identityChecks);
+
+        // Due-diligence-file-and-register §9.1: on a database the seed ran on before this slice, the top-up run states the
+        // end and the withdrawn end, once.
+        await RichSeedDueDiligenceChecks.RemoveTheRelationshipEndsOfTheRichCustomersAsync();
+        (await RichSeedDueDiligenceChecks.RelationshipEndCountAsync()).ShouldBe(0);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_EndsTheRelationshipOfACustomerWithNoOpenAccount_AndWithdrawsTheEndOfASecond();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.RelationshipEndCountAsync()).ShouldBe(2);
 
         // Account-monitoring §9.1: on a database the seed ran on before account monitoring existed, the top-up run writes
         // the alerts, the closings and the suspicion record, once.

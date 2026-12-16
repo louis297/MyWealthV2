@@ -47,6 +47,10 @@ public class UpdateTenantCommand : IRequest
     /// on an update; sent, it replaces them, and all five members must be in it.</summary>
     public JsonElement? Monitoring { get; init; }
 
+    /// <summary>Due-diligence-file-and-register R11: omitted or null leaves the settings; sent, it replaces them, and both
+    /// members must be in it.</summary>
+    public JsonElement? RecordKeeping { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }
@@ -72,6 +76,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Domain.Entities.Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
         RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
+        RuleFor(command => command.RecordKeeping).Must(RecordKeepingRule.IsShape).WithMessage(RecordKeepingSettings.ShapeMessage);
     }
 }
 
@@ -170,6 +175,12 @@ public class UpdateTenantCommandHandler(
         if (MonitoringSettingsRule.Parse(request.Monitoring) is { } monitoring)
         {
             tenant.SetMonitoring(monitoring);
+        }
+
+        // Due-diligence-file-and-register R11: omitted or null leaves the settings; sent, it replaces both numbers.
+        if (RecordKeepingRule.Parse(request.RecordKeeping) is { } recordKeeping)
+        {
+            tenant.SetRecordKeeping(recordKeeping);
         }
 
         if (request.RiskRatings is null)

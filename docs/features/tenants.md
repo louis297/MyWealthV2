@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-13
-last_updated: 2026-12-16
+last_updated: 2026-12-17
 related:
   - account-monitoring.md
   - ../function-plan.md
@@ -21,6 +21,7 @@ related:
   - client-money-accounts.md
   - in-kind-transfers.md
   - period-close.md
+  - due-diligence-file-and-register.md
 ---
 
 # Tenants
@@ -121,6 +122,7 @@ Settings and sub-resources added by later specs. Disable and enable touch none o
 | R27 | **Review settings** (accepted 2026-12-15, landed 2026-12-15). The item carries `review`: `{ changes, enhancedReviewMonths }`. `changes` lists none, one or both of `TaxResidencyChanged` and `BankAccountName`: the changes of a Customer's circumstances that raise a review reason on an approved due diligence record. `enhancedReviewMonths` is `null` or 1 to 120: after how many months a record approved at the enhanced level is due for review again. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a). `POST /tenants` and `PUT /tenants/{id}` take an optional `review`: omitted or `null` gives both changes and 12 on create and leaves the settings unchanged on update; when it is sent it replaces both, and both must be in it. A wrong shape → 400 `errors.Review`. `Tenant.Review` and `SetReview(settings)`; `Create` gives the starting values, and the script of that spec gives every Tenant that exists both changes and 12. Field rules: [due-diligence-review.md](due-diligence-review.md) R30, R42. |
 | R28 | **Identity check setting** (accepted 2026-12-16, landed 2026-12-16). The item carries `identityChecks`: `{ connection, country, countryName }`. `connection` is the name of an identity check connection configured on `webapi`, or `null` when the firm uses no identity check provider on the platform. `country` and `countryName` are read only: where the provider of the connection holds what it is sent, `null` with no connection. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a). `POST /tenants` and `PUT /tenants/{id}` take an optional `identityChecks` with `connection`: omitted or `null` gives no connection on create and leaves the setting unchanged on update; when it is sent it replaces the setting, and `connection` must be in it, as a name or as `null`. An unknown connection or a wrong shape → 400 `errors.IdentityChecks`. `Tenant.IdentityCheckConnection` and `SetIdentityCheckConnection`; `Tenant.Create` gives none, and the script of that spec gives every Tenant that exists `simulator`. Field rules: [due-diligence-identity-checks.md](due-diligence-identity-checks.md) R6, R35. |
 | R29 | **Monitoring settings** (accepted 2026-12-16, landed 2026-12-16). The item carries `monitoring`: `{ rules, expectedDepositsPercent, inAndOutDays, inAndOutPercent, newPayeeDays }`: the monitoring rules the check works out, and their numbers for each band of risk rating. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a), and only by a caller who holds `tenants.manage` or `monitoring-alerts.manage`: for any other caller, an Adviser among them, the field is left out. `POST /tenants` and `PUT /tenants/{id}` take an optional `monitoring`: omitted or `null` gives the starting value on create and leaves the settings unchanged on update; when it is sent it replaces the settings, and all five members must be in it. A wrong shape → 400 `errors.Monitoring`. `Tenant.Monitoring` and `SetMonitoring`; `Tenant.Create` gives the starting value, and the script of that spec gives it to every Tenant that exists. A write of the settings changes no alert and starts no check. Field rules: [account-monitoring.md](account-monitoring.md) R30 to R33. |
+| R30 | **Record keeping settings** (accepted 2026-12-16, landed 2026-12-17). The item carries `recordKeeping`: `{ retentionYears, reviewOverdueDays }`: the years after the end of a business relationship for which the firm keeps its records (5 to 50), and the days after which a due diligence record that is due for review is overdue (1 to 365). It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a), by every caller who reads the item. `POST /tenants` and `PUT /tenants/{id}` take an optional `recordKeeping`: omitted or `null` gives the starting value on create, 5 and 30, and leaves the settings unchanged on update; when it is sent it replaces the settings, and both members must be in it. A wrong shape → 400 `errors.RecordKeeping`. `Tenant.RecordKeeping` and `SetRecordKeeping`; `Tenant.Create` gives the starting value, and the script of that spec gives it to every Tenant that exists. A write of the settings writes nothing else: the keep-until day and "overdue" are worked out at each read. Field rules: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) R11 to R13. |
 
 ---
 
@@ -220,6 +222,7 @@ Root path. `{id}` = PublicId.
   "review": { "changes": ["TaxResidencyChanged", "BankAccountName"], "enhancedReviewMonths": 12 },
   "identityChecks": { "connection": "simulator", "country": "NZ", "countryName": "New Zealand" },
   "monitoring": { "rules": ["PayerName", "ExpectedDeposits", "InAndOut", "NewPayee", "OwnerChange"], "expectedDepositsPercent": { "low": 200, "medium": 150, "high": 100 }, "inAndOutDays": { "low": 7, "medium": 14, "high": 30 }, "inAndOutPercent": 50, "newPayeeDays": { "low": 7, "medium": 14, "high": 30 } },
+  "recordKeeping": { "retentionYears": 5, "reviewOverdueDays": 30 },
   "rowVersion": "<opaque>",
   "created": "2026-09-13T00:00:00+00:00"
 }
@@ -234,6 +237,7 @@ Root path. `{id}` = PublicId.
 - `review` has the two review settings (R27; [due-diligence-review.md](due-diligence-review.md) R30; accepted 2026-12-15, landed 2026-12-15). Each entry of `riskRatings` also takes an optional `reviewMonths` (R25; that spec's R31).
 - `identityChecks` has the connection and, read only, its country (R28; [due-diligence-identity-checks.md](due-diligence-identity-checks.md) R6, R35; accepted 2026-12-16, landed 2026-12-16). A write sends `connection`.
 - `monitoring` has the rules that run and their numbers (R29; [account-monitoring.md](account-monitoring.md) R30 to R33; accepted 2026-12-16, landed 2026-12-16). It is left out for a caller who holds neither `tenants.manage` nor `monitoring-alerts.manage`.
+- `recordKeeping` has the years a firm keeps its records after a business relationship ends and the days after which a review is overdue (R30; [due-diligence-file-and-register.md](due-diligence-file-and-register.md) R11 to R13; accepted 2026-12-16, landed 2026-12-17). Every caller who reads the item reads it.
 
 ### 8.2 List
 
@@ -398,3 +402,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | Landed: R28 and §8.1, `identityChecks` on the item and on create and update, as built. `connection` is read without regard to the case of its member name; a second member is a wrong shape; a connection that is not configured on `webapi`, also a name that is not a connection name, is `Unknown identity check connection.` |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | A new rule, R29, for `monitoring`, with who reads it, and the item of §8.1. Accepted, not landed |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R29: landed as written. A Tenant made through the Domain factory gets the settings row; `monitoring` is left out of the item for a caller who holds neither permission |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | A new rule, R30, for `recordKeeping`, and the item of §8.1. Accepted, not landed |
+| 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R30: landed as written; `recordKeeping` is read as a JSON value, so that every wrong shape is refused at `errors.RecordKeeping`. No rule changed |

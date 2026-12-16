@@ -1,4 +1,4 @@
-export type CronPreset = "daily" | "weekly" | "monthly";
+export type CronPreset = "daily" | "weekly" | "monthly" | "yearly";
 
 export function toCron(preset: CronPreset, time: string): string {
   const [hourText, minuteText] = time.split(":");
@@ -9,6 +9,10 @@ export function toCron(preset: CronPreset, time: string): string {
   }
   if (preset === "monthly") {
     return `${minute} ${hour} 1 * *`;
+  }
+  // D132: the Due Diligence Register counts the year that ends on the day before a run.
+  if (preset === "yearly") {
+    return `${minute} ${hour} 1 7 *`;
   }
   return `${minute} ${hour} * * *`;
 }
@@ -30,6 +34,10 @@ export function fromCron(cron: string): { preset: CronPreset; time: string } | n
   if (monthly) {
     return { preset: "monthly", time: clock(monthly[1], monthly[2]) };
   }
+  const yearly = /^(\d+) (\d+) 1 7 \*$/.exec(cron);
+  if (yearly) {
+    return { preset: "yearly", time: clock(yearly[1], yearly[2]) };
+  }
   return null;
 }
 
@@ -45,6 +53,10 @@ export function humaniseCron(cron: string): string {
   const monthly = /^(\d+) (\d+) 1 \* \*$/.exec(cron);
   if (monthly) {
     return `1st of the month at ${clock(monthly[1], monthly[2])}`;
+  }
+  const yearly = /^(\d+) (\d+) 1 7 \*$/.exec(cron);
+  if (yearly) {
+    return `1 July at ${clock(yearly[1], yearly[2])}`;
   }
   const period = fromPeriodCron(cron);
   if (period) {

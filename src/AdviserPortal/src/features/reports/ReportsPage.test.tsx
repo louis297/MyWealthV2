@@ -2711,3 +2711,207 @@ describe("ReportsPage the Custodian Reconciliation Report (D131)", () => {
     );
   });
 });
+
+describe("ReportsPage the Due Diligence Register (D132)", () => {
+  const register = {
+    id: "4c9e7b15-2a6d-4f83-b1c7-8e3f0d5a2acc",
+    code: "due-diligence-register",
+    name: "Due Diligence Register",
+    function: "Every customer of the firm with the state of the due diligence record.",
+    scope: "Tenant",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+  const registerSchedule = {
+    id: "7d7d7d7d-0000-4000-8000-000000000001",
+    reportId: register.id,
+    reportName: register.name,
+    parameters: {},
+    cron: "0 2 1 7 *",
+    isActive: true,
+    rowVersion: "AAAAAAAAC9F=",
+  };
+  const runs = [
+    {
+      id: "8e8e8e8e-0000-4000-8000-000000000001",
+      reportId: register.id,
+      reportName: register.name,
+      status: "Succeeded",
+      triggerKind: "Manual",
+      created: "2026-12-17T01:00:00Z",
+      parameters: { to: "2026-06-30" },
+    },
+    {
+      id: "8e8e8e8e-0000-4000-8000-000000000002",
+      reportId: register.id,
+      reportName: register.name,
+      status: "Succeeded",
+      triggerKind: "Scheduled",
+      created: "2026-07-01T02:00:00Z",
+      parameters: {},
+    },
+  ];
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function at(instant: string) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(instant));
+  }
+
+  function serve(me: CurrentUser, path = "/reports", request: () => Response = () => json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202)) {
+    return renderReports(
+      me,
+      (url, method) => {
+        const parsed = new URL(url, "http://localhost");
+        const scope = parsed.searchParams.get("scope");
+        if (method === "GET" && parsed.pathname === "/api/reports") {
+          return json(scope === "Book" ? [adviserBalances] : scope === "Tenant" ? [register] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/schedules") {
+          return json(scope === "Tenant" ? [registerSchedule] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/executions") {
+          return json(scope === "Tenant" ? { items: runs, page: 1, pageSize: 20, totalCount: 2 } : { items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/request") {
+          return request();
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/schedules") {
+          return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+        }
+        return new Response("", { status: 404 });
+      },
+      path,
+    );
+  }
+
+  async function sent(fetchMock: ReturnType<typeof vi.fn>, method: string) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === method);
+    return JSON.parse(await request!.clone().text()) as unknown;
+  }
+
+  it("lists the report for a TenantAdmin, for the firm", async () => {
+    serve(user());
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "An adviser's book", "Run"],
+      ["Due Diligence Register", register.function, "The firm", "Run"],
+    ]);
+  });
+
+  it("does not list it for an Adviser", async () => {
+    serve(user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }));
+
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
+  });
+
+  it.each([
+    ["2026-12-17T10:00:00Z", "2026-06-30", "2025-07-01", "2026-12-17"],
+    ["2027-06-30T10:00:00Z", "2027-06-30", "2026-07-01", "2027-06-30"],
+    ["2027-06-29T23:00:00Z", "2026-06-30", "2025-07-01", "2027-06-29"],
+  ])("on %s opens at %s, says the year, offers no later day and sends to", async (now, to, from, today) => {
+    at(now);
+    const { fetchMock } = serve(user());
+
+    await runReport("Due Diligence Register");
+    const form = generateForm();
+    const date = within(form).getByLabelText("Count the year that ends on");
+    expect(date).toHaveValue(to);
+    expect(date).toHaveAttribute("max", today);
+    expect(within(form).getByText(`${from} to ${to}`)).toBeInTheDocument();
+    expect(within(form).queryByLabelText("Customer")).not.toBeInTheDocument();
+    expect(within(form).queryByLabelText("Adviser")).not.toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: register.id, parameters: { to } });
+  });
+
+  it("sends the day chosen, and says its year", async () => {
+    at("2026-12-17T10:00:00Z");
+    const { fetchMock } = serve(user());
+
+    await runReport("Due Diligence Register");
+    const form = generateForm();
+    fireEvent.change(within(form).getByLabelText("Count the year that ends on"), { target: { value: "2026-03-31" } });
+    expect(within(form).getByText("2025-04-01 to 2026-03-31")).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: register.id, parameters: { to: "2026-03-31" } });
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    serve(user(), "/reports", () => json({ errors: { to: ["to must be a day from 2000-01-01 to the current day."] } }, 400));
+
+    await runReport("Due Diligence Register");
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByText("to must be a day from 2000-01-01 to the current day.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
+  });
+
+  it("schedules it yearly on 1 July at 02:00, with no parameter", async () => {
+    const { fetchMock } = serve(user(), "/reports/schedules");
+
+    const form = within(await newSchedule("Due Diligence Register"));
+    expect(form.getByLabelText("Frequency")).toHaveTextContent("Yearly, on 1 July");
+    expect(form.getByLabelText("Time")).toHaveValue("02:00");
+    expect(form.getByText("Each run counts the year that ends on the day before it.")).toBeInTheDocument();
+    expect(form.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Period")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Count the year that ends on")).not.toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: register.id, parameters: {}, cron: "0 2 1 7 *", isActive: true });
+  });
+
+  it("offers the yearly frequency for this report only", async () => {
+    serve(user(), "/reports/schedules");
+
+    const form = within(await newSchedule("Adviser Balances"));
+    await openSelect("Frequency", form);
+    expect(screen.queryByRole("option", { name: "Yearly, on 1 July" })).not.toBeInTheDocument();
+  });
+
+  it("says the year of its schedule in its row, for the firm", async () => {
+    serve(user(), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    const row = within(table).getByRole("row", { name: /Due Diligence Register/ });
+    await waitFor(() =>
+      expect(within(row).getAllByRole("cell").slice(0, 4).map((cell) => cell.textContent)).toEqual([
+        "Due Diligence Register",
+        "The firm",
+        "1 July at 02:00",
+        "Year to the day before the run",
+      ]),
+    );
+  });
+
+  it("says the year of each run in History", async () => {
+    serve(user(), "/reports/history");
+
+    await chooseOption("For", "The firm");
+    const table = await screen.findByRole("table", { name: "History" });
+    await waitFor(() =>
+      expect(
+        within(table)
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => within(row).getAllByRole("cell")[4].textContent),
+      ).toEqual(["Year to 2026-06-30", "Year to the day before the run"]),
+    );
+  });
+});

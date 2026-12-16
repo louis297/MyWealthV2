@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Users.RelationshipEnds;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -141,6 +142,10 @@ public class CreateAccountCommandHandler(
                     $"The tenant has no active client money account in {currency.Code}, so a Custodial account cannot be opened in {currency.Code}.")
             ]);
         }
+
+        // Due-diligence-file-and-register R7: an end of the business relationship in force refuses both custody modes,
+        // after the checks above and before the restriction and the gate.
+        await BusinessRelationships.EnsureNotEndedAsync(db, customer.Id, cancellationToken);
 
         // Due-diligence-decision R26, R33: after the checks above, first the restriction, then the gate.
         if (custodyMode == CustodyMode.Custodial)

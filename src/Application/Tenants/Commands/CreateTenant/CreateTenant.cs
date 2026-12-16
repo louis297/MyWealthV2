@@ -46,6 +46,10 @@ public class CreateTenantCommand : IRequest<Guid>
     /// <summary>Account-monitoring R30: omitted or null gives the starting settings on a create, and leaves the settings
     /// on an update; sent, it replaces them, and all five members must be in it.</summary>
     public JsonElement? Monitoring { get; init; }
+
+    /// <summary>Due-diligence-file-and-register R11: omitted or null gives 5 years and 30 days on a create, and leaves the
+    /// settings on an update; sent, it replaces them, and both members must be in it.</summary>
+    public JsonElement? RecordKeeping { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -72,6 +76,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
         RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
+        RuleFor(command => command.RecordKeeping).Must(RecordKeepingRule.IsShape).WithMessage(RecordKeepingSettings.ShapeMessage);
     }
 }
 
@@ -151,6 +156,13 @@ public class CreateTenantCommandHandler(
         if (MonitoringSettingsRule.Parse(request.Monitoring) is { } monitoring)
         {
             tenant.SetMonitoring(monitoring);
+        }
+
+        // Due-diligence-file-and-register R11: omitted or null keeps the starting value or the settings; sent, it
+        // replaces both numbers.
+        if (RecordKeepingRule.Parse(request.RecordKeeping) is { } recordKeeping)
+        {
+            tenant.SetRecordKeeping(recordKeeping);
         }
 
         db.Tenants.Add(tenant);

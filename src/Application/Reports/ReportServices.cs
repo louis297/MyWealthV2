@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Reports.AdviserBalances;
 using MyWealthV2.Application.Reports.BankReconciliation;
 using MyWealthV2.Application.Reports.CustodianReconciliation;
+using MyWealthV2.Application.Reports.DueDiligenceRegister;
 using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
@@ -56,6 +57,9 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, CustodianReconciliationReportRequests>();
         services.AddScoped<IReportGenerator, CustodianReconciliationReportGenerator>();
+        services.AddScoped<IReportRequests, DueDiligenceRegisterReportRequests>();
+        services.AddScoped<DueDiligenceRegisterReader>();
+        services.AddScoped<IReportGenerator, DueDiligenceRegisterReportGenerator>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();

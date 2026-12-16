@@ -5,6 +5,7 @@ import { Page, PageHeading, PageTabs } from "@/components/portal";
 import { AdviserBalancesGenerate } from "@/features/reports/AdviserBalancesGenerate";
 import { BankReconciliationGenerate } from "@/features/reports/BankReconciliationGenerate";
 import { CustodianReconciliationGenerate } from "@/features/reports/CustodianReconciliationGenerate";
+import { DueDiligenceRegisterGenerate } from "@/features/reports/DueDiligenceRegisterGenerate";
 import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManagementGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
@@ -82,6 +83,9 @@ export function ReportsRunTab() {
         ) : item.code === "custodian-reconciliation" && item.scope === "Tenant" ? (
           // D131: the custodian reconciliation report of a safekeeping account, the newest run or one chosen.
           <CustodianReconciliationGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
+        ) : item.code === "due-diligence-register" && item.scope === "Tenant" ? (
+          // D132: the register of the firm, for the year that ends on a day.
+          <DueDiligenceRegisterGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : (item.code === "funds-under-management" || item.code === "fee-income") && item.scope === "Tenant" ? (
           // D129, D130: the funds under management or the fee income of the firm, for a period.
           <FundsUnderManagementGenerate key={item.id} reportId={item.id} onQueued={onQueued} />

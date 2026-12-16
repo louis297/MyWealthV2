@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromPeriodCron, humaniseCron, toCron, toPeriodCron } from "@/features/reports/cron";
+import { fromCron, fromPeriodCron, humaniseCron, toCron, toPeriodCron } from "@/features/reports/cron";
 
 describe("cron presets", () => {
   it("maps daily, weekly, and monthly times to five-field expressions", () => {
@@ -43,3 +43,14 @@ describe("the cron of a schedule period (D119)", () => {
     expect(humaniseCron("0 9 * * *")).toBe("every day at 09:00");
   });
 });
+
+describe("the yearly frequency of the Due Diligence Register (D132)", () => {
+  it("runs on 1 July at the time chosen, and reads back", () => {
+    expect(toCron("yearly", "02:00")).toBe("0 2 1 7 *");
+    expect(toCron("yearly", "23:45")).toBe("45 23 1 7 *");
+    expect(fromCron("0 2 1 7 *")).toEqual({ preset: "yearly", time: "02:00" });
+    expect(humaniseCron("0 2 1 7 *")).toBe("1 July at 02:00");
+    expect(fromPeriodCron("0 2 1 7 *")).toBeNull();
+  });
+});
+

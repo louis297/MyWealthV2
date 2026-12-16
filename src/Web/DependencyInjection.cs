@@ -97,7 +97,8 @@ public static class DependencyInjection
                      Policies.DueDiligenceScreen,
                      Policies.CustomersRestrict,
                      Policies.MonitoringAlertsManage,
-                     Policies.SuspicionRecordsManage
+                     Policies.SuspicionRecordsManage,
+                     Policies.DueDiligenceFile
                  })
         {
             var name = policy;
