@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsElevenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsTwelveReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -86,6 +86,14 @@ public class ReportsSchemaTests
                 """["manual","scheduled"]""",
                 true),
             (
+                Guid.Parse("4c9e7b15-2a6d-4f83-b1c7-8e3f0d5a2acc"),
+                "due-diligence-register",
+                "Due Diligence Register",
+                "Every customer of the firm with the state of the due diligence record, the level, the risk rating, the days of the approvals and the reviews, and counts of customers for a year.",
+                "Tenant",
+                """["manual","scheduled"]""",
+                true),
+            (
                 Guid.Parse("5d8a2f60-3c1e-4a97-b2d4-9e6f1c7a3baa"),
                 "fee-income",
                 "Fee Income Report",
@@ -133,6 +141,22 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(insert);
 
         (await db.Reports.CountAsync(row => row.Code == "customer-trade-confirmation")).ShouldBe(1);
+    }
+
+    // Due-diligence-file-and-register R32: script 0091 inserts the row only when no row has the code.
+    [Test]
+    public async Task DueDiligenceRegisterScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0091_due_diligence_file_and_register.sql");
+        File.Exists(path).ShouldBeTrue();
+        // Only the guarded insert: the tables are forward only.
+        var script = await File.ReadAllTextAsync(path);
+        var insert = script[script.IndexOf("IF NOT EXISTS", StringComparison.Ordinal)..];
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(insert);
+
+        (await db.Reports.CountAsync(row => row.Code == "due-diligence-register")).ShouldBe(1);
     }
 
     // Custodian-reconciliation-report R1, §6: script 0081 inserts the row only when no row has the code.

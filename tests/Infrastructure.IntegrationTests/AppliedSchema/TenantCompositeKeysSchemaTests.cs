@@ -906,6 +906,11 @@ public class TenantCompositeKeysSchemaTests
         ("FK_CustomerRestrictions_Users_TenantId_CustomerId", "Users", CustomerRestrictionRow(customer: "@{p}_customer")),
         ("FK_CustomerRestrictions_Users_TenantId_SetByUserId", "Users", CustomerRestrictionRow(setBy: "@{p}_adviser")),
         ("FK_CustomerRestrictions_Users_TenantId_LiftedByUserId", "Users", CustomerRestrictionRow(liftedBy: "@{p}_adviser")),
+        ("FK_BusinessRelationshipEnds_Users_TenantId_CustomerId", "Users", RelationshipEndRow(customer: "@{p}_customer")),
+        ("FK_BusinessRelationshipEnds_Users_TenantId_RecordedByUserId", "Users", RelationshipEndRow(recordedBy: "@{p}_adviser")),
+        ("FK_BusinessRelationshipEnds_Users_TenantId_WithdrawnByUserId", "Users", RelationshipEndRow(withdrawnBy: "@{p}_adviser")),
+        ("FK_DueDiligenceFileExports_Users_TenantId_CustomerId", "Users", FileExportRow(customer: "@{p}_customer")),
+        ("FK_DueDiligenceFileExports_Users_TenantId_MadeByUserId", "Users", FileExportRow(madeBy: "@{p}_adviser")),
         ("FK_DueDiligenceParties_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
             DueDiligenceRecordRows() + """
             INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
@@ -1529,6 +1534,29 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary>A withdrawn end of the business relationship of tenant <c>a</c>; the optional columns point at the parent
+    /// under test (script 0091).</summary>
+    private static string RelationshipEndRow(
+        string customer = "@a_customer", string recordedBy = "@a_adviser", string withdrawnBy = "@a_adviser") => $"""
+        INSERT INTO [BusinessRelationshipEnds]
+            ([PublicId], [TenantId], [CustomerId], [EndedOn], [Note], [RecordedByUserId], [RecordedByName], [RecordedAt],
+             [WithdrawnByUserId], [WithdrawnByName], [WithdrawnAt], [WithdrawalNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, '2027-08-14', N'Ended.', {recordedBy}, N'Admin', SYSDATETIMEOFFSET(),
+                {withdrawnBy}, N'Admin', SYSDATETIMEOFFSET(), N'Withdrawn.', SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A record of a file made of the Customer of tenant <c>a</c>; the optional columns point at the parent under
+    /// test (script 0091).</summary>
+    private static string FileExportRow(string customer = "@a_customer", string madeBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceFileExports]
+            ([PublicId], [TenantId], [CustomerId], [MadeByUserId], [MadeByName], [MadeAt], [Reason], [WithCopies],
+             [CopiesIncluded], [CopiesMissing], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, {madeBy}, N'Admin', SYSDATETIMEOFFSET(), N'Notice.', 0, 0, 0,
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
     /// <summary>A related person of the record of each tenant (<c>@{prefix}_ddrelated</c>), and a row that puts one in a
     /// submission of tenant <c>a</c>; the optional columns point at the parent under test (script 0088).</summary>
     private static string DueDiligenceSubmissionPartyRow(
@@ -1752,7 +1780,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
