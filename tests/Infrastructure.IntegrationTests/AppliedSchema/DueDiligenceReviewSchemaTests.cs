@@ -93,7 +93,7 @@ public class DueDiligenceReviewSchemaTests
     [Test]
     public async Task AKindOutOfItsRange_ViolatesTheCheck()
     {
-        await ShouldViolate($"{World()}{Reason(kind: 7, detail: "[DueOn]", value: "'2028-12-17'")}",
+        await ShouldViolate($"{World()}{Reason(kind: 8, detail: "[DueOn]", value: "'2028-12-17'")}",
             "CK_DueDiligenceReviewReasons_Kind");
     }
 
