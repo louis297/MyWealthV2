@@ -10,7 +10,7 @@ import { useRecordActionMutation, type DueDiligenceRecord } from "@/features/due
 import { levelLabel, riskRatingLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
-import { roles } from "@/features/session/roles";
+import { holdsCompliancePermissions } from "@/features/session/roles";
 
 const fieldNames = ["RiskRating", "RiskRatingReason", "Note", "Level"];
 
@@ -42,8 +42,9 @@ export function DecisionCard({
   if (submission?.status !== "Submitted") {
     return null;
   }
-  if (me?.role !== roles.tenantAdmin) {
-    return <p className="text-sm text-muted-foreground">A firm administrator decides on this record.</p>;
+  // KY15 R24, the spec of the role ComplianceOfficer: the card is for a holder of the set of permissions the server names, whatever the role.
+  if (!me || !holdsCompliancePermissions(me)) {
+    return <p className="text-sm text-muted-foreground">This record waits for a decision.</p>;
   }
 
   if (submission.submittedBy?.id === me.id) {
@@ -51,7 +52,7 @@ export function DecisionCard({
       <Section title="Decision">
         <Card>
           <CardContent>
-            <p className="text-sm">You submitted this record. Another firm administrator decides.</p>
+            <p className="text-sm">You submitted this record. Another person decides.</p>
           </CardContent>
         </Card>
       </Section>

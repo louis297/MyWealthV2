@@ -157,12 +157,16 @@ export function canAccessInKindTransfers(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser;
 }
 
-/** in-kind-transfers.approve: approve, reject and set aside, and the count waiting for approval (D88, D89). */
-/** due-diligence.approve: the count of the due diligence records waiting for a decision (adviser-portal-due-diligence). */
-export function canApproveDueDiligence(role: string | null | undefined) {
-  return role === roles.tenantAdmin;
+/**
+ * compliance-role R22, R24: whether the current user holds the compliance permissions, as the server says on
+ * `GET /users/me`. A TenantAdmin of a Tenant that reserves compliance does not; the gates of the tab Due diligence ask
+ * this and not the role.
+ */
+export function holdsCompliancePermissions(me: { compliancePermissions?: boolean } | null | undefined) {
+  return me?.compliancePermissions === true;
 }
 
+/** in-kind-transfers.approve: approve, reject and set aside, and the count waiting for approval (D88, D89). */
 export function canApproveInKindTransfers(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }

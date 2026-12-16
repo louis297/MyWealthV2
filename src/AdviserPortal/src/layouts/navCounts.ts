@@ -3,7 +3,6 @@ import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custody
 import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
 import {
-  canApproveDueDiligence,
   canApproveInKindTransfers,
   canManageAdjustments,
   canManageCustodyMovements,
@@ -11,8 +10,9 @@ import {
 import type { NavCount } from "@/layouts/navGroups";
 
 /** Who sees each count of the nav (Dashboard contract D88, D90, D103; DD24). An item may be shown to a role that sees no count. */
-export const navCountVisible: Record<NavCount, (role: string | null | undefined) => boolean> = {
-  dueDiligence: canApproveDueDiligence,
+export const navCountVisible: Record<NavCount, (role: string | null | undefined, compliancePermissions?: boolean) => boolean> = {
+  // DD24; compliance-role R24: the count is for a holder of the compliance permissions, whatever the role.
+  dueDiligence: (_role, compliancePermissions) => compliancePermissions === true,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
   adjustments: canManageAdjustments,
@@ -26,11 +26,11 @@ export type NavCountState = { count: number | undefined; failed: boolean };
  * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
-export function useNavCounts(role: string | null | undefined): Record<NavCount, NavCountState> {
+export function useNavCounts(role: string | null | undefined, compliancePermissions?: boolean): Record<NavCount, NavCountState> {
   // DD24: the due diligence records waiting for a decision, a first submission or a change (due-diligence-decision R48).
   const dueDiligence = useGetCustomersQuery(
     { dueDiligenceSubmissionStatus: "Submitted", pageSize: 1 },
-    { skip: !navCountVisible.dueDiligence(role) },
+    { skip: !navCountVisible.dueDiligence(role, compliancePermissions) },
   );
   // D88: the transfers waiting for approval.
   const transfers = useGetInKindTransfersQuery(
