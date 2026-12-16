@@ -100,7 +100,7 @@ public class RelationshipEndedAccountTests : TestBase
         await ShouldBeEndedAsync(await ReopenAsync(admin, account));
 
         (await EvidenceHttp.ReadAsync(await AccountHttp.Send(HttpMethod.Get, $"/accounts/{account}", admin)))
-            .GetProperty("status").GetString().ShouldBe("closed");
+            .GetProperty("status").GetString().ShouldBe("Closed");
     }
 
     [Test]
