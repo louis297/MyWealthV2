@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Users.RelationshipEnds;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -48,6 +49,13 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
                 customer.PublicId,
                 "User is disabled",
                 "Cannot reopen an account while the customer is disabled. Enable the customer first.");
+        }
+
+        // Due-diligence-file-and-register R7: after the Disabled-Customer check and before the restriction and the gate.
+        // An account that is already Open answers as today: a Customer with an end in force has none (R5).
+        if (account.Status == AccountStatus.Closed)
+        {
+            await BusinessRelationships.EnsureNotEndedAsync(db, customer.Id, cancellationToken);
         }
 
         // Due-diligence-decision R27: a Closed Custodial account takes receipts again once reopened, so it meets the

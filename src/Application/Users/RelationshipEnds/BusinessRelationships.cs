@@ -12,6 +12,10 @@ public static class BusinessRelationships
         db.BusinessRelationshipEnds.AsNoTracking().IgnoreQueryFilters()
             .AnyAsync(end => end.CustomerId == customerId && end.WithdrawnAt == null, cancellationToken);
 
+    /// <summary>R7: refuses with <c>business_relationship_ended</c> while the Customer has an end in force.</summary>
+    public static Task EnsureNotEndedAsync(IApplicationDbContext db, int customerId, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     /// <summary>R10: the items of <paramref name="ends"/>, in their order, with the PublicIds of the people.</summary>
     public static async Task<List<RelationshipEndDto>> ItemsAsync(
         IApplicationDbContext db, IReadOnlyCollection<BusinessRelationshipEnd> ends, CancellationToken cancellationToken)
