@@ -20,8 +20,34 @@ public class RunMonitoringChecks(
 {
     public async Task<MonitoringRunOutcome> RunAsync(CancellationToken cancellationToken = default)
     {
-        await Task.CompletedTask;
-        _ = (db, checks, time, logger);
-        return new MonitoringRunOutcome(0, 0, 0);
+        var tenants = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(tenant => tenant.IsActive)
+            .OrderBy(tenant => tenant.Id)
+            .Select(tenant => new { tenant.Id, tenant.PublicId })
+            .ToListAsync(cancellationToken);
+        int done = 0, written = 0, failed = 0;
+        foreach (var tenant in tenants)
+        {
+            try
+            {
+                var outcome = await checks.CheckAsync(tenant.Id, time.GetUtcNow(), cancellationToken);
+                written += outcome.Written;
+                failed += outcome.Failed;
+                done++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                failed++;
+                logger.LogError(
+                    "The monitoring check of tenant {TenantId} failed with {FailureType}; the run goes on.",
+                    tenant.PublicId, exception.GetType().Name);
+            }
+            finally
+            {
+                db.ClearTrackedChanges();
+            }
+        }
+
+        return new MonitoringRunOutcome(done, written, failed);
     }
 }

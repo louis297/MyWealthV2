@@ -19,8 +19,18 @@ public sealed class AccountMonitoringJob(RunMonitoringChecks run, SqlRunLock run
     [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
     public async Task Run(CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (run, runLock, logger);
+        await using var held = await runLock.TryAcquireAsync(JobId, cancellationToken);
+        if (held is null)
+        {
+            logger.LogInformation("Another run of {JobId} is still going; this run does nothing.", JobId);
+            return;
+        }
+
+        var outcome = await run.RunAsync(cancellationToken);
+        if (outcome.Failed > 0)
+        {
+            throw new AccountMonitoringFailedException(outcome.Failed);
+        }
     }
 }
 
@@ -31,5 +41,11 @@ public static class AccountMonitoringRecurringJob
 
     public const string Cron = "*/15 * * * *";
 
-    public static void Register(IRecurringJobManager recurring) => _ = recurring;
+    public static void Register(IRecurringJobManager recurring) =>
+        recurring.AddOrUpdate<AccountMonitoringJob>(
+            AccountMonitoringJob.JobId,
+            Queue,
+            job => job.Run(CancellationToken.None),
+            Cron,
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 }
