@@ -18,13 +18,13 @@ public class DueDiligenceEvidence : IEndpointGroup
     private static readonly AuthorizationPolicy ManageOrOwn = new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
         .RequireAuthenticatedUser()
-        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage))
         .Build();
 
     private static readonly AuthorizationPolicy Manage = new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
         .RequireAuthenticatedUser()
-        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage))
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.DueDiligenceManage))
         .Build();
 
     public static void Map(RouteGroupBuilder groupBuilder)

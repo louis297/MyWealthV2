@@ -4,7 +4,7 @@ using MyWealthV2.Application.Common.Security;
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-records R1, R20, R21: <c>GET /users/customers/{customerId}/due-diligence</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetCustomerDueDiligenceQuery(Guid CustomerId) : IRequest<DueDiligenceDto>;
 
 public class GetCustomerDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)

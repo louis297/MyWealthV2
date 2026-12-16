@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// check of the party by the Tenant's identity check provider. A class whose <see cref="ToString"/> names the Customer
 /// and the party only, never the consent (R46).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class AskIdentityCheckCommand : IRequest<Guid>
 {

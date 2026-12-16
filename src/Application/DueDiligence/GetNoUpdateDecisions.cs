@@ -16,7 +16,7 @@ public sealed record NoUpdateDecisionDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note);
 
 /// <summary>Due-diligence-review R37: <c>GET …/due-diligence/review/decisions</c>, newest first.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public sealed record GetNoUpdateDecisionsQuery(Guid CustomerId, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<NoUpdateDecisionDto>>;
 

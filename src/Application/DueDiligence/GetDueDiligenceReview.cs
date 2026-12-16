@@ -5,7 +5,7 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-review R35: <c>GET /users/customers/{customerId}/due-diligence/review</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public sealed record GetDueDiligenceReviewQuery(Guid CustomerId) : IRequest<DueDiligenceReviewDto>;
 
 public class GetDueDiligenceReviewQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)

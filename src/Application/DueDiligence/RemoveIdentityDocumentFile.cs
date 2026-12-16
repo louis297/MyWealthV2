@@ -7,7 +7,7 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-evidence R1, R19: <c>DELETE …/documents/{documentId}/files/{fileId}</c>. The bytes are deleted
 /// from the store first, then the copy is marked removed. It carries the ids of the path only (R38).</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record RemoveIdentityDocumentFileCommand(Guid CustomerId, Guid DocumentId, Guid FileId) : IRequest;
 
 public class RemoveIdentityDocumentFileCommandHandler(

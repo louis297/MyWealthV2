@@ -6,7 +6,7 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-evidence R1, R33: <c>GET …/due-diligence/documents/{documentId}/reads</c>, for a TenantAdmin
 /// only, newest first. It also answers for a removed document.</summary>
-[Authorize(Policy = Policies.CustomersManage)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.DueDiligenceManage)]
 public record GetIdentityDocumentReadsQuery(Guid CustomerId, Guid DocumentId, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<DocumentReadDto>>;
 

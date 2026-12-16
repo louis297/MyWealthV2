@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// Due-diligence-evidence R1, R20, R34: <c>GET …/documents/{documentId}/files/{fileId}/content</c>. The read is recorded
 /// first; then the bytes are read and their SHA-256 compared with the stored one. Works with the upload off.
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record DownloadIdentityDocumentFileQuery(Guid CustomerId, Guid DocumentId, Guid FileId)
     : IRequest<IdentityDocumentFileContent>;
 

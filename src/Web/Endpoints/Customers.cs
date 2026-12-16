@@ -32,10 +32,18 @@ public class Customers : IEndpointGroup
         .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
         .Build();
 
+    // Compliance-role R10: the two reads also take due-diligence.manage; the writes do not.
+    private static readonly AuthorizationPolicy Read = new AuthorizationPolicyBuilder()
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AnyPermissionRequirement(
+            Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage))
+        .Build();
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetCustomers).RequireAuthorization(ManageOrOwn);
-        groupBuilder.MapGet(GetCustomer, "{id}").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetCustomers).RequireAuthorization(Read);
+        groupBuilder.MapGet(GetCustomer, "{id}").RequireAuthorization(Read);
         groupBuilder.MapGet(GetCustomerNetWorth, "{id}/net-worth").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetCustomerTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetCustomerPerformance, "{id}/performance").RequireAuthorization(Policies.AccountsRead);

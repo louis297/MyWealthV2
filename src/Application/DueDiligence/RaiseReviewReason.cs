@@ -9,7 +9,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// Due-diligence-review R16: <c>POST /users/customers/{customerId}/due-diligence/review/reasons</c>, a reason a person
 /// raises, with a note. A class whose <see cref="ToString"/> names the Customer only, never the note (R44).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class RaiseReviewReasonCommand : IRequest<Guid>
 {

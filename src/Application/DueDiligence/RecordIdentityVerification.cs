@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// and no source: the platform copies them from the record. A class whose
 /// <see cref="ToString"/> names the Customer and the party only (R38).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class RecordIdentityVerificationCommand : IRequest<Guid>
 {

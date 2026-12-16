@@ -16,7 +16,7 @@ public class MonitoringAlerts : IEndpointGroup
     private static readonly AuthorizationPolicy ManageOrOwn = new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
         .RequireAuthenticatedUser()
-        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage))
         .Build();
 
     public static void Map(RouteGroupBuilder groupBuilder)
@@ -69,7 +69,7 @@ public class AccountActivity : IEndpointGroup
     private static readonly AuthorizationPolicy ManageOrOwn = new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
         .RequireAuthenticatedUser()
-        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage))
         .Build();
 
     public static void Map(RouteGroupBuilder groupBuilder)

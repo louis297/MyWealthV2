@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -11,6 +13,13 @@ public class RelationshipEnds : IEndpointGroup
 {
     public static string RoutePrefix => "/users/customers";
 
+    // Compliance-role R10: the read also takes due-diligence.manage; the two writes do not.
+    private static readonly AuthorizationPolicy Read = new AuthorizationPolicyBuilder()
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.DueDiligenceManage))
+        .Build();
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder.MapPost(StateRelationshipEnd, "{customerId:guid}/relationship-ends")
@@ -18,7 +27,7 @@ public class RelationshipEnds : IEndpointGroup
         groupBuilder.MapPost(WithdrawRelationshipEnd, "{customerId:guid}/relationship-ends/{id:guid}/withdraw")
             .RequireAuthorization(Policies.CustomersManage);
         groupBuilder.MapGet(GetRelationshipEnds, "{customerId:guid}/relationship-ends")
-            .RequireAuthorization(Policies.CustomersManage);
+            .RequireAuthorization(Read);
     }
 
     [EndpointSummary("State the end of the business relationship of a customer")]

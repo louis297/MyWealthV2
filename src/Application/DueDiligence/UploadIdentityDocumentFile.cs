@@ -14,7 +14,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// bytes of one file; no file name arrives. A class whose <see cref="ToString"/> names the Customer and the document
 /// only, never a byte (R38).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public class UploadIdentityDocumentFileCommand : IRequest<Guid>
 {
     public Guid CustomerId { get; init; }

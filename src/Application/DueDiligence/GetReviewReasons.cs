@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// <summary>Due-diligence-review R39: <c>GET /review-reasons</c>, the reasons of the Customers in the caller's scope that
 /// the caller may read, the one raised first at the top. <see cref="Status"/> and <see cref="Kind"/> are comma-separated
 /// names, or null for all.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public sealed record GetReviewReasonsQuery(string? Status = null, string? Kind = null, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<ReviewReasonOfFirmDto>>;
 

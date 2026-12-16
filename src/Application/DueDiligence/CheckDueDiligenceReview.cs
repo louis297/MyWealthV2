@@ -7,7 +7,7 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-review R21: <c>POST /users/customers/{customerId}/due-diligence/review/check</c>, the check of
 /// R19 for this record, in the request.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class CheckDueDiligenceReviewCommand : IRequest
 {

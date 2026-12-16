@@ -13,7 +13,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// Due-diligence-identity-checks R1, R28: <c>POST …/due-diligence/verifications/{verificationId}/link/complete</c>. A
 /// class whose <see cref="ToString"/> names the Customer and the verification only, never the note (R46).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class CompleteVerificationLinkCommand : IRequest
 {

@@ -7,7 +7,7 @@ namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>Due-diligence-review R36, R38: <c>GET …/due-diligence/review/reasons</c>, every reason of the record that the
 /// caller may read, newest first. <see cref="Status"/> is <c>Open</c>, <c>Closed</c> or null for both.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public sealed record GetCustomerReviewReasonsQuery(Guid CustomerId, string? Status = null, int Page = 1, int PageSize = 20)
     : IRequest<PagedList<ReviewReasonDto>>;
 

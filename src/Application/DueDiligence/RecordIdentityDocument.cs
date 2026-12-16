@@ -13,7 +13,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// A field the rule does not name is refused. Declared as a class with a <see cref="ToString"/> that names the Customer
 /// and the party only, so the request log prints none of its values (R38).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class RecordIdentityDocumentCommand : IRequest<Guid>
 {

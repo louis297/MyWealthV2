@@ -13,7 +13,7 @@ namespace MyWealthV2.Application.DueDiligence;
 /// withdraws, not only the person who recorded it. A class whose <see cref="ToString"/> names the Customer and the
 /// verification, never the reason (R38).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class WithdrawIdentityVerificationCommand : IRequest
 {
