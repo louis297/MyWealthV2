@@ -727,4 +727,48 @@ internal static class RichSeedDueDiligenceChecks
         return await db.MonitoringAlerts.IgnoreQueryFilters()
             .CountAsync(alert => db.DomainUsers.Any(person => person.Id == alert.CustomerId && person.Email.StartsWith("rich-customer-")));
     }
+
+    // Due-diligence-file-and-register §9.1: the end in force of the first rich-seed Customer with no open account, on the
+    // day of the seed, and the withdrawn end of the second, both stated and withdrawn by the demo TenantAdmin.
+    internal static async Task Run_EndsTheRelationshipOfACustomerWithNoOpenAccount_AndWithdrawsTheEndOfASecond()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+            .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+        var ends = await db.BusinessRelationshipEnds.AsNoTracking().IgnoreQueryFilters()
+            .Where(end => db.DomainUsers.Any(person => person.Id == end.CustomerId && person.Email.StartsWith("rich-")))
+            .ToListAsync();
+        ends.Count.ShouldBe(2);
+        var inForce = ends.Where(end => end.WithdrawnAt == null).ShouldHaveSingleItem();
+        var withdrawn = ends.Where(end => end.WithdrawnAt != null).ShouldHaveSingleItem();
+        inForce.CustomerId.ShouldNotBe(withdrawn.CustomerId);
+        (inForce.Note, inForce.RecordedByUserId).ShouldBe((RichSeedDueDiligence.RelationshipEndNote, tenantAdmin.Id));
+        (withdrawn.WithdrawalNote, withdrawn.WithdrawnByUserId).ShouldBe((RichSeedDueDiligence.RelationshipWithdrawalNote, tenantAdmin.Id));
+        inForce.EndedOn.ShouldBe(DateOnly.FromDateTime(inForce.RecordedAt.UtcDateTime));
+        foreach (var end in ends)
+        {
+            (await db.Accounts.IgnoreQueryFilters().AnyAsync(account => account.CustomerId == end.CustomerId && account.Status == AccountStatus.Open))
+                .ShouldBeFalse();
+        }
+    }
+
+    /// <summary>Removes the ends of the rich-seed Customers, as a database the seed ran on before this slice has none.</summary>
+    internal static async Task RemoveTheRelationshipEndsOfTheRichCustomersAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            DELETE FROM [BusinessRelationshipEnds]
+            WHERE [CustomerId] IN (SELECT [Id] FROM [Users] WHERE [Email] LIKE N'rich-%');
+            """);
+    }
+
+    internal static async Task<int> RelationshipEndCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.BusinessRelationshipEnds.IgnoreQueryFilters()
+            .CountAsync(end => db.DomainUsers.Any(person => person.Id == end.CustomerId && person.Email.StartsWith("rich-")));
+    }
 }
