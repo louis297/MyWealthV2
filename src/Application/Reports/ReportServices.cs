@@ -59,6 +59,7 @@ public static class ReportServices
         services.AddScoped<IReportGenerator, CustodianReconciliationReportGenerator>();
         services.AddScoped<IReportRequests, DueDiligenceRegisterReportRequests>();
         services.AddScoped<DueDiligenceRegisterReader>();
+        services.AddScoped<IReportGenerator, DueDiligenceRegisterReportGenerator>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
