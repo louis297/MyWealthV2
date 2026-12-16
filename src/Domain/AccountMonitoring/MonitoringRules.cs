@@ -33,5 +33,5 @@ public static class MonitoringRules
     /// <summary>R12: something came in, and the smaller of what came in and what is asked out is at least
     /// <paramref name="percent"/> percent of the larger.</summary>
     public static bool InAndOut(decimal paidIn, decimal paidOut, int percent) =>
-        throw new NotImplementedException();
+        paidIn > 0m && Math.Min(paidIn, paidOut) * 100m >= percent * Math.Max(paidIn, paidOut);
 }
