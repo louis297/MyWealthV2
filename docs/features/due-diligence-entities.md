@@ -42,6 +42,7 @@ related:
   - ../glossary.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
+  - due-diligence-file-and-register.md
 ---
 
 # Companies, trusts and related parties
@@ -415,8 +416,8 @@ While `riskMitigated` is set (R27), the right-hand column is empty for every par
 
 | ID | Rule |
 | --- | --- |
-| R46 | **Nowhere else, and not in a log.** The particulars of a related party, the entity particulars, a position, a note, an authority and the text of R27 are returned by the routes of §8 and by nothing else: no list, no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of a screening, with the name and the date of birth of a person and nothing else (due-diligence-screening R18). No log line, validation message or problem detail carries a value of this spec; the commands are the classes of the earlier slices, whose `ToString()` prints no value ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for the new fields. |
-| R47 | **What stays.** A decided submission keeps its parties for ever. A former party and its evidence are never deleted by a date. The records of how a firm identified a customer, its beneficial owners and the people who act for it are kept for at least 5 years after the business relationship ends (the Act, sections 50 and 51, as the earlier specs read them); this slice deletes nothing by a date, and the end of that time is KY16. The one deletion of this spec is R9: a party that was typed and taken out again before anything was recorded for it. |
+| R46 | **Nowhere else, and not in a log.** The particulars of a related party, the entity particulars, a position, a note, an authority and the text of R27 are returned by the routes of §8 and by nothing else: no list, no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of a screening, with the name and the date of birth of a person and nothing else (due-diligence-screening R18). No log line, validation message or problem detail carries a value of this spec; the commands are the classes of the earlier slices, whose `ToString()` prints no value ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for the new fields. Two documents print them since: the due diligence file of a Customer, for a holder of `due-diligence.file`, with every party of every submission; and the Due Diligence Register, with the kind of holder, the legal name and the country of the address of the Customer party, and a mark for a trust ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R38, R53; accepted 2026-12-16, not landed). |
+| R47 | **What stays.** A decided submission keeps its parties for ever. A former party and its evidence are never deleted by a date. The records of how a firm identified a customer, its beneficial owners and the people who act for it are kept for at least 5 years after the business relationship ends (the Act, sections 50 and 51, as the earlier specs read them); this slice deletes nothing by a date, and the end of that time is KY16. The one deletion of this spec is R9: a party that was typed and taken out again before anything was recorded for it. Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, not landed). |
 
 Policies added: none.
 
@@ -942,7 +943,7 @@ Still open, not this slice:
 - A registry lookup behind a port
 - Reduced verification steps as a rule, and the pathways of the code as a check
 - The simplified level, for a listed company
-- A count of trusts and of non-resident Customers in the register (KY11)
+- A count of trusts and of non-resident Customers in the register (KY11). Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed). It counts a trust or the circumstance `PersonalAssetVehicle`, and the country of the address of the Customer party; the principal place of business of an entity and an address abroad of a beneficial owner are still not read
 - A notice to a related person, and a mark that it was given
 - What the Income Summary Report says to a holder that is not one person
 
@@ -1034,3 +1035,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | --- | --- | --- |
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R31: an identity check may be asked for of any person of a record whose name and date of birth it holds. No rule changed. Accepted, not landed |
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R31: landed as written. A party that has an identity check is kept as a former party when a save or a discard takes it out, as one with other evidence is |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R46: the due diligence file and the register. R47: the keep-until day. "Still open": the counts of trusts and of addresses abroad have their spec. No rule changed. Accepted, not landed |

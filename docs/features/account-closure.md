@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-14
+last_updated: 2026-12-16
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -37,6 +37,7 @@ related:
   - adjustment-review.md
   - advisory-fee-at-closure.md
   - transaction-create-routes.md
+  - due-diligence-file-and-register.md
 ---
 
 # Account closure
@@ -156,7 +157,7 @@ The rule that distinguishes this slice: a Custodial account closes only through 
 | ID | Rule |
 | --- | --- |
 | R2 | **Request.** `POST /accounts/{accountId}/closures` with optional `nominatedBankAccountId`, `memo` and `waiveAdvisoryFee` (`true` or `false`, default `false`; only a caller with `advisory-fee-charges.waive` may send `true`, else 403; [advisory-fee-at-closure.md](advisory-fee-at-closure.md) R1, R7) → 201 `{ "id" }`. `memo` is why the account is closed: trimmed, 1–200 characters, required (400 `errors.Memo`). Requires `Idempotency-Key` (posting R21, ADR 0015): replay with the same hash → the original 201; same key, other hash → 409; missing → 400. The body must not carry `accountId` (the Account is the path's), `status`, an amount, `tenantId` or `id` (400). |
-| R3 | **Account.** The Account of the path must be in scope (else 404), Custodial (else 400 `errors.AccountId`, `Only a Custodial account is closed with an account closure.`), Open (400, the posting R6 message) and its Customer not Disabled (400 `disabled` / `target=user`). A restriction of the Customer does not stop an account closure ([due-diligence-decision.md](due-diligence-decision.md) R34; accepted 2026-12-14, landed 2026-12-14). |
+| R3 | **Account.** The Account of the path must be in scope (else 404), Custodial (else 400 `errors.AccountId`, `Only a Custodial account is closed with an account closure.`), Open (400, the posting R6 message) and its Customer not Disabled (400 `disabled` / `target=user`). A restriction of the Customer does not stop an account closure ([due-diligence-decision.md](due-diligence-decision.md) R34; accepted 2026-12-14, landed 2026-12-14). The completion of the last closure of a Customer states no end of the business relationship: a TenantAdmin states it, and it needs every account of the Customer closed ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R4, R5; accepted 2026-12-16, not landed). |
 | R4 | **Under the Account lock.** The request locks the Account row as every posting does (posting R22). R5–R7 are checked and R8 or R9 is written in one database transaction under that lock, so no posting, withdrawal request or flow on the Account sees the state between them. |
 | R5 | **Nothing in progress.** Each refusal is 400 `errors.AccountId`. A closure `InProgress` on the Account → `This account is already being closed.` An open withdrawal (withdrawals R24) → `Open withdrawals must be paid, rejected or cancelled before the account can be closed.` An Active portfolio assignment → `Unassign the portfolio before closing the account.` Withdrawals are the only instructions today; a later instruction kind (an order, roadmap O1; an in-kind transfer, T1) adds itself to this rule in its own spec. Refusals added by later specs, each 400 `errors.AccountId`: a live order (an open order, or one with a fill not posted yet) → `Open orders must be filled, cancelled or expired before the account can be closed.`; a fill that is not settled → `Trades must settle before the account can be closed.` (orders R47); a fill with a break of outcome `NotApplied` → `A broken trade on this account waits for a decision.` (trade-settlement R33; a break that a try reversed no longer counts, [broken-trade-retry](broken-trade-retry.md) R12); an open in-kind transfer → `Open transfers of securities must be completed, rejected, cancelled or set aside before the account can be closed.` (in-kind-transfers R45); a `Pending` entitlement of a dividend → `A dividend is still to be paid on this account. Close it after the payment.` (dividends R46); an open adjustment request → `Open adjustment requests must be approved, rejected or cancelled before the account can be closed.` (adjustment-review R17). An Account with an open rebalance has an Active assignment, so it is refused already; unassign cancels the open rebalance (rebalances R22), and the closure then waits for its open orders. An unpaid advisory fee does not stop a request: the fee step of R7 collects it ([advisory-fee-at-closure.md](advisory-fee-at-closure.md) R9; the refusal that advisory-fee-collection R21 added here was removed). |
 | R6 | **No holdings.** Any holding on the Account → 400 `errors.AccountId`, `Sell every holding before closing the account.` The closure does not sell or move holdings. Since in-kind transfers the message reads `Sell or transfer out every holding before closing the account.` |
@@ -539,3 +540,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9: C26 with the advisory fee of a closure; the Customer Portal reads the closure item |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R12: the create routes under `/transactions` refuse a closing account. R23, §7, §8: a hand `CloseOut` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/close-out` |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R3: a restriction of the Customer does not stop an account closure. No rule changed. Accepted, not landed |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R3: a closure states no end of the business relationship. No rule changed. Accepted, not landed |

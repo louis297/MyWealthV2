@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-15
+last_updated: 2026-12-16
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -37,6 +37,7 @@ related:
   - ../glossary.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
+  - due-diligence-file-and-register.md
 ---
 
 # Screening for politically exposed persons and sanctions
@@ -165,7 +166,7 @@ What the example shows:
 - A record of each read of a hit, as KY2 keeps for a copy of a document (point 16).
 - Cancelling a screening that waits, and giving one up after a number of attempts (point 25).
 - Consent of the Customer to the screening, and the notice of the Privacy Act about who receives their name. Both are the firm's (R18).
-- The counts of the annual report: KY11.
+- The counts of the annual report: KY11. Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed).
 
 ---
 
@@ -306,9 +307,9 @@ The fifth party of [simulator.md](simulator.md) §4.6. Every party route follows
 
 | ID | Rule |
 | --- | --- |
-| R56 | **Nowhere else.** A screening, a hit, the content of a result and a note of an action are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of R18, to the provider of the Tenant's connection, and nothing more. |
+| R56 | **Nowhere else.** A screening, a hit, the content of a result and a note of an action are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised. What leaves the platform is the call of R18, to the provider of the Tenant's connection, and nothing more. Two documents print them since: the due diligence file of a Customer, for a holder of `due-diligence.file`, with every screening, result, hit and action; and the Due Diligence Register, with whether each approved record is screened, how many hits wait, and a mark where a hit of the kind `PoliticallyExposedPerson` is a match, with no content of a hit. Neither leaves the platform but by a download of a TenantAdmin ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R53; accepted 2026-12-16, not landed). |
 | R57 | **Not in a log.** No log line, validation message or problem detail carries a name or a date of birth that was screened, the content of a hit, what an own search says, or a note. The adapter logs no body of a request or of a response, and a failure is logged by its kind. The request log names the command, the caller, the Customer and the ids of the path; each command of this spec that carries a text is a class whose `ToString()` prints that and nothing else ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for writes that succeed, writes that fail and a run of the job. |
-| R58 | **What stays.** A screening, its results, a hit and its actions are never deleted. They are records of how the firm conducted due diligence on a customer, which the Act asks a firm to keep for at least 5 years after the business relationship ends (sections 50 and 51; regulation 15N(2), as the earlier specs read them); this slice deletes nothing by a date, and the end of that time is KY16. |
+| R58 | **What stays.** A screening, its results, a hit and its actions are never deleted. They are records of how the firm conducted due diligence on a customer, which the Act asks a firm to keep for at least 5 years after the business relationship ends (sections 50 and 51; regulation 15N(2), as the earlier specs read them); this slice deletes nothing by a date, and the end of that time is KY16. Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, not landed). |
 
 Policies added: `due-diligence.screen`.
 
@@ -799,7 +800,7 @@ Still open, not this slice:
 - An interval of the repeat per risk rating. KY7 did not take it up ([due-diligence-review.md](due-diligence-review.md), point 21)
 - The screening of every person of a record, and not only of those under due diligence. The screening of the people behind a company or a trust has its spec (KY8: [due-diligence-entities.md](due-diligence-entities.md) R32, R33, accepted 2026-12-15, landed 2026-12-15)
 - A rule of account monitoring that is stricter for a match (KY10)
-- The counts of politically exposed persons for the annual report (KY11)
+- The counts of politically exposed persons for the annual report (KY11). Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed). The register counts the Customers with a match or the circumstance, and says that the count is not the firm's answer (R38, R40, R46)
 - A compliance role that holds `due-diligence.screen` (KY15)
 - A real provider, and with it: monitoring at the provider, a third kind of hit, a fuzzy match, and the cost of a check
 - A freeze: a restriction that also holds the way out (point 14)
@@ -894,3 +895,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | R37: a match after an approval raises a review reason, which one person does not close while the hit is a match. §2 "Out" and "Still open": the reason has its spec, and an interval of the repeat per risk rating is not taken up. Accepted, not landed |
 | 2026-12-15 | [due-diligence-review.md](due-diligence-review.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R56: the due diligence file and the register. R58: the keep-until day. §2 "Out" and "Still open": the count of politically exposed persons has its spec. No rule of a screening or a hit changed. Accepted, not landed |

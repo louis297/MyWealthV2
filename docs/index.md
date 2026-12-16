@@ -16,24 +16,32 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | --- | --- | --- | --- |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-16 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
+| 2026-12-16 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-16 | [API design](api-design.md) | accepted | . |
 | 2026-12-16 | [Architecture](architecture.md) | draft | . |
 | 2026-12-16 | [Database design](database-design.md) | draft | . |
 | 2026-12-16 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-16 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-16 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
+| 2026-12-16 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-16 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-16 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-16 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-16 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-16 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-16 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
+| 2026-12-16 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
 | 2026-12-16 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-16 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
-| 2026-12-16 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | review | features |
+| 2026-12-16 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
 | 2026-12-16 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-16 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-16 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
+| 2026-12-16 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-16 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-16 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-16 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
+| 2026-12-16 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-16 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-16 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-16 | [Simulator](features/simulator.md) | accepted | features |
@@ -44,11 +52,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-16 | [Documentation](README.md) | draft | . |
 | 2026-12-16 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
+| 2026-12-16 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-15 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-15 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
 | 2026-12-15 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
-| 2026-12-15 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
-| 2026-12-15 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-15 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-15 | [Tax year income summary](features/income-summary.md) | accepted | features |
@@ -66,26 +73,19 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-14 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-14 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-14 | [Account closure](features/account-closure.md) | accepted | features |
-| 2026-12-14 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-14 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-14 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
-| 2026-12-14 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-14 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-14 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-14 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-12-14 | [Rebalance through orders](features/rebalances.md) | accepted | features |
-| 2026-12-14 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-14 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
-| 2026-12-12 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
-| 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |

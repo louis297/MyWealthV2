@@ -1,6 +1,6 @@
 ---
 title: "The due diligence file and the register"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-16
@@ -60,7 +60,7 @@ This slice adds four things:
 
 New: the resource `/users/customers/{customerId}/relationship-ends` (three routes); `POST /users/customers/{customerId}/due-diligence/file` and `GET …/due-diligence/file/exports`; one permission, `due-diligence.file`, held by the TenantAdmin; one problem code, `business_relationship_ended`; `recordKeeping` on the Tenant; `relationship` on the Customer item; the catalog report `due-diligence-register`; one host setting, `DueDiligence:Documents:MaxArchiveBytes`; a form on `/reports` of the Adviser Portal; one script; five glossary terms. No domain event, outbox event, port, job or queue. No change to a due diligence record, to its evidence, to a screening, to a review reason or to an alert. No simulator change.
 
-**Status is `review` (2026-12-16).** It is not a build contract. The twenty-four points of §11 wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
+**Status is `accepted` (2026-12-16), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-16. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which hands over a file made here has produced the records the law asks for, that a count of the register is an answer of the firm's annual report, or that a record may be destroyed on the day the platform shows (roadmap P9). §11 names what was read for it.
 
@@ -646,9 +646,9 @@ Read on 2026-12-16 from local copies (roadmap §11, S1, S15, S18, S22): of the A
 
 Not read for this spec: the form of the annual report as AML Online shows it, which is not public; any rule made under section 156B, whose paragraphs sections 49, 51, 52 and 60 now name in place of regulations; the Department's "before you start" checklist for financial institutions; sections 132 and 133 of the Act and any other power under which a supervisor asks for records; sections 32 to 34 again, for what a firm hands to another firm that relies on it; the Privacy Act again, and in it principles 6, 9 and 11 and Part 4, for a request by a person to read what is held about them and for a disclosure of a file; the Tax Administration Act and the Financial Markets Conduct Act, for a record a firm must keep longer. Not checked: whether a later version of the Act, of the regulations, of the guidance or of the user guide exists; where the bill of the roadmap's S21 stands, and whether it changes sections 49 to 55 and 60. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-four were confirmed as recommended on 2026-12-16.
 
 1. **Three things in one spec: the end of a relationship, the file and the register** (§1). Recommended: the file and the register both print the keep-until day, which needs the end, and neither is a build of more than a few days. Alternative: the end of a relationship as a spec of its own first, since it is the one part that changes a flow.
 2. **The file is a download of its own, made in the request and not stored** (R14, R15; the item's "a catalog report or a download of its own"). Recommended. The copies are on `webapi` only, so a report made on the `worker` cannot hold them; a report execution is kept for ever today, and a stored file would be a second copy of every personal detail of a Customer, which the removal of KY16 would have to find; and a firm that is asked today has the file today. Its cost: a file is made in a request, so a very large record makes a slow request, and no History lists it but the list of R17. Alternatives: a catalog report of scope `Tenant` with `customerId`, without copies; or both.
@@ -675,7 +675,7 @@ Each point states the recommendation, written into the rules above, and the alte
 23. **The seeds, and the pages** (§9, §9.1; roadmap P12). Recommended: the rich seed states one end and withdraws another, and makes no file; the register has its form on `/reports`, because a report in the list needs one; the file and the end wait for the portal spec that draws KY5 to KY10. Alternative: a button for the file on the tab Due diligence in this slice.
 24. **The names** (§5, §8). Recommended: "due diligence file" and "file"; "Due Diligence Register" and "register"; "end of the business relationship", `relationship-ends`, `endedOn`; "keep-until day", `keepUntil`; "overdue for review"; `recordKeeping`, `retentionYears`, `reviewOverdueDays`; the permission `due-diligence.file`; the code `business_relationship_ended`; the report `due-diligence-register`; the file `due-diligence-file-and-register.md`. The law's words are "business relationship", "retain" and "destroy"; this spec says "keep until" so that nobody reads the day as an order to destroy.
 
-Five glossary terms are new, in review with this spec, in [glossary.md](../glossary.md): **Due diligence file**, **Due Diligence Register**, **End of the business relationship**, **Keep-until day** and **Overdue for review**.
+Five glossary terms are new, accepted with this spec, in [glossary.md](../glossary.md): **Due diligence file**, **Due Diligence Register**, **End of the business relationship**, **Keep-until day** and **Overdue for review**.
 
 ### Found while writing
 
@@ -744,23 +744,23 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-16), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 11 and KY11: its spec and what it decided. §8: Q14 is written as rules (R4 to R13, R56), and Q9 gains the rule ids for a file and the register. §10: the documents the item touches. §11: what was read again of S1, S15, S18 and S22, and that Schedule 2 of the regulations holds the form of the annual report. §1.2: the row "Nothing is purged, and nothing has a retention period". With the code: §1.1 and §3, what the platform holds and does |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 11 and KY11: its spec and what it decided. §8: Q14 is written as rules (R4 to R13, R56), and Q9 gains the rule ids for a file and the register. §10: the documents the item touches. §11: what was read again of S1, S15, S18 and S22, and that Schedule 2 of the regulations holds the form of the annual report. §1.2: the row "Nothing is purged, and nothing has a retention period". The candidates KY12 to KY16 were looked at again after the acceptance, in a change of the roadmap alone. With the code: §1.1 and §3, what the platform holds and does |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | F2: "a definition of when a Customer stops being a client" has one, the end of the business relationship; the trigger at the last closure stays open |
 | [reports.md](reports.md) | Intro, §6, §6.1, §7.1, a new §9.2j, §10, §12: a twelfth report `due-diligence-register`, scope `Tenant`, manual and scheduled, with no schedule period; twelve demo grants; its form on `/reports`. "Still open": result retention now has a reader, KY16. History row |
 | [report-schedule-period.md](report-schedule-period.md) | R16: `due-diligence-register` among the reports that take no `period`. History row |
 | [due-diligence-records.md](due-diligence-records.md), [due-diligence-evidence.md](due-diligence-evidence.md), [due-diligence-decision.md](due-diligence-decision.md), [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-screening.md](due-diligence-screening.md), [due-diligence-review.md](due-diligence-review.md), [due-diligence-entities.md](due-diligence-entities.md), [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | The rule "Nowhere else" of each (R27; R37; R45; R40; R56; R43; R46; R45): the due diligence file and the register are two more places, by R53 here. The rule "What stays" of each (R4; R39; R47; R41; R58; R45; R47; R47): the keep-until day is shown, and the removal is still KY16. "Still open" of each: the line that names KY11. No other rule changes. History row each |
-| [due-diligence-evidence.md](due-diligence-evidence.md) | Also R34: an archive of a file writes a recorded read of the kind `Copy` for each copy it holds. §7.1: the setting `MaxArchiveBytes` |
+| [due-diligence-evidence.md](due-diligence-evidence.md) | Also R34: an archive of a file writes a recorded read of the kind `Copy` for each copy it holds. R18: the setting `MaxArchiveBytes` |
 | [due-diligence-decision.md](due-diligence-decision.md) | Also R26, R27: the check of an end runs before the restriction and the gate. §2 "Out" and "Found while writing": the end of a business relationship is a fact the platform stores since this spec; its start is still not |
 | [due-diligence-review.md](due-diligence-review.md) | Also R7, R8 and §2 "Out": "overdue for review" has its rule and its setting here, and stops nothing. Point 16: a Disabled Customer is no longer the nearest fact to an end |
 | [due-diligence-enhanced.md](due-diligence-enhanced.md) | Also R31, R38: the register reads the level and the circumstances; the Customer item still carries no level |
 | [account-monitoring.md](account-monitoring.md) | R38, R39: a file prints the alerts of a Customer and their closings, and the register counts alerts; a suspicion record is in neither. R41 and "Still open": the keep-until day. History row |
 | [accounts.md](accounts.md) | R6: a create or a reopen for a Customer with an end of the business relationship in force → 400 `business_relationship_ended`, before the restriction and the gate. History row |
 | [custody-modes.md](custody-modes.md) | R4: the order of the checks of the handler that opens an account. History row |
-| [account-closure.md](account-closure.md) | A note: the completion of the last closure states no end of the relationship; a TenantAdmin does. No rule changes. History row |
+| [account-closure.md](account-closure.md) | R3: the completion of the last closure states no end of the relationship; a TenantAdmin does. No rule changes. History row |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the ends of the business relationship and the files made. R18, §8.1: `relationship` on the item. R11: an end needs every account closed and no Disabled Customer. History row |
 | [tenants.md](tenants.md) | A new rule, R30, for `recordKeeping`, and the item of §8.1. History row |
 | [architecture.md](../architecture.md) | §9: the folder of the report; a file is made on `webapi`, in the request. No job and no queue. Change log |
@@ -779,5 +779,5 @@ A plan while this spec is in `review`. Each doc is changed in place when the spe
 | [rich-demo-seed.md](rich-demo-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | With the code. rich-demo-seed: a rule for the two ends, R4 for the top-up run, §9 for the coverage. The other: one line |
 | [smoke-test.md](../smoke-test.md), [simulator.md](simulator.md) | None |
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0017-background-worker.md](../adr/0017-background-worker.md) | None: the table of permissions is in api-design, and no job is added |
-| [function-plan.md](../function-plan.md) | §6: twelve catalog reports. §7, the row "KYC / AML": the spec is accepted and not built; the row "NZ regulation and record retention": the keep-until day is shown and nothing is removed. With the code: §3, §6 and §7, what is built |
+| [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built; the row "NZ regulation and record retention" points to it. With the code: §3, §6 and §7, what is built, and twelve catalog reports |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY11 accepted. "Current work" of the README names this spec as open |

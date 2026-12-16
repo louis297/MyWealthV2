@@ -41,6 +41,7 @@ related:
   - ../glossary.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
+  - due-diligence-file-and-register.md
 ---
 
 # Account monitoring: alerts and suspicion records
@@ -181,7 +182,7 @@ What the example shows:
 - A second person for closing an alert or for deciding a suspicion record (points 14, 17).
 - A record of each read of a suspicion record (point 19).
 - A mark on the Customer item that says a Customer has alerts (R37).
-- The alerts and the suspicion records in the file of a Customer or in the register: KY11 decides what of them it prints, if anything (R39).
+- The alerts and the suspicion records in the file of a Customer or in the register: KY11 decides what of them it prints, if anything (R39). It decided: the alerts are printed and counted, and a suspicion record is in neither ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R19, R29; accepted 2026-12-16, not landed).
 - A notice to anyone. A person finds an alert on a list.
 - A compliance role: KY15. Monitoring settings written by a TenantAdmin (point 12).
 - The end of retention: KY16 (R41).
@@ -303,10 +304,10 @@ Six rules. The check writes the first five; a person writes the sixth. Words use
 
 | ID | Rule |
 | --- | --- |
-| R38 | **Nowhere else.** An alert, its detail, a note of a closing, a suspicion record, its grounds and its reference are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised, and nothing leaves the platform. |
-| R39 | **Not in a report of another kind.** The file of a Customer and the register (KY11) are made for people outside the firm's small circle. This spec gives them nothing; that item decides what of an alert it prints. A suspicion record is in no document that the platform makes (roadmap Q9). |
+| R38 | **Nowhere else.** An alert, its detail, a note of a closing, a suspicion record, its grounds and its reference are returned by the routes of §8 and by nothing else: no report, no export, no item of another resource. No domain event and no outbox event is raised, and nothing leaves the platform. For an alert there is one more place since: the due diligence file of a Customer, for a holder of `due-diligence.file`, prints the alerts of that Customer with their details and their closings, and the Due Diligence Register counts alerts and prints how many of a Customer are open. A suspicion record is in neither ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R53; accepted 2026-12-16, not landed). |
+| R39 | **Not in a report of another kind.** The file of a Customer and the register (KY11) are made for people outside the firm's small circle. This spec gives them nothing; that item decides what of an alert it prints. A suspicion record is in no document that the platform makes (roadmap Q9). That item decided: a due diligence file prints the alerts of a Customer and their closings, without `suspicionRecords`; the register counts the alerts of a year by outcome and the open alerts of each Customer; and neither holds a suspicion record, a count of them or a word that one exists ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R19, R29, R37, R40; accepted 2026-12-16, not landed). |
 | R40 | **Not in a log.** No log line, validation message or problem detail carries a note, the grounds or the reference of a suspicion record, a payer name, or an amount of a detail. The job logs the Tenant's PublicId and counts, and a failure with the Customer's PublicId and the type of the exception. The request log names the command, the caller and the ids of the path; each command of this spec that carries a text is a class whose `ToString()` prints that and nothing else ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for writes that succeed, writes that fail and a run of the job. |
-| R41 | **What stays.** An alert and a suspicion record are never deleted. With the closings they are the firm's records of its monitoring and of how it handled what it found, which a firm keeps with the other records of a business relationship (the Act, section 51(1)(c), as §11 quotes it); this slice deletes nothing by a date, and the end of that time is KY16. The copy of a report that a firm must keep (section 49A) is not on the platform. |
+| R41 | **What stays.** An alert and a suspicion record are never deleted. With the closings they are the firm's records of its monitoring and of how it handled what it found, which a firm keeps with the other records of a business relationship (the Act, section 51(1)(c), as §11 quotes it); this slice deletes nothing by a date, and the end of that time is KY16. The copy of a report that a firm must keep (section 49A) is not on the platform. Since then the day through which the records of a Customer who has left are kept is shown, as the keep-until day; nothing is removed on it, and the removal is still KY16 ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R9, R56; accepted 2026-12-16, not landed). |
 
 Policies added: `monitoring-alerts.manage`, `suspicion-records.manage`.
 
@@ -768,14 +769,14 @@ Still open, not this slice:
 - A second person for closing an alert and for `NotReported` (points 14, 17)
 - A record of each read of a suspicion record (point 19)
 - A day by which a report is due, which needs a calendar of working days (point 18)
-- The alerts of a Customer in the file, and counts of alerts and of closings in the register (KY11)
+- The alerts of a Customer in the file, and counts of alerts and of closings in the register (KY11). Its spec: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed).
 - A compliance role that reads alerts and suspicion records without being a TenantAdmin (KY15)
 - Monitoring settings written by a TenantAdmin (point 12)
 - A check of one Customer on demand, a stored run, and a check of old facts (points 3, 4)
 - A count of open alerts on the Customer item for those who may read them (point 21)
 - A notice to the person who has work to do
 - A prescribed transaction report, once the supervisor's wire transfer guidance is published and read
-- The end of retention (KY16)
+- The end of retention (KY16). The keep-until day is shown since [due-diligence-file-and-register.md](due-diligence-file-and-register.md) (accepted 2026-12-16, not landed)
 - A time zone of a Tenant: every day of this spec is a UTC day
 
 ---
@@ -851,3 +852,13 @@ Each doc was changed in place when this spec was accepted (2026-12-16), and the 
 | The job (R18) | `src/Application/AccountMonitoring/RunMonitoringChecks.cs`; `src/Infrastructure/AccountMonitoring/AccountMonitoringJob.cs`; `src/Infrastructure/DependencyInjection.cs`; `src/Worker/Program.cs` | functional `AccountMonitoring/MonitoringJobTests.cs`; integration `AppliedSchema/AccountMonitoringJobTests.cs` |
 | Stops nothing, the Customer's reads and privacy (R6, R37, R38, R40) | the `ToString()` of the command classes | functional `AccountMonitoring/MonitoringStopsNothingTests.cs`, `MonitoringPrivacyTests.cs` |
 | Seeds (§9.1) | `src/Infrastructure/Data/RichSeeding/RichSeedDueDiligence.AccountMonitoring.cs`, `RichSeedDueDiligence.cs`, `RichSeed.cs` | unit `RichSeeding/RichSeedDueDiligencePlanTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs` |
+
+---
+
+## 15. History
+
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/features/account-monitoring.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R38, R39: a due diligence file prints the alerts of a Customer and their closings, and the register counts alerts; a suspicion record is in neither. R41, §2 "Out" and "Still open": the keep-until day, and the file and the register have their spec. No rule of an alert or a suspicion record changed. Accepted, not landed |
