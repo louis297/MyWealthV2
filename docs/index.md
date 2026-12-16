@@ -20,6 +20,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Architecture](architecture.md) | draft | . |
 | 2026-12-16 | [Database design](database-design.md) | draft | . |
 | 2026-12-16 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-16 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | review | features |
 | 2026-12-16 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-16 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-16 | [Customers](features/customers.md) | accepted | features |
