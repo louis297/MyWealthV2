@@ -52,5 +52,12 @@ public sealed class IdentityDocumentStorageOptions
             throw new InvalidOperationException(
                 $"{MaxFileBytesKey} must be from 1 to {LargestMaxFileBytes}.");
         }
+
+        // Due-diligence-file-and-register R16.
+        if (options.MaxArchiveBytes is < SmallestMaxArchiveBytes or > LargestMaxArchiveBytes)
+        {
+            throw new InvalidOperationException(
+                $"{MaxArchiveBytesKey} must be from {SmallestMaxArchiveBytes} to {LargestMaxArchiveBytes}.");
+        }
     }
 }

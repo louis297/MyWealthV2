@@ -97,7 +97,8 @@ public class DueDiligenceFileArchiveTests : TestBase
         entries[$"copies/02-Passport-{pdf:D}.pdf"].ShouldBe(Pdf);
         var text = Text(entries["due-diligence-file.pdf"]);
         text.ShouldContain("With copies: 2 in this archive, 0 left out");
-        text.ShouldContain($"copies/01-Passport-{jpeg:D}.jpg");
+        // A long name wraps in the PDF, so the words are read without the space between them.
+        string.Concat(text.Where(character => !char.IsWhiteSpace(character))).ShouldContain($"copies/01-Passport-{jpeg:D}.jpg");
 
         var reads = await ReadsAsync(document);
         reads.Count(read => read.Kind == DocumentReadKind.Copy).ShouldBe(2);

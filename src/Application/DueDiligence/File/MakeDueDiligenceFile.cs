@@ -1,9 +1,13 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using FluentValidation.Results;
+using Microsoft.Extensions.Options;
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.DueDiligence.File;
 
@@ -50,29 +54,76 @@ public class MakeDueDiligenceFileCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    DueDiligenceFileReader reader)
+    DueDiligenceFileReader reader,
+    IIdentityDocumentStore store,
+    IOptions<IdentityDocumentStorageOptions> storage)
     : IRequestHandler<MakeDueDiligenceFileCommand, DueDiligenceFileResult>
 {
+    public const string CopiesTooLargeMessage =
+        "The copies of this customer are larger than this host puts in one archive. Make the file without copies and open each copy on its own.";
+
     public async Task<DueDiligenceFileResult> Handle(MakeDueDiligenceFileCommand request, CancellationToken cancellationToken)
     {
         var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
-        if (request.WithCopies)
-        {
-            throw new NotImplementedException("The archive of a file is not built yet.");
-        }
-
         var items = await reader.ReadAsync(request.CustomerId, cancellationToken);
         var caller = currentUser.Person!;
         var madeAt = timeProvider.GetUtcNow();
-        var export = DueDiligenceFileExport.Record(
-            customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, request.Reason, false, 0, 0);
-        var content = DueDiligenceFile.Build(items, caller.Name, madeAt, export.Reason, null);
-        var pdf = DueDiligenceFilePdf.Render(content);
+        var reason = CustomerRestriction.Text(request.Reason, DueDiligenceFileExport.ReasonMaxLength)!;
+        if (!request.WithCopies)
+        {
+            var pdf = DueDiligenceFilePdf.Render(DueDiligenceFile.Build(items, caller.Name, madeAt, reason, null));
 
-        // R17: the row is committed before the first byte of the response is sent.
-        db.DueDiligenceFileExports.Add(export);
+            // R17: the row is committed before the first byte of the response is sent.
+            db.DueDiligenceFileExports.Add(DueDiligenceFileExport.Record(
+                customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, reason, false, 0, 0));
+            await db.SaveChangesAsync(cancellationToken);
+            return new DueDiligenceFileResult(pdf, "application/pdf", FileName(request.CustomerId, madeAt, "pdf"));
+        }
+
+        // R16: the copies add up to at most the limit of the host, by their stored sizes; above it nothing is recorded.
+        var copies = DueDiligenceFile.CopiesOf(items);
+        if (copies.Sum(copy => (long)copy.Copy.SizeBytes) > storage.Value.MaxArchiveBytes)
+        {
+            throw new ValidationException([new ValidationFailure("Copies", CopiesTooLargeMessage)]);
+        }
+
+        var ids = copies.Select(copy => copy.Copy.Id).ToList();
+        var stored = await db.IdentityDocuments.AsNoTracking()
+            .SelectMany(document => document.Files)
+            .Where(file => ids.Contains(file.PublicId))
+            .ToDictionaryAsync(file => file.PublicId, cancellationToken);
+        var included = new List<(FileCopy Copy, IdentityDocumentFile File, byte[] Bytes)>();
+        foreach (var copy in copies)
+        {
+            // R16: read and checked against its stored hash, as a download is; a copy that cannot be read is left out.
+            if (!stored.TryGetValue(copy.Copy.Id, out var file))
+            {
+                continue;
+            }
+
+            var bytes = await store.OpenReadAsync(file.StorageKey, cancellationToken);
+            if (bytes is not null && SHA256.HashData(bytes).AsSpan().SequenceEqual(file.Sha256))
+            {
+                included.Add((copy, file, bytes));
+            }
+        }
+
+        var archiveCopies = new FileArchiveCopies(included.Select(row => row.Copy.Copy.Id).ToHashSet(), copies.Count - included.Count);
+        var content = DueDiligenceFile.Build(items, caller.Name, madeAt, reason, archiveCopies);
+        var zip = DueDiligenceFileArchive.Pack(
+            DueDiligenceFilePdf.Render(content),
+            included.Select(row => (row.Copy.ArchiveName, row.Bytes)).ToList());
+
+        // R16, R17: the row and a recorded read of each copy put in, committed before the first byte is sent.
+        db.DueDiligenceFileExports.Add(DueDiligenceFileExport.Record(
+            customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, reason, true, included.Count, archiveCopies.Missing));
+        foreach (var (_, file, _) in included)
+        {
+            db.DocumentReads.Add(DocumentRead.OfCopy(customer.TenantId!.Value, file.DocumentId, file.Id, caller.Id, madeAt));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return new DueDiligenceFileResult(pdf, "application/pdf", FileName(request.CustomerId, madeAt, "pdf"));
+        return new DueDiligenceFileResult(zip, "application/zip", FileName(request.CustomerId, madeAt, "zip"));
     }
 
     /// <summary>R15: the id of the Customer and the UTC day, and no name of a person.</summary>
