@@ -39,8 +39,17 @@ public static partial class RichSeedDueDiligence
     /// </summary>
     public static IReadOnlyList<(PlannedCustomer Customer, string State)> MonitoringCustomers(RichSeedSettings settings, PeoplePlan people)
     {
-        _ = (settings, people);
-        return [];
+        var (inPreparation, submitted) = ChangeCustomers(settings, people);
+        var (restricted, lifted) = RestrictedCustomers(settings, people);
+        var exposed = PoliticallyExposedCustomer(settings, people);
+        var review = ReviewCustomers(settings, people).Select(entry => entry.Customer).ToList();
+        var others = new[] { lifted, exposed, submitted, inPreparation };
+        var candidates = CustodialCustomers(settings, people)
+            .Where(customer => customer != restricted && !review.Contains(customer))
+            .OrderBy(customer => others.Contains(customer) ? 1 : 0)
+            .Distinct()
+            .ToList();
+        return candidates.Zip(MonitoringStateOrder).ToList();
     }
 
     /// <summary>Account-monitoring §9.1: the alerts, the closings and the suspicion record, then <c>checkedThrough</c>.
@@ -52,8 +61,51 @@ public static partial class RichSeedDueDiligence
         RichSeedPeopleDirectory directory,
         CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (services, settings, people, directory, cancellationToken);
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var tenantAdmin = directory[DevelopmentIdentitySeeder.TenantAdminEmail];
+        var time = services.GetRequiredService<TimeProvider>();
+        foreach (var (customer, state) in MonitoringCustomers(settings, people))
+        {
+            var customerId = directory[customer.Email];
+            var alert = await actor.SendAsync(directory[customer.AdviserEmail],
+                new RaiseMonitoringAlertCommand { CustomerId = customerId, Note = MonitoringAlertNote }, cancellationToken);
+            if (state == "Open")
+            {
+                continue;
+            }
+
+            await actor.SendAsync(tenantAdmin, new CloseMonitoringAlertsCommand
+            {
+                Alerts = [alert],
+                Outcome = state == "Explained" ? nameof(AlertOutcome.Explained) : nameof(AlertOutcome.Unexplained),
+                Note = MonitoringClosingNote
+            }, cancellationToken);
+            if (state != "Unexplained")
+            {
+                continue;
+            }
+
+            var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            var record = await actor.SendAsync(tenantAdmin, new OpenSuspicionRecordCommand
+            {
+                CustomerId = customerId,
+                FormedOn = today,
+                Grounds = SuspicionGrounds,
+                Alerts = [alert]
+            }, cancellationToken);
+            var item = await actor.SendAsync(tenantAdmin, new GetSuspicionRecordByIdQuery(record), cancellationToken);
+            await actor.SendAsync(tenantAdmin, new DecideSuspicionRecordCommand
+            {
+                Id = record,
+                Decision = nameof(SuspicionStatus.Reported),
+                ReportedOn = today,
+                Reference = SuspicionReference,
+                RowVersion = item.RowVersion
+            }, cancellationToken);
+        }
+
+        await NewPayeeAlertAsync(services, cancellationToken);
+        await CheckedThroughAsync(services, cancellationToken);
     }
 
     /// <summary>Account-monitoring §9.1: on a database the seed ran on before account monitoring existed, the same once:
@@ -65,10 +117,18 @@ public static partial class RichSeedDueDiligence
         RichSeedPeopleDirectory directory,
         CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (services, settings, people, directory, cancellationToken);
-        _ = new Func<IServiceProvider, CancellationToken, Task>[] { NewPayeeAlertAsync, CheckedThroughAsync };
-        return 0;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            if (await db.MonitoringAlerts.IgnoreQueryFilters().AnyAsync(alert => db.DomainUsers.Any(person =>
+                    person.Id == alert.CustomerId && person.Email.StartsWith("rich-customer-")), cancellationToken))
+            {
+                return 0;
+            }
+        }
+
+        await MonitoringAsync(services, settings, people, directory, cancellationToken);
+        return MonitoringCustomers(settings, people).Count + 1;
     }
 
     /// <summary>Account-monitoring §9.1: an alert of the rule <c>NewPayee</c> for the first seeded withdrawal of a rich

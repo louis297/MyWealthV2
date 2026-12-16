@@ -648,10 +648,13 @@ internal static class RichSeedDueDiligenceChecks
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var tenantAdmin = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
             .SingleAsync(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
+        var demo = await db.Tenants.AsNoTracking().IgnoreQueryFilters().SingleAsync(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode);
         foreach (var (customer, state) in states)
         {
-            var person = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters().SingleAsync(row => row.Email == customer.Email);
-            var adviser = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters().SingleAsync(row => row.Email == customer.AdviserEmail);
+            var person = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+                .SingleAsync(row => row.Email == customer.Email && row.TenantId == demo.Id);
+            var adviser = await db.DomainUsers.AsNoTracking().IgnoreQueryFilters()
+                .SingleAsync(row => row.Email == customer.AdviserEmail && row.TenantId == demo.Id);
             var alert = (await db.MonitoringAlerts.AsNoTracking().IgnoreQueryFilters()
                     .Where(row => row.CustomerId == person.Id && row.Rule == MonitoringRule.RaisedByPerson).ToListAsync())
                 .ShouldHaveSingleItem(state);
@@ -690,7 +693,6 @@ internal static class RichSeedDueDiligenceChecks
         newPayee[0].SubjectWithdrawalId.ShouldNotBeNull();
         (await db.SuspicionRecords.IgnoreQueryFilters().CountAsync()).ShouldBe(1);
 
-        var demo = await db.Tenants.AsNoTracking().IgnoreQueryFilters().SingleAsync(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode);
         var checkedThrough = await db.MonitoringCheckStates.AsNoTracking().IgnoreQueryFilters()
             .Where(state => state.TenantId == demo.Id).Select(state => state.CheckedThrough).SingleAsync();
         checkedThrough.ShouldBeGreaterThan(seedStarted);
