@@ -75,5 +75,7 @@ internal static class CustomerStates
     /// <paramref name="customerIds"/> that has one.</summary>
     public static Task<Dictionary<int, DateOnly?>> EndsInForceAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> customerIds, CancellationToken cancellationToken) =>
-        Task.FromResult(new Dictionary<int, DateOnly?>());
+        db.BusinessRelationshipEnds.AsNoTracking().IgnoreQueryFilters()
+            .Where(end => customerIds.Contains(end.CustomerId) && end.WithdrawnAt == null)
+            .ToDictionaryAsync(end => end.CustomerId, end => (DateOnly?)end.EndedOn, cancellationToken);
 }

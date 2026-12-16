@@ -51,7 +51,7 @@ public sealed class CustomerDto
         Created = user.Created,
         DueDiligence = dueDiligence,
         Restricted = restricted,
-        Relationship = null
+        Relationship = endedOn is { } day ? new CustomerRelationshipDto(day, tenant.RecordKeeping.KeepUntil(day)) : null
     };
 
     private static string ToCamelCase(string value) =>
