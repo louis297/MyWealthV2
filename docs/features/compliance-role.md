@@ -59,9 +59,9 @@ This slice adds three things:
 - **The compliance permissions.** The seven permissions of the roadmap and one new one for the Due Diligence Register are one set, held all together or not at all.
 - **Reserved compliance.** A setting of the Tenant. While it is off, a TenantAdmin holds the set as today, and a compliance officer holds it too. While it is on, only a compliance officer does.
 
-New: the role `ComplianceOfficer`; the resource `/users/compliance-officers` (six routes); three permissions, `compliance-officers.manage`, `due-diligence.manage` and `due-diligence.register`; `compliance` on the Tenant; `compliancePermissions` on `GET /users/me`; a third name on the routes that read a Customer and prepare a due diligence record; the role on the client `adviser-portal`, with two nav items and the gates of the tab Due diligence in the Adviser Portal; one script; a dated amendment of [ADR 0013](../adr/0013-roles-authorization-single-user-table.md); three glossary terms. No table, no domain event, outbox event, port, job or queue, and no problem code. No rule of a due diligence record, of a screening, of a review reason, of an alert or of a file changes but who may act on it.
+New: the role `ComplianceOfficer`; the resource `/users/compliance-officers` (six routes); three permissions, `compliance-officers.manage`, `due-diligence.manage` and `due-diligence.register`; `compliance` on the Tenant; `compliancePermissions` on `GET /users/me`; a third name on the routes that read a Customer and prepare a due diligence record; the role on the client `adviser-portal`, with two nav items and the gates of the tab Due diligence in the Adviser Portal; the pages of compliance officers and a group Compliance on the tenant page in the Back Office; one script; a dated amendment of [ADR 0013](../adr/0013-roles-authorization-single-user-table.md); three glossary terms. No table, no domain event, outbox event, port, job or queue, and no problem code. No rule of a due diligence record, of a screening, of a review reason, of an alert or of a file changes but who may act on it.
 
-**Status is `review` (2026-12-17).** It is not a build contract. The twenty points of §11 wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
+**Status is `review` (2026-12-17).** It is not a build contract. Point 17 of §11 was decided on 2026-12-17: the Back Office gets its pages in this slice. The other nineteen points wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
 
 Nothing in this spec claims that a person with this role is the compliance officer the law asks a firm to designate, that a firm which reserves compliance has the access controls the supervisor expects, or that an approval by such a person is an approval of senior management (roadmap P9). §11 names what was read for it.
 
@@ -88,7 +88,7 @@ The rule that distinguishes this slice: it moves who may act, and changes nothin
 
 The firm of [account-monitoring.md](account-monitoring.md) §1.1: two TenantAdmins, Taylor and Riley, and Adviser A. Every person and address is invented.
 
-**A compliance officer.** The firm hires Morgan Reid to run its programme. A SystemAdmin sends `POST /users/compliance-officers`:
+**A compliance officer.** The firm hires Morgan Reid to run its programme. A SystemAdmin creates the person on the page Compliance officers of the Back Office, which sends `POST /users/compliance-officers`:
 
 ```json
 { "tenantId": "<the firm's id>", "name": "Morgan Reid", "email": "morgan@north.example", "password": "…" }
@@ -98,7 +98,7 @@ The firm of [account-monitoring.md](account-monitoring.md) §1.1: two TenantAdmi
 
 **A decision.** Adviser A submits the record of Casey Ngata. Morgan opens the tab Due diligence of Casey, reads the record, the evidence and the copy of the passport, and approves with the rating `Low`. Morgan did not submit, so the four-eyes rule is met (due-diligence-decision R17). The decision keeps "Morgan Reid". Morgan cannot open an account for Casey, place an order or change Casey's email address: each answers 403.
 
-**Reserved.** A month later the firm asks that only its compliance people read ratings and suspicion records. The SystemAdmin sends `PUT /tenants/<the firm's id>` with `"compliance": { "reserved": true }`, and it is taken. From the next request:
+**Reserved.** A month later the firm asks that only its compliance people read ratings and suspicion records. The SystemAdmin ticks the box of the group Compliance on the firm's tenant page, which sends `PUT /tenants/<the firm's id>` with `"compliance": { "reserved": true }`, and it is taken. From the next request:
 
 | Call | Taylor (TenantAdmin) | Morgan (ComplianceOfficer) | Adviser A |
 | --- | --- | --- | --- |
@@ -135,6 +135,7 @@ What the example shows:
 - Database: one script.
 - HTTP: the routes of §8.
 - Adviser Portal: the routes and the nav for the role, and the gates of the tab Due diligence and of `/reports` (R23, R24).
+- Back Office: the pages of compliance officers, and the group Compliance on the tenant detail (R25, R26).
 - Tests: §10, with the cross-tenant 404 on every route the role can call that takes an id.
 
 **Out**
@@ -143,7 +144,7 @@ What the example shows:
 - A part of the set for a role or for a person: an officer who reads alerts and no suspicion record, an approver who is not at the enhanced level, a reader of files only (point 5).
 - A mark of a senior manager on a person, and a field of the Tenant that names the firm's designated compliance officer (points 2, 14).
 - Settings written by a person of the firm: the risk ratings, `screening`, `review`, `identityChecks`, `monitoring` and `recordKeeping` stay with the SystemAdmin (point 15).
-- A page in the Back Office for compliance officers and for `compliance`. A SystemAdmin creates an officer and reserves compliance over the API, until the Back Office spec for the settings of a Tenant lands (roadmap §9.1).
+- The other settings of a Tenant for due diligence in the Back Office: the risk ratings, `screening`, `review`, `identityChecks`, `monitoring` and `recordKeeping`. The tenant form still sends none of them (roadmap §9.1).
 - The pages of KY5 to KY11 for the role: hits, review reasons, alerts, suspicion records, the file. They are the portal spec that draws those pages, which this spec does not write (§9).
 - A page of an account, a Transaction, a withdrawal, a bank account or a transfer for the role. The role reads them over the API (R12), and the pages come with the pages of the alerts.
 - A recorded read of a hit, of an alert or of a suspicion record (due-diligence-screening point 16; account-monitoring point 19). Still open (point 13).
@@ -170,7 +171,7 @@ What the example shows:
 8. As a ComplianceOfficer I read the accounts of a Customer and what moved on them, so that I can judge an alert.
 9. As a firm I ask that only my compliance officers read ratings, hits, alerts and suspicion records, and from then on no firm administrator does.
 10. As a TenantAdmin of such a firm I still run the firm: Customers, Advisers, accounts, money, reports. I still prepare a record, and I read that it is approved and not how it was rated.
-11. As a SystemAdmin I create, rename, disable and enable the compliance officers of a firm, and I reserve compliance for a firm that has one.
+11. As a SystemAdmin I create, rename, disable and enable the compliance officers of a firm in the Back Office, and I reserve compliance for a firm that has one on its tenant page.
 12. As a SystemAdmin I am refused when I reserve compliance for a firm with no active officer, and when I disable the last one of a firm that reserves it.
 13. As a firm that changes nothing I see nothing change: a TenantAdmin decides as before.
 14. As a Customer and as an Adviser I read nothing new.
@@ -228,15 +229,17 @@ What the example shows:
 | --- | --- |
 | R23 | **Adviser Portal, the role.** A ComplianceOfficer opens `/customers`, the tab Due diligence of a Customer with the five routes under it, `/reports` and `/profile`, and no other route: every other route gate shows `/forbidden`, as for a role it does not name. After sign-in the role lands on `/customers`. The nav shows two items, Reports in the group Overview and Customers in the group Customers and accounts. The Customers list is the one a TenantAdmin sees, over the whole firm, without the filter by Adviser, which lists the Advisers with a permission the role lacks, and without "New customer". The customer page shows the header and the one tab Due diligence, and `/customers/:id` opens it. On `/reports` the tabs Reports, Schedules and History show what the server lists, which is the register (R13); there is no tab Batches. |
 | R24 | **Adviser Portal, the gates.** Every gate of the due diligence pages that asks "is this a TenantAdmin" for a thing behind a compliance permission asks `compliancePermissions` of the current user: the decision card and its two sentences (adviser-portal-due-diligence DD6, DD7), the columns and rows of a rating (DD8, DD21), the restrictions call and section (DD2, DD22), and the count on the nav item Customers with the line of "Waiting for someone" (DD24). A caller without the set, a TenantAdmin of a Tenant that reserves compliance among them, sees what an Adviser sees there today, and the page sends no call that would answer 403. Two gates ask "may this caller read the whole firm" and are shown to a TenantAdmin and to a ComplianceOfficer: "Who read this" (DD19) and the Customers list of R23. The two sentences read `You submitted this record. Another person decides.` for a holder who submitted, and `This record waits for a decision.` for a caller without the set. The register is offered on `/reports` by what `GET /reports` lists, with no gate of its own (adviser-portal-reports D132). |
-| R25 | **No other entry point.** The Back Office gets no page: its TenantAdmins page lists TenantAdmins only, and its tenant form sends no `compliance`, so a Tenant made or changed there keeps its value. The Customer Portal does not change. The simulator does not change. No BFF allow-list changes: the Adviser Portal BFF proxies `/users`, `/tenants`, `/reports`, `/countries` and the other prefixes the role calls today, and filters by no role (bff-adviser-portal). |
-| R26 | **Seeds.** The seed base gains a fifth person of tenant `demo`: ComplianceOfficer `compliance-officer@localhost` (`Compliance Officer`), Active, with the password of the other people (changes rich-seed-outside-development R6). The `compliance` of every seeded Tenant stays `{ "reserved": false }`, so each TenantAdmin of a seed decides as before and no seed step changes. The rich seed gives the officer nothing to have done. |
+| R25 | **Back Office, the people.** Three routes for a SystemAdmin, `/compliance-officers`, `/compliance-officers/new` and `/compliance-officers/{id}`, and a nav item "Compliance officers" under "Tenant admins". The pages are those of the TenantAdmins ([back-office.md](../backoffice/back-office.md), "TenantAdmins") with the calls of R5: the list takes a tenant picker over every Tenant with "All tenants", a search and the choice of enabled people only, and opens with the Tenant of `?tenantId=` chosen; the create form takes a Tenant from a picker over enabled Tenants, a name, an email address and a password; the detail page renames, disables and enables. A Tenant is shown by its name, with a link to its page; the email address and the Tenant cannot be changed. Under the create form stands "You choose the first password. Ask the person to change it at the first sign-in." The 400 of R7 is shown on the detail page with the server's sentence, and each other 400 at its field. The tenant detail gets a button "Compliance officers" beside "Tenant admins", which opens the list for that Tenant. The page contract is back-office.md, new rows BO38 and BO39 (§13). |
+| R26 | **Back Office, reserving.** `/tenants/{id}` shows a group "Compliance" under the firm details: "Reserved for compliance officers", Yes or No. The edit form has one checkbox in that group, "Only compliance officers decide on due diligence", set from the item's `compliance.reserved`, and every `PUT /tenants/{id}` of the form carries `compliance` with the name, the reporting currency, `allowedCustodyModes`, `firmDetails` and `rowVersion`. Under the group stands "While this is on, firm administrators cannot approve due diligence records, and cannot read risk ratings, screening hits, alerts, suspicion records and due diligence files. Turning it off gives all of that to every firm administrator again." A 400 on `errors.Compliance` is shown at the group with the server's sentence. `/tenants/new` has no such group and sends no `compliance`: a new Tenant has no officer (R16). The group is on the detail page for the reason the custody modes are: `PUT /tenants/{id}` writes it with the name and the `rowVersion` the page holds. The page contract is back-office.md, new rows BO40 and BO41 (§13). |
+| R27 | **No other entry point.** The Back Office tenant form still sends none of the other settings of a Tenant for due diligence, so a write from it leaves them as they are. Its TenantAdmins pages list TenantAdmins only. The Customer Portal does not change. The simulator does not change. No BFF allow-list changes: the Adviser Portal BFF proxies `/users`, `/tenants`, `/reports`, `/countries` and the other prefixes the role calls today, and filters by no role (bff-adviser-portal). The Back Office calls `webapi` itself, with the SystemAdmin's token. |
+| R28 | **Seeds.** The seed base gains a fifth person of tenant `demo`: ComplianceOfficer `compliance-officer@localhost` (`Compliance Officer`), Active, with the password of the other people (changes rich-seed-outside-development R6). The `compliance` of every seeded Tenant stays `{ "reserved": false }`, so each TenantAdmin of a seed decides as before and no seed step changes. The rich seed gives the officer nothing to have done. |
 
 ### 4.6 Not in a log, and what stays
 
 | ID | Rule |
 | --- | --- |
-| R27 | **Not in a log.** No log line, validation message or problem detail carries a password, a name or an email address of a compliance officer. The create and update commands and the list query are classes whose `ToString()` prints their type and nothing else, the search text of the list among it ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for a create, an update and a list with a search. |
-| R28 | **What stays.** A ComplianceOfficer is never deleted; a disabled one keeps the name that decisions, actions on hits, closings, restrictions and files kept, and those rows do not change. No row of a due diligence record, of a screening, of an alert or of a suspicion record is written, changed or removed by this slice. A person who loses the set, by a change of the setting or by being disabled, keeps no read of what they wrote. |
+| R29 | **Not in a log.** No log line, validation message or problem detail carries a password, a name or an email address of a compliance officer. The create and update commands and the list query are classes whose `ToString()` prints their type and nothing else, the search text of the list among it ([known issue](../known-issues/request-log-prints-record-requests.md)). A test proves it for a create, an update and a list with a search. |
+| R30 | **What stays.** A ComplianceOfficer is never deleted; a disabled one keeps the name that decisions, actions on hits, closings, restrictions and files kept, and those rows do not change. No row of a due diligence record, of a screening, of an alert or of a suspicion record is written, changed or removed by this slice. A person who loses the set, by a change of the setting or by being disabled, keeps no read of what they wrote. |
 
 Policies added: `compliance-officers.manage`, `due-diligence.manage`, `due-diligence.register`.
 
@@ -299,7 +302,7 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 | Query, Command | `GetReports`, `RequestReport`, the schedule commands and reads, `GetReportExecutions`, `GetReportExecution`, `DownloadReportResult` (changed) | as today | R13: the permission of the report, and who sees a row of the register |
 | Command | `CreateTenant`, `UpdateTenant`; the tenant reads (changed) | as today | R14, R16 |
 | Query | `GetCurrentUser` (changed) | its item with `compliancePermissions` | R22 |
-| Seed | The people of the seed base | — | R26 |
+| Seed | The people of the seed base | — | R28 |
 
 The people use cases are in `src/Application/Users/`, beside those of a TenantAdmin; the tenant ones in `src/Application/Tenants/`; the permission of a report in `src/Application/Reports/`. The feature partitions are `Users`, `Tenants`, `DueDiligence`, `AccountMonitoring` and `Reports`, and, for the reads of R12, `Accounts`, `Transactions`, `Withdrawals`, `NominatedBankAccounts` and `InKindTransfers`; the allow-list is proved in the folder `Identity/` of the functional tests. `RolePermissions` is shared code that every feature calls: the last commit of the slice runs every test project in full.
 
@@ -314,7 +317,7 @@ Where each rule lives:
 | The permission of the register and the visibility of its rows (R13) | `ReportPermissions`, asked by the report requests and reads in the place of `ReportScopes.ReadPolicy` and `CreatePolicy`; `ReportExecutionVisibility` and the schedule reads give a row of a Tenant-scoped report to a holder of its permission, where they said "a TenantAdmin" |
 | The two guards of the setting (R7, R16) | `Tenant.ReserveCompliance` with the count that `UpdateTenant` passes; `User.DisableComplianceOfficer` |
 | `compliancePermissions` (R22) | `GetCurrentUser`, by `ICurrentUser.Holds` for one name of the set; the test of R8 makes one name enough |
-| No value in a log (R27) | The commands and the list query are classes |
+| No value in a log (R29) | The commands and the list query are classes |
 
 No port and no job. IdentityHost changes by the allow-list only.
 
@@ -401,7 +404,7 @@ The tenant item gains, and a tenant write may send:
 | A `rowVersion` that is stale | 409 |
 | Any field a rule does not name | 400 |
 
-No problem code is new. No message repeats a value that was sent (R27).
+No problem code is new. No message repeats a value that was sent (R29).
 
 Keep the resource catalog in [api-design.md](../api-design.md) pointing here for these rules.
 
@@ -414,15 +417,17 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 | Adviser Portal | The route gates and the nav | The role, with two items (R23). Contract: adviser-portal-nav-groups, "Groups" and NG2 |
 | Adviser Portal | `/customers`, the customer page, the tab Due diligence and its five pages | The role, and the gates by `compliancePermissions` (R23, R24). Contract: adviser-portal-due-diligence DD1, DD2, DD6 to DD8, DD19, DD21, DD22, DD24 |
 | Adviser Portal | `/reports` | The role; the register by what the server lists (R23, R24). Contract: adviser-portal-reports D132 |
+| Back Office | `/compliance-officers`, `/compliance-officers/new`, `/compliance-officers/{id}`; the nav; a button on `/tenants/{id}` | The people pages (R25). Contract: back-office.md BO38, BO39 |
+| Back Office | `/tenants/{id}` | The group Compliance (R26). Contract: back-office.md BO40, BO41 |
 
 Nothing else in this slice. What the pages of today give the role: the Customers list with the state of each record and its filters, the record with its evidence and copies, submit, return, approve and decline, the restriction, and the register. What they do not give is what no role has a page for yet, and what an officer does over the API until the portal spec of KY5 to KY11 lands: the enhanced part, screenings and hits, review reasons and the no-update decision, companies and trusts, identity checks, alerts and suspicion records, the file and the end of a relationship. That spec draws its pages for a holder of the compliance permissions and not for a role, and adds for the officer the pages of an account and of what moved on it (R12).
 
-Until a Back Office spec lands, a SystemAdmin creates an officer and reserves compliance over the API only (R25).
+The Back Office pages are all a SystemAdmin needs for this slice. The other settings of a Tenant for due diligence still have no Back Office page (R27).
 
 ### 9.1 Seeds, fixtures and hosting
 
 - **The script** runs with the schema applicator on the next start of `webapi` or `worker`. No person is created by it, and every Tenant gets `false`.
-- **The seed base.** One person more in tenant `demo` (R26). On a database the seed base has already run on, the next run adds the missing person, as it adds every missing person today (rich-seed-outside-development R6).
+- **The seed base.** One person more in tenant `demo` (R28). On a database the seed base has already run on, the next run adds the missing person, as it adds every missing person today (rich-seed-outside-development R6).
 - **`TestSeed`, the demo seed and the rich seed.** No change but the person: no Tenant of a seed reserves compliance, so each decision of the rich seed is the demo TenantAdmin's as before.
 - **Functional fixtures.** No helper of another slice changes: a Tenant of a test does not reserve compliance unless the test says so. Two new helpers: `ComplianceFixture.OfficerAsync(tenant)` creates an officer through the command and returns a signed-in client, and `ComplianceFixture.ReserveAsync(tenant)` writes the setting through the tenant command.
 - **The showcase.** It gets the person when the operator runs the rich seed again, and keeps `false`. Only the owner signs in there.
@@ -445,10 +450,11 @@ Suggested layout; the tests are the executable form of §4.
 | Application.FunctionalTests | `AccountMonitoring/ComplianceOfficerMonitoringTests` | R8, R10: the officer raises an alert by hand, reads and closes alerts, opens and decides a suspicion record, and reads `monitoring` on the tenant item |
 | Application.FunctionalTests | `Tenants/TenantComplianceTests`, `DueDiligence/ReservedComplianceTests` | R14 to R17: create without the field and with `false`; `true` on create and on a Tenant with no officer → 400; `true` with an officer; update without the field. Then, in a reserving Tenant: a TenantAdmin → 403 on one route of each compliance permission, and their reads leave out the rating, the three fields of a screening, the next review day and `monitoring`; the same TenantAdmin still saves a record, submits, creates a Customer and approves a withdrawal; a submission a TenantAdmin submitted before is decided by an officer; a hit a TenantAdmin proposed before is confirmed by an officer; a suspicion record a TenantAdmin opened is read by the officer and → 403 for its author; back to `false`, the TenantAdmin reads all of it again; no outbox row was written by the tenant write |
 | Application.FunctionalTests | `Reports/DueDiligenceRegister/RegisterPermissionTests` | R13: the officer requests, schedules, lists and downloads the register, and sees no other report; a TenantAdmin does while `reserved` is `false`; in a reserving Tenant a TenantAdmin → 403 on a request and a schedule and 404 on an execution and a schedule made before, and still reads the bank reconciliation report; a schedule a TenantAdmin made runs after the change |
-| Application.FunctionalTests | `Users/CurrentUserComplianceTests`; the log test of the people commands | R22: `compliancePermissions` for each of the three roles under both values, and no such field for a SystemAdmin and a Customer. R27: no captured line holds the name, the email address, the password or the search text |
-| Application.FunctionalTests | `RichSeed/` (extended), `ShowcaseSeed/` (the full run only) | R26: the fifth person; a second run adds none |
+| Application.FunctionalTests | `Users/CurrentUserComplianceTests`; the log test of the people commands | R22: `compliancePermissions` for each of the three roles under both values, and no such field for a SystemAdmin and a Customer. R29: no captured line holds the name, the email address, the password or the search text |
+| Application.FunctionalTests | `RichSeed/` (extended), `ShowcaseSeed/` (the full run only) | R28: the fifth person; a second run adds none |
 | Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/ComplianceRoleSchemaTests` | The check constraint takes role 5 with a Tenant and no Adviser and refuses it without a Tenant or with an Adviser; `ComplianceReserved` is `0` on the Tenants the script met; the seed base's fifth person |
 | Application.FunctionalTests | `Identity/ClientAllowListTests` (extended) | R4: an officer completes authorization on `adviser-portal` with the firm's code, and gets the uniform failure on `customer-portal` and `back-office`; a disabled officer gets none |
+| Application.FunctionalTests | `BackOffice/BackOfficeComplianceTests` | R25, R26 (BO38 to BO41): the list sends the tenant, the search and `enabledOnly`, and opens with the Tenant of the query; create sends the four fields and shows a 400 at its field; rename, disable and enable send the `rowVersion`; the sentence of R7 is shown; a Tenant is shown by its name; the nav item and the button of the tenant detail; the checkbox follows the item, save sends `compliance` with the other fields of the form, and a 400 on `errors.Compliance` is shown at the group; the new tenant form sends no `compliance`; another role is shown `/forbidden` |
 | Adviser Portal tests | `app/router`, `layouts/ShellLayout`, `features/customers`, `features/dueDiligence`, `features/reports` | R23, R24: the role's two nav items and its landing page; `/forbidden` on a route it does not open; the customer page with the one tab; the decision card, the rating rows, the restriction section and the nav count follow `compliancePermissions` for a TenantAdmin with `true` and with `false` and for the officer, and a caller without the set sends no call that would answer 403; "Who read this" for a TenantAdmin and for the officer; the two sentences |
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`: each makes its own Tenants and people.
@@ -470,6 +476,7 @@ A dated amendment of [ADR 0013](../adr/0013-roles-authorization-single-user-tabl
 | Guards | Reserving needs an Active officer; the last Active officer of a reserving Tenant is not disabled |
 | The permission function | `RolePermissions.Has(role, policy, complianceReserved)`; a request asks `ICurrentUser.Holds` |
 | The current user | `compliancePermissions` on `GET /users/me`, for the roles of `adviser-portal` |
+| Back Office | Pages for the compliance officers of a Tenant; `compliance.reserved` as a checkbox on the tenant detail, and not on the new tenant form |
 | Script | `0092_compliance_role.sql` |
 | Tables, events, ports, jobs, queues, problem codes | None |
 
@@ -492,7 +499,7 @@ Not read for this spec: sections 57(1)(a) and (b) past their first lines, on the
 
 ### Points to confirm
 
-Each point states the recommendation, written into the rules above, and the alternative. None is confirmed.
+Each point states the recommendation and the alternative. Point 17 was decided on 2026-12-17, by its alternative: the Back Office gets its pages in this slice. The other nineteen wait for confirmation.
 
 1. **One role with a fixed set, in code** (R2; roadmap Q23). Recommended. A grant per person is a second authorization model, with a table, a page to write it and a history of who gave what to whom; and the specs before this one found that the seven are not seven switches. Alternative: permissions that a SystemAdmin or a TenantAdmin grants to a named person.
 2. **The name `ComplianceOfficer`, with no claim, and no field for the designated officer** (R3). Recommended: the word a firm uses for the work, said plainly to be the role of an account and not the designation of section 56. The firm knows whom it designated and types that name into its annual report; nothing on the platform would read the field. Alternatives: a neutral name such as `Compliance`; or `compliance.designatedOfficer` on the Tenant, printed in the header of the register.
@@ -510,9 +517,9 @@ Each point states the recommendation, written into the rules above, and the alte
 14. **No mark of a senior manager** (R21; due-diligence-enhanced R3). Recommended: who is one is in the firm's programme, and a flag that a SystemAdmin sets would read as the platform's word for it. Alternative: `seniorManager` on a ComplianceOfficer, and `due-diligence.approve-enhanced` only with it.
 15. **The settings stay with the SystemAdmin** (§2). Recommended for this slice: a setting that a person of the firm writes needs a record of who changed a threshold and when, a page, and a decision on the two connections, which name hosts the platform configures. It is a slice of its own, with the Back Office and portal pages of the settings. Alternative: `PUT` of the five settings and the risk ratings by a holder of the compliance permissions, in this slice.
 16. **`compliancePermissions` on the current user** (R22). Recommended: the portal asks the server one fact, and the rule of who holds the set is in one place. Alternative: the portal works it out from the role and from `compliance.reserved` of the tenant item.
-17. **The Adviser Portal gets the role and the gates, and nothing new to look at; the Back Office gets nothing** (R23 to R25). Recommended: without the gates a TenantAdmin of a reserving Tenant sees a decision card that answers 403, so they belong to this slice; the pages of KY5 to KY11 and a page for the people are specs of their own. Alternative: a page "Compliance officers" in the Back Office in this slice, as a copy of its TenantAdmins page.
+17. **The Adviser Portal gets the role and the gates, and nothing new to look at; the Back Office gets the pages of the people and the switch** (R23 to R27). Decided on 2026-12-17, and not as first recommended. Without the gates a TenantAdmin of a reserving Tenant sees a decision card that answers 403, so they belong to this slice. The first recommendation left the Back Office out, with an officer created and compliance reserved over the API only; the decision is that a SystemAdmin has a page for both: the pages of compliance officers, as a copy of the TenantAdmins pages, and `compliance.reserved` as a checkbox on the tenant detail. The pages of KY5 to KY11 in the Adviser Portal, and the other settings of a Tenant in the Back Office, stay specs of their own.
 18. **The permission function takes the Tenant's setting, by an amendment of ADR 0013** (R18). Recommended: still two fixed maps in code, chosen by one boolean, and asked through the caller. Alternative: a second role, `FirmAdmin`, without the set, so that a function of the role alone stays; reserving then means changing the role of each TenantAdmin, which ADR 0013 forbids.
-19. **One seeded officer, and no seeded Tenant reserves compliance** (R26, §9.1). Recommended: the showcase shows the role, and every seed and fixture decides as before. Alternative: the demo tenant reserves compliance and the rich seed decides as the officer.
+19. **One seeded officer, and no seeded Tenant reserves compliance** (R28, §9.1). Recommended: the showcase shows the role, and every seed and fixture decides as before. Alternative: the demo tenant reserves compliance and the rich seed decides as the officer.
 20. **The names** (§5, §8). Recommended: `ComplianceOfficer` and `/users/compliance-officers`; "compliance permissions"; "reserved compliance", `compliance.reserved`; `due-diligence.manage`, `due-diligence.register`, `compliance-officers.manage`; `compliancePermissions`; the file `compliance-role.md`.
 
 Three glossary terms are new, in review with this spec, in [glossary.md](../glossary.md): **ComplianceOfficer**, **Compliance permissions** and **Reserved compliance**.
@@ -538,7 +545,7 @@ Three glossary terms are new, in review with this spec, in [glossary.md](../glos
 
 Still open, not this slice:
 
-- A page for compliance officers and for `compliance` in the Back Office
+- The other settings of a Tenant for due diligence in the Back Office (roadmap §9.1)
 - The pages of KY5 to KY11, drawn for a holder of the compliance permissions, and the pages of an account for the role
 - Settings written by a person of the firm, with a record of each change (point 15)
 - A part of the set for some officers: fewer readers of a suspicion record than every officer, and an approver at the enhanced level (point 5)
@@ -570,7 +577,9 @@ The repository should build after each commit. Agents split each line into red t
 13. Nothing of a person in a log.
 14. The Adviser Portal: the route gates, the nav, the customer page and `/reports` for the role.
 15. The Adviser Portal: the gates by `compliancePermissions`, and the two sentences.
-16. The seed base's fifth person. Then the landing: the docs of §13 and the amendment of ADR 0013.
+16. The Back Office: the pages of compliance officers, the nav item and the button of the tenant detail (BO38, BO39).
+17. The Back Office: the group Compliance on the tenant detail (BO40, BO41).
+18. The seed base's fifth person. Then the landing: the docs of §13 and the amendment of ADR 0013.
 
 ---
 
@@ -602,7 +611,7 @@ A plan while this spec is in review. Each doc is changed in place when the spec 
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | DD1, DD2, DD6 to DD8, DD19, DD21, DD22, DD24: the role, and `compliancePermissions` where a rule said TenantAdmin; the two sentences. "Still open". History row |
 | [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | D132: the register is offered to whom the server lists it; the role sees one report and no tab Batches. History row |
 | [adviser-portal.md](../adviser-portal/adviser-portal.md), [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | The roles of the portal; the customer page of the role has one tab |
-| [backoffice/back-office.md](../backoffice/back-office.md) | "Later slices": a page for compliance officers and `compliance` on the tenant form. No rule changes |
+| [backoffice/back-office.md](../backoffice/back-office.md) | "Current slice" and "Routes": the three routes of compliance officers. Two new sections: "Compliance officers" (BO38, BO39) and "Reserved compliance" (BO40, BO41). "Later slices": the other settings of a Tenant for due diligence. History row |
 | [architecture.md](../architecture.md) | The roles and where a permission is asked. Change log |
 | [api-design.md](../api-design.md) | §3.1: a column for the role, the three permissions, and a mark on the TenantAdmin's cell of the eight rows that points to `compliance.reserved`. §5: the allow-list. §6: the people row. §7.1: the current user. §7.3: `compliance`. §7.4: the routes and the third name. §7.8: the permission of the register. Change log |
 | [domain-model.md](../domain-model.md) | §4.1: the role and the setting. The section of people: the shape of the role and the two guards. Change log |
