@@ -87,7 +87,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | --- | --- | --- |
 | `/bff/login` | BFF, not React | Challenge. `returnUrl` is an in-app path. |
 | `/` | Allowed roles | Redirect `/customers`. Any other role → `/forbidden` (C4, C5). |
-| `/customers` | TenantAdmin, Adviser | List. Also a ComplianceOfficer, over the whole firm, with no "New customer" and no filter by Adviser ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed). |
+| `/customers` | TenantAdmin, Adviser | List. Also a ComplianceOfficer, over the whole firm, with no "New customer" and no filter by Adviser ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | `/customers/new` | Same | Create. |
 | `/customers/:id` | Same | Read-only detail. |
 | `/customers/:id/edit` | Same | Rename; TenantAdmin may reassign. |
@@ -95,7 +95,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/advisers/new` | TenantAdmin | Create. |
 | `/advisers/:id` | TenantAdmin | Read-only detail. |
 | `/advisers/:id/edit` | TenantAdmin | Rename. |
-| `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed). |
+| `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | `/session` | Dev aid | Landed probe. Not in the product menu. |
 | `/login` | — | Must not be a password page. |
 
@@ -110,7 +110,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | Redirect | `{bffOrigin}/signin-oidc` |
 | Post-logout | `{bffOrigin}/` |
 | Token store | Encrypted BFF cookie. Browser: `__Host-bff-adviser-portal` only |
-| Allow-list | TenantAdmin, Adviser, and ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R4; accepted 2026-12-17, not landed) |
+| Allow-list | TenantAdmin, Adviser, and ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R4; accepted 2026-12-17, landed 2026-12-17) |
 | Sign out | `POST /bff/logout` with `X-MyWealth-Request: 1`. BFF revokes refresh, then identity end-session. SPA must not call `startAuthorize` while that is in flight. |
 
 ### Acceptance (cut C)

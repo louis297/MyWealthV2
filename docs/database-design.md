@@ -424,7 +424,7 @@ Beyond PK / unique constraints already listed:
 0089_due_diligence_identity_checks.sql      -- DueDiligenceIdentityChecks, DueDiligenceIdentityCheckResults, DueDiligenceVerificationIdentityChecks, IdentityCheckConnectionStates; the link columns of DueDiligenceVerifications and its CHECK on Source; Tenants.IdentityCheckConnection
 0090_account_monitoring.sql                 -- MonitoringAlerts, SuspicionRecords, SuspicionRecordAlerts, MonitoringCheckStates, TenantMonitoringSettings; DueDiligenceReviewReasons.AlertId and kind 7
 0091_due_diligence_file_and_register.sql    -- BusinessRelationshipEnds, DueDiligenceFileExports, TenantRecordKeepingSettings; the row due-diligence-register in Reports
-0092_compliance_role.sql                    -- not written yet: CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
+0092_compliance_role.sql                    -- CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -967,14 +967,16 @@ Every FK is RESTRICT and carries `TenantId` where the table has it. No Customer 
 
 As built, the CHECKs are named `CK_BusinessRelationshipEnds_Withdrawal` (who, the name, when and the note of a withdrawal, all or none), `CK_DueDiligenceFileExports_Copies` (both counts 0 or more, and 0 for a file without copies), `CK_TenantRecordKeepingSettings_RetentionYears` and `CK_TenantRecordKeepingSettings_ReviewOverdueDays`; the unique index of an end in force is `UX_BusinessRelationshipEnds_CustomerId_InForce`, and the indexes are `IX_BusinessRelationshipEnds_TenantId_EndedOn` and `IX_DueDiligenceFileExports_CustomerId_MadeAt`. The settings of the Tenants that exist are written in a batch of their own, and the catalog row is the last statement, so that its guarded insert can run again alone.
 
-### 11.36 The compliance role
+### 11.36 The compliance role (accepted 2026-12-17, landed 2026-12-17)
 
-Feature spec: [features/compliance-role.md](features/compliance-role.md) §6 (accepted 2026-12-17, not landed). Script `0092_compliance_role.sql`, not written yet, or the next free number when it is built. It adds no table:
+Feature spec: [features/compliance-role.md](features/compliance-role.md) §6. Script `0092_compliance_role.sql`. It adds no table:
 
 - `Users` — `CK_Users_RoleShape` is dropped and added again: `Role IN (0, 4)` with no Tenant and no Adviser; `Role IN (1, 2, 5)` with a Tenant and no Adviser; `Role = 3` with both. Role 5 is `ComplianceOfficer`. The unique index of an email inside a Tenant covers the role.
 - `Tenants` — `ComplianceReserved bit NOT NULL`, with a default of `0`, so that every Tenant that exists gets `false`.
 
 The permissions of the role are code (`RolePermissions`); nothing of them is in the database.
+
+As built, the check keeps its name `CK_Users_RoleShape`; the script drops it and adds it again inside one transaction, since the applicator runs a script without a surrounding one. The column has the default constraint `DF_Tenants_ComplianceReserved` (`0`). In EF `Tenant.ComplianceReserved` maps to the column.
 
 ## 12. Still not a schema decision
 
@@ -1049,7 +1051,8 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-14 | `0084`, not written yet | Due diligence decision (§11.28): status columns on `DueDiligenceRecords`; status, submit, return, decision and discard columns on `DueDiligenceSubmissions`; tables `DueDiligenceSubmissionVerifications`, `TenantRiskRatings` and `CustomerRestrictions`; `CK_BankStatementLines_UnmatchedReason` 0–15. Accepted, not landed; the number is the next free one when it is written ([features/due-diligence-decision.md](features/due-diligence-decision.md)) |
 | 2026-12-13 | `0083`, not written yet | Evidence of identity (§11.27): tables `DueDiligenceDocuments`, `DueDiligenceDocumentFiles`, `DueDiligenceVerifications`, `DueDiligenceVerificationDocuments` and `DueDiligenceDocumentReads`. Accepted, not landed; the number is the next free one when it is built ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) §6) |
 | 2026-12-11 | `0081` | Custodian reconciliation report (§14): the catalog row `custodian-reconciliation`, scope `Tenant`; eleven demo grants. No table, column or index: the newest run of an account is read through the index of `0056`. Accepted, not landed; the number is the next free one when it is built ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md) §6) |
-| 2026-12-17 | `0092`, not written yet | The compliance role (§11.36): `CK_Users_RoleShape` takes Role 5 with a Tenant and no Adviser; `Tenants.ComplianceReserved`. No table. [features/compliance-role.md](features/compliance-role.md). Accepted, not landed |
+| 2026-12-17 | `0092`, not written yet | The compliance role (§11.36): `CK_Users_RoleShape` takes Role 5 with a Tenant and no Adviser; `Tenants.ComplianceReserved`. No table. [features/compliance-role.md](features/compliance-role.md). Accepted, landed 2026-12-17 |
+| 2026-12-17 | `0092` | The compliance role (§11.36) landed: the script is written as §11.36 says, with `CK_Users_RoleShape` dropped and added again in one transaction and the default constraint `DF_Tenants_ComplianceReserved` |
 
 ---
 

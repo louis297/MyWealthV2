@@ -244,7 +244,7 @@ Cross-tenant resource ids remain **404** from `webapi`, passed through.
 | `/api/instruments` | `/instruments` |
 | `/api/transactions` | `/transactions` |
 
-The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the allow-list. `webapi` checks the permission; the BFF does not filter by role, so a caller without the permission gets the 403 from `webapi`. A ComplianceOfficer is a third role of this client and calls through the same prefixes; the allow-list does not change ([compliance-role.md](compliance-role.md) R4, R27; accepted 2026-12-17, not landed). The Customer Portal BFF has its own, shorter list ([bff-customer-portal.md](bff-customer-portal.md)).
+The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the allow-list. `webapi` checks the permission; the BFF does not filter by role, so a caller without the permission gets the 403 from `webapi`. A ComplianceOfficer is a third role of this client and calls through the same prefixes; the allow-list does not change ([compliance-role.md](compliance-role.md) R4, R27; accepted 2026-12-17, landed 2026-12-17). The Customer Portal BFF has its own, shorter list ([bff-customer-portal.md](bff-customer-portal.md)).
 
 | Prefix | Methods | Who has a permission under it | Routes of |
 | --- | --- | --- | --- |
@@ -439,3 +439,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | §8.3: the `/users` row names the routes of an end of a business relationship and of a due diligence file; no page calls them yet. The register is under `/reports`. The allow-list does not change. Accepted, not landed |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | §8.3: a ComplianceOfficer is a caller of this BFF. The allow-list does not change. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | §8.3: landed as written; the allow-list did not change. No rule changed |

@@ -82,7 +82,7 @@ The nav is the first level of navigation of the portal. The second level is the 
 | Group | Id | Item | Route | Who | Count |
 | --- | --- | --- | --- | --- | --- |
 | Overview | `overview` | Dashboard | `/dashboard` | TenantAdmin, Adviser | |
-| | | Reports | `/reports` | TenantAdmin, Adviser, ComplianceOfficer | A ComplianceOfficer sees the one report the server lists to the role, the Due Diligence Register ([compliance-role.md](../features/compliance-role.md) R13, R23; accepted 2026-12-17, not landed) |
+| | | Reports | `/reports` | TenantAdmin, Adviser, ComplianceOfficer | A ComplianceOfficer sees the one report the server lists to the role, the Due Diligence Register ([compliance-role.md](../features/compliance-role.md) R13, R23; accepted 2026-12-17, landed 2026-12-17) |
 | Customers and accounts | `customers` | Customers | `/customers` | TenantAdmin, Adviser, ComplianceOfficer | Due diligence records waiting for a decision, for a TenantAdmin (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
 | | | Accounts | `/accounts` | TenantAdmin, Adviser | |
 | | | Portfolios | `/portfolios` | TenantAdmin, Adviser | |
@@ -109,7 +109,7 @@ The nav is the first level of navigation of the portal. The second level is the 
 Rules:
 
 - The "Who" column is what the portal does today, written down. It is not changed here, and the page contract of each item stays its owner.
-- A group with no item the user sees is not shown. A TenantAdmin sees seven groups and 24 items. An Adviser sees six groups and 13 items; "Ledger" is not shown. A ComplianceOfficer sees two groups and two items, Reports and Customers, and lands on `/customers` after sign-in ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed).
+- A group with no item the user sees is not shown. A TenantAdmin sees seven groups and 24 items. An Adviser sees six groups and 13 items; "Ledger" is not shown. A ComplianceOfficer sees two groups and two items, Reports and Customers, and lands on `/customers` after sign-in ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17).
 - The label "Navigate" is gone. The mark and the name "Adviser Portal" at the head of the nav stay.
 - Profile is not a nav item ("The user menu").
 - The groups and their items are one list, `src/layouts/navGroups.ts`, which `ShellLayout` draws. No other file places an item.
@@ -169,7 +169,7 @@ In the header, in place of the user's name as text and the "Sign out" button:
 
 - A button that shows the user's name. It opens a menu.
 - The menu has **Profile**, a link to `/profile`, and **Sign out**, which starts the sign-out of today.
-- Profile is in the menu for the roles that may open `/profile` (TenantAdmin, Adviser). A leftover session of another role has Sign out only. A ComplianceOfficer may open it too ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed).
+- Profile is in the menu for the roles that may open `/profile` (TenantAdmin, Adviser). A leftover session of another role has Sign out only. A ComplianceOfficer may open it too ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17).
 - The role badge and the theme toggle stay in the header, beside the button, as today. So do the firm's name and the tenant code at the left.
 
 ---
@@ -189,12 +189,12 @@ In the header, in place of the user's name as text and the "Sign out" button:
 | ID | Behaviour |
 | --- | --- |
 | NG1 | The nav of a TenantAdmin shows the seven groups of "Groups" in that order, each with its label, and under each its items in that order: 24 items. There is no label "Navigate". Each item has the label, the icon and the route it has today. |
-| NG2 | An item is shown to the roles of "Groups", which are those of today. A group with no item the user sees is not shown: an Adviser sees six groups and 13 items, and no "Ledger". A leftover session of another role sees no group and no item. A ComplianceOfficer sees the groups Overview and Customers and accounts with one item each, Reports and Customers ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, not landed). |
+| NG2 | An item is shown to the roles of "Groups", which are those of today. A group with no item the user sees is not shown: an Adviser sees six groups and 13 items, and no "Ledger". A leftover session of another role sees no group and no item. A ComplianceOfficer sees the groups Overview and Customers and accounts with one item each, Reports and Customers ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | NG3 | The label of a group is a button with `aria-expanded`. Pressing the label of an open group that does not hold the current item folds it: its items are not shown. Pressing it again shows them. |
 | NG4 | With nothing kept, every group is open. Folding a group writes its id to `localStorage` under `adviser-portal-nav-folded`; opening it removes the id. A nav drawn again with that value shows the same groups folded. A value that is not a JSON list, and an id that is no group, are ignored. |
 | NG5 | The group that holds the current item is open whatever is kept, and pressing its label does not fold it. When the user goes to a page of another group, a group that is kept as folded is folded again. |
 | NG6 | The current item is the one of "The current item": by the path as today, with `/interest/runs` and `/interest/runs/:id` marking Interest ("Interest rates" until 2026-12-04) and `/ledger-replays` and `/ledger-replays/:id` marking Ledger check. On `/profile` no item is current. |
-| NG7 | Transfers, Custody movements and Adjustments show their count as before (D88, D90, D103, VL7), and Customers shows the count of DD24 for a TenantAdmin, from those four calls and no other. A folded group shows the sum of the counts of its items on the fill `count`, when above 0; with a sum of 0 it shows none. An open group shows no count on its label. An Adviser sees no count on any item or group. The count of Customers is shown to a caller whose `compliancePermissions` is `true`, a ComplianceOfficer among them, and not to a TenantAdmin of a Tenant that reserves compliance, who sends no such call ([compliance-role.md](../features/compliance-role.md) R24; accepted 2026-12-17, not landed). |
+| NG7 | Transfers, Custody movements and Adjustments show their count as before (D88, D90, D103, VL7), and Customers shows the count of DD24 for a TenantAdmin, from those four calls and no other. A folded group shows the sum of the counts of its items on the fill `count`, when above 0; with a sum of 0 it shows none. An open group shows no count on its label. An Adviser sees no count on any item or group. The count of Customers is shown to a caller whose `compliancePermissions` is `true`, a ComplianceOfficer among them, and not to a TenantAdmin of a Tenant that reserves compliance, who sends no such call ([compliance-role.md](../features/compliance-role.md) R24; accepted 2026-12-17, landed 2026-12-17). |
 | NG8 | On the icon rail every item the user sees is shown with its icon and its label as a tooltip, also the items of a group that is kept as folded. The group labels and the counts are not shown. |
 | NG9 | The header shows the user's name as a button. It opens a menu with "Profile", a link to `/profile`, and "Sign out", which starts the end of the session as before (C13). The nav has no Profile item, and the header has no "Sign out" button outside the menu. A leftover session of a role that may not open `/profile` has "Sign out" only. |
 | NG10 | The header shows the firm's name, the tenant code, the role and the theme toggle as before. Each page shows its own title as before. |
@@ -293,3 +293,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Groups: the item Customers has a count for a TenantAdmin. Counts, NG7: four calls. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the count of the item Customers for a TenantAdmin and the four calls of NG7 as built. No rule changed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Groups, NG2, NG7 and the user menu: the role ComplianceOfficer, with two items; the count of Customers follows `compliancePermissions`. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | "Groups", NG2, NG7 and the user menu landed as written. No rule changed |

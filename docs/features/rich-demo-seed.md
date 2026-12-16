@@ -6,6 +6,7 @@ owner: ""
 created: 2026-12-02
 last_updated: 2026-12-17
 related:
+  - compliance-role.md
   - due-diligence-file-and-register.md
   - account-monitoring.md
   - trade-confirmation.md
@@ -131,7 +132,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 
 | ID | Rule |
 | --- | --- |
-| R24 | **Through the commands.** Every item of this section is created and moved with the command a person uses, by the person the flow names: the Adviser to request, the TenantAdmin to approve, and the second demo TenantAdmin (`tenant-admin-b@localhost`) where a rule asks for a second person. |
+| R24 | **Through the commands.** Every item of this section is created and moved with the command a person uses, by the person the flow names: the Adviser to request, the TenantAdmin to approve, and the second demo TenantAdmin (`tenant-admin-b@localhost`) where a rule asks for a second person. The ComplianceOfficer of the seed base (rich-seed-outside-development R6) does nothing in the seed: no seeded Tenant reserves compliance, so each decision is the demo TenantAdmin's as before ([compliance-role.md](compliance-role.md) R28; accepted 2026-12-17, landed 2026-12-17). |
 | R25 | **Coverage.** Each workflow of §9 gets at least one item in each status a person can reach without waiting for the worker. The statuses that only the worker or an outside party sets (a filled order, a paid withdrawal, a completed settlement, a stored run) come from the flows of the items the seed starts. |
 | R26 | **Period close.** After the items of R24–R25, the platform side closes the period through the last 31 March that is at least two days before `D`, with the note `Rich seed`. A closed tax year is then marked on the tax reports. The close does not hold back the runs of R30: the valuation run checks the close date only for External accounts, where a closed day is what it stores ([closed-day-valuations.md](closed-day-valuations.md)); the interest run and the advisory fee run do not read it, and both book what they pay or collect at the time of the run, outside the closed period. |
 | R30 | **Runs.** The last steps of the platform side start, as the SystemAdmin of rich-seed-outside-development R10 (in Development the Development SystemAdmin) and with the commands a SystemAdmin uses, a valuation run of tenant `demo` through the last final day, then an interest run as of `D − 1`, then an advisory fee run through the last final day. Each runs at once, in that order, after the close of R26, so the past days of every Custodial account and the closed days of every External account are stored before the command exits. The worker's daily runs carry on from there. |
@@ -292,3 +293,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | R4: the top-up run writes the identity checks once. R32: the open link by first payment of a Customer with a Custodial account, and the three states of a check after the hits. R36: the simulator side's identity records. §9: what they show. Landed with the code |
 | 2026-12-16 | [account-monitoring.md](account-monitoring.md) | R4: the top-up run writes the alerts and the suspicion record once. R37: the alerts by hand in their states, the alert of the rule `NewPayee`, the suspicion record and `checkedThrough`. §9: what they show. Landed with the code |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R4: the top-up run states the two ends of a business relationship once. R38: an end in force and one withdrawn, on the Customers with no open account, on the seed's day. §9: the coverage. Landed with the code |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R24: the ComplianceOfficer of the seed base does nothing in the seed, and each decision is the demo TenantAdmin's. Landed with the code |

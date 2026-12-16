@@ -50,7 +50,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Confidential OIDC client registered on `identity` (ClientId `back-office`)
 - SystemAdmin login via existing hosted login on `identity` (no `tenantCode`)
 - Pages for Tenant manage and TenantAdmin manage (list / create / update / disable / enable)
-- Pages for ComplianceOfficer manage (list / create / rename / disable / enable), and reserved compliance on the tenant detail ([compliance-role.md](../features/compliance-role.md) R25, R26; accepted 2026-12-17, not landed)
+- Pages for ComplianceOfficer manage (list / create / rename / disable / enable), and reserved compliance on the tenant detail ([compliance-role.md](../features/compliance-role.md) R25, R26; accepted 2026-12-17, landed 2026-12-17)
 - Tenant configuration: report grants for active catalog rows only (enable / disable a report for a tenant). A platform-inactive report is not shown
 - Report catalog page `/reports`: platform IsActive (disable cascades revoke of every tenant grant for that report) and AllowedTriggers (removing `"scheduled"` disables existing schedules for that report). List is `GET /reports/catalog`
 - Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
@@ -369,7 +369,7 @@ Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/cu
 
 ### Compliance officers
 
-Accepted 2026-12-17, not landed. Field rules: [compliance-role.md](../features/compliance-role.md) R5 to R7 and R25. Calls: `GET /users/compliance-officers`, `GET /users/compliance-officers/{id}`, `POST /users/compliance-officers`, `PUT …/{id}`, `POST …/{id}/disable` and `POST …/{id}/enable`, each under `compliance-officers.manage`, and `GET /tenants` for the pickers.
+Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../features/compliance-role.md) R5 to R7 and R25. Calls: `GET /users/compliance-officers`, `GET /users/compliance-officers/{id}`, `POST /users/compliance-officers`, `PUT …/{id}`, `POST …/{id}/disable` and `POST …/{id}/enable`, each under `compliance-officers.manage`, and `GET /tenants` for the pickers.
 
 - Three routes, `/compliance-officers`, `/compliance-officers/new` and `/compliance-officers/{id}`, and a nav item "Compliance officers" under "Tenant admins". The pages are those of "TenantAdmins" above, with the same fields: the list filters by a tenant picker over every tenant with "All tenants", a search and enabled people only; create takes a tenant from a picker over enabled tenants, a name, an email address and a password; the detail page renames, disables and enables.
 - The list opens with the tenant of `?tenantId=` chosen. The tenant detail has a button "Compliance officers" beside "Tenant admins", which opens `/compliance-officers?tenantId={id}`.
@@ -385,7 +385,7 @@ Accepted 2026-12-17, not landed. Field rules: [compliance-role.md](../features/c
 
 ### Reserved compliance
 
-Accepted 2026-12-17, not landed. Field rules: [compliance-role.md](../features/compliance-role.md) R14 to R17 and R26, and [tenants](../features/tenants.md) R31. No new route: `compliance` is a member of the tenant item and of the body of `PUT /tenants/{id}` (`tenants.manage`).
+Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../features/compliance-role.md) R14 to R17 and R26, and [tenants](../features/tenants.md) R31. No new route: `compliance` is a member of the tenant item and of the body of `PUT /tenants/{id}` (`tenants.manage`).
 
 - `/tenants/{id}`: shows a group "Compliance" under the firm details, with "Reserved for compliance officers" as Yes or No. The edit form has one checkbox in that group, "Only compliance officers decide on due diligence", set from the item. Under the group: "While this is on, firm administrators cannot approve due diligence records, and cannot read risk ratings, screening hits, alerts, suspicion records and due diligence files. Turning it off gives all of that to every firm administrator again."
 - `/tenants/new`: no such group. A new tenant has no compliance officer, and the server takes `"reserved": true` only for a tenant that has an active one.
@@ -440,3 +440,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-02 | [back-office-advisory-fees](back-office-advisory-fees.md) | Current slice, Advisory fee runs (BO-A1–BO-A5), Later slices |
 | 2026-12-08 | [customer-statement](../features/customer-statement.md) | Firm details (BO36). Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38). Reserved compliance (BO39, BO40). Current slice, Routes, Later slices. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38) and Reserved compliance (BO39, BO40) landed as written. The refusal of the last officer is shown with the server's sentence through `ComplianceOfficerText.Refusal`. No behaviour changed |

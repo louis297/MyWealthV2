@@ -77,7 +77,7 @@ SystemAdmin adds a TenantAdmin to an **enabled** tenant (`tenantId`, `name`, `em
 
 | ID | Rule |
 | --- | --- |
-| R1 | Every verb requires policy `tenant-admins.manage`. Missing / dead Bearer → 401, never 302. Other authenticated roles → 403. Unknown PublicId, or a PublicId whose `Role != TenantAdmin` → 404 (do not leak people from other collections). A person of the role `ComplianceOfficer` is not in this collection, and its PublicId → 404 here: compliance officers have routes of their own, `/users/compliance-officers`, which a SystemAdmin calls ([compliance-role.md](compliance-role.md) R5, R6; accepted 2026-12-17, not landed). |
+| R1 | Every verb requires policy `tenant-admins.manage`. Missing / dead Bearer → 401, never 302. Other authenticated roles → 403. Unknown PublicId, or a PublicId whose `Role != TenantAdmin` → 404 (do not leak people from other collections). A person of the role `ComplianceOfficer` is not in this collection, and its PublicId → 404 here: compliance officers have routes of their own, `/users/compliance-officers`, which a SystemAdmin calls ([compliance-role.md](compliance-role.md) R5, R6; accepted 2026-12-17, landed 2026-12-17). |
 | R2 | Path `{id}` and JSON `id` / `tenantId` are PublicId. Internal `int` never appears. Create returns `201 { "id": "<publicId>" }` only. |
 | R3 | `Name` required, 1–200, trim, preserve caller casing. |
 | R4 | `Email` required, trim, preserve caller casing, compare CI. Must look like an email. Unique inside the same `TenantId`. The same email may exist in two tenants. Collision with a SystemAdmin’s global email is allowed (different login key: tenantCode present or not). |
@@ -325,3 +325,4 @@ Locked 2026-09-13:
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer is not in this collection. No rule changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |

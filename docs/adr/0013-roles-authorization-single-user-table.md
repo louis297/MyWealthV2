@@ -76,7 +76,7 @@ Accepted with [ADR 0021](0021-outside-parties-behind-ports.md) rule 25 and [feat
 
 ### Amendment 2026-12-17: sixth role `ComplianceOfficer`, and a setting of the Tenant in the role → permission map
 
-Accepted with [features/compliance-role.md](../features/compliance-role.md) R2 to R18 (item KY15 of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md)). Not landed. Do not rewrite the decision in place; this amendment replaces "five values" with six, and adds one input to decision 2.
+Accepted with [features/compliance-role.md](../features/compliance-role.md) R2 to R18 (item KY15 of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md)). Landed 2026-12-17. Do not rewrite the decision in place; this amendment replaces "five values" with six, and adds one input to decision 2.
 
 - `UserRole.ComplianceOfficer = 5`. Tenant-level like TenantAdmin and Adviser: `TenantId` required, `AdviserId` null, `IdentityUserId` required. Its email is unique inside the Tenant, as every tenant person's is.
 - It is created by a SystemAdmin, on `/users/compliance-officers` under `compliance-officers.manage`, and by no person of the firm: the creator of an account chooses its first password ([ADR 0012](0012-user-activation-invite-deferred.md)), so a role that a TenantAdmin could create would be a second sign-in of that TenantAdmin.

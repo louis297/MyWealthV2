@@ -107,7 +107,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 
 | ID | Rule |
 | --- | --- |
-| R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. For TenantAdmin / Adviser: other-tenant, unassigned Customer, or missing id → 404, not 403. SystemAdmin: missing id → 404; another tenant’s id is allowed. A ComplianceOfficer holds `accounts.read` and none of the permissions that write: it reads the rows of the whole Tenant, as a TenantAdmin does, and a row of another Tenant or an unknown id → 404 ([compliance-role.md](compliance-role.md) R9, R12; accepted 2026-12-17, not landed). |
+| R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. For TenantAdmin / Adviser: other-tenant, unassigned Customer, or missing id → 404, not 403. SystemAdmin: missing id → 404; another tenant’s id is allowed. A ComplianceOfficer holds `accounts.read` and none of the permissions that write: it reads the rows of the whole Tenant, as a TenantAdmin does, and a row of another Tenant or an unknown id → 404 ([compliance-role.md](compliance-role.md) R9, R12; accepted 2026-12-17, landed 2026-12-17). |
 | R2 | Path `{id}` and JSON `id` are `PublicId`. Internal ints never appear. Create returns `201 { "id" }` only. |
 | R3 | Routes live at `/accounts`. Not under `/users`. Not `/users/customers/{id}/accounts`. |
 | R4 | TenantAdmin / Adviser: tenant = current user’s `TenantId`. Create / list body or query must **not** include `tenantId` (400). Missing current tenant → 404. Current tenant disabled → 403 on every verb, reads included (identity-auth §4.5). SystemAdmin naming a disabled tenant on **create** → 400 `disabled` / `target=tenant`. |
@@ -479,3 +479,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R6: no account is opened or reopened for a Customer whose business relationship has ended. Accepted, not landed |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R6: landed as written. A reopen of an Account that is already `Open` reads no end, as before. No rule changed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the Accounts of the Tenant and writes none. No rule changed. Accepted, not landed |
+| 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |
