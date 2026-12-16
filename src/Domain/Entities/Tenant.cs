@@ -132,6 +132,18 @@ public class Tenant : BaseAuditableEntity
         return tenant;
     }
 
+    /// <summary>Compliance-role R16: reserves compliance, once the Tenant has an Active ComplianceOfficer.</summary>
+    public void ReserveCompliance(bool hasActiveOfficer)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>Compliance-role R16: stops reserving compliance; always taken.</summary>
+    public void ReleaseCompliance()
+    {
+        throw new NotImplementedException();
+    }
+
     public void Rename(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
