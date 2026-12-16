@@ -1,4 +1,4 @@
-export type CronPreset = "daily" | "weekly" | "monthly";
+export type CronPreset = "daily" | "weekly" | "monthly" | "yearly";
 
 export function toCron(preset: CronPreset, time: string): string {
   const [hourText, minuteText] = time.split(":");
