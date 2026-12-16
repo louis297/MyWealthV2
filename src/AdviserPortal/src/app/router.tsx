@@ -109,7 +109,7 @@ export const appRoutes: RouteObject[] = [
           },
           {
             path: "/reports",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
               {
                 element: <ReportsPage />,
@@ -202,7 +202,7 @@ export const appRoutes: RouteObject[] = [
           { path: "/forbidden", element: <ForbiddenPage /> },
           {
             path: "/profile",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [{ index: true, element: <ProfilePage /> }],
           },
           {
@@ -372,19 +372,26 @@ export const appRoutes: RouteObject[] = [
             children: [{ index: true, element: <BankAccountChecksPage /> }],
           },
           {
+            // compliance-role R23: a ComplianceOfficer opens the list and the customer page with its tab Due diligence;
+            // the forms that write a Customer or an account are the TenantAdmin's and the Adviser's.
             path: "/customers",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
               { index: true, element: <CustomersListPage /> },
-              { path: "new", element: <CreateCustomerPage /> },
-              { path: ":id/accounts/new", element: <CreateAccountPage /> },
-              { path: ":id/bank-accounts/new", element: <AddBankAccountPage /> },
               {
                 path: ":id",
                 element: <CustomerDetailPage />,
                 children: customerPageRoutes,
               },
-              { path: ":id/edit", element: <EditCustomerPage /> },
+              {
+                element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                children: [
+                  { path: "new", element: <CreateCustomerPage /> },
+                  { path: ":id/accounts/new", element: <CreateAccountPage /> },
+                  { path: ":id/bank-accounts/new", element: <AddBankAccountPage /> },
+                  { path: ":id/edit", element: <EditCustomerPage /> },
+                ],
+              },
             ],
           },
           {

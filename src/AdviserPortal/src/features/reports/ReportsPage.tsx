@@ -13,7 +13,17 @@ import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/R
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
 import { takesBatch, useReportCatalog } from "@/features/reports/reportCatalog";
-import { canManageBankReconciliations, roles } from "@/features/session/roles";
+import { canManageBankReconciliations, isComplianceOfficer, roles } from "@/features/session/roles";
+import type { ReportScope } from "@/features/reports/reportsApi";
+
+/**
+ * compliance-role R13, R23: the scope `/reports` reads. A ComplianceOfficer holds no report of a book, and reads the
+ * reports of the firm the server lists, which is the register; every other role reads the book and, with `withFirm`,
+ * the firm's.
+ */
+function pageScope(role: string | null | undefined): ReportScope {
+  return isComplianceOfficer(role) ? "Tenant" : "Book";
+}
 
 /** What the tabs of `/reports` keep while the user is on another tab (PS26): the report chosen and the run queued. */
 type ReportsState = {
@@ -35,7 +45,10 @@ export function ReportsPage() {
 
   return (
     <Page>
-      <PageHeading title="Reports" description="These run for an adviser's book." />
+      <PageHeading
+        title="Reports"
+        description={isComplianceOfficer(role) ? "These run for the firm." : "These run for an adviser's book."}
+      />
       <PageTabs
         label="Reports pages"
         tabs={[
@@ -60,7 +73,7 @@ export function ReportsRunTab() {
 
   return (
     <ReportCatalog
-      scope="Book"
+      scope={pageScope(role)}
       emptyMessage="No reports available."
       selectedId={selectedId}
       onSelectedId={setSelectedId}
@@ -101,12 +114,13 @@ export function ReportsRunTab() {
 export function ReportsSchedulesTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const withFirm = canManageBankReconciliations(role);
-  const { data: reports = [] } = useReportCatalog("Book", withFirm, withFirm);
-  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} withFirm={withFirm} withBatches={withFirm} />;
+  const scope = pageScope(role);
+  const { data: reports = [] } = useReportCatalog(scope, withFirm, withFirm);
+  return <ReportSchedules reports={reports} scope={scope} role={role ?? ""} withFirm={withFirm} withBatches={withFirm} />;
 }
 
 /** PS19: the tab History of `/reports`. */
 export function ReportsHistoryTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
-  return <ReportHistory scope="Book" withFirm={canManageBankReconciliations(role)} />;
+  return <ReportHistory scope={pageScope(role)} withFirm={canManageBankReconciliations(role)} />;
 }

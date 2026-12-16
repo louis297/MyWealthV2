@@ -16,7 +16,7 @@ import {
   recordStatus,
   restrictedWord,
 } from "@/features/dueDiligence/dueDiligenceLabels";
-import { roles } from "@/features/session/roles";
+import { isComplianceOfficer, roles } from "@/features/session/roles";
 import { Button } from "@/components/ui/button";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
@@ -63,6 +63,8 @@ export function CustomersListPage() {
   const restricted = params.get("restricted") === "true";
   const filtered = filterKeys.some((key) => params.has(key));
   const isTenantAdmin = me?.role === roles.tenantAdmin;
+  // compliance-role R23: an officer reads the whole firm, and reads no Adviser, so has no filter by Adviser.
+  const isOfficer = isComplianceOfficer(me?.role);
   const [searchInput, setSearchInput] = useState(search);
 
   useEffect(() => {
@@ -105,6 +107,9 @@ export function CustomersListPage() {
   const adviserNames = new Map((advisers?.items ?? []).map((item) => [item.id, item.name]));
 
   function adviserName(id: string) {
+    if (isOfficer) {
+      return "";
+    }
     if (!isTenantAdmin) {
       return me?.name ?? "Me";
     }
@@ -136,9 +141,11 @@ export function CustomersListPage() {
       <PageHeading
         title="Customers"
         actions={
-          <Link to="/customers/new" className={cn(buttonVariants({ size: "sm" }))}>
-            New customer
-          </Link>
+          isOfficer ? null : (
+            <Link to="/customers/new" className={cn(buttonVariants({ size: "sm" }))}>
+              New customer
+            </Link>
+          )
         }
       />
       <FilterBar>
