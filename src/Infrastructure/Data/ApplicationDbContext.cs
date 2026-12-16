@@ -149,6 +149,10 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<MonitoringCheckState> MonitoringCheckStates => Set<MonitoringCheckState>();
 
+    public DbSet<SuspicionRecord> SuspicionRecords => Set<SuspicionRecord>();
+
+    public DbSet<SuspicionRecordAlert> SuspicionRecordAlerts => Set<SuspicionRecordAlert>();
+
     public DbSet<SafekeepingAccount> SafekeepingAccounts => Set<SafekeepingAccount>();
 
     public DbSet<CustodianFeedCursor> CustodianFeedCursors => Set<CustodianFeedCursor>();

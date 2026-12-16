@@ -55,3 +55,47 @@ public class MonitoringCheckStateConfiguration : IEntityTypeConfiguration<Monito
             .HasConstraintName("FK_MonitoringCheckStates_Tenants_TenantId");
     }
 }
+
+/// <summary>Account-monitoring §6: a suspicion record of a Customer and the alerts it names (script 0090).</summary>
+public class SuspicionRecordConfiguration : IEntityTypeConfiguration<SuspicionRecord>
+{
+    public void Configure(EntityTypeBuilder<SuspicionRecord> builder)
+    {
+        builder.ToTable("SuspicionRecords");
+        builder.Property(record => record.PublicId).IsRequired();
+        builder.HasIndex(record => record.PublicId).IsUnique();
+        builder.Property(record => record.FormedOn).HasColumnType("date");
+        builder.Property(record => record.Grounds).HasMaxLength(SuspicionRecord.GroundsMaxLength).IsRequired();
+        builder.Property(record => record.OpenedByName).HasMaxLength(SuspicionRecord.NameMaxLength).IsRequired();
+        builder.Property(record => record.DecidedByName).HasMaxLength(SuspicionRecord.NameMaxLength);
+        builder.Property(record => record.ReportedOn).HasColumnType("date");
+        builder.Property(record => record.Reference).HasMaxLength(SuspicionRecord.ReferenceMaxLength);
+        builder.Property(record => record.DecisionNote).HasMaxLength(SuspicionRecord.NoteMaxLength);
+        builder.Property(record => record.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(record => record.RowVersion).IsRowVersion();
+        builder.HasIndex(record => new { record.TenantId, record.OpenedAt });
+        builder.HasIndex(record => record.CustomerId);
+        builder.HasOne<User>().WithMany().HasForeignKey(record => record.CustomerId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_SuspicionRecords_Users_TenantId_CustomerId");
+        builder.HasOne<User>().WithMany().HasForeignKey(record => record.OpenedByUserId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_SuspicionRecords_Users_TenantId_OpenedByUserId");
+        builder.HasOne<User>().WithMany().HasForeignKey(record => record.DecidedByUserId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_SuspicionRecords_Users_TenantId_DecidedByUserId");
+        builder.HasMany(record => record.Alerts).WithOne().HasForeignKey(row => row.SuspicionRecordId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_SuspicionRecordAlerts_SuspicionRecords_TenantId_SuspicionRecordId");
+        builder.Navigation(record => record.Alerts).HasField("_alerts").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public class SuspicionRecordAlertConfiguration : IEntityTypeConfiguration<SuspicionRecordAlert>
+{
+    public void Configure(EntityTypeBuilder<SuspicionRecordAlert> builder)
+    {
+        builder.ToTable("SuspicionRecordAlerts");
+        builder.HasKey(row => new { row.SuspicionRecordId, row.AlertId });
+        builder.HasIndex(row => row.AlertId);
+        builder.HasOne<MonitoringAlert>().WithMany().HasForeignKey(row => row.AlertId).OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_SuspicionRecordAlerts_MonitoringAlerts_TenantId_AlertId");
+    }
+}

@@ -88,7 +88,7 @@ public class MonitoringAlertReadsTests : TestBase
         item.GetProperty("note").ValueKind.ShouldBe(JsonValueKind.Null);
         item.EnumerateObject().Select(property => property.Name).ShouldBe(
             ["id", "customer", "accountId", "rule", "status", "raisedAt", "raisedBy", "note", "subject", "band", "detail", "closed",
-             "reviewReason"],
+             "reviewReason", "suspicionRecords"],
             ignoreOrder: true);
     }
 

@@ -102,6 +102,8 @@ internal static class MonitoringAlertReads
         IApplicationDbContext db, ICurrentUser currentUser, IReadOnlyList<MonitoringAlert> alerts, CancellationToken cancellationToken)
     {
         var view = await MonitoringAlertView.CreateAsync(db, alerts, cancellationToken);
-        return alerts.Select(view.Item).ToList();
+        var items = alerts.Select(view.Item).ToList();
+        _ = currentUser;
+        return items;
     }
 }
