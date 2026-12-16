@@ -64,7 +64,7 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Put,
             $"/tenants/{id}",
-            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, rowVersion }, Json),
+            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, compliance, rowVersion }, Json),
             cancellationToken);
 
     public Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
