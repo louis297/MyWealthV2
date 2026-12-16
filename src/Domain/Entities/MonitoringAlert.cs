@@ -19,6 +19,8 @@ public class MonitoringAlert : BaseAuditableEntity
 
     public const string NoteMessage = "Note is required and must be at most 2000 characters.";
 
+    public const string ClosedMessage = "The alert is closed.";
+
     private MonitoringAlert()
     {
     }
@@ -142,6 +144,12 @@ public class MonitoringAlert : BaseAuditableEntity
             RaisedAt = at,
             Status = MonitoringAlertStatus.Open
         };
+    }
+
+    /// <summary>R21: closes the alert with an outcome and a note, by one person. A closed alert is not closed again.</summary>
+    public void Close(AlertOutcome outcome, string? note, DueDiligenceActor by, DateTimeOffset at)
+    {
+        throw new NotImplementedException();
     }
 
     /// <summary>R5: the fact key of a subject.</summary>

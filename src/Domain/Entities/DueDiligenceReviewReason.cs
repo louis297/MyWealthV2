@@ -68,6 +68,9 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
     /// <summary>R15: the name of the rating the approval kept.</summary>
     public string? RiskRatingName { get; private set; }
 
+    /// <summary>R16a; account-monitoring R23: the alert a person closed as not explained.</summary>
+    public int? AlertId { get; private set; }
+
     public ReviewReasonStatus Status { get; private set; }
 
     public ReviewClosedHow? ClosedHow { get; private set; }
@@ -114,6 +117,14 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
         reason.ResidencyFrom = from;
         reason.ResidencyTo = to;
         return reason;
+    }
+
+    /// <summary>R16a; account-monitoring R23: a person closed an alert as not explained. Fact key: the alert. It names
+    /// no person: the person is on the alert.</summary>
+    public static DueDiligenceReviewReason RaiseForAlert(
+        int tenantId, int recordId, int submissionId, int alertId, DateTimeOffset at)
+    {
+        throw new NotImplementedException();
     }
 
     /// <summary>R12: a nominated bank account whose name does not hold the family name. Fact key: the account.</summary>

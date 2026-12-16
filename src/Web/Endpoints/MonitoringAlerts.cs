@@ -24,6 +24,7 @@ public class MonitoringAlerts : IEndpointGroup
         groupBuilder.MapGet(GetMonitoringAlerts).RequireAuthorization(Policies.MonitoringAlertsManage);
         groupBuilder.MapGet(GetMonitoringAlert, "{id:guid}").RequireAuthorization(Policies.MonitoringAlertsManage);
         groupBuilder.MapPost(RaiseMonitoringAlert).RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(CloseMonitoringAlerts, "close").RequireAuthorization(Policies.MonitoringAlertsManage);
     }
 
     [EndpointSummary("List the alerts of the firm")]
@@ -48,5 +49,13 @@ public class MonitoringAlerts : IEndpointGroup
     {
         var id = await sender.Send(command);
         return TypedResults.Created($"{RoutePrefix}/{id}", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Close alerts")]
+    [EndpointDescription("Closes 1 to 50 open alerts of one Customer as Explained or Unexplained, with a note. Unexplained makes an approved due diligence record due for review.")]
+    public static async Task<NoContent> CloseMonitoringAlerts(ISender sender, CloseMonitoringAlertsCommand command)
+    {
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }

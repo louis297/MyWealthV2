@@ -58,6 +58,9 @@ public sealed record EvidenceWithdrawnDetailDto(Guid Verification);
 /// <summary>§8.1: the detail of <c>RiskRatingNotOnList</c>.</summary>
 public sealed record RiskRatingNotOnListDetailDto(string RiskRating);
 
+/// <summary>Account-monitoring R36: the detail of <c>MonitoringAlert</c>, the alert and its rule.</summary>
+public sealed record MonitoringAlertDetailDto(Guid Alert, string Rule);
+
 /// <summary>Due-diligence-review R34: <c>review</c> on the staff read. A caller who holds <c>due-diligence.approve</c>
 /// also reads <c>nextReviewOn</c> (<see cref="DueDiligenceReviewStateWithNextDto"/>); for another it is left out.</summary>
 [JsonDerivedType(typeof(DueDiligenceReviewStateDto))]

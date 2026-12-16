@@ -36,6 +36,17 @@ public class DueDiligenceReviewReasonTests
     }
 
     [Test]
+    public void AReasonOfAnAlert_KeepsTheAlert_AsItsKeyAndDetail_AndNamesNoPerson()
+    {
+        var reason = DueDiligenceReviewReason.RaiseForAlert(Tenant, Record, Approved, 77, At);
+
+        ShouldBeRaisedByTheCheck(reason, ReviewReasonKind.MonitoringAlert, "77");
+        reason.AlertId.ShouldBe(77);
+        reason.DueOn.ShouldBeNull();
+        reason.HitId.ShouldBeNull();
+    }
+
+    [Test]
     public void AScheduledReview_KeepsTheDay_AsItsKeyAndDetail()
     {
         var reason = DueDiligenceReviewReason.RaiseScheduledReview(Tenant, Record, Approved, new DateOnly(2028, 12, 17), At);

@@ -15,19 +15,22 @@ internal sealed class MonitoringAlertView
     private readonly IReadOnlyDictionary<int, Guid> _transactions;
     private readonly IReadOnlyDictionary<int, Guid> _withdrawals;
     private readonly IReadOnlyDictionary<int, Guid> _transfers;
+    private readonly IReadOnlyDictionary<int, Guid> _reasons;
 
     private MonitoringAlertView(
         IReadOnlyDictionary<int, (Guid Id, string Name)> people,
         IReadOnlyDictionary<int, Guid> accounts,
         IReadOnlyDictionary<int, Guid> transactions,
         IReadOnlyDictionary<int, Guid> withdrawals,
-        IReadOnlyDictionary<int, Guid> transfers)
+        IReadOnlyDictionary<int, Guid> transfers,
+        IReadOnlyDictionary<int, Guid> reasons)
     {
         _people = people;
         _accounts = accounts;
         _transactions = transactions;
         _withdrawals = withdrawals;
         _transfers = transfers;
+        _reasons = reasons;
     }
 
     public static async Task<MonitoringAlertView> CreateAsync(
@@ -56,9 +59,14 @@ internal sealed class MonitoringAlertView
         var transfers = await db.InKindTransfers.IgnoreQueryFilters().AsNoTracking()
             .Where(transfer => transferIds.Contains(transfer.Id))
             .ToDictionaryAsync(transfer => transfer.Id, transfer => transfer.PublicId, cancellationToken);
+        // R23: the review reason a closing as Unexplained raised.
+        var alertIds = alerts.Select(alert => alert.Id).ToList();
+        var reasons = await db.DueDiligenceReviewReasons.IgnoreQueryFilters().AsNoTracking()
+            .Where(reason => reason.AlertId != null && alertIds.Contains(reason.AlertId.Value))
+            .ToDictionaryAsync(reason => reason.AlertId!.Value, reason => reason.PublicId, cancellationToken);
         return new MonitoringAlertView(
             people.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Name)),
-            accounts, transactions, withdrawals, transfers);
+            accounts, transactions, withdrawals, transfers, reasons);
     }
 
     public MonitoringAlertDto Item(MonitoringAlert alert) => new()
@@ -81,7 +89,7 @@ internal sealed class MonitoringAlertView
                 alert.ClosedAt!.Value,
                 alert.ClosingNote!)
             : null,
-        ReviewReason = null
+        ReviewReason = _reasons.TryGetValue(alert.Id, out var reason) ? reason : null
     };
 
     private AlertSubjectDto? Subject(MonitoringAlert alert) => alert.SubjectKind switch

@@ -1,7 +1,7 @@
 namespace MyWealthV2.Domain.Enums;
 
 /// <summary>Due-diligence-review §4.3: why an approved due diligence record should be looked at again. The check writes
-/// the first six; a person writes the seventh.</summary>
+/// the first six; a person writes the seventh; the closing of an alert of account monitoring writes the eighth.</summary>
 public enum ReviewReasonKind
 {
     /// <summary>R10: the day the firm set for the next review has come.</summary>
@@ -23,5 +23,8 @@ public enum ReviewReasonKind
     RiskRatingNotOnList = 5,
 
     /// <summary>R16: a person says so, with a note.</summary>
-    RaisedByPerson = 6
+    RaisedByPerson = 6,
+
+    /// <summary>R16a; account-monitoring R23: a person closed an alert as not explained.</summary>
+    MonitoringAlert = 7
 }

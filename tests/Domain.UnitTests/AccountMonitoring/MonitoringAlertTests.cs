@@ -93,4 +93,45 @@ public class MonitoringAlertTests
         MonitoringAlert.RaiseByPerson(1, 2, null, Adviser, new string('x', 2000), At).Note!.Length.ShouldBe(2000);
         Should.Throw<DomainException>(() => MonitoringAlert.RaiseByPerson(1, 2, null, Adviser, new string('x', 2001), At));
     }
+
+    private static readonly DueDiligenceActor Taylor = new(8, "Taylor Admin");
+
+    [TestCase(AlertOutcome.Explained)]
+    [TestCase(AlertOutcome.Unexplained)]
+    public void AClose_KeepsTheOutcome_TheTrimmedNote_ThePersonAndTheTime(AlertOutcome outcome)
+    {
+        var alert = MonitoringAlert.Raise(1, 2, 3, MonitoringRule.PayerName, 44, RiskBand.Low, "{}", At);
+
+        alert.Close(outcome, "  Payer is the customer's partner.  ", Taylor, At.AddDays(1));
+
+        alert.Status.ShouldBe(MonitoringAlertStatus.Closed);
+        alert.Outcome.ShouldBe(outcome);
+        alert.ClosingNote.ShouldBe("Payer is the customer's partner.");
+        alert.ClosedByUserId.ShouldBe(8);
+        alert.ClosedByName.ShouldBe("Taylor Admin");
+        alert.ClosedAt.ShouldBe(At.AddDays(1));
+        alert.DetailJson.ShouldBe("{}");
+    }
+
+    [Test]
+    public void AClosedAlert_IsNotClosedAgain()
+    {
+        var alert = MonitoringAlert.RaiseByPerson(1, 2, null, Adviser, "A note.", At);
+        alert.Close(AlertOutcome.Explained, "Seen.", Taylor, At);
+
+        Should.Throw<DomainException>(() => alert.Close(AlertOutcome.Unexplained, "Again.", Taylor, At))
+            .Message.ShouldBe(MonitoringAlert.ClosedMessage);
+        alert.Outcome.ShouldBe(AlertOutcome.Explained);
+    }
+
+    [TestCase(null)]
+    [TestCase(" ")]
+    public void AClose_WithoutANote_IsRefused_AndTheAlertStaysOpen(string? note)
+    {
+        var alert = MonitoringAlert.RaiseByPerson(1, 2, null, Adviser, "A note.", At);
+
+        Should.Throw<DomainException>(() => alert.Close(AlertOutcome.Explained, note, Taylor, At))
+            .Message.ShouldBe(MonitoringAlert.NoteMessage);
+        alert.Status.ShouldBe(MonitoringAlertStatus.Open);
+    }
 }

@@ -17,6 +17,7 @@ internal sealed class ReviewReasonView
     private readonly IReadOnlyDictionary<int, Guid> _verifications;
     private readonly IReadOnlyDictionary<int, Guid> _decisions;
     private readonly IReadOnlyDictionary<int, int> _answeredBy;
+    private readonly IReadOnlyDictionary<int, (Guid Id, MonitoringRule Rule)> _alerts;
 
     private ReviewReasonView(
         IReadOnlyDictionary<int, int> numbers,
@@ -25,7 +26,8 @@ internal sealed class ReviewReasonView
         IReadOnlyDictionary<int, (Guid Id, ScreeningHitKind Kind)> hits,
         IReadOnlyDictionary<int, Guid> verifications,
         IReadOnlyDictionary<int, Guid> decisions,
-        IReadOnlyDictionary<int, int> answeredBy)
+        IReadOnlyDictionary<int, int> answeredBy,
+        IReadOnlyDictionary<int, (Guid Id, MonitoringRule Rule)> alerts)
     {
         _numbers = numbers;
         _people = people;
@@ -34,6 +36,7 @@ internal sealed class ReviewReasonView
         _verifications = verifications;
         _decisions = decisions;
         _answeredBy = answeredBy;
+        _alerts = alerts;
     }
 
     public static async Task<ReviewReasonView> CreateAsync(
@@ -78,6 +81,10 @@ internal sealed class ReviewReasonView
             .SelectMany(submission => submission.Answers.Select(row => new { row.ReasonId, submission.Number }))
             .Where(row => reasonIds.Contains(row.ReasonId))
             .ToDictionaryAsync(row => row.ReasonId, row => row.Number, cancellationToken);
+        var alertIds = Ids(reasons, reason => reason.AlertId);
+        var alerts = await db.MonitoringAlerts.AsNoTracking()
+            .Where(alert => alertIds.Contains(alert.Id))
+            .ToDictionaryAsync(alert => alert.Id, alert => (alert.PublicId, alert.Rule), cancellationToken);
         return new ReviewReasonView(
             numbers,
             people,
@@ -85,7 +92,8 @@ internal sealed class ReviewReasonView
             hits.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Kind)),
             verifications,
             decisions,
-            answeredBy);
+            answeredBy,
+            alerts.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Rule)));
     }
 
     public ReviewReasonDto Item(DueDiligenceReviewReason reason) => new(
@@ -110,6 +118,8 @@ internal sealed class ReviewReasonView
             new ScreeningMatchDetailDto(_hits[reason.HitId!.Value].Id, _hits[reason.HitId.Value].Kind.ToString()),
         ReviewReasonKind.EvidenceWithdrawn => new EvidenceWithdrawnDetailDto(_verifications[reason.VerificationId!.Value]),
         ReviewReasonKind.RiskRatingNotOnList => new RiskRatingNotOnListDetailDto(reason.RiskRatingName!),
+        ReviewReasonKind.MonitoringAlert =>
+            new MonitoringAlertDetailDto(_alerts[reason.AlertId!.Value].Id, _alerts[reason.AlertId.Value].Rule.ToString()),
         _ => null
     };
 
