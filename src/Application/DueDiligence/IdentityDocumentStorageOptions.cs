@@ -11,7 +11,16 @@ public sealed class IdentityDocumentStorageOptions
 
     public const string MaxFileBytesKey = SectionName + ":" + nameof(MaxFileBytes);
 
+    /// <summary>Due-diligence-file-and-register R16: the most bytes of copies one archive of a file holds.</summary>
+    public const string MaxArchiveBytesKey = SectionName + ":" + nameof(MaxArchiveBytes);
+
     public const int DefaultMaxFileBytes = 10_485_760;
+
+    public const long DefaultMaxArchiveBytes = 209_715_200;
+
+    public const long SmallestMaxArchiveBytes = 1_048_576;
+
+    public const long LargestMaxArchiveBytes = 1_073_741_824;
 
     public const int LargestMaxFileBytes = 26_214_400;
 
@@ -21,6 +30,9 @@ public sealed class IdentityDocumentStorageOptions
     public string? StorageRoot { get; set; }
 
     public int MaxFileBytes { get; set; } = DefaultMaxFileBytes;
+
+    /// <summary>Due-diligence-file-and-register R16: the stored sizes of the copies of one archive add up to at most this.</summary>
+    public long MaxArchiveBytes { get; set; } = DefaultMaxArchiveBytes;
 
     /// <summary>The key of a store under <paramref name="tenantPublicId"/> for the copy <paramref name="filePublicId"/>.</summary>
     public static string KeyOf(Guid tenantPublicId, Guid filePublicId) => $"{tenantPublicId:D}/{filePublicId:D}";
