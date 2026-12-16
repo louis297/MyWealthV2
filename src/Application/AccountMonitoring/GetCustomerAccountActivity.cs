@@ -70,9 +70,125 @@ public class GetCustomerAccountActivityQueryHandler(
 
     public async Task<AccountActivityDto> Handle(GetCustomerAccountActivityQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        _ = (db, currentUser, timeProvider, PayersMax);
-        throw new NotImplementedException();
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var to = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var since = to.AddDays(-364);
+        var custodial = db.Accounts.AsNoTracking()
+            .Where(account => account.CustomerId == customer.Id && account.CustodyMode == CustodyMode.Custodial)
+            .Select(account => account.Id);
+
+        // §4.3: a deposit by its value date; a reversed one is left out.
+        var deposits = (await (
+                    from transaction in db.Transactions.AsNoTracking()
+                    where transaction.Type != TransactionType.Reversal
+                          && transaction.ReversedByTransactionId == null
+                          && transaction.BankReceiptDetail != null
+                          && transaction.BankReceiptDetail.ValueDate >= since
+                          && transaction.BankReceiptDetail.ValueDate <= to
+                    from leg in transaction.CashLegs
+                    where custodial.Contains(leg.AccountId)
+                    select new
+                    {
+                        transaction.Id,
+                        transaction.BankReceiptDetail!.ValueDate,
+                        transaction.BankReceiptDetail.PayerName,
+                        transaction.BankReceiptDetail.PayerAccount,
+                        leg.Amount,
+                        leg.Currency
+                    })
+                .ToListAsync(cancellationToken))
+            .Select(row => (row.Id, row.ValueDate, row.PayerName, row.PayerAccount, row.Amount, Currency: row.Currency.Trim()))
+            .ToList();
+
+        // Withdrawals R41, R42: the payouts posted and not returned, by the day they were booked.
+        var payouts = (await (
+                    from withdrawal in db.Withdrawals.AsNoTracking()
+                    where withdrawal.Status == WithdrawalStatus.Paid && custodial.Contains(withdrawal.AccountId)
+                    join transaction in db.Transactions.AsNoTracking() on withdrawal.PayoutTransactionId equals transaction.Id
+                    select new { withdrawal.Amount, withdrawal.Currency, transaction.BookedAt })
+                .ToListAsync(cancellationToken))
+            .Where(row => Day(row.BookedAt) >= since && Day(row.BookedAt) <= to)
+            .Select(row => (row.Amount, Currency: row.Currency.Trim()))
+            .ToList();
+
+        var transfers = (await db.Transactions.AsNoTracking()
+                .Where(transaction => transaction.InKindTransferDetail != null
+                                      && transaction.ReversedByTransactionId == null
+                                      && (transaction.Type == TransactionType.StockIn || transaction.Type == TransactionType.StockOut)
+                                      && transaction.SecurityLegs.Any(leg => custodial.Contains(leg.AccountId)))
+                .Select(transaction => new { transaction.Type, transaction.BookedAt, transaction.InKindTransferDetail!.ChangesBeneficialOwner })
+                .ToListAsync(cancellationToken))
+            .Where(row => Day(row.BookedAt) >= since && Day(row.BookedAt) <= to)
+            .ToList();
+
+        var approved = await ApprovedAsync(customer.Id, cancellationToken);
+        var expected = approved?.Expected;
+        ActivityFoldedDto? folded = null;
+        if (expected is { } expectation)
+        {
+            var places = currencies.TryGet(expectation.Currency)?.DecimalPlaces ?? 2;
+            var total = 0m;
+            var complete = true;
+            foreach (var deposit in deposits)
+            {
+                if (await FoldAsync(deposit.Amount, deposit.Currency, expectation.Currency, deposit.ValueDate, places, cancellationToken) is { } value)
+                {
+                    total += value;
+                }
+                else
+                {
+                    complete = false;
+                }
+            }
+
+            folded = new ActivityFoldedDto(expectation.Currency, decimal.Round(total, places), complete);
+        }
+
+        var tenant = await db.Tenants.AsNoTracking().Where(row => row.Id == customer.TenantId)
+            .Select(row => new { row.Id, row.Created }).SingleAsync(cancellationToken);
+        var checkedThrough = await db.MonitoringCheckStates.AsNoTracking()
+                                 .Where(state => state.TenantId == tenant.Id)
+                                 .Select(state => (DateTimeOffset?)state.CheckedThrough)
+                                 .SingleOrDefaultAsync(cancellationToken)
+                             ?? tenant.Created;
+
+        ActivityAlertsDto? alerts = null;
+        if (ReviewReader.ReadsAlerts(currentUser))
+        {
+            var counts = await db.MonitoringAlerts.AsNoTracking()
+                .Where(alert => alert.CustomerId == customer.Id)
+                .GroupBy(alert => alert.Status)
+                .Select(group => new { group.Key, Count = group.Count() })
+                .ToListAsync(cancellationToken);
+            alerts = new ActivityAlertsDto(
+                counts.Where(row => row.Key == MonitoringAlertStatus.Open).Sum(row => row.Count),
+                counts.Where(row => row.Key == MonitoringAlertStatus.Closed).Sum(row => row.Count));
+        }
+
+        return new AccountActivityDto
+        {
+            From = since,
+            To = to,
+            ExpectedDeposits = expected is { } amount ? new ActivityAmountDto(amount.Currency, amount.Amount) : null,
+            Submission = expected is null ? null : approved!.Value.Number,
+            Deposits = new ActivityDepositsDto(
+                deposits.Count, ByCurrency(deposits.Select(row => (row.Amount, row.Currency))), folded),
+            Payouts = new ActivityPayoutsDto(payouts.Count, ByCurrency(payouts)),
+            InKindTransfers = new ActivityTransfersDto(
+                transfers.Count(row => row.Type == TransactionType.StockIn),
+                transfers.Count(row => row.Type == TransactionType.StockOut),
+                transfers.Count(row => row.ChangesBeneficialOwner)),
+            Payers = deposits
+                .GroupBy(row => (row.PayerName, row.PayerAccount))
+                .Select(group => new ActivityPayerDto(group.Key.PayerName, group.Key.PayerAccount, group.Count(), group.Max(row => row.ValueDate)))
+                .OrderByDescending(payer => payer.Deposits)
+                .ThenByDescending(payer => payer.LastOn)
+                .ThenBy(payer => payer.Name, StringComparer.Ordinal)
+                .Take(PayersMax)
+                .ToList(),
+            CheckedThrough = checkedThrough,
+            Alerts = alerts
+        };
     }
 
     private static DateOnly Day(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);
