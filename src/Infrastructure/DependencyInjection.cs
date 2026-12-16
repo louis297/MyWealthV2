@@ -136,6 +136,9 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Application.Transactions.FlowBookedAt>();
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.ReviewChecks>();
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.RunReviewChecks>();
+        builder.Services.AddScoped<MyWealthV2.Application.AccountMonitoring.MonitoringChecks>();
+        builder.Services.AddScoped<MyWealthV2.Application.AccountMonitoring.RunMonitoringChecks>();
+        builder.Services.AddScoped<MyWealthV2.Infrastructure.AccountMonitoring.AccountMonitoringJob>();
         builder.Services.AddScoped<MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewJob>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IStoreAccountValuations, MyWealthV2.Application.Valuations.Runs.StoreAccountValuations>();
         builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.IAccountAdvisoryFee, MyWealthV2.Application.AdvisoryFees.AccountAdvisoryFee>();

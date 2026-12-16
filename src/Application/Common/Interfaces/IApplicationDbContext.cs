@@ -104,6 +104,14 @@ public interface IApplicationDbContext
 
     DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks { get; }
 
+    DbSet<MonitoringAlert> MonitoringAlerts { get; }
+
+    DbSet<MonitoringCheckState> MonitoringCheckStates { get; }
+
+    DbSet<SuspicionRecord> SuspicionRecords { get; }
+
+    DbSet<SuspicionRecordAlert> SuspicionRecordAlerts { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

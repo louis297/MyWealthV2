@@ -147,6 +147,11 @@ public static class RichSeed
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
 
+            // Account-monitoring §9.1: alerts in their states and a suspicion record, then checkedThrough at the end of the seed.
+            step = "account monitoring";
+            await RichSeedDueDiligence.MonitoringAsync(services, settings, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: alerts and a suspicion record done; the demo Tenant is checked through the end of the seed");
+
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;
         }

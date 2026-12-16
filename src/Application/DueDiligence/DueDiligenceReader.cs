@@ -53,6 +53,7 @@ internal static class DueDiligenceReader
         int customerId,
         bool readsRating,
         bool readsScreening,
+        bool readsAlerts,
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
@@ -123,7 +124,7 @@ internal static class DueDiligenceReader
             Enhanced = Enhanced(submission.Enhanced),
             Indicators = indicators,
             Screening = screening,
-            Review = await ReviewReader.StateAsync(db, record, readsScreening, readsRating, cancellationToken)
+            Review = await ReviewReader.StateAsync(db, record, readsScreening, readsRating, readsAlerts, cancellationToken)
         };
     }
 

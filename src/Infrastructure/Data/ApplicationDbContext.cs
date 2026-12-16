@@ -145,6 +145,14 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks => Set<DueDiligenceReviewCheck>();
 
+    public DbSet<MonitoringAlert> MonitoringAlerts => Set<MonitoringAlert>();
+
+    public DbSet<MonitoringCheckState> MonitoringCheckStates => Set<MonitoringCheckState>();
+
+    public DbSet<SuspicionRecord> SuspicionRecords => Set<SuspicionRecord>();
+
+    public DbSet<SuspicionRecordAlert> SuspicionRecordAlerts => Set<SuspicionRecordAlert>();
+
     public DbSet<SafekeepingAccount> SafekeepingAccounts => Set<SafekeepingAccount>();
 
     public DbSet<CustodianFeedCursor> CustodianFeedCursors => Set<CustodianFeedCursor>();
@@ -367,6 +375,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
                 || clrType == typeof(ApplicationUser)
                 || clrType == typeof(OutboxMessage)
                 || entityType.BaseType is not null
+                || entityType.IsOwned()
                 || clrType.Namespace?.StartsWith("OpenIddict", StringComparison.Ordinal) == true)
             {
                 continue;

@@ -78,7 +78,7 @@ public class InstrumentPriceUpsertTests
                 instrument.Id,
                 other.Id);
             await db.Database.ExecuteSqlRawAsync(
-                "DELETE FROM [TenantRiskRatings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})",
+                "DELETE FROM [TenantMonitoringSettings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [MonitoringCheckStates] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [TenantRiskRatings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})",
                 tenant.Id,
                 otherTenant.Id);
         }
@@ -153,7 +153,7 @@ public class InstrumentPriceUpsertTests
             await db.Database.ExecuteSqlRawAsync("DELETE FROM [InstrumentPrices] WHERE [InstrumentId] = {0}", instrument.Id);
             await db.Database.ExecuteSqlRawAsync("DELETE FROM [Instruments] WHERE [Id] = {0}", instrument.Id);
             await db.Database.ExecuteSqlRawAsync(
-                "DELETE FROM [TenantRiskRatings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})", tenant.Id, otherTenant.Id);
+                "DELETE FROM [TenantMonitoringSettings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [MonitoringCheckStates] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [TenantRiskRatings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})", tenant.Id, otherTenant.Id);
         }
     }
 

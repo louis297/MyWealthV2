@@ -82,6 +82,19 @@ public class RolePermissionsTests
         RolePermissions.Has(role, Policies.CustomersRestrict).ShouldBe(expected);
     }
 
+    [TestCase(UserRole.SystemAdmin, false)]
+    [TestCase(UserRole.TenantAdmin, true)]
+    [TestCase(UserRole.Adviser, false)]
+    [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.SimulatorOperator, false)]
+    public void MonitoringAlertsManage_AndSuspicionRecordsManage_AreTheTenantAdminsOnly(UserRole role, bool expected)
+    {
+        Policies.MonitoringAlertsManage.ShouldBe("monitoring-alerts.manage");
+        Policies.SuspicionRecordsManage.ShouldBe("suspicion-records.manage");
+        RolePermissions.Has(role, Policies.MonitoringAlertsManage).ShouldBe(expected);
+        RolePermissions.Has(role, Policies.SuspicionRecordsManage).ShouldBe(expected);
+    }
+
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsRead, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsCreate, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsManage, true)]

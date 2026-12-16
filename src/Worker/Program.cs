@@ -106,6 +106,7 @@ MarketDataRecurringJob.Register(
     app.Services.GetRequiredService<ConfiguredMarketDataConnections>());
 MyWealthV2.Infrastructure.Screening.ScreeningRepeatRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
+MyWealthV2.Infrastructure.AccountMonitoring.AccountMonitoringRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<JobStorage>(),

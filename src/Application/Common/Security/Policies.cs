@@ -82,4 +82,10 @@ public static class Policies
 
     /// <summary>Due-diligence-decision R1, R38: set and lift a restriction of a Customer, and read its reasons.</summary>
     public const string CustomersRestrict = "customers.restrict";
+
+    /// <summary>Account-monitoring R1: read the alerts of the firm and close them. Held by the TenantAdmin only.</summary>
+    public const string MonitoringAlertsManage = "monitoring-alerts.manage";
+
+    /// <summary>Account-monitoring R1, R28: open, read and decide suspicion records. Held by the TenantAdmin only.</summary>
+    public const string SuspicionRecordsManage = "suspicion-records.manage";
 }

@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.AccountMonitoring;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
@@ -82,6 +83,13 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Due-diligence-review R30: the review settings of the firm.</summary>
     public ReviewSettings Review => new(ReviewTaxResidencyChanged, ReviewBankAccountName, ReviewEnhancedMonths);
 
+    /// <summary>Account-monitoring R30: the stored monitoring settings, in a table of their own; none for a Tenant whose
+    /// row was written outside the Domain and the script.</summary>
+    public TenantMonitoringSettings? MonitoringRow { get; private set; }
+
+    /// <summary>Account-monitoring R30: the monitoring settings of the firm.</summary>
+    public MonitoringSettings Monitoring => MonitoringRow?.Settings ?? MonitoringSettings.Starting;
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
@@ -108,6 +116,7 @@ public class Tenant : BaseAuditableEntity
         tenant.SetRiskRatings(RiskRating.StartingList);
         tenant.SetScreening(ScreeningSettings.Starting);
         tenant.SetReview(ReviewSettings.Starting);
+        tenant.SetMonitoring(MonitoringSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
     }
@@ -207,6 +216,20 @@ public class Tenant : BaseAuditableEntity
         }
 
         IdentityCheckConnection = name;
+    }
+
+    /// <summary>Account-monitoring R30: the rules and their numbers, replaced together.</summary>
+    public void SetMonitoring(MonitoringSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (MonitoringRow is null)
+        {
+            MonitoringRow = TenantMonitoringSettings.From(settings);
+        }
+        else
+        {
+            MonitoringRow.Apply(settings);
+        }
     }
 
     /// <summary>Due-diligence-review R30: the changes and the months, replaced together.</summary>

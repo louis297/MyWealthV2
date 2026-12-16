@@ -39,6 +39,7 @@ public class RichSeedWholeRunTests : TestBase
         var stored = await RichSeedMarketDataChecks.StoreAPriceAsync();
         var demo2 = await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode);
 
+        var seedStarted = DateTimeOffset.UtcNow;
         (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
@@ -70,6 +71,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedDueDiligenceChecks.Run_GivesACustodialCustomerAVerificationFromACheck_WithAnOpenLinkByFirstPayment();
         await RichSeedDueDiligenceChecks.Run_MakesApprovedCustomersDue_AndRaisesTheMatchOfTheRestrictedCustomer();
         await RichSeedDueDiligenceChecks.Run_AddsAnApprovedTrust_AnApprovedCompany_AndATrustInPreparation();
+        await RichSeedDueDiligenceChecks.Run_RaisesAlertsInTheirStates_ASuspicionRecord_AndChecksTheDemoTenantThroughTheEndOfTheSeed(seedStarted);
 
         await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
         await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
@@ -128,6 +130,17 @@ public class RichSeedWholeRunTests : TestBase
         var identityChecks = await RichSeedDueDiligenceChecks.IdentityCheckCountAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await RichSeedDueDiligenceChecks.IdentityCheckCountAsync()).ShouldBe(identityChecks);
+
+        // Account-monitoring §9.1: on a database the seed ran on before account monitoring existed, the top-up run writes
+        // the alerts, the closings and the suspicion record, once.
+        await RichSeedDueDiligenceChecks.RemoveTheMonitoringOfTheRichCustomersAsync();
+        (await RichSeedDueDiligenceChecks.MonitoringAlertCountAsync()).ShouldBe(0);
+        var toppedUp = DateTimeOffset.UtcNow;
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_RaisesAlertsInTheirStates_ASuspicionRecord_AndChecksTheDemoTenantThroughTheEndOfTheSeed(toppedUp);
+        var monitoringAlerts = await RichSeedDueDiligenceChecks.MonitoringAlertCountAsync();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.MonitoringAlertCountAsync()).ShouldBe(monitoringAlerts);
 
         // Due-diligence-review §9.1: on a database the seed ran on before the review existed, the top-up run makes the same
         // Customers due, once. The Customer whose change waits answers nothing of it: that change was submitted before; and

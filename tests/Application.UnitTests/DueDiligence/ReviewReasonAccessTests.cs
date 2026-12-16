@@ -42,9 +42,16 @@ public class ReviewReasonAccessTests
     }
 
     [Test]
-    public void ACallerWithBoth_ReadsEveryKind()
+    public void ACallerWhoReadsAlerts_AlsoReadsTheReasonOfAnAlertThatWasNotExplained()
     {
-        ReviewReasonAccess.Readable(Holds(Policies.DueDiligenceScreen, Policies.DueDiligenceApprove))
+        ReviewReasonAccess.Readable(Holds(Policies.MonitoringAlertsManage))
+            .ShouldBe(Everyone.Append(ReviewReasonKind.MonitoringAlert).Order());
+    }
+
+    [Test]
+    public void ACallerWithTheThree_ReadsEveryKind()
+    {
+        ReviewReasonAccess.Readable(Holds(Policies.DueDiligenceScreen, Policies.DueDiligenceApprove, Policies.MonitoringAlertsManage))
             .ShouldBe(Enum.GetValues<ReviewReasonKind>());
     }
 
