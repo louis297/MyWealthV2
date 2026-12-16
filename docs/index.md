@@ -33,6 +33,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-16 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-16 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-16 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-16 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-16 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-16 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-16 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-16 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
@@ -50,8 +52,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-15 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-15 | [Interest run](features/interest-run.md) | accepted | features |
-| 2026-12-15 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-15 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-15 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
