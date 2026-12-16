@@ -244,6 +244,37 @@ public class ComplianceOfficerTests : TestBase
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
+    [Test]
+    public async Task TheLastActiveOfficerOfAReservingTenant_IsNotDisabled_AndAnotherOneIs()
+    {
+        var tenant = await TestApp.CreateTenantAsync("North Advisory", "north-advisory");
+        var token = (await TenantAdminHttp.SignInSystemAdmin()).AccessToken;
+        var (morgan, _) = await ComplianceFixture.OfficerAsync(tenant, "Morgan Reid");
+        await ComplianceFixture.ReserveAsync(tenant);
+
+        var refused = await TenantAdminHttp.Send(HttpMethod.Post, $"{Path}/{morgan}/disable", token,
+            new { rowVersion = await RowVersion(morgan, token) });
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using (var json = JsonDocument.Parse(await refused.Content.ReadAsStringAsync()))
+        {
+            json.RootElement.GetProperty("errors").EnumerateObject().SelectMany(property => property.Value.EnumerateArray())
+                .Select(message => message.GetString()).ShouldBe(
+                    ["Turn off reserved compliance for the tenant, or add another compliance officer, before disabling this one."]);
+        }
+
+        using (var item = await ReadItem(morgan, token))
+        {
+            item.RootElement.GetProperty("status").GetString().ShouldBe("active");
+        }
+
+        var (sam, _) = await ComplianceFixture.OfficerAsync(tenant, "Sam Okafor");
+        (await TenantAdminHttp.Send(HttpMethod.Post, $"{Path}/{morgan}/disable", token,
+            new { rowVersion = await RowVersion(morgan, token) })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await TenantAdminHttp.Send(HttpMethod.Post, $"{Path}/{sam}/disable", token,
+            new { rowVersion = await RowVersion(sam, token) })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     internal static object Body(Guid tenantId, string name = "Morgan Reid", string email = "morgan@north.example") => new
     {
         tenantId,
