@@ -66,7 +66,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - The review settings of a Tenant and the months of each rating. A SystemAdmin writes them; the Back Office form is a spec of its own.
 - "Overdue for review". Only the due diligence file and the register print it (R7).
 - A count of records in preparation for long. KY7 brought no setting for it (adviser-portal-due-diligence point 5).
-- The link from a reason of the kind `MonitoringAlert` to its alert, and from one of the kind `RelianceEnded` to its verification. [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) and [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) add them. Until then both read as text.
+- The link from a reason of the kind `RelianceEnded` to its verification. [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) adds it. Until then it reads as text. The link of a `MonitoringAlert` reason is added by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) (accepted 2026-12-18).
 - A notice, an email, a reminder.
 - The Customer Portal. A Customer reads nothing of this (R41).
 
@@ -135,7 +135,7 @@ A reason in words, from its `kind` and `detail`. A kind the page does not know i
 | `EvidenceWithdrawn` | A verification the approval rests on was withdrawn. |
 | `RiskRatingNotOnList` | The risk rating "<riskRating>" is no longer on your firm's list. |
 | `RaisedByPerson` | The note, as the person wrote it |
-| `MonitoringAlert` | An alert of account monitoring was closed as not explained. |
+| `MonitoringAlert` | An alert of account monitoring (<name of the rule>) was closed as not explained. With a link "Alert" to `/monitoring-alerts/{alert}`, from its `detail` ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), "A review reason of an alert"; accepted 2026-12-18) |
 | `RelianceEnded` | A reliance arrangement has ended, and the other firm's verification records never came. |
 
 - The short name of a kind, for a filter and for a list of kinds: Review date; Tax residency; Bank account name; Screening match; Evidence withdrawn; Risk rating; Raised by a person; Monitoring alert; Reliance ended.
@@ -485,3 +485,5 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-18 | "Words and tones": the words of a `MonitoringAlert` reason name its rule and link to its alert; "Out": the link leaves, by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), accepted 2026-12-18. Not landed |
+| 2026-12-18 | The words and the link of a `MonitoringAlert` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |

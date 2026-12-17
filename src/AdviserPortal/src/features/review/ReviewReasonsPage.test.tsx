@@ -172,3 +172,14 @@ describe("the reasons of the firm (adviser-portal-due-diligence-review RV3)", ()
     await waitFor(() => expect(reasonCalls(requests).at(-1)!.searchParams.get("page")).toBe("2"));
   });
 });
+
+describe("a review reason of an alert in the list of the firm (adviser-portal-account-monitoring AM13)", () => {
+  it("names the rule of the alert and links to it", async () => {
+    stubBrowser("/review-reasons");
+    const alertId = "a1e70000-0000-0000-0000-000000000005";
+    renderPortal(admin(), routes, "/review-reasons", serve([firmReason({ kind: "MonitoringAlert", detail: { alert: alertId, rule: "NewPayee" } })]));
+
+    const words = await screen.findByText("An alert of account monitoring (New payee) was closed as not explained.");
+    expect(within(words.closest("tr") as HTMLElement).getByRole("link", { name: "Alert" })).toHaveAttribute("href", `/monitoring-alerts/${alertId}`);
+  });
+});

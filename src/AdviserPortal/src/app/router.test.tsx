@@ -200,6 +200,31 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/monitoring-alerts", "Alerts"],
+    ["/suspicion-records", "Suspicion records"],
+    ["/suspicion-records/new", "New suspicion record"],
+  ])("lets a holder of the compliance permissions open %s (adviser-portal-account-monitoring AM1)", async (path, heading) => {
+    renderApp(user({ compliancePermissions: true }), path);
+
+    expect(await screen.findByRole("heading", { level: 1, name: heading }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/monitoring-alerts"],
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), "/suspicion-records/5e5e0000-0000-0000-0000-000000000001"],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false }), "/monitoring-alerts/a1e70000-0000-0000-0000-000000000001"],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false }), "/suspicion-records"],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false }), "/suspicion-records/new"],
+  ])("sends %s on %s to /forbidden, with none of its calls (adviser-portal-account-monitoring AM1)", async (_who, me, path) => {
+    renderApp(me, path);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
+    expect(sent.filter((url) => url.includes("/monitoring-alerts") || url.includes("/suspicion-records"))).toEqual([]);
+  });
+
   it("lets TenantAdmin open /period-close (period close CL1)", async () => {
     renderApp(user(), "/period-close");
 

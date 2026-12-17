@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { AlertReasonLink } from "@/features/review/ReviewPage";
 import { useGetReviewReasonsQuery } from "@/features/review/reviewApi";
 import { closedLabel, raisedByLabel, reasonKinds, reasonStatus, reasonStatusFilters, reasonWords } from "@/features/review/reviewLabels";
 import { Pager } from "@/shared/components/Pager";
@@ -99,7 +100,14 @@ export function ReviewReasonsPage() {
                         </Link>
                       ) : null}
                     </TableCell>
-                    <TableCell className="min-w-48 max-w-md whitespace-normal break-words">{reasonWords(item)}</TableCell>
+                    <TableCell className="min-w-48 max-w-md whitespace-normal break-words">
+                      {reasonWords(item)}
+                      {item.kind === "MonitoringAlert" ? (
+                        <span className="block text-xs">
+                          <AlertReasonLink reason={item} />
+                        </span>
+                      ) : null}
+                    </TableCell>
                     <TableCell className="min-w-32 whitespace-normal">{`${formatInstant(item.raisedAt)} ${raisedByLabel(item)}`}</TableCell>
                     <TableCell className="min-w-40 whitespace-normal">
                       <StatusBadge status={word.word} tone={word.tone} />

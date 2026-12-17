@@ -54,6 +54,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
     dueDiligence: states.dueDiligence.count,
     screeningHits: states.screeningHits.count,
     reviewReasons: states.reviewReasons.count,
+    monitoringAlerts: states.monitoringAlerts.count,
     transfers: states.transfers.count,
     custodyMovements: states.custodyMovements.count,
     adjustments: states.adjustments.count,

@@ -11,6 +11,7 @@ const words: Record<NavCount, string> = {
   dueDiligence: "waiting for a decision",
   screeningHits: "to decide",
   reviewReasons: "open",
+  monitoringAlerts: "open",
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
   adjustments: "waiting for approval",

@@ -216,6 +216,7 @@ No route is removed, and every address of today opens what it opened. A route in
 | **`/customers/:id/reports`** | as `/customers/:id` | The tab Reports |
 | **`/screening-hits`** | A holder of the compliance permissions | The hits of the firm, the item Screening hits of the group Compliance, added by [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17) |
 | **`/review-reasons`** | TenantAdmin, Adviser, ComplianceOfficer | The review reasons in the caller's scope, the item Review reasons of the group Compliance, added by [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) (accepted 2026-12-17) |
+| **`/monitoring-alerts`**, **`/monitoring-alerts/:id`**, **`/suspicion-records`**, **`/suspicion-records/new`** and **`/suspicion-records/:id`** | A holder of the compliance permissions | The alerts of the firm and one alert, the items Alerts of the group Compliance; the suspicion records of the firm, a new one and one record, the item Suspicion records, added by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) (accepted 2026-12-18) |
 | `/reports` | as today | The tab Reports: the reports and the form of the one chosen |
 | **`/reports/schedules`** | as `/reports` | The tab Schedules |
 | **`/reports/history`** | as `/reports` | The tab History |
@@ -299,7 +300,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 | ID | Rule |
 | --- | --- |
 | PS16 | The customer page has the tabs **Accounts**, **Due diligence**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order: six, the most a page has (PS7). Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17); Due diligence is the tab of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1–DD22; accepted 2026-12-14, landed 2026-12-14). An Adviser and a TenantAdmin see all six. For a ComplianceOfficer the page shows the header and the one tab Due diligence, and `/customers/:id` opens it ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
-| PS17 | **The header** holds the name, a line with the email and the status, and "Edit" and "Disable" or "Enable" as today. "Created" and "Id" are a line of small text under it. |
+| PS17 | **The header** holds the name, a line with the email and the status, and "Edit" and "Disable" or "Enable" as today. "Created" and "Id" are a line of small text under it. It also holds "Tell the firm", on every tab, for everyone who reads the Customer ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) AM7; accepted 2026-12-18). |
 | PS18 | "New account" is on Accounts and "Add bank account" on Bank accounts. Each form returns to its tab. The Reports tab is PS25. |
 
 ---
@@ -545,3 +546,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) | The three routes landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) | Routes: `/customers/:id/due-diligence/identity-checks/new` and `/customers/:id/due-diligence/verifications/:verificationId/link`. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) | The two routes landed as written. No rule changed |
+| 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | Routes: `/monitoring-alerts`, `/monitoring-alerts/:id`, `/suspicion-records`, `/suspicion-records/new` and `/suspicion-records/:id`. PS17: "Tell the firm" in the header of the customer page. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | The five routes and "Tell the firm" landed as written. No rule changed |

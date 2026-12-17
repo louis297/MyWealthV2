@@ -158,7 +158,8 @@ describe("the Review page (adviser-portal-due-diligence-review)", () => {
         "A verification the approval rests on was withdrawn.",
         'The risk rating "Elevated" is no longer on your firm\'s list.',
         "Sample data: an invented reason.",
-        "An alert of account monitoring was closed as not explained.",
+        // A rule the page does not know is printed by its name (adviser-portal-account-monitoring "Words and tones").
+        "An alert of account monitoring (DepositsAboveExpected) was closed as not explained.",
         "A reliance arrangement has ended, and the other firm's verification records never came.",
         "SomethingNew",
       ];
@@ -356,5 +357,20 @@ describe("the Review page (adviser-portal-due-diligence-review)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Hide closed reasons" }));
       expect(within(section("Closed reasons")).queryByText("No closed reason.")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("a review reason of an alert (adviser-portal-account-monitoring AM13)", () => {
+  it("names the rule of the alert and links to it on the Review page", async () => {
+    stubBrowser(pagePath);
+    const alertId = "a1e70000-0000-0000-0000-000000000005";
+    const reason = reviewReason({ kind: "MonitoringAlert", detail: { alert: alertId, rule: "InAndOut" } });
+    renderDueDiligence(admin(), pagePath, approvedWorld({ review: reviewRead({ reasons: [reason] }) }));
+
+    expect(await screen.findByText("An alert of account monitoring (In and out) was closed as not explained.")).toBeInTheDocument();
+    expect(within(reasonRow("An alert of account monitoring (In and out) was closed as not explained.")).getByRole("link", { name: "Alert" })).toHaveAttribute(
+      "href",
+      `/monitoring-alerts/${alertId}`,
+    );
   });
 });

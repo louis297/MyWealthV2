@@ -124,6 +124,19 @@ function raisedText(reason: ReviewReason) {
   return `${formatInstant(reason.raisedAt)} ${raisedByLabel(reason)}`;
 }
 
+/**
+ * adviser-portal-account-monitoring "A review reason of an alert": the link to its alert. Only a caller who may read the
+ * reason sees it (R23), and that caller may open the alert.
+ */
+export function AlertReasonLink({ reason }: { reason: ReviewReason }) {
+  const alert = reason.detail?.alert;
+  return alert ? (
+    <Link to={`/monitoring-alerts/${alert}`} className={recordLinkClass}>
+      Alert
+    </Link>
+  ) : null;
+}
+
 /** What a person may open beside a reason: the page or the tab that holds its fact (RV8). */
 function ReasonLinks({ customerId, reason }: { customerId: string; reason: ReviewReason }) {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -152,6 +165,8 @@ function ReasonLinks({ customerId, reason }: { customerId: string; reason: Revie
           Evidence
         </Link>
       );
+    case "MonitoringAlert":
+      return <AlertReasonLink reason={reason} />;
     default:
       return null;
   }

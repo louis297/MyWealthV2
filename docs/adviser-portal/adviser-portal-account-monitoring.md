@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Account monitoring pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -33,7 +33,7 @@ Since KY10 the `worker` writes alerts every 15 minutes, and they are read and cl
 
 It needs **one server change**, in "Server part": the prefixes `/monitoring-alerts` and `/suspicion-records` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that an alert is a finding, that a Customer did something "unusual" or "suspicious", or that a closing "cleared" anyone (account-monitoring R7, R24, R29; roadmap P9). And no page that an Adviser or a Customer can open says that a Customer has an alert or a suspicion record (R27, R37; roadmap P8).
 
@@ -240,7 +240,7 @@ A button in the header of the customer page, on every tab, for everyone who read
 
 ## The account activity
 
-A section "Account activity" on the tab Due diligence, after Relationship, from `GET …/account-activity`. It is what a person puts beside "Expected deposits in a year" (R35). Everyone who reads the record reads it.
+A section "Account activity" on the tab Due diligence, after Relationship and the block "Level of due diligence" that ED7 of [adviser-portal-due-diligence-enhanced.md](adviser-portal-due-diligence-enhanced.md) puts next to it, from `GET …/account-activity`. It is what a person puts beside "Expected deposits in a year" (R35). Everyone who reads the record reads it.
 
 | Shows | From | Notes |
 | --- | --- | --- |
@@ -342,7 +342,7 @@ On the Review page and in the list of the firm's reasons ([adviser-portal-due-di
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The prefixes `/monitoring-alerts` and `/suspicion-records`
 
@@ -435,9 +435,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All twelve were confirmed as recommended on 2026-12-18.
 
 1. **Alerts are closed on the page of one alert, with the other alerts of the Customer beside it.** Recommended: a closing takes alerts of one Customer (R21), and the person who closes one wants to see what else that Customer has. The list of the firm mixes Customers, so a checkbox there would need a rule for a mixed choice. Alternative: checkboxes on the list of the firm, enabled only under a filter by Customer.
 2. **"Tell the firm" is a button in the header of the customer page, for every role that reads the Customer.** Recommended: what a person saw is about the Customer and not about one tab, and an Adviser must find it where they work (PS3). It is a dialog: one text and one select. Alternative: a section on the tab Due diligence, where an Adviser who works on the accounts does not look.
@@ -464,6 +464,38 @@ Each point states the recommendation, which the sections above are written by, a
 
 ---
 
+### Found while building
+
+- **The account activity follows the block "Level of due diligence"**, which ED7 of the enhanced pages puts next to Relationship. The section of the account activity and DD10 say so since cut 5.
+- **"Tell the firm" is in the header for a ComplianceOfficer too**, beside no "Edit" and no "Disable". The dialog asks for the note before it sends ("Write what you saw."), and "Done" closes it after "Sent.". The test of the page of a submission lists the button among those of the header.
+- **The dialog of a closing asks for an outcome and a note before it sends** ("Choose an outcome.", "Write what you looked at and what you found."). A refusal of the server is shown in the dialog, and the call's tags read the alert, the table and the count again.
+- **The other alerts of a Customer are read 20 to a page**, with the server's pager, and the open ones are put first within the page.
+- **The form of a suspicion record reads the Customer item** for the name of a Customer of the address, and up to 100 alerts of the Customer for the checkboxes. The page of a record names its alerts by their rule and day from the same read, and "An alert" for one that is not on it. The form leaves the checks of a day and of the grounds to the server, whose refusals are shown at their fields.
+- **AB2 is met by the cache of reads:** the two reads of a suspicion record are dropped as soon as no page uses them, and each page reads again when it opens. A sign-out leaves nothing of them.
+- **A review reason of the kind `MonitoringAlert` names its rule** from the `detail`; a rule the page does not know is printed by its name.
+- **The guard tests of AM14 and AM15 held from the start.** The test that the page of a record names no day leaves out the grounds, which are the firm's own words.
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: nothing needed a change. At a narrow window the tables of alerts and of records scroll as the other tables do.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/monitoring.tsx`, with the bodies of account-monitoring §8.1. The server part is `src/BffAdviserPortal/ApiProxy.cs`, tested in `tests/Application.FunctionalTests/Bff/BffApiTests.cs` and `BffCustomer/CustomerBffTests.cs`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The calls and the words | `features/monitoring/monitoringApi.ts`, `monitoringLabels.ts` | — |
+| The list of alerts (AM3) | `features/monitoring/AlertsPage.tsx` | `AlertsPage.test.tsx` |
+| One alert, the other alerts and Close (AM4 to AM6) | `features/monitoring/AlertPage.tsx`, `CloseAlertsDialog.tsx` | `AlertPage.test.tsx` |
+| Tell the firm (AM7, AM8) | `features/monitoring/TellTheFirm.tsx`; `features/customers/CustomerDetailPage.tsx` | `TellTheFirm.test.tsx` |
+| The account activity (AM9) | `features/monitoring/AccountActivitySection.tsx`; `features/dueDiligence/DueDiligenceTab.tsx` | `AccountActivity.test.tsx` |
+| The suspicion records (AM10 to AM12) | `features/monitoring/SuspicionRecordsPage.tsx`, `SuspicionRecordForm.tsx`, `SuspicionRecordPage.tsx` | `SuspicionRecords.test.tsx` |
+| The nav, the count, the Dashboard line and the routes (AM1, AM2) | `layouts/navGroups.ts`, `navCounts.ts`, `ShellLayout.tsx`; `features/dashboard/WaitingPanel.tsx`; `app/router.tsx` | `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx`, `app/router.test.tsx`, `app/complianceOfficer.test.tsx` |
+| A review reason of an alert (AM13) | `features/review/reviewLabels.ts`, `ReviewPage.tsx`, `ReviewReasonsPage.tsx` | `ReviewPage.test.tsx`, `ReviewReasonsPage.test.tsx` |
+| The words, what stays in the browser (AM14, AM15) | — | `monitoringWords.test.ts`, `MonitoringBrowser.test.tsx` |
+
+---
+
 ## Still open
 
 - The monitoring settings of a Tenant in the Back Office.
@@ -476,7 +508,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -493,3 +525,15 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23: the five routes for the role, and "Tell the firm". History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 10 and §9.2: accepted. With the code: §3, a page shows and closes an alert |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | "The account activity": after the block Level of due diligence, which ED7 puts next to Relationship |
+| 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

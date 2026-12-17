@@ -62,8 +62,10 @@ describe("one submission (adviser-portal-due-diligence DD21, DD8, DD1)", () => {
     expect(within(particulars).queryByText(/verified by/)).not.toBeInTheDocument();
     expect(within(particulars).queryByText("Not verified")).not.toBeInTheDocument();
     expect(screen.getByText("Savings for retirement in a managed portfolio.")).toBeInTheDocument();
-    // No action: the buttons are those of the header of the customer page.
+    // No action: the buttons are those of the header of the customer page, with Tell the firm
+    // (adviser-portal-account-monitoring AM7).
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Tell the firm",
       "Disable",
       "Copy id",
     ]);

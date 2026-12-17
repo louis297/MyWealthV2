@@ -53,6 +53,11 @@ import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ForbiddenPage } from "@/features/session/ForbiddenPage";
 import { HomePage } from "@/features/session/HomePage";
 import { RequireSession } from "@/features/session/RequireSession";
+import { AlertPage } from "@/features/monitoring/AlertPage";
+import { AlertsPage } from "@/features/monitoring/AlertsPage";
+import { SuspicionRecordForm } from "@/features/monitoring/SuspicionRecordForm";
+import { SuspicionRecordPage } from "@/features/monitoring/SuspicionRecordPage";
+import { SuspicionRecordsPage } from "@/features/monitoring/SuspicionRecordsPage";
 import { ComplianceGate } from "@/features/session/ComplianceGate";
 import { RoleGate } from "@/features/session/RoleGate";
 import { ReviewReasonsPage } from "@/features/review/ReviewReasonsPage";
@@ -380,6 +385,18 @@ export const appRoutes: RouteObject[] = [
             path: "/screening-hits",
             element: <ComplianceGate />,
             children: [{ index: true, element: <ScreeningHitsPage /> }],
+          },
+          {
+            // adviser-portal-account-monitoring "Routes": the alerts and the suspicion records of the firm, for a holder of
+            // the compliance permissions, whatever the role (compliance-role R24).
+            element: <ComplianceGate />,
+            children: [
+              { path: "/monitoring-alerts", element: <AlertsPage /> },
+              { path: "/monitoring-alerts/:id", element: <AlertPage /> },
+              { path: "/suspicion-records", element: <SuspicionRecordsPage /> },
+              { path: "/suspicion-records/new", element: <SuspicionRecordForm /> },
+              { path: "/suspicion-records/:id", element: <SuspicionRecordPage /> },
+            ],
           },
           {
             // adviser-portal-due-diligence-review "Routes": the reasons in the caller's scope (due-diligence-review R39).
