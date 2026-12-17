@@ -207,6 +207,8 @@ export type SubmissionItem = Submission & {
   /** due-diligence-enhanced R35: a discarded submission has none. */
   enhanced?: Enhanced | null;
   restsOn: string[];
+  /** due-diligence-review R37: the ids of the review reasons it answers that the caller reads. */
+  answers: string[];
 };
 
 export type Restriction = {

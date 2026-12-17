@@ -419,6 +419,7 @@ export function submissionItem(overrides: Partial<SubmissionItem> = {}): Submiss
     relationship,
     enhanced: null,
     restsOn: [verificationId],
+    answers: [],
     ...overrides,
   };
 }

@@ -204,3 +204,31 @@ describe("a submission and the screening (adviser-portal-due-diligence-screening
     expect(within(top).queryByText(/Screened at the decision/)).not.toBeInTheDocument();
   });
 });
+
+describe("what a submission answers (adviser-portal-due-diligence-review RV13)", () => {
+  beforeEach(() => {
+    stubBrowser(path(2));
+  });
+
+  it("says how many review reasons it answers, beside It rests on, with a link to the Review page", async () => {
+    renderDueDiligence(admin(), path(2), world({ record: approvedWithChange("Submitted"), items: [submissionItem({ number: 2, status: "Submitted", decision: null, answers: ["a1", "a2"] })] }));
+
+    const restsOn = (await screen.findByRole("heading", { name: "It rests on" })).closest("section") as HTMLElement;
+    expect(within(restsOn).getByText(/It answers/).textContent).toBe("It answers 2 review reasons. Review");
+    expect(within(restsOn).getByRole("link", { name: "Review" })).toHaveAttribute("href", `/customers/${customerId}/due-diligence/review`);
+  });
+
+  it("says 1 review reason in the singular", async () => {
+    renderDueDiligence(admin(), path(2), world({ record: approvedWithChange("Submitted"), items: [submissionItem({ number: 2, status: "Submitted", decision: null, answers: ["a1"] })] }));
+
+    await screen.findByRole("heading", { name: "It rests on" });
+    expect(screen.getByText(/It answers/).textContent).toBe("It answers 1 review reason. Review");
+  });
+
+  it("shows nothing for a submission that answers none", async () => {
+    renderDueDiligence(admin(), path(2), world({ record: approvedWithChange("Submitted"), items: [submissionItem({ number: 2 })] }));
+
+    await screen.findByRole("heading", { name: "It rests on" });
+    expect(screen.queryByText(/It answers/)).not.toBeInTheDocument();
+  });
+});
