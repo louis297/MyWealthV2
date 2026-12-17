@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   admin,
@@ -26,6 +26,13 @@ import {
   submissionItem,
   verification,
   world,
+  jamieId,
+  robinId,
+  trustEnhanced,
+  trusteeCompanyId,
+  trustEvidence,
+  trustRecord,
+  trustStructure,
 } from "@/test/dueDiligence";
 import { json, stubBrowser } from "@/test/fees";
 
@@ -296,6 +303,82 @@ describe("what stays in the browser of the review (adviser-portal-due-diligence-
     await screen.findByRole("heading", { name: "Particulars" });
     await router.navigate(reviewPath);
     await waitFor(() => expect(reads()).toBeGreaterThan(first));
+  });
+});
+
+describe("what stays in the browser of a company or a trust (adviser-portal-due-diligence-entities EN21, EN22)", () => {
+  const consoleCalls: unknown[][] = [];
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no particular, note or authority of a party in storage, a cookie or the console, and only ids in the address (EN22)", async () => {
+    const title = document.title;
+    const { router } = renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }), (request) =>
+      request.method === "PUT" ? problem409() : undefined,
+    );
+
+    await screen.findByRole("heading", { name: "Related parties" });
+    const addresses: string[] = [];
+    const visit = async (path: string) => {
+      await router.navigate(path);
+      addresses.push(`${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`);
+    };
+    await visit(`${tabPath}/parties/${robinId}`);
+    await screen.findByRole("heading", { name: "What it is to the customer" });
+    await visit(`${tabPath}/parties/${trusteeCompanyId}/edit`);
+    fireEvent.change(await screen.findByLabelText("Note"), { target: { value: "A changed note." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("This row changed. Reload and try again.");
+    await visit(`${tabPath}/parties/new?kind=person`);
+    await screen.findByRole("heading", { name: "Add a person" });
+    await visit(`${tabPath}/verifications/new?party=${robinId}`);
+    await screen.findByRole("heading", { name: "Record a verification for Robin Harper" });
+    await visit(`${tabPath}/edit`);
+    await screen.findByLabelText("Legal name");
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      ...addresses,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of [
+      "Harper",
+      "1971-09-04",
+      "Karori",
+      trustStructure,
+      "Trustee under the deed",
+      "Independent trustee",
+      "A changed note.",
+      trustEnhanced.riskMitigated,
+      "children and grandchildren",
+    ]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
+  });
+
+  it("marks as a beneficial owner only the parties the read marks, and no page says the parties are complete (EN21)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord({ parties: trustRecord().parties.map((party) => (party.id === jamieId ? { ...party, beneficialOwner: null } : party)) }), evidence: trustEvidence() }));
+
+    const section = (await screen.findByRole("heading", { name: "Related parties" })).closest("section") as HTMLElement;
+    // Robin is marked by the read; Jamie and the trustee company are trustees, and a trustee is marked by no page.
+    expect(within(section).getAllByText(/^Beneficial owner/)).toHaveLength(1);
+    expect(document.body.textContent).not.toMatch(/\b(?:all|every) (?:the )?(?:parties|beneficial owners)\b|\bparties are complete\b/i);
   });
 });
 
