@@ -1,0 +1,211 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CurrentUser } from "@/features/session/sessionSlice";
+import { admin, adviserMe, customerId, evidence, renderDueDiligence, world, type World } from "@/test/dueDiligence";
+import { feeUser, json, problem, stubBrowser } from "@/test/fees";
+
+vi.mock("@/features/session/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/session/session")>();
+  return { ...actual, startLogin: vi.fn() };
+});
+
+// adviser-portal-due-diligence-file "The due diligence file" (DF6 to DF9).
+
+const tabPath = `/customers/${customerId}/due-diligence`;
+const filePath = `/api/users/customers/${customerId}/due-diligence/file`;
+const exportsPath = `${filePath}/exports`;
+
+function pdf() {
+  return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200, headers: { "Content-Type": "application/pdf" } });
+}
+
+function renderTab(me: CurrentUser, w: World = world(), answer: () => Response | Promise<Response> = pdf) {
+  stubBrowser(tabPath);
+  return renderDueDiligence(me, tabPath, w, (request) => {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === filePath) {
+      return answer() as Response;
+    }
+    if (request.method === "GET" && url.pathname === exportsPath) {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    return undefined;
+  });
+}
+
+async function fileSection() {
+  return (await screen.findByRole("heading", { name: "Due diligence file" })).closest("section") as HTMLElement;
+}
+
+async function openDialog() {
+  fireEvent.click(await within(await fileSection()).findByRole("button", { name: "Make the file" }));
+  return screen.findByRole("dialog");
+}
+
+let created: Blob[];
+let revoked: string[];
+let clicked: { href: string; download: string }[];
+
+beforeEach(() => {
+  created = [];
+  revoked = [];
+  clicked = [];
+  vi.stubGlobal("URL", Object.assign(URL, {
+    createObjectURL: vi.fn((blob: Blob) => {
+      created.push(blob);
+      return `blob:file-${created.length}`;
+    }),
+    revokeObjectURL: vi.fn((url: string) => {
+      revoked.push(url);
+    }),
+  }));
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push({ href: this.getAttribute("href") ?? "", download: this.download });
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("the section of the file (adviser-portal-due-diligence-file DF6)", () => {
+  it("is shown to a holder of the compliance permissions, a ComplianceOfficer among them, with Make the file", async () => {
+    for (const me of [admin(), feeUser({ role: "complianceOfficer", name: "Morgan Reid" })]) {
+      const { unmount } = renderTab(me);
+      expect(await within(await fileSection()).findByRole("button", { name: "Make the file" })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("is shown to no other caller, who sends neither call", async () => {
+    for (const me of [adviserMe(), admin({ compliancePermissions: false })]) {
+      const { unmount, requests } = renderTab(me);
+      await screen.findByRole("heading", { name: "Particulars" });
+      expect(screen.queryByRole("heading", { name: "Due diligence file" })).not.toBeInTheDocument();
+      expect(requests.some((request) => new URL(request.url).pathname.startsWith(filePath))).toBe(false);
+      unmount();
+    }
+  });
+});
+
+describe("Make the file (adviser-portal-due-diligence-file DF7)", () => {
+  it("asks for a reason and offers the copies, with its sentences", async () => {
+    renderTab(admin());
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByLabelText("Reason")).toHaveValue("");
+    expect(within(dialog).getByText("For whom the file is made, or why.")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("With the copies of the documents")).not.toBeChecked();
+    expect(
+      within(dialog).getByText(
+        "The file holds everything your firm holds about this customer for due diligence: every submission, rating, hit, review, restriction and alert. It holds no suspicion record and no full document number.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("The platform keeps no file. It records that you made one, when and why.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Putting a copy in is recorded/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText("With the copies of the documents"));
+    expect(
+      within(dialog).getByText("The file is then an archive with each copy beside it. Putting a copy in is recorded as a read of that copy, with your name."),
+    ).toBeInTheDocument();
+  });
+
+  it("sends the reason and the copies with fetch and no-store", async () => {
+    const fetchCalls = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input instanceof Request ? input.url : input).endsWith("/due-diligence/file"));
+    const { requests } = renderTab(admin());
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data: notice of the supervisor." } });
+    fireEvent.click(within(dialog).getByLabelText("With the copies of the documents"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    await waitFor(() => expect(requests.filter((request) => request.method === "POST")).toHaveLength(1));
+    const posted = requests.find((request) => request.method === "POST") as Request;
+    expect(await posted.json()).toEqual({ copies: true, reason: "Sample data: notice of the supervisor." });
+    const init = fetchCalls()[0][1] as RequestInit;
+    expect(init.cache).toBe("no-store");
+    expect(new Headers(init.headers).get("X-MyWealth-Request")).toBe("1");
+  });
+
+  it("says that the site holds no copies, in the place of the checkbox, and sends copies false", async () => {
+    const off = evidence();
+    off.upload = { ...off.upload, enabled: false };
+    const { requests } = renderTab(admin(), world({ evidence: off }));
+    const dialog = await openDialog();
+
+    expect(within(dialog).getByText("This site holds no copies of documents.")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("With the copies of the documents")).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+    await waitFor(() => expect(requests.filter((request) => request.method === "POST")).toHaveLength(1));
+    expect((await (requests.find((request) => request.method === "POST") as Request).json()).copies).toBe(false);
+  });
+});
+
+describe("the download (adviser-portal-due-diligence-file DF8)", () => {
+  it("saves the bytes under the name the portal sets, revokes the object URL and shows no file in the page", async () => {
+    vi.setSystemTime(new Date("2027-06-03T03:12:00Z"));
+    renderTab(admin());
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    expect(
+      await within(dialog).findByText(
+        "The file was made. It is in your browser's downloads. It is now outside the platform: keep it and hand it on as your firm's rules say.",
+      ),
+    ).toBeInTheDocument();
+    expect(clicked).toEqual([{ href: "blob:file-1", download: `due-diligence-file-${customerId}-20270603.pdf` }]);
+    expect(created[0].type).toBe("application/pdf");
+    expect(revoked).toEqual(["blob:file-1"]);
+    expect(document.querySelector("iframe, embed, object")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("names an archive .zip by its content type", async () => {
+    renderTab(admin(), world(), () => new Response(new Uint8Array([80, 75]), { status: 200, headers: { "Content-Type": "application/zip" } }));
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(clicked[0].download).toMatch(new RegExp(`^due-diligence-file-${customerId}-\\d{8}\\.zip$`));
+  });
+});
+
+describe("the refusals and the wait (adviser-portal-due-diligence-file DF9)", () => {
+  it("shows errors.Reason at its field and errors.Copies as the server's sentence", async () => {
+    renderTab(admin(), world(), () =>
+      problem(400, { title: "Bad Request", errors: { Reason: ["Give a reason."], Copies: ["The copies are too large for one archive. Make the file without copies."] } }),
+    );
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    expect(await within(dialog).findByText("Give a reason.")).toBeInTheDocument();
+    expect(within(dialog).getByText("The copies are too large for one archive. Make the file without copies.")).toBeInTheDocument();
+    expect(clicked).toHaveLength(0);
+  });
+
+  it("says that the file was not made, with the detail, for any other failure", async () => {
+    renderTab(admin(), world(), () => problem(500, { title: "Server error", detail: "Sample detail." }));
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    expect(await within(dialog).findByText("The file was not made.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sample detail.")).toBeInTheDocument();
+  });
+
+  it("disables its buttons and says that the file is being made while the call waits", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    renderTab(admin(), world(), () => new Promise<Response>((resolve) => (finish = resolve)));
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    expect(await within(dialog).findByText("Making the file…")).toBeInTheDocument();
+    for (const button of within(dialog).getAllByRole("button").filter((item) => item.textContent !== "Close")) {
+      expect(button).toBeDisabled();
+    }
+    finish(pdf());
+    await waitFor(() => expect(clicked).toHaveLength(1));
+  });
+});
