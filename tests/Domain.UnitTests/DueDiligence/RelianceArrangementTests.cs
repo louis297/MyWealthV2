@@ -6,7 +6,7 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-reliance R6 to R8: a reliance arrangement and its shape.</summary>
+/// <summary>Due-diligence-reliance R6 to R10: a reliance arrangement, its shape, its change and its end.</summary>
 public class RelianceArrangementTests
 {
     private static readonly DateTimeOffset At = new(2027, 3, 1, 22, 10, 0, TimeSpan.Zero);
@@ -208,5 +208,99 @@ public class RelianceArrangementTests
                 7, RelianceDirection.Inward, RelianceBasis.ReportingEntity, "Kauri", "NZ", null, Today, null, 5,
                 "Morgan Reid", At))
             .Message.ShouldBe(RelianceArrangement.NoteMessage);
+    }
+
+    [Test]
+    public void Change_ReplacesTheFiveFields_Trimmed_AndKeepsTheDirectionAndTheBasis()
+    {
+        var arrangement = Inward();
+
+        arrangement.Change(" Kauri Wealth Ltd ", "nz", null, Today.AddDays(-3), " Checked again. ", Today);
+
+        arrangement.FirmName.ShouldBe("Kauri Wealth Ltd");
+        arrangement.Country.ShouldBe("NZ");
+        arrangement.Registration.ShouldBeNull();
+        arrangement.AgreedOn.ShouldBe(Today.AddDays(-3));
+        arrangement.Note.ShouldBe("Checked again.");
+        arrangement.Direction.ShouldBe(RelianceDirection.Inward);
+        arrangement.Basis.ShouldBe(RelianceBasis.ReportingEntity);
+    }
+
+    [Test]
+    public void Change_HoldsTheRulesOfTheCreate_ForTheDirectionAndTheBasis()
+    {
+        var overseas = Inward(RelianceBasis.OverseasEquivalent, "AU");
+
+        overseas.ChangeRefusalsOf("Aussie", "NZ", null, Today, Note, Today).Select(refusal => refusal.Field)
+            .ShouldBe(["Country"]);
+        overseas.ChangeRefusalsOf("Aussie", "AU", null, Today, null, Today).Select(refusal => refusal.Field)
+            .ShouldBe(["Note"]);
+        overseas.ChangeRefusalsOf("Aussie", "AU", null, Today.AddDays(2), Note, Today).Select(refusal => refusal.Field)
+            .ShouldBe(["AgreedOn"]);
+        Should.Throw<DomainException>(() => overseas.Change("Aussie", "NZ", null, Today, Note, Today));
+    }
+
+    [Test]
+    public void End_KeepsTheDayWhoWhenAndTheNote_AndTheArrangementHasEnded()
+    {
+        var arrangement = Inward();
+        var endedAt = At.AddMonths(6);
+
+        arrangement.End(Today.AddMonths(6), 9, "Taylor Admin", endedAt, "  Kauri was removed from the register. ");
+
+        arrangement.InForce.ShouldBeFalse();
+        arrangement.Status.ShouldBe(RelianceArrangementStatus.Ended);
+        arrangement.EndedOn.ShouldBe(Today.AddMonths(6));
+        arrangement.EndedByUserId.ShouldBe(9);
+        arrangement.EndedByName.ShouldBe("Taylor Admin");
+        arrangement.EndedAt.ShouldBe(endedAt);
+        arrangement.EndNote.ShouldBe("Kauri was removed from the register.");
+    }
+
+    [Test]
+    public void End_OnTheDayAgreed_AndOnTheDayAfterToday_IsTaken()
+    {
+        Inward().EndRefusalsOf(Today, "Gone.", Today).ShouldBeEmpty();
+        Inward().EndRefusalsOf(Today.AddDays(1), "Gone.", Today).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void End_BeforeTheDayAgreed_AfterTheDayAfterToday_OrWithNoDay_IsRefusedAtEndedOn()
+    {
+        Inward().EndRefusalsOf(Today.AddDays(-1), "Gone.", Today).Select(refusal => refusal.Field).ShouldBe(["EndedOn"]);
+        Inward().EndRefusalsOf(Today.AddDays(2), "Gone.", Today).Select(refusal => refusal.Field).ShouldBe(["EndedOn"]);
+        Inward().EndRefusalsOf(null, "Gone.", Today).Select(refusal => refusal.Field).ShouldBe(["EndedOn"]);
+        Should.Throw<DomainException>(() => Inward().End(Today.AddDays(-1), 9, "Taylor Admin", At, "Gone."))
+            .Message.ShouldBe(RelianceArrangement.EndedOnMessage);
+    }
+
+    [TestCase(null)]
+    [TestCase("  ")]
+    public void End_WithNoNote_IsRefusedAtTheNote(string? note)
+    {
+        Inward().EndRefusalsOf(Today, note, Today).Select(refusal => refusal.Field).ShouldBe(["Note"]);
+    }
+
+    [Test]
+    public void AnEndNote_At1000_IsTaken_And1001_IsRefused()
+    {
+        Inward().EndRefusalsOf(Today, new string('n', 1000), Today).ShouldBeEmpty();
+        Inward().EndRefusalsOf(Today, new string('n', 1001), Today).Select(refusal => refusal.Field).ShouldBe(["Note"]);
+    }
+
+    [Test]
+    public void ASecondEnd_AndAChangeAfterTheEnd_AreRefusedAtTheStatus()
+    {
+        var arrangement = Inward();
+        arrangement.End(Today, 9, "Taylor Admin", At, "Gone.");
+
+        arrangement.EndRefusalsOf(Today, "Again.", Today).ShouldHaveSingleItem()
+            .ShouldBe(new("Status", RelianceArrangement.EndedMessage));
+        arrangement.ChangeRefusalsOf("Kauri", "NZ", null, Today, Note, Today).ShouldHaveSingleItem()
+            .ShouldBe(new("Status", RelianceArrangement.EndedMessage));
+        Should.Throw<DomainException>(() => arrangement.End(Today, 9, "Taylor Admin", At, "Again."))
+            .Message.ShouldBe(RelianceArrangement.EndedMessage);
+        Should.Throw<DomainException>(() => arrangement.Change("Kauri", "NZ", null, Today, Note, Today))
+            .Message.ShouldBe(RelianceArrangement.EndedMessage);
     }
 }

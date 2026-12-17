@@ -34,6 +34,48 @@ public class CreateRelianceArrangementCommand : IRequest<Guid>
     public override string ToString() => nameof(CreateRelianceArrangementCommand);
 }
 
+/// <summary>Due-diligence-reliance R9: <c>PUT /reliance-arrangements/{id}</c>. A class whose <see cref="ToString"/>
+/// names the arrangement only (R37).</summary>
+[Authorize(Policy = Policies.RelianceArrangementsManage)]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class ChangeRelianceArrangementCommand : IRequest
+{
+    [JsonIgnore]
+    public Guid Id { get; set; }
+
+    public string? FirmName { get; init; }
+
+    public string? Country { get; init; }
+
+    public string? Registration { get; init; }
+
+    public string? AgreedOn { get; init; }
+
+    public string? Note { get; init; }
+
+    public string? RowVersion { get; init; }
+
+    public override string ToString() => $"{nameof(ChangeRelianceArrangementCommand)} {{ Id = {Id} }}";
+}
+
+/// <summary>Due-diligence-reliance R10: <c>POST /reliance-arrangements/{id}/end</c>. A class whose
+/// <see cref="ToString"/> names the arrangement only (R37).</summary>
+[Authorize(Policy = Policies.RelianceArrangementsManage)]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class EndRelianceArrangementCommand : IRequest
+{
+    [JsonIgnore]
+    public Guid Id { get; set; }
+
+    public string? EndedOn { get; init; }
+
+    public string? Note { get; init; }
+
+    public string? RowVersion { get; init; }
+
+    public override string ToString() => $"{nameof(EndRelianceArrangementCommand)} {{ Id = {Id} }}";
+}
+
 /// <summary>R11: <c>GET /reliance-arrangements</c>, with its filters as typed.</summary>
 [Authorize(Policy = RelianceArrangementReads.Policy)]
 public class GetRelianceArrangementsQuery : IRequest<PagedList<RelianceArrangementDto>>
@@ -222,6 +264,18 @@ public class GetRelianceArrangementsQueryValidator : AbstractValidator<GetRelian
             .Must(basis => basis is null || RelianceArrangementReads.BasesOf(basis) is not null)
             .WithMessage(BasisMessage);
     }
+}
+
+public class ChangeRelianceArrangementCommandHandler : IRequestHandler<ChangeRelianceArrangementCommand>
+{
+    public Task Handle(ChangeRelianceArrangementCommand request, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+}
+
+public class EndRelianceArrangementCommandHandler : IRequestHandler<EndRelianceArrangementCommand>
+{
+    public Task Handle(EndRelianceArrangementCommand request, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
 }
 
 public class CreateRelianceArrangementCommandHandler(

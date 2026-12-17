@@ -27,6 +27,8 @@ public class RelianceArrangements : IEndpointGroup
         groupBuilder.MapGet(GetRelianceArrangements).RequireAuthorization(Read);
         groupBuilder.MapGet(GetRelianceArrangement, "{id:guid}").RequireAuthorization(Read);
         groupBuilder.MapPost(CreateRelianceArrangement).RequireAuthorization(Policies.RelianceArrangementsManage);
+        groupBuilder.MapPut(ChangeRelianceArrangement, "{id:guid}").RequireAuthorization(Policies.RelianceArrangementsManage);
+        groupBuilder.MapPost(EndRelianceArrangement, "{id:guid}/end").RequireAuthorization(Policies.RelianceArrangementsManage);
     }
 
     [EndpointSummary("List the reliance arrangements of the firm")]
@@ -61,5 +63,25 @@ public class RelianceArrangements : IEndpointGroup
     {
         var id = await sender.Send(command);
         return TypedResults.Created($"{RoutePrefix}/{id}", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Change a reliance arrangement")]
+    [EndpointDescription("Replaces the firm name, the country, the registration, the day agreed and the note of an arrangement in force. The direction and the basis do not change.")]
+    public static async Task<NoContent> ChangeRelianceArrangement(
+        ISender sender, Guid id, ChangeRelianceArrangementCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("End a reliance arrangement")]
+    [EndpointDescription("Ends an arrangement in force on a day, with a note. No new verification names it and no new reliance file is made for it; what was written before stays. An end is not undone.")]
+    public static async Task<NoContent> EndRelianceArrangement(
+        ISender sender, Guid id, EndRelianceArrangementCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }

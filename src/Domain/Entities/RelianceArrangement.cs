@@ -190,6 +190,26 @@ public class RelianceArrangement : BaseAuditableEntity
         };
     }
 
+    /// <summary>R9: the five fields of the other firm, by the rules of R8 for its direction and its basis, while it is in
+    /// force. The direction and the basis do not change.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> ChangeRefusalsOf(
+        string? firmName, string? country, string? registration, DateOnly? agreedOn, string? note, DateOnly today) =>
+        throw new NotImplementedException();
+
+    /// <summary>R9: replaces the five fields, trimmed, of an arrangement in force.</summary>
+    public void Change(
+        string? firmName, string? country, string? registration, DateOnly agreedOn, string? note, DateOnly today) =>
+        throw new NotImplementedException();
+
+    /// <summary>R10: what an end on <paramref name="endedOn"/> with <paramref name="note"/> breaks.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> EndRefusalsOf(DateOnly? endedOn, string? note, DateOnly today) =>
+        throw new NotImplementedException();
+
+    /// <summary>R10: ends an arrangement in force, with the day, who with the name as it is, when and the note trimmed.
+    /// An end is not undone.</summary>
+    public void End(DateOnly endedOn, int endedByUserId, string endedByName, DateTimeOffset endedAt, string? note) =>
+        throw new NotImplementedException();
+
     /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
     public static string? Text(string? text, int maxLength) =>
         text?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
