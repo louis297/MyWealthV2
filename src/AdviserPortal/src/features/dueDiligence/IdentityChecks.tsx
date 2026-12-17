@@ -1,11 +1,55 @@
-import type { ReactNode } from "react";
-import { Muted, Section } from "@/components/portal";
+import { useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+import { Messages, Muted, Section } from "@/components/portal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { EvidenceParty, IdentityCheck } from "@/features/dueDiligence/dueDiligenceApi";
+import {
+  useCancelIdentityCheckMutation,
+  type DueDiligenceRecord,
+  type EvidenceParty,
+  type IdentityCheck,
+  type IdentityCheckProvider,
+} from "@/features/dueDiligence/dueDiligenceApi";
+import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { problemsOf } from "@/features/dueDiligence/problems";
+import { cn } from "cn";
 import { checkStatusLabel, documentTypeLabel, legalName, resultWord } from "@/features/dueDiligence/dueDiligenceLabels";
 import { failureLabel } from "@/features/screening/screeningLabels";
 import { formatInstant } from "@/shared/time/instant";
+
+/** IC4: the sentences in the place of "Ask for a check", in the order they apply. */
+export const noProviderSentence =
+  "Your firm has no identity check provider. Record a check you made elsewhere as a verification by electronic check, with its source.";
+export const nameAndBirthFirst = "Add the name and the date of birth to the record first.";
+export const atMostTwentyChecks = "A party holds at most 20 identity checks.";
+
+/** R10: a party holds at most 20 checks that are not cancelled. */
+const maxChecks = 20;
+
+/** The state a form of a check returns with, so that the page says when the answer comes. */
+export type AskedState = { askedCheck?: boolean };
+
+/**
+ * Why "Ask for a check" is not offered for a person of the record, or `null` when it is: the first case that applies
+ * (adviser-portal-due-diligence-identity-checks IC4).
+ */
+export function cannotAsk(
+  provider: IdentityCheckProvider | null | undefined,
+  person: { familyName: string | null; dateOfBirth: string | null } | undefined,
+  checks: IdentityCheck[],
+): string | null {
+  if (!provider) {
+    return noProviderSentence;
+  }
+  if (!person?.familyName || !person.dateOfBirth) {
+    return nameAndBirthFirst;
+  }
+  if (checks.filter((check) => check.status !== "Cancelled").length >= maxChecks) {
+    return atMostTwentyChecks;
+  }
+  return null;
+}
 
 /** R25: over the table, always. */
 export const resultIsNotVerification =
@@ -95,21 +139,62 @@ function CheckLines({ check }: { check: IdentityCheck }) {
 
 /**
  * adviser-portal-due-diligence-identity-checks "Identity checks, in the evidence of a person": a table of the checks of
- * a party of the kind `Person`, oldest first as the read gives them. `actions` draws the button over the table, and
- * `rowAction` the last cell of a row.
+ * a party of the kind `Person`, oldest first as the read gives them, with "Ask for a check" over it and "Cancel" on a
+ * check that waits. A `former` party has its checks and no button. A check may be asked for and cancelled while the
+ * record is submitted ("Found while writing").
  */
 export function IdentityChecksSection({
+  customerId,
+  record,
   party,
-  actions,
-  rowAction,
+  provider,
+  forParty = false,
+  former = false,
 }: {
+  customerId: string;
+  record: DueDiligenceRecord;
   party: EvidenceParty;
-  actions?: ReactNode;
-  rowAction?: (check: IdentityCheck) => ReactNode;
+  provider: IdentityCheckProvider | null | undefined;
+  forParty?: boolean;
+  former?: boolean;
 }) {
+  const location = useLocation();
+  const asked = (location.state as AskedState | null)?.askedCheck === true;
+  const [cancel] = useCancelIdentityCheckMutation();
+  const [messages, setMessages] = useState<string[]>([]);
   const checks = party.identityChecks ?? [];
+  const person = record.parties.find((item) => item.id === party.id)?.person;
+
+  async function onCancel(check: IdentityCheck) {
+    if (!window.confirm("The check is sent no more. If it was already tried, the provider may hold the details.")) {
+      return;
+    }
+    setMessages([]);
+    try {
+      await cancel({ customerId, checkId: check.id }).unwrap();
+    } catch (error: unknown) {
+      // errors.Status: it was answered in between; the call's tags read the evidence again.
+      setMessages(problemsOf(error).general);
+    }
+  }
+
+  let actions: ReactNode = null;
+  if (!former) {
+    const reason = cannotAsk(provider, person, checks);
+    actions = reason ? (
+      <span className="text-sm text-muted-foreground">{reason}</span>
+    ) : (
+      <Link
+        to={dueDiligenceRoute(customerId, forParty ? `/identity-checks/new?party=${party.id}` : "/identity-checks/new")}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        Ask for a check
+      </Link>
+    );
+  }
   return (
     <Section title="Identity checks" actions={actions}>
+      <Messages messages={messages} />
       <Muted>{resultIsNotVerification}</Muted>
       {checks.length === 0 ? (
         <Muted>No identity check.</Muted>
@@ -141,7 +226,13 @@ export function IdentityChecksSection({
                     </TableCell>
                     <TableCell className="min-w-48 whitespace-normal">{`${check.connection}, which holds it in ${check.countryName}`}</TableCell>
                     <TableCell className="min-w-48 whitespace-normal">{statusLine(check)}</TableCell>
-                    <TableCell>{rowAction ? rowAction(check) : null}</TableCell>
+                    <TableCell>
+                      {check.status === "Pending" && !former ? (
+                        <Button type="button" variant="outline" size="sm" onClick={() => void onCancel(check)}>
+                          Cancel
+                        </Button>
+                      ) : null}
+                    </TableCell>
                   </TableRow>,
                   <TableRow key={`${check.id}-lines`}>
                     <TableCell colSpan={5} className="whitespace-normal">
@@ -154,6 +245,7 @@ export function IdentityChecksSection({
           </CardContent>
         </Card>
       )}
+      {asked ? <Muted>The answer comes within a few minutes. Open this page again to see it.</Muted> : null}
     </Section>
   );
 }

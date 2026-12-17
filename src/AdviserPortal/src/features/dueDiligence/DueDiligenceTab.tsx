@@ -608,7 +608,7 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
   }
   return (
     <Section title="Evidence of identity">
-      <PartyEvidence customerId={customerId} record={record} party={customerParty} />
+      <PartyEvidence customerId={customerId} record={record} party={customerParty} provider={evidence.identityCheckProvider} />
     </Section>
   );
 }

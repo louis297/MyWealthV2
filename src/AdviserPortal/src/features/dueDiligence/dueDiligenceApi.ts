@@ -407,6 +407,12 @@ export type RecordVerificationBody = {
   rowVersion: string | null;
 };
 
+/** due-diligence-identity-checks §8.1: asking for a check of a person. */
+export type AskIdentityCheckBody = { document: string | null; consent: { givenOn: string; how: string }; rowVersion: string | null };
+
+/** due-diligence-identity-checks §8.1: completing a link. */
+export type CompleteLinkBody = { completedOn: string; note: string | null; receipt: string | null };
+
 /** The actions of a record: `submissions` starts a change. */
 export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
 
@@ -483,6 +489,31 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    askIdentityCheck: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: AskIdentityCheckBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/identity-checks`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    cancelIdentityCheck: builder.mutation<void, { customerId: string; checkId: string }>({
+      query: ({ customerId, checkId }) => ({
+        url: `${dueDiligencePath(customerId)}/identity-checks/${checkId}/cancel`,
+        method: "POST",
+        body: {},
+      }),
+      // A refusal means that it was answered in between: the evidence is read again either way.
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    completeLink: builder.mutation<void, { customerId: string; verificationId: string; body: CompleteLinkBody }>({
+      query: ({ customerId, verificationId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/link/complete`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
     restrictCustomer: builder.mutation<{ id: string }, { customerId: string; reason: string }>({
       query: ({ customerId, reason }) => ({ url: `${customerPath(customerId)}/restrictions`, method: "POST", body: { reason } }),
       invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
@@ -512,6 +543,9 @@ export const {
   useRemoveCopyMutation,
   useRecordVerificationMutation,
   useWithdrawVerificationMutation,
+  useAskIdentityCheckMutation,
+  useCancelIdentityCheckMutation,
+  useCompleteLinkMutation,
   useRestrictCustomerMutation,
   useLiftRestrictionMutation,
 } = dueDiligenceApi;

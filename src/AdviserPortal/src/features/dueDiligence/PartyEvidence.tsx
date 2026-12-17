@@ -8,6 +8,7 @@ import {
   useWithdrawVerificationMutation,
   type DueDiligenceRecord,
   type EvidenceParty,
+  type IdentityCheckProvider,
   type IdentityDocument,
   type Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
@@ -31,12 +32,15 @@ export function PartyEvidence({
   customerId,
   record,
   party,
+  provider,
   forParty = false,
   former = false,
 }: {
   customerId: string;
   record: DueDiligenceRecord;
   party: EvidenceParty;
+  /** due-diligence-identity-checks R32: the firm's identity check connection, from the evidence read. */
+  provider: IdentityCheckProvider | null | undefined;
   forParty?: boolean;
   former?: boolean;
 }) {
@@ -127,7 +131,9 @@ export function PartyEvidence({
         />
       </Section>
       {/* adviser-portal-due-diligence-identity-checks IC1: a third table of the evidence of a person; an entity has none. */}
-      {isEntity ? null : <IdentityChecksSection party={party} />}
+      {isEntity ? null : (
+        <IdentityChecksSection customerId={customerId} record={record} party={party} provider={provider} forParty={forParty} former={former} />
+      )}
     </div>
   );
 }

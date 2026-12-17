@@ -63,6 +63,10 @@ export function IdentityDocumentPage() {
   }
 
   const supporting = document.group === "Supporting";
+  // adviser-portal-due-diligence-identity-checks IC15: a check that waits holds the removal of the document it names (R26).
+  const checkWaits = evidence.data.parties
+    .flatMap((party) => party.identityChecks ?? [])
+    .some((check) => check.status === "Pending" && check.document?.id === document.id);
 
   async function remove(action: () => Promise<unknown>, after?: () => void) {
     setMessages([]);
@@ -100,7 +104,9 @@ export function IdentityDocumentPage() {
       <Section
         title={documentTypeLabel(document.type)}
         actions={
-          document.inEvidence ? null : (
+          document.inEvidence ? null : checkWaits ? (
+            <span className="text-sm text-muted-foreground">An identity check of this document waits for its answer. Cancel the check first.</span>
+          ) : (
             <Button type="button" variant="destructive" size="sm" onClick={onRemoveDocument}>
               Remove document
             </Button>

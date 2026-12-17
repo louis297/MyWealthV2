@@ -160,4 +160,11 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(await screen.findByRole("heading", { name: "Add a person" }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
+
+  it("opens the form of an identity check under the tab Due diligence (adviser-portal-due-diligence-identity-checks Routes)", async () => {
+    renderPortal(officer(), appRoutes, `/customers/${customerId}/due-diligence/identity-checks/new`, handler);
+
+    expect(await screen.findByText("Record the particulars first. Evidence belongs to a record.", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
 });

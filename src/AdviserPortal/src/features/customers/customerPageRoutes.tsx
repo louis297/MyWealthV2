@@ -9,6 +9,7 @@ import {
 import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceRecordForm";
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
+import { IdentityCheckForm } from "@/features/dueDiligence/IdentityCheckForm";
 import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentForm";
 import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
 import { PartyForm } from "@/features/dueDiligence/PartyForm";
@@ -42,6 +43,7 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/documents/new", element: <IdentityDocumentForm /> },
   { path: "due-diligence/documents/:documentId", element: <IdentityDocumentPage /> },
   { path: "due-diligence/verifications/new", element: <VerificationForm /> },
+  { path: "due-diligence/identity-checks/new", element: <IdentityCheckForm /> },
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "due-diligence/screening", element: <ScreeningPage /> },
   { path: "due-diligence/parties/:partyId/screenings/new", element: <OwnSearchForm /> },
