@@ -285,7 +285,7 @@ Over it: "These parties were in an earlier submission. Their evidence stays on t
 - **Still to do**: the lines of `missing` and `unverified` of the party, or "Nothing is missing for this party."
 - **Evidence**: the three tables of documents, with their buttons, and the verifications table with "Record a verification", as the tab draws them for the Customer party. Each button opens its form with `?party=` of this party.
 - **Actions**, while the current submission is in preparation: "Edit" and "Take out of the record".
-- The Screening page and, later, the identity checks of the party are reached from here by a link, for a caller who may open them.
+- The Screening page of the party is reached from here by a link, for a caller who may open it. The identity checks of a person are a table of its evidence on this page ([adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) IC1; accepted 2026-12-18).
 
 **A former party.** The page shows the name of the evidence read, "Former party", the documents with their copies and "Remove", and the verifications as they are. It shows no particulars, which the reads of today do not hold for a party outside the current submission, no "Record a verification" (R43), and no action on the party.
 
@@ -546,4 +546,5 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | "The page of a party": the identity checks of a person are a table of its evidence on the page, by [adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md), accepted and landed 2026-12-18. No rule changed |
 | 2026-12-18 | Landed as written, in seven cuts, "Take out of the record" with the page of a party. "Found while building" and "Where the code and its tests are" added. S1 and R43: a missing name is left out. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

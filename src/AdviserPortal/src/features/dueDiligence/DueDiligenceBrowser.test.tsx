@@ -1,6 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checksEvidence,
+  completedFirstPayment,
+  electronicVerification,
+  identityCheck,
   admin,
   approval,
   approved,
@@ -388,3 +392,60 @@ function problem409() {
     headers: { "Content-Type": "application/problem+json" },
   });
 }
+
+describe("what stays in the browser of the identity checks (adviser-portal-due-diligence-identity-checks IC18)", () => {
+  const consoleCalls: unknown[][] = [];
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no consent, result or receipt in storage, the address, a cookie, the console or the title", async () => {
+    const title = document.title;
+    const consent = "Sample data: agreed on the phone with the adviser.";
+    const detail = "Sample data: a record of another person of the same name.";
+    const typedConsent = "Sample data: signed the form at the office.";
+    const check = identityCheck({
+      consent: { givenOn: "2026-12-16", how: consent },
+      results: [{ source: "Sample credit file", name: "Matched", dateOfBirth: "NotMatched", document: "NotChecked", detail }],
+    });
+    const w = world({ evidence: checksEvidence([check], { verifications: [electronicVerification({ link: completedFirstPayment })] }) });
+    const { router } = renderDueDiligence(admin(), tabPath, w, (request) =>
+      request.method === "POST" ? json({ status: 400, title: "Bad Request", errors: { IdentityCheck: ["A check of the same details waits."] } }, 400) : undefined,
+    );
+
+    expect(await screen.findByText(`Consent: ${consent}, given on 2026-12-16.`)).toBeInTheDocument();
+    expect(screen.getByText(detail)).toBeInTheDocument();
+    expect(screen.getByText("Deposit of 2026-12-21 from LEE J M, account ****7788")).toBeInTheDocument();
+
+    await router.navigate(`${tabPath}/identity-checks/new`);
+    fireEvent.change(await screen.findByLabelText("Consent given on"), { target: { value: "2026-12-17" } });
+    fireEvent.change(screen.getByLabelText("How the person agreed"), { target: { value: typedConsent } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for the check" }));
+    await screen.findByText("A check of the same details waits.");
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Identity checks" });
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of [consent, detail, typedConsent, "LEE J M", "****7788"]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
+  });
+});

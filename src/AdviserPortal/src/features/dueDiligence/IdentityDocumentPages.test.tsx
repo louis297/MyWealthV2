@@ -4,6 +4,9 @@ import {
   admin,
   adviserMe,
   alex,
+  checksEvidence,
+  identityCheck,
+  pendingCheck,
   copyId,
   customerId,
   evidence,
@@ -253,6 +256,22 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
       expect(confirm).toHaveBeenCalledWith("The document and its copies are removed. This cannot be undone.");
       await waitFor(() => expect(requestsTo(requests, "DELETE", `${dd}/documents/${licenceId}`)).toHaveLength(1));
       await waitFor(() => expect(router.state.location.pathname).toBe(tabPath));
+    });
+
+    it("holds the removal while an identity check of the document waits (adviser-portal-due-diligence-identity-checks IC15)", async () => {
+      const waiting = pendingCheck({ document: { id: licenceId, type: "DriverLicence", issuingCountry: "NZ", removed: false } });
+      renderAt(adviserMe(), pagePath(licenceId), world({ evidence: checksEvidence([waiting], { documents: [passport(), licence()] }) }));
+
+      expect(await screen.findByText("An identity check of this document waits for its answer. Cancel the check first.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remove document" })).not.toBeInTheDocument();
+    });
+
+    it("offers the removal when the check of the document was answered or cancelled", async () => {
+      const answered = identityCheck({ document: { id: licenceId, type: "DriverLicence", issuingCountry: "NZ", removed: false }, inEvidence: false });
+      renderAt(adviserMe(), pagePath(licenceId), world({ evidence: checksEvidence([answered], { documents: [passport(), licence()] }) }));
+
+      expect(await screen.findByRole("button", { name: "Remove document" })).toBeInTheDocument();
+      expect(screen.queryByText("An identity check of this document waits for its answer. Cancel the check first.")).not.toBeInTheDocument();
     });
 
     it("reads the evidence again on document_in_evidence", async () => {

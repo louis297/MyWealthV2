@@ -11,6 +11,7 @@ import type {
   Discarded,
   Enhanced,
   Entity,
+  IdentityCheck,
   IdentityDocument,
   Person,
   Relationship,
@@ -29,6 +30,7 @@ import {
   recordStatus,
   riskRatingLabel,
 } from "@/features/dueDiligence/dueDiligenceLabels";
+import { VerificationLinkLines } from "@/features/dueDiligence/VerificationLinkLines";
 import { formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -285,10 +287,13 @@ export function ParticularsBlock({
   holderKind,
   person,
   verification,
+  after,
 }: {
   holderKind?: string | null;
   person: Person;
   verification?: { unverified: string[]; verifications: Verification[] };
+  /** A line under the particulars, in the section (adviser-portal-due-diligence-identity-checks IC14). */
+  after?: ReactNode;
 }) {
   const name = legalName(person);
   return (
@@ -327,6 +332,7 @@ export function ParticularsBlock({
           </DetailGrid>
         </CardContent>
       </Card>
+      {after}
     </Section>
   );
 }
@@ -358,11 +364,14 @@ export function EntityParticularsBlock({
   entity,
   verification,
   title = "Particulars",
+  after,
 }: {
   holderKind?: string | null;
   entity: Entity;
   verification?: { unverified: string[]; verifications: Verification[] };
   title?: string;
+  /** A line under the particulars, in the section (adviser-portal-due-diligence-identity-checks IC14). */
+  after?: ReactNode;
 }) {
   return (
     <Section title={title}>
@@ -403,6 +412,7 @@ export function EntityParticularsBlock({
           </DetailGrid>
         </CardContent>
       </Card>
+      {after}
     </Section>
   );
 }
@@ -552,11 +562,17 @@ export function VerificationsTable({
   verifications,
   documents,
   action,
+  checks = [],
+  completeHref,
 }: {
   customerId: string;
   verifications: Verification[];
   documents: IdentityDocument[];
   action?: (verification: Verification) => ReactNode;
+  /** adviser-portal-due-diligence-identity-checks IC11: the checks of the party, for the lines under a verification. */
+  checks?: IdentityCheck[];
+  /** Where "Complete the link" of an open link goes; a page with no action passes none. */
+  completeHref?: (verification: Verification) => string;
 }) {
   if (verifications.length === 0) {
     return <Muted>No verification recorded.</Muted>;
@@ -654,6 +670,15 @@ export function VerificationsTable({
                   {action ? <TableCell>{action(item)}</TableCell> : null}
                 </TableRow>,
               ];
+              if ((item.identityChecks?.length ?? 0) > 0 || item.link) {
+                rows.push(
+                  <TableRow key={`${item.id}-link`}>
+                    <TableCell colSpan={action ? 7 : 6} className="whitespace-normal">
+                      <VerificationLinkLines verification={item} checks={checks} completeHref={completeHref?.(item)} />
+                    </TableCell>
+                  </TableRow>,
+                );
+              }
               if (item.note) {
                 rows.push(
                   <TableRow key={`${item.id}-note`}>

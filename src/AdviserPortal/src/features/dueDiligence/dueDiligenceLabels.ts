@@ -400,3 +400,60 @@ export function partyName(party: {
   const name = party.person ? legalName(party.person) : (party.entity?.legalName ?? "");
   return name === "" ? "Not named yet" : name;
 }
+
+/** adviser-portal-due-diligence-identity-checks "Words": the status of an identity check, as text and not a badge. */
+export function checkStatusLabel(status: string): string {
+  switch (status) {
+    case "Pending":
+      return "Waiting for an answer";
+    case "Answered":
+      return "Answered";
+    case "Cancelled":
+      return "Cancelled";
+    default:
+      return status;
+  }
+}
+
+/** The three words of a result (R25): plain text in one weight, with no tone. */
+export function resultWord(value: string): string {
+  switch (value) {
+    case "Matched":
+      return "Matched";
+    case "NotMatched":
+      return "Not matched";
+    case "NotChecked":
+      return "Not checked";
+    default:
+      return value;
+  }
+}
+
+/** The mechanisms of a link (R27), each with the sentence of the form of a verification. */
+export const linkMechanisms: { value: string; label: string; sentence: string }[] = [
+  {
+    value: "Biometric",
+    label: "A comparison of the face with the document",
+    sentence:
+      "The person's face was compared with the photograph of their document, with a test that a live person was present, by a provider or a tool outside this platform.",
+  },
+  {
+    value: "FirstPayment",
+    label: "A first payment from a bank account in the person's name",
+    sentence:
+      "The first deposit into the customer's account will come from a bank account in the person's name. You complete this link later, by naming the deposit.",
+  },
+  {
+    value: "InPersonVisit",
+    label: "A visit in person with the original document",
+    sentence: "The person visits your firm and shows the original document.",
+  },
+  { value: "Other", label: "Something else", sentence: "Anything else your firm's programme names. Say what in the note." },
+];
+
+export function mechanismLabel(mechanism: string): string {
+  return linkMechanisms.find((item) => item.value === mechanism)?.label ?? mechanism;
+}
+
+/** R30: beside every "Open" of a link. */
+export const openLinkStopsNothing = "An open link stops nothing.";

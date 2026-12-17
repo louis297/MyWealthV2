@@ -67,3 +67,25 @@ describe("the words of the due diligence pages (DD28; adviser-portal-due-diligen
     expect(found).toEqual([]);
   });
 });
+
+describe("the words of the identity checks (adviser-portal-due-diligence-identity-checks IC17)", () => {
+  it("never says that a provider or the platform verified a person, or that a payer or a link matches", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) =>
+      [
+        ...text.matchAll(
+          /\b(?:provider|platform|source|check)s? (?:has |have |had )?verified\b|\bverified by (?:the )?(?:provider|platform|identity check)\b|\bpayer(?: name| account)? (?:is )?match(?:es|ed|ing)?\b|\blink (?:was |is )?matched\b/gi,
+        ),
+      ].map((match) => `${file}: …${text.slice(Math.max(0, match.index - 20), match.index + 40)}…`),
+    );
+    expect(found).toEqual([]);
+  });
+
+  it("puts the sentence that an open link stops nothing beside every Open of a link", () => {
+    const text = sources["./VerificationLinkLines.tsx"];
+    const opens = [...text.matchAll(/status="Open"/g)];
+    expect(opens.length).toBeGreaterThan(0);
+    for (const open of opens) {
+      expect(text.slice(open.index, open.index + 200)).toContain("openLinkStopsNothing");
+    }
+  });
+});

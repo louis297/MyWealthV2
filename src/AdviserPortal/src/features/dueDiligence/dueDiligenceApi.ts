@@ -52,6 +52,8 @@ export type Party = {
   underDueDiligence?: boolean;
   unverified?: string[];
   missing?: string[];
+  /** due-diligence-identity-checks R33. */
+  linkOpen?: boolean;
 } & Partial<Standing>;
 
 /** A person with no particulars: what a page draws for a party that is not a person. */
@@ -215,7 +217,51 @@ export type Verification = {
   verifiedBy: PersonRef;
   recordedAt: string;
   withdrawn: { by: PersonRef; at: string; reason: string } | null;
+  /** due-diligence-identity-checks R32: the ids of the checks it rests on. */
+  identityChecks?: string[];
+  /** due-diligence-identity-checks R27, R28: what binds the person to the identity, `null` for none. */
+  link?: VerificationLink | null;
 };
+
+/** due-diligence-identity-checks §8.1: a receipt a completed link by first payment kept. */
+export type LinkReceipt = { transaction: string; valueDate: string; payerName: string | null; payerAccount: string | null };
+
+export type VerificationLink = {
+  mechanism: string;
+  note: string | null;
+  open: boolean;
+  completed: { on: string; by: PersonRef; at: string; note: string | null; receipt: LinkReceipt | null } | null;
+};
+
+/** due-diligence-identity-checks §8.1: one source's answer, each of the three `Matched`, `NotMatched` or `NotChecked`. */
+export type IdentityCheckResult = { source: string; name: string; dateOfBirth: string; document: string; detail: string | null };
+
+/** due-diligence-identity-checks R32, §8.1: a check of a person, on the party entry of the evidence read. */
+export type IdentityCheck = {
+  id: string;
+  status: string;
+  checked: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null };
+  submission: number;
+  matchesParticulars: boolean;
+  document: { id: string; type: string; issuingCountry: string | null; removed: boolean } | null;
+  consent: { givenOn: string; how: string };
+  connection: string;
+  country: string;
+  countryName: string;
+  requestedBy: PersonRef;
+  requestedAt: string;
+  attempts: number;
+  lastAttemptAt: string | null;
+  lastFailure: string | null;
+  answeredAt: string | null;
+  reference: string | null;
+  results: IdentityCheckResult[];
+  cancelled: { by: PersonRef; at: string } | null;
+  inEvidence: boolean;
+};
+
+/** due-diligence-identity-checks R32: the Tenant's identity check connection, `null` for none. */
+export type IdentityCheckProvider = { connection: string; country: string; countryName: string };
 
 export type EvidenceParty = {
   id: string;
@@ -229,12 +275,18 @@ export type EvidenceParty = {
   unverified: string[];
   documents: IdentityDocument[];
   verifications: Verification[];
+  /** due-diligence-identity-checks R32: every check of the party, oldest first. */
+  identityChecks?: IdentityCheck[];
+  /** due-diligence-identity-checks R30: a link of an electronic verification of the party is open. */
+  linkOpen?: boolean;
 };
 
 /** due-diligence-evidence R31: the evidence read. */
 export type Evidence = {
   parties: EvidenceParty[];
   upload: { enabled: boolean; maxFileBytes: number; contentTypes: string[] };
+  /** due-diligence-identity-checks R32. */
+  identityCheckProvider?: IdentityCheckProvider | null;
 };
 
 export type Submission = {
@@ -353,7 +405,17 @@ export type RecordVerificationBody = {
   sourceReference: string | null;
   note: string | null;
   rowVersion: string | null;
+  /** due-diligence-identity-checks R23: the checks it rests on, left out when none is ticked. */
+  identityChecks?: string[];
+  /** due-diligence-identity-checks R27: for an electronic check only, `null` when none is stated. */
+  link?: { mechanism: string; note: string | null; completedOn: string | null } | null;
 };
+
+/** due-diligence-identity-checks §8.1: asking for a check of a person. */
+export type AskIdentityCheckBody = { document: string | null; consent: { givenOn: string; how: string }; rowVersion: string | null };
+
+/** due-diligence-identity-checks §8.1: completing a link. */
+export type CompleteLinkBody = { completedOn: string; note: string | null; receipt: string | null };
 
 /** The actions of a record: `submissions` starts a change. */
 export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
@@ -431,6 +493,31 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    askIdentityCheck: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: AskIdentityCheckBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/identity-checks`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    cancelIdentityCheck: builder.mutation<void, { customerId: string; checkId: string }>({
+      query: ({ customerId, checkId }) => ({
+        url: `${dueDiligencePath(customerId)}/identity-checks/${checkId}/cancel`,
+        method: "POST",
+        body: {},
+      }),
+      // A refusal means that it was answered in between: the evidence is read again either way.
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    completeLink: builder.mutation<void, { customerId: string; verificationId: string; body: CompleteLinkBody }>({
+      query: ({ customerId, verificationId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/link/complete`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
     restrictCustomer: builder.mutation<{ id: string }, { customerId: string; reason: string }>({
       query: ({ customerId, reason }) => ({ url: `${customerPath(customerId)}/restrictions`, method: "POST", body: { reason } }),
       invalidatesTags: (_result, _error, args) => restrictionTags(args.customerId),
@@ -460,6 +547,9 @@ export const {
   useRemoveCopyMutation,
   useRecordVerificationMutation,
   useWithdrawVerificationMutation,
+  useAskIdentityCheckMutation,
+  useCancelIdentityCheckMutation,
+  useCompleteLinkMutation,
   useRestrictCustomerMutation,
   useLiftRestrictionMutation,
 } = dueDiligenceApi;

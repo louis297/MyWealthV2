@@ -13,12 +13,17 @@ import {
   type Party,
   noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
-import { documentTypeLabel, legalName, partyName } from "@/features/dueDiligence/dueDiligenceLabels";
+import { documentTypeLabel, legalName, linkMechanisms, partyName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { addressText, dueDiligenceRoute, partyRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { documentLine, resultLine } from "@/features/dueDiligence/IdentityChecks";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
+import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
-const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note"];
+const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note", "IdentityChecks", "Link"];
+
+/** due-diligence-identity-checks R23: at most five checks rest on a verification. */
+const maxChecks = 5;
 
 /** The sentence of each method: what the platform records, in the words of due-diligence-evidence R24. */
 const methods = [
@@ -31,7 +36,7 @@ const methods = [
   {
     value: "Electronic",
     label: "Electronic check",
-    sentence: "An electronic source or an identity service answered, outside this platform. Name the source.",
+    sentence: "An electronic source or an identity service answered. Tick the identity checks, or name the source of a check made outside the platform.",
   },
   { value: "Other", label: "Other", sentence: "Anything else your firm's programme allows. Say in the note what was done." },
 ];
@@ -106,6 +111,11 @@ export function VerificationForm() {
   const [verifies, setVerifies] = useState<string[]>([]);
   const [method, setMethod] = useState("");
   const [documents, setDocuments] = useState<string[]>([]);
+  const [identityChecks, setIdentityChecks] = useState<string[]>([]);
+  // adviser-portal-due-diligence-identity-checks IC10: "Not stated" is the empty mechanism (point 6).
+  const [mechanism, setMechanism] = useState("");
+  const [linkNote, setLinkNote] = useState("");
+  const [linkOn, setLinkOn] = useState("");
   const [verifiedOn, setVerifiedOn] = useState(today);
   const [source, setSource] = useState("");
   const [sourceReference, setSourceReference] = useState("");
@@ -199,6 +209,11 @@ export function VerificationForm() {
   ];
   const electronic = method === "Electronic";
   const rowVersion = record.data.rowVersion;
+  // adviser-portal-due-diligence-identity-checks IC8: the answered checks of the particulars, while the name or the date
+  // of birth is ticked, for every method.
+  const offeredChecks = (evidenceParty.identityChecks ?? []).filter((check) => check.status === "Answered" && check.matchesParticulars);
+  const showChecks = offeredChecks.length > 0 && (chosen.includes("Name") || chosen.includes("DateOfBirth"));
+  const ticked = showChecks ? offeredChecks.map((check) => check.id).filter((checkId) => identityChecks.includes(checkId)) : [];
 
   function toggle(list: string[], value: string, on: boolean) {
     return on ? [...list, value] : list.filter((item) => item !== value);
@@ -221,6 +236,15 @@ export function VerificationForm() {
           sourceReference: electronic ? sourceReference.trim() || null : null,
           note: note.trim() || null,
           rowVersion,
+          ...(ticked.length > 0 ? { identityChecks: ticked } : {}),
+          // R27: a link is for an electronic check only; a first payment is completed later, with no day now.
+          ...(electronic
+            ? {
+                link: mechanism
+                  ? { mechanism, note: linkNote.trim() || null, completedOn: mechanism === "FirstPayment" ? null : linkOn || null }
+                  : null,
+              }
+            : {}),
         },
       }).unwrap();
       void navigate(back);
@@ -305,15 +329,94 @@ export function VerificationForm() {
               })}
               <FieldMessages messages={fields.Documents} />
             </fieldset>
+            {showChecks ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">Identity checks this rests on</legend>
+                {offeredChecks.map((check) => {
+                  const on = ticked.includes(check.id);
+                  return (
+                    <div key={check.id} className="flex items-start gap-2 text-sm">
+                      <input
+                        id={`dd-check-${check.id}`}
+                        type="checkbox"
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                        checked={on}
+                        disabled={!on && ticked.length >= maxChecks}
+                        onChange={(event) => setIdentityChecks(toggle(identityChecks, check.id, event.target.checked))}
+                      />
+                      <div className="flex flex-col gap-0.5">
+                        <label htmlFor={`dd-check-${check.id}`}>{`Asked ${formatInstant(check.requestedAt)}, ${documentLine(check, evidenceParty)}`}</label>
+                        {check.results.map((result, index) => (
+                          <span key={index} className="text-xs text-muted-foreground">
+                            {resultLine(result)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-muted-foreground">
+                  The platform reads no result. Tick the checks you read, and say in your statement what you verified.
+                </p>
+                <FieldMessages messages={fields.IdentityChecks} />
+              </fieldset>
+            ) : null}
             <TextField id="dd-verified-on" width="short" type="date" label="Verified on" value={verifiedOn} onChange={(event) => setVerifiedOn(event.target.value)} />
             <FieldMessages messages={fields.VerifiedOn} />
             {electronic ? (
               <>
-                <TextField id="dd-source" width="long" label="Source" value={source} onChange={(event) => setSource(event.target.value)} />
+                <TextField
+                  id="dd-source"
+                  width="long"
+                  label={ticked.length > 0 ? "Source" : "Source (required)"}
+                  value={source}
+                  onChange={(event) => setSource(event.target.value)}
+                />
+                {ticked.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">The results name their sources. Add a source only for a check made outside the platform.</p>
+                ) : null}
                 <FieldMessages messages={fields.Source} />
                 <TextField id="dd-source-reference" label="Source reference" value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} />
                 <FieldMessages messages={fields.SourceReference} />
               </>
+            ) : null}
+            {electronic ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">What binds the person to the identity</legend>
+                {[{ value: "", label: "Not stated", sentence: null as string | null }, ...linkMechanisms].map((item) => (
+                  <div key={item.value || "none"} className="flex flex-col gap-0.5">
+                    <div className="flex items-start gap-2 text-sm">
+                      <input
+                        id={`dd-link-${item.value || "none"}`}
+                        type="radio"
+                        name="dd-link"
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
+                        checked={mechanism === item.value}
+                        onChange={() => setMechanism(item.value)}
+                      />
+                      <label htmlFor={`dd-link-${item.value || "none"}`}>{item.label}</label>
+                    </div>
+                    {item.sentence ? <p className="pl-6 text-xs text-muted-foreground">{item.sentence}</p> : null}
+                  </div>
+                ))}
+                {mechanism ? (
+                  <Field width="full">
+                    <FieldLabel htmlFor="dd-link-note">{mechanism === "Other" ? "Note of the link (required)" : "Note of the link"}</FieldLabel>
+                    <Textarea id="dd-link-note" value={linkNote} maxLength={1000} onChange={(event) => setLinkNote(event.target.value)} />
+                  </Field>
+                ) : null}
+                {mechanism && mechanism !== "FirstPayment" ? (
+                  <>
+                    <TextField id="dd-link-on" width="short" type="date" label="Done on" value={linkOn} onChange={(event) => setLinkOn(event.target.value)} />
+                    <p className="text-xs text-muted-foreground">
+                      Leave it empty when it has not happened yet. The link is then open, and you complete it later. An open link stops nothing: the
+                      record can be submitted and approved with it.
+                    </p>
+                  </>
+                ) : null}
+                <p className="text-xs text-muted-foreground">A link is your firm's statement. The platform compares no face and matches no payer.</p>
+                <FieldMessages messages={fields.Link} />
+              </fieldset>
             ) : null}
             <Field width="full">
               <FieldLabel htmlFor="dd-verification-note">{method === "Other" || sourceTicked || structureTicked ? "Note (required)" : "Note"}</FieldLabel>

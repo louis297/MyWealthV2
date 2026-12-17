@@ -178,7 +178,7 @@ export function PartyPage() {
       <div className="flex flex-col gap-6">
         <Title name={evidenceParty.name ?? "Former party"} line={`${partyKindLabel(evidenceParty.kind)} · Former party`} />
         <Section title="Evidence">
-          <PartyEvidence customerId={id} record={record.data} party={evidenceParty} forParty former />
+          <PartyEvidence customerId={id} record={record.data} party={evidenceParty} provider={evidence.data.identityCheckProvider} forParty former />
         </Section>
       </div>
     );
@@ -212,7 +212,7 @@ export function PartyPage() {
       ) : null}
       {evidenceParty ? (
         <Section title="Evidence">
-          <PartyEvidence customerId={id} record={record.data} party={evidenceParty} forParty />
+          <PartyEvidence customerId={id} record={record.data} party={evidenceParty} provider={evidence.data.identityCheckProvider} forParty />
         </Section>
       ) : null}
     </div>

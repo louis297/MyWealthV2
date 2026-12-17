@@ -164,7 +164,7 @@ export function SubmissionPage() {
               </p>
             ) : null}
             {evidence.data ? (
-              <VerificationsTable customerId={id} verifications={restsOn} documents={documents} />
+              <VerificationsTable customerId={id} verifications={restsOn} documents={documents} checks={parties.flatMap((party) => party.identityChecks ?? [])} />
             ) : (
               <Muted>Loading…</Muted>
             )}
