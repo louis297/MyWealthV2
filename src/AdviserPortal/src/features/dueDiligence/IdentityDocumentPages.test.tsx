@@ -668,7 +668,7 @@ describe("an entity document and a document of a party (adviser-portal-due-dilig
     expect(await screen.findByRole("heading", { name: "Record an identity document for Robin Harper" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", `${tabPath}/parties/${robinId}`);
     await chooseOption("Type (required)", "Passport");
-    await chooseOption("Issued by", "New Zealand");
+    await chooseOption("Issued by (required)", "New Zealand");
     fireEvent.change(screen.getByLabelText("Number (required)"), { target: { value: "RH100200" } });
     fireEvent.change(screen.getByLabelText("Expiry date (required)"), { target: { value: "2031-01-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

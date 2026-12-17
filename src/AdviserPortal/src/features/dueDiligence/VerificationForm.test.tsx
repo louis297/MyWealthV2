@@ -264,7 +264,8 @@ describe("a verification of an address or of a source (adviser-portal-due-dilige
 
   it("offers no source on a party that is not the Customer party", async () => {
     const base = enhancedRecord();
-    renderAt(formPath, world({ record: enhancedRecord({ parties: [{ ...base.parties[0], role: "Related" }] }) }));
+    // adviser-portal-due-diligence-entities EN13: a related party is named in the address.
+    renderAt(`${formPath}?party=${partyId}`, world({ record: enhancedRecord({ parties: [{ ...base.parties[0], role: "Related" }] }) }));
 
     expect(await screen.findByLabelText("Address")).toBeInTheDocument();
     expect(screen.queryByLabelText("Source of wealth")).not.toBeInTheDocument();

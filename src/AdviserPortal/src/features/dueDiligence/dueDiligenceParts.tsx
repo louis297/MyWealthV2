@@ -583,7 +583,14 @@ export function VerificationsTable({
               const rows = [
                 <TableRow key={item.id}>
                   <TableCell className="min-w-64 whitespace-normal">
-                    {item.verifies.includes("Name") ? <span className="block">Name: {legalName(item.verified)}</span> : null}
+                    {item.verifies.includes("Name") ? (
+                      <span className="block">
+                        Name:{" "}
+                        {item.verified.legalName
+                          ? [item.verified.legalName, item.verified.registrationNumber].filter((part) => part).join(", ")
+                          : legalName(item.verified)}
+                      </span>
+                    ) : null}
                     {item.verifies.includes("DateOfBirth") ? (
                       <span className="block">Date of birth: {item.verified.dateOfBirth}</span>
                     ) : null}
@@ -598,6 +605,19 @@ export function VerificationsTable({
                         <span className="block">{item.verified.address.countryName}</span>
                       </span>
                     ) : null}
+                    {item.verifies.includes("Structure") ? (
+                      // adviser-portal-due-diligence-entities "A verification": what a verification of a structure kept.
+                      <span className="block">
+                        <span className="block">
+                          Structure:{" "}
+                          {[item.verified.legalForm, item.verified.countryName, item.verified.formedOn ? `formed on ${item.verified.formedOn}` : null]
+                            .filter((part) => part)
+                            .join(", ")}
+                        </span>
+                        {item.verified.structure ? <span className="block text-xs text-muted-foreground">{item.verified.structure}</span> : null}
+                      </span>
+                    ) : null}
+                    {item.verifies.includes("Authority") ? <span className="block">Authority: {item.verified.authority}</span> : null}
                     {item.verifies.includes("SourceOfWealth") ? (
                       <span className="block">Source of wealth: {item.verified.sourceOfWealth}</span>
                     ) : null}
