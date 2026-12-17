@@ -55,6 +55,7 @@ import { HomePage } from "@/features/session/HomePage";
 import { RequireSession } from "@/features/session/RequireSession";
 import { ComplianceGate } from "@/features/session/ComplianceGate";
 import { RoleGate } from "@/features/session/RoleGate";
+import { ReviewReasonsPage } from "@/features/review/ReviewReasonsPage";
 import { ScreeningHitsPage } from "@/features/screening/ScreeningHitsPage";
 import { roles } from "@/features/session/roles";
 import { SessionProbePage } from "@/features/session/SessionProbePage";
@@ -379,6 +380,12 @@ export const appRoutes: RouteObject[] = [
             path: "/screening-hits",
             element: <ComplianceGate />,
             children: [{ index: true, element: <ScreeningHitsPage /> }],
+          },
+          {
+            // adviser-portal-due-diligence-review "Routes": the reasons in the caller's scope (due-diligence-review R39).
+            path: "/review-reasons",
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
+            children: [{ index: true, element: <ReviewReasonsPage /> }],
           },
           {
             // compliance-role R23: a ComplianceOfficer opens the list and the customer page with its tab Due diligence;

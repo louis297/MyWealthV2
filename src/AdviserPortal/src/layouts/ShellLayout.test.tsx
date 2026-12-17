@@ -171,7 +171,7 @@ describe("ShellLayout", () => {
 const adminNav: [string, ...[string, string][]][] = [
   ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
   ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
-  ["Compliance", ["Screening hits", "/screening-hits"]],
+  ["Compliance", ["Screening hits", "/screening-hits"], ["Review reasons", "/review-reasons"]],
   [
     "Trading",
     ["Orders", "/orders"],
@@ -203,12 +203,18 @@ const adminNav: [string, ...[string, string][]][] = [
   ],
 ];
 
-/** A TenantAdmin of a Tenant that reserves compliance sees no group Compliance. */
-const reservedAdminNav = adminNav.filter(([group]) => group !== "Compliance");
+/**
+ * A TenantAdmin of a Tenant that reserves compliance sees no Screening hits, and Review reasons, which is for the role
+ * (adviser-portal-due-diligence-review RV1).
+ */
+const reservedAdminNav = adminNav.map((group) =>
+  group[0] === "Compliance" ? (["Compliance", ["Review reasons", "/review-reasons"]] as (typeof adminNav)[number]) : group,
+);
 
 const adviserNav: [string, ...[string, string][]][] = [
   ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
   ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  ["Compliance", ["Review reasons", "/review-reasons"]],
   ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
   ["Cash and bank", ["Withdrawals", "/withdrawals"]],
   ["Custody", ["Transfers", "/transfers"], ["Corporate actions", "/corporate-actions"]],
@@ -252,12 +258,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the eight groups and their 25 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1)", () => {
+  it("shows a TenantAdmin the eight groups and their 26 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1; review RV1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(8);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(25);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(26);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -269,29 +275,30 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance seven groups and 24 items, and no Compliance (NG2; screening SC1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 25 items, and Compliance with Review reasons only (NG2; screening SC1; review RV1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(24);
-    expect(screen.queryByText("Compliance")).not.toBeInTheDocument();
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(25);
+    expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
-  it("shows an Adviser six groups and 13 items, and no Ledger (NG2; F1)", () => {
+  it("shows an Adviser seven groups and 14 items, Compliance with Review reasons only, and no Ledger (NG2; F1; review RV1)", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(shownNav()).toEqual(adviserNav);
-    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(13);
+    expect(adviserNav).toHaveLength(7);
+    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(14);
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer three groups with Reports, Customers and Screening hits (NG2; compliance-role R23; screening SC1)", () => {
+  it("shows a ComplianceOfficer three groups with Reports, Customers, Screening hits and Review reasons (NG2; compliance-role R23; screening SC1; review RV1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
       ["Overview", ["Reports", "/reports"]],
       ["Customers and accounts", ["Customers", "/customers"]],
-      ["Compliance", ["Screening hits", "/screening-hits"]],
+      ["Compliance", ["Screening hits", "/screening-hits"], ["Review reasons", "/review-reasons"]],
     ]);
   });
 
@@ -473,14 +480,15 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
 
   const shell = [{ path: "*", element: <ShellLayout /> }];
 
-  /** Answers the five list calls of the shell with a total count each (DD24; adviser-portal-due-diligence-screening). */
-  function serve(counts: { transfers: number; movements: number; adjustments: number; customers?: number; hits?: number }) {
+  /** Answers the six list calls of the shell with a total count each (DD24; the screening and the review pages). */
+  function serve(counts: { transfers: number; movements: number; adjustments: number; customers?: number; hits?: number; reasons?: number }) {
     const totals: Record<string, number> = {
       "/api/in-kind-transfers": counts.transfers,
       "/api/custody-movements": counts.movements,
       "/api/adjustment-requests": counts.adjustments,
       "/api/users/customers": counts.customers ?? 0,
       "/api/screening-hits": counts.hits ?? 0,
+      "/api/review-reasons": counts.reasons ?? 0,
     };
     return (request: Request) => {
       const total = totals[new URL(request.url).pathname];
@@ -512,13 +520,14 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     fireEvent.click(groupLabel(/^Custody/)!);
     expect(countIn(groupLabel("Custody"))).toBeNull();
 
-    // The same five calls and no other.
+    // The same six calls and no other.
     expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(1);
-    expect(requests).toHaveLength(5);
+    expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
+    expect(requests).toHaveLength(6);
   });
 
   it("shows a holder of the compliance permissions the hits to decide on Screening hits, and on its folded group (screening SC2)", async () => {
@@ -574,7 +583,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
       serve({ transfers: 0, movements: 0, adjustments: 0, customers: 5 }),
     );
 
-    await waitFor(() => expect(requests).toHaveLength(3));
+    await waitFor(() => expect(requests).toHaveLength(4));
     expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(0);
     expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(0);
   });
@@ -591,19 +600,36 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
 
     await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
-    await waitFor(() => expect(requests).toHaveLength(5));
+    await waitFor(() => expect(requests).toHaveLength(6));
     expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
     expect(countIn(groupLabel("Custody"))).toBeNull();
   });
 
-  it("shows an Adviser no count on any item or group (NG7)", async () => {
+  it("shows an Adviser no count on any item or group but Review reasons, and sends that one call (NG7; review RV2)", async () => {
     localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
     const { requests } = renderFees(adviser(), shell, "/reports", serve({ transfers: 2, movements: 3, adjustments: 4 }));
 
     expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
     expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
     expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
-    expect(requests).toHaveLength(0);
+  });
+
+  it.each([
+    ["a TenantAdmin", feeUser()],
+    ["a TenantAdmin of a Tenant that reserves compliance", feeUser({ compliancePermissions: false })],
+    ["an Adviser", feeUser({ role: "adviser", name: "Sam Reed" })],
+    ["a ComplianceOfficer", feeUser({ role: "complianceOfficer", name: "Morgan Reid" })],
+  ])("shows %s the open review reasons on Review reasons, and on its folded group (review RV2)", async (_who, me) => {
+    const { requests } = renderFees(me, shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 0, reasons: 4 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Review reasons/ }))).toBe("4"));
+    const params = new URL(requestsTo(requests, "GET", "/review-reasons")[0].url).searchParams;
+    expect(params.get("status")).toBe("Open");
+    expect(params.get("pageSize")).toBe("1");
+    fireEvent.click(groupLabel("Compliance")!);
+    expect(countIn(groupLabel(/^Compliance/))).toBe("4");
   });
 });
 
@@ -666,7 +692,7 @@ describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
     expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(0);
   });
 
-  it("shows an Adviser on the rail the 13 items of an Adviser (NG8)", async () => {
+  it("shows an Adviser on the rail the 14 items of an Adviser (NG8)", async () => {
     localStorage.setItem(foldedKey, JSON.stringify(["firm-setup"]));
     renderFees(adviser(), shell, "/reports", serve);
     expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
