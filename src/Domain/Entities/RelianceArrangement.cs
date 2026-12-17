@@ -194,21 +194,55 @@ public class RelianceArrangement : BaseAuditableEntity
     /// force. The direction and the basis do not change.</summary>
     public IReadOnlyList<DueDiligenceRefusal> ChangeRefusalsOf(
         string? firmName, string? country, string? registration, DateOnly? agreedOn, string? note, DateOnly today) =>
-        throw new NotImplementedException();
+        InForce
+            ? RefusalsOf(Direction, Basis, firmName, country, registration, agreedOn, note, today)
+            : [new("Status", EndedMessage)];
 
     /// <summary>R9: replaces the five fields, trimmed, of an arrangement in force.</summary>
     public void Change(
-        string? firmName, string? country, string? registration, DateOnly agreedOn, string? note, DateOnly today) =>
-        throw new NotImplementedException();
+        string? firmName, string? country, string? registration, DateOnly agreedOn, string? note, DateOnly today)
+    {
+        Refuse(ChangeRefusalsOf(firmName, country, registration, agreedOn, note, today));
+        FirmName = Text(firmName, FirmNameMaxLength)!;
+        Country = CountryOf(country)!;
+        Registration = Text(registration, RegistrationMaxLength);
+        AgreedOn = agreedOn;
+        Note = Text(note, NoteMaxLength);
+    }
 
     /// <summary>R10: what an end on <paramref name="endedOn"/> with <paramref name="note"/> breaks.</summary>
-    public IReadOnlyList<DueDiligenceRefusal> EndRefusalsOf(DateOnly? endedOn, string? note, DateOnly today) =>
-        throw new NotImplementedException();
+    public IReadOnlyList<DueDiligenceRefusal> EndRefusalsOf(DateOnly? endedOn, string? note, DateOnly today)
+    {
+        if (!InForce)
+        {
+            return [new("Status", EndedMessage)];
+        }
+
+        var refusals = new List<DueDiligenceRefusal>();
+        if (endedOn is not { } day || day < AgreedOn || day > today.AddDays(1))
+        {
+            refusals.Add(new(nameof(EndedOn), EndedOnMessage));
+        }
+
+        if (Text(note, EndNoteMaxLength) is null)
+        {
+            refusals.Add(new(nameof(Note), EndNoteMessage));
+        }
+
+        return refusals;
+    }
 
     /// <summary>R10: ends an arrangement in force, with the day, who with the name as it is, when and the note trimmed.
     /// An end is not undone.</summary>
-    public void End(DateOnly endedOn, int endedByUserId, string endedByName, DateTimeOffset endedAt, string? note) =>
-        throw new NotImplementedException();
+    public void End(DateOnly endedOn, int endedByUserId, string endedByName, DateTimeOffset endedAt, string? note)
+    {
+        Refuse(EndRefusalsOf(endedOn, note, Today(endedAt)));
+        EndedOn = endedOn;
+        EndedByUserId = endedByUserId;
+        EndedByName = endedByName;
+        EndedAt = endedAt;
+        EndNote = Text(note, EndNoteMaxLength);
+    }
 
     /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
     public static string? Text(string? text, int maxLength) =>

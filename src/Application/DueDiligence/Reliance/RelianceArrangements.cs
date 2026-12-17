@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using ConcurrencyException = MyWealthV2.Application.Common.Exceptions.ConcurrencyException;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -104,6 +105,41 @@ public static class RelianceArrangementReads
 {
     public const string Policy = Policies.RelianceArrangementsManage + "," + Policies.CustomersManage + ","
                                  + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage;
+
+    public const string RowVersionMessage = "RowVersion is required.";
+
+    /// <summary>Each refusal at its field, as a 400.</summary>
+    public static void Refuse(IReadOnlyList<DueDiligenceRefusal> refusals)
+    {
+        if (refusals.Count > 0)
+        {
+            throw new ValidationException(refusals.DistinctBy(refusal => refusal.Field)
+                .Select(refusal => new ValidationFailure(refusal.Field, refusal.Message))
+                .ToArray());
+        }
+    }
+
+    /// <summary>R9, R10: a stale row version is a 409.</summary>
+    public static void EnsureRowVersion(RelianceArrangement arrangement, string? rowVersion)
+    {
+        if (!string.Equals(Convert.ToBase64String(arrangement.RowVersion), rowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+    }
+
+    /// <summary>Saves, with a write that another request overtook as a 409.</summary>
+    public static async Task SaveAsync(IApplicationDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyException();
+        }
+    }
 
     /// <summary>The current UTC day.</summary>
     public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
@@ -266,16 +302,59 @@ public class GetRelianceArrangementsQueryValidator : AbstractValidator<GetRelian
     }
 }
 
-public class ChangeRelianceArrangementCommandHandler : IRequestHandler<ChangeRelianceArrangementCommand>
+public class ChangeRelianceArrangementCommandValidator : AbstractValidator<ChangeRelianceArrangementCommand>
 {
-    public Task Handle(ChangeRelianceArrangementCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public ChangeRelianceArrangementCommandValidator()
+    {
+        RuleFor(command => command.AgreedOn)
+            .Must(agreedOn => agreedOn is not null && DueDiligenceBodies.TryParseDay(agreedOn, out _))
+            .WithMessage(RelianceArrangement.AgreedOnMessage);
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(RelianceArrangementReads.RowVersionMessage);
+    }
 }
 
-public class EndRelianceArrangementCommandHandler : IRequestHandler<EndRelianceArrangementCommand>
+public class EndRelianceArrangementCommandValidator : AbstractValidator<EndRelianceArrangementCommand>
 {
-    public Task Handle(EndRelianceArrangementCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public EndRelianceArrangementCommandValidator()
+    {
+        RuleFor(command => command.EndedOn)
+            .Must(endedOn => endedOn is not null && DueDiligenceBodies.TryParseDay(endedOn, out _))
+            .WithMessage(RelianceArrangement.EndedOnMessage);
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(RelianceArrangementReads.RowVersionMessage);
+    }
+}
+
+public class ChangeRelianceArrangementCommandHandler(IApplicationDbContext db, TimeProvider timeProvider)
+    : IRequestHandler<ChangeRelianceArrangementCommand>
+{
+    public async Task Handle(ChangeRelianceArrangementCommand request, CancellationToken cancellationToken)
+    {
+        var arrangement = await RelianceArrangementReads.ArrangementAsync(db, request.Id, tracked: true, cancellationToken);
+        DueDiligenceBodies.TryParseDay(request.AgreedOn, out var agreedOn);
+        var today = RelianceArrangementReads.Today(timeProvider);
+        RelianceArrangementReads.Refuse(arrangement.ChangeRefusalsOf(
+            request.FirmName, request.Country, request.Registration, agreedOn, request.Note, today));
+        RelianceArrangementReads.EnsureRowVersion(arrangement, request.RowVersion);
+        arrangement.Change(request.FirmName, request.Country, request.Registration, agreedOn!.Value, request.Note, today);
+        await RelianceArrangementReads.SaveAsync(db, cancellationToken);
+    }
+}
+
+public class EndRelianceArrangementCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
+    : IRequestHandler<EndRelianceArrangementCommand>
+{
+    public async Task Handle(EndRelianceArrangementCommand request, CancellationToken cancellationToken)
+    {
+        var arrangement = await RelianceArrangementReads.ArrangementAsync(db, request.Id, tracked: true, cancellationToken);
+        DueDiligenceBodies.TryParseDay(request.EndedOn, out var endedOn);
+        var now = timeProvider.GetUtcNow();
+        RelianceArrangementReads.Refuse(
+            arrangement.EndRefusalsOf(endedOn, request.Note, DateOnly.FromDateTime(now.UtcDateTime)));
+        RelianceArrangementReads.EnsureRowVersion(arrangement, request.RowVersion);
+        var caller = currentUser.Person!;
+        arrangement.End(endedOn!.Value, caller.Id, caller.Name, now, request.Note);
+        await RelianceArrangementReads.SaveAsync(db, cancellationToken);
+    }
 }
 
 public class CreateRelianceArrangementCommandHandler(
