@@ -56,6 +56,20 @@ export function reviewTags(customerId: string) {
   return [{ type: "Review" as const, id: customerId }];
 }
 
+/** R39: the filters of the list of the firm's reasons, as sent. */
+export type ReviewReasonsArgs = { status?: string; kind?: string; page?: number; pageSize?: number };
+
+/** adviser-portal-due-diligence-review "Calls": the list of the firm, and the count with `status=Open&pageSize=1`. */
+export function reviewReasonsQuery({ status, kind, page, pageSize }: ReviewReasonsArgs) {
+  const parts = [
+    status ? `status=${status}` : null,
+    kind ? `kind=${kind}` : null,
+    page ? `page=${page}` : null,
+    `pageSize=${pageSize ?? 20}`,
+  ].filter((part) => part !== null);
+  return `/review-reasons?${parts.join("&")}`;
+}
+
 export const reviewApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getReview: builder.query<ReviewRead, string>({
@@ -71,7 +85,11 @@ export const reviewApi = api.injectEndpoints({
       query: ({ customerId, page }) => `${dueDiligencePath(customerId)}/review/decisions?page=${page}&pageSize=20`,
       providesTags: (_result, _error, args) => reviewTags(args.customerId),
     }),
+    getReviewReasons: builder.query<PagedList<ReviewReason>, ReviewReasonsArgs>({
+      query: reviewReasonsQuery,
+      providesTags: ["ReviewReasons"],
+    }),
   }),
 });
 
-export const { useGetReviewQuery, useGetRecordReasonsQuery, useGetNoUpdateDecisionsQuery } = reviewApi;
+export const { useGetReviewReasonsQuery, useGetReviewQuery, useGetRecordReasonsQuery, useGetNoUpdateDecisionsQuery } = reviewApi;
