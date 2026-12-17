@@ -1,12 +1,17 @@
 import { useId, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { Section, TextField } from "@/components/portal";
+import { Muted, Section, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGetEvidenceQuery } from "@/features/dueDiligence/dueDiligenceApi";
 import { dueDiligenceFileName, makeDueDiligenceFile, saveThroughBrowser } from "@/features/dueDiligence/documentFiles";
 import { FieldMessages } from "@/features/dueDiligence/problems";
+import { useGetFileExportsQuery, type FileExport } from "@/features/dueDiligence/relationshipApi";
 import { holdsCompliancePermissions } from "@/features/session/roles";
+import { Pager } from "@/shared/components/Pager";
+import { formatInstant } from "@/shared/time/instant";
 import { api } from "@/shared/api/api";
 
 type Outcome =
@@ -115,6 +120,78 @@ function MakeFileDialog({ customerId, uploadEnabled, onClose }: { customerId: st
   );
 }
 
+function CopiesCell({ row }: { row: FileExport }) {
+  if (!row.copies) {
+    return <>Without copies</>;
+  }
+  return (
+    <>
+      <span className="block">{`${row.copiesIncluded} copies`}</span>
+      {row.copiesMissing > 0 ? <span className="block text-xs text-muted-foreground">{`${row.copiesMissing} could not be read`}</span> : null}
+    </>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-file "Files made": newest first, a row of a reliance file too, since the read returns
+ * both forms (point 6).
+ */
+function FilesMade({ customerId }: { customerId: string }) {
+  const [page, setPage] = useState(1);
+  const rows = useGetFileExportsQuery({ customerId, page }, { refetchOnMountOrArgChange: true });
+  if (!rows.data) {
+    return rows.isError ? <Muted>The files made could not be read.</Muted> : <Muted>Loading…</Muted>;
+  }
+  if (rows.data.items.length === 0) {
+    return <Muted>No file was made for this customer.</Muted>;
+  }
+  return (
+    <>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Made</TableHead>
+                <TableHead>File</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Copies</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.data.items.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <span className="block">{formatInstant(row.madeAt)}</span>
+                    <span className="block text-xs text-muted-foreground">{row.madeBy.name}</span>
+                  </TableCell>
+                  <TableCell className="min-w-48 whitespace-normal">
+                    {row.form === "Reliance" ? (
+                      <>
+                        <span className="block">{`For another firm: ${row.arrangement?.firmName ?? ""}`}</span>
+                        {row.requestedOn ? <span className="block text-xs text-muted-foreground">{`asked for on ${row.requestedOn}`}</span> : null}
+                      </>
+                    ) : row.form === "Whole" ? (
+                      "The whole file"
+                    ) : (
+                      row.form
+                    )}
+                  </TableCell>
+                  <TableCell className="min-w-48 max-w-md whitespace-normal break-words">{row.reason}</TableCell>
+                  <TableCell className="min-w-40 whitespace-normal">
+                    <CopiesCell row={row} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <Pager page={page} pageSize={20} totalCount={rows.data.totalCount} onPage={setPage} />
+    </>
+  );
+}
+
 /**
  * adviser-portal-due-diligence-file "The due diligence file": for a holder of the set of permissions
  * (`compliancePermissions`), whatever the role (KY15 R24). Every other caller sees no section and sends no call of it (DF6).
@@ -136,6 +213,8 @@ export function DueDiligenceFileSection({ customerId }: { customerId: string }) 
         </Button>
       }
     >
+      <FilesMade customerId={customerId} />
+      <p className="text-xs text-muted-foreground">A row says that the platform made a file. It does not say that the file was received.</p>
       {open ? (
         <MakeFileDialog
           customerId={customerId}

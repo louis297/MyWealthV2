@@ -17,6 +17,20 @@ function endTags(customerId: string) {
   return [{ type: "RelationshipEnd" as const, id: customerId }, { type: "Customer" as const, id: customerId }, "Customer" as const];
 }
 
+/** due-diligence-file-and-register R17, due-diligence-reliance R28: a row of a file made, of either form. */
+export type FileExport = {
+  id: string;
+  form: string;
+  arrangement: { id: string; firmName: string } | null;
+  requestedOn: string | null;
+  madeBy: PersonRef;
+  madeAt: string;
+  reason: string;
+  copies: boolean;
+  copiesIncluded: number;
+  copiesMissing: number;
+};
+
 export const relationshipApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getRelationshipEnds: builder.query<PagedList<RelationshipEnd>, { customerId: string; page: number }>({
@@ -39,7 +53,11 @@ export const relationshipApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => endTags(args.customerId),
     }),
+    getFileExports: builder.query<PagedList<FileExport>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${customerPath(customerId)}/due-diligence/file/exports?page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => [{ type: "DueDiligenceFileExport", id: args.customerId }],
+    }),
   }),
 });
 
-export const { useGetRelationshipEndsQuery, useRecordRelationshipEndMutation, useWithdrawRelationshipEndMutation } = relationshipApi;
+export const { useGetFileExportsQuery, useGetRelationshipEndsQuery, useRecordRelationshipEndMutation, useWithdrawRelationshipEndMutation } = relationshipApi;
