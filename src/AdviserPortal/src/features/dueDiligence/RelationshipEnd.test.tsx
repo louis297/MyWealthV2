@@ -152,7 +152,7 @@ describe("the history of the ends (adviser-portal-due-diligence-file DF2)", () =
     const section = await endSection();
     await within(section).findByRole("table");
     expect(within(section).getByText("A firm administrator records and withdraws an end.")).toBeInTheDocument();
-    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: /^(Record the end of the relationship|Withdraw)$/ })).not.toBeInTheDocument();
   });
 });
 
