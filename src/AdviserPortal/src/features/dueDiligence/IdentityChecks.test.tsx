@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   admin,
@@ -6,8 +6,15 @@ import {
   checksEvidence,
   customerId,
   emptyCheckId,
+  formerPartyId,
   identityCheck,
+  identityCheckProvider as identityCheckProviderFixture,
+  partyId,
   pendingCheck,
+  pendingCheckId,
+  person,
+  record,
+  submitted,
   renderDueDiligence,
   robinId,
   staleCheckId,
@@ -16,7 +23,7 @@ import {
   world,
   type World,
 } from "@/test/dueDiligence";
-import { stubBrowser } from "@/test/fees";
+import { problem, requestsTo, stubBrowser } from "@/test/fees";
 
 vi.mock("@/features/session/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/session/session")>();
@@ -24,6 +31,7 @@ vi.mock("@/features/session/session", async (importOriginal) => {
 });
 
 const tabPath = `/customers/${customerId}/due-diligence`;
+const dd = `/users/customers/${customerId}/due-diligence`;
 
 function section(title: string) {
   return screen.getByRole("heading", { name: title }).closest("section") as HTMLElement;
@@ -163,5 +171,105 @@ describe("the lines under a check (adviser-portal-due-diligence-identity-checks 
     ).toBeInTheDocument();
     expect(within(checks).getAllByText("A verification rests on this check.")).toHaveLength(1);
     expect(within(checks).getAllByText("Consent: Signed application form, section 4., given on 2026-12-16.")).toHaveLength(2);
+  });
+});
+
+describe("Ask for a check (adviser-portal-due-diligence-identity-checks IC4)", () => {
+  beforeEach(() => stubBrowser(tabPath));
+
+  it("opens the form for the Customer party with a provider, a name and a date of birth, and fewer than 20 checks", async () => {
+    const checks = await checksSection();
+    expect(within(checks).getByRole("link", { name: "Ask for a check" })).toHaveAttribute("href", `${tabPath}/identity-checks/new`);
+  });
+
+  it("opens the form for a related person with its party in the address", async () => {
+    const evidence = trustEvidence();
+    evidence.identityCheckProvider = identityCheckProviderFixture;
+    const checks = await checksSection(`${tabPath}/parties/${robinId}`, world({ record: trustRecord(), evidence }));
+    expect(within(checks).getByRole("link", { name: "Ask for a check" })).toHaveAttribute(
+      "href",
+      `${tabPath}/identity-checks/new?party=${robinId}`,
+    );
+  });
+
+  it("shows the sentence of the first case that applies in the place of the button", async () => {
+    const noProvider = await checksSection(tabPath, world({ evidence: checksEvidence([], {}, null) }));
+    expect(
+      within(noProvider).getByText(
+        "Your firm has no identity check provider. Record a check you made elsewhere as a verification by electronic check, with its source.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(noProvider).queryByRole("link", { name: "Ask for a check" })).not.toBeInTheDocument();
+  });
+
+  it("asks for the name and the date of birth first", async () => {
+    const noBirth = record({ parties: [{ id: partyId, kind: "Person", role: "Customer", person: { ...person, dateOfBirth: null }, unverified: [] }] });
+    const checks = await checksSection(tabPath, world({ record: noBirth, evidence: checksEvidence([]) }));
+    expect(within(checks).getByText("Add the name and the date of birth to the record first.")).toBeInTheDocument();
+    expect(within(checks).queryByRole("link", { name: "Ask for a check" })).not.toBeInTheDocument();
+  });
+
+  it("says that a party holds at most 20 checks, not counting the cancelled ones", async () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => identityCheck({ id: `c41a0000-0000-0000-0000-0000000001${String(index).padStart(2, "0")}`, inEvidence: false }));
+    const full = await checksSection(tabPath, world({ evidence: checksEvidence(twenty) }));
+    expect(within(full).getByText("A party holds at most 20 identity checks.")).toBeInTheDocument();
+    cleanup();
+
+    const withCancelled = [...twenty.slice(1), cancelledCheck()];
+    const open = await checksSection(tabPath, world({ evidence: checksEvidence(withCancelled) }));
+    expect(within(open).getByRole("link", { name: "Ask for a check" })).toBeInTheDocument();
+  });
+
+  it("is shown while the record is submitted", async () => {
+    const checks = await checksSection(tabPath, world({ record: submitted(), evidence: checksEvidence([]) }));
+    expect(within(checks).getByRole("link", { name: "Ask for a check" })).toBeInTheDocument();
+  });
+
+  it("is not shown for a former party, whose checks are listed", async () => {
+    const evidence = trustEvidence({}, [
+      { id: formerPartyId, kind: "Person", role: "Related", former: true, name: "Sam Harper", unverified: [], documents: [], verifications: [], identityChecks: [identityCheck({ inEvidence: false })] },
+    ]);
+    evidence.identityCheckProvider = identityCheckProviderFixture;
+    const checks = await checksSection(`${tabPath}/parties/${formerPartyId}`, world({ record: trustRecord(), evidence }));
+    expect(within(checks).getByText("Answered 2026-12-16 15:10, reference 5f0c-IC7")).toBeInTheDocument();
+    expect(within(checks).queryByRole("link", { name: "Ask for a check" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Cancel (adviser-portal-due-diligence-identity-checks IC5)", () => {
+  beforeEach(() => stubBrowser(tabPath));
+
+  it("is shown for a check that waits, asks for confirmation, sends {} and reads the evidence again", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { requests } = renderDueDiligence(admin(), tabPath, world({ evidence: checksEvidence([identityCheck(), pendingCheck()]) }), (request) =>
+      request.method === "POST" ? new Response(null, { status: 204 }) : undefined,
+    );
+    await screen.findByRole("heading", { name: "Identity checks" });
+    const checks = section("Identity checks");
+    expect(within(checks).getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+
+    fireEvent.click(within(checks).getByRole("button", { name: "Cancel" }));
+
+    expect(confirm).toHaveBeenCalledWith("The check is sent no more. If it was already tried, the provider may hold the details.");
+    await waitFor(() => expect(requestsTo(requests, "POST", `${dd}/identity-checks/${pendingCheckId}/cancel`)).toHaveLength(1));
+    expect(await requestsTo(requests, "POST", `${dd}/identity-checks/${pendingCheckId}/cancel`)[0].json()).toEqual({});
+    await waitFor(() => expect(requestsTo(requests, "GET", `${dd}/evidence`).length).toBeGreaterThan(1));
+  });
+
+  it("sends nothing when the confirmation is refused", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { requests } = renderDueDiligence(admin(), tabPath, world({ evidence: checksEvidence([pendingCheck()]) }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(requests.filter((request) => request.method === "POST")).toHaveLength(0);
+  });
+
+  it("shows the server's sentence when the check was answered in between, and reads the evidence again", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { requests } = renderDueDiligence(admin(), tabPath, world({ evidence: checksEvidence([pendingCheck()]) }), (request) =>
+      request.method === "POST" ? problem(400, { title: "Bad Request", errors: { Status: ["The check is no longer waiting."] } }) : undefined,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("The check is no longer waiting.")).toBeInTheDocument();
+    await waitFor(() => expect(requestsTo(requests, "GET", `${dd}/evidence`).length).toBeGreaterThan(1));
   });
 });
