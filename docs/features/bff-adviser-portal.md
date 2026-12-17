@@ -270,6 +270,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/ledger-replays` | GET (the POST is a SystemAdmin's: 403 from `webapi`) | TenantAdmin | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md), [ledger-replay.md](ledger-replay.md) |
 | `/countries` | GET | TenantAdmin, Adviser (any signed-in caller) | [instrument-tax-attributes.md](instrument-tax-attributes.md) R6: the list of countries, for the forms of a due diligence record and of an identity document ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md), "Server part" S2; accepted 2026-12-14, landed 2026-12-14) |
 | `/screening-hits` | GET | A holder of `due-diligence.screen`: a ComplianceOfficer, and a TenantAdmin of a Tenant that does not reserve compliance | [due-diligence-screening.md](due-diligence-screening.md) R44: the hits of the firm, for the list and the two counts of [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) ("Server part" S1; accepted 2026-12-17). The Customer Portal BFF does not have it |
+| `/review-reasons` | GET | TenantAdmin, Adviser, ComplianceOfficer: `customers.manage`, `customers.manage-own` or `due-diligence.manage` | [due-diligence-review.md](due-diligence-review.md) R39: the review reasons in the caller's scope, for the list and the count of [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) ("Server part" S1; accepted 2026-12-17). The Customer Portal BFF does not have it |
 
 R20. There is no open `/api/{**path}` catch-all.
 
@@ -446,3 +447,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8.3: the prefix `/screening-hits` (S1). R20 unchanged: the list is in §8.3. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | The row above landed as written. No rule changed |
+| 2026-12-17 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | §8.3: the prefix `/review-reasons` (S1). R20 unchanged: the list is in §8.3. Accepted, not landed |

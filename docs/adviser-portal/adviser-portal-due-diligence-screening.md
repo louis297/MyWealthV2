@@ -70,7 +70,6 @@ Session stays the BFF cookie. All calls go through `/api`.
 - Anything for an Adviser beyond the state of the screening. An Adviser reads that an answer is there and not what it says (R41).
 - A notice, an email, a reminder.
 - A page that reads again by itself while a screening waits (point 9).
-- The review reason of a match after an approval. [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md).
 - The Customer Portal. A Customer reads nothing of this (R45).
 
 ---
@@ -543,3 +542,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-17 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-17 | "Out": the review reason of a match after an approval leaves it; [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) (accepted 2026-12-17) shows it on the Review page, with a link to the Screening page |

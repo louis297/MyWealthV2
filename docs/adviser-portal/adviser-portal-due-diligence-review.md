@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Review pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
 updated: 2026-12-17
@@ -33,7 +33,7 @@ Since KY7 the `worker` checks every approved record once a day and writes review
 
 It needs **one server change**, in "Server part": the prefix `/review-reasons` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-17). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that something is wrong with a Customer, or that a review "was passed" (due-diligence-review R9, R28; roadmap P9). A reason says that a fact changed or that a day came. A page says so, and says what a person of the firm decided, with their name and the day.
 
@@ -297,7 +297,7 @@ Two filters, each kept in the address:
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The prefix `/review-reasons`
 
@@ -388,9 +388,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All twelve were confirmed as recommended on 2026-12-17.
 
 1. **The review of a record is a page under the tab, with one row on the status card.** Recommended: reading reasons, raising one and saying that no update is needed are a job apart from preparing a record, done months after the approval, and the page also holds the history of that job (PS8). The status card says that the record is due and why, and links to the page. Alternative: a section "Review" on the tab, the eighth, with a table, three actions and two lists of past work in the same scroll as the evidence.
 2. **The list of the firm's reasons is a nav item, "Review reasons", for an Adviser too.** Recommended: adviser-portal-due-diligence point 2 left "a page for the reasons to look again" to KY7. A reason is not on the Customer item, so the Customers list can say that a Customer is due and not why. The route serves an Adviser with their own Customers, and the reasons of an Adviser's Customers are the Adviser's work: the Adviser prepares the update. Alternative: no page, and only the filter "Due for review" of the Customers list.
@@ -429,7 +429,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-17, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -446,3 +446,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23: the two routes for the role. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 7 and §9.2: accepted. With the code: §3, a page shows that a record is due |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
