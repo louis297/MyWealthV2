@@ -8,11 +8,14 @@ import {
   enhancedPart,
   enhancedRecord,
   evidence,
+  hit,
   passport,
   passportId,
   renderDueDiligence,
   saleAgreement,
   saleAgreementId,
+  screeningParty,
+  screeningRead,
   sourceOfFunds,
   sourceOfWealth,
   sourceVerification,
@@ -146,6 +149,73 @@ describe("what stays in the browser (adviser-portal-due-diligence DB1-DB5, DD27)
       expect(kept).not.toContain(value);
     }
     expect(document.title).toBe(title);
+  });
+});
+
+describe("what stays in the browser of the screening (adviser-portal-due-diligence-screening SC19)", () => {
+  const consoleCalls: unknown[][] = [];
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no hit, note or text of an own search in storage, the address, a cookie or the console", async () => {
+    const title = document.title;
+    const entry = hit({ name: "Sam Rivers", detail: "Sample entry: a former deputy minister of a sample state." });
+    const note = "The entry is born in 1961 and our customer in 1984.";
+    const searched = "Searched the sample consolidated list for the full name.";
+    const w = world({
+      screening: screeningRead({ screened: false, parties: [screeningParty({ screened: false, hits: [entry] })] }),
+      firmHits: [{ ...entry, actions: undefined, customer: { id: customerId, name: "Jordan Lee" } }],
+    });
+    const { router } = renderDueDiligence(admin(), `${tabPath}/screening`, w, (request) =>
+      request.method === "POST" ? problem409() : undefined,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Not a match" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: note } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Not a match" }).at(-1)!);
+    await screen.findByText("This row changed. Reload and try again.");
+    await router.navigate(`${tabPath}/parties/${w.record.parties[0].id}/screenings/new`);
+    fireEvent.change(await screen.findByLabelText("What you searched"), { target: { value: searched } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The record changed. Check the name and the date of birth below, then save again.");
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Particulars" });
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of ["Sam Rivers", entry.detail!, entry.listName, "1961-05-02", note, searched]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
+  });
+
+  it("reads the Screening page again when it is opened again (DB5)", async () => {
+    const { router, requests } = renderDueDiligence(admin(), `${tabPath}/screening`);
+
+    await screen.findByRole("heading", { name: "Provider" });
+    const reads = () => requests.filter((request) => new URL(request.url).pathname === `/api${dd}/screening`).length;
+    const first = reads();
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Particulars" });
+    await router.navigate(`${tabPath}/screening`);
+    await waitFor(() => expect(reads()).toBeGreaterThan(first));
   });
 });
 
