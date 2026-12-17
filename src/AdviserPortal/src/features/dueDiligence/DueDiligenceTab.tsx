@@ -48,6 +48,7 @@ import { maxParties } from "@/features/dueDiligence/recordWrite";
 import { PartyEvidence } from "@/features/dueDiligence/PartyEvidence";
 import { AccountActivitySection } from "@/features/monitoring/AccountActivitySection";
 import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
+import { DueDiligenceFileSection } from "@/features/dueDiligence/DueDiligenceFileSection";
 import { RelationshipEndSection } from "@/features/dueDiligence/RelationshipEndSection";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
@@ -156,6 +157,7 @@ export function CustomerDueDiligenceTab() {
       ) : null}
       {holdsSet ? <RestrictionSection customerId={id} /> : null}
       <RelationshipEndSection customerId={id} />
+      <DueDiligenceFileSection customerId={id} />
     </div>
   );
 }

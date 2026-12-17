@@ -8,13 +8,13 @@ import { dueDiligencePath, type IdentityDocument } from "@/features/dueDiligence
 /** The outcome of a call of this file: what it answered, or the status and problem `code` of a refusal. */
 export type FileCall<T> =
   | { ok: true; value: T }
-  | { ok: false; status: number; code?: string; detail?: string; errorKeys: string[] };
+  | { ok: false; status: number; code?: string; detail?: string; errorKeys: string[]; errors?: Record<string, string[]> };
 
 async function refusal(response: Response): Promise<FileCall<never>> {
   try {
     const body = (await response.json()) as { code?: string; detail?: string; errors?: Record<string, string[]> };
     const detail = body.detail ?? Object.values(body.errors ?? {}).flat()[0];
-    return { ok: false, status: response.status, code: body.code, detail, errorKeys: Object.keys(body.errors ?? {}) };
+    return { ok: false, status: response.status, code: body.code, detail, errorKeys: Object.keys(body.errors ?? {}), errors: body.errors };
   } catch {
     return { ok: false, status: response.status, errorKeys: [] };
   }
@@ -61,4 +61,45 @@ export async function fetchCopy(customerId: string, documentId: string, fileId: 
     return refusal(response);
   }
   return { ok: true, value: await response.arrayBuffer() };
+}
+
+/**
+ * adviser-portal-due-diligence-file "The download": `POST …/due-diligence/file` (due-diligence-file-and-register R15,
+ * R16), the bytes of a PDF or of an archive with their type. It is a call of its own and not a read of the store, so
+ * nothing of the file stays in the portal once the save has started (DF8, DB2).
+ */
+export async function makeDueDiligenceFile(
+  customerId: string,
+  body: { copies: boolean; reason: string },
+): Promise<FileCall<{ bytes: ArrayBuffer; contentType: string }>> {
+  const response = await fetch(`/api${dueDiligencePath(customerId)}/file`, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-MyWealth-Request": "1", Accept: "application/pdf, application/zip, application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    return refusal(response);
+  }
+  return { ok: true, value: { bytes: await response.arrayBuffer(), contentType: response.headers.get("Content-Type") ?? "" } };
+}
+
+/**
+ * The name the portal sets, since the BFF's proxy passes no `Content-Disposition` (point 4): the id of the Customer and
+ * the UTC day, `.pdf` or `.zip` by the content type. It holds no name of a person.
+ */
+export function dueDiligenceFileName(customerId: string, contentType: string, now: Date = new Date()): string {
+  const day = now.toISOString().slice(0, 10).replaceAll("-", "");
+  return `due-diligence-file-${customerId}-${day}.${contentType.includes("zip") ? "zip" : "pdf"}`;
+}
+
+/** Saves bytes through the browser: an object URL and a link that downloads it, revoked once the save has started. */
+export function saveThroughBrowser(bytes: ArrayBuffer, contentType: string, fileName: string) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: contentType }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
 }
