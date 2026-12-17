@@ -81,6 +81,7 @@ describe("the form of a link (adviser-portal-due-diligence-identity-checks IC12)
     const { requests } = renderForm();
 
     expect(await screen.findByLabelText("Done on")).toHaveValue("");
+    await screen.findByLabelText("2026-12-21, 5,000.00 NZD, Jordan Lee NZD, LEE J M, ****7788");
     const list = screen.getByRole("group", { name: "Deposit" });
     const radios = within(list).getAllByRole("radio");
     expect(radios.map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent)).toEqual([
