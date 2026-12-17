@@ -16,7 +16,24 @@ public sealed record DueDiligenceFileExportDto(
     string Reason,
     bool Copies,
     int CopiesIncluded,
-    int CopiesMissing);
+    int CopiesMissing)
+{
+    /// <summary>Due-diligence-reliance R28: <c>Whole</c> or <c>Reliance</c>.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public string Form { get; init; } = "Whole";
+
+    /// <summary>Due-diligence-reliance R28: the arrangement of a reliance file, with the firm name it kept; null for a
+    /// whole file.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public FileExportArrangementDto? Arrangement { get; init; }
+
+    /// <summary>Due-diligence-reliance R28: the day the other firm asked, or null.</summary>
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public DateOnly? RequestedOn { get; init; }
+}
+
+/// <summary>Due-diligence-reliance R28: the arrangement a reliance file was made for.</summary>
+public sealed record FileExportArrangementDto(Guid Id, string FirmName);
 
 /// <summary>Due-diligence-file-and-register R17: <c>GET /users/customers/{customerId}/due-diligence/file/exports</c>,
 /// the newest first.</summary>
