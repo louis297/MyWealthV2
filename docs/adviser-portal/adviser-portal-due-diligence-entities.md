@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Company and trust pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -32,7 +32,7 @@ Since KY8 a record may be of a `Company` or a `Trust` and may name up to 29 rela
 
 It needs **one server change**, in "Server part": a name on a former party of the evidence read. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18). It is a build contract. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut works out who is a beneficial owner, marks a trustee as one, or says that every person behind a Customer was found (due-diligence-entities R22; roadmap P1). A page shows what a person of the firm stated, and asks for what the record lacks.
 
@@ -336,7 +336,7 @@ The page of a submission shows the kind of holder, the Customer party as a perso
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The name of a former party
 
@@ -444,9 +444,9 @@ Cut 2 is the one that makes a save safe for a record with related parties. Until
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All eleven were confirmed as recommended on 2026-12-18.
 
 1. **A related party has a form and a page of its own; the tab lists the parties in a table.** Recommended: a record may hold 30 parties, each with particulars, three tables of documents and its verifications. On one tab that is a scroll of a hundred blocks, and on one form a save of everything at once. The tab keeps what is about the Customer itself, and a party is one link away, as a document is. Alternative: every party as a block of the tab and a section of the form of the record, which is what the tab was written for ("a second party is a second block") and holds for two or three parties only.
 2. **Every form sends the whole document, built from the read by one function.** Recommended: the server has one write that replaces everything (R40), so a form that sent only its part would take the other parties out. One function and one test keep the three pages from differing. Alternative: a server change that adds a write for one party; it would be a second way to change a record, with its own rules for what a party in a submission is.
@@ -486,7 +486,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -501,3 +501,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [api-design.md](../api-design.md) | The evidence read: the field |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 8 and §9.2: accepted. With the code: §3, a page writes the record of a company or a trust |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
