@@ -715,3 +715,64 @@ describe("the verification of the address and of the sources on the tab (adviser
     expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toBeInTheDocument();
   });
 });
+
+describe("a decision and the submissions at a level (adviser-portal-due-diligence-enhanced ED15, ED16)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const enhancedApproval = { ...approval, level: "Enhanced", indicators: ["AddressOverseas", "TaxResidencyOverseas"] };
+
+  it("shows the level of the decision and what the platform held at it (ED15)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: approved(enhancedApproval) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).getByText("Enhanced due diligence")).toBeInTheDocument();
+    expect(section).toHaveTextContent(
+      "What the platform held at the decision:The address is outside New ZealandThe tax profile says tax residency overseas",
+    );
+  });
+
+  it("says Nothing. for an empty list, and draws no row for a decision from before KY5 (ED15)", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: approved({ ...approval, indicators: [] }) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(card("Status")).toHaveTextContent("What the platform held at the decision:Nothing.");
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: approved({ ...approval, indicators: null }) }));
+    await screen.findByRole("heading", { name: "Status" });
+    expect(within(card("Status")).queryByText(/What the platform held/)).not.toBeInTheDocument();
+  });
+
+  it("shows what the platform held at a decline too (ED15)", async () => {
+    const base = declined();
+    renderDueDiligence(
+      adviserMe(),
+      tabPath,
+      world({ record: { ...base, submission: { ...base.submission!, decision: { ...base.submission!.decision!, indicators: ["AddressOverseas"] } } } }),
+    );
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(card("Status")).toHaveTextContent("What the platform held at the decision:The address is outside New Zealand");
+  });
+
+  it("has the column Level after Status in the submissions table (ED16)", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: approved(enhancedApproval),
+        submissions: [submissionLine({ number: 2, level: "Enhanced", decision: enhancedApproval }), submissionLine()],
+      }),
+    );
+
+    const table = (await screen.findByRole("heading", { name: "Submissions" })).closest("section")!.querySelector("table")!;
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+    expect(headers.slice(0, 3)).toEqual(["Number", "Status", "Level"]);
+    const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
+    expect(rows[0].cells[2]).toHaveTextContent("Enhanced due diligence");
+    expect(rows[1].cells[2]).toHaveTextContent("Standard due diligence");
+  });
+});

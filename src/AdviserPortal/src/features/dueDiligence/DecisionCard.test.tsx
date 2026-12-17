@@ -4,6 +4,7 @@ import {
   admin,
   adviserMe,
   customerId,
+  enhancedRecord,
   morgan,
   record,
   renderDueDiligence,
@@ -48,7 +49,11 @@ describe("the decision card (adviser-portal-due-diligence DD6, DD7)", () => {
     expect(within(card).getByText("Level: Standard due diligence")).toBeInTheDocument();
     expect(within(card).getByLabelText("Risk rating")).toHaveTextContent("");
     await openSelect("Risk rating", within(card));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Low", "Medium", "Family trust (High)"]);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Low",
+      "Medium",
+      "Family trust (High) — needs enhanced due diligence",
+    ]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(within(card).getByLabelText("Reason for the rating")).toHaveAttribute("maxLength", "1000");
     expect(within(card).getByLabelText("Note")).toHaveAttribute("maxLength", "1000");
@@ -61,15 +66,15 @@ describe("the decision card (adviser-portal-due-diligence DD6, DD7)", () => {
 
     await screen.findByRole("heading", { name: "Decision" });
     const card = decisionCard();
-    await chooseOption("Risk rating", "Family trust (High)", within(card));
-    fireEvent.change(within(card).getByLabelText("Reason for the rating"), { target: { value: "A family trust with an overseas trustee." } });
+    await chooseOption("Risk rating", "Medium", within(card));
+    fireEvent.change(within(card).getByLabelText("Reason for the rating"), { target: { value: "Deposits from a salary abroad." } });
     fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
 
     await waitFor(() => expect(requestsTo(requests, "POST", `${dd}/approve`)).toHaveLength(1));
     expect(await bodyOf(requestsTo(requests, "POST", `${dd}/approve`)[0])).toEqual({
       level: "Standard",
-      riskRating: "Family trust",
-      riskRatingReason: "A family trust with an overseas trustee.",
+      riskRating: "Medium",
+      riskRatingReason: "Deposits from a salary abroad.",
       note: null,
       rowVersion: "AAAAAAAAB9E=",
     });
@@ -138,5 +143,74 @@ describe("the decision card (adviser-portal-due-diligence DD6, DD7)", () => {
 
     await screen.findByRole("heading", { name: "Status" });
     expect(screen.queryByRole("heading", { name: "Decision" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the level on the decision card (adviser-portal-due-diligence-enhanced ED13, ED14)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const enhancedSubmitted = () =>
+    world({
+      record: enhancedRecord({
+        status: "Submitted",
+        ready: false,
+        submission: { number: 1, status: "Submitted", submittedBy: { id: "x", name: "Alex Adviser" }, submittedAt, returned: null, decision: null },
+      }),
+    });
+  const needs = "This rating needs enhanced due diligence. Return the record so that it is prepared at that level, or choose another rating.";
+  const prepared = "The record was prepared at this level. To decide at another level, return it to preparation.";
+
+  it("shows the level of the record and approves at it: Enhanced (ED13)", async () => {
+    const { requests } = renderCard(admin(), enhancedSubmitted());
+
+    await screen.findByRole("heading", { name: "Decision" });
+    const card = decisionCard();
+    expect(within(card).getByText("Level: Enhanced due diligence")).toBeInTheDocument();
+    expect(within(card).getByText(prepared)).toBeInTheDocument();
+    expect(within(card).queryByRole("radio")).not.toBeInTheDocument();
+    await chooseOption("Risk rating", "Family trust (High) — needs enhanced due diligence", within(card));
+    expect(within(card).queryByText(needs)).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", `${dd}/approve`)).toHaveLength(1));
+    expect((await bodyOf(requestsTo(requests, "POST", `${dd}/approve`)[0])).level).toBe("Enhanced");
+  });
+
+  it("does not show the sentence of the enhanced level at the standard level (ED13)", async () => {
+    renderCard(admin());
+
+    await screen.findByRole("heading", { name: "Decision" });
+    expect(within(decisionCard()).queryByText(prepared)).not.toBeInTheDocument();
+  });
+
+  it("at the standard level, says a rating needs the enhanced level and disables Approve while it is chosen (ED14)", async () => {
+    const { requests } = renderCard(admin());
+
+    await screen.findByRole("heading", { name: "Decision" });
+    const card = decisionCard();
+    await chooseOption("Risk rating", "Family trust (High) — needs enhanced due diligence", within(card));
+    expect(within(card).getByText(needs)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Decline" })).not.toBeDisabled();
+
+    await chooseOption("Risk rating", "Low", within(card));
+    expect(within(card).queryByText(needs)).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Approve" })).not.toBeDisabled();
+    expect(requestsTo(requests, "POST", `${dd}/approve`)).toHaveLength(0);
+  });
+
+  it("shows a 400 errors.Level under the level", async () => {
+    renderCard(admin(), enhancedSubmitted(), () =>
+      problem(400, { title: "Bad Request", errors: { Level: ["Level must be Standard, the level the record was prepared at."] } }),
+    );
+
+    await screen.findByRole("heading", { name: "Decision" });
+    fireEvent.click(within(decisionCard()).getByRole("button", { name: "Approve" }));
+
+    const message = await within(decisionCard()).findByText("Level must be Standard, the level the record was prepared at.");
+    const level = within(decisionCard()).getByText("Level: Enhanced due diligence");
+    expect(level.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

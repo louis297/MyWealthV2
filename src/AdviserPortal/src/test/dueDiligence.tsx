@@ -405,10 +405,11 @@ export function restriction(overrides: Partial<Restriction> = {}): Restriction {
   };
 }
 
+/** due-diligence-enhanced R33: the band High needs the enhanced level, as the starting list has it. */
 export const riskRatings = [
-  { name: "Low", band: "Low" },
-  { name: "Medium", band: "Medium" },
-  { name: "Family trust", band: "High" },
+  { name: "Low", band: "Low", requiresEnhanced: false },
+  { name: "Medium", band: "Medium", requiresEnhanced: false },
+  { name: "Family trust", band: "High", requiresEnhanced: true },
 ];
 
 export const countries = [
