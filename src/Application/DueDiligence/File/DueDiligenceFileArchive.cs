@@ -8,14 +8,14 @@ public static class DueDiligenceFileArchive
 {
     public const string PdfName = "due-diligence-file.pdf";
 
-    public static byte[] Pack(byte[] pdf, IReadOnlyList<(string Name, byte[] Bytes)> copies)
+    public static byte[] Pack(byte[] pdf, IReadOnlyList<(string Name, byte[] Bytes)> copies, string pdfName = PdfName)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         ArgumentNullException.ThrowIfNull(copies);
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            Add(archive, PdfName, pdf);
+            Add(archive, pdfName, pdf);
             foreach (var (name, bytes) in copies)
             {
                 Add(archive, name, bytes);

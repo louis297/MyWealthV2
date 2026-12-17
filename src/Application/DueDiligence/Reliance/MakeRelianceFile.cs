@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
@@ -65,13 +67,18 @@ public class MakeRelianceFileCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    RelianceFileReader reader)
+    RelianceFileReader reader,
+    IIdentityDocumentStore store,
+    IOptions<IdentityDocumentStorageOptions> storage)
     : IRequestHandler<MakeRelianceFileCommand, DueDiligenceFileResult>
 {
     public const string ArrangementMessage =
         "Arrangement must be an outward reliance arrangement of the firm that has not ended.";
 
     public const string StatusMessage = "A reliance file is made for a customer whose due diligence record is approved.";
+
+    /// <summary>R27: the name of the PDF in an archive.</summary>
+    public const string PdfName = "reliance-file.pdf";
 
     public async Task<DueDiligenceFileResult> Handle(MakeRelianceFileCommand request, CancellationToken cancellationToken)
     {
@@ -97,13 +104,63 @@ public class MakeRelianceFileCommandHandler(
         var madeAt = timeProvider.GetUtcNow();
         var reason = CustomerRestriction.Text(request.Reason, DueDiligenceFileExport.ReasonMaxLength)!;
         DueDiligenceBodies.TryParseDay(request.RequestedOn, out var requestedOn);
-        var pdf = DueDiligenceFilePdf.Render(RelianceFile.Build(content, arrangement.FirmName, madeAt, null));
+        if (!request.WithCopies)
+        {
+            var pdf = DueDiligenceFilePdf.Render(RelianceFile.Build(content, arrangement.FirmName, madeAt, null));
 
-        // R28: the row is committed before the first byte of the response is sent.
+            // R28: the row is committed before the first byte of the response is sent.
+            db.DueDiligenceFileExports.Add(DueDiligenceFileExport.RecordReliance(
+                customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, reason, false, 0, 0, arrangement, requestedOn));
+            await db.SaveChangesAsync(cancellationToken);
+            return new DueDiligenceFileResult(pdf, "application/pdf", FileName(request.CustomerId, madeAt, "pdf"));
+        }
+
+        // R27: the copies of the printed documents add up to at most the limit of the host, by their stored sizes.
+        var copies = content.Documents.SelectMany(document => document.Copies).ToList();
+        if (copies.Sum(copy => (long)copy.SizeBytes) > storage.Value.MaxArchiveBytes)
+        {
+            throw new ValidationException(
+                [new ValidationFailure("Copies", MakeDueDiligenceFileCommandHandler.CopiesTooLargeMessage)]);
+        }
+
+        var ids = copies.Select(copy => copy.Id).ToList();
+        var stored = await db.IdentityDocuments.AsNoTracking()
+            .SelectMany(document => document.Files)
+            .Where(file => ids.Contains(file.PublicId))
+            .ToDictionaryAsync(file => file.PublicId, cancellationToken);
+        var included = new List<(RelianceFileCopy Copy, IdentityDocumentFile File, byte[] Bytes)>();
+        foreach (var copy in copies)
+        {
+            // R27: read and checked against its stored hash; a copy that cannot be read is left out.
+            if (!stored.TryGetValue(copy.Id, out var file))
+            {
+                continue;
+            }
+
+            var bytes = await store.OpenReadAsync(file.StorageKey, cancellationToken);
+            if (bytes is not null && SHA256.HashData(bytes).AsSpan().SequenceEqual(file.Sha256))
+            {
+                included.Add((copy, file, bytes));
+            }
+        }
+
+        var archiveCopies = new FileArchiveCopies(included.Select(row => row.Copy.Id).ToHashSet(), copies.Count - included.Count);
+        var zip = DueDiligenceFileArchive.Pack(
+            DueDiligenceFilePdf.Render(RelianceFile.Build(content, arrangement.FirmName, madeAt, archiveCopies)),
+            included.Select(row => (row.Copy.ArchiveName, row.Bytes)).ToList(),
+            PdfName);
+
+        // R27, R28: the row and a recorded read of each copy put in, committed before the first byte is sent.
         db.DueDiligenceFileExports.Add(DueDiligenceFileExport.RecordReliance(
-            customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, reason, false, 0, 0, arrangement, requestedOn));
+            customer.TenantId!.Value, customer.Id, caller.Id, caller.Name, madeAt, reason, true, included.Count,
+            archiveCopies.Missing, arrangement, requestedOn));
+        foreach (var (_, file, _) in included)
+        {
+            db.DocumentReads.Add(DocumentRead.OfCopy(customer.TenantId!.Value, file.DocumentId, file.Id, caller.Id, madeAt));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        return new DueDiligenceFileResult(pdf, "application/pdf", FileName(request.CustomerId, madeAt, "pdf"));
+        return new DueDiligenceFileResult(zip, "application/zip", FileName(request.CustomerId, madeAt, "zip"));
     }
 
     /// <summary>R24: the id of the Customer and the UTC day, and no name of a person.</summary>
