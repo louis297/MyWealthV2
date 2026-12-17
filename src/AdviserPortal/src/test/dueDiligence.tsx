@@ -8,6 +8,7 @@ import { customerPageRoutes } from "@/features/customers/customerPageRoutes";
 import type {
   Decision,
   DueDiligenceRecord,
+  RecordReview,
   Evidence,
   IdentityDocument,
   Restriction,
@@ -58,7 +59,7 @@ export const customer = {
   status: "active",
   rowVersion: "AAAA",
   created: "2026-09-14T00:00:00+00:00",
-  dueDiligence: { status: "InPreparation", change: null as string | null, since: "2026-12-16T01:00:00Z" as string | null },
+  dueDiligence: { status: "InPreparation", change: null as string | null, since: "2026-12-16T01:00:00Z" as string | null, reviewDue: false },
   restricted: false,
 };
 
@@ -86,6 +87,7 @@ export function record(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenc
     enhanced: null,
     indicators: [],
     screening: { state: "NotAsked", approvalWaits: true },
+    review: null,
     parties: [{ id: partyId, kind: "Person", role: "Customer", person, unverified: [] }],
     relationship,
     missing: [],
@@ -108,6 +110,7 @@ export const noRecord: DueDiligenceRecord = {
   enhanced: null,
   indicators: [],
   screening: { state: "NotAsked", approvalWaits: true },
+  review: null,
   parties: [],
   relationship: { purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null, sourceOfWealth: null },
   missing: ["FamilyName", "DateOfBirth", "Address", "Purpose"],
@@ -191,8 +194,27 @@ export function submitted(overrides: Partial<DueDiligenceRecord> = {}): DueDilig
   });
 }
 
-export function approved(decision: Decision = approval): DueDiligenceRecord {
+/** due-diligence-review §8.1: the review of a record that is due, as a TenantAdmin reads it on the morning of 4 May 2027. */
+export function staffReview(overrides: Partial<RecordReview> = {}): RecordReview {
+  return {
+    due: true,
+    dueSince: "2027-05-03T16:00:04Z",
+    lastReviewedAt: "2027-02-03T02:15:00Z",
+    reasons: ["TaxResidencyChanged"],
+    nextReviewOn: null,
+    ...overrides,
+  };
+}
+
+/** The review of an approved record that is not due, as an Adviser reads it: no `nextReviewOn`. */
+export const notDueForAdviser: RecordReview = { due: false, dueSince: null, lastReviewedAt: "2026-12-17T01:20:00Z", reasons: [] };
+
+/** The review of the approval of `approved()`, as a TenantAdmin reads it: not due, next review in a year. */
+export const notDue: RecordReview = { due: false, dueSince: null, lastReviewedAt: decidedAt, reasons: [], nextReviewOn: "2027-12-17" };
+
+export function approved(decision: Decision = approval, review: RecordReview | null = notDue): DueDiligenceRecord {
   return record({
+    review,
     status: "Approved",
     since: decidedAt,
     submission: { number: 1, status: "Approved", submittedBy: alex, submittedAt, returned: null, decision },
@@ -215,6 +237,7 @@ export function approvedWithChange(change: string, decision: Decision = approval
       decision: change === "Declined" ? { ...decline, at: "2026-12-21T00:00:00Z" } : null,
     },
     approved: { number: 1, decision, evidenceWithdrawn: false },
+    review: notDue,
   });
 }
 

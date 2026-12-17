@@ -20,6 +20,8 @@ export type CustomerDueDiligence = {
   status: string;
   change: string | null;
   since: string | null;
+  /** due-diligence-review R40: the record has an open review reason. */
+  reviewDue: boolean;
 };
 
 export type CustomerListArgs = {
@@ -34,6 +36,8 @@ export type CustomerListArgs = {
   /** due-diligence-decision R42: names of the status of the record, comma-separated. */
   dueDiligenceStatus?: string;
   restricted?: boolean;
+  /** due-diligence-review R40. */
+  reviewDue?: boolean;
 };
 
 export type CreateCustomerBody = {
