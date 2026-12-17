@@ -81,7 +81,7 @@ public class VerificationByRelianceTests : TestBase
 
         var item = await DueDiligenceHttp.GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId);
         item.GetProperty("status").GetString().ShouldBe("Approved");
-        item.GetProperty("approved").GetProperty("decision").GetProperty("riskRating").GetString().ShouldBe("Low");
+        item.GetProperty("approved").GetProperty("decision").GetProperty("riskRating").GetProperty("name").GetString().ShouldBe("Low");
         await ClientMoneyHttp.EnsureActiveForCustomerAsync(world.Customer.PublicId, "NZD");
         var account = await AccountHttp.Send(HttpMethod.Post, "/accounts", adviser, new
         {

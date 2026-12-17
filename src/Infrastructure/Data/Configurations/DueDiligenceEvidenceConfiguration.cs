@@ -119,6 +119,12 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Property(verification => verification.LinkCompletionNote).HasMaxLength(VerificationLink.NoteMaxLength);
         builder.Property(verification => verification.LinkReceiptPayerName).HasMaxLength(140);
         builder.Property(verification => verification.LinkReceiptPayerAccount).HasMaxLength(40);
+        builder.Property(verification => verification.RelianceFirmName).HasMaxLength(RelianceArrangement.FirmNameMaxLength);
+        builder.HasOne<RelianceArrangement>()
+            .WithMany()
+            .HasForeignKey(verification => verification.RelianceArrangementId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_RelianceArrangements_TenantId_RelianceArrangementId");
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(verification => verification.LinkCompletedByUserId)

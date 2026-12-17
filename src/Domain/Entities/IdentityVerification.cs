@@ -47,7 +47,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-entities R29.</summary>
     public const string StructureNoteMessage = "Note is required when a structure is verified.";
 
-    public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic or Other.";
+    public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic, Other or Reliance.";
 
     public const string DocumentsMessage = "Documents must name at most 5 documents of the party that are not removed, without a repeat.";
 
@@ -61,7 +61,7 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string SourceReferenceMessage = "SourceReference must be at most 100 characters.";
 
-    public const string SourceReferenceRefusedMessage = "SourceReference is taken for the method Electronic only.";
+    public const string SourceReferenceRefusedMessage = "SourceReference is taken for the methods Electronic and Reliance only.";
 
     public const string NoteRequiredMessage = "Note is required for the method Other.";
 
@@ -339,10 +339,28 @@ public class IdentityVerification : BaseAuditableEntity
                 refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceRefusedMessage));
             }
 
-            if (sourceReference is not null)
+            // Due-diligence-reliance R13: the reference of the other firm is taken for Reliance too.
+            if (method == VerificationMethod.Reliance)
+            {
+                if (trimmedReference is { Length: > SourceReferenceMaxLength } || (sourceReference is not null && trimmedReference is null))
+                {
+                    refusals.Add(new DueDiligenceRefusal(nameof(SourceReference), SourceReferenceMessage));
+                }
+            }
+            else if (sourceReference is not null)
             {
                 refusals.Add(new DueDiligenceRefusal(nameof(SourceReference), SourceReferenceRefusedMessage));
             }
+        }
+
+        // Due-diligence-reliance R13: a verification by reliance names an arrangement, and only it.
+        if (method == VerificationMethod.Reliance && !namesArrangement)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementNeededMessage));
+        }
+        else if (method != VerificationMethod.Reliance && namesArrangement)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementRefusedMessage));
         }
 
         switch (PersonParticulars.Normalise(note))
@@ -372,7 +390,10 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-reliance R13: the arrangement a verification by reliance names, as the handler found it
     /// under the tenant filter (null when it is unknown or of another Tenant).</summary>
     public static IReadOnlyList<DueDiligenceRefusal> RelianceRefusalsOf(VerificationMethod method, RelianceArrangement? arrangement) =>
-        throw new NotImplementedException();
+        method == VerificationMethod.Reliance
+        && arrangement is not { Direction: RelianceDirection.Inward, InForce: true }
+            ? [new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementMessage)]
+            : [];
 
     /// <summary>The refusals of R23 and R24 that need the particulars and the documents: a particular that is not
     /// filled in; a document that is missing (<c>null</c>), removed, of another party or named twice; no certified
@@ -466,7 +487,10 @@ public class IdentityVerification : BaseAuditableEntity
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         var checks = identityChecks ?? [];
-        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count)
+        if (ShapeRefusalsOf(
+                    verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count,
+                    namesArrangement: arrangement is not null || method == VerificationMethod.Reliance)
+                .Concat(RelianceRefusalsOf(method, arrangement))
                 .Concat(VerificationLink.RefusalsOf(method, link, today))
                 .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship, checks))
                 .FirstOrDefault() is { } refusal)
@@ -524,7 +548,9 @@ public class IdentityVerification : BaseAuditableEntity
             VerifiedByName = verifiedByName,
             RecordedAt = recordedAt,
             LinkMechanism = link?.Mechanism,
-            LinkNote = PersonParticulars.Normalise(link?.Note)
+            LinkNote = PersonParticulars.Normalise(link?.Note),
+            RelianceArrangementId = method == VerificationMethod.Reliance ? arrangement!.Id : null,
+            RelianceFirmName = method == VerificationMethod.Reliance ? arrangement!.FirmName : null
         };
 
         // Due-diligence-identity-checks R28: a link complete at the write keeps the verifier and the time of the write.

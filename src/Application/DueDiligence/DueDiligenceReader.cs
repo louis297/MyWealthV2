@@ -94,7 +94,8 @@ internal static class DueDiligenceReader
         var parties = record.PartiesIn(submission)
             .Select(party => PartyOf(record, party, EvidenceReader.Unverified(party, submission, verifications)) with
             {
-                LinkOpen = EvidenceReader.LinkOpen(party, submission, verifications)
+                LinkOpen = EvidenceReader.LinkOpen(party, submission, verifications),
+                ReliedOn = EvidenceReader.ReliedOn(party, submission, verifications)
             })
             .ToList();
         var approved = record.ApprovedSubmission;
