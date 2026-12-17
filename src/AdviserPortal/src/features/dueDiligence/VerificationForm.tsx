@@ -385,12 +385,12 @@ export function VerificationForm() {
                 <legend className="mb-2 text-sm font-medium">What binds the person to the identity</legend>
                 {[{ value: "", label: "Not stated", sentence: null as string | null }, ...linkMechanisms].map((item) => (
                   <div key={item.value || "none"} className="flex flex-col gap-0.5">
-                    <div className="flex items-center gap-2 text-sm">
+                    <div className="flex items-start gap-2 text-sm">
                       <input
                         id={`dd-link-${item.value || "none"}`}
                         type="radio"
                         name="dd-link"
-                        className="size-4 accent-primary"
+                        className="mt-0.5 size-4 shrink-0 accent-primary"
                         checked={mechanism === item.value}
                         onChange={() => setMechanism(item.value)}
                       />

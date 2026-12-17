@@ -133,12 +133,12 @@ export function IdentityCheckForm() {
             </p>
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">Document</legend>
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex items-start gap-2 text-sm">
                 <input
                   id="dd-check-document-none"
                   type="radio"
                   name="dd-check-document"
-                  className="size-4 accent-primary"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
                   checked={!chosen}
                   onChange={() => setDocument(null)}
                 />
@@ -147,12 +147,12 @@ export function IdentityCheckForm() {
               {documents.map((item) => {
                 const label = [documentTypeLabel(item.type), item.issuingCountryName, item.number].filter((part) => part).join(", ");
                 return (
-                  <div key={item.id} className="flex items-center gap-2 text-sm">
+                  <div key={item.id} className="flex items-start gap-2 text-sm">
                     <input
                       id={`dd-check-document-${item.id}`}
                       type="radio"
                       name="dd-check-document"
-                      className="size-4 accent-primary"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
                       checked={chosen?.id === item.id}
                       onChange={() => setDocument(item.id)}
                     />

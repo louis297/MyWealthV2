@@ -69,24 +69,24 @@ function Deposits({
       {list.isLoading ? <Muted>Loading…</Muted> : null}
       {!list.isLoading && items.length === 0 ? <Muted>No deposit from a bank statement line yet.</Muted> : null}
       {items.map((transaction) => (
-        <div key={transaction.id} className="flex items-center gap-2 text-sm">
+        <div key={transaction.id} className="flex items-start gap-2 text-sm">
           <input
             id={`dd-receipt-${transaction.id}`}
             type="radio"
             name="dd-receipt"
-            className="size-4 accent-primary"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
             checked={receipt === transaction.id}
             onChange={() => onChoose(transaction)}
           />
           <label htmlFor={`dd-receipt-${transaction.id}`}>{depositLabel(transaction, places)}</label>
         </div>
       ))}
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex items-start gap-2 text-sm">
         <input
           id="dd-receipt-none"
           type="radio"
           name="dd-receipt"
-          className="size-4 accent-primary"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
           checked={receipt === null}
           onChange={() => onChoose(null)}
         />
