@@ -97,7 +97,9 @@ function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
       sourceOfFunds: text(draft.sourceOfFunds),
       expectedDeposits: amount === "" ? null : { amount: Number(amount), currency: draft.currency },
       expectedActivity: text(draft.expectedActivity),
+      sourceOfWealth: null,
     },
+    enhanced: null,
     rowVersion: record.rowVersion,
   };
 }
