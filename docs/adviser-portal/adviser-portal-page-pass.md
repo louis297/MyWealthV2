@@ -129,6 +129,9 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 | A suspicion record: its list and its page ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18) | `Open` | Open | `attention` |
 | | `Reported` | Reported | `neutral` |
 | | `NotReported` | Not reported | `neutral` |
+| An ended business relationship: the header of the customer page and the Customers list ([adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md), "Words and tones"; accepted 2026-12-18) | `relationship` not `null` | Relationship ended | `neutral` |
+| An end of the business relationship: the tab Due diligence ([adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md); accepted 2026-12-18) | in force | In force | `neutral` |
+| | withdrawn | Withdrawn | `neutral` |
 | An account: the account page, the accounts table of the customer page | `Open` | Open | `done` |
 | | `Closed` | Closed | `neutral` |
 | A portfolio: the portfolios list and page | active | Active | `done` |

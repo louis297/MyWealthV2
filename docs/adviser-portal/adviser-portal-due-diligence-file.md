@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Due diligence file and end of relationship pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -31,7 +31,7 @@ Since KY11 a file is made and an end is stated over the API only. A Customer wit
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18). It is a build contract. The nine points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that a record "must be destroyed" on a day, or that a file "is complete for" a law (due-diligence-file-and-register R9; roadmap P9). A page shows the keep-until day as the platform works it out, and says what a file holds and does not hold.
 
@@ -296,9 +296,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All nine were confirmed as recommended on 2026-12-18.
 
 1. **The end of a relationship is a line in the header and a section of the tab Due diligence; the two actions are in the section.** Recommended: the header says what the Customer is on every tab, as "Restricted" does, and the Customer item carries the fact for every reader. The history has notes that only two roles read, and the actions belong beside it, as "Restrict" and "Lift" are beside the restrictions. due-diligence-file-and-register §9 put the actions in the header; a third and a fourth button there, shown for every Customer of whom most never leave, is noise. Alternative: "Record the end of the relationship" in the header beside "Disable".
 2. **The dialog of an end says that an account is open before the form is sent.** Recommended: the server refuses an end while an account is open (R5), and a person who has typed a note should not learn it after. It is one call of one row. Alternative: the form as it is, with the server's sentence.
@@ -333,7 +333,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -347,3 +347,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the `/users` row names the pages that call the file and the ends. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 11 and §9.2: accepted. With the code: §3, a page makes a file and records an end |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
