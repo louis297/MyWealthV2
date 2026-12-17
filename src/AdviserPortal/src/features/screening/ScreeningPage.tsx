@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetDueDiligenceQuery, type DueDiligenceRecord, type Party } from "@/features/dueDiligence/dueDiligenceApi";
 import { legalName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { HitActions } from "@/features/screening/HitActions";
 import {
   useGetScreeningQuery,
   useGetScreeningsQuery,
@@ -73,7 +74,7 @@ export function ScreeningPage() {
     <div className="flex flex-col gap-6">
       <ProviderSection read={screening.data} />
       {screening.data.parties.map((party) => (
-        <PartySection key={party.id} customerId={id} record={record.data!} party={party} />
+        <PartySection key={party.id} customerId={id} record={record.data!} party={party} refetch={screening.refetch} />
       ))}
       <AllScreenings customerId={id} record={record.data} />
     </div>
@@ -139,7 +140,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** "A party": what was screened, what came back, what waits, and its hits. */
-function PartySection({ customerId, record, party }: { customerId: string; record: DueDiligenceRecord; party: ScreeningParty }) {
+function PartySection({
+  customerId,
+  record,
+  party,
+  refetch,
+}: {
+  customerId: string;
+  record: DueDiligenceRecord;
+  party: ScreeningParty;
+  refetch: () => unknown;
+}) {
   const recordParty = record.parties.find((item) => item.id === party.id);
   const name = partyName(record, party.id);
   const covering = party.covering;
@@ -194,7 +205,7 @@ function PartySection({ customerId, record, party }: { customerId: string; recor
           ) : (
             <div className="flex flex-col gap-3">
               {party.hits.map((item) => (
-                <HitCard key={item.id} customerId={customerId} hit={item} party={recordParty} />
+                <HitCard key={item.id} customerId={customerId} hit={item} party={recordParty} partyName={name} refetch={refetch} />
               ))}
             </div>
           )}
@@ -214,7 +225,19 @@ function onTheRecord(party: Party | undefined) {
 }
 
 /** "The hits of a party": one card for each hit, as the read carries it. */
-function HitCard({ customerId, hit, party }: { customerId: string; hit: ScreeningHit; party: Party | undefined }) {
+function HitCard({
+  customerId,
+  hit,
+  party,
+  partyName,
+  refetch,
+}: {
+  customerId: string;
+  hit: ScreeningHit;
+  party: Party | undefined;
+  partyName: string;
+  refetch: () => unknown;
+}) {
   const status = hitStatus(hit.status);
   return (
     <div data-hit={hit.id} className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
@@ -258,6 +281,7 @@ function HitCard({ customerId, hit, party }: { customerId: string; hit: Screenin
           ))}
         </ul>
       ) : null}
+      <HitActions customerId={customerId} hit={hit} partyName={partyName} refetch={refetch} />
     </div>
   );
 }
