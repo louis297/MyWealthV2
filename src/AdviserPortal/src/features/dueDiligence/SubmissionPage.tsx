@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
-import { useGetEvidenceQuery, useGetSubmissionQuery } from "@/features/dueDiligence/dueDiligenceApi";
+import { noPerson, useGetEvidenceQuery, useGetSubmissionQuery } from "@/features/dueDiligence/dueDiligenceApi";
 import { levelLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import {
   dueDiligenceRoute,
@@ -65,7 +65,7 @@ export function SubmissionPage() {
       ) : (
         <>
           {item.parties.map((party) => (
-            <ParticularsBlock key={party.id} holderKind={party.kind === "Person" ? "Individual" : party.kind} person={party.person} />
+            <ParticularsBlock key={party.id} holderKind={party.kind === "Person" ? "Individual" : party.kind} person={party.person ?? noPerson} />
           ))}
           <RelationshipBlock relationship={item.relationship} />
           {/* adviser-portal-due-diligence-enhanced ED16: the content, without the indicators of today. */}

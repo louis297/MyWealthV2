@@ -10,6 +10,7 @@ import {
   useGetEvidenceQuery,
   useRecordVerificationMutation,
   type IdentityDocument,
+  noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import { documentTypeLabel, legalName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { addressText, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
@@ -117,7 +118,7 @@ export function VerificationForm() {
     return <Muted>Record the particulars first. Evidence belongs to a record.</Muted>;
   }
 
-  const person = party.person;
+  const person = party.person ?? noPerson;
   const relationship = record.data.relationship;
   const offered = particulars.filter((item) => !item.customerOnly || party.role === "Customer");
   const held: Record<string, boolean> = {

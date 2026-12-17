@@ -18,6 +18,7 @@ import {
   type Verification,
   type Evidence,
   type IdentityDocument,
+  noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import {
   changeStatus,
@@ -451,7 +452,7 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
         <ParticularsBlock
           key={party.id}
           holderKind={record.holderKind}
-          person={party.person}
+          person={party.person ?? noPerson}
           verification={{
             unverified: party.unverified ?? [],
             verifications: evidence.parties.find((item) => item.id === party.id)?.verifications ?? [],

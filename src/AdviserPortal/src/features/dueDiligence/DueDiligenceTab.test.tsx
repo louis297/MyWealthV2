@@ -19,6 +19,7 @@ import {
   noEvidence,
   noRecord,
   passport,
+  person,
   passportId,
   readsOf,
   record,
@@ -267,7 +268,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
         tabPath,
         world({
           record: record({
-            parties: [{ ...base.parties[0], person: { ...base.parties[0].person, dateOfBirth: null, address: null }, unverified: ["Name"] }],
+            parties: [{ ...base.parties[0], person: { ...person, dateOfBirth: null, address: null }, unverified: ["Name"] }],
             relationship: { ...base.relationship, sourceOfFunds: null, expectedDeposits: null },
             missing: ["DateOfBirth", "Address"],
             ready: false,
@@ -700,7 +701,7 @@ describe("the verification of the address and of the sources on the tab (adviser
             addressVerification({ verified: { ...addressVerification().verified, address: { ...sydney, country: "NZ", countryName: "New Zealand" } } }),
             addressVerification({
               id: "7e700000-0000-0000-0000-000000000005",
-              verified: { ...addressVerification().verified, address: record().parties[0].person.address },
+              verified: { ...addressVerification().verified, address: person.address },
               withdrawn: { by: alex, at: "2026-12-17T00:00:00Z", reason: "Wrong." },
             }),
           ],

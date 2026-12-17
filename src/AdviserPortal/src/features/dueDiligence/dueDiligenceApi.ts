@@ -14,13 +14,48 @@ export type Person = {
   address: Address | null;
 };
 
+/** due-diligence-entities R13, R14: the particulars of an entity; the Customer party of a trust also has its classes
+ * and objects. */
+export type Entity = {
+  legalName: string | null;
+  legalForm: string | null;
+  country: string | null;
+  countryName: string | null;
+  registrationNumber: string | null;
+  formedOn: string | null;
+  address: Address | null;
+  structure: string | null;
+  beneficiaryClasses?: string | null;
+  charitableObjects?: string | null;
+};
+
+/** due-diligence-entities R16 to R20: what a related party is to the Customer. */
+export type Standing = {
+  positions: string[];
+  beneficialOwner: string[] | null;
+  actsOnBehalf: boolean;
+  authority: string | null;
+  holdsLogin: boolean;
+  note: string | null;
+};
+
+/**
+ * due-diligence-entities R41: a party of the staff read, a `Person` with `person` or an `Entity` with `entity`. A
+ * related party also has what it is to the Customer and its own `missing`.
+ */
 export type Party = {
   id: string;
   kind: string;
   role: string;
-  person: Person;
+  person?: Person;
+  entity?: Entity;
+  underDueDiligence?: boolean;
   unverified?: string[];
-};
+  missing?: string[];
+} & Partial<Standing>;
+
+/** A person with no particulars: what a page draws for a party that is not a person. */
+export const noPerson: Person = { firstName: null, middleNames: null, familyName: null, dateOfBirth: null, address: null };
 
 export type Amount = { amount: number; currency: string };
 
@@ -34,7 +69,7 @@ export type Relationship = {
 };
 
 /** due-diligence-enhanced R6: the enhanced part of a submission. */
-export type Enhanced = { circumstances: string[]; reason: string; examines: string[] };
+export type Enhanced = { circumstances: string[]; reason: string; examines: string[]; riskMitigated?: string | null };
 
 export type RiskRating = { name: string; band: string };
 
@@ -161,6 +196,15 @@ export type Verification = {
     address: Address | null;
     sourceOfWealth: string | null;
     sourceOfFunds: string | null;
+    /** due-diligence-entities R43: what a verification of an entity or of an authority kept. */
+    legalName?: string | null;
+    registrationNumber?: string | null;
+    legalForm?: string | null;
+    country?: string | null;
+    countryName?: string | null;
+    formedOn?: string | null;
+    structure?: string | null;
+    authority?: string | null;
   };
   matchesParticulars: boolean;
   documents: string[];
@@ -177,6 +221,11 @@ export type EvidenceParty = {
   id: string;
   kind: string;
   role: string;
+  /** due-diligence-entities R43: a party of the record that is not in the current submission. */
+  former?: boolean;
+  /** adviser-portal-due-diligence-entities S1: the name of a former party, left out when it has none. */
+  name?: string | null;
+  underDueDiligence?: boolean;
   unverified: string[];
   documents: IdentityDocument[];
   verifications: Verification[];
@@ -202,7 +251,8 @@ export type Submission = {
 
 /** due-diligence-decision R41: one submission, as it was. */
 export type SubmissionItem = Submission & {
-  parties: { id: string; kind: string; role: string; person: Person }[];
+  /** due-diligence-entities R42: the parties that were in it. */
+  parties: ({ id: string; kind: string; role: string; person?: Person; entity?: Entity } & Partial<Standing>)[];
   relationship: Relationship;
   /** due-diligence-enhanced R35: a discarded submission has none. */
   enhanced?: Enhanced | null;
@@ -247,10 +297,35 @@ function restrictionTags(customerId: string) {
   return [{ type: "Restriction" as const, id: customerId }, { type: "Customer" as const, id: customerId }, "Customer" as const];
 }
 
-/** The body of the record form, due-diligence-records R22. */
+export type AddressBody = { lines: string[]; country: string | null };
+
+export type PersonBody = {
+  firstName: string | null;
+  middleNames: string | null;
+  familyName: string | null;
+  dateOfBirth: string | null;
+  address: AddressBody | null;
+};
+
+export type EntityBody = {
+  legalName: string | null;
+  legalForm: string | null;
+  country: string | null;
+  registrationNumber: string | null;
+  formedOn: string | null;
+  address: AddressBody | null;
+  structure: string | null;
+  beneficiaryClasses?: string | null;
+  charitableObjects?: string | null;
+};
+
+/** An entry of `parties` of the write (due-diligence-entities R40): a related entry also carries its standing. */
+export type PartyBody = { id?: string; role: string; person?: PersonBody; entity?: EntityBody } & Partial<Standing>;
+
+/** The body of the record form, due-diligence-records R22, due-diligence-entities R40. */
 export type SaveRecordBody = {
   holderKind: string;
-  parties: { id?: string; role: string; person: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null; address: { lines: string[]; country: string | null } | null } }[];
+  parties: PartyBody[];
   relationship: Relationship;
   /** due-diligence-enhanced R6: in every body, `null` at the standard level. */
   enhanced: Enhanced | null;

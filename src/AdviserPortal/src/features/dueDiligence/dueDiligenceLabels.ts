@@ -73,6 +73,47 @@ export function missingLabel(name: string): string {
       return "Source of wealth";
     case "SourceOfFunds":
       return "Source of funds";
+    // adviser-portal-due-diligence-entities "Words": the record of a company or a trust.
+    case "LegalName":
+      return "Legal name";
+    case "LegalForm":
+      return "Legal form";
+    case "Country":
+      return "Country";
+    case "RegistrationNumber":
+      return "Registration number";
+    case "Structure":
+      return "Ownership and control structure";
+    case "Trustee":
+      return "A trustee";
+    case "BeneficialOwner":
+      return "A beneficial owner";
+    case "Beneficiaries":
+      return "The beneficiaries, named or by class";
+    case "LoginHolder":
+      return "The person who holds the login";
+    case "Circumstance":
+      return "The circumstance that the kind of holder asks for";
+    case "RelatedParty":
+      return "Something of a related party";
+    default:
+      return name;
+  }
+}
+
+/** The items `missing` of a related party names (due-diligence-entities R24). */
+export function partyMissingLabel(name: string): string {
+  switch (name) {
+    case "FamilyName":
+      return "Family name";
+    case "LegalName":
+      return "Legal name";
+    case "DateOfBirth":
+      return "Date of birth";
+    case "Address":
+      return "Address";
+    case "Authority":
+      return "Authority to act";
     default:
       return name;
   }
@@ -91,6 +132,10 @@ export function unverifiedLabel(name: string): string {
       return "Source of wealth";
     case "SourceOfFunds":
       return "Source of funds";
+    case "Structure":
+      return "Structure";
+    case "Authority":
+      return "Authority to act";
     default:
       return name;
   }
@@ -129,9 +174,33 @@ export const supportingDocumentTypes: { value: string; label: string; sentence: 
   { value: "UtilityDocument", label: "Utility document", sentence: "A bill or a letter of a utility, a council or a landlord." },
 ];
 
-/** The word of a type of either group; one it does not know is printed by its name. */
+/**
+ * The types of an entity document, the group `Entity` (due-diligence-entities R28), in the order of the select, each with
+ * the sentence the form shows for it.
+ */
+export const entityDocumentTypes: { value: string; label: string; sentence: string }[] = [
+  { value: "TrustDeed", label: "Trust deed", sentence: "A trust deed, or a deed of appointment, retirement or variation." },
+  {
+    value: "RegisterExtract",
+    label: "Register extract",
+    sentence: "A certificate or an extract of a register of companies or of another public register.",
+  },
+  { value: "Constitution", label: "Constitution", sentence: "The constitution of a company, a shareholders' agreement or the like." },
+  {
+    value: "OwnershipDocument",
+    label: "Ownership document",
+    sentence: "A share register, a structure chart, or a written statement about the owners, the controllers or the nominees.",
+  },
+  {
+    value: "AuthorityDocument",
+    label: "Authority document",
+    sentence: "A power of attorney, a resolution, an authority to act form or a court order.",
+  },
+];
+
+/** The word of a type of any group; one it does not know is printed by its name. */
 export function documentTypeLabel(type: string): string {
-  return [...identityDocumentTypes, ...supportingDocumentTypes].find((item) => item.value === type)?.label ?? type;
+  return [...identityDocumentTypes, ...supportingDocumentTypes, ...entityDocumentTypes].find((item) => item.value === type)?.label ?? type;
 }
 
 /** The methods of a verification. */
@@ -169,8 +238,27 @@ export const circumstances: { value: string; label: string }[] = [
   { value: "AssessedRisk", label: "The level of risk, as your firm assessed it" },
 ];
 
+/** The two circumstances of a company or a trust (due-diligence-entities R25), in the order of the form. */
+export const personalAssetVehicle = { value: "PersonalAssetVehicle", label: "A trust or another vehicle for holding personal assets" };
+export const nomineeArrangement = {
+  value: "NomineeArrangement",
+  label: "A company with a nominee shareholder, shares in bearer form, or a nominee director",
+};
+
+/** The circumstances a kind of holder may have, in the order of the form: four, five for a trust, six for a company. */
+export function circumstancesOf(holderKind: string | null): { value: string; label: string }[] {
+  switch (holderKind) {
+    case "Trust":
+      return [...circumstances, personalAssetVehicle];
+    case "Company":
+      return [...circumstances, personalAssetVehicle, nomineeArrangement];
+    default:
+      return circumstances;
+  }
+}
+
 export function circumstanceLabel(name: string): string {
-  return circumstances.find((item) => item.value === name)?.label ?? name;
+  return [...circumstances, personalAssetVehicle, nomineeArrangement].find((item) => item.value === name)?.label ?? name;
 }
 
 /** What the firm examines at the enhanced level, in the order of the form. */
@@ -224,4 +312,91 @@ export function fileKindLabel(contentType: string): string {
 /** A legal name: the first name, the middle names and the family name, leaving out what is null. */
 export function legalName(person: { firstName: string | null; middleNames: string | null; familyName: string | null }): string {
   return [person.firstName, person.middleNames, person.familyName].filter((part) => part).join(" ");
+}
+
+/** The kinds of holder, in the order of the select (due-diligence-entities R4). */
+export const holderKinds: { value: string; label: string }[] = [
+  { value: "Individual", label: "Individual" },
+  { value: "Company", label: "Company" },
+  { value: "Trust", label: "Trust" },
+];
+
+export function holderKindLabel(kind: string): string {
+  return holderKinds.find((item) => item.value === kind)?.label ?? kind;
+}
+
+/** The kind of a party, `Person` or `Entity`. */
+export function partyKindLabel(kind: string): string {
+  switch (kind) {
+    case "Person":
+      return "Person";
+    case "Entity":
+      return "Entity";
+    default:
+      return kind;
+  }
+}
+
+/** The positions of a related party for each kind of holder, in the order of the form (due-diligence-entities R16). */
+export const positionsByKind: Record<string, { value: string; label: string }[]> = {
+  Trust: [
+    { value: "Trustee", label: "Trustee" },
+    { value: "Settlor", label: "Settlor" },
+    { value: "Protector", label: "Protector" },
+    { value: "Beneficiary", label: "Beneficiary" },
+  ],
+  Company: [
+    { value: "Director", label: "Director" },
+    { value: "Shareholder", label: "Shareholder" },
+    { value: "NomineeDirector", label: "Nominee director" },
+    { value: "NomineeShareholder", label: "Nominee shareholder" },
+  ],
+};
+
+export function positionLabel(name: string): string {
+  return [...positionsByKind.Trust, ...positionsByKind.Company].find((item) => item.value === name)?.label ?? name;
+}
+
+/** The basis of a beneficial owner (due-diligence-entities R17). */
+export function beneficialOwnerLabel(basis: string): string {
+  switch (basis) {
+    case "Ownership":
+      return "Beneficial owner, by ownership of more than 25 %";
+    case "Control":
+      return "Beneficial owner, by effective control";
+    default:
+      return basis;
+  }
+}
+
+/** Whether a party is under due diligence (due-diligence-entities R21); "Named only" has no tone. */
+export function underDueDiligenceLabel(under: boolean): string {
+  return under ? "Under due diligence" : "Named only";
+}
+
+/** What a related party is to the Customer, one line each, in the order of the "Words" table. */
+export function standingLines(party: {
+  positions?: string[];
+  beneficialOwner?: string[] | null;
+  actsOnBehalf?: boolean;
+  holdsLogin?: boolean;
+}): string[] {
+  return [
+    ...(party.positions ?? []).map(positionLabel),
+    ...(party.beneficialOwner ?? []).map(beneficialOwnerLabel),
+    ...(party.actsOnBehalf ? ["Acts on behalf of the customer"] : []),
+    ...(party.holdsLogin ? ["Holds the customer's login"] : []),
+  ];
+}
+
+/**
+ * The name of a party (adviser-portal-due-diligence-entities "Words"): the legal name of a person, the legal name of an
+ * entity, or "Not named yet" when neither holds anything.
+ */
+export function partyName(party: {
+  person?: { firstName: string | null; middleNames: string | null; familyName: string | null };
+  entity?: { legalName: string | null };
+}): string {
+  const name = party.person ? legalName(party.person) : (party.entity?.legalName ?? "");
+  return name === "" ? "Not named yet" : name;
 }

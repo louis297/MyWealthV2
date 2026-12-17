@@ -9,12 +9,15 @@ import {
   enhancedPart,
   enhancedRecord,
   evidence,
+  karori,
   noEvidence,
   noRecord,
   partyId,
   passport,
   record,
   renderDueDiligence,
+  robin,
+  robinId,
   saleAgreement,
   sourceOfWealth,
   sourceVerification,
@@ -197,6 +200,29 @@ describe("the form of the record (adviser-portal-due-diligence DD13, DD14)", () 
 
     await waitFor(() => expect(router.state.location.pathname).toBe(tabPath));
     expect(requestsTo(requests, "PUT", dd)).toHaveLength(0);
+  });
+
+  it("sends every related party of an individual as it was read, after the Customer entry (adviser-portal-due-diligence-entities EN2, EN20)", async () => {
+    const attorney = { ...robin, positions: [], beneficialOwner: null, authority: "Enduring power of attorney of 3 March 2028." };
+    const { requests } = renderForm(world({ record: record({ parties: [record().parties[0], attorney] }) }));
+
+    fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Jordy" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const body = await sentBody(requests);
+    expect(body.parties.map((party: { id: string }) => party.id)).toEqual([partyId, robinId]);
+    expect(body.parties[0].person.firstName).toBe("Jordy");
+    expect(body.parties[1]).toEqual({
+      id: robinId,
+      role: "Related",
+      person: { firstName: "Robin", middleNames: null, familyName: "Harper", dateOfBirth: "1971-09-04", address: { lines: karori.lines, country: "NZ" } },
+      positions: [],
+      beneficialOwner: null,
+      actsOnBehalf: true,
+      authority: "Enduring power of attorney of 3 March 2028.",
+      holdsLogin: true,
+      note: null,
+    });
   });
 
   it.each([
