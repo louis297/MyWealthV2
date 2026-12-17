@@ -54,4 +54,16 @@ describe("the words of the due diligence pages (DD28; adviser-portal-due-diligen
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !call.endsWith("/api$") && !call.endsWith("/api/"))).toEqual([]);
   });
+
+  // "marks no one as a beneficial owner" is the sentence of the form of a party, which says what the platform does not do.
+  it("never works out a beneficial owner or says that the parties behind a Customer are complete (adviser-portal-due-diligence-entities EN21)", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) =>
+      [
+        ...text.matchAll(
+          /\b(?:is|are|(?<!no one )as) (?:a |the )?beneficial owners?\b|\b(?:all|every) (?:the )?(?:parties|beneficial owners|people behind)\b(?! of)|\bparties are complete\b|\bfound everyone\b/gi,
+        ),
+      ].map((match) => `${file}: …${text.slice(Math.max(0, match.index - 20), match.index + 40)}…`),
+    );
+    expect(found).toEqual([]);
+  });
 });

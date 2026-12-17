@@ -10,41 +10,44 @@ import {
   useGetEvidenceQuery,
   useGetSubmissionsQuery,
   useRecordActionMutation,
-  useWithdrawVerificationMutation,
   type DueDiligenceRecord,
   type RecordAction,
   type RecordReview,
   type Submission,
-  type Verification,
   type Evidence,
-  type IdentityDocument,
+  noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import {
   changeStatus,
-  documentTypeLabel,
   levelLabel,
   missingLabel,
+  partyKindLabel,
+  partyMissingLabel,
+  partyName,
   recordStatus,
   riskRatingLabel,
+  standingLines,
+  underDueDiligenceLabel,
   unverifiedLabel,
 } from "@/features/dueDiligence/dueDiligenceLabels";
 import {
   AttentionText,
-  documentRoute,
   dueDiligenceRoute,
+  EntityParticularsBlock,
   LevelBlock,
   Line,
   ParticularsBlock,
+  partyRoute,
   RelationshipBlock,
   SubmissionLines,
   submissionRoute,
-  VerificationsTable,
 } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
+import { maxParties } from "@/features/dueDiligence/recordWrite";
+import { PartyEvidence } from "@/features/dueDiligence/PartyEvidence";
 import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
-import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
 import { reasonKindLabel, reviewDueWord } from "@/features/review/reviewLabels";
 import { hitKindLabel, screeningStateLabel } from "@/features/screening/screeningLabels";
 import { holdsCompliancePermissions } from "@/features/session/roles";
@@ -93,6 +96,7 @@ export function CustomerDueDiligenceTab() {
       <DecisionCard customerId={id} record={data} refetch={record.refetch} />
       <Particulars customerId={id} record={data} evidence={evidence.data} />
       <EvidenceSection customerId={id} record={data} evidence={evidence.data} />
+      <FormerParties customerId={id} evidence={evidence.data} />
       {hasRecord && submissions.data ? (
         <Section title="Submissions">
           <Card className="gap-0 py-0">
@@ -275,15 +279,36 @@ function RecordActions({
   );
 }
 
-/** "What is still to do": one line for each item of `missing` and each particular a party has unverified. */
+function lowerFirst(text: string) {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/**
+ * "What is still to do": one line for each item of `missing` and each particular a party has unverified.
+ * adviser-portal-due-diligence-entities "What is still to do": `RelatedParty` is no line, and for a record with more than
+ * an individual each party's lines have its name first; an individual with no related party reads as before (EN20).
+ */
 function StillToDo({ record }: { record: DueDiligenceRecord }) {
   const current = record.submission?.status ?? "None";
   if (record.ready || (current !== "None" && current !== "InPreparation")) {
     return null;
   }
+  const plain = (record.holderKind ?? "Individual") === "Individual" && record.parties.length <= 1;
   const lines = [
-    ...record.missing.map((name) => `${missingLabel(name)} is missing.`),
-    ...record.parties.flatMap((party) => (party.unverified ?? []).map((name) => `${unverifiedLabel(name)} is not verified.`)),
+    ...record.missing.filter((name) => name !== "RelatedParty").map((name) => `${missingLabel(name)} is missing.`),
+    ...record.parties.flatMap((party) => {
+      const unverified = party.unverified ?? [];
+      if (plain) {
+        return unverified.map((name) => `${unverifiedLabel(name)} is not verified.`);
+      }
+      const name = partyName(party);
+      return [
+        ...(party.role === "Related" ? (party.missing ?? []) : []).map(
+          (item) => `${name}: ${lowerFirst(partyMissingLabel(item))} is missing.`,
+        ),
+        ...unverified.map((item) => `${name}: ${lowerFirst(unverifiedLabel(item))} is not verified.`),
+      ];
+    }),
   ];
   if (lines.length === 0) {
     return null;
@@ -424,6 +449,119 @@ function customerVerification(record: DueDiligenceRecord, evidence: Evidence) {
   };
 }
 
+/** The buttons of a new related party: while the submission is in preparation, disabled with no record. */
+function AddPartyButtons({ customerId, record }: { customerId: string; record: DueDiligenceRecord }) {
+  const none = record.status === "None";
+  if ((!none && record.submission?.status !== "InPreparation") || record.parties.length >= maxParties) {
+    return null;
+  }
+  if (none) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled>
+          Add a person
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled>
+          Add an entity
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Link to={dueDiligenceRoute(customerId, "/parties/new?kind=person")} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+        Add a person
+      </Link>
+      <Link to={dueDiligenceRoute(customerId, "/parties/new?kind=entity")} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+        Add an entity
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-entities "Related parties": the related entries of the read, in its order, each with what
+ * it is, whether it is under due diligence and how much is still to do. The evidence of a party is on its page.
+ */
+function RelatedParties({ customerId, record }: { customerId: string; record: DueDiligenceRecord }) {
+  const related = record.parties.filter((party) => party.role === "Related");
+  const entityHolder = record.holderKind === "Company" || record.holderKind === "Trust";
+  return (
+    <Section title="Related parties" actions={<AddPartyButtons customerId={customerId} record={record} />}>
+      {record.status === "None" ? (
+        <Muted>Record the particulars first.</Muted>
+      ) : related.length === 0 ? (
+        <Muted>
+          {entityHolder
+            ? "No related party yet. Add the trustees, the directors, the people who own or control the customer, and the person who acts for it."
+            : "No related party. Add one when someone else acts for this customer, or owns or controls what the customer holds."}
+        </Muted>
+      ) : (
+        <Card className="gap-0 py-0">
+          <CardContent className="px-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>What it is</TableHead>
+                  <TableHead>Due diligence</TableHead>
+                  <TableHead>Still to do</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {related.map((party) => {
+                  const missing = party.missing ?? [];
+                  const unverified = party.unverified ?? [];
+                  return (
+                    <TableRow key={party.id}>
+                      <TableCell className="min-w-40 whitespace-normal">
+                        <Link to={partyRoute(customerId, party.id)} className={recordLinkClass}>
+                          {partyName(party)}
+                        </Link>
+                        <span className="block text-xs text-muted-foreground">{partyKindLabel(party.kind)}</span>
+                      </TableCell>
+                      <TableCell className="min-w-56 whitespace-normal">
+                        {standingLines(party).map((line) => (
+                          <span key={line} className="block">
+                            {line}
+                          </span>
+                        ))}
+                      </TableCell>
+                      <TableCell>{underDueDiligenceLabel(party.underDueDiligence ?? false)}</TableCell>
+                      <TableCell>
+                        {missing.length + unverified.length > 0 ? (
+                          <AttentionText>{`${missing.length} missing, ${unverified.length} not verified`}</AttentionText>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </Section>
+  );
+}
+
+/** The block Particulars of the Customer party, a person or an entity. */
+function CustomerParticulars({ record, evidence }: { record: DueDiligenceRecord; evidence: Evidence }) {
+  const party = record.parties.find((item) => item.role === "Customer");
+  if (!party) {
+    return null;
+  }
+  const verification = {
+    unverified: party.unverified ?? [],
+    verifications: evidence.parties.find((item) => item.id === party.id)?.verifications ?? [],
+  };
+  return party.entity ? (
+    <EntityParticularsBlock holderKind={record.holderKind} entity={party.entity} verification={verification} />
+  ) : (
+    <ParticularsBlock holderKind={record.holderKind} person={party.person ?? noPerson} verification={verification} />
+  );
+}
+
 /** adviser-portal-due-diligence "Particulars and relationship": the content of the current submission. */
 function Particulars({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
   if (record.parties.length === 0) {
@@ -432,6 +570,7 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
         <Section title="Particulars">
           <Muted>No due diligence record yet.</Muted>
         </Section>
+        <RelatedParties customerId={customerId} record={record} />
         <LevelBlock level={null} enhanced={null} indicators={record.indicators} />
       </>
     );
@@ -447,46 +586,20 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
           .
         </p>
       ) : null}
-      {record.parties.map((party) => (
-        <ParticularsBlock
-          key={party.id}
-          holderKind={record.holderKind}
-          person={party.person}
-          verification={{
-            unverified: party.unverified ?? [],
-            verifications: evidence.parties.find((item) => item.id === party.id)?.verifications ?? [],
-          }}
-        />
-      ))}
+      <CustomerParticulars record={record} evidence={evidence} />
+      <RelatedParties customerId={customerId} record={record} />
       <RelationshipBlock relationship={record.relationship} verification={customerVerification(record, evidence)} />
       <LevelBlock level={record.level} enhanced={record.enhanced} indicators={record.indicators} />
     </>
   );
 }
 
-/** adviser-portal-due-diligence "Evidence of identity". */
+/** adviser-portal-due-diligence "Evidence of identity": the evidence of the Customer party. */
 function EvidenceSection({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
-  const [withdrawing, setWithdrawing] = useState<Verification | null>(null);
-  const [sendWithdraw, withdrawState] = useWithdrawVerificationMutation();
-  const [messages, setMessages] = useState<string[]>([]);
-  // due-diligence-decision R8: no verification is recorded or withdrawn while the record is submitted.
-  const submitted = record.submission?.status === "Submitted";
-
-  async function withdraw(reason: string) {
-    if (!withdrawing) {
-      return;
-    }
-    setMessages([]);
-    try {
-      await sendWithdraw({ customerId, verificationId: withdrawing.id, reason }).unwrap();
-      setWithdrawing(null);
-    } catch (error: unknown) {
-      setWithdrawing(null);
-      setMessages(problemsOf(error).general);
-    }
-  }
-
-  if (record.status === "None" || evidence.parties.length === 0) {
+  // adviser-portal-due-diligence-entities "Evidence": the tab shows the evidence of the Customer party; the evidence of a
+  // related party is on its page, and a former party is listed under Former parties.
+  const customerParty = evidence.parties.find((party) => party.role === "Customer" && !party.former);
+  if (record.status === "None" || !customerParty) {
     return (
       <Section title="Evidence of identity">
         <Muted>Record the particulars first. Evidence belongs to a record.</Muted>
@@ -495,183 +608,51 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
   }
   return (
     <Section title="Evidence of identity">
-      <Messages messages={messages} />
-      <TextDialog
-        open={withdrawing !== null}
-        title="Withdraw the verification"
-        label="Reason"
-        sentence="A withdrawn verification stays on the record and cannot be put back."
-        confirmLabel="Withdraw"
-        busy={withdrawState.isLoading}
-        onConfirm={(reason) => void withdraw(reason)}
-        onClose={() => setWithdrawing(null)}
-      />
-      {evidence.parties.map((party) => (
-        <div key={party.id} className="flex flex-col gap-4">
-          <Section
-            title="Identity documents"
-            actions={<RecordDocument customerId={customerId} documents={party.documents} group="identity" />}
-          >
-            <DocumentsTable customerId={customerId} documents={party.documents.filter((item) => item.group !== "Supporting")} />
-          </Section>
-          <Section
-            title="Supporting documents"
-            actions={<RecordDocument customerId={customerId} documents={party.documents} group="supporting" />}
-          >
-            <SupportingDocumentsTable
-              customerId={customerId}
-              documents={party.documents.filter((item) => item.group === "Supporting")}
-            />
-          </Section>
-          <Section
-            title="Verifications"
-            actions={
-              submitted ? null : (
-                <Link
-                  to={dueDiligenceRoute(customerId, "/verifications/new")}
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                >
-                  Record a verification
-                </Link>
-              )
-            }
-          >
-            {submitted ? <p className="text-sm text-muted-foreground">{submittedSentence}</p> : null}
-            <VerificationsTable
-              customerId={customerId}
-              verifications={party.verifications}
-              documents={party.documents}
-              action={
-                submitted
-                  ? undefined
-                  : (item) =>
-                      item.withdrawn ? null : (
-                        <Button type="button" variant="outline" size="sm" onClick={() => setWithdrawing(item)}>
-                          Withdraw
-                        </Button>
-                      )
-              }
-            />
-          </Section>
-        </div>
-      ))}
+      <PartyEvidence customerId={customerId} record={record} party={customerParty} />
     </Section>
   );
 }
 
 /**
- * The button of a table of documents, which opens the form for its group; at the limit of 20 documents of both groups
- * together (due-diligence-enhanced R21), its sentence in the place of the button.
+ * adviser-portal-due-diligence-entities "Former parties": the parties of the evidence read that are not in the current
+ * submission, by the name the read gives, with the number of their documents and verifications.
  */
-function RecordDocument({
-  customerId,
-  documents,
-  group,
-}: {
-  customerId: string;
-  documents: IdentityDocument[];
-  group: "identity" | "supporting";
-}) {
-  if (documents.length >= 20) {
-    return <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>;
+function FormerParties({ customerId, evidence }: { customerId: string; evidence: Evidence }) {
+  const former = evidence.parties.filter((party) => party.former);
+  if (former.length === 0) {
+    return null;
   }
   return (
-    <Link
-      to={dueDiligenceRoute(customerId, `/documents/new?group=${group}`)}
-      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-    >
-      {group === "identity" ? "Record an identity document" : "Record a supporting document"}
-    </Link>
-  );
-}
-
-/** The type as a link to the page of the document, with its description under it. */
-function DocumentCell({ customerId, document }: { customerId: string; document: IdentityDocument }) {
-  return (
-    <TableCell>
-      <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
-        {documentTypeLabel(document.type)}
-      </Link>
-      {document.description ? <span className="block text-xs text-muted-foreground">{document.description}</span> : null}
-    </TableCell>
-  );
-}
-
-/** adviser-portal-due-diligence-enhanced "Evidence": a supporting document has no number, expiry or same number. */
-function SupportingDocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
-  if (documents.length === 0) {
-    return <Muted>No supporting document.</Muted>;
-  }
-  return (
-    <Card className="gap-0 py-0">
-      <CardContent className="px-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Document</TableHead>
-              <TableHead>Issued by</TableHead>
-              <TableHead>Issued</TableHead>
-              <TableHead>Copies</TableHead>
-              <TableHead>In evidence</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {documents.map((document) => (
-              <TableRow key={document.id}>
-                <DocumentCell customerId={customerId} document={document} />
-                <TableCell>{document.issuingCountryName}</TableCell>
-                <TableCell>{document.issueDate}</TableCell>
-                <TableCell>{document.copies.length}</TableCell>
-                <TableCell>{document.inEvidence ? "Yes" : null}</TableCell>
+    <Section title="Former parties">
+      <p className="text-sm">These parties were in an earlier submission. Their evidence stays on the record.</p>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Kind</TableHead>
+                <TableHead>Documents</TableHead>
+                <TableHead>Verifications</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
-  if (documents.length === 0) {
-    return <Muted>No document recorded.</Muted>;
-  }
-  return (
-    <Card className="gap-0 py-0">
-      <CardContent className="px-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Document</TableHead>
-              <TableHead>Issued by</TableHead>
-              <TableHead>Number</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead>Copies</TableHead>
-              <TableHead>In evidence</TableHead>
-              <TableHead>Same number</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {documents.map((document) => (
-              <TableRow key={document.id}>
-                <DocumentCell customerId={customerId} document={document} />
-                <TableCell>{document.issuingCountryName}</TableCell>
-                <TableCell>{document.number}</TableCell>
-                <TableCell>
-                  {document.expiryDate ? `${document.expiryDate}${document.expired ? " (expired)" : ""}` : null}
-                </TableCell>
-                <TableCell>{document.copies.length}</TableCell>
-                <TableCell>{document.inEvidence ? "Yes" : null}</TableCell>
-                <TableCell>
-                  {document.sameNumber.customers.length > 0 || document.sameNumber.elsewhere ? (
-                    <AttentionText>Also recorded for another customer</AttentionText>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+            </TableHeader>
+            <TableBody>
+              {former.map((party) => (
+                <TableRow key={party.id}>
+                  <TableCell>
+                    <Link to={partyRoute(customerId, party.id)} className={recordLinkClass}>
+                      {party.name ?? "Former party"}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{partyKindLabel(party.kind)}</TableCell>
+                  <TableCell>{party.documents.length}</TableCell>
+                  <TableCell>{party.verifications.length}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </Section>
   );
 }

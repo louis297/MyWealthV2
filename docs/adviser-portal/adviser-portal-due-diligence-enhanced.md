@@ -59,11 +59,10 @@ Session stays the BFF cookie. All calls go through `/api`.
 - On the form of a verification: `Address`, `SourceOfWealth` and `SourceOfFunds`, with the note.
 - On the decision card: the level of the submission, and a rating that needs the enhanced level said before the form is sent.
 - On the page of a submission and in the submissions table: the level, the enhanced part and the indicators a decision kept.
-- A guard on the form of the record for a record that is not of an `Individual`.
+- A guard on the form of the record for a record that is not of an `Individual`. It goes with [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) (accepted 2026-12-18), which writes every kind.
 
 **Out**
 
-- A company and a trust: the circumstances `PersonalAssetVehicle` and `NomineeArrangement`, the statement of a trust (`riskMitigated`), and the address of a related party. [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md).
 - The message of a match as a politically exposed person on the decision card. [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17), which also gives the two indicators of screening the words in "Words".
 - A help text on which document is enough for a source. The form says what each type is (point 6).
 - A form for `requiresEnhanced` of a rating. A SystemAdmin writes the list with the Tenant; the Back Office form is a spec of its own.
@@ -122,6 +121,8 @@ These join the functions of `dueDiligenceLabels.ts` ([adviser-portal-due-diligen
 | `circumstances` `PoliticallyExposedPerson` | A politically exposed person |
 | `circumstances` `UnusualTransactions` | A complex or unusually large transaction, or an unusual pattern of transactions |
 | `circumstances` `AssessedRisk` | The level of risk, as your firm assessed it |
+| `circumstances` `PersonalAssetVehicle` | A trust or another vehicle for holding personal assets ([adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) "Words") |
+| `circumstances` `NomineeArrangement` | A company with a nominee shareholder, shares in bearer form, or a nominee director (the same) |
 | `examines` `SourceOfWealth`; `missing` and `unverified` `SourceOfWealth` | Source of wealth |
 | `examines` `SourceOfFunds`; `missing` and `unverified` `SourceOfFunds` | Source of funds |
 | `unverified` `Address` | Address |
@@ -167,7 +168,7 @@ These join the functions of `dueDiligenceLabels.ts` ([adviser-portal-due-diligen
 - **Every body carries both fields.** `enhanced` is `null` or the object, and `relationship.sourceOfWealth` is the text or `null`. The form never leaves either out.
 - A change of the text of a source that a verification in force covers ends the cover (R25). Over the two text areas, when a verification in force verified either: "Changing the text of a source means it has to be verified again."
 
-**The guard.** When the record read has a `holderKind` other than `Individual`, the form is not shown. In its place: "This is the record of a company or a trust. This page cannot change it yet." and a link to the tab. The form of today sends `Individual` and one party for every record; for a record of an entity that is another document than the one it read. The guard goes when [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) lands (point 8).
+**The guard.** Gone since [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) (accepted 2026-12-18): the form writes every kind of holder and every party. Until then: when the record read has a `holderKind` other than `Individual`, the form is not shown. In its place: "This is the record of a company or a trust. This page cannot change it yet." and a link to the tab. The form of today sends `Individual` and one party for every record; for a record of an entity that is another document than the one it read. The guard goes when [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) lands (point 8).
 
 ---
 
@@ -290,7 +291,7 @@ For a supporting document:
 | ED2 | Every `PUT` of the form carries `enhanced`, `null` at the standard level and `{ circumstances, reason, examines }` at the enhanced level, and `relationship.sourceOfWealth`, the text or `null`. A record read with an enhanced part and saved with nothing changed is sent with the same enhanced part and the same source of wealth. |
 | ED3 | With indicators on the read, the form lists them over the level with the sentence that they are facts. With none it shows nothing there. Choosing "Standard due diligence" on a record read with an enhanced part shows the sentence of what is removed and what stays. |
 | ED4 | A 400 of the write is at its field: `errors.Circumstances`, `errors.Reason`, `errors.Examines`, `errors.SourceOfWealth`. |
-| ED5 | A record whose `holderKind` is not `Individual` shows the sentence of the guard and no form, and the page sends no `PUT`. |
+| ED5 | Withdrawn by [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) (accepted 2026-12-18): the form of the record writes a company and a trust (EN1, EN2). Before it: a record whose `holderKind` is not `Individual` showed the sentence of the guard and no form, and the page sent no `PUT`. |
 | ED6 | The status card shows "Level: Standard due diligence" or "Level: Enhanced due diligence". What is still to do lists `SourceOfWealth` and `SourceOfFunds` of `missing` and `Address`, `SourceOfWealth` and `SourceOfFunds` of `unverified` with their words. |
 | ED7 | The block "Level of due diligence" shows the level, and at the enhanced level the circumstances, the reason and what the firm examines; then the indicators of the read, or "Nothing that the platform looks at." An indicator the page does not know is printed by its name. |
 | ED8 | Relationship shows "Source of wealth". Beside the address and each source: "Not verified" when `unverified` names it; "verified by <name> on <day>" for the newest verification in force that verified it and kept what the record holds now; nothing otherwise. A verification that kept another text shows no such line. |
@@ -403,7 +404,6 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Still open
 
-- The circumstances and the statement of a trust and of a company with a nominee: [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md).
 - A help text on evidence of a source.
 - The Back Office form for the risk ratings of a firm, with `requiresEnhanced`.
 - The level on the Customers list.
@@ -451,3 +451,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-17 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-17 | Landed as written, in six cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
 | 2026-12-17 | With [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md), accepted: "Words" gains the two indicators of screening; "Out" and "Still open" no longer hold them |
+| 2026-12-18 | With [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md), accepted: the guard and ED5 go; "Words" gains the two circumstances of a company and a trust; "Out" and "Still open" no longer hold them |
+| 2026-12-18 | With [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md), landed: the form of the record has no guard and writes every kind. No rule changed |

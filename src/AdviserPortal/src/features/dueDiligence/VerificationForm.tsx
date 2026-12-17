@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { FormActions, Messages, Muted, recordLinkClass, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,9 +10,11 @@ import {
   useGetEvidenceQuery,
   useRecordVerificationMutation,
   type IdentityDocument,
+  type Party,
+  noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
-import { documentTypeLabel, legalName } from "@/features/dueDiligence/dueDiligenceLabels";
-import { addressText, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { documentTypeLabel, legalName, partyName } from "@/features/dueDiligence/dueDiligenceLabels";
+import { addressText, dueDiligenceRoute, partyRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
 
@@ -43,9 +45,12 @@ function today() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-/** adviser-portal-due-diligence-enhanced "The form of a verification": a supporting document by its type and description. */
+/**
+ * adviser-portal-due-diligence-enhanced "The form of a verification": a supporting document by its type and description;
+ * an entity document too (adviser-portal-due-diligence-entities).
+ */
 function documentLabel(document: IdentityDocument) {
-  if (document.group === "Supporting") {
+  if (document.group === "Supporting" || document.group === "Entity") {
     return [documentTypeLabel(document.type), document.description].filter((part) => part).join(", ");
   }
   return [
@@ -58,14 +63,26 @@ function documentLabel(document: IdentityDocument) {
     .join(", ");
 }
 
-/** What a verification may verify (due-diligence-enhanced R23), in the order of the form; the sources on the Customer party only. */
-const particulars = [
-  { value: "Name", label: "Name" },
-  { value: "DateOfBirth", label: "Date of birth" },
-  { value: "Address", label: "Address" },
-  { value: "SourceOfWealth", label: "Source of wealth", customerOnly: true },
-  { value: "SourceOfFunds", label: "Source of funds", customerOnly: true },
-];
+/**
+ * What a verification may verify of a party (due-diligence-enhanced R23, due-diligence-entities R29), in the order of the
+ * form: a person's name and date of birth, an entity's name and structure, the address, the authority of a party that
+ * acts on behalf, and the sources on the Customer party only.
+ */
+function particularsOf(party: Party) {
+  const entity = party.kind === "Entity";
+  return [
+    { value: "Name", label: entity ? "Legal name and registration number" : "Name" },
+    entity ? { value: "Structure", label: "Structure" } : { value: "DateOfBirth", label: "Date of birth" },
+    { value: "Address", label: "Address" },
+    ...(party.actsOnBehalf ? [{ value: "Authority", label: "Authority to act" }] : []),
+    ...(party.role === "Customer"
+      ? [
+          { value: "SourceOfWealth", label: "Source of wealth" },
+          { value: "SourceOfFunds", label: "Source of funds" },
+        ]
+      : []),
+  ];
+}
 
 const sources = ["SourceOfWealth", "SourceOfFunds"];
 
@@ -75,9 +92,13 @@ export const submittedSentence = "The record is submitted. Return it to preparat
  * adviser-portal-due-diligence "The form of a verification": the statement of a person that they verified the name
  * or the date of birth, by a method and from documents. It carries no name and no date of birth: the server copies
  * them from the record whose row version it sends.
+ * adviser-portal-due-diligence-entities "A verification": `?party=` records it for that party, names it in the title and
+ * returns to its page; with none it is the Customer party's. A former party takes none (due-diligence-entities R43).
  */
 export function VerificationForm() {
   const { id = "" } = useParams();
+  const [search] = useSearchParams();
+  const partyParam = search.get("party");
   const navigate = useNavigate();
   const record = useGetDueDiligenceQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const evidence = useGetEvidenceQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
@@ -111,34 +132,69 @@ export function VerificationForm() {
       </Section>
     );
   }
-  const party = record.data.parties[0];
+  const party = partyParam
+    ? record.data.parties.find((item) => item.id === partyParam)
+    : record.data.parties.find((item) => item.role === "Customer");
+  if (partyParam && !party) {
+    const former = evidence.data.parties.find((item) => item.id === partyParam && item.former);
+    return former ? (
+      <Section title="Record a verification">
+        <p className="text-sm">This party is not in the current submission.</p>
+        <p className="text-sm">
+          <Link to={partyRoute(id, former.id)} className={recordLinkClass}>
+            Back to the party
+          </Link>
+        </p>
+      </Section>
+    ) : (
+      <Muted>Not found</Muted>
+    );
+  }
   const evidenceParty = evidence.data.parties.find((item) => item.id === party?.id);
   if (!party || !evidenceParty) {
     return <Muted>Record the particulars first. Evidence belongs to a record.</Muted>;
   }
 
-  const person = party.person;
+  const partyId = party.id;
+  const forParty = party.role !== "Customer";
+  const back = forParty ? partyRoute(id, party.id) : tab;
+  const person = party.person ?? noPerson;
+  const entity = party.entity;
+  const address = entity ? entity.address : person.address;
   const relationship = record.data.relationship;
-  const offered = particulars.filter((item) => !item.customerOnly || party.role === "Customer");
+  const offered = particularsOf(party);
   const held: Record<string, boolean> = {
-    Name: person.familyName !== null,
+    Name: entity ? entity.legalName !== null : person.familyName !== null,
     DateOfBirth: person.dateOfBirth !== null,
-    Address: person.address !== null,
+    Address: address !== null,
+    Structure: entity?.structure != null,
+    Authority: party.authority != null,
     SourceOfWealth: relationship.sourceOfWealth !== null,
     SourceOfFunds: relationship.sourceOfFunds !== null,
   };
   // A particular the record no longer holds, after a 409, is unticked: what is sent and stated is what is offered and held.
   const chosen = offered.map((item) => item.value).filter((value) => verifies.includes(value) && held[value]);
+  const structureParts = entity
+    ? [entity.legalForm, entity.countryName, entity.formedOn ? `formed on ${entity.formedOn}` : null].filter((part) => part)
+    : [];
   const statement = [
-    chosen.includes("Name") ? `the name ${legalName(person)}` : null,
+    chosen.includes("Name")
+      ? entity
+        ? `the legal name ${entity.legalName}${entity.registrationNumber ? ` and its registration number ${entity.registrationNumber}` : ", with no registration number"}`
+        : `the name ${legalName(person)}`
+      : null,
     chosen.includes("DateOfBirth") ? `the date of birth ${person.dateOfBirth}` : null,
-    chosen.includes("Address") && person.address ? `the address ${addressText(person.address)}` : null,
+    chosen.includes("Structure") ? `the structure: ${[...structureParts, "and the text of the structure"].join(", ")}` : null,
+    chosen.includes("Address") && address ? `the address ${addressText(address)}` : null,
+    chosen.includes("Authority") ? `the authority "${party.authority}"` : null,
     chosen.includes("SourceOfWealth") ? `the source of wealth "${relationship.sourceOfWealth}"` : null,
     chosen.includes("SourceOfFunds") ? `the source of funds "${relationship.sourceOfFunds}"` : null,
   ].filter((part) => part);
   const sourceTicked = chosen.some((value) => sources.includes(value));
+  const structureTicked = chosen.includes("Structure");
   const documentsInOrder = [
-    ...evidenceParty.documents.filter((document) => document.group !== "Supporting"),
+    ...evidenceParty.documents.filter((document) => document.group === "Identity"),
+    ...evidenceParty.documents.filter((document) => document.group === "Entity"),
     ...evidenceParty.documents.filter((document) => document.group === "Supporting"),
   ];
   const electronic = method === "Electronic";
@@ -155,7 +211,7 @@ export function VerificationForm() {
     try {
       await recordVerification({
         customerId: id,
-        partyId: party.id,
+        partyId,
         body: {
           verifies: chosen,
           method,
@@ -167,7 +223,7 @@ export function VerificationForm() {
           rowVersion,
         },
       }).unwrap();
-      void navigate(tab);
+      void navigate(back);
     } catch (error: unknown) {
       if (isConflict(error)) {
         setStale(true);
@@ -180,7 +236,7 @@ export function VerificationForm() {
 
   const fields = problems.fields;
   return (
-    <Section title="Record a verification">
+    <Section title={forParty ? `Record a verification for ${partyName(party)}` : "Record a verification"}>
       {stale ? (
         <p className="text-sm text-status-attention-foreground">
           The record changed. Check the particulars below, then save again.
@@ -260,10 +316,13 @@ export function VerificationForm() {
               </>
             ) : null}
             <Field width="full">
-              <FieldLabel htmlFor="dd-verification-note">{method === "Other" || sourceTicked ? "Note (required)" : "Note"}</FieldLabel>
+              <FieldLabel htmlFor="dd-verification-note">{method === "Other" || sourceTicked || structureTicked ? "Note (required)" : "Note"}</FieldLabel>
               <Textarea id="dd-verification-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
               {sourceTicked ? (
                 <p className="text-xs text-muted-foreground">Say what the documents showed and what you concluded.</p>
+              ) : null}
+              {structureTicked ? (
+                <p className="text-xs text-muted-foreground">Say what the documents showed about who owns and controls the entity.</p>
               ) : null}
               <FieldMessages messages={fields.Note} />
             </Field>
@@ -277,7 +336,7 @@ export function VerificationForm() {
               <Button type="submit" disabled={saving.isLoading}>
                 Save
               </Button>
-              <Link to={tab} className={cn(buttonVariants({ variant: "outline" }))}>
+              <Link to={back} className={cn(buttonVariants({ variant: "outline" }))}>
                 Cancel
               </Link>
             </FormActions>

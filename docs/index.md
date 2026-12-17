@@ -18,7 +18,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
-| 2026-12-17 | [Adviser Portal — Company and trust pages](adviser-portal/adviser-portal-due-diligence-entities.md) | review | adviser-portal |
+| 2026-12-17 | [Adviser Portal — Company and trust pages](adviser-portal/adviser-portal-due-diligence-entities.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Due diligence file and end of relationship pages](adviser-portal/adviser-portal-due-diligence-file.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Identity check pages](adviser-portal/adviser-portal-due-diligence-identity-checks.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Reliance pages](adviser-portal/adviser-portal-due-diligence-reliance.md) | review | adviser-portal |

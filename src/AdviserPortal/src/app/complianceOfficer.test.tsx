@@ -153,4 +153,11 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
+
+  it("opens the form of a new party under the tab Due diligence (adviser-portal-due-diligence-entities Routes)", async () => {
+    renderPortal(officer(), appRoutes, `/customers/${customerId}/due-diligence/parties/new?kind=person`, handler);
+
+    expect(await screen.findByRole("heading", { name: "Add a person" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
 });

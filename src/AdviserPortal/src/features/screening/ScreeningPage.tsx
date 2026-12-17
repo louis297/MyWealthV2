@@ -5,8 +5,8 @@ import { ConflictNotice, FormActions, Messages, Muted, recordLinkClass, Section,
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useGetDueDiligenceQuery, type DueDiligenceRecord, type Party } from "@/features/dueDiligence/dueDiligenceApi";
-import { legalName } from "@/features/dueDiligence/dueDiligenceLabels";
+import { noPerson, useGetDueDiligenceQuery, type DueDiligenceRecord, type Party } from "@/features/dueDiligence/dueDiligenceApi";
+import { legalName, partyName as partyNameOf } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { HitActions } from "@/features/screening/HitActions";
@@ -44,7 +44,7 @@ function lower(text: string) {
 /** The name of a party, from the staff read, found by its id (the screening read gives parties by id). */
 function partyName(record: DueDiligenceRecord, partyId: string) {
   const party = record.parties.find((item) => item.id === partyId);
-  return party ? legalName(party.person) : "A party";
+  return party ? partyNameOf(party) : "A party";
 }
 
 /** The name and the date of birth a screening kept. */
@@ -174,7 +174,7 @@ function PartySection({
   const [messages, setMessages] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
   // R10: a party with no family name or no date of birth is not screened.
-  const screenable = recordParty?.person.familyName && recordParty.person.dateOfBirth ? recordParty.person : null;
+  const screenable = recordParty?.person?.familyName && recordParty.person.dateOfBirth ? recordParty.person : null;
 
   async function askAgain() {
     if (!screenable || !window.confirm(`A new screening of ${legalName(screenable)}, born ${screenable.dateOfBirth}, is sent to the provider.`)) {
@@ -279,8 +279,9 @@ function onTheRecord(party: Party | undefined) {
   if (!party) {
     return null;
   }
-  const born = party.person.dateOfBirth ? `, born ${party.person.dateOfBirth}` : "";
-  return `On the record: ${legalName(party.person)}${born}.`;
+  const person = party.person ?? noPerson;
+  const born = person.dateOfBirth ? `, born ${person.dateOfBirth}` : "";
+  return `On the record: ${legalName(person)}${born}.`;
 }
 
 /** "The hits of a party": one card for each hit, as the read carries it. */

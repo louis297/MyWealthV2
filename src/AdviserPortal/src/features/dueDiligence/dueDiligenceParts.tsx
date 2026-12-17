@@ -10,6 +10,7 @@ import type {
   Decision,
   Discarded,
   Enhanced,
+  Entity,
   IdentityDocument,
   Person,
   Relationship,
@@ -20,6 +21,7 @@ import {
   circumstanceLabel,
   documentTypeLabel,
   examinedLabel,
+  holderKindLabel,
   indicatorLabel,
   legalName,
   levelLabel,
@@ -41,6 +43,11 @@ export function documentRoute(customerId: string, documentId: string) {
 
 export function submissionRoute(customerId: string, number: number) {
   return dueDiligenceRoute(customerId, `/submissions/${number}`);
+}
+
+/** adviser-portal-due-diligence-entities "Routes": the page of one party. */
+export function partyRoute(customerId: string, partyId: string) {
+  return dueDiligenceRoute(customerId, `/parties/${partyId}`);
 }
 
 /** A line of the status card. */
@@ -215,6 +222,11 @@ function keptEquals(item: Verification, particular: string, now: { address?: Add
       return item.verified.sourceOfWealth !== null && item.verified.sourceOfWealth === now.text;
     case "SourceOfFunds":
       return item.verified.sourceOfFunds !== null && item.verified.sourceOfFunds === now.text;
+    // due-diligence-entities R29: the cover of a structure or an authority ends with a change of one letter.
+    case "Structure":
+      return typeof item.verified.structure === "string" && item.verified.structure === now.text;
+    case "Authority":
+      return typeof item.verified.authority === "string" && item.verified.authority === now.text;
     default:
       return false;
   }
@@ -226,7 +238,7 @@ function keptEquals(item: Verification, particular: string, now: { address?: Add
  * `verifies` and kept what the record holds now; otherwise nothing. `unverified` names only what the level asks for, so the page
  * compares.
  */
-function ComparedNote({
+export function ComparedNote({
   particular,
   unverified,
   verifications,
@@ -266,14 +278,15 @@ function Prose({ children }: { children: ReactNode }) {
 
 /**
  * The block Particulars of one party. With `verification`, each of the name and the date of birth has the line of
- * the newest verification in force that covers it, or "Not verified".
+ * the newest verification in force that covers it, or "Not verified". With no `holderKind`, as on the page of a related
+ * party, the kind of holder is not shown.
  */
 export function ParticularsBlock({
   holderKind,
   person,
   verification,
 }: {
-  holderKind: string | null;
+  holderKind?: string | null;
   person: Person;
   verification?: { unverified: string[]; verifications: Verification[] };
 }) {
@@ -283,7 +296,9 @@ export function ParticularsBlock({
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Kind of holder">{holderKind ?? notProvided}</DetailItem>
+            {holderKind !== undefined ? (
+              <DetailItem label="Kind of holder">{holderKind ? holderKindLabel(holderKind) : notProvided}</DetailItem>
+            ) : null}
             <DetailItem label="Legal name">
               {name || notProvided}
               {verification ? <VerifiedNote particular="Name" {...verification} /> : null}
@@ -309,6 +324,82 @@ export function ParticularsBlock({
                 <ComparedNote particular="Address" {...verification} now={{ address: person.address }} />
               ) : null}
             </DetailItem>
+          </DetailGrid>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
+/** The lines of an address and the name of its country, one a line. */
+function AddressLines({ address }: { address: Address | null }) {
+  if (!address) {
+    return <>{notProvided}</>;
+  }
+  return (
+    <>
+      {address.lines.map((line, index) => (
+        <span key={index} className="block">
+          {line}
+        </span>
+      ))}
+      <span className="block">{address.countryName}</span>
+    </>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-entities "Particulars": the Customer party of a company or a trust, or a related entity.
+ * With `verification`, the legal name, the structure and the address each have the line of their verification; for
+ * the Customer party of a trust, `holderKind` `Trust`, the classes of beneficiaries and the charitable objects follow.
+ */
+export function EntityParticularsBlock({
+  holderKind,
+  entity,
+  verification,
+  title = "Particulars",
+}: {
+  holderKind?: string | null;
+  entity: Entity;
+  verification?: { unverified: string[]; verifications: Verification[] };
+  title?: string;
+}) {
+  return (
+    <Section title={title}>
+      <Card>
+        <CardContent>
+          <DetailGrid>
+            {holderKind !== undefined ? (
+              <DetailItem label="Kind of holder">{holderKind ? holderKindLabel(holderKind) : notProvided}</DetailItem>
+            ) : null}
+            <DetailItem label="Legal name">
+              <Prose>{entity.legalName ?? notProvided}</Prose>
+              {verification ? <VerifiedNote particular="Name" {...verification} /> : null}
+            </DetailItem>
+            <DetailItem label="Legal form">
+              <Prose>{entity.legalForm ?? notProvided}</Prose>
+            </DetailItem>
+            <DetailItem label="Formed under the law of">{entity.countryName ?? entity.country ?? notProvided}</DetailItem>
+            <DetailItem label="Registration number">{entity.registrationNumber ?? notProvided}</DetailItem>
+            <DetailItem label="Formed on">{entity.formedOn ?? notProvided}</DetailItem>
+            <DetailItem label="Registered office or address">
+              <AddressLines address={entity.address} />
+              {verification ? <ComparedNote particular="Address" {...verification} now={{ address: entity.address }} /> : null}
+            </DetailItem>
+            <DetailItem label="Ownership and control structure">
+              <Prose>{entity.structure ?? notProvided}</Prose>
+              {verification ? <ComparedNote particular="Structure" {...verification} now={{ text: entity.structure }} /> : null}
+            </DetailItem>
+            {holderKind === "Trust" ? (
+              <>
+                <DetailItem label="Classes of beneficiaries">
+                  <Prose>{entity.beneficiaryClasses ?? notProvided}</Prose>
+                </DetailItem>
+                <DetailItem label="Charitable objects">
+                  <Prose>{entity.charitableObjects ?? notProvided}</Prose>
+                </DetailItem>
+              </>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>
@@ -405,6 +496,17 @@ export function LevelBlock({
                 <DetailItem label="The firm examines">
                   <Lines items={enhanced.examines.map(examinedLabel)} />
                 </DetailItem>
+                {enhanced.riskMitigated ? (
+                  // adviser-portal-due-diligence-entities "Level of due diligence" (due-diligence-entities R27).
+                  <DetailItem label="Satisfied without verification">
+                    <Prose>{enhanced.riskMitigated}</Prose>
+                    <Prose>
+                      <span className="text-muted-foreground">
+                        The record asks for no verification of an address or of a source while this stands.
+                      </span>
+                    </Prose>
+                  </DetailItem>
+                ) : null}
               </>
             ) : null}
             {indicators !== undefined ? (
@@ -483,7 +585,14 @@ export function VerificationsTable({
               const rows = [
                 <TableRow key={item.id}>
                   <TableCell className="min-w-64 whitespace-normal">
-                    {item.verifies.includes("Name") ? <span className="block">Name: {legalName(item.verified)}</span> : null}
+                    {item.verifies.includes("Name") ? (
+                      <span className="block">
+                        Name:{" "}
+                        {item.verified.legalName
+                          ? [item.verified.legalName, item.verified.registrationNumber].filter((part) => part).join(", ")
+                          : legalName(item.verified)}
+                      </span>
+                    ) : null}
                     {item.verifies.includes("DateOfBirth") ? (
                       <span className="block">Date of birth: {item.verified.dateOfBirth}</span>
                     ) : null}
@@ -498,6 +607,19 @@ export function VerificationsTable({
                         <span className="block">{item.verified.address.countryName}</span>
                       </span>
                     ) : null}
+                    {item.verifies.includes("Structure") ? (
+                      // adviser-portal-due-diligence-entities "A verification": what a verification of a structure kept.
+                      <span className="block">
+                        <span className="block">
+                          Structure:{" "}
+                          {[item.verified.legalForm, item.verified.countryName, item.verified.formedOn ? `formed on ${item.verified.formedOn}` : null]
+                            .filter((part) => part)
+                            .join(", ")}
+                        </span>
+                        {item.verified.structure ? <span className="block text-xs text-muted-foreground">{item.verified.structure}</span> : null}
+                      </span>
+                    ) : null}
+                    {item.verifies.includes("Authority") ? <span className="block">Authority: {item.verified.authority}</span> : null}
                     {item.verifies.includes("SourceOfWealth") ? (
                       <span className="block">Source of wealth: {item.verified.sourceOfWealth}</span>
                     ) : null}

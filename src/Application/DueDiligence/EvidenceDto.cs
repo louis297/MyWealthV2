@@ -37,6 +37,11 @@ public sealed record EvidencePartyDto(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? UnderDueDiligence { get; init; }
 
+    /// <summary>Due-diligence-entities R43: the name of a former party in the latest submission that holds it; left out
+    /// for a party in the current submission, and when that submission holds no name of it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
     /// <summary>Due-diligence-reliance R32: a verification by reliance in force covers something of the party.</summary>
     public bool ReliedOn { get; init; }
 

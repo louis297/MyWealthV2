@@ -8,7 +8,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useGetCountriesQuery } from "@/features/countries/countriesApi";
-import { useGetDueDiligenceQuery } from "@/features/dueDiligence/dueDiligenceApi";
+import { noPerson, useGetDueDiligenceQuery } from "@/features/dueDiligence/dueDiligenceApi";
 import { legalName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
@@ -69,8 +69,9 @@ export function OwnSearchForm() {
   }
 
   const found = entries.length === 0 ? "nothing" : entries.length === 1 ? "1 entry" : `${entries.length} entries`;
-  const born = party.person.dateOfBirth ? `, born ${party.person.dateOfBirth}` : "";
-  const statement = `You are stating that you searched for ${legalName(party.person)}${born}, on ${searchedOn}, and found ${found}.`;
+  const person = party.person ?? noPerson;
+  const born = person.dateOfBirth ? `, born ${person.dateOfBirth}` : "";
+  const statement = `You are stating that you searched for ${legalName(person)}${born}, on ${searchedOn}, and found ${found}.`;
 
   function change(key: number, patch: Partial<Entry>) {
     setEntries(entries.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)));

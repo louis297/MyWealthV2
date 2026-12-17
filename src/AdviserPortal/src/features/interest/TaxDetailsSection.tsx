@@ -13,7 +13,12 @@ import {
 } from "@/features/interest/interestText";
 import { problemMessages, problemStatus } from "@/features/statementLines/statementLineLabels";
 
-const rates = [10.5, 17.5, 30, 33, 39];
+/** due-diligence-entities R37: the rates of a company, and the rate that applies with none chosen. */
+const companyRates = [28, 33, 39];
+
+function isCompany(rates: number[]) {
+  return rates.length === companyRates.length && rates.every((rate, index) => rate === companyRates[index]);
+}
 
 /** D58: "Tax withheld from interest: RWT 17.5 % (chosen rate)". */
 export function withholdingLine(profile: TaxProfile) {
@@ -37,6 +42,8 @@ function TaxProfileForm({
   const [messages, setMessages] = useState<string[]>([]);
   const [save, { isLoading }] = useSetCustomerTaxProfileMutation();
   const rateAllowed = residency === "NewZealand" && irdHeld;
+  // adviser-portal-due-diligence-entities "The tax profile form": the rates this Customer may choose are the read's (R38).
+  const rates = [...(profile.rwtRates ?? [])].sort((a, b) => a - b);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -81,11 +88,14 @@ function TaxProfileForm({
       <Messages messages={fields.irdnumberheld ?? []} />
       <SelectField id="rwt-rate" width="short" label="RWT rate" value={rateAllowed ? rate : ""} disabled={!rateAllowed}
         onChange={(event) => setRate(event.target.value)}>
-        <SelectItem value="">Not chosen</SelectItem>
+        <SelectItem value="">No rate chosen</SelectItem>
         {rates.map((value) => (
           <SelectItem key={value} value={String(value)}>{`${value} %`}</SelectItem>
         ))}
       </SelectField>
+      {isCompany(rates) ? (
+        <p className="text-muted-foreground text-sm">With no rate chosen and the IRD number held, 28 % applies to a company.</p>
+      ) : null}
       <Messages messages={fields.rwtratepercent ?? []} />
       <p className="text-muted-foreground text-sm">{irdNotStoredSentence}</p>
       <FormActions>

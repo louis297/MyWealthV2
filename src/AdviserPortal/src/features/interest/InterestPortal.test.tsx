@@ -11,7 +11,7 @@ import type { InterestRateSchedule, InterestRun, TaxProfile } from "@/features/i
 import { StatementLinesListPage } from "@/features/statementLines/StatementLinesListPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
-import { chooseOption } from "@/test/chooseOption";
+import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
@@ -34,6 +34,7 @@ function profile(overrides: Partial<TaxProfile> = {}): TaxProfile {
     taxResidency: "NewZealand",
     irdNumberHeld: true,
     rwtRatePercent: 17.5,
+    rwtRates: [10.5, 17.5, 30, 33, 39],
     withholding: { kind: "Rwt", ratePercent: 17.5, basis: "Elected" },
     updatedBy: { id: "aaaa", name: "Pat Admin" },
     updatedAt: "2026-11-22T03:00:00Z",
@@ -184,6 +185,30 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(screen.getByText("Not held")).toBeInTheDocument();
       expect(screen.getByText("Not chosen")).toBeInTheDocument();
       expect(screen.getByText("Tax withheld from interest: RWT 45 % (no IRD number held)")).toBeInTheDocument();
+    });
+
+    it("lists the rates of the read, lowest first, with No rate chosen, and the sentence of a company (adviser-portal-due-diligence-entities EN19)", async () => {
+      renderFees(adviser(), routes, `/customers/${customerId}`, (request) =>
+        path(request) === `/api/users/customers/${customerId}/tax-profile`
+          ? json(profile({ rwtRatePercent: null, rwtRates: [28, 33, 39], withholding: { kind: "Rwt", ratePercent: 28, basis: "Default" } }))
+          : undefined);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+      await openSelect("RWT rate");
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["No rate chosen", "28 %", "33 %", "39 %"]);
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      expect(screen.getByText("With no rate chosen and the IRD number held, 28 % applies to a company.")).toBeInTheDocument();
+    });
+
+    it("lists the five rates of an individual from the read, with no sentence of a company (adviser-portal-due-diligence-entities EN19)", async () => {
+      renderFees(adviser(), routes, `/customers/${customerId}`, (request) =>
+        path(request) === `/api/users/customers/${customerId}/tax-profile` ? json(profile()) : undefined);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+      await openSelect("RWT rate");
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["No rate chosen", "10.5 %", "17.5 %", "30 %", "33 %", "39 %"]);
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      expect(screen.queryByText(/applies to a company/)).not.toBeInTheDocument();
     });
 
     it("gives the RWT rate a short field and the residency a standard one, with Save and Cancel a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {

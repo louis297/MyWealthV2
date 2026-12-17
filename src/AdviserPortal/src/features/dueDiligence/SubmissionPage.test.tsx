@@ -22,6 +22,14 @@ import {
   verification,
   verificationId,
   world,
+  formerPartyId,
+  robin,
+  robinId,
+  trustEntity,
+  trustEvidence,
+  trustPartyId,
+  trustRecord,
+  trustRelationship,
 } from "@/test/dueDiligence";
 import { stubBrowser } from "@/test/fees";
 
@@ -230,5 +238,65 @@ describe("what a submission answers (adviser-portal-due-diligence-review RV13)",
 
     await screen.findByRole("heading", { name: "It rests on" });
     expect(screen.queryByText(/It answers/)).not.toBeInTheDocument();
+  });
+});
+
+describe("the parties of a submission (adviser-portal-due-diligence-entities EN17)", () => {
+  beforeEach(() => {
+    stubBrowser(path(1));
+  });
+
+  const { kind: _kind, underDueDiligence: _under, unverified: _unverified, missing: _missing, ...robinAsKept } = robin;
+  const trustItem = submissionItem({
+    parties: [
+      { id: trustPartyId, kind: "Entity", role: "Customer", entity: trustEntity },
+      { ...robinAsKept, kind: "Person", note: "Gives instructions with Jamie." },
+      {
+        id: formerPartyId,
+        kind: "Person",
+        role: "Related",
+        person: { firstName: "Sam", middleNames: null, familyName: "Harper", dateOfBirth: null, address: null },
+        positions: ["Beneficiary"],
+        beneficialOwner: null,
+        actsOnBehalf: false,
+        authority: null,
+        holdsLogin: false,
+        note: null,
+      },
+    ],
+    relationship: trustRelationship,
+  });
+
+  it("shows the kind, the trust as an entity and the related parties as they were, a link for a party still on the record", async () => {
+    renderDueDiligence(admin(), path(1), world({ record: trustRecord(), evidence: trustEvidence(), items: [trustItem] }));
+
+    const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    expect(within(particulars).getByText("Kind of holder").parentElement).toHaveTextContent("Trust");
+    expect(within(particulars).getByText("Harper Family Trust")).toBeInTheDocument();
+    expect(within(particulars).queryByText("Not verified")).not.toBeInTheDocument();
+    const section = screen.getByRole("heading", { name: "Related parties" }).closest("section") as HTMLElement;
+    const table = section.querySelector("table")!;
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "What it is"]);
+    expect(within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      [
+        "Robin HarperPerson",
+        "TrusteeSettlorBeneficial owner, by effective controlActs on behalf of the customerHolds the customer's loginGives instructions with Jamie.",
+      ],
+      ["Sam HarperPerson", "Beneficiary"],
+    ]);
+    expect(within(table).getByRole("link", { name: "Robin Harper" })).toHaveAttribute(
+      "href",
+      `/customers/${customerId}/due-diligence/parties/${robinId}`,
+    );
+    // Sam is on the record no longer: the evidence read does not list Sam.
+    expect(within(table).queryByRole("link", { name: "Sam Harper" })).not.toBeInTheDocument();
+  });
+
+  it("shows an individual's submission as before, with no table of related parties", async () => {
+    renderDueDiligence(admin(), path(1), world({ items: [submissionItem()] }));
+
+    const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    expect(within(particulars).getByText("Kind of holder").parentElement).toHaveTextContent("Individual");
+    expect(screen.queryByRole("heading", { name: "Related parties" })).not.toBeInTheDocument();
   });
 });

@@ -18,6 +18,12 @@ import {
   verification,
   world,
   type World,
+  robinId,
+  robinPassportId,
+  trustDeedId,
+  trustEvidence,
+  trustPartyId,
+  trustRecord,
 } from "@/test/dueDiligence";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { json, problem, requestsTo, stubBrowser } from "@/test/fees";
@@ -605,5 +611,76 @@ describe("a supporting document (adviser-portal-due-diligence-enhanced ED10, ED1
       expect(screen.getByLabelText("Add a copy")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Remove document" })).toBeInTheDocument();
     });
+  });
+});
+
+describe("an entity document and a document of a party (adviser-portal-due-diligence-entities EN13, EN14)", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  const trustWorld = () => world({ record: trustRecord(), evidence: trustEvidence() });
+  const entityTypes: [string, string][] = [
+    ["Trust deed", "A trust deed, or a deed of appointment, retirement or variation."],
+    ["Register extract", "A certificate or an extract of a register of companies or of another public register."],
+    ["Constitution", "The constitution of a company, a shareholders' agreement or the like."],
+    ["Ownership document", "A share register, a structure chart, or a written statement about the owners, the controllers or the nominees."],
+    ["Authority document", "A power of attorney, a resolution, an authority to act form or a court order."],
+  ];
+
+  it("lists the five entity types with their sentences, marks Description required and shows no Number (EN14)", async () => {
+    renderAt(admin(), `${newPath}?group=entity`, trustWorld());
+
+    expect(await screen.findByRole("heading", { name: "Record an entity document" })).toBeInTheDocument();
+    await openSelect("Type (required)");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(entityTypes.map(([type]) => type));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    for (const [type, sentence] of entityTypes) {
+      await chooseOption("Type (required)", type);
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText("Description (required)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Issued by")).toBeInTheDocument();
+    expect(screen.getByLabelText("Expiry date")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Number/)).not.toBeInTheDocument();
+    expect(screen.getByText("An entity document takes no number.")).toBeInTheDocument();
+  });
+
+  it("writes for the Customer party with no party in the address (EN13)", async () => {
+    const { requests } = renderAt(admin(), `${newPath}?group=entity`, trustWorld(), (request) =>
+      request.method === "POST" ? json({ id: trustDeedId }, 201) : undefined,
+    );
+
+    await chooseOption("Type (required)", "Trust deed");
+    fireEvent.change(screen.getByLabelText("Description (required)"), { target: { value: "Deed of the Harper Family Trust" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const path = `${dd}/parties/${trustPartyId}/documents`;
+    await waitFor(() => expect(requestsTo(requests, "POST", path)).toHaveLength(1));
+    expect(JSON.parse(await requestsTo(requests, "POST", path)[0].clone().text())).toMatchObject({ type: "TrustDeed", number: null });
+  });
+
+  it("writes for the party in the address, names it in the title and returns to its page (EN13)", async () => {
+    const { requests, router } = renderAt(admin(), `${newPath}?group=identity&party=${robinId}`, trustWorld(), (request) =>
+      request.method === "POST" ? json({ id: robinPassportId }, 201) : undefined,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Record an identity document for Robin Harper" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", `${tabPath}/parties/${robinId}`);
+    await chooseOption("Type (required)", "Passport");
+    await chooseOption("Issued by (required)", "New Zealand");
+    fireEvent.change(screen.getByLabelText("Number (required)"), { target: { value: "RH100200" } });
+    fireEvent.change(screen.getByLabelText("Expiry date (required)"), { target: { value: "2031-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const path = `${dd}/parties/${robinId}/documents`;
+    await waitFor(() => expect(requestsTo(requests, "POST", path)).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${tabPath}/parties/${robinId}`));
+  });
+
+  it("says Not found for a party the record does not have", async () => {
+    renderAt(admin(), `${newPath}?group=identity&party=99999999-0000-4000-8000-000000000000`, trustWorld());
+
+    expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 });

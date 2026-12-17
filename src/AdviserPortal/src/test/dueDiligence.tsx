@@ -8,6 +8,8 @@ import { customerPageRoutes } from "@/features/customers/customerPageRoutes";
 import type {
   Decision,
   DueDiligenceRecord,
+  Entity,
+  Party,
   RecordReview,
   Evidence,
   IdentityDocument,
@@ -149,6 +151,162 @@ export function enhancedRecord(overrides: Partial<DueDiligenceRecord> = {}): Due
       { id: partyId, kind: "Person", role: "Customer", person: enhancedPerson, unverified: ["Address", "SourceOfWealth", "SourceOfFunds"] },
     ],
     relationship: enhancedRelationship,
+    ready: false,
+    ...overrides,
+  });
+}
+
+// adviser-portal-due-diligence-entities "Tests": the staff item of due-diligence-entities §8.1, with Jamie's entry.
+export const trustPartyId = "5d0c1f6e-2a47-4e0b-9b1f-6f3a8c2d7e10";
+export const robinId = "a1e4b7c9-3f52-4d68-8c0a-9e2b5d7f1a34";
+export const jamieId = "b2f5c8d0-4a63-4e79-9d1b-0f3c6e8a2b45";
+export const trusteeCompanyId = "c7f2a9d1-6b38-4c5e-a4d2-1b8e6f3c9d57";
+export const karori = { lines: ["18 Example Road", "Karori", "Wellington 6012"], country: "NZ", countryName: "New Zealand" };
+export const trustStructure =
+  "Three trustees, who decide together. Robin and Jamie Harper may appoint and remove trustees. No protector.";
+
+export const trustEntity: Entity = {
+  legalName: "Harper Family Trust",
+  legalForm: "Discretionary family trust",
+  country: "NZ",
+  countryName: "New Zealand",
+  registrationNumber: null,
+  formedOn: "2015-06-02",
+  address: karori,
+  structure: trustStructure,
+  beneficiaryClasses: "The children and grandchildren of Robin and Jamie Harper.",
+  charitableObjects: null,
+};
+
+export const robin: Party = {
+  id: robinId,
+  kind: "Person",
+  role: "Related",
+  person: { firstName: "Robin", middleNames: null, familyName: "Harper", dateOfBirth: "1971-09-04", address: karori },
+  positions: ["Trustee", "Settlor"],
+  beneficialOwner: ["Control"],
+  actsOnBehalf: true,
+  authority: "Trustee under the deed. Gives instructions for the trust with one other trustee.",
+  holdsLogin: true,
+  note: null,
+  underDueDiligence: true,
+  missing: [],
+  unverified: ["Name", "DateOfBirth", "Authority"],
+};
+
+export const jamie: Party = {
+  ...robin,
+  id: jamieId,
+  person: { firstName: "Jamie", middleNames: null, familyName: "Harper", dateOfBirth: "1973-01-20", address: karori },
+  actsOnBehalf: false,
+  authority: null,
+  holdsLogin: false,
+  unverified: ["Name", "DateOfBirth"],
+};
+
+export const trusteeCompany: Party = {
+  id: trusteeCompanyId,
+  kind: "Entity",
+  role: "Related",
+  entity: {
+    legalName: "Example Trustees (2015) Limited",
+    legalForm: null,
+    country: null,
+    countryName: null,
+    registrationNumber: null,
+    formedOn: null,
+    address: null,
+    structure: null,
+  },
+  positions: ["Trustee"],
+  beneficialOwner: null,
+  actsOnBehalf: false,
+  authority: null,
+  holdsLogin: false,
+  note: "Independent trustee, a company of the trust's lawyers. Acts on the direction of the other two.",
+  underDueDiligence: false,
+  missing: [],
+  unverified: [],
+};
+
+export const trustEnhanced = {
+  circumstances: ["PersonalAssetVehicle"],
+  reason: "The customer is a trust.",
+  examines: ["SourceOfWealth"],
+  riskMitigated:
+    "A family trust of two New Zealand residents with one asset sold through a law firm. The deed, the settlement statement and the identity of both settlors were seen. No verification of the address or of the source is needed for this risk.",
+};
+
+export const trustRelationship = {
+  purpose: "Long-term investment of the trust fund in a managed portfolio.",
+  sourceOfFunds: "Sale of a rental property the trust owned.",
+  sourceOfWealth: "Settled by Robin and Jamie Harper from the sale of their business in 2014.",
+  expectedDeposits: { amount: 400000, currency: "NZD" },
+  expectedActivity: "One deposit, then little.",
+};
+
+/** The trust of due-diligence-entities §8.1 in preparation at the enhanced level, with its four parties. */
+export function trustRecord(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
+  return record({
+    holderKind: "Trust",
+    level: "Enhanced",
+    enhanced: trustEnhanced,
+    parties: [
+      { id: trustPartyId, kind: "Entity", role: "Customer", entity: trustEntity, underDueDiligence: true, unverified: ["Name", "Structure"] },
+      robin,
+      jamie,
+      trusteeCompany,
+    ],
+    relationship: trustRelationship,
+    missing: [],
+    ready: false,
+    ...overrides,
+  });
+}
+
+/** Example Joinery Limited of due-diligence-entities §1.1, with Lee Carter as its one director. */
+export const companyPartyId = "e0e0e0e0-0000-4000-8000-000000000001";
+export const leeId = "e0e0e0e0-0000-4000-8000-000000000002";
+export const lee: Party = {
+  id: leeId,
+  kind: "Person",
+  role: "Related",
+  person: { firstName: "Lee", middleNames: null, familyName: "Carter", dateOfBirth: "1980-02-03", address: null },
+  positions: ["Director", "Shareholder"],
+  beneficialOwner: ["Ownership", "Control"],
+  actsOnBehalf: true,
+  authority: "Sole director.",
+  holdsLogin: true,
+  note: null,
+  underDueDiligence: true,
+  missing: ["Address"],
+  unverified: ["Name", "DateOfBirth", "Authority"],
+};
+
+export function companyRecord(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
+  return record({
+    holderKind: "Company",
+    parties: [
+      {
+        id: companyPartyId,
+        kind: "Entity",
+        role: "Customer",
+        entity: {
+          legalName: "Example Joinery Limited",
+          legalForm: "New Zealand limited company",
+          country: "NZ",
+          countryName: "New Zealand",
+          registrationNumber: "1234567",
+          formedOn: "2010-04-01",
+          address: { lines: ["4 Example Lane", "Petone", "Lower Hutt 5012"], country: "NZ", countryName: "New Zealand" },
+          structure: "Lee Carter owns all the shares and is the one director.",
+        },
+        underDueDiligence: true,
+        unverified: ["Name", "Structure"],
+      },
+      lee,
+    ],
+    missing: ["RelatedParty"],
     ready: false,
     ...overrides,
   });
@@ -397,6 +555,92 @@ export function evidence(
 }
 
 export const noEvidence: Evidence = { parties: [], upload };
+
+export const trustDeedId = "d0c00000-0000-0000-0000-000000000010";
+export const robinPassportId = "d0c00000-0000-0000-0000-000000000011";
+export const formerPartyId = "f0f00000-0000-0000-0000-000000000001";
+export const entityVerificationId = "7e700000-0000-0000-0000-000000000010";
+
+/** An entity document of the trust (due-diligence-entities R28). */
+export function trustDeed(overrides: Partial<IdentityDocument> = {}): IdentityDocument {
+  return passport({
+    id: trustDeedId,
+    type: "TrustDeed",
+    group: "Entity",
+    description: "Deed of the Harper Family Trust, 2 June 2015",
+    issuingCountry: null,
+    issuingCountryName: null,
+    number: null,
+    issueDate: "2015-06-02",
+    expiryDate: null,
+    expired: null,
+    sameNumber: { customers: [], elsewhere: false },
+    copies: [],
+    inEvidence: true,
+    recordedAt: "2027-02-01T21:40:00Z",
+    ...overrides,
+  });
+}
+
+/** A verification of the name and the structure of the trust, as it kept them. */
+export function entityVerification(overrides: Partial<Verification> = {}): Verification {
+  return verification({
+    id: entityVerificationId,
+    method: "CertifiedCopy",
+    verifies: ["Name", "Structure"],
+    verified: {
+      ...keptNothing,
+      legalName: "Harper Family Trust",
+      registrationNumber: null,
+      legalForm: "Discretionary family trust",
+      country: "NZ",
+      countryName: "New Zealand",
+      formedOn: "2015-06-02",
+      structure: trustStructure,
+      authority: null,
+    },
+    documents: [trustDeedId],
+    verifiedOn: "2027-02-01",
+    note: "The deed names three trustees and gives Robin and Jamie the power to appoint.",
+    recordedAt: "2027-02-01T21:45:00Z",
+    ...overrides,
+  });
+}
+
+/** The evidence of the trust's four parties: the deed of the trust and Robin's passport, and `former` after them. */
+export function trustEvidence(
+  customer: { documents?: IdentityDocument[]; verifications?: Verification[]; unverified?: string[] } = {},
+  former: Evidence["parties"] = [],
+): Evidence {
+  return {
+    parties: [
+      {
+        id: trustPartyId,
+        kind: "Entity",
+        role: "Customer",
+        former: false,
+        underDueDiligence: true,
+        unverified: customer.unverified ?? ["Name", "Structure"],
+        documents: customer.documents ?? [trustDeed()],
+        verifications: customer.verifications ?? [],
+      },
+      {
+        id: robinId,
+        kind: "Person",
+        role: "Related",
+        former: false,
+        underDueDiligence: true,
+        unverified: ["Name", "DateOfBirth", "Authority"],
+        documents: [passport({ id: robinPassportId, inEvidence: false })],
+        verifications: [],
+      },
+      { id: jamieId, kind: "Person", role: "Related", former: false, underDueDiligence: true, unverified: ["Name", "DateOfBirth"], documents: [], verifications: [] },
+      { id: trusteeCompanyId, kind: "Entity", role: "Related", former: false, underDueDiligence: false, unverified: [], documents: [], verifications: [] },
+      ...former,
+    ],
+    upload,
+  };
+}
 
 export function submissionLine(overrides: Partial<Submission> = {}): Submission {
   return {

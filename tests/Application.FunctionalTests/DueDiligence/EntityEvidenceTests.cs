@@ -148,6 +148,57 @@ public class EntityEvidenceTests : TestBase
     }
 
     [Test]
+    public async Task AFormerPartyOfAnApprovedSubmission_ReadsWithTheNameItHadThere()
+    {
+        var (world, ids) = await ApprovedTrustAsync();
+        var token = world.AdviserToken.AccessToken;
+        await DecisionHttp.StartAsync(token, world.Customer.PublicId);
+        var body = TrustBody(Robin(ids["Robin Harper"]), TrusteeCompany(ids["Example Trustees (2015) Limited"]));
+        CustomerEntryOf(body)["id"] = ids[TrustName];
+        await SaveAsync(token, world.Customer.PublicId, body);
+
+        var evidence = await EvidenceHttp.GetEvidenceAsync(token, world.Customer.PublicId);
+
+        var jamie = PartyOf(evidence, ids["Jamie Harper"]);
+        jamie.GetProperty("former").GetBoolean().ShouldBeTrue();
+        jamie.TryGetProperty("name", out var name).ShouldBeTrue();
+        name.GetString().ShouldBe("Jamie Harper");
+        var trustee = PartyOf(evidence, ids["Example Trustees (2015) Limited"]);
+        trustee.GetProperty("former").GetBoolean().ShouldBeFalse();
+        trustee.TryGetProperty("name", out _).ShouldBeFalse();
+        PartyOf(evidence, ids[TrustName]).TryGetProperty("name", out _).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task APartyAddedAndTakenOutInOnePreparation_ReadsWithNoName()
+    {
+        var (world, ids) = await TrustWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        await EvidenceHttp.AddDocumentAsync(
+            token, world.Customer.PublicId, ids["Example Trustees (2015) Limited"], Document("RegisterExtract"));
+        var body = TrustBody(Robin(ids["Robin Harper"]));
+        CustomerEntryOf(body)["id"] = ids[TrustName];
+        await SaveAsync(token, world.Customer.PublicId, body);
+
+        var evidence = await EvidenceHttp.GetEvidenceAsync(token, world.Customer.PublicId);
+
+        var former = PartyOf(evidence, ids["Example Trustees (2015) Limited"]);
+        former.GetProperty("former").GetBoolean().ShouldBeTrue();
+        former.TryGetProperty("name", out _).ShouldBeFalse();
+        PartyOf(evidence, ids["Robin Harper"]).TryGetProperty("name", out _).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task TheEvidenceOfAnotherTenantsCustomer_Is404()
+    {
+        var (world, _) = await TrustWorldAsync();
+        var south = await NominatedWorld.CreateAsync("South Advisory", "south-advisory");
+
+        (await DueDiligenceHttp.Send(HttpMethod.Get, EvidenceHttp.EvidencePath(world.Customer.PublicId),
+            south.TenantAdmin.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
     public async Task APartyOfAnotherCustomer_Is404()
     {
         var (world, ids) = await TrustWorldAsync();

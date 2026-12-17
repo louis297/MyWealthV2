@@ -19,6 +19,7 @@ import {
   noEvidence,
   noRecord,
   passport,
+  person,
   passportId,
   readsOf,
   record,
@@ -39,6 +40,17 @@ import {
   submitted,
   verification,
   world,
+  companyRecord,
+  entityVerification,
+  formerPartyId,
+  robinId,
+  trustEnhanced,
+  trustEntity,
+  trusteeCompanyId,
+  trustEvidence,
+  trustDeed,
+  trustRecord,
+  trustStructure,
 } from "@/test/dueDiligence";
 import { stubBrowser } from "@/test/fees";
 
@@ -267,7 +279,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
         tabPath,
         world({
           record: record({
-            parties: [{ ...base.parties[0], person: { ...base.parties[0].person, dateOfBirth: null, address: null }, unverified: ["Name"] }],
+            parties: [{ ...base.parties[0], person: { ...person, dateOfBirth: null, address: null }, unverified: ["Name"] }],
             relationship: { ...base.relationship, sourceOfFunds: null, expectedDeposits: null },
             missing: ["DateOfBirth", "Address"],
             ready: false,
@@ -700,7 +712,7 @@ describe("the verification of the address and of the sources on the tab (adviser
             addressVerification({ verified: { ...addressVerification().verified, address: { ...sydney, country: "NZ", countryName: "New Zealand" } } }),
             addressVerification({
               id: "7e700000-0000-0000-0000-000000000005",
-              verified: { ...addressVerification().verified, address: record().parties[0].person.address },
+              verified: { ...addressVerification().verified, address: person.address },
               withdrawn: { by: alex, at: "2026-12-17T00:00:00Z", reason: "Wrong." },
             }),
           ],
@@ -1043,5 +1055,203 @@ describe("the review on the status card (adviser-portal-due-diligence-review RV5
     const section = card("Status");
     expect(within(section).queryByText(/Last reviewed|Due for review|Next review/)).not.toBeInTheDocument();
     expect(within(section).queryByRole("link", { name: "Review" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a company or a trust on the tab (adviser-portal-due-diligence-entities)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const partyPath = (id: string) => `${tabPath}/parties/${id}`;
+
+  it("lists what the record lacks but RelatedParty, then what each party lacks, with its name first (EN9)", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: trustRecord({
+          missing: ["BeneficialOwner", "RelatedParty"],
+          parties: trustRecord().parties.map((party) => (party.id === robinId ? { ...party, missing: ["Address"] } : party)),
+        }),
+        evidence: trustEvidence(),
+      }),
+    );
+
+    const status = (await screen.findByRole("heading", { name: "Status" })).closest("section") as HTMLElement;
+    await within(status).findByText("Before this record can be submitted:");
+    expect(within(status).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "A beneficial owner is missing.",
+      "Harper Family Trust: name is not verified.",
+      "Harper Family Trust: structure is not verified.",
+      "Robin Harper: address is missing.",
+      "Robin Harper: name is not verified.",
+      "Robin Harper: date of birth is not verified.",
+      "Robin Harper: authority to act is not verified.",
+      "Jamie Harper: name is not verified.",
+      "Jamie Harper: date of birth is not verified.",
+    ]);
+  });
+
+  it("shows the kind of holder and the trust as an entity, with the lines of the name, the structure and the address (EN10)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+
+    const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    const item = (label: string) => within(particulars).getByText(label).parentElement as HTMLElement;
+    expect(item("Kind of holder")).toHaveTextContent("Trust");
+    expect(item("Legal name")).toHaveTextContent("Harper Family TrustNot verified");
+    expect(item("Legal form")).toHaveTextContent("Discretionary family trust");
+    expect(item("Formed under the law of")).toHaveTextContent("New Zealand");
+    expect(item("Registration number")).toHaveTextContent("Not provided");
+    expect(item("Formed on")).toHaveTextContent("2015-06-02");
+    expect(item("Registered office or address")).toHaveTextContent("18 Example RoadKaroriWellington 6012New Zealand");
+    expect(item("Ownership and control structure")).toHaveTextContent(`${trustStructure}Not verified`);
+    expect(item("Classes of beneficiaries")).toHaveTextContent("The children and grandchildren of Robin and Jamie Harper.");
+    expect(item("Charitable objects")).toHaveTextContent("Not provided");
+    expect(within(particulars).queryByText("Date of birth")).not.toBeInTheDocument();
+  });
+
+  it("names who verified the name and the structure when a verification in force kept what the record holds now (EN10)", async () => {
+    const changed = trustRecord();
+    changed.parties[0] = { ...changed.parties[0], unverified: [], entity: { ...trustEntity, structure: `${trustStructure} Amended.` } };
+    const { unmount } = renderDueDiligence(
+      admin(),
+      tabPath,
+      world({ record: trustRecord({ parties: [{ ...trustRecord().parties[0], unverified: [] }] }), evidence: trustEvidence({ unverified: [], verifications: [entityVerification()] }) }),
+    );
+    const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    expect(within(particulars).getAllByText("verified by Alex Adviser on 2027-02-01")).toHaveLength(2);
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: changed, evidence: trustEvidence({ unverified: [], verifications: [entityVerification()] }) }));
+    const again = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    // The name is covered; the structure changed since, and the line of a structure compares what was kept.
+    expect(within(again).getAllByText("verified by Alex Adviser on 2027-02-01")).toHaveLength(1);
+  });
+
+  it("shows a company without the fields of a trust", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: companyRecord(), evidence: noEvidence }));
+
+    const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
+    expect(within(particulars).getByText("Company")).toBeInTheDocument();
+    expect(within(particulars).getByText("Example Joinery Limited")).toBeInTheDocument();
+    expect(within(particulars).getByText("1234567")).toBeInTheDocument();
+    expect(within(particulars).queryByText("Classes of beneficiaries")).not.toBeInTheDocument();
+    expect(within(particulars).queryByText("Charitable objects")).not.toBeInTheDocument();
+  });
+
+  it("lists the related parties with what each is, under due diligence or named only, and what is still to do (EN11)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+
+    const section = (await screen.findByRole("heading", { name: "Related parties" })).closest("section") as HTMLElement;
+    expect(within(section).getByRole("link", { name: "Add a person" })).toHaveAttribute("href", `${tabPath}/parties/new?kind=person`);
+    expect(within(section).getByRole("link", { name: "Add an entity" })).toHaveAttribute("href", `${tabPath}/parties/new?kind=entity`);
+    const table = section.querySelector("table")!;
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "What it is", "Due diligence", "Still to do"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      [
+        "Robin HarperPerson",
+        "TrusteeSettlorBeneficial owner, by effective controlActs on behalf of the customerHolds the customer's login",
+        "Under due diligence",
+        "0 missing, 3 not verified",
+      ],
+      ["Jamie HarperPerson", "TrusteeSettlorBeneficial owner, by effective control", "Under due diligence", "0 missing, 2 not verified"],
+      ["Example Trustees (2015) LimitedEntity", "Trustee", "Named only", ""],
+    ]);
+    expect(within(rows[0]).getByRole("link", { name: "Robin Harper" })).toHaveAttribute("href", partyPath(robinId));
+    expect(within(rows[2]).getByRole("link", { name: "Example Trustees (2015) Limited" })).toHaveAttribute("href", partyPath(trusteeCompanyId));
+    expect(within(rows[0]).getByText("0 missing, 3 not verified")).toHaveClass("text-status-attention-foreground");
+    expect(within(rows[2]).getByText("Named only")).not.toHaveAttribute("data-tone");
+  });
+
+  it("says that a company or a trust has no related party yet, and that an individual has none", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: companyRecord({ parties: [companyRecord().parties[0]] }), evidence: noEvidence }));
+    expect(
+      await screen.findByText("No related party yet. Add the trustees, the directors, the people who own or control the customer, and the person who acts for it."),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderDueDiligence(admin(), tabPath);
+    expect(
+      await screen.findByText("No related party. Add one when someone else acts for this customer, or owns or controls what the customer holds."),
+    ).toBeInTheDocument();
+    const section = screen.getByRole("heading", { name: "Related parties" }).closest("section") as HTMLElement;
+    expect(within(section).getByRole("link", { name: "Add a person" })).toBeInTheDocument();
+  });
+
+  it("disables the buttons with no record, and shows none once the submission is not in preparation", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+    const section = (await screen.findByRole("heading", { name: "Related parties" })).closest("section") as HTMLElement;
+    expect(within(section).getByRole("button", { name: "Add a person" })).toBeDisabled();
+    expect(within(section).getByRole("button", { name: "Add an entity" })).toBeDisabled();
+    expect(within(section).getByText("Record the particulars first.")).toBeInTheDocument();
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: submitted({ ...trustRecord(), submission: submitted().submission }), evidence: trustEvidence() }));
+    const closed = (await screen.findByRole("heading", { name: "Related parties" })).closest("section") as HTMLElement;
+    expect(within(closed).queryByRole("link", { name: "Add a person" })).not.toBeInTheDocument();
+    expect(within(closed).queryByRole("button", { name: "Add a person" })).not.toBeInTheDocument();
+  });
+
+  it("shows the evidence of the Customer party only, the entity table first and no identity table for an entity without one", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+
+    const entity = (await screen.findByRole("heading", { name: "Entity and authority documents" })).closest("section") as HTMLElement;
+    expect(within(entity).getByRole("link", { name: "Record an entity document" })).toHaveAttribute("href", `${tabPath}/documents/new?group=entity`);
+    const rows = within(entity.querySelector("table")!).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByRole("link", { name: "Trust deed" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Identity documents" })).not.toBeInTheDocument();
+    // Robin's passport is on Robin's page, not on the tab.
+    expect(screen.queryByRole("link", { name: "Passport" })).not.toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings.indexOf("Entity and authority documents")).toBeLessThan(headings.indexOf("Supporting documents"));
+  });
+
+  it("lists the former parties after the evidence, by the name of the evidence read (EN16)", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: trustRecord(),
+        evidence: trustEvidence({}, [
+          { id: formerPartyId, kind: "Person", role: "Related", former: true, name: "Sam Harper", unverified: [], documents: [passport()], verifications: [verification()] },
+          { id: "f0f00000-0000-0000-0000-000000000002", kind: "Entity", role: "Related", former: true, unverified: [], documents: [trustDeed()], verifications: [] },
+        ]),
+      }),
+    );
+
+    const section = (await screen.findByRole("heading", { name: "Former parties" })).closest("section") as HTMLElement;
+    expect(within(section).getByText("These parties were in an earlier submission. Their evidence stays on the record.")).toBeInTheDocument();
+    const table = section.querySelector("table")!;
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "Kind", "Documents", "Verifications"]);
+    expect(within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      ["Sam Harper", "Person", "1", "1"],
+      ["Former party", "Entity", "1", "0"],
+    ]);
+    expect(within(table).getByRole("link", { name: "Sam Harper" })).toHaveAttribute("href", partyPath(formerPartyId));
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings.indexOf("Former parties")).toBeGreaterThan(headings.indexOf("Verifications"));
+  });
+
+  it("shows no section of former parties when there is none (EN16)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+
+    await screen.findByRole("heading", { name: "Related parties" });
+    expect(screen.queryByRole("heading", { name: "Former parties" })).not.toBeInTheDocument();
+  });
+
+  it("shows Satisfied without verification with its text and sentence when riskMitigated is not null (EN18)", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+    const level = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+    const item = within(level).getByText("Satisfied without verification").parentElement as HTMLElement;
+    expect(item).toHaveTextContent(trustEnhanced.riskMitigated);
+    expect(item).toHaveTextContent("The record asks for no verification of an address or of a source while this stands.");
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord({ enhanced: { ...trustEnhanced, riskMitigated: null } }), evidence: trustEvidence() }));
+    await screen.findByRole("heading", { name: "Level of due diligence" });
+    expect(screen.queryByText("Satisfied without verification")).not.toBeInTheDocument();
   });
 });

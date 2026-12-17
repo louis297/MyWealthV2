@@ -11,6 +11,8 @@ import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceReco
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
 import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentForm";
 import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
+import { PartyForm } from "@/features/dueDiligence/PartyForm";
+import { PartyPage } from "@/features/dueDiligence/PartyPage";
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
 import { VerificationForm } from "@/features/dueDiligence/VerificationForm";
 import { OwnSearchForm } from "@/features/screening/OwnSearchForm";
@@ -43,6 +45,9 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "due-diligence/screening", element: <ScreeningPage /> },
   { path: "due-diligence/parties/:partyId/screenings/new", element: <OwnSearchForm /> },
+  { path: "due-diligence/parties/new", element: <PartyForm /> },
+  { path: "due-diligence/parties/:partyId", element: <PartyPage /> },
+  { path: "due-diligence/parties/:partyId/edit", element: <PartyForm /> },
   { path: "due-diligence/review", element: <ReviewPage /> },
   {
     // compliance-role R23: the tabs other than Due diligence are the TenantAdmin's and the Adviser's.

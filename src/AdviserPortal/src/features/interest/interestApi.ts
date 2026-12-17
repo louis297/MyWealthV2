@@ -7,6 +7,8 @@ export type TaxProfile = {
   taxResidency: "NewZealand" | "Overseas";
   irdNumberHeld: boolean;
   rwtRatePercent: number | null;
+  /** due-diligence-entities R38: the rates this Customer may choose, lowest first. */
+  rwtRates: number[];
   withholding: { kind: string; ratePercent: number; basis: string };
   updatedBy: { id: string; name: string } | null;
   updatedAt: string | null;
