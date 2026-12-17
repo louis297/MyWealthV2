@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Identity check pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -29,7 +29,7 @@ Since KY9 a person of the firm can ask the Tenant's identity check provider abou
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18). It is a build contract. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut gives a result a tick, a colour or a verdict, says that an identity "was verified by" a provider, or says that a link "was matched" (due-diligence-identity-checks R25, R31; roadmap P1, P9). A result says what a source answered. A verification and a link are what a person of the firm stated.
 
@@ -350,9 +350,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All ten were confirmed as recommended on 2026-12-18.
 
 1. **The checks are a third table of the evidence of a person, not a page of their own.** Recommended: a check is evidence of identity (R9), and the person who records a verification reads the documents, the earlier verifications and the results together (PS8). The evidence read carries them, so the table costs no call. Alternative: a page "Identity checks" under the tab, as the screening has, which separates the results from the verification that rests on them.
 2. **A result is plain text with no tone.** Recommended: the platform reads no result (R25), and a green "Matched" beside a party reads as the platform saying that the identity is verified. The person reads three words for each source. Alternative: a tone for "Not matched", so that it stands out among ten results.
@@ -387,7 +387,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -400,3 +400,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the `/users` row names the pages that call the checks and the link; the `/transactions` row names the form of a link. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 9 and §9.2: accepted. With the code: §3, a page asks for a check and completes a link |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The ten points confirmed as recommended; "Changes to other docs" made. Not landed |

@@ -285,7 +285,7 @@ Over it: "These parties were in an earlier submission. Their evidence stays on t
 - **Still to do**: the lines of `missing` and `unverified` of the party, or "Nothing is missing for this party."
 - **Evidence**: the three tables of documents, with their buttons, and the verifications table with "Record a verification", as the tab draws them for the Customer party. Each button opens its form with `?party=` of this party.
 - **Actions**, while the current submission is in preparation: "Edit" and "Take out of the record".
-- The Screening page and, later, the identity checks of the party are reached from here by a link, for a caller who may open them.
+- The Screening page of the party is reached from here by a link, for a caller who may open it. The identity checks of a person are a table of its evidence on this page ([adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) IC1; accepted 2026-12-18).
 
 **A former party.** The page shows the name of the evidence read, "Former party", the documents with their copies and "Remove", and the verifications as they are. It shows no particulars, which the reads of today do not hold for a party outside the current submission, no "Record a verification" (R43), and no action on the party.
 

@@ -584,7 +584,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant. What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant. The staff pages are [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) (accepted 2026-12-18, not landed). What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
 
 Until that spec lands, the pages of KY4 meet this slice as follows:
 
@@ -846,3 +846,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R27: a verification by reliance takes no link. R45: what a reliance file prints of a check and of a link. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | §9: the staff pages are that file. Accepted, not landed |
