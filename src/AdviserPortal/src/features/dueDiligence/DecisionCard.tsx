@@ -12,6 +12,8 @@ import { levelLabel, riskRatingLabel } from "@/features/dueDiligence/dueDiligenc
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
+import { useGetReviewQuery } from "@/features/review/reviewApi";
+import { reasonKindLabel } from "@/features/review/reviewLabels";
 import { holdsCompliancePermissions } from "@/features/session/roles";
 
 const fieldNames = ["RiskRating", "RiskRatingReason", "Note", "Level"];
@@ -92,6 +94,7 @@ export function DecisionCard({
           {conflict ? <ConflictNotice /> : null}
           <Messages messages={problems.general} />
           <ScreeningSentences customerId={customerId} sentences={held.sentences} />
+          {record.approved ? <ReviewSentences customerId={customerId} number={submission.number} /> : null}
           <p className="text-sm">Level: {levelLabel(level)}</p>
           {level === "Enhanced" ? (
             <p className="text-xs text-muted-foreground">
@@ -236,6 +239,41 @@ function ScreeningSentences({ customerId, sentences }: { customerId: string; sen
           </p>
         ),
       )}
+    </div>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-review "The decision card": for a record with an approval and a change that waits, which
+ * open reasons the approval closes, those the submission answers (R23, R24), and how many were raised after it was
+ * submitted. The review is read only here, so only while such a card is shown. The numbers are of the reasons the
+ * caller reads.
+ */
+function ReviewSentences({ customerId, number }: { customerId: string; number: number }) {
+  const review = useGetReviewQuery(customerId, { refetchOnMountOrArgChange: true });
+  const reasons = review.data?.reasons ?? [];
+  const answered = reasons.filter((reason) => reason.answeredBy === number);
+  const later = reasons.filter((reason) => reason.answeredBy === null);
+  const names = [...new Set(answered.map((reason) => reasonKindLabel(reason.kind)))];
+  if (answered.length === 0 && later.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {answered.length > 0 ? (
+        <p>
+          {answered.length === 1
+            ? `Approving this submission closes 1 review reason: ${names.join(", ")}.`
+            : `Approving this submission closes ${answered.length} review reasons: ${names.join(", ")}.`}
+        </p>
+      ) : null}
+      {later.length > 0 ? (
+        <p>
+          {later.length === 1
+            ? "1 was raised after it was submitted. The approval does not close it."
+            : `${later.length} were raised after it was submitted. The approval does not close them.`}
+        </p>
+      ) : null}
     </div>
   );
 }
