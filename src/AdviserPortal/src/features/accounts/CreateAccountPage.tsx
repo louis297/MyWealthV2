@@ -1,5 +1,6 @@
 import { useGetCustomerQuery } from "@/features/customers/customersApi";
-import { custodialGate, CustodialGateSentence } from "@/features/dueDiligence/CustodialGate";
+import { custodialGate, CustodialGateSentence, relationshipEnded, RelationshipEndedSentence } from "@/features/dueDiligence/CustodialGate";
+import { roles } from "@/features/session/roles";
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
@@ -65,6 +66,9 @@ export function CreateAccountPage() {
   const firm = useAppSelector((state) => state.session.tenant);
   const customer = useGetCustomerQuery(customerId ?? "", { skip: !customerId });
   const gate = custodialGate(customer.data);
+  // adviser-portal-due-diligence-file DF5: an end in force refuses both custody modes, and is said first.
+  const ended = relationshipEnded(customer.data);
+  const isTenantAdmin = useAppSelector((state) => state.session.currentUser?.role) === roles.tenantAdmin;
 
   // Until the tenant item has loaded, no custody option is offered.
   const options = firm ? custodyOptions.filter((option) => firm.allowedCustodyModes.includes(option.value)) : [];
@@ -85,7 +89,7 @@ export function CreateAccountPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!customerId || selectedCustody === "" || custodialBlocked) {
+    if (!customerId || selectedCustody === "" || custodialBlocked || ended) {
       return;
     }
 
@@ -133,7 +137,7 @@ export function CreateAccountPage() {
                   </label>
                 ))}
               </div>
-              {options.some((option) => option.value === "Custodial") && customerId ? (
+              {options.some((option) => option.value === "Custodial") && customerId && !ended ? (
                 <CustodialGateSentence gate={gate} customerId={customerId} />
               ) : null}
               <Messages messages={messages.custody} />
@@ -171,8 +175,9 @@ export function CreateAccountPage() {
               {custodialBlocked ? <Muted>{noClientMoneyAccount}</Muted> : null}
               <Messages messages={messages.currency} />
             </div>
+            {ended && customerId ? <RelationshipEndedSentence customerId={customerId} withLink={isTenantAdmin} /> : null}
             <FormActions>
-              <Button type="submit" disabled={selectedCustody === "" || custodialBlocked}>
+              <Button type="submit" disabled={selectedCustody === "" || custodialBlocked || ended}>
                 Create account
               </Button>
             </FormActions>

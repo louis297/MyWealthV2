@@ -230,6 +230,7 @@ export function RelationshipEndSection({ customerId }: { customerId: string }) {
   }
   return (
     <Section
+      id="relationship-end"
       title="End of the business relationship"
       actions={
         writes && item.data && !relationship ? (
