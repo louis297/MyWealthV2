@@ -21,7 +21,7 @@ function allowed(text: string, index: number, word: string) {
   );
 }
 
-describe("the words of the due diligence pages (DD28)", () => {
+describe("the words of the due diligence pages (DD28; adviser-portal-due-diligence-enhanced ED18)", () => {
   it("reads the sources of the feature", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(10);
     expect(Object.keys(sources)).toContain("./DueDiligenceTab.tsx");
@@ -33,6 +33,16 @@ describe("the words of the due diligence pages (DD28)", () => {
         .filter((match) => !allowed(text, match.index, match[0]))
         .map((match) => `${file}: …${text.slice(Math.max(0, match.index - 20), match.index + 30)}…`),
       ...[...text.matchAll(/\b(?:compliant|compliance|passed|cleared)\b/gi)].map((match) => `${file}: ${match[0]}`),
+    ]);
+    expect(found).toEqual([]);
+  });
+
+  it("never says that enhanced due diligence was conducted, or that a source is verified without who and when (ED18)", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) => [
+      ...[...text.matchAll(/\bconducted\b/gi)].map((match) => `${file}: ${match[0]}`),
+      ...[...text.matchAll(/\bsources? (?:of (?:wealth|funds) )?(?:is |are )?verified\b(?! by)/gi)].map(
+        (match) => `${file}: ${match[0]}`,
+      ),
     ]);
     expect(found).toEqual([]);
   });

@@ -5,9 +5,19 @@ import {
   approval,
   copyId,
   customerId,
+  enhancedPart,
+  enhancedRecord,
+  evidence,
   passport,
   passportId,
   renderDueDiligence,
+  saleAgreement,
+  saleAgreementId,
+  sourceOfFunds,
+  sourceOfWealth,
+  sourceVerification,
+  submissionItem,
+  verification,
   world,
 } from "@/test/dueDiligence";
 import { json, stubBrowser } from "@/test/fees";
@@ -97,6 +107,45 @@ describe("what stays in the browser (adviser-portal-due-diligence DB1-DB5, DD27)
     await screen.findByRole("heading", { name: "Accounts" });
     await router.navigate(tabPath);
     await waitFor(() => expect(reads()).toBeGreaterThan(first));
+  });
+
+  it("keeps no reason of the enhanced part, text of a source or note of a verification of one in storage, the address, a cookie or the console (ED17)", async () => {
+    const title = document.title;
+    const w = world({
+      record: enhancedRecord(),
+      evidence: evidence([passport(), saleAgreement()], [verification(), sourceVerification()]),
+      items: [submissionItem({ level: "Enhanced", enhanced: enhancedPart, relationship: enhancedRecord().relationship })],
+    });
+    const { router } = renderDueDiligence(admin(), tabPath, w, (request) =>
+      request.method === "PUT" || request.method === "POST" ? problem409() : undefined,
+    );
+
+    await screen.findByRole("heading", { name: "Level of due diligence" });
+    await router.navigate(`${tabPath}/edit`);
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await screen.findByText("This row changed. Reload and try again.");
+    await router.navigate(`${tabPath}/verifications/new`);
+    fireEvent.click(await screen.findByLabelText("Source of wealth"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The record changed. Check the particulars below, then save again.");
+    await router.navigate(`${tabPath}/documents/${saleAgreementId}`);
+    await screen.findByRole("heading", { name: "Sale agreement" });
+    await router.navigate(`${tabPath}/submissions/1`);
+    await screen.findByRole("heading", { name: "Submission 1" });
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Level of due diligence" });
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of [enhancedPart.reason, sourceOfWealth, sourceOfFunds, sourceVerification().note!, "Example Street"]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
   });
 });
 
