@@ -72,6 +72,9 @@ export const customersApi = api.injectEndpoints({
         if (args?.restricted) {
           params.set("restricted", "true");
         }
+        if (args?.reviewDue) {
+          params.set("reviewDue", "true");
+        }
         return `/users/customers?${params.toString()}`;
       },
       providesTags: ["Customer"],
