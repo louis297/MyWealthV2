@@ -355,3 +355,4 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | "Waiting for someone": a line Due diligence, first, and four counts. WF6, WF7, WF8, WF15. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the line Due diligence of "Waiting for someone" and the four counts, WF6, WF7, WF8, WF15, as built. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | "Waiting for someone": a line Screening hits, second, and five counts; a line is shown to a user who sees its count. WF6, WF7, WF8, WF15. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | The line Screening hits and the five counts landed as written. No rule changed |

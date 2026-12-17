@@ -673,3 +673,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R8: a ninth compliance permission, `reliance-arrangements.manage`. R9: a ComplianceOfficer holds seventeen permissions. §11 "Locked": the set. No rule of the role or of reserved compliance changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | R23: the three routes of the screening pages and the group Compliance with the item Screening hits. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | The row above landed as written. No rule changed |

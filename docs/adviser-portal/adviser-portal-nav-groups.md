@@ -296,3 +296,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Groups, NG2, NG7 and the user menu: the role ComplianceOfficer, with two items; the count of Customers follows `compliancePermissions`. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | "Groups", NG2, NG7 and the user menu landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening](adviser-portal-due-diligence-screening.md) | Groups: the group Compliance after "Customers and accounts", with the item Screening hits and its count; the numbers of groups and items of each role. Counts, NG1, NG2, NG7: five calls. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening](adviser-portal-due-diligence-screening.md) | The group Compliance, its item and the five counts landed as written. No rule changed |

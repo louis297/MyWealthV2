@@ -445,3 +445,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | §8.3: the `/users` row names the routes of verification records and the reliance file; no page calls them yet. `/reliance-arrangements` is a prefix for the portal spec. The allow-list does not change. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8.3: the prefix `/screening-hits` (S1). R20 unchanged: the list is in §8.3. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | The row above landed as written. No rule changed |

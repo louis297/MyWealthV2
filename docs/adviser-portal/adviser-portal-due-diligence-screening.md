@@ -33,7 +33,7 @@ Since KY6 a submit asks for a screening of each party, and an approval is refuse
 
 It needs **one server change**, in "Server part": the prefix `/screening-hits` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-17). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-17), and it landed on 2026-12-17. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that a Customer "is" a politically exposed person, "is sanctioned" or "is clear" (due-diligence-screening R32; roadmap P9). A page says what a list returned and what a person of the firm decided, with their name and the day.
 
@@ -505,6 +505,34 @@ Made on 2026-12-17, when this file was accepted. The rows of the landing are mad
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 6 and §9.2: accepted. With the code: §3, a page shows a screening and decides a hit |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
 
+### Found while building
+
+- **The Screening page names each party from the staff read**, as "Found while writing" said, and also each row of "All screenings". A party the record no longer holds reads "A party".
+- **The tab's fixtures had no `screening`.** Every record of `test/dueDiligence.tsx` now carries `{ "state": "NotAsked", "approvalWaits": true }`, the shape an Adviser reads, and a test that wants the fields of a holder gives them. With no `screened` the decision card says nothing of the screening.
+- **Two tests of the enhanced pages used `PoliticallyExposedPersonMatch` and `SanctionsMatch` as indicators the page does not know.** The page knows them now, so those tests use another name.
+- **The tests of the nav and of the Dashboard held seven groups and four counts for a TenantAdmin.** They hold eight and five, and a TenantAdmin of a Tenant that reserves compliance holds seven and three, the line Due diligence and the line Screening hits being both for a holder of the compliance permissions. The test user of the shell holds the permissions by its role, as the fee user does.
+- **A nav item may now be shown by `compliancePermissions`**: `NavItem.visible` takes it beside the role, and `visibleNavGroups` passes it. The route `/screening-hits` has a gate of its own, `ComplianceGate`, which asks the same thing and sends anyone else to `/forbidden`; the two routes under a Customer send anyone else to the tab.
+- **A write that fails still reads the record again.** The mutations of the record invalidate its tags whatever the answer, so a 400 `due_diligence_not_screened` reads the record again with no code of its own; the test of it passed from the start.
+- **The section Restriction of the tab has the anchor `#restriction`**, which the line of a hit that set the restriction links to. `Section` takes an `id` for it.
+- **Twenty entries of an own search take jsdom more than five seconds to draw**, each with a select. The test of the limit has thirty.
+- **The words test caught its own rule in a comment** of `screeningLabels.ts`, which quoted the words no page may say. The comment was reworded.
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend, the cell "Screened as" of "All screenings" wrapped a word to a line on a narrow window, and the kind of an entry of an own search had no visible label. Both were fixed. The portal's flaky unhandled `_location` error after the teardown of a test file shows in some full runs, as before this cut; every test passes.
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligence.tsx`, with the bodies of due-diligence-screening §8.1. The server part is `src/BffAdviserPortal/ApiProxy.cs`, tested in `tests/Application.FunctionalTests/Bff/BffApiTests.cs` and `BffCustomer/CustomerBffTests.cs`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The reads, the writes and the words | `features/screening/screeningApi.ts`, `screeningLabels.ts`; `features/dueDiligence/dueDiligenceApi.ts` (`screening`, `screened`), `dueDiligenceLabels.ts` (the two indicators); `shared/types/tenant.ts` (`screening`) | the files below |
+| The status card, a decision, the indicators (SC4, SC17) | `features/dueDiligence/DueDiligenceTab.tsx` (`ScreeningRow`), `dueDiligenceParts.tsx` (`DecisionLines`, `LevelBlock`) | `DueDiligenceTab.test.tsx`, `SubmissionPage.test.tsx` |
+| The Screening page (SC5 to SC10, SC14) | `features/screening/ScreeningPage.tsx` | `ScreeningPage.test.tsx`, `OwnSearchForm.test.tsx` (SC9) |
+| The actions on a hit (SC11 to SC13) | `features/screening/HitActions.tsx`, `NoteDialog.tsx` | `HitActions.test.tsx` |
+| The form of an own search (SC15) | `features/screening/OwnSearchForm.tsx` | `OwnSearchForm.test.tsx` |
+| The decision card (SC16) | `features/dueDiligence/DecisionCard.tsx` | `DecisionCard.test.tsx` |
+| The list, the nav, the count, the Dashboard line, the gate (SC1 to SC3) | `features/screening/ScreeningHitsPage.tsx`; `layouts/navGroups.ts`, `navCounts.ts`, `ShellLayout.tsx`; `features/dashboard/WaitingPanel.tsx`; `features/session/ComplianceGate.tsx`; `app/router.tsx`; `features/customers/customerPageRoutes.tsx` | `ScreeningHitsPage.test.tsx`, `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx`, `app/router.test.tsx`, `app/complianceOfficer.test.tsx` |
+| The words, what stays in the browser (SC18, SC19) | — | `features/screening/screeningWords.test.tsx`, `features/dueDiligence/DueDiligenceBrowser.test.tsx` |
+
 ---
 
 ## History
@@ -514,3 +542,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-17 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

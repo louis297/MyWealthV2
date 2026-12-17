@@ -627,14 +627,9 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) (accepted 2026-12-17), and a Back Office spec for the setting of a Tenant. What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) (accepted and landed 2026-12-17), and a Back Office spec for the setting of a Tenant. What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
 
-Until that spec lands, the pages of KY4 meet this slice as follows:
-
-- **Submit** works as before, and asks for the screening.
-- **The decision card** shows the detail of `due_diligence_not_screened` when an approval is held, as it shows the detail of any problem (api-design C7), and the message of R35 at the level. With a provider that answers and no hit, an approval goes through a minute after the submit, and no page is missing.
-- **A hit cannot be decided on a page.** A record with a hit waits until someone calls the routes of §8, so the portal spec lands before a firm relies on the screening. On a host whose provider is the simulator, a hit exists only when its operator put the name on a list.
-- **A Tenant with no connection** needs an own search for each approval, which no page records yet. The script gives every Tenant that exists the connection `simulator`; a Tenant made after it in the Back Office has none until a SystemAdmin sets one over the API, or sets `approvalWaits` to `false`.
+Since that spec landed (2026-12-17), a holder of the compliance permissions decides a hit on the Screening page of its Customer, asks for a screening again, records an own search, and finds the hits that wait in the list Screening hits and its count; the decision card says what holds an approval before it is sent; and the tab says to everyone whether an answer is there.
 
 ### 9.1 Seeds, fixtures and hosting
 
@@ -901,3 +896,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1, R2, R28: a holder of `due-diligence.screen` where the spec says a TenantAdmin; two holders for "not a match". §2 "Out" and "Still open". No rule of a screening or a hit changed. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8: the prefix `/screening-hits` is that spec's server part. §9: the pages are that spec. No rule changed. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §9: the portal spec landed, and the four bullets of "Until that spec lands" are one sentence of what the pages do now. No rule changed |

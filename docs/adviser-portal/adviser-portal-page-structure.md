@@ -534,3 +534,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | PS16: the customer page of a ComplianceOfficer has one tab. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | PS16 landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | Routes: `/screening-hits`, `/customers/:id/due-diligence/screening` and `/customers/:id/due-diligence/parties/:partyId/screenings/new`. Accepted, not landed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | The three routes landed as written. No rule changed |
