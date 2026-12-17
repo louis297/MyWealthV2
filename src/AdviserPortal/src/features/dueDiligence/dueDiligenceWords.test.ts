@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 // adviser-portal-due-diligence DD28 and roadmap P9: no page says that a Customer "is verified", "is compliant",
 // "passed" or "cleared" anything. "verified" is said only with who and when ("verified by"), as what a person states
-// ("you verified", "they verified"), as "Not verified", as what is still to do ("has to be verified again"), or as
-// the column Verified; the rest are comments and the names of fields and ids.
+// ("you verified", "they verified"), as "Not verified", as what is still to do ("has to be verified again", "has to
+// be stated above and verified"), or as the column Verified; the rest are comments and the names of fields and ids.
 
 const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}"], {
   query: "?raw",
@@ -15,7 +15,7 @@ function allowed(text: string, index: number, word: string) {
   const before = text.slice(Math.max(0, index - 12), index);
   const after = text.slice(index + word.length, index + word.length + 14);
   return (
-    /(?:not |you |they |who |be |\.|"|-)$/i.test(before) ||
+    /(?:not |you |they |who |be |above and |\.|"|-)$/i.test(before) ||
     /^(?: by|On|By|\.|:|\?|,| \?\?|-)/.test(after) ||
     (before.endsWith("<TableHead>") && after.startsWith("</TableHead>"))
   );

@@ -117,9 +117,55 @@ export function methodLabel(method: string): string {
   return verificationMethods.find((item) => item.value === method)?.label ?? method;
 }
 
-/** The level of due diligence. */
+/** The level of due diligence (adviser-portal-due-diligence-enhanced "Words"). */
 export function levelLabel(level: string): string {
-  return level === "Standard" ? "Standard due diligence" : level;
+  switch (level) {
+    case "Standard":
+      return "Standard due diligence";
+    case "Enhanced":
+      return "Enhanced due diligence";
+    default:
+      return level;
+  }
+}
+
+/**
+ * The circumstances of the enhanced level, in the order of the form: the words of due-diligence-enhanced R7, cut short
+ * and with no section number (adviser-portal-due-diligence-enhanced point 5).
+ */
+export const circumstances: { value: string; label: string }[] = [
+  { value: "HighRiskCountry", label: "A non-resident from a country with insufficient anti-money laundering measures" },
+  { value: "PoliticallyExposedPerson", label: "A politically exposed person" },
+  { value: "UnusualTransactions", label: "A complex or unusually large transaction, or an unusual pattern of transactions" },
+  { value: "AssessedRisk", label: "The level of risk, as your firm assessed it" },
+];
+
+export function circumstanceLabel(name: string): string {
+  return circumstances.find((item) => item.value === name)?.label ?? name;
+}
+
+/** What the firm examines at the enhanced level, in the order of the form. */
+export const examinedSources: { value: string; label: string }[] = [
+  { value: "SourceOfWealth", label: "Source of wealth" },
+  { value: "SourceOfFunds", label: "Source of funds" },
+];
+
+export function examinedLabel(name: string): string {
+  return examinedSources.find((item) => item.value === name)?.label ?? name;
+}
+
+/** An indicator: a fact the platform holds, not a decision. One it does not know is printed by its name. */
+export function indicatorLabel(name: string): string {
+  switch (name) {
+    case "AddressOverseas":
+      return "The address is outside New Zealand";
+    case "TaxResidencyOverseas":
+      return "The tax profile says tax residency overseas";
+    case "HighRiskRating":
+      return "The approved record has a risk rating of the band High";
+    default:
+      return name;
+  }
 }
 
 /** A risk rating: its name, with the band in brackets when the two differ without regard to case. */
