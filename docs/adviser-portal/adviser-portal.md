@@ -95,6 +95,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/advisers/new` | TenantAdmin | Create. |
 | `/advisers/:id` | TenantAdmin | Read-only detail. |
 | `/advisers/:id/edit` | TenantAdmin | Rename. |
+| `/screening-hits` | A holder of the compliance permissions | The hits of the firm ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17). Any other caller → `/forbidden`. |
 | `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | `/session` | Dev aid | Landed probe. Not in the product menu. |
 | `/login` | — | Must not be a password page. |

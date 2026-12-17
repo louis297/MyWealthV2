@@ -64,7 +64,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 **Out**
 
 - A company and a trust: the circumstances `PersonalAssetVehicle` and `NomineeArrangement`, the statement of a trust (`riskMitigated`), and the address of a related party. [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md).
-- The two indicators of screening and the message of a match as a politically exposed person. [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md). This cut draws an indicator it does not know by its name, so the two read `PoliticallyExposedPersonMatch` and `SanctionsMatch` until then.
+- The message of a match as a politically exposed person on the decision card. [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17), which also gives the two indicators of screening the words in "Words".
 - A help text on which document is enough for a source. The form says what each type is (point 6).
 - A form for `requiresEnhanced` of a rating. A SystemAdmin writes the list with the Tenant; the Back Office form is a spec of its own.
 - The level on the Customers list. The Customer item carries none (due-diligence-enhanced R38).
@@ -128,6 +128,8 @@ These join the functions of `dueDiligenceLabels.ts` ([adviser-portal-due-diligen
 | `indicators` `AddressOverseas` | The address is outside New Zealand |
 | `indicators` `TaxResidencyOverseas` | The tax profile says tax residency overseas |
 | `indicators` `HighRiskRating` | The approved record has a risk rating of the band High |
+| `indicators` `PoliticallyExposedPersonMatch` | A hit as a politically exposed person is marked as a match ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17) |
+| `indicators` `SanctionsMatch` | A hit on a sanctions list is marked as a match (the same) |
 | `type` `InvestmentStatement` | Investment statement |
 | `type` `IncomeDocument` | Income document |
 | `type` `FinancialAccounts` | Financial accounts |
@@ -402,7 +404,6 @@ Each point states the recommendation, which the sections above are written by, a
 ## Still open
 
 - The circumstances and the statement of a trust and of a company with a nominee: [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md).
-- The two indicators of screening and the message of due-diligence-screening R35 on the decision card: [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md).
 - A help text on evidence of a source.
 - The Back Office form for the risk ratings of a firm, with `requiresEnhanced`.
 - The level on the Customers list.
@@ -449,3 +450,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-17 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-17 | Landed as written, in six cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-17 | With [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md), accepted: "Words" gains the two indicators of screening; "Out" and "Still open" no longer hold them |

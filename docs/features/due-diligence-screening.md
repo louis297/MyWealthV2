@@ -459,7 +459,7 @@ Changed:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
-Both BFFs proxy the prefix `/users` already, so the routes under a Customer need no allow-list change; `webapi` answers 403 to a Customer and to an Adviser. `/screening-hits` is a new prefix: the Adviser Portal BFF gets it with the portal spec that first calls it (§9). `/screening-connections` is called by the Back Office, which calls `webapi` itself.
+Both BFFs proxy the prefix `/users` already, so the routes under a Customer need no allow-list change; `webapi` answers 403 to a Customer and to an Adviser. `/screening-hits` is a new prefix: the Adviser Portal BFF gets it with the portal spec that first calls it (§9), [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) ("Server part" S1; accepted 2026-12-17). `/screening-connections` is called by the Back Office, which calls `webapi` itself.
 
 Simulator, control port: `GET /control/screening`, `GET|POST /control/screening/entries`, `POST /control/screening/entries/{id}/remove`, `GET /control/screening/checks`, `POST /control/screening/mode`. Party port: `POST /party/screening/checks` (§4.8).
 
@@ -627,7 +627,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant. What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) (accepted 2026-12-17), and a Back Office spec for the setting of a Tenant. What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
 
 Until that spec lands, the pages of KY4 meet this slice as follows:
 
@@ -900,3 +900,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1, R2, R28: a holder of `due-diligence.screen` where the spec says a TenantAdmin; two holders for "not a match". §2 "Out" and "Still open". No rule of a screening or a hit changed. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
+| 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8: the prefix `/screening-hits` is that spec's server part. §9: the pages are that spec. No rule changed. Accepted, not landed |

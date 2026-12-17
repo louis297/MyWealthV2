@@ -23,7 +23,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Adviser Portal — Identity check pages](adviser-portal/adviser-portal-due-diligence-identity-checks.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Reliance pages](adviser-portal/adviser-portal-due-diligence-reliance.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | review | adviser-portal |
-| 2026-12-17 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | review | adviser-portal |
+| 2026-12-17 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |

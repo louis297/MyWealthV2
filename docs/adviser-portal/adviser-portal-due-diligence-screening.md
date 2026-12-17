@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Screening pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
 updated: 2026-12-17
@@ -33,7 +33,7 @@ Since KY6 a submit asks for a screening of each party, and an approval is refuse
 
 It needs **one server change**, in "Server part": the prefix `/screening-hits` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-17). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that a Customer "is" a politically exposed person, "is sanctioned" or "is clear" (due-diligence-screening R32; roadmap P9). A page says what a list returned and what a person of the firm decided, with their name and the day.
 
@@ -347,7 +347,7 @@ Two filters, each kept in the address, in the row of filters of the portal:
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The prefix `/screening-hits`
 
@@ -447,9 +447,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All twelve were confirmed as recommended on 2026-12-17.
 
 1. **A nav group "Compliance", which this cut opens with the item Screening hits.** Recommended: the firm's hits, its review reasons, its alerts, its suspicion records and its reliance arrangements are five lists that belong to no group of today, and four of them are the work of the people with the compliance permissions. A ComplianceOfficer has two nav items today and works in none of the other groups. Each later cut adds its item to the group. Alternative: one item "Compliance" with page tabs for the lists; but they are lists of different things with different readers, and a tab is for views of one subject (PS8). Or a filter on the Customers list, as the records that wait have; but a hit is not on the Customer item, by design (R45).
 2. **The screening of a record is a page under the tab, not a section of the tab.** Recommended: deciding a hit is a job of its own, with its own second person, done by other people than those who prepare the record (PS8), and the tab already holds six sections. The status card says how many hits wait and links to the page. The pages of a document and of a submission are under the tab the same way. Alternative: a section "Screening" on the tab, which puts every hit and every action in one scroll with the evidence.
@@ -487,7 +487,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-17, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -504,3 +504,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23: the three routes and the group Compliance for the role. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 6 and §9.2: accepted. With the code: §3, a page shows a screening and decides a hit |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
