@@ -43,6 +43,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
 | 2026-12-17 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-17 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
+| 2026-12-17 | [Due diligence done by someone else](features/due-diligence-reliance.md) | review | features |
 | 2026-12-17 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-17 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-17 | [Identity & Auth](features/identity-auth.md) | accepted | features |
