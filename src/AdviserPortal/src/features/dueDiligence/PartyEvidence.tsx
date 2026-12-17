@@ -118,6 +118,14 @@ export function PartyEvidence({
           customerId={customerId}
           verifications={party.verifications}
           documents={party.documents}
+          checks={party.identityChecks ?? []}
+          completeHref={
+            // adviser-portal-due-diligence-identity-checks "Found while writing": a link may be completed while the record
+            // is submitted; a former party has no action.
+            former
+              ? undefined
+              : (item) => dueDiligenceRoute(customerId, `/verifications/${item.id}/link${partyParam ? `?party=${partyParam}` : ""}`)
+          }
           action={
             closed
               ? undefined

@@ -13,14 +13,14 @@ import {
   type Party,
   noPerson,
 } from "@/features/dueDiligence/dueDiligenceApi";
-import { documentTypeLabel, legalName, partyName } from "@/features/dueDiligence/dueDiligenceLabels";
+import { documentTypeLabel, legalName, linkMechanisms, partyName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { addressText, dueDiligenceRoute, partyRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { documentLine, resultLine } from "@/features/dueDiligence/IdentityChecks";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
-const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note", "IdentityChecks"];
+const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note", "IdentityChecks", "Link"];
 
 /** due-diligence-identity-checks R23: at most five checks rest on a verification. */
 const maxChecks = 5;
@@ -112,6 +112,10 @@ export function VerificationForm() {
   const [method, setMethod] = useState("");
   const [documents, setDocuments] = useState<string[]>([]);
   const [identityChecks, setIdentityChecks] = useState<string[]>([]);
+  // adviser-portal-due-diligence-identity-checks IC10: "Not stated" is the empty mechanism (point 6).
+  const [mechanism, setMechanism] = useState("");
+  const [linkNote, setLinkNote] = useState("");
+  const [linkOn, setLinkOn] = useState("");
   const [verifiedOn, setVerifiedOn] = useState(today);
   const [source, setSource] = useState("");
   const [sourceReference, setSourceReference] = useState("");
@@ -233,6 +237,14 @@ export function VerificationForm() {
           note: note.trim() || null,
           rowVersion,
           ...(ticked.length > 0 ? { identityChecks: ticked } : {}),
+          // R27: a link is for an electronic check only; a first payment is completed later, with no day now.
+          ...(electronic
+            ? {
+                link: mechanism
+                  ? { mechanism, note: linkNote.trim() || null, completedOn: mechanism === "FirstPayment" ? null : linkOn || null }
+                  : null,
+              }
+            : {}),
         },
       }).unwrap();
       void navigate(back);
@@ -367,6 +379,44 @@ export function VerificationForm() {
                 <TextField id="dd-source-reference" label="Source reference" value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} />
                 <FieldMessages messages={fields.SourceReference} />
               </>
+            ) : null}
+            {electronic ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">What binds the person to the identity</legend>
+                {[{ value: "", label: "Not stated", sentence: null as string | null }, ...linkMechanisms].map((item) => (
+                  <div key={item.value || "none"} className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 text-sm">
+                      <input
+                        id={`dd-link-${item.value || "none"}`}
+                        type="radio"
+                        name="dd-link"
+                        className="size-4 accent-primary"
+                        checked={mechanism === item.value}
+                        onChange={() => setMechanism(item.value)}
+                      />
+                      <label htmlFor={`dd-link-${item.value || "none"}`}>{item.label}</label>
+                    </div>
+                    {item.sentence ? <p className="pl-6 text-xs text-muted-foreground">{item.sentence}</p> : null}
+                  </div>
+                ))}
+                {mechanism ? (
+                  <Field width="full">
+                    <FieldLabel htmlFor="dd-link-note">{mechanism === "Other" ? "Note of the link (required)" : "Note of the link"}</FieldLabel>
+                    <Textarea id="dd-link-note" value={linkNote} maxLength={1000} onChange={(event) => setLinkNote(event.target.value)} />
+                  </Field>
+                ) : null}
+                {mechanism && mechanism !== "FirstPayment" ? (
+                  <>
+                    <TextField id="dd-link-on" width="short" type="date" label="Done on" value={linkOn} onChange={(event) => setLinkOn(event.target.value)} />
+                    <p className="text-xs text-muted-foreground">
+                      Leave it empty when it has not happened yet. The link is then open, and you complete it later. An open link stops nothing: the
+                      record can be submitted and approved with it.
+                    </p>
+                  </>
+                ) : null}
+                <p className="text-xs text-muted-foreground">A link is your firm's statement. The platform compares no face and matches no payer.</p>
+                <FieldMessages messages={fields.Link} />
+              </fieldset>
             ) : null}
             <Field width="full">
               <FieldLabel htmlFor="dd-verification-note">{method === "Other" || sourceTicked || structureTicked ? "Note (required)" : "Note"}</FieldLabel>
