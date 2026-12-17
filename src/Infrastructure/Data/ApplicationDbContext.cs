@@ -88,6 +88,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<BusinessRelationshipEnd> BusinessRelationshipEnds => Set<BusinessRelationshipEnd>();
 
+    public DbSet<RelianceArrangement> RelianceArrangements => Set<RelianceArrangement>();
+
     public DbSet<DueDiligenceFileExport> DueDiligenceFileExports => Set<DueDiligenceFileExport>();
     public DbSet<TenantRiskRating> TenantRiskRatings => Set<TenantRiskRating>();
 
