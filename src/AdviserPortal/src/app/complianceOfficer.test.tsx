@@ -58,7 +58,7 @@ function handler(request: Request) {
   if (path === "/api/reports/executions") {
     return page([]);
   }
-  if (path === "/api/screening-hits" || path === "/api/review-reasons") {
+  if (path === "/api/screening-hits" || path === "/api/review-reasons" || path === "/api/monitoring-alerts" || path === "/api/suspicion-records") {
     return page([]);
   }
   if (path === `/api/users/customers/${customerId}/due-diligence/review`) {
@@ -143,6 +143,17 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(await screen.findByRole("heading", { level: 1, name: "Review reasons" }, { timeout: 3000 })).toBeInTheDocument();
     const group = screen.getByRole("group", { name: "Compliance" });
     expect(within(group).getByRole("link", { name: /^Review reasons/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each([
+    ["/monitoring-alerts", "Alerts"],
+    ["/suspicion-records", "Suspicion records"],
+  ])("opens %s, an item of the group Compliance (adviser-portal-account-monitoring AM1)", async (path, name) => {
+    renderPortal(officer(), appRoutes, path, handler);
+
+    expect(await screen.findByRole("heading", { level: 1, name }, { timeout: 3000 })).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "Compliance" });
+    expect(within(group).getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("aria-current", "page");
   });
 
   it("opens the Review page of a Customer under the tab Due diligence (adviser-portal-due-diligence-review, Session)", async () => {

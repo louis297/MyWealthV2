@@ -358,3 +358,18 @@ describe("the Review page (adviser-portal-due-diligence-review)", () => {
     });
   });
 });
+
+describe("a review reason of an alert (adviser-portal-account-monitoring AM13)", () => {
+  it("names the rule of the alert and links to it on the Review page", async () => {
+    stubBrowser(pagePath);
+    const alertId = "a1e70000-0000-0000-0000-000000000005";
+    const reason = reviewReason({ kind: "MonitoringAlert", detail: { alert: alertId, rule: "InAndOut" } });
+    renderDueDiligence(admin(), pagePath, approvedWorld({ review: reviewRead({ reasons: [reason] }) }));
+
+    expect(await screen.findByText("An alert of account monitoring (In and out) was closed as not explained.")).toBeInTheDocument();
+    expect(within(reasonRow("An alert of account monitoring (In and out) was closed as not explained.")).getByRole("link", { name: "Alert" })).toHaveAttribute(
+      "href",
+      `/monitoring-alerts/${alertId}`,
+    );
+  });
+});

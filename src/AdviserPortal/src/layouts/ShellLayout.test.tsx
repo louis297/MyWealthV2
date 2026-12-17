@@ -171,7 +171,13 @@ describe("ShellLayout", () => {
 const adminNav: [string, ...[string, string][]][] = [
   ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
   ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
-  ["Compliance", ["Screening hits", "/screening-hits"], ["Review reasons", "/review-reasons"]],
+  [
+    "Compliance",
+    ["Screening hits", "/screening-hits"],
+    ["Review reasons", "/review-reasons"],
+    ["Alerts", "/monitoring-alerts"],
+    ["Suspicion records", "/suspicion-records"],
+  ],
   [
     "Trading",
     ["Orders", "/orders"],
@@ -204,7 +210,7 @@ const adminNav: [string, ...[string, string][]][] = [
 ];
 
 /**
- * A TenantAdmin of a Tenant that reserves compliance sees no Screening hits, and Review reasons, which is for the role
+ * A TenantAdmin of a Tenant that reserves compliance sees no Screening hits, Alerts or Suspicion records, and Review reasons, which is for the role
  * (adviser-portal-due-diligence-review RV1).
  */
 const reservedAdminNav = adminNav.map((group) =>
@@ -258,12 +264,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the eight groups and their 26 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1; review RV1)", () => {
+  it("shows a TenantAdmin the eight groups and their 28 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1; review RV1; account monitoring AM1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(8);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(26);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(28);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -292,13 +298,19 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer three groups with Reports, Customers, Screening hits and Review reasons (NG2; compliance-role R23; screening SC1; review RV1)", () => {
+  it("shows a ComplianceOfficer three groups with Reports, Customers, Screening hits, Review reasons, Alerts and Suspicion records (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
       ["Overview", ["Reports", "/reports"]],
       ["Customers and accounts", ["Customers", "/customers"]],
-      ["Compliance", ["Screening hits", "/screening-hits"], ["Review reasons", "/review-reasons"]],
+      [
+        "Compliance",
+        ["Screening hits", "/screening-hits"],
+        ["Review reasons", "/review-reasons"],
+        ["Alerts", "/monitoring-alerts"],
+        ["Suspicion records", "/suspicion-records"],
+      ],
     ]);
   });
 
@@ -480,8 +492,16 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
 
   const shell = [{ path: "*", element: <ShellLayout /> }];
 
-  /** Answers the six list calls of the shell with a total count each (DD24; the screening and the review pages). */
-  function serve(counts: { transfers: number; movements: number; adjustments: number; customers?: number; hits?: number; reasons?: number }) {
+  /** Answers the seven list calls of the shell with a total count each (DD24; the screening, review and monitoring pages). */
+  function serve(counts: {
+    transfers: number;
+    movements: number;
+    adjustments: number;
+    customers?: number;
+    hits?: number;
+    reasons?: number;
+    alerts?: number;
+  }) {
     const totals: Record<string, number> = {
       "/api/in-kind-transfers": counts.transfers,
       "/api/custody-movements": counts.movements,
@@ -489,6 +509,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
       "/api/users/customers": counts.customers ?? 0,
       "/api/screening-hits": counts.hits ?? 0,
       "/api/review-reasons": counts.reasons ?? 0,
+      "/api/monitoring-alerts": counts.alerts ?? 0,
     };
     return (request: Request) => {
       const total = totals[new URL(request.url).pathname];
@@ -520,14 +541,15 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     fireEvent.click(groupLabel(/^Custody/)!);
     expect(countIn(groupLabel("Custody"))).toBeNull();
 
-    // The same six calls and no other.
+    // The same seven calls and no other.
     expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
-    expect(requests).toHaveLength(6);
+    expect(requestsTo(requests, "GET", "/monitoring-alerts")).toHaveLength(1);
+    expect(requests).toHaveLength(7);
   });
 
   it("shows a holder of the compliance permissions the hits to decide on Screening hits, and on its folded group (screening SC2)", async () => {
@@ -586,6 +608,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     await waitFor(() => expect(requests).toHaveLength(4));
     expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(0);
     expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(0);
+    expect(requestsTo(requests, "GET", "/monitoring-alerts")).toHaveLength(0);
   });
 
   it("shows the sum on a group that is kept as folded (NG7)", async () => {
@@ -600,7 +623,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
 
     await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
-    await waitFor(() => expect(requests).toHaveLength(6));
+    await waitFor(() => expect(requests).toHaveLength(7));
     expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
     expect(countIn(groupLabel("Custody"))).toBeNull();
   });
@@ -630,6 +653,56 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     expect(params.get("pageSize")).toBe("1");
     fireEvent.click(groupLabel("Compliance")!);
     expect(countIn(groupLabel(/^Compliance/))).toBe("4");
+  });
+});
+
+describe("ShellLayout the count of alerts (adviser-portal-account-monitoring AM2)", () => {
+  beforeEach(() => {
+    stubBrowser("/reports");
+    localStorage.clear();
+  });
+
+  const shell = [{ path: "*", element: <ShellLayout /> }];
+
+  function countIn(element: HTMLElement | null) {
+    return element?.querySelector('[data-slot="badge"]')?.textContent ?? null;
+  }
+
+  function serve(alerts: number) {
+    return (request: Request) => {
+      const path = new URL(request.url).pathname;
+      return path.startsWith("/api/") && path !== "/api/users/me"
+        ? json({ items: [], page: 1, pageSize: 1, totalCount: path === "/api/monitoring-alerts" ? alerts : 0 })
+        : undefined;
+    };
+  }
+
+  it.each([
+    ["a TenantAdmin", feeUser()],
+    ["a ComplianceOfficer", feeUser({ role: "complianceOfficer", name: "Morgan Reid" })],
+  ])("shows %s the open alerts on Alerts and on its folded group, and no count on Suspicion records", async (_who, me) => {
+    const { requests } = renderFees(me, shell, "/reports", serve(3));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Alerts/ }))).toBe("3"));
+    const params = new URL(requestsTo(requests, "GET", "/monitoring-alerts")[0].url).searchParams;
+    expect(params.get("status")).toBe("Open");
+    expect(params.get("pageSize")).toBe("1");
+    expect(countIn(screen.getByRole("link", { name: "Suspicion records" }))).toBeNull();
+    expect(requestsTo(requests, "GET", "/suspicion-records")).toHaveLength(0);
+    fireEvent.click(groupLabel("Compliance")!);
+    expect(countIn(groupLabel(/^Compliance/))).toBe("3");
+  });
+
+  it.each([
+    ["an Adviser", feeUser({ role: "adviser", name: "Sam Reed" })],
+    ["a TenantAdmin of a Tenant that reserves compliance", feeUser({ compliancePermissions: false })],
+  ])("shows %s neither item, and sends no call of them", async (_who, me) => {
+    const { requests } = renderFees(me, shell, "/reports", serve(3));
+
+    expect(await screen.findByRole("link", { name: /^Review reasons/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Alerts/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Suspicion records" })).not.toBeInTheDocument();
+    expect(requestsTo(requests, "GET", "/monitoring-alerts")).toHaveLength(0);
   });
 });
 
