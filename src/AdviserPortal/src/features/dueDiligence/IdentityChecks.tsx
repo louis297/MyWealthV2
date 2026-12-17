@@ -10,6 +10,7 @@ import {
   type EvidenceParty,
   type IdentityCheck,
   type IdentityCheckProvider,
+  type IdentityCheckResult,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { problemsOf } from "@/features/dueDiligence/problems";
@@ -60,7 +61,7 @@ function times(count: number) {
 }
 
 /** "Checked": the name and the date of birth the check sent, and its document. */
-function documentLine(check: IdentityCheck, party: EvidenceParty): string {
+export function documentLine(check: IdentityCheck, party: EvidenceParty): string {
   if (!check.document) {
     return "no document";
   }
@@ -83,6 +84,11 @@ function statusLine(check: IdentityCheck): string {
   return checkStatusLabel(check.status);
 }
 
+/** One result in words: "<source>: name <word>, date of birth <word>, document <word>". */
+export function resultLine(result: IdentityCheckResult): string {
+  return `${result.source}: name ${resultWord(result.name)}, date of birth ${resultWord(result.dateOfBirth)}, document ${resultWord(result.document)}`;
+}
+
 /** The lines under the row of a check (adviser-portal-due-diligence-identity-checks "Identity checks"). */
 function CheckLines({ check }: { check: IdentityCheck }) {
   const lines: ReactNode[] = [];
@@ -94,7 +100,7 @@ function CheckLines({ check }: { check: IdentityCheck }) {
       lines.push(
         <span key={`result-${index}`} className="block">
           <span className="block">
-            {`${result.source}: name ${resultWord(result.name)}, date of birth ${resultWord(result.dateOfBirth)}, document ${resultWord(result.document)}`}
+            {resultLine(result)}
           </span>
           {result.detail ? <span className="block text-xs text-muted-foreground">{result.detail}</span> : null}
         </span>,

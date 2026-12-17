@@ -405,6 +405,10 @@ export type RecordVerificationBody = {
   sourceReference: string | null;
   note: string | null;
   rowVersion: string | null;
+  /** due-diligence-identity-checks R23: the checks it rests on, left out when none is ticked. */
+  identityChecks?: string[];
+  /** due-diligence-identity-checks R27: for an electronic check only, `null` when none is stated. */
+  link?: { mechanism: string; note: string | null; completedOn: string | null } | null;
 };
 
 /** due-diligence-identity-checks §8.1: asking for a check of a person. */
