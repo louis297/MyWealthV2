@@ -435,7 +435,7 @@ Changed:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
-Both BFFs proxy the prefix `/users` already, so the account activity needs no allow-list change; `webapi` answers 403 to a Customer. `/monitoring-alerts` and `/suspicion-records` are new prefixes: the Adviser Portal BFF gets them with the portal spec that first calls them (§9). The Customer Portal BFF never gets them.
+Both BFFs proxy the prefix `/users` already, so the account activity needs no allow-list change; `webapi` answers 403 to a Customer. `/monitoring-alerts` and `/suspicion-records` are new prefixes: the Adviser Portal BFF gets them with the portal spec that first calls them (§9), [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) ("Server part" S1; accepted 2026-12-18). The Customer Portal BFF never gets them.
 
 ### 8.1 Bodies
 
@@ -595,7 +595,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the settings of a Tenant. What the first has to cover: the list of alerts for a TenantAdmin, with a count beside "Waiting for someone"; an alert with its detail in words, its subject as a link, and the earlier alerts of the Customer; the closing of one alert and of several, with the two outcomes said plainly (R22 to R24); "Tell the firm" on the customer page for an Adviser, with words that say that no answer comes back; the account activity on the customer page, beside the expectation; the suspicion records for the people with the permission, on pages that no other page links to with a count or a mark; and words that say what a rule can and cannot tell (R7, R29). It also adds the prefixes `/monitoring-alerts` and `/suspicion-records` to the Adviser Portal BFF. The Customer Portal has no change (R37).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the settings of a Tenant. The staff pages are [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) (accepted 2026-12-18, not landed). What the first has to cover: the list of alerts for a TenantAdmin, with a count beside "Waiting for someone"; an alert with its detail in words, its subject as a link, and the earlier alerts of the Customer; the closing of one alert and of several, with the two outcomes said plainly (R22 to R24); "Tell the firm" on the customer page for an Adviser, with words that say that no answer comes back; the account activity on the customer page, beside the expectation; the suspicion records for the people with the permission, on pages that no other page links to with a count or a mark; and words that say what a rule can and cannot tell (R7, R29). It also adds the prefixes `/monitoring-alerts` and `/suspicion-records` to the Adviser Portal BFF. The Customer Portal has no change (R37).
 
 Until that spec lands, the pages of today meet this slice as follows:
 
@@ -869,3 +869,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R39: a reliance file holds no alert and no suspicion record. No rule changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-18 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | §8: the prefixes are added by that file. §9: the staff pages are that file. Accepted, not landed |

@@ -123,6 +123,12 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 | A record due for review: the customers list, the status card of the tab Due diligence and the Review page ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md), "Words and tones"; accepted 2026-12-17) | `reviewDue`, `review.due` `true` | Due for review | `attention` |
 | A review reason: the Review page and the list of the firm's reasons ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17) | `Open` | Open | `attention` |
 | | `Closed` | Closed | `done` |
+| An alert of account monitoring: the list of alerts and the page of one ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), "Words and tones"; accepted 2026-12-18) | `Open` | Open | `attention` |
+| | `Closed`, `Explained` | Closed: explained | `neutral` |
+| | `Closed`, `Unexplained` | Closed: not explained | `neutral` |
+| A suspicion record: its list and its page ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18) | `Open` | Open | `attention` |
+| | `Reported` | Reported | `neutral` |
+| | `NotReported` | Not reported | `neutral` |
 | An account: the account page, the accounts table of the customer page | `Open` | Open | `done` |
 | | `Closed` | Closed | `neutral` |
 | A portfolio: the portfolios list and page | active | Active | `done` |

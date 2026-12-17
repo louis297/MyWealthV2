@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Account monitoring pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -33,7 +33,7 @@ Since KY10 the `worker` writes alerts every 15 minutes, and they are read and cl
 
 It needs **one server change**, in "Server part": the prefixes `/monitoring-alerts` and `/suspicion-records` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that an alert is a finding, that a Customer did something "unusual" or "suspicious", or that a closing "cleared" anyone (account-monitoring R7, R24, R29; roadmap P9). And no page that an Adviser or a Customer can open says that a Customer has an alert or a suspicion record (R27, R37; roadmap P8).
 
@@ -342,7 +342,7 @@ On the Review page and in the list of the firm's reasons ([adviser-portal-due-di
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The prefixes `/monitoring-alerts` and `/suspicion-records`
 
@@ -435,9 +435,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All twelve were confirmed as recommended on 2026-12-18.
 
 1. **Alerts are closed on the page of one alert, with the other alerts of the Customer beside it.** Recommended: a closing takes alerts of one Customer (R21), and the person who closes one wants to see what else that Customer has. The list of the firm mixes Customers, so a checkbox there would need a rule for a mixed choice. Alternative: checkboxes on the list of the firm, enabled only under a filter by Customer.
 2. **"Tell the firm" is a button in the header of the customer page, for every role that reads the Customer.** Recommended: what a person saw is about the Customer and not about one tab, and an Adviser must find it where they work (PS3). It is a dialog: one text and one select. Alternative: a section on the tab Due diligence, where an Adviser who works on the accounts does not look.
@@ -476,7 +476,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -493,3 +493,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23: the five routes for the role, and "Tell the firm". History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 10 and §9.2: accepted. With the code: §3, a page shows and closes an alert |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
