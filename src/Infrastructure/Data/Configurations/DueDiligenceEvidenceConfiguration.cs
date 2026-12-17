@@ -120,6 +120,20 @@ public class IdentityVerificationConfiguration : IEntityTypeConfiguration<Identi
         builder.Property(verification => verification.LinkReceiptPayerName).HasMaxLength(140);
         builder.Property(verification => verification.LinkReceiptPayerAccount).HasMaxLength(40);
         builder.Property(verification => verification.RelianceFirmName).HasMaxLength(RelianceArrangement.FirmNameMaxLength);
+        builder.Ignore(verification => verification.RecordsState);
+        builder.Property(verification => verification.RecordsRequestedByName).HasMaxLength(200);
+        builder.Property(verification => verification.RecordsReceivedByName).HasMaxLength(200);
+        builder.Property(verification => verification.RecordsNote).HasMaxLength(IdentityVerification.NoteMaxLength);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(verification => verification.RecordsRequestedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Users_TenantId_RecordsRequestedByUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(verification => verification.RecordsReceivedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceVerifications_Users_TenantId_RecordsReceivedByUserId");
         builder.HasOne<RelianceArrangement>()
             .WithMany()
             .HasForeignKey(verification => verification.RelianceArrangementId)

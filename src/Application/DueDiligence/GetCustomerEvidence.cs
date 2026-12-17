@@ -102,7 +102,9 @@ public class GetCustomerEvidenceQueryHandler(
                     LinkOpen = submission.Holds(party) && EvidenceReader.LinkOpen(party, submission, verifications),
                     Former = !submission.Holds(party),
                     UnderDueDiligence = submission.Holds(party) ? record.UnderDueDiligence(party) : null,
-                    ReliedOn = submission.Holds(party) && EvidenceReader.ReliedOn(party, submission, verifications)
+                    ReliedOn = submission.Holds(party) && EvidenceReader.ReliedOn(party, submission, verifications),
+                    RelianceRecordsAwaited = submission.Holds(party)
+                                             && EvidenceReader.RelianceRecordsAwaited(party, submission, verifications)
                 })
                 .ToList(),
             upload)

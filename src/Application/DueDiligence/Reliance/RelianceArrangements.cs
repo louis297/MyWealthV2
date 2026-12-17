@@ -181,6 +181,20 @@ public static class RelianceArrangementReads
         var people = await db.Users.AsNoTracking()
             .Where(user => userIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.PublicId, cancellationToken);
+
+        // R11: the verifications in force that name each arrangement, and those whose records are awaited.
+        var ids = arrangements.Select(row => row.Id).ToList();
+        var counts = await db.IdentityVerifications.AsNoTracking()
+            .Where(row => row.RelianceArrangementId != null && ids.Contains(row.RelianceArrangementId.Value)
+                          && row.WithdrawnAt == null)
+            .GroupBy(row => row.RelianceArrangementId!.Value)
+            .Select(group => new
+            {
+                Id = group.Key,
+                InForce = group.Count(),
+                Awaited = group.Count(row => row.RecordsRequestedOn != null && row.RecordsReceivedOn == null)
+            })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
         return arrangements.Select(row => new RelianceArrangementDto(
                 row.PublicId,
                 row.Direction.ToString(),
@@ -199,8 +213,8 @@ public static class RelianceArrangementReads
                         endedOn, new RelianceArrangementPersonDto(people[row.EndedByUserId!.Value], row.EndedByName!),
                         row.EndedAt!.Value, row.EndNote!)
                     : null,
-                0,
-                0,
+                counts.GetValueOrDefault(row.Id)?.InForce ?? 0,
+                counts.GetValueOrDefault(row.Id)?.Awaited ?? 0,
                 0,
                 Convert.ToBase64String(row.RowVersion)))
             .ToList();

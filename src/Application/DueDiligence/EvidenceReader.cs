@@ -259,11 +259,39 @@ internal static class EvidenceReader
     /// <summary>Due-diligence-reliance R32: the arrangement of a verification by reliance with the firm name it kept,
     /// and the basis and the end of the arrangement now; null for another method.</summary>
     public static VerificationRelianceDto? Reliance(
-        IdentityVerification verification, IReadOnlyDictionary<int, RelianceArrangement> arrangements) =>
+        IdentityVerification verification,
+        IReadOnlyDictionary<int, RelianceArrangement> arrangements,
+        IReadOnlyDictionary<int, Guid> documentIds,
+        IReadOnlyDictionary<int, EvidencePersonDto> people) =>
         verification.RelianceArrangementId is { } id && arrangements[id] is var arrangement
             ? new VerificationRelianceDto(new RelianceArrangementRefDto(
                 arrangement.PublicId, verification.RelianceFirmName!, arrangement.Basis.ToString(), arrangement.EndedOn))
+            {
+                Records = new RelianceRecordsDto(
+                    verification.RecordsState!.Value.ToString(),
+                    verification.RecordsRequestedOn,
+                    verification.RecordsRequestedByUserId is { } requestedBy
+                        ? new EvidencePersonDto(people[requestedBy].Id, verification.RecordsRequestedByName!)
+                        : null,
+                    verification.RecordsReceivedOn,
+                    verification.RecordsReceivedByUserId is { } receivedBy
+                        ? new EvidencePersonDto(people[receivedBy].Id, verification.RecordsReceivedByName!)
+                        : null,
+                    verification.RecordsNote,
+                    verification.Documents.Where(document => document.WithRecords)
+                        .Select(document => documentIds[document.DocumentId])
+                        .ToList())
+            }
             : null;
+
+    /// <summary>Due-diligence-reliance R32, R33: such a verification of <paramref name="party"/> has verification
+    /// records that are requested and have not come.</summary>
+    public static bool RelianceRecordsAwaited(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications) =>
+        ByRelianceCovering(party, submission.PartyParticularsOf(party), RelationshipOf(party, submission), verifications)
+            .Any(row => row.RecordsState == RelianceRecordsState.Requested);
 
     /// <summary>Due-diligence-identity-checks R30: whether <paramref name="party"/> has an open link, as the current
     /// submission holds it; the staff read and the evidence read call it.</summary>
@@ -362,12 +390,16 @@ internal static class EvidenceReader
     {
         IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList(),
         Link = Link(verification, people, receiptIds),
-        Reliance = Reliance(verification, arrangements)
+        Reliance = Reliance(verification, arrangements, documentIds, people)
     };
 
     /// <summary>The user ids a verification item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
-        new[] { verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId }.OfType<int>();
+        new[]
+        {
+            verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId,
+            verification.RecordsRequestedByUserId, verification.RecordsReceivedByUserId
+        }.OfType<int>();
 
     /// <summary>Due-diligence-identity-checks R32: the identity checks of <paramref name="partyIds"/>, with their
     /// results, oldest first.</summary>
