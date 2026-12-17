@@ -48,6 +48,9 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
 
     public string? Note { get; init; }
 
+    /// <summary>Due-diligence-reliance R13: the inward arrangement a verification by reliance names.</summary>
+    public Guid? RelianceArrangement { get; init; }
+
     /// <summary>R23: the row version of the record, as the staff read of KY1 returned it.</summary>
     public string? RowVersion
     {

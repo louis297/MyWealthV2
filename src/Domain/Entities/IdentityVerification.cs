@@ -73,6 +73,16 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string WithdrawnMessage = "The verification is already withdrawn.";
 
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementNeededMessage = "A verification by reliance names a reliance arrangement.";
+
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementMessage =
+        "RelianceArrangement must be an inward reliance arrangement of the firm that has not ended.";
+
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementRefusedMessage = "Only a verification by reliance names a reliance arrangement.";
+
     private readonly List<IdentityVerificationDocument> _documents = [];
 
     private readonly List<IdentityVerificationIdentityCheck> _identityChecks = [];
@@ -202,6 +212,12 @@ public class IdentityVerification : BaseAuditableEntity
 
     public string? LinkReceiptPayerAccount { get; private set; }
 
+    /// <summary>Due-diligence-reliance R13, R15: the inward arrangement a verification by reliance names.</summary>
+    public int? RelianceArrangementId { get; private set; }
+
+    /// <summary>Due-diligence-reliance R15: the firm name of the arrangement as it was at the write.</summary>
+    public string? RelianceFirmName { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
@@ -258,7 +274,8 @@ public class IdentityVerification : BaseAuditableEntity
         string? note,
         DateOnly? verifiedOn,
         DateOnly today,
-        int identityCheckCount = 0)
+        int identityCheckCount = 0,
+        bool namesArrangement = false)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Count < 1
@@ -352,6 +369,11 @@ public class IdentityVerification : BaseAuditableEntity
         return refusals;
     }
 
+    /// <summary>Due-diligence-reliance R13: the arrangement a verification by reliance names, as the handler found it
+    /// under the tenant filter (null when it is unknown or of another Tenant).</summary>
+    public static IReadOnlyList<DueDiligenceRefusal> RelianceRefusalsOf(VerificationMethod method, RelianceArrangement? arrangement) =>
+        throw new NotImplementedException();
+
     /// <summary>The refusals of R23 and R24 that need the particulars and the documents: a particular that is not
     /// filled in; a document that is missing (<c>null</c>), removed, of another party or named twice; no certified
     /// document for <c>CertifiedCopy</c>. Due-diligence-enhanced R23: <paramref name="relationship"/> is the relationship
@@ -439,7 +461,8 @@ public class IdentityVerification : BaseAuditableEntity
         Guid? publicId = null,
         DueDiligenceRelationship? relationship = null,
         IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null,
-        LinkStatement? link = null)
+        LinkStatement? link = null,
+        RelianceArrangement? arrangement = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         var checks = identityChecks ?? [];

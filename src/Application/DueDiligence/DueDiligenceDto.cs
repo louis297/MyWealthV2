@@ -82,6 +82,10 @@ public record DueDiligencePartyDto(
     /// an open link.</summary>
     [JsonPropertyOrder(5)]
     public bool LinkOpen { get; init; }
+
+    /// <summary>Due-diligence-reliance R33: a verification by reliance in force covers something of the party.</summary>
+    [JsonPropertyOrder(5)]
+    public bool ReliedOn { get; init; }
 }
 
 /// <summary>Due-diligence-entities R41: a related party of the staff item, with what it is to the Customer.</summary>

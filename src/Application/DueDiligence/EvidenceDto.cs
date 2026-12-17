@@ -36,6 +36,9 @@ public sealed record EvidencePartyDto(
     /// <summary>Due-diligence-entities R43: left out for a former party.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? UnderDueDiligence { get; init; }
+
+    /// <summary>Due-diligence-reliance R32: a verification by reliance in force covers something of the party.</summary>
+    public bool ReliedOn { get; init; }
 }
 
 /// <summary>R31, R32: a document; <see cref="Number"/> is masked but on the read of R32. Due-diligence-enhanced R20:
@@ -100,7 +103,17 @@ public sealed record IdentityVerificationDto(
 
     /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
     public VerificationLinkDto? Link { get; init; }
+
+    /// <summary>Due-diligence-reliance R32: the arrangement of a verification by reliance, or null.</summary>
+    public VerificationRelianceDto? Reliance { get; init; }
 }
+
+/// <summary>Due-diligence-reliance R32: the arrangement a verification by reliance names: the firm name it kept, and
+/// the basis and the day of the end of the arrangement now.</summary>
+public sealed record VerificationRelianceDto(RelianceArrangementRefDto Arrangement);
+
+/// <summary>Due-diligence-reliance R32: an arrangement as a verification names it.</summary>
+public sealed record RelianceArrangementRefDto(Guid Id, string FirmName, string Basis, DateOnly? Ended);
 
 /// <summary>Due-diligence-identity-checks R27, R28, §8.1: a link with whether it is open and what its completion
 /// kept.</summary>
