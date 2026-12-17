@@ -4,9 +4,7 @@ import { useAppSelector } from "@/app/hooks";
 import { ConflictNotice, FieldRow, FormActions, Messages, Muted, recordLinkClass, Section, SelectField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { SelectItem } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useGetCountriesQuery } from "@/features/countries/countriesApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import {
@@ -29,6 +27,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { bodyFromRead } from "@/features/dueDiligence/recordWrite";
+import { ChoiceBox, closedSentence, Hint, inOrder, lowerFirst, text, TextAreaField, toggle } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
 
@@ -141,17 +140,6 @@ function takesStatement(draft: Draft) {
   return draft.holderKind === "Trust" && draft.level === "Enhanced" && ticked.length === 1 && ticked[0] === personalAssetVehicle.value;
 }
 
-/** The names of `all` that `chosen` holds, in the order of `all`: the order of the form. */
-function inOrder(all: { value: string }[], chosen: string[]) {
-  return all.map((item) => item.value).filter((value) => chosen.includes(value));
-}
-
-/** An input that is empty is sent as null. */
-function text(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
 /**
  * DD13: the whole document, with the id of the party the read returned, and the row version of the read. ED2: every
  * body carries `enhanced`, `null` at the standard level, and `relationship.sourceOfWealth`.
@@ -218,67 +206,6 @@ function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
   };
 }
 
-function TextAreaField({
-  id,
-  label,
-  value,
-  onChange,
-  messages,
-  maxLength,
-  hint,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  messages?: string[];
-  maxLength?: number;
-  hint?: string;
-}) {
-  return (
-    <Field width="full">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Textarea id={id} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      <FieldMessages messages={messages} />
-    </Field>
-  );
-}
-
-/** A checkbox whose label may wrap. */
-function ChoiceBox({
-  id,
-  label,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-start gap-2 text-sm">
-      <input
-        id={id}
-        type="checkbox"
-        className="mt-0.5 size-4 shrink-0 accent-primary"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <label htmlFor={id}>{label}</label>
-    </div>
-  );
-}
-
-function lowerFirst(text: string) {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function toggle(list: string[], value: string, on: boolean) {
-  return on ? [...list, value] : list.filter((item) => item !== value);
-}
-
 /** A verification in force of the Customer party names one of `particulars` in `verifies`. */
 function customerCovered(record: DueDiligenceRecord, evidence: Evidence | undefined, particulars: string[]) {
   const partyId = record.parties.find((party) => party.role === "Customer")?.id;
@@ -286,11 +213,6 @@ function customerCovered(record: DueDiligenceRecord, evidence: Evidence | undefi
   return (party?.verifications ?? []).some(
     (item) => !item.withdrawn && particulars.some((particular) => item.verifies.includes(particular)),
   );
-}
-
-/** A hint under a field. */
-function Hint({ children }: { children: string }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>;
 }
 
 /** adviser-portal-due-diligence-enhanced "The indicators": facts, as lines of text, with no badge and no tone. */
@@ -368,12 +290,6 @@ function EntityFields({
     </>
   );
 }
-
-const closedSentence: Record<string, string> = {
-  Submitted: "The record is submitted. Return it to preparation to change it.",
-  Approved: "The record is approved. Start a change on the Due diligence tab.",
-  Declined: "The record is declined. Start a change on the Due diligence tab.",
-};
 
 /**
  * adviser-portal-due-diligence "The form of the record": the particulars and the relationship of the current
