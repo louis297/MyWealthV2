@@ -426,20 +426,18 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
         <div key={party.id} className="flex flex-col gap-4">
           <Section
             title="Identity documents"
-            actions={
-              party.documents.length >= 20 ? (
-                <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>
-              ) : (
-                <Link
-                  to={dueDiligenceRoute(customerId, "/documents/new")}
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                >
-                  Record a document
-                </Link>
-              )
-            }
+            actions={<RecordDocument customerId={customerId} documents={party.documents} group="identity" />}
           >
-            <DocumentsTable customerId={customerId} documents={party.documents} />
+            <DocumentsTable customerId={customerId} documents={party.documents.filter((item) => item.group !== "Supporting")} />
+          </Section>
+          <Section
+            title="Supporting documents"
+            actions={<RecordDocument customerId={customerId} documents={party.documents} group="supporting" />}
+          >
+            <SupportingDocumentsTable
+              customerId={customerId}
+              documents={party.documents.filter((item) => item.group === "Supporting")}
+            />
           </Section>
           <Section
             title="Verifications"
@@ -477,6 +475,79 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
   );
 }
 
+/**
+ * The button of a table of documents, which opens the form for its group; at the limit of 20 documents of both groups
+ * together (due-diligence-enhanced R21), its sentence in the place of the button.
+ */
+function RecordDocument({
+  customerId,
+  documents,
+  group,
+}: {
+  customerId: string;
+  documents: IdentityDocument[];
+  group: "identity" | "supporting";
+}) {
+  if (documents.length >= 20) {
+    return <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>;
+  }
+  return (
+    <Link
+      to={dueDiligenceRoute(customerId, `/documents/new?group=${group}`)}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+    >
+      {group === "identity" ? "Record an identity document" : "Record a supporting document"}
+    </Link>
+  );
+}
+
+/** The type as a link to the page of the document, with its description under it. */
+function DocumentCell({ customerId, document }: { customerId: string; document: IdentityDocument }) {
+  return (
+    <TableCell>
+      <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
+        {documentTypeLabel(document.type)}
+      </Link>
+      {document.description ? <span className="block text-xs text-muted-foreground">{document.description}</span> : null}
+    </TableCell>
+  );
+}
+
+/** adviser-portal-due-diligence-enhanced "Evidence": a supporting document has no number, expiry or same number. */
+function SupportingDocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
+  if (documents.length === 0) {
+    return <Muted>No supporting document.</Muted>;
+  }
+  return (
+    <Card className="gap-0 py-0">
+      <CardContent className="px-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Document</TableHead>
+              <TableHead>Issued by</TableHead>
+              <TableHead>Issued</TableHead>
+              <TableHead>Copies</TableHead>
+              <TableHead>In evidence</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {documents.map((document) => (
+              <TableRow key={document.id}>
+                <DocumentCell customerId={customerId} document={document} />
+                <TableCell>{document.issuingCountryName}</TableCell>
+                <TableCell>{document.issueDate}</TableCell>
+                <TableCell>{document.copies.length}</TableCell>
+                <TableCell>{document.inEvidence ? "Yes" : null}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
 function DocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
   if (documents.length === 0) {
     return <Muted>No document recorded.</Muted>;
@@ -499,14 +570,7 @@ function DocumentsTable({ customerId, documents }: { customerId: string; documen
           <TableBody>
             {documents.map((document) => (
               <TableRow key={document.id}>
-                <TableCell>
-                  <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
-                    {documentTypeLabel(document.type)}
-                  </Link>
-                  {document.description ? (
-                    <span className="block text-xs text-muted-foreground">{document.description}</span>
-                  ) : null}
-                </TableCell>
+                <DocumentCell customerId={customerId} document={document} />
                 <TableCell>{document.issuingCountryName}</TableCell>
                 <TableCell>{document.number}</TableCell>
                 <TableCell>

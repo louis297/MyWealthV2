@@ -62,6 +62,8 @@ export function IdentityDocumentPage() {
     return <Muted>Not found</Muted>;
   }
 
+  const supporting = document.group === "Supporting";
+
   async function remove(action: () => Promise<unknown>, after?: () => void) {
     setMessages([]);
     try {
@@ -110,9 +112,12 @@ export function IdentityDocumentPage() {
             <DetailGrid>
               <DetailItem label="Description">{document.description ?? "None"}</DetailItem>
               <DetailItem label="Issued by">{document.issuingCountryName ?? "None"}</DetailItem>
-              <DetailItem label="Number">
-                <DocumentNumber customerId={id} document={document} />
-              </DetailItem>
+              {/* adviser-portal-due-diligence-enhanced ED11: a supporting document takes no number. */}
+              {supporting ? null : (
+                <DetailItem label="Number">
+                  <DocumentNumber customerId={id} document={document} />
+                </DetailItem>
+              )}
               <DetailItem label="Issue date">{document.issueDate ?? "None"}</DetailItem>
               <DetailItem label="Expiry date">
                 {document.expiryDate ? `${document.expiryDate}${document.expired ? " (expired)" : ""}` : "None"}
@@ -127,7 +132,7 @@ export function IdentityDocumentPage() {
               Recorded by {document.recordedBy.name} on {formatInstant(document.recordedAt)}
             </p>
             {document.inEvidence ? <p className="text-sm">A verification rests on this document.</p> : null}
-            <SameNumber document={document} />
+            {supporting ? null : <SameNumber document={document} />}
             {document.inEvidence ? (
               <p className="text-sm text-muted-foreground">A verification rests on this document, so it and its copies stay.</p>
             ) : null}

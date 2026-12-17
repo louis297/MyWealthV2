@@ -96,8 +96,8 @@ export function unverifiedLabel(name: string): string {
   }
 }
 
-/** The types of an identity document, in the order of the select of the form. */
-export const documentTypes: { value: string; label: string }[] = [
+/** The types of an identity document, the group `Identity`, in the order of the select of the form. */
+export const identityDocumentTypes: { value: string; label: string }[] = [
   { value: "Passport", label: "Passport" },
   { value: "TravelDocument", label: "Travel document" },
   { value: "NationalIdentityCard", label: "National identity card" },
@@ -111,8 +111,27 @@ export const documentTypes: { value: string; label: string }[] = [
   { value: "Other", label: "Other" },
 ];
 
+/**
+ * The types of a supporting document, the group `Supporting` (due-diligence-enhanced R20), in the order of the select,
+ * each with the sentence the form shows for it. The list says what a document is, not what it is enough for.
+ */
+export const supportingDocumentTypes: { value: string; label: string; sentence: string }[] = [
+  { value: "InvestmentStatement", label: "Investment statement", sentence: "A statement of an investment, a superannuation or a KiwiSaver account." },
+  { value: "IncomeDocument", label: "Income document", sentence: "A payslip, a confirmation of a salary, or a statement of earnings of a tax authority." },
+  { value: "FinancialAccounts", label: "Financial accounts", sentence: "The financial statements of a business." },
+  {
+    value: "SaleAgreement",
+    label: "Sale agreement",
+    sentence: "An agreement for the sale of a property, a business or shares, or its settlement statement.",
+  },
+  { value: "EstateDocument", label: "Estate document", sentence: "A grant of probate, letters of administration, or a will." },
+  { value: "ProfessionalLetter", label: "Professional letter", sentence: "A letter of a lawyer, an accountant or another agent of the person." },
+  { value: "UtilityDocument", label: "Utility document", sentence: "A bill or a letter of a utility, a council or a landlord." },
+];
+
+/** The word of a type of either group; one it does not know is printed by its name. */
 export function documentTypeLabel(type: string): string {
-  return documentTypes.find((item) => item.value === type)?.label ?? type;
+  return [...identityDocumentTypes, ...supportingDocumentTypes].find((item) => item.value === type)?.label ?? type;
 }
 
 /** The methods of a verification. */

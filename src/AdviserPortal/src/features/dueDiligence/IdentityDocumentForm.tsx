@@ -1,12 +1,12 @@
 import { type FormEvent, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { CheckField, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { useGetCountriesQuery } from "@/features/countries/countriesApi";
 import { useGetEvidenceQuery, useRecordDocumentMutation } from "@/features/dueDiligence/dueDiligenceApi";
-import { documentTypes } from "@/features/dueDiligence/dueDiligenceLabels";
+import { identityDocumentTypes, supportingDocumentTypes } from "@/features/dueDiligence/dueDiligenceLabels";
 import { documentRoute, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
@@ -29,9 +29,13 @@ function text(value: string): string | null {
 /**
  * adviser-portal-due-diligence "An identity document", "The form": the fields of a document and no file. The marks
  * follow due-diligence-evidence R9; the server decides. Copies are added on the page of the document (point 8).
+ * adviser-portal-due-diligence-enhanced "The form of a document": `?group=supporting` opens the form of a supporting
+ * document, with the seven types, a description that is marked required and no number (due-diligence-enhanced R21).
  */
 export function IdentityDocumentForm() {
   const { id = "" } = useParams();
+  const [search] = useSearchParams();
+  const supporting = search.get("group") === "supporting";
   const navigate = useNavigate();
   const evidence = useGetEvidenceQuery(id, { skip: !id });
   const countries = useGetCountriesQuery();
@@ -60,6 +64,9 @@ export function IdentityDocumentForm() {
   }
 
   const bank = type === "BankDocument";
+  const noNumber = bank || supporting;
+  const types = supporting ? supportingDocumentTypes : identityDocumentTypes;
+  const typeSentence = supportingDocumentTypes.find((item) => supporting && item.value === type)?.sentence;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -72,7 +79,7 @@ export function IdentityDocumentForm() {
           type,
           description: text(description),
           issuingCountry: issuingCountry || null,
-          number: bank ? null : text(number),
+          number: noNumber ? null : text(number),
           issueDate: text(issueDate),
           expiryDate: text(expiryDate),
           certification: certified
@@ -88,30 +95,34 @@ export function IdentityDocumentForm() {
 
   const fields = problems.fields;
   return (
-    <Section title="Record a document">
+    <Section title={supporting ? "Record a supporting document" : "Record an identity document"}>
       <Messages messages={problems.general} />
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
             <SelectField id="dd-document-type" label="Type (required)" value={type} onChange={(event) => setType(event.target.value)}>
-              {documentTypes.map((item) => (
+              {types.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
                   {item.label}
                 </SelectItem>
               ))}
             </SelectField>
+            {typeSentence ? <p className="text-xs text-muted-foreground">{typeSentence}</p> : null}
             <FieldMessages messages={fields.Type} />
             <TextField
               id="dd-document-description"
               width="long"
-              label={marked("Description", type === "Other")}
+              label={marked("Description", supporting || type === "Other")}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
+            {supporting ? (
+              <p className="text-xs text-muted-foreground">What the document is, who issued it and what period it covers.</p>
+            ) : null}
             <FieldMessages messages={fields.Description} />
             <SelectField
               id="dd-document-country"
-              label={marked("Issued by", type !== "" && type !== "Other")}
+              label={marked("Issued by", !supporting && type !== "" && type !== "Other")}
               value={issuingCountry}
               onChange={(event) => setIssuingCountry(event.target.value)}
             >
@@ -123,7 +134,11 @@ export function IdentityDocumentForm() {
               ))}
             </SelectField>
             <FieldMessages messages={fields.IssuingCountry} />
-            {bank ? (
+            {supporting ? (
+              <p className="text-sm text-muted-foreground">
+                The number of an account, of a tax file or of a contract is not recorded.
+              </p>
+            ) : bank ? (
               <p className="text-sm text-muted-foreground">The number of a card or of an account is not recorded.</p>
             ) : (
               <TextField
@@ -141,7 +156,7 @@ export function IdentityDocumentForm() {
               id="dd-document-expiry-date"
               width="short"
               type="date"
-              label={marked("Expiry date", expiryRequired.includes(type))}
+              label={marked("Expiry date", !supporting && expiryRequired.includes(type))}
               value={expiryDate}
               onChange={(event) => setExpiryDate(event.target.value)}
             />

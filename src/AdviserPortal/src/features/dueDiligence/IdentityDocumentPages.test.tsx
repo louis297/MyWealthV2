@@ -61,7 +61,8 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
       );
       renderAt(adviserMe(), tabPath, world({ evidence: evidence(twenty, []) }));
 
-      expect(await screen.findByText("A party holds at most 20 documents.")).toBeInTheDocument();
+      // adviser-portal-due-diligence-enhanced "Evidence": the sentence is in the place of both buttons.
+      expect(await screen.findAllByText("A party holds at most 20 documents.")).toHaveLength(2);
       expect(screen.queryByRole("link", { name: /^Record an? (identity|supporting) document$/ })).not.toBeInTheDocument();
     });
 
