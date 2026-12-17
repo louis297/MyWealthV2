@@ -114,6 +114,15 @@ export const reviewApi = api.injectEndpoints({
       query: ({ customerId, note }) => ({ url: `${dueDiligencePath(customerId)}/review/reasons`, method: "POST", body: { note } }),
       invalidatesTags: (_result, _error, args) => writeTags(args.customerId),
     }),
+    /** R25: closes the named reasons; the same reads as a reason raised. */
+    decideNoUpdate: builder.mutation<{ id: string }, { customerId: string; reasons: string[]; note: string }>({
+      query: ({ customerId, reasons, note }) => ({
+        url: `${dueDiligencePath(customerId)}/review/no-update`,
+        method: "POST",
+        body: { reasons, note },
+      }),
+      invalidatesTags: (_result, _error, args) => writeTags(args.customerId),
+    }),
   }),
 });
 
@@ -124,4 +133,5 @@ export const {
   useGetNoUpdateDecisionsQuery,
   useCheckReviewMutation,
   useRaiseReasonMutation,
+  useDecideNoUpdateMutation,
 } = reviewApi;

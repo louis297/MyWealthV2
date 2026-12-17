@@ -10,6 +10,7 @@ import { documentRoute, dueDiligenceRoute, submissionRoute } from "@/features/du
 import { problemsOf } from "@/features/dueDiligence/problems";
 import {
   useCheckReviewMutation,
+  useDecideNoUpdateMutation,
   useGetNoUpdateDecisionsQuery,
   useGetRecordReasonsQuery,
   useGetReviewQuery,
@@ -18,6 +19,7 @@ import {
   type ReviewReason,
 } from "@/features/review/reviewApi";
 import { closedLabel, raisedByLabel, reasonWords, reviewDueWord } from "@/features/review/reviewLabels";
+import { NoUpdateDialog } from "@/features/review/NoUpdateDialog";
 import { NoteDialog } from "@/features/screening/NoteDialog";
 import { holdsCompliancePermissions, isComplianceOfficer } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
@@ -169,7 +171,11 @@ function ReasonCell({ customerId, reason }: { customerId: string; reason: Review
 
 /** "Open reasons": a table of the open reasons the caller reads, the oldest first, as the read orders them. */
 function OpenReasons({ customerId, review }: { customerId: string; review: ReviewRead }) {
+  const me = useAppSelector((state) => state.session.currentUser);
+  // compliance-role R15, R24: the no-update decision is for a holder of the compliance permissions, whatever the role.
+  const decides = holdsCompliancePermissions(me);
   const raise = useRaise(customerId);
+  const noUpdate = useNoUpdate(customerId, review.reasons);
   return (
     <Section
       title="Open reasons"
@@ -179,7 +185,7 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
         </Button>
       }
     >
-      <Messages messages={raise.messages} />
+      <Messages messages={[...raise.messages, ...noUpdate.messages]} />
       {review.reasons.length === 0 ? (
         <Muted>
           {review.due ? "This record is due for a reason that the people of your firm who decide read." : "No open reason."}
@@ -190,6 +196,7 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
             <Table>
               <TableHeader>
                 <TableRow>
+                  {decides ? <TableHead /> : null}
                   <TableHead>Reason</TableHead>
                   <TableHead>Raised</TableHead>
                   <TableHead>For</TableHead>
@@ -199,6 +206,18 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
               <TableBody>
                 {review.reasons.map((reason) => (
                   <TableRow key={reason.id}>
+                    {decides ? (
+                      <TableCell className="w-8">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-primary"
+                          aria-label={reasonWords(reason)}
+                          checked={noUpdate.ticked.includes(reason.id)}
+                          disabled={!noUpdate.ticked.includes(reason.id) && noUpdate.ticked.length >= maxReasons}
+                          onChange={(event) => noUpdate.tick(reason.id, event.target.checked)}
+                        />
+                      </TableCell>
+                    ) : null}
                     <TableCell>
                       <ReasonCell customerId={customerId} reason={reason} />
                     </TableCell>
@@ -230,7 +249,17 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
         are open when it is submitted, and its approval closes them. When nothing needs to change, a person who decides
         says so with "No update needed".
       </p>
+      {decides ? (
+        <div>
+          <Button type="button" size="sm" disabled={noUpdate.ticked.length === 0} onClick={() => noUpdate.setOpen(true)}>
+            No update needed
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">A person of your firm who decides can say that no update is needed.</p>
+      )}
       {raise.dialog}
+      {noUpdate.dialog}
     </Section>
   );
 }
@@ -284,6 +313,67 @@ function useRaise(customerId: string) {
     />
   ) : null;
   return { setOpen, messages, dialog };
+}
+
+/** R25: a no-update decision names 1 to 50 reasons. */
+const maxReasons = 50;
+
+/**
+ * "No update needed": the ticked reasons, then a dialog that sends their ids with the note. A refusal of the reasons,
+ * the refusal of a match that stands among them (R27), and of the note are shown in the dialog.
+ */
+function useNoUpdate(customerId: string, reasons: ReviewReason[]) {
+  const [send, sending] = useDecideNoUpdateMutation();
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [noteMessages, setNoteMessages] = useState<string[]>([]);
+  const [reasonsMessages, setReasonsMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<string[]>([]);
+  // A reason that a read no longer gives is no longer ticked.
+  const chosen = ticked.filter((id) => reasons.some((reason) => reason.id === id));
+
+  function tick(id: string, on: boolean) {
+    setTicked((current) => (on ? [...current, id] : current.filter((item) => item !== id)));
+  }
+
+  function close() {
+    setOpen(false);
+    setNoteMessages([]);
+    setReasonsMessages([]);
+  }
+
+  async function run(note: string) {
+    setMessages([]);
+    setNoteMessages([]);
+    setReasonsMessages([]);
+    const ids = reasons.filter((reason) => chosen.includes(reason.id)).map((reason) => reason.id);
+    try {
+      await send({ customerId, reasons: ids, note }).unwrap();
+      close();
+      setTicked([]);
+    } catch (error: unknown) {
+      const problems = problemsOf(error, ["Note", "Reasons"]);
+      if (problems.fields.Note || problems.fields.Reasons) {
+        setNoteMessages(problems.fields.Note ?? []);
+        setReasonsMessages(problems.fields.Reasons ?? []);
+        return;
+      }
+      close();
+      setMessages(problems.general);
+    }
+  }
+
+  const dialog = open ? (
+    <NoUpdateDialog
+      reasons={reasons.filter((reason) => chosen.includes(reason.id))}
+      busy={sending.isLoading}
+      noteMessages={noteMessages}
+      reasonsMessages={reasonsMessages}
+      onConfirm={(note) => void run(note)}
+      onClose={close}
+    />
+  ) : null;
+  return { ticked: chosen, tick, setOpen, messages, dialog };
 }
 
 /** "Expired documents": information, not shown with none (R18). */
