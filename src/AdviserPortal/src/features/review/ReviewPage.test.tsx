@@ -158,7 +158,8 @@ describe("the Review page (adviser-portal-due-diligence-review)", () => {
         "A verification the approval rests on was withdrawn.",
         'The risk rating "Elevated" is no longer on your firm\'s list.',
         "Sample data: an invented reason.",
-        "An alert of account monitoring was closed as not explained.",
+        // A rule the page does not know is printed by its name (adviser-portal-account-monitoring "Words and tones").
+        "An alert of account monitoring (DepositsAboveExpected) was closed as not explained.",
         "A reliance arrangement has ended, and the other firm's verification records never came.",
         "SomethingNew",
       ];

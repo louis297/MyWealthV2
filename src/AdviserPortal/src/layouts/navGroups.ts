@@ -1,6 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRightIcon,
+  NotebookPenIcon,
+  SirenIcon,
   BanknoteArrowUpIcon,
   BriefcaseIcon,
   CalendarCheckIcon,
@@ -58,7 +60,7 @@ import {
  * The six counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
  * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone").
  */
-export type NavCount = "dueDiligence" | "screeningHits" | "reviewReasons" | "transfers" | "custodyMovements" | "adjustments";
+export type NavCount = "dueDiligence" | "screeningHits" | "reviewReasons" | "monitoringAlerts" | "transfers" | "custodyMovements" | "adjustments";
 
 export type NavItem = {
   to: string;
@@ -114,6 +116,20 @@ export const navGroups: NavGroup[] = [
       },
       // adviser-portal-due-diligence-review point 2: the reasons of the firm, or of an Adviser's own Customers.
       { to: "/review-reasons", label: "Review reasons", icon: CalendarClockIcon, visible: canReadReviewReasons, count: "reviewReasons" },
+      // adviser-portal-account-monitoring AM1, AM2: the alerts, with a count, and the suspicion records, with none, ever.
+      {
+        to: "/monitoring-alerts",
+        label: "Alerts",
+        icon: SirenIcon,
+        visible: (_role, compliancePermissions) => compliancePermissions === true,
+        count: "monitoringAlerts",
+      },
+      {
+        to: "/suspicion-records",
+        label: "Suspicion records",
+        icon: NotebookPenIcon,
+        visible: (_role, compliancePermissions) => compliancePermissions === true,
+      },
     ],
   },
   {

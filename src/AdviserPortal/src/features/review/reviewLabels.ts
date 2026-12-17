@@ -1,3 +1,4 @@
+import { ruleLabel } from "@/features/monitoring/monitoringLabels";
 import type { StateWord } from "@/features/dueDiligence/dueDiligenceLabels";
 import { hitKindLabel } from "@/features/screening/screeningLabels";
 import type { ReasonClosed, ReviewReason } from "@/features/review/reviewApi";
@@ -76,7 +77,8 @@ export function reasonWords(reason: Pick<ReviewReason, "kind" | "detail" | "note
     case "RaisedByPerson":
       return reason.note ?? "";
     case "MonitoringAlert":
-      return "An alert of account monitoring was closed as not explained.";
+      // adviser-portal-account-monitoring "A review reason of an alert": the name of the rule, from the detail.
+      return `An alert of account monitoring (${ruleLabel(String(detail.rule ?? ""))}) was closed as not explained.`;
     case "RelianceEnded":
       return "A reliance arrangement has ended, and the other firm's verification records never came.";
     default:
