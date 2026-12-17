@@ -514,13 +514,13 @@ function RelatedParties({ customerId, record }: { customerId: string; record: Du
                   const unverified = party.unverified ?? [];
                   return (
                     <TableRow key={party.id}>
-                      <TableCell className="whitespace-normal">
+                      <TableCell className="min-w-40 whitespace-normal">
                         <Link to={partyRoute(customerId, party.id)} className={recordLinkClass}>
                           {partyName(party)}
                         </Link>
                         <span className="block text-xs text-muted-foreground">{partyKindLabel(party.kind)}</span>
                       </TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell className="min-w-56 whitespace-normal">
                         {standingLines(party).map((line) => (
                           <span key={line} className="block">
                             {line}

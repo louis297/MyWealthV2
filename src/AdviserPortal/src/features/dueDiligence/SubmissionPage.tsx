@@ -54,7 +54,7 @@ function RelatedPartiesThen({
             <TableBody>
               {related.map((party) => (
                 <TableRow key={party.id}>
-                  <TableCell className="whitespace-normal">
+                  <TableCell className="min-w-40 whitespace-normal">
                     {onRecord(party.id) ? (
                       <Link to={partyRoute(customerId, party.id)} className={recordLinkClass}>
                         {partyName(party)}
@@ -64,7 +64,7 @@ function RelatedPartiesThen({
                     )}
                     <span className="block text-xs text-muted-foreground">{partyKindLabel(party.kind)}</span>
                   </TableCell>
-                  <TableCell className="whitespace-normal">
+                  <TableCell className="min-w-56 whitespace-normal">
                     {standingLines(party).map((line) => (
                       <span key={line} className="block">
                         {line}

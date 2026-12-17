@@ -203,9 +203,11 @@ export function PartyPage() {
       <StillToDo party={party} />
       {screening ? (
         <p className="text-sm">
+          The screening of this person is on the{" "}
           <Link to={dueDiligenceRoute(id, "/screening")} className={recordLinkClass}>
             Screening
-          </Link>
+          </Link>{" "}
+          page.
         </p>
       ) : null}
       {evidenceParty ? (
