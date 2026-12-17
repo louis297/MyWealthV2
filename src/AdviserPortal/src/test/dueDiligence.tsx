@@ -20,7 +20,8 @@ import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { currencies, feeUser, json, type Handler } from "@/test/fees";
 
-// adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1.
+// adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1;
+// adviser-portal-due-diligence-enhanced "Tests": those of due-diligence-enhanced §8.1.
 
 export const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 export const partyId = "0b9f0000-0000-0000-0000-000000008d90";
@@ -28,6 +29,9 @@ export const passportId = "d0c00000-0000-0000-0000-000000000001";
 export const licenceId = "d0c00000-0000-0000-0000-000000000002";
 export const verificationId = "7e700000-0000-0000-0000-000000000001";
 export const copyId = "f1100000-0000-0000-0000-000000000001";
+export const saleAgreementId = "d0c00000-0000-0000-0000-000000000003";
+export const addressVerificationId = "7e700000-0000-0000-0000-000000000002";
+export const sourceVerificationId = "7e700000-0000-0000-0000-000000000003";
 
 export const alex = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", name: "Alex Adviser" };
 export const taylor = { id: "11111111-1111-1111-1111-111111111111", name: "Taylor Admin" };
@@ -69,12 +73,16 @@ export const relationship = {
   sourceOfFunds: "Salary as a nurse.",
   expectedDeposits: { amount: 60000, currency: "NZD" },
   expectedActivity: "Monthly deposits and a rebalance each quarter.",
+  sourceOfWealth: null as string | null,
 };
 
 /** A record in preparation with nothing missing and nothing unverified. */
 export function record(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
   return {
     holderKind: "Individual",
+    level: "Standard",
+    enhanced: null,
+    indicators: [],
     parties: [{ id: partyId, kind: "Person", role: "Customer", person, unverified: [] }],
     relationship,
     missing: [],
@@ -93,8 +101,11 @@ export function record(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenc
 
 export const noRecord: DueDiligenceRecord = {
   holderKind: null,
+  level: "Standard",
+  enhanced: null,
+  indicators: [],
   parties: [],
-  relationship: { purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null },
+  relationship: { purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null, sourceOfWealth: null },
   missing: ["FamilyName", "DateOfBirth", "Address", "Purpose"],
   status: "None",
   change: null,
@@ -106,6 +117,33 @@ export const noRecord: DueDiligenceRecord = {
   updatedAt: null,
   rowVersion: null,
 };
+
+/** due-diligence-enhanced §8.1: the enhanced part, the two sources and an address abroad. */
+export const enhancedPart = {
+  circumstances: ["AssessedRisk"],
+  reason: "Non-resident, and a first deposit of about NZD 1.5 million from the sale of a business.",
+  examines: ["SourceOfWealth", "SourceOfFunds"],
+};
+export const sourceOfWealth = "Founded and ran a freight business for twenty years and sold it in 2026. Owns a home in Sydney.";
+export const sourceOfFunds = "Proceeds of the sale of Tan Freight Pty Ltd in March 2026, held in the Customer's own bank account.";
+export const sydney = { lines: ["12 Example Street", "Sydney NSW 2000"], country: "AU", countryName: "Australia" };
+export const enhancedPerson = { ...person, address: sydney };
+export const enhancedRelationship = { ...relationship, sourceOfFunds, sourceOfWealth };
+
+/** A record at the enhanced level, not ready: the address and both sources are not verified (§1.1 step 2). */
+export function enhancedRecord(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenceRecord {
+  return record({
+    level: "Enhanced",
+    enhanced: enhancedPart,
+    indicators: ["AddressOverseas", "TaxResidencyOverseas"],
+    parties: [
+      { id: partyId, kind: "Person", role: "Customer", person: enhancedPerson, unverified: ["Address", "SourceOfWealth", "SourceOfFunds"] },
+    ],
+    relationship: enhancedRelationship,
+    ready: false,
+    ...overrides,
+  });
+}
 
 export const submittedAt = "2026-12-16T03:00:00Z";
 export const decidedAt = "2026-12-17T01:20:00Z";
@@ -188,6 +226,7 @@ export function passport(overrides: Partial<IdentityDocument> = {}): IdentityDoc
   return {
     id: passportId,
     type: "Passport",
+    group: "Identity",
     description: null,
     issuingCountry: "NZ",
     issuingCountryName: "New Zealand",
@@ -237,7 +276,15 @@ export function verification(overrides: Partial<Verification> = {}): Verificatio
     id: verificationId,
     method: "InPerson",
     verifies: ["Name", "DateOfBirth"],
-    verified: { firstName: "Jordan", middleNames: "Mere", familyName: "Lee", dateOfBirth: "1984-03-17" },
+    verified: {
+      firstName: "Jordan",
+      middleNames: "Mere",
+      familyName: "Lee",
+      dateOfBirth: "1984-03-17",
+      address: null,
+      sourceOfWealth: null,
+      sourceOfFunds: null,
+    },
     matchesParticulars: true,
     documents: [passportId],
     verifiedOn: "2026-12-16",
@@ -249,6 +296,58 @@ export function verification(overrides: Partial<Verification> = {}): Verificatio
     withdrawn: null,
     ...overrides,
   };
+}
+
+/** A supporting document, due-diligence-enhanced §8.1. */
+export function saleAgreement(overrides: Partial<IdentityDocument> = {}): IdentityDocument {
+  return passport({
+    id: saleAgreementId,
+    type: "SaleAgreement",
+    group: "Supporting",
+    description: "Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026",
+    issuingCountry: "AU",
+    issuingCountryName: "Australia",
+    number: null,
+    issueDate: "2026-03-03",
+    expiryDate: null,
+    expired: null,
+    certification: { certifierName: "Alex Referee", capacity: "Solicitor", certifiedOn: "2026-12-10" },
+    inEvidence: true,
+    copies: [],
+    recordedAt: "2026-12-16T02:08:00Z",
+    ...overrides,
+  });
+}
+
+const keptNothing = { firstName: null, middleNames: null, familyName: null, dateOfBirth: null, address: null, sourceOfWealth: null, sourceOfFunds: null };
+
+/** A verification of the address, as it kept it. */
+export function addressVerification(overrides: Partial<Verification> = {}): Verification {
+  return verification({
+    id: addressVerificationId,
+    method: "CertifiedCopy",
+    verifies: ["Address"],
+    verified: { ...keptNothing, address: sydney },
+    documents: [saleAgreementId],
+    verifiedOn: "2026-12-16",
+    recordedAt: "2026-12-16T02:09:00Z",
+    ...overrides,
+  });
+}
+
+/** A verification of both sources, due-diligence-enhanced §8.1. */
+export function sourceVerification(overrides: Partial<Verification> = {}): Verification {
+  return verification({
+    id: sourceVerificationId,
+    method: "CertifiedCopy",
+    verifies: ["SourceOfWealth", "SourceOfFunds"],
+    verified: { ...keptNothing, sourceOfWealth, sourceOfFunds },
+    documents: [saleAgreementId],
+    verifiedOn: "2026-12-16",
+    note: "The agreement shows a sale to an unrelated buyer for AUD 2.1 million.",
+    recordedAt: "2026-12-16T02:10:00Z",
+    ...overrides,
+  });
 }
 
 export const upload = {
@@ -279,6 +378,7 @@ export function submissionLine(overrides: Partial<Submission> = {}): Submission 
     returned: null,
     decision: approval,
     discarded: null,
+    level: "Standard",
     ...overrides,
   };
 }
@@ -288,6 +388,7 @@ export function submissionItem(overrides: Partial<SubmissionItem> = {}): Submiss
     ...submissionLine(),
     parties: [{ id: partyId, kind: "Person", role: "Customer", person }],
     relationship,
+    enhanced: null,
     restsOn: [verificationId],
     ...overrides,
   };
@@ -304,10 +405,11 @@ export function restriction(overrides: Partial<Restriction> = {}): Restriction {
   };
 }
 
+/** due-diligence-enhanced R33: the band High needs the enhanced level, as the starting list has it. */
 export const riskRatings = [
-  { name: "Low", band: "Low" },
-  { name: "Medium", band: "Medium" },
-  { name: "Family trust", band: "High" },
+  { name: "Low", band: "Low", requiresEnhanced: false },
+  { name: "Medium", band: "Medium", requiresEnhanced: false },
+  { name: "Family trust", band: "High", requiresEnhanced: true },
 ];
 
 export const countries = [

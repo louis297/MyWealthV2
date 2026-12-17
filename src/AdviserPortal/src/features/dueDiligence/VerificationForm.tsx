@@ -12,7 +12,7 @@ import {
   type IdentityDocument,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import { documentTypeLabel, legalName } from "@/features/dueDiligence/dueDiligenceLabels";
-import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { addressText, dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
 
@@ -43,7 +43,11 @@ function today() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+/** adviser-portal-due-diligence-enhanced "The form of a verification": a supporting document by its type and description. */
 function documentLabel(document: IdentityDocument) {
+  if (document.group === "Supporting") {
+    return [documentTypeLabel(document.type), document.description].filter((part) => part).join(", ");
+  }
   return [
     documentTypeLabel(document.type),
     document.issuingCountryName,
@@ -53,6 +57,17 @@ function documentLabel(document: IdentityDocument) {
     .filter((part) => part)
     .join(", ");
 }
+
+/** What a verification may verify (due-diligence-enhanced R23), in the order of the form; the sources on the Customer party only. */
+const particulars = [
+  { value: "Name", label: "Name" },
+  { value: "DateOfBirth", label: "Date of birth" },
+  { value: "Address", label: "Address" },
+  { value: "SourceOfWealth", label: "Source of wealth", customerOnly: true },
+  { value: "SourceOfFunds", label: "Source of funds", customerOnly: true },
+];
+
+const sources = ["SourceOfWealth", "SourceOfFunds"];
 
 export const submittedSentence = "The record is submitted. Return it to preparation to change its verifications.";
 
@@ -103,11 +118,29 @@ export function VerificationForm() {
   }
 
   const person = party.person;
-  const held: Record<string, boolean> = { Name: person.familyName !== null, DateOfBirth: person.dateOfBirth !== null };
+  const relationship = record.data.relationship;
+  const offered = particulars.filter((item) => !item.customerOnly || party.role === "Customer");
+  const held: Record<string, boolean> = {
+    Name: person.familyName !== null,
+    DateOfBirth: person.dateOfBirth !== null,
+    Address: person.address !== null,
+    SourceOfWealth: relationship.sourceOfWealth !== null,
+    SourceOfFunds: relationship.sourceOfFunds !== null,
+  };
+  // A particular the record no longer holds, after a 409, is unticked: what is sent and stated is what is offered and held.
+  const chosen = offered.map((item) => item.value).filter((value) => verifies.includes(value) && held[value]);
   const statement = [
-    verifies.includes("Name") ? `the name ${legalName(person)}` : null,
-    verifies.includes("DateOfBirth") ? `the date of birth ${person.dateOfBirth}` : null,
+    chosen.includes("Name") ? `the name ${legalName(person)}` : null,
+    chosen.includes("DateOfBirth") ? `the date of birth ${person.dateOfBirth}` : null,
+    chosen.includes("Address") && person.address ? `the address ${addressText(person.address)}` : null,
+    chosen.includes("SourceOfWealth") ? `the source of wealth "${relationship.sourceOfWealth}"` : null,
+    chosen.includes("SourceOfFunds") ? `the source of funds "${relationship.sourceOfFunds}"` : null,
   ].filter((part) => part);
+  const sourceTicked = chosen.some((value) => sources.includes(value));
+  const documentsInOrder = [
+    ...evidenceParty.documents.filter((document) => document.group !== "Supporting"),
+    ...evidenceParty.documents.filter((document) => document.group === "Supporting"),
+  ];
   const electronic = method === "Electronic";
   const rowVersion = record.data.rowVersion;
 
@@ -124,7 +157,7 @@ export function VerificationForm() {
         customerId: id,
         partyId: party.id,
         body: {
-          verifies,
+          verifies: chosen,
           method,
           documents,
           verifiedOn,
@@ -150,7 +183,7 @@ export function VerificationForm() {
     <Section title="Record a verification">
       {stale ? (
         <p className="text-sm text-status-attention-foreground">
-          The record changed. Check the name and the date of birth below, then save again.
+          The record changed. Check the particulars below, then save again.
         </p>
       ) : null}
       <Messages messages={problems.general} />
@@ -159,17 +192,14 @@ export function VerificationForm() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">What you verified</legend>
-              {[
-                { value: "Name", label: "Name" },
-                { value: "DateOfBirth", label: "Date of birth" },
-              ].map((item) => (
+              {offered.map((item) => (
                 <div key={item.value} className="flex flex-wrap items-center gap-2 text-sm">
                   <input
                     id={`dd-verifies-${item.value}`}
                     type="checkbox"
                     className="size-4 accent-primary"
                     disabled={!held[item.value]}
-                    checked={verifies.includes(item.value)}
+                    checked={chosen.includes(item.value)}
                     onChange={(event) => setVerifies(toggle(verifies, item.value, event.target.checked))}
                   />
                   <label htmlFor={`dd-verifies-${item.value}`}>{item.label}</label>
@@ -201,14 +231,14 @@ export function VerificationForm() {
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">Documents</legend>
               {evidenceParty.documents.length === 0 ? <Muted>No document recorded.</Muted> : null}
-              {evidenceParty.documents.map((document) => {
+              {documentsInOrder.map((document) => {
                 const checked = documents.includes(document.id);
                 return (
-                  <div key={document.id} className="flex items-center gap-2 text-sm">
+                  <div key={document.id} className="flex items-start gap-2 text-sm">
                     <input
                       id={`dd-document-${document.id}`}
                       type="checkbox"
-                      className="size-4 accent-primary"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
                       checked={checked}
                       disabled={!checked && documents.length >= maxDocuments}
                       onChange={(event) => setDocuments(toggle(documents, document.id, event.target.checked))}
@@ -230,8 +260,11 @@ export function VerificationForm() {
               </>
             ) : null}
             <Field width="full">
-              <FieldLabel htmlFor="dd-verification-note">{method === "Other" ? "Note (required)" : "Note"}</FieldLabel>
+              <FieldLabel htmlFor="dd-verification-note">{method === "Other" || sourceTicked ? "Note (required)" : "Note"}</FieldLabel>
               <Textarea id="dd-verification-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} />
+              {sourceTicked ? (
+                <p className="text-xs text-muted-foreground">Say what the documents showed and what you concluded.</p>
+              ) : null}
               <FieldMessages messages={fields.Note} />
             </Field>
             {statement.length > 0 ? (

@@ -39,6 +39,11 @@ export function DecisionCard({
   const [conflict, setConflict] = useState(false);
 
   const submission = record.submission;
+  // adviser-portal-due-diligence-enhanced "The decision card": the level is the level the record was prepared at
+  // (due-diligence-enhanced R5), and a rating whose requiresEnhanced is true is not approved at the standard level (R28).
+  const level = record.level;
+  const chosen = riskRatings.find((rating) => rating.name === riskRating);
+  const needsEnhanced = level === "Standard" && chosen?.requiresEnhanced === true;
   if (submission?.status !== "Submitted") {
     return null;
   }
@@ -83,15 +88,26 @@ export function DecisionCard({
         <CardContent className="flex flex-col gap-4">
           {conflict ? <ConflictNotice /> : null}
           <Messages messages={problems.general} />
-          <p className="text-sm">Level: {levelLabel("Standard")}</p>
+          <p className="text-sm">Level: {levelLabel(level)}</p>
+          {level === "Enhanced" ? (
+            <p className="text-xs text-muted-foreground">
+              The record was prepared at this level. To decide at another level, return it to preparation.
+            </p>
+          ) : null}
           <FieldMessages messages={fields.Level} />
-          <SelectField id="dd-risk-rating" label="Risk rating" value={riskRating} onChange={(event) => setRiskRating(event.target.value)}>
+          <SelectField id="dd-risk-rating" width="long" label="Risk rating" value={riskRating} onChange={(event) => setRiskRating(event.target.value)}>
             {riskRatings.map((rating) => (
               <SelectItem key={rating.name} value={rating.name}>
-                {riskRatingLabel(rating)}
+                {rating.requiresEnhanced ? `${riskRatingLabel(rating)} — needs enhanced due diligence` : riskRatingLabel(rating)}
               </SelectItem>
             ))}
           </SelectField>
+          {needsEnhanced ? (
+            <p className="text-sm text-status-attention-foreground">
+              This rating needs enhanced due diligence. Return the record so that it is prepared at that level, or choose
+              another rating.
+            </p>
+          ) : null}
           <FieldMessages messages={fields.RiskRating} />
           <Field width="full">
             <FieldLabel htmlFor="dd-risk-rating-reason">Reason for the rating</FieldLabel>
@@ -106,10 +122,10 @@ export function DecisionCard({
           <FormActions>
             <Button
               type="button"
-              disabled={sending.isLoading}
+              disabled={sending.isLoading || needsEnhanced}
               onClick={() =>
                 void decide("approve", {
-                  level: "Standard",
+                  level,
                   riskRating: riskRating || null,
                   riskRatingReason: reason.trim() || null,
                   note: note.trim() || null,

@@ -1,14 +1,18 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addressVerification,
   admin,
   adviserMe,
+  alex,
   approval,
   approvalForAdviser,
   approved,
   approvedWithChange,
   customerId,
   declined,
+  enhancedPart,
+  enhancedRecord,
   evidence,
   licence,
   noEvidence,
@@ -17,7 +21,13 @@ import {
   passportId,
   record,
   renderDueDiligence,
+  saleAgreement,
+  saleAgreementId,
   sent,
+  sourceOfFunds,
+  sourceOfWealth,
+  sourceVerification,
+  sydney,
   submissionLine,
   submitted,
   verification,
@@ -262,7 +272,8 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       const particulars = (await screen.findByRole("heading", { name: "Particulars" })).closest("section") as HTMLElement;
       expect(within(particulars).getAllByText("Not provided")).toHaveLength(2);
       expect(within(particulars).getByText("Not verified")).toHaveClass("text-status-attention-foreground");
-      expect(within(card("Relationship")).getAllByText("Not provided")).toHaveLength(2);
+      // Source of funds, Expected deposits and, since adviser-portal-due-diligence-enhanced, Source of wealth.
+      expect(within(card("Relationship")).getAllByText("Not provided")).toHaveLength(3);
     });
 
     it("says that the blocks are the change, with a link to the approved submission", async () => {
@@ -390,6 +401,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
         "Number",
         "Status",
+        "Level",
         "Submitted",
         "Decided",
         "Risk rating",
@@ -418,6 +430,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
         "Number",
         "Status",
+        "Level",
         "Submitted",
         "Decided",
       ]);
@@ -429,5 +442,339 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       await screen.findByText("No due diligence record yet.");
       expect(screen.queryByRole("heading", { name: "Submissions" })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhanced ED6, ED7)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  function rows(section: HTMLElement) {
+    return Object.fromEntries(
+      within(section)
+        .getAllByRole("term")
+        .map((term) => [term.textContent, term.nextElementSibling as HTMLElement]),
+    );
+  }
+
+  describe("the status card (ED6)", () => {
+    it.each([
+      ["Standard due diligence", record()],
+      ["Enhanced due diligence", enhancedRecord()],
+    ])("says Level: %s under the badges", async (word, current) => {
+      renderDueDiligence(admin(), tabPath, world({ record: current }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText(`Level: ${word}`)).toBeInTheDocument();
+    });
+
+    it("says no level for a Customer with no record", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByText(/^Level:/)).not.toBeInTheDocument();
+    });
+
+    it("lists what the enhanced level asks for with its words", async () => {
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({
+          record: enhancedRecord({
+            missing: ["SourceOfWealth", "SourceOfFunds"],
+            relationship: { ...enhancedRecord().relationship, sourceOfWealth: null, sourceOfFunds: null },
+          }),
+          evidence: evidence([passport()], [verification()], ["Address", "SourceOfWealth", "SourceOfFunds"]),
+        }),
+      );
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "Source of wealth is missing.",
+        "Source of funds is missing.",
+        "Address is not verified.",
+        "Source of wealth is not verified.",
+        "Source of funds is not verified.",
+      ]);
+    });
+  });
+
+  describe("the block Level of due diligence (ED7)", () => {
+    it("shows the level, the circumstances, the reason, what the firm examines and the indicators, after Relationship", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord({ enhanced: { ...enhancedPart, circumstances: ["HighRiskCountry", "AssessedRisk"] } }) }));
+
+      const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+      const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+      expect(headings.indexOf("Level of due diligence")).toBe(headings.indexOf("Relationship") + 1);
+      const row = rows(block);
+      expect(Object.keys(row)).toEqual(["Level", "Circumstances", "Why it applies", "The firm examines", "The platform holds"]);
+      expect(row.Level).toHaveTextContent("Enhanced due diligence");
+      expect(within(row.Circumstances).getAllByText(/./).map((line) => line.textContent)).toEqual([
+        "A non-resident from a country with insufficient anti-money laundering measures",
+        "The level of risk, as your firm assessed it",
+      ]);
+      expect(row["Why it applies"]).toHaveTextContent(enhancedPart.reason);
+      expect(within(row["The firm examines"]).getAllByText(/./).map((line) => line.textContent)).toEqual([
+        "Source of wealth",
+        "Source of funds",
+      ]);
+      expect(within(row["The platform holds"]).getAllByText(/./).map((line) => line.textContent)).toEqual([
+        "The address is outside New Zealand",
+        "The tax profile says tax residency overseas",
+        "These are facts, not a decision.",
+      ]);
+    });
+
+    it("shows only the level and the indicators at the standard level, and an indicator it does not know by its name", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["HighRiskRating", "PoliticallyExposedPersonMatch"] }) }));
+
+      const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+      const row = rows(block);
+      expect(Object.keys(row)).toEqual(["Level", "The platform holds"]);
+      expect(row.Level).toHaveTextContent("Standard due diligence");
+      expect(within(row["The platform holds"]).getAllByText(/./).map((line) => line.textContent)).toEqual([
+        "The approved record has a risk rating of the band High",
+        "PoliticallyExposedPersonMatch",
+        "These are facts, not a decision.",
+      ]);
+    });
+
+    it("says Nothing that the platform looks at with no indicator", async () => {
+      renderDueDiligence(adviserMe(), tabPath);
+
+      const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+      expect(rows(block)["The platform holds"]).toHaveTextContent("Nothing that the platform looks at.");
+    });
+
+    it("shows only the indicators for a Customer with no record, and no block when there is none", async () => {
+      const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: { ...noRecord, indicators: ["TaxResidencyOverseas"] }, evidence: noEvidence }));
+
+      const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+      expect(Object.keys(rows(block))).toEqual(["The platform holds"]);
+      expect(block).toHaveTextContent("The tax profile says tax residency overseas");
+      unmount();
+
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+      await screen.findByText("No due diligence record yet.");
+      expect(screen.queryByRole("heading", { name: "Level of due diligence" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows the source of wealth after the source of funds in Relationship, and Not provided for null", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord() }));
+
+    const relationship = (await screen.findByRole("heading", { name: "Relationship" })).closest("section") as HTMLElement;
+    const terms = within(relationship).getAllByRole("term").map((term) => term.textContent);
+    expect(terms.indexOf("Source of wealth")).toBe(terms.indexOf("Source of funds") + 1);
+    expect(rows(relationship)["Source of wealth"]).toHaveTextContent(enhancedRecord().relationship.sourceOfWealth!);
+    unmount();
+
+    renderDueDiligence(admin(), tabPath);
+    const standard = (await screen.findByRole("heading", { name: "Relationship" })).closest("section") as HTMLElement;
+    expect(rows(standard)["Source of wealth"]).toHaveTextContent("Not provided");
+  });
+});
+
+describe("the documents by group on the tab (adviser-portal-due-diligence-enhanced ED9)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const newPath = `${tabPath}/documents/new`;
+
+  it("lists the identity documents and the supporting documents in two tables, each with its button", async () => {
+    renderDueDiligence(admin(), tabPath, world({ evidence: evidence([passport(), saleAgreement()]) }));
+
+    const identity = (await screen.findByRole("heading", { name: "Identity documents" })).closest("section") as HTMLElement;
+    expect(within(identity).getByRole("link", { name: "Record an identity document" })).toHaveAttribute("href", `${newPath}?group=identity`);
+    const identityRows = within(identity.querySelector("table")!).getAllByRole("row").slice(1);
+    expect(identityRows).toHaveLength(1);
+    expect(within(identityRows[0]).getByRole("link", { name: "Passport" })).toBeInTheDocument();
+
+    const supporting = card("Supporting documents");
+    expect(within(supporting).getByRole("link", { name: "Record a supporting document" })).toHaveAttribute(
+      "href",
+      `${newPath}?group=supporting`,
+    );
+    const table = supporting.querySelector("table")!;
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Document",
+      "Issued by",
+      "Issued",
+      "Copies",
+      "In evidence",
+    ]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toHaveAttribute(
+      "href",
+      `/customers/${customerId}/due-diligence/documents/${saleAgreementId}`,
+    );
+    expect(within(rows[0]).getByText("Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Australia")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("2026-03-03")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("0")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Yes")).toBeInTheDocument();
+  });
+
+  it("says No supporting document under its title and button", async () => {
+    renderDueDiligence(admin(), tabPath);
+
+    await screen.findByRole("heading", { name: "Supporting documents" });
+    const supporting = card("Supporting documents");
+    expect(within(supporting).getByRole("link", { name: "Record a supporting document" })).toBeInTheDocument();
+    expect(within(supporting).getByText("No supporting document.")).toBeInTheDocument();
+    expect(supporting.querySelector("table")).toBeNull();
+  });
+
+  it("puts the sentence of the limit in the place of both buttons at 20 documents of both groups", async () => {
+    const ten = (make: typeof passport, group: string) =>
+      Array.from({ length: 10 }, (_, index) =>
+        make({ id: `d0c00000-0000-0000-0000-0000000${group}${String(index).padStart(2, "0")}`, inEvidence: false }),
+      );
+    renderDueDiligence(admin(), tabPath, world({ evidence: evidence([...ten(passport, "101"), ...ten(saleAgreement, "201")], []) }));
+
+    await screen.findByRole("heading", { name: "Supporting documents" });
+    expect(within(card("Identity documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
+    expect(within(card("Supporting documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Record an? (identity|supporting) document$/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("the verification of the address and of the sources on the tab (adviser-portal-due-diligence-enhanced ED8, ED9)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  function noteOf(section: HTMLElement, label: string) {
+    const term = within(section).getAllByRole("term").find((item) => item.textContent === label)!;
+    return term.nextElementSibling as HTMLElement;
+  }
+
+  it("says Not verified beside the address and each source that unverified names", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [verification()], ["Address", "SourceOfWealth", "SourceOfFunds"]) }));
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(within(noteOf(card("Particulars"), "Address")).getByText("Not verified")).toHaveClass("text-status-attention-foreground");
+    expect(within(noteOf(card("Relationship"), "Source of wealth")).getByText("Not verified")).toBeInTheDocument();
+    expect(within(noteOf(card("Relationship"), "Source of funds")).getByText("Not verified")).toBeInTheDocument();
+  });
+
+  it("names who verified the address and each source when the newest verification in force kept what the record holds now", async () => {
+    const older = sourceVerification({ id: "7e700000-0000-0000-0000-000000000004", verifiedOn: "2026-12-10", verifiedBy: { id: "x", name: "Morgan Admin" } });
+    const base = enhancedRecord();
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: enhancedRecord({ parties: [{ ...base.parties[0], unverified: [] }], ready: true }),
+        evidence: evidence([passport(), saleAgreement()], [verification(), older, addressVerification(), sourceVerification()]),
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(noteOf(card("Particulars"), "Address")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of wealth")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of funds")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+  });
+
+  it("shows no line at the standard level for a verification that kept another text, or that was withdrawn", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: record({ relationship: { ...record().relationship, sourceOfWealth, sourceOfFunds: "Another text." } }),
+        evidence: evidence(
+          [passport(), saleAgreement()],
+          [
+            verification(),
+            sourceVerification(),
+            addressVerification({ verified: { ...addressVerification().verified, address: { ...sydney, country: "NZ", countryName: "New Zealand" } } }),
+            addressVerification({
+              id: "7e700000-0000-0000-0000-000000000005",
+              verified: { ...addressVerification().verified, address: record().parties[0].person.address },
+              withdrawn: { by: alex, at: "2026-12-17T00:00:00Z", reason: "Wrong." },
+            }),
+          ],
+        ),
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(noteOf(card("Relationship"), "Source of wealth")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of funds")).toHaveTextContent(/^Another text\.$/);
+    expect(noteOf(card("Particulars"), "Address")).not.toHaveTextContent(/verified/i);
+  });
+
+  it("lists in the verifications table the address and the sources that a verification kept", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [addressVerification(), sourceVerification()]) }));
+
+    const table = (await screen.findByRole("heading", { name: "Verifications" })).closest("section")!.querySelector("table")!;
+    const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
+    expect(rows[0].cells[0]).toHaveTextContent("Address: 12 Example StreetSydney NSW 2000Australia");
+    expect(rows[1].cells[0]).toHaveTextContent(`Source of wealth: ${sourceOfWealth}Source of funds: ${sourceOfFunds}`);
+    expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toBeInTheDocument();
+  });
+});
+
+describe("a decision and the submissions at a level (adviser-portal-due-diligence-enhanced ED15, ED16)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const enhancedApproval = { ...approval, level: "Enhanced", indicators: ["AddressOverseas", "TaxResidencyOverseas"] };
+
+  it("shows the level of the decision and what the platform held at it (ED15)", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: approved(enhancedApproval) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).getByText("Enhanced due diligence")).toBeInTheDocument();
+    expect(section).toHaveTextContent(
+      "What the platform held at the decision:The address is outside New ZealandThe tax profile says tax residency overseas",
+    );
+  });
+
+  it("says Nothing. for an empty list, and draws no row for a decision from before KY5 (ED15)", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: approved({ ...approval, indicators: [] }) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(card("Status")).toHaveTextContent("What the platform held at the decision:Nothing.");
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: approved({ ...approval, indicators: null }) }));
+    await screen.findByRole("heading", { name: "Status" });
+    expect(within(card("Status")).queryByText(/What the platform held/)).not.toBeInTheDocument();
+  });
+
+  it("shows what the platform held at a decline too (ED15)", async () => {
+    const base = declined();
+    renderDueDiligence(
+      adviserMe(),
+      tabPath,
+      world({ record: { ...base, submission: { ...base.submission!, decision: { ...base.submission!.decision!, indicators: ["AddressOverseas"] } } } }),
+    );
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(card("Status")).toHaveTextContent("What the platform held at the decision:The address is outside New Zealand");
+  });
+
+  it("has the column Level after Status in the submissions table (ED16)", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: approved(enhancedApproval),
+        submissions: [submissionLine({ number: 2, level: "Enhanced", decision: enhancedApproval }), submissionLine()],
+      }),
+    );
+
+    const table = (await screen.findByRole("heading", { name: "Submissions" })).closest("section")!.querySelector("table")!;
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+    expect(headers.slice(0, 3)).toEqual(["Number", "Status", "Level"]);
+    const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
+    expect(rows[0].cells[2]).toHaveTextContent("Enhanced due diligence");
+    expect(rows[1].cells[2]).toHaveTextContent("Standard due diligence");
   });
 });

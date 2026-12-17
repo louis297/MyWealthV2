@@ -29,7 +29,12 @@ export type Relationship = {
   sourceOfFunds: string | null;
   expectedDeposits: Amount | null;
   expectedActivity: string | null;
+  /** due-diligence-enhanced R10: at either level. */
+  sourceOfWealth: string | null;
 };
+
+/** due-diligence-enhanced R6: the enhanced part of a submission. */
+export type Enhanced = { circumstances: string[]; reason: string; examines: string[] };
 
 export type RiskRating = { name: string; band: string };
 
@@ -43,6 +48,8 @@ export type Decision = {
   note?: string | null;
   riskRating?: RiskRating | null;
   riskRatingReason?: string | null;
+  /** due-diligence-enhanced R29: the indicators kept at the decision; `null` for a decision from before KY5. */
+  indicators?: string[] | null;
 };
 
 export type Returned = { by: PersonRef; at: string; note: string };
@@ -61,6 +68,11 @@ export type CurrentSubmission = {
 /** due-diligence-records R20, due-diligence-decision R39: the staff read of a record. */
 export type DueDiligenceRecord = {
   holderKind: string | null;
+  /** due-diligence-enhanced R34: the level of the current submission, `Standard` for a Customer with no record. */
+  level: string;
+  enhanced: Enhanced | null;
+  /** due-diligence-enhanced R13, R15: the indicators the caller reads. */
+  indicators: string[];
   parties: Party[];
   relationship: Relationship;
   missing: string[];
@@ -89,6 +101,8 @@ export type DocumentCopy = {
 export type IdentityDocument = {
   id: string;
   type: string;
+  /** due-diligence-enhanced R20: `Identity` or `Supporting`. */
+  group: string;
   description: string | null;
   issuingCountry: string | null;
   issuingCountryName: string | null;
@@ -108,7 +122,16 @@ export type Verification = {
   id: string;
   method: string;
   verifies: string[];
-  verified: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null };
+  /** due-diligence-enhanced R36: what it kept, `null` for what it did not verify. */
+  verified: {
+    firstName: string | null;
+    middleNames: string | null;
+    familyName: string | null;
+    dateOfBirth: string | null;
+    address: Address | null;
+    sourceOfWealth: string | null;
+    sourceOfFunds: string | null;
+  };
   matchesParticulars: boolean;
   documents: string[];
   verifiedOn: string;
@@ -143,12 +166,16 @@ export type Submission = {
   returned: Returned | null;
   decision: Decision | null;
   discarded: Discarded | null;
+  /** due-diligence-enhanced R35. */
+  level: string | null;
 };
 
 /** due-diligence-decision R41: one submission, as it was. */
 export type SubmissionItem = Submission & {
   parties: { id: string; kind: string; role: string; person: Person }[];
   relationship: Relationship;
+  /** due-diligence-enhanced R35: a discarded submission has none. */
+  enhanced?: Enhanced | null;
   restsOn: string[];
 };
 
@@ -193,6 +220,8 @@ export type SaveRecordBody = {
   holderKind: string;
   parties: { id?: string; role: string; person: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null; address: { lines: string[]; country: string | null } | null } }[];
   relationship: Relationship;
+  /** due-diligence-enhanced R6: in every body, `null` at the standard level. */
+  enhanced: Enhanced | null;
   rowVersion: string | null;
 };
 

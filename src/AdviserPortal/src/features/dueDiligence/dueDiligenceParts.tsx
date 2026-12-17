@@ -5,9 +5,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import type {
+  Address,
   CurrentSubmission,
   Decision,
   Discarded,
+  Enhanced,
   IdentityDocument,
   Person,
   Relationship,
@@ -15,7 +17,10 @@ import type {
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import {
+  circumstanceLabel,
   documentTypeLabel,
+  examinedLabel,
+  indicatorLabel,
   legalName,
   levelLabel,
   methodLabel,
@@ -53,6 +58,30 @@ export function StatusWord({ status }: { status: string }) {
   return <StatusBadge status={state.word} tone={state.tone} />;
 }
 
+/**
+ * adviser-portal-due-diligence-enhanced "The status card": the indicators a decision kept (due-diligence-enhanced
+ * R29), "Nothing." for an empty list, and no row for a decision from before KY5, which kept none.
+ */
+function HeldAtDecision({ indicators }: { indicators: string[] | null | undefined }) {
+  if (indicators === null || indicators === undefined) {
+    return null;
+  }
+  return (
+    <div className="text-sm">
+      <p>What the platform held at the decision:</p>
+      {indicators.length === 0 ? (
+        <p className="pl-4">Nothing.</p>
+      ) : (
+        indicators.map((name) => (
+          <p key={name} className="pl-4">
+            {indicatorLabel(name)}
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
 /** adviser-portal-due-diligence "The decision": what the read carries of it, and nothing in place of what it leaves out. */
 export function DecisionLines({ decision }: { decision: Decision }) {
   const by = `${decision.by.name} on ${formatInstant(decision.at)}`;
@@ -62,6 +91,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
         <Line>Declined by {by}</Line>
         <Line>Adviser at the decision: {decision.adviser.name}</Line>
         {decision.note ? <Line>Note: {decision.note}</Line> : null}
+        <HeldAtDecision indicators={decision.indicators} />
       </>
     );
   }
@@ -73,6 +103,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
       {decision.riskRating ? <Line>Risk rating: {riskRatingLabel(decision.riskRating)}</Line> : null}
       {decision.riskRatingReason ? <Line>Reason for the rating: {decision.riskRatingReason}</Line> : null}
       {decision.note ? <Line>Note: {decision.note}</Line> : null}
+      <HeldAtDecision indicators={decision.indicators} />
     </>
   );
 }
@@ -146,7 +177,79 @@ function VerifiedNote({
   );
 }
 
+/** An address in one line: its lines and the name of its country, with a comma between them. */
+export function addressText(address: Pick<Address, "lines" | "countryName">): string {
+  return [...address.lines, address.countryName].join(", ");
+}
+
+/** due-diligence-enhanced R25: line for line, character for character, and the country. */
+function sameAddress(kept: Address | null, now: Address | null) {
+  return (
+    kept !== null &&
+    now !== null &&
+    kept.country === now.country &&
+    kept.lines.length === now.lines.length &&
+    kept.lines.every((line, index) => line === now.lines[index])
+  );
+}
+
+/** What a verification kept of an address or of a source, and whether it equals what the record holds now. */
+function keptEquals(item: Verification, particular: string, now: { address?: Address | null; text?: string | null }) {
+  switch (particular) {
+    case "Address":
+      return sameAddress(item.verified.address, now.address ?? null);
+    case "SourceOfWealth":
+      return item.verified.sourceOfWealth !== null && item.verified.sourceOfWealth === now.text;
+    case "SourceOfFunds":
+      return item.verified.sourceOfFunds !== null && item.verified.sourceOfFunds === now.text;
+    default:
+      return false;
+  }
+}
+
+/**
+ * adviser-portal-due-diligence-enhanced "Relationship" (point 9): beside the address and each source, "Not verified"
+ * when `unverified` names it; otherwise the person and the day of the newest verification in force that names it in
+ * `verifies` and kept what the record holds now; otherwise nothing. `unverified` names only what the level asks for, so the page
+ * compares.
+ */
+function ComparedNote({
+  particular,
+  unverified,
+  verifications,
+  now,
+}: {
+  particular: string;
+  unverified: string[];
+  verifications: Verification[];
+  now: { address?: Address | null; text?: string | null };
+}) {
+  if (unverified.includes(particular)) {
+    return <span className="block text-xs text-status-attention-foreground">Not verified</span>;
+  }
+  const newest = newestCovering(
+    verifications.filter((item) => keptEquals(item, particular, now)),
+    particular,
+  );
+  if (!newest) {
+    return null;
+  }
+  return (
+    <span className="block text-xs text-muted-foreground">
+      verified by {newest.verifiedBy.name} on {newest.verifiedOn}
+    </span>
+  );
+}
+
 const notProvided = "Not provided";
+
+/**
+ * Text written by a person, which wraps between words: DetailItem breaks anywhere, for ids and numbers, and a source
+ * or a reason broken in the middle of a word is hard to read.
+ */
+function Prose({ children }: { children: ReactNode }) {
+  return <span className="block [word-break:normal] break-words">{children}</span>;
+}
 
 /**
  * The block Particulars of one party. With `verification`, each of the name and the date of birth has the line of
@@ -189,6 +292,9 @@ export function ParticularsBlock({
               ) : (
                 notProvided
               )}
+              {verification ? (
+                <ComparedNote particular="Address" {...verification} now={{ address: person.address }} />
+              ) : null}
             </DetailItem>
           </DetailGrid>
         </CardContent>
@@ -197,7 +303,14 @@ export function ParticularsBlock({
   );
 }
 
-export function RelationshipBlock({ relationship }: { relationship: Relationship }) {
+/** With `verification`, each source has the line of ComparedNote. */
+export function RelationshipBlock({
+  relationship,
+  verification,
+}: {
+  relationship: Relationship;
+  verification?: { unverified: string[]; verifications: Verification[] };
+}) {
   const currencies = useGetCurrenciesQuery();
   const deposits = relationship.expectedDeposits;
   const places = currencies.data?.find((currency) => currency.code === deposits?.currency)?.decimalPlaces;
@@ -206,12 +319,93 @@ export function RelationshipBlock({ relationship }: { relationship: Relationship
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Purpose">{relationship.purpose ?? notProvided}</DetailItem>
-            <DetailItem label="Source of funds">{relationship.sourceOfFunds ?? notProvided}</DetailItem>
+            <DetailItem label="Purpose">
+              <Prose>{relationship.purpose ?? notProvided}</Prose>
+            </DetailItem>
+            <DetailItem label="Source of funds">
+              <Prose>{relationship.sourceOfFunds ?? notProvided}</Prose>
+              {verification ? (
+                <ComparedNote particular="SourceOfFunds" {...verification} now={{ text: relationship.sourceOfFunds }} />
+              ) : null}
+            </DetailItem>
+            <DetailItem label="Source of wealth">
+              <Prose>{relationship.sourceOfWealth ?? notProvided}</Prose>
+              {verification ? (
+                <ComparedNote particular="SourceOfWealth" {...verification} now={{ text: relationship.sourceOfWealth }} />
+              ) : null}
+            </DetailItem>
             <DetailItem label="Expected deposits in a year">
               {deposits ? formatMoney(deposits.amount, deposits.currency, places) : notProvided}
             </DetailItem>
-            <DetailItem label="Expected activity">{relationship.expectedActivity ?? notProvided}</DetailItem>
+            <DetailItem label="Expected activity">
+              <Prose>{relationship.expectedActivity ?? notProvided}</Prose>
+            </DetailItem>
+          </DetailGrid>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
+/** Lines of text, one for each item. */
+function Lines({ items }: { items: string[] }) {
+  return (
+    <>
+      {items.map((item) => (
+        <Prose key={item}>{item}</Prose>
+      ))}
+    </>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-enhanced "Level of due diligence": the level and the enhanced part of a submission, and
+ * the indicators of the read when `indicators` is given. With no `level` (a Customer with no record) only the
+ * indicators are shown, and nothing when the list is empty.
+ */
+export function LevelBlock({
+  level,
+  enhanced,
+  indicators,
+}: {
+  level: string | null;
+  enhanced: Enhanced | null;
+  indicators?: string[];
+}) {
+  if (level === null && (indicators === undefined || indicators.length === 0)) {
+    return null;
+  }
+  return (
+    <Section title="Level of due diligence">
+      <Card>
+        <CardContent>
+          <DetailGrid>
+            {level !== null ? <DetailItem label="Level">{levelLabel(level)}</DetailItem> : null}
+            {level !== null && enhanced ? (
+              <>
+                <DetailItem label="Circumstances">
+                  <Lines items={enhanced.circumstances.map(circumstanceLabel)} />
+                </DetailItem>
+                <DetailItem label="Why it applies">
+                  <Prose>{enhanced.reason}</Prose>
+                </DetailItem>
+                <DetailItem label="The firm examines">
+                  <Lines items={enhanced.examines.map(examinedLabel)} />
+                </DetailItem>
+              </>
+            ) : null}
+            {indicators !== undefined ? (
+              <DetailItem label="The platform holds">
+                {indicators.length === 0 ? (
+                  "Nothing that the platform looks at."
+                ) : (
+                  <>
+                    <Lines items={indicators.map(indicatorLabel)} />
+                    <span className="block text-muted-foreground">These are facts, not a decision.</span>
+                  </>
+                )}
+              </DetailItem>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>
@@ -264,10 +458,27 @@ export function VerificationsTable({
             {verifications.flatMap((item) => {
               const rows = [
                 <TableRow key={item.id}>
-                  <TableCell>
+                  <TableCell className="min-w-64 whitespace-normal">
                     {item.verifies.includes("Name") ? <span className="block">Name: {legalName(item.verified)}</span> : null}
                     {item.verifies.includes("DateOfBirth") ? (
                       <span className="block">Date of birth: {item.verified.dateOfBirth}</span>
+                    ) : null}
+                    {item.verifies.includes("Address") && item.verified.address ? (
+                      <span className="block">
+                        Address:{" "}
+                        {item.verified.address.lines.map((line, index) => (
+                          <span key={index} className="block">
+                            {line}
+                          </span>
+                        ))}
+                        <span className="block">{item.verified.address.countryName}</span>
+                      </span>
+                    ) : null}
+                    {item.verifies.includes("SourceOfWealth") ? (
+                      <span className="block">Source of wealth: {item.verified.sourceOfWealth}</span>
+                    ) : null}
+                    {item.verifies.includes("SourceOfFunds") ? (
+                      <span className="block">Source of funds: {item.verified.sourceOfFunds}</span>
                     ) : null}
                   </TableCell>
                   <TableCell>

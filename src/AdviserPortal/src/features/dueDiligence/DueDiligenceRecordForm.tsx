@@ -11,10 +11,13 @@ import { useGetCountriesQuery } from "@/features/countries/countriesApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import {
   useGetDueDiligenceQuery,
+  useGetEvidenceQuery,
   useSaveDueDiligenceMutation,
   type DueDiligenceRecord,
+  type Evidence,
   type SaveRecordBody,
 } from "@/features/dueDiligence/dueDiligenceApi";
+import { circumstances, examinedSources, indicatorLabel, levelLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
@@ -31,6 +34,10 @@ const fieldNames = [
   "Amount",
   "Currency",
   "ExpectedActivity",
+  "SourceOfWealth",
+  "Circumstances",
+  "Reason",
+  "Examines",
 ];
 
 type Draft = {
@@ -45,6 +52,11 @@ type Draft = {
   amount: string;
   currency: string;
   expectedActivity: string;
+  sourceOfWealth: string;
+  level: string;
+  circumstances: string[];
+  reason: string;
+  examines: string[];
 };
 
 function draftOf(record: DueDiligenceRecord, defaultCurrency: string): Draft {
@@ -63,7 +75,17 @@ function draftOf(record: DueDiligenceRecord, defaultCurrency: string): Draft {
     amount: deposits ? String(deposits.amount) : "",
     currency: deposits?.currency ?? defaultCurrency,
     expectedActivity: record.relationship.expectedActivity ?? "",
+    sourceOfWealth: record.relationship.sourceOfWealth ?? "",
+    level: record.level === "Enhanced" ? "Enhanced" : "Standard",
+    circumstances: record.enhanced?.circumstances ?? [],
+    reason: record.enhanced?.reason ?? "",
+    examines: record.enhanced?.examines ?? [],
   };
+}
+
+/** The names of `all` that `chosen` holds, in the order of `all`: the order of the form. */
+function inOrder(all: { value: string }[], chosen: string[]) {
+  return all.map((item) => item.value).filter((value) => chosen.includes(value));
 }
 
 /** An input that is empty is sent as null. */
@@ -72,7 +94,10 @@ function text(value: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-/** DD13: the whole document, with the id of the party the read returned, and the row version of the read. */
+/**
+ * DD13: the whole document, with the id of the party the read returned, and the row version of the read. ED2: every
+ * body carries `enhanced`, `null` at the standard level, and `relationship.sourceOfWealth`.
+ */
 function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
   const partyId = record.parties[0]?.id;
   const lines = draft.lines.map((line) => line.trim()).filter((line) => line !== "");
@@ -97,7 +122,16 @@ function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
       sourceOfFunds: text(draft.sourceOfFunds),
       expectedDeposits: amount === "" ? null : { amount: Number(amount), currency: draft.currency },
       expectedActivity: text(draft.expectedActivity),
+      sourceOfWealth: text(draft.sourceOfWealth),
     },
+    enhanced:
+      draft.level === "Enhanced"
+        ? {
+            circumstances: inOrder(circumstances, draft.circumstances),
+            reason: draft.reason.trim(),
+            examines: inOrder(examinedSources, draft.examines),
+          }
+        : null,
     rowVersion: record.rowVersion,
   };
 }
@@ -108,19 +142,81 @@ function TextAreaField({
   value,
   onChange,
   messages,
+  maxLength,
+  hint,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   messages?: string[];
+  maxLength?: number;
+  hint?: string;
 }) {
   return (
     <Field width="full">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Textarea id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Textarea id={id} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       <FieldMessages messages={messages} />
     </Field>
+  );
+}
+
+/** A checkbox whose label may wrap. */
+function ChoiceBox({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <input
+        id={id}
+        type="checkbox"
+        className="mt-0.5 size-4 shrink-0 accent-primary"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <label htmlFor={id}>{label}</label>
+    </div>
+  );
+}
+
+function toggle(list: string[], value: string, on: boolean) {
+  return on ? [...list, value] : list.filter((item) => item !== value);
+}
+
+/** A verification in force of the Customer party names a source in `verifies`. */
+function sourceCovered(record: DueDiligenceRecord, evidence: Evidence | undefined) {
+  const partyId = record.parties[0]?.id;
+  const party = evidence?.parties.find((item) => item.id === partyId);
+  return (party?.verifications ?? []).some(
+    (item) => !item.withdrawn && (item.verifies.includes("SourceOfWealth") || item.verifies.includes("SourceOfFunds")),
+  );
+}
+
+/** adviser-portal-due-diligence-enhanced "The indicators": facts, as lines of text, with no badge and no tone. */
+function Indicators({ indicators }: { indicators: string[] }) {
+  if (indicators.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <p>The platform holds:</p>
+      <ul className="list-disc pl-5">
+        {indicators.map((name) => (
+          <li key={name}>{indicatorLabel(name)}</li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground">These are facts, not a decision. Your firm decides which level applies.</p>
+    </div>
   );
 }
 
@@ -152,6 +248,7 @@ export function DueDiligenceRecordForm() {
     }
   }, [record.data, draft, tenant]);
 
+  const evidence = useGetEvidenceQuery(id, { skip: !id || !record.data || record.data.status === "None" });
   const tab = dueDiligenceRoute(id);
   const back = (
     <Link to={tab} className={recordLinkClass}>
@@ -166,6 +263,16 @@ export function DueDiligenceRecordForm() {
     return <Muted>Loading…</Muted>;
   }
 
+  // ED5, point 8: the form sends `Individual` and one party, which is another document for a company or a trust.
+  if (record.data.holderKind !== null && record.data.holderKind !== "Individual") {
+    return (
+      <Section title="Edit the due diligence record">
+        <p className="text-sm">This is the record of a company or a trust. This page cannot change it yet.</p>
+        <p className="text-sm">{back}</p>
+      </Section>
+    );
+  }
+
   const current = record.data.submission?.status;
   if (current && closedSentence[current]) {
     return (
@@ -176,6 +283,8 @@ export function DueDiligenceRecordForm() {
     );
   }
 
+  const openedEnhanced = record.data.enhanced !== null;
+  const enhanced = draft.level === "Enhanced";
   const covered = record.data.parties.some(
     (party) => !(party.unverified ?? []).includes("Name") || !(party.unverified ?? []).includes("DateOfBirth"),
   );
@@ -251,7 +360,15 @@ export function DueDiligenceRecordForm() {
             </SelectField>
             <FieldMessages messages={fields.Country} />
             <TextAreaField id="dd-purpose" label="Purpose of the relationship" value={draft.purpose} onChange={(value) => set("purpose", value)} messages={fields.Purpose} />
+            {sourceCovered(record.data, evidence.data) ? (
+              <p className="text-sm">Changing the text of a source means it has to be verified again.</p>
+            ) : null}
             <TextAreaField id="dd-source-of-funds" label="Source of funds" value={draft.sourceOfFunds} onChange={(value) => set("sourceOfFunds", value)} messages={fields.SourceOfFunds} />
+            <TextAreaField id="dd-source-of-wealth" label="Source of wealth" value={draft.sourceOfWealth} onChange={(value) => set("sourceOfWealth", value)} messages={fields.SourceOfWealth} />
+            <p className="text-xs text-muted-foreground">
+              Source of funds: where the money the customer will pay in comes from. Source of wealth: where the whole of
+              the customer&apos;s wealth comes from, and how it was acquired.
+            </p>
             <FieldRow>
               <TextField id="dd-expected-deposits" width="short" label="Expected deposits in a year" inputMode="decimal" value={draft.amount} onChange={(event) => set("amount", event.target.value)} />
               <SelectField id="dd-currency" width="short" label="Currency" value={draft.currency} onChange={(event) => set("currency", event.target.value)}>
@@ -264,6 +381,76 @@ export function DueDiligenceRecordForm() {
             </FieldRow>
             <FieldMessages messages={[...(fields.Amount ?? []), ...(fields.Currency ?? [])]} />
             <TextAreaField id="dd-expected-activity" label="Expected activity" value={draft.expectedActivity} onChange={(value) => set("expectedActivity", value)} messages={fields.ExpectedActivity} />
+            <section aria-labelledby="dd-level-heading" className="flex flex-col gap-4 border-t pt-4">
+              <h3 id="dd-level-heading" className="text-sm font-semibold">
+                Level of due diligence
+              </h3>
+              <Indicators indicators={record.data.indicators} />
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">Level</legend>
+                {["Standard", "Enhanced"].map((level) => (
+                  <div key={level} className="flex items-center gap-2 text-sm">
+                    <input
+                      id={`dd-level-${level}`}
+                      type="radio"
+                      name="dd-level"
+                      className="size-4 accent-primary"
+                      checked={draft.level === level}
+                      onChange={() => set("level", level)}
+                    />
+                    <label htmlFor={`dd-level-${level}`}>{levelLabel(level)}</label>
+                  </div>
+                ))}
+                {openedEnhanced && !enhanced ? (
+                  <p className="text-sm text-status-attention-foreground">
+                    The enhanced part is removed when you save. The source of wealth, the documents and the verifications stay.
+                  </p>
+                ) : null}
+              </fieldset>
+              {enhanced ? (
+                <>
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-2 text-sm font-medium">Circumstances (required)</legend>
+                    {circumstances.map((item) => (
+                      <ChoiceBox
+                        key={item.value}
+                        id={`dd-circumstance-${item.value}`}
+                        label={item.label}
+                        checked={draft.circumstances.includes(item.value)}
+                        onChange={(on) => set("circumstances", toggle(draft.circumstances, item.value, on))}
+                      />
+                    ))}
+                    <FieldMessages messages={fields.Circumstances} />
+                  </fieldset>
+                  <TextAreaField
+                    id="dd-enhanced-reason"
+                    label="Why the enhanced level applies (required)"
+                    value={draft.reason}
+                    maxLength={1000}
+                    onChange={(value) => set("reason", value)}
+                    hint="Everyone who reads this record reads the reason. Do not write a suspicion here."
+                    messages={fields.Reason}
+                  />
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-2 text-sm font-medium">What your firm examines (required)</legend>
+                    {examinedSources.map((item) => (
+                      <ChoiceBox
+                        key={item.value}
+                        id={`dd-examines-${item.value}`}
+                        label={item.label}
+                        checked={draft.examines.includes(item.value)}
+                        onChange={(on) => set("examines", toggle(draft.examines, item.value, on))}
+                      />
+                    ))}
+                    <p className="text-xs text-muted-foreground">
+                      Each one you tick has to be stated above and verified before the record can be submitted. The address
+                      has to be verified too.
+                    </p>
+                    <FieldMessages messages={fields.Examines} />
+                  </fieldset>
+                </>
+              ) : null}
+            </section>
             <FormActions>
               <Button type="submit" disabled={saving.isLoading}>
                 Save

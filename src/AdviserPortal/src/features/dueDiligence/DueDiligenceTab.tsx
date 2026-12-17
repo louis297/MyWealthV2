@@ -21,6 +21,7 @@ import {
 import {
   changeStatus,
   documentTypeLabel,
+  levelLabel,
   missingLabel,
   recordStatus,
   riskRatingLabel,
@@ -30,6 +31,7 @@ import {
   AttentionText,
   documentRoute,
   dueDiligenceRoute,
+  LevelBlock,
   Line,
   ParticularsBlock,
   RelationshipBlock,
@@ -97,6 +99,7 @@ export function CustomerDueDiligenceTab() {
                   <TableRow>
                     <TableHead>Number</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Level</TableHead>
                     <TableHead>Submitted</TableHead>
                     <TableHead>Decided</TableHead>
                     {holdsSet ? <TableHead>Risk rating</TableHead> : null}
@@ -115,6 +118,7 @@ export function CustomerDueDiligenceTab() {
                         <TableCell>
                           <StatusBadge status={status.word} tone={status.tone} />
                         </TableCell>
+                        <TableCell>{item.level ? levelLabel(item.level) : null}</TableCell>
                         <TableCell>
                           {item.submittedBy && item.submittedAt
                             ? `${item.submittedBy.name}, ${formatInstant(item.submittedAt)}`
@@ -306,6 +310,7 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
             <StatusBadge status={status.word} tone={status.tone} />
             {change ? <StatusBadge status={change.word} tone={change.tone} /> : null}
           </div>
+          {record.status !== "None" ? <Line>Level: {levelLabel(record.level)}</Line> : null}
           {record.status !== "None" && record.since ? <Line>Since {formatInstant(record.since)}</Line> : null}
           {current?.status === "InPreparation" && record.updatedBy && record.updatedAt ? (
             <Line>
@@ -337,13 +342,25 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
   );
 }
 
+/** What is unverified on the Customer party, and its verifications: the sources belong to it (due-diligence-enhanced R23). */
+function customerVerification(record: DueDiligenceRecord, evidence: Evidence) {
+  const party = record.parties.find((item) => item.role === "Customer");
+  return {
+    unverified: party?.unverified ?? [],
+    verifications: evidence.parties.find((item) => item.id === party?.id)?.verifications ?? [],
+  };
+}
+
 /** adviser-portal-due-diligence "Particulars and relationship": the content of the current submission. */
 function Particulars({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
   if (record.parties.length === 0) {
     return (
-      <Section title="Particulars">
-        <Muted>No due diligence record yet.</Muted>
-      </Section>
+      <>
+        <Section title="Particulars">
+          <Muted>No due diligence record yet.</Muted>
+        </Section>
+        <LevelBlock level={null} enhanced={null} indicators={record.indicators} />
+      </>
     );
   }
   return (
@@ -368,7 +385,8 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
           }}
         />
       ))}
-      <RelationshipBlock relationship={record.relationship} />
+      <RelationshipBlock relationship={record.relationship} verification={customerVerification(record, evidence)} />
+      <LevelBlock level={record.level} enhanced={record.enhanced} indicators={record.indicators} />
     </>
   );
 }
@@ -419,20 +437,18 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
         <div key={party.id} className="flex flex-col gap-4">
           <Section
             title="Identity documents"
-            actions={
-              party.documents.length >= 20 ? (
-                <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>
-              ) : (
-                <Link
-                  to={dueDiligenceRoute(customerId, "/documents/new")}
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                >
-                  Record a document
-                </Link>
-              )
-            }
+            actions={<RecordDocument customerId={customerId} documents={party.documents} group="identity" />}
           >
-            <DocumentsTable customerId={customerId} documents={party.documents} />
+            <DocumentsTable customerId={customerId} documents={party.documents.filter((item) => item.group !== "Supporting")} />
+          </Section>
+          <Section
+            title="Supporting documents"
+            actions={<RecordDocument customerId={customerId} documents={party.documents} group="supporting" />}
+          >
+            <SupportingDocumentsTable
+              customerId={customerId}
+              documents={party.documents.filter((item) => item.group === "Supporting")}
+            />
           </Section>
           <Section
             title="Verifications"
@@ -470,6 +486,79 @@ function EvidenceSection({ customerId, record, evidence }: { customerId: string;
   );
 }
 
+/**
+ * The button of a table of documents, which opens the form for its group; at the limit of 20 documents of both groups
+ * together (due-diligence-enhanced R21), its sentence in the place of the button.
+ */
+function RecordDocument({
+  customerId,
+  documents,
+  group,
+}: {
+  customerId: string;
+  documents: IdentityDocument[];
+  group: "identity" | "supporting";
+}) {
+  if (documents.length >= 20) {
+    return <span className="text-sm text-muted-foreground">A party holds at most 20 documents.</span>;
+  }
+  return (
+    <Link
+      to={dueDiligenceRoute(customerId, `/documents/new?group=${group}`)}
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+    >
+      {group === "identity" ? "Record an identity document" : "Record a supporting document"}
+    </Link>
+  );
+}
+
+/** The type as a link to the page of the document, with its description under it. */
+function DocumentCell({ customerId, document }: { customerId: string; document: IdentityDocument }) {
+  return (
+    <TableCell>
+      <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
+        {documentTypeLabel(document.type)}
+      </Link>
+      {document.description ? <span className="block text-xs text-muted-foreground">{document.description}</span> : null}
+    </TableCell>
+  );
+}
+
+/** adviser-portal-due-diligence-enhanced "Evidence": a supporting document has no number, expiry or same number. */
+function SupportingDocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
+  if (documents.length === 0) {
+    return <Muted>No supporting document.</Muted>;
+  }
+  return (
+    <Card className="gap-0 py-0">
+      <CardContent className="px-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Document</TableHead>
+              <TableHead>Issued by</TableHead>
+              <TableHead>Issued</TableHead>
+              <TableHead>Copies</TableHead>
+              <TableHead>In evidence</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {documents.map((document) => (
+              <TableRow key={document.id}>
+                <DocumentCell customerId={customerId} document={document} />
+                <TableCell>{document.issuingCountryName}</TableCell>
+                <TableCell>{document.issueDate}</TableCell>
+                <TableCell>{document.copies.length}</TableCell>
+                <TableCell>{document.inEvidence ? "Yes" : null}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
 function DocumentsTable({ customerId, documents }: { customerId: string; documents: IdentityDocument[] }) {
   if (documents.length === 0) {
     return <Muted>No document recorded.</Muted>;
@@ -492,14 +581,7 @@ function DocumentsTable({ customerId, documents }: { customerId: string; documen
           <TableBody>
             {documents.map((document) => (
               <TableRow key={document.id}>
-                <TableCell>
-                  <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
-                    {documentTypeLabel(document.type)}
-                  </Link>
-                  {document.description ? (
-                    <span className="block text-xs text-muted-foreground">{document.description}</span>
-                  ) : null}
-                </TableCell>
+                <DocumentCell customerId={customerId} document={document} />
                 <TableCell>{document.issuingCountryName}</TableCell>
                 <TableCell>{document.number}</TableCell>
                 <TableCell>

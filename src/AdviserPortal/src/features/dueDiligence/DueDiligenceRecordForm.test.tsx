@@ -1,15 +1,25 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   admin,
+  alex as alexRef,
   approved,
   customerId,
   declined,
+  enhancedPart,
+  enhancedRecord,
+  evidence,
   noEvidence,
   noRecord,
   partyId,
+  passport,
+  record,
   renderDueDiligence,
+  saleAgreement,
+  sourceOfWealth,
+  sourceVerification,
   submitted,
+  verification,
   world,
   type World,
 } from "@/test/dueDiligence";
@@ -83,7 +93,9 @@ describe("the form of the record (adviser-portal-due-diligence DD13, DD14)", () 
         sourceOfFunds: null,
         expectedDeposits: { amount: 60000, currency: "NZD" },
         expectedActivity: "Monthly deposits and a rebalance each quarter.",
+        sourceOfWealth: null,
       },
+      enhanced: null,
       rowVersion: "AAAAAAAAB9E=",
     });
     await waitFor(() => expect(router.state.location.pathname).toBe(tabPath));
@@ -109,7 +121,14 @@ describe("the form of the record (adviser-portal-due-diligence DD13, DD14)", () 
         person: { firstName: null, middleNames: null, familyName: "Lee", dateOfBirth: null, address: null },
       },
     ]);
-    expect(body.relationship).toEqual({ purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null });
+    expect(body.relationship).toEqual({
+      purpose: null,
+      sourceOfFunds: null,
+      expectedDeposits: null,
+      expectedActivity: null,
+      sourceOfWealth: null,
+    });
+    expect(body.enhanced).toBeNull();
     expect(body.rowVersion).toBeNull();
   });
 
@@ -190,5 +209,212 @@ describe("the form of the record (adviser-portal-due-diligence DD13, DD14)", () 
     expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to Due diligence" })).toHaveAttribute("href", tabPath);
     expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+  });
+});
+
+describe("the level and the source of wealth on the form of the record (adviser-portal-due-diligence-enhanced ED1 to ED5)", () => {
+  beforeEach(() => {
+    stubBrowser(formPath);
+  });
+
+  const circumstanceWords = [
+    "A non-resident from a country with insufficient anti-money laundering measures",
+    "A politically exposed person",
+    "A complex or unusually large transaction, or an unusual pattern of transactions",
+    "The level of risk, as your firm assessed it",
+  ];
+
+  function wealthText() {
+    return screen.getByRole("textbox", { name: "Source of wealth" });
+  }
+
+  it("has the source of wealth after the source of funds, with the sentence under the two (ED1)", async () => {
+    renderForm();
+
+    expect(await screen.findByRole("textbox", { name: "Source of wealth" })).toHaveValue("");
+    const boxes = screen.getAllByRole("textbox").map((box) => box.getAttribute("id"));
+    expect(boxes.indexOf("dd-source-of-wealth")).toBe(boxes.indexOf("dd-source-of-funds") + 1);
+    expect(
+      screen.getByText(
+        "Source of funds: where the money the customer will pay in comes from. Source of wealth: where the whole of the customer's wealth comes from, and how it was acquired.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("opens at the standard level with none of the enhanced fields (ED1)", async () => {
+    renderForm();
+
+    const section = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+    expect(within(section).getByRole("radio", { name: "Standard due diligence" })).toBeChecked();
+    expect(within(section).getByRole("radio", { name: "Enhanced due diligence" })).not.toBeChecked();
+    for (const word of circumstanceWords) {
+      expect(screen.queryByRole("checkbox", { name: word })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByLabelText("Why the enhanced level applies (required)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Source of funds" })).not.toBeInTheDocument();
+  });
+
+  it("opens at the enhanced level with the four circumstances, the reason and what the firm examines, as read (ED1)", async () => {
+    renderForm(world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [verification()]) }));
+
+    expect(await screen.findByRole("radio", { name: "Enhanced due diligence" })).toBeChecked();
+    expect(wealthText()).toHaveValue(sourceOfWealth);
+    expect(screen.getByRole("group", { name: "Circumstances (required)" })).toBeInTheDocument();
+    expect(circumstanceWords.map((word) => (screen.getByRole("checkbox", { name: word }) as HTMLInputElement).checked)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(screen.getByLabelText("Why the enhanced level applies (required)")).toHaveValue(enhancedPart.reason);
+    expect(screen.getByLabelText("Why the enhanced level applies (required)")).toHaveAttribute("maxLength", "1000");
+    expect(screen.getByRole("group", { name: "What your firm examines (required)" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Source of wealth" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Source of funds" })).toBeChecked();
+    expect(screen.getByText("Everyone who reads this record reads the reason. Do not write a suspicion here.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Each one you tick has to be stated above and verified before the record can be submitted. The address has to be verified too.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sends enhanced null and the source of wealth at the standard level (ED2)", async () => {
+    const { requests } = renderForm();
+
+    await screen.findByRole("textbox", { name: "Source of wealth" });
+    fireEvent.change(wealthText(), { target: { value: "  Savings from a salary.  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const body = await sentBody(requests);
+    expect(body.enhanced).toBeNull();
+    expect(body.relationship.sourceOfWealth).toBe("Savings from a salary.");
+  });
+
+  it("sends a record read with an enhanced part and saved with nothing changed with the same part and source (ED2)", async () => {
+    const { requests } = renderForm(world({ record: enhancedRecord() }));
+
+    await screen.findByRole("radio", { name: "Enhanced due diligence" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const body = await sentBody(requests);
+    expect(body.enhanced).toEqual(enhancedPart);
+    expect(body.relationship.sourceOfWealth).toBe(sourceOfWealth);
+  });
+
+  it("sends the enhanced part chosen, the circumstances and the sources in the order of the form (ED2)", async () => {
+    const { requests } = renderForm();
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Enhanced due diligence" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: circumstanceWords[1] }));
+    fireEvent.click(screen.getByRole("checkbox", { name: circumstanceWords[0] }));
+    fireEvent.change(screen.getByLabelText("Why the enhanced level applies (required)"), { target: { value: " Lives abroad. " } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Source of funds" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Source of wealth" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await sentBody(requests)).enhanced).toEqual({
+      circumstances: ["HighRiskCountry", "PoliticallyExposedPerson"],
+      reason: "Lives abroad.",
+      examines: ["SourceOfWealth", "SourceOfFunds"],
+    });
+  });
+
+  it("removes the enhanced part when the standard level is chosen, keeps the source of wealth, and keeps what was typed (ED2, ED3)", async () => {
+    const { requests } = renderForm(world({ record: enhancedRecord() }));
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Standard due diligence" }));
+    const sentence = "The enhanced part is removed when you save. The source of wealth, the documents and the verifications stay.";
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Why the enhanced level applies (required)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Enhanced due diligence" }));
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Why the enhanced level applies (required)")).toHaveValue(enhancedPart.reason);
+    fireEvent.click(screen.getByRole("radio", { name: "Standard due diligence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const body = await sentBody(requests);
+    expect(body.enhanced).toBeNull();
+    expect(body.relationship.sourceOfWealth).toBe(sourceOfWealth);
+  });
+
+  it("does not say that the enhanced part is removed for a record read at the standard level (ED3)", async () => {
+    renderForm();
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Enhanced due diligence" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Standard due diligence" }));
+    expect(screen.queryByText(/The enhanced part is removed when you save/)).not.toBeInTheDocument();
+  });
+
+  it("lists the indicators over the level as facts, and an indicator it does not know by its name (ED3)", async () => {
+    renderForm(world({ record: record({ indicators: ["AddressOverseas", "TaxResidencyOverseas", "HighRiskRating", "SanctionsMatch"] }) }));
+
+    const section = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+    expect(within(section).getByText("The platform holds:")).toBeInTheDocument();
+    expect(within(section).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "The address is outside New Zealand",
+      "The tax profile says tax residency overseas",
+      "The approved record has a risk rating of the band High",
+      "SanctionsMatch",
+    ]);
+    expect(within(section).getByText("These are facts, not a decision. Your firm decides which level applies.")).toBeInTheDocument();
+  });
+
+  it("shows nothing over the level with no indicator (ED3)", async () => {
+    renderForm();
+
+    await screen.findByRole("heading", { name: "Level of due diligence" });
+    expect(screen.queryByText("The platform holds:")).not.toBeInTheDocument();
+    expect(screen.queryByText(/These are facts, not a decision/)).not.toBeInTheDocument();
+  });
+
+  it("says that a change of a source that a verification in force verified has to be verified again", async () => {
+    const sentence = "Changing the text of a source means it has to be verified again.";
+    const { unmount } = renderForm(world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [verification(), sourceVerification()]) }));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    unmount();
+
+    renderForm(
+      world({
+        record: enhancedRecord(),
+        evidence: evidence([passport(), saleAgreement()], [verification(), sourceVerification({ withdrawn: { by: alexRef, at: "2026-12-17T00:00:00Z", reason: "Wrong." } })]),
+      }),
+    );
+    await screen.findByRole("radio", { name: "Enhanced due diligence" });
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+  });
+
+  it("shows each 400 of the enhanced part at its field (ED4)", async () => {
+    renderForm(world(), () =>
+      problem(400, {
+        title: "Bad Request",
+        errors: {
+          Circumstances: ["Circumstances must name one or more of HighRiskCountry, PoliticallyExposedPerson, UnusualTransactions and AssessedRisk, without a repeat."],
+          Reason: ["Reason must be 1 to 1000 characters."],
+          Examines: ["Examines must name SourceOfWealth, SourceOfFunds or both."],
+          SourceOfWealth: ["Source of wealth must be 1 to 1000 characters."],
+        },
+      }),
+    );
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Enhanced due diligence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await within(screen.getByRole("group", { name: "Circumstances (required)" })).findByText(/^Circumstances must name/),
+    ).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "What your firm examines (required)" })).getByText(/^Examines must name/)).toBeInTheDocument();
+    expect(screen.getByText("Reason must be 1 to 1000 characters.")).toBeInTheDocument();
+    expect(screen.getByText("Source of wealth must be 1 to 1000 characters.")).toBeInTheDocument();
+  });
+
+  it.each(["Company", "Trust"])("shows the guard and no form for a record of a %s, and sends nothing (ED5)", async (kind) => {
+    const { requests } = renderForm(world({ record: record({ holderKind: kind }) }));
+
+    expect(await screen.findByText("This is the record of a company or a trust. This page cannot change it yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Due diligence" })).toHaveAttribute("href", tabPath);
+    expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(requestsTo(requests, "PUT", dd)).toHaveLength(0);
   });
 });

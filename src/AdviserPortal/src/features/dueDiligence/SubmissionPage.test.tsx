@@ -5,9 +5,18 @@ import {
   adviserMe,
   approvalForAdviser,
   approvedWithChange,
+  addressVerification,
+  approval,
   customerId,
+  enhancedPart,
+  enhancedRelationship,
   evidence,
   passport,
+  saleAgreement,
+  sourceOfWealth,
+  sourceVerification,
+  sourceVerificationId,
+  addressVerificationId,
   renderDueDiligence,
   submissionItem,
   verification,
@@ -112,5 +121,61 @@ describe("one submission (adviser-portal-due-diligence DD21, DD8, DD1)", () => {
 
     expect(await screen.findByText("Not found")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+  });
+});
+
+describe("the level of one submission (adviser-portal-due-diligence-enhanced ED16)", () => {
+  beforeEach(() => {
+    stubBrowser(path(1));
+  });
+
+  const enhancedItem = () =>
+    submissionItem({
+      level: "Enhanced",
+      enhanced: enhancedPart,
+      relationship: enhancedRelationship,
+      decision: { ...approval, level: "Enhanced", indicators: ["AddressOverseas", "TaxResidencyOverseas"] },
+      restsOn: [verificationId, addressVerificationId, sourceVerificationId],
+    });
+
+  it("shows the level, the source of wealth, the enhanced part without the indicators of today, and the decision's level and indicators", async () => {
+    renderDueDiligence(
+      admin(),
+      path(1),
+      world({
+        items: [enhancedItem()],
+        evidence: evidence([passport(), saleAgreement()], [verification(), addressVerification(), sourceVerification()]),
+      }),
+    );
+
+    const top = (await screen.findByRole("heading", { name: "Submission 1" })).closest("section") as HTMLElement;
+    expect(within(top).getByText("Level: Enhanced due diligence")).toBeInTheDocument();
+    expect(within(top).getByText("Enhanced due diligence")).toBeInTheDocument();
+    expect(top).toHaveTextContent("What the platform held at the decision:The address is outside New ZealandThe tax profile says tax residency overseas");
+
+    const relationship = screen.getByRole("heading", { name: "Relationship" }).closest("section") as HTMLElement;
+    expect(within(relationship).getByText(sourceOfWealth)).toBeInTheDocument();
+
+    const block = screen.getByRole("heading", { name: "Level of due diligence" }).closest("section") as HTMLElement;
+    expect(within(block).getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Level",
+      "Circumstances",
+      "Why it applies",
+      "The firm examines",
+    ]);
+    expect(block).toHaveTextContent(enhancedPart.reason);
+
+    const restsOn = screen.getByRole("heading", { name: "It rests on" }).closest("section") as HTMLElement;
+    expect(within(restsOn).getByText(`Source of wealth: ${sourceOfWealth}`)).toBeInTheDocument();
+    expect(within(restsOn).getByText(/^Address:/)).toBeInTheDocument();
+  });
+
+  it("shows Standard due diligence for a submission at the standard level, with no enhanced row", async () => {
+    renderDueDiligence(admin(), path(1), world({ items: [submissionItem()] }));
+
+    const top = (await screen.findByRole("heading", { name: "Submission 1" })).closest("section") as HTMLElement;
+    expect(within(top).getByText("Level: Standard due diligence")).toBeInTheDocument();
+    const block = screen.getByRole("heading", { name: "Level of due diligence" }).closest("section") as HTMLElement;
+    expect(within(block).getAllByRole("term").map((term) => term.textContent)).toEqual(["Level"]);
   });
 });
