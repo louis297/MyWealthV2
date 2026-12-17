@@ -25,11 +25,13 @@ public class DueDiligenceRegisterReportTests
         RegisterRelationship? relationship = null,
         string userStatus = "Active",
         string? legalName = null,
-        string? holderKind = "Individual") =>
+        string? holderKind = "Individual",
+        RegisterReliance? reliance = null) =>
         new(
             Guid.NewGuid(), name, userStatus, new DateOnly(2025, 1, 10), "Adviser A", holderKind, legalName ?? name, status, change,
             new DateTimeOffset(2027, 3, 22, 4, 0, 0, TimeSpan.Zero), approved, review, screening ?? new RegisterScreening(true, 0),
-            marks ?? new RegisterMarks(false, false, "NewZealand", null), restricted, openAlerts, true, new DateOnly(2025, 2, 1), relationship);
+            marks ?? new RegisterMarks(false, false, "NewZealand", null), restricted, openAlerts, true, new DateOnly(2025, 2, 1), relationship,
+            reliance);
 
     private static DueDiligenceRegisterRead Read(IReadOnlyList<RegisterLine>? lines = null, int keptPast = 0) => new(
         "North Advisory",
@@ -61,7 +63,7 @@ public class DueDiligenceRegisterReportTests
         ], 5, 1, 7, 4, 2, 1),
         new RegisterNowCounts(30, [("None", 4), ("InPreparation", 2), ("Submitted", 1), ("Declined", 1), ("Approved", 22)], 3,
             [("Standard", "Low", 15), ("Standard", "Medium", 4), ("Standard", "High", 0), ("Enhanced", "Low", 0), ("Enhanced", "Medium", 2), ("Enhanced", "High", 1)],
-            5, 2, 3, 1, 1, 6, 2, keptPast));
+            5, 2, 3, 1, 1, 6, 2, keptPast, 4, 1));
 
     private static PerformanceSection Section(DueDiligenceRegisterContent content, int index)
     {
@@ -122,6 +124,34 @@ public class DueDiligenceRegisterReportTests
         Texts(section).ShouldNotContain("The platform removes nothing. Whether a record is kept longer is the firm's decision.");
         Texts(Section(DueDiligenceRegisterReport.Build(Read(keptPast: 1)), 0))
             .ShouldContain("The platform removes nothing. Whether a record is kept longer is the firm's decision.");
+    }
+
+    [Test]
+    public void TheFirmToday_CountsTheRecordsThatRestOnAnotherFirm_AndThoseThatAwaitRecords_AfterTheNextReviewDay()
+    {
+        var rows = Rows(Section(DueDiligenceRegisterReport.Build(Read()), 0)).Select(row => row[0]).ToList();
+        var counts = Rows(Section(DueDiligenceRegisterReport.Build(Read()), 0));
+
+        counts.ShouldContain(row => row.SequenceEqual(new[] { "Approved, resting on the due diligence of another firm", "4" }));
+        counts.ShouldContain(row => row.SequenceEqual(new[] { "… with verification records awaited", "1" }));
+        rows.IndexOf("Approved, resting on the due diligence of another firm").ShouldBe(rows.IndexOf("Approved with no next review day") + 1);
+    }
+
+    [Test]
+    public void TheMarks_NameTheFirmsOfAReliance_AndThatRecordsAreAwaited()
+    {
+        var lines = new[]
+        {
+            Line("Robin Tane", reliance: new RegisterReliance(["Harbour Trustees Limited", "Kauri Wealth Limited"], true),
+                approved: new RegisterApproved(1, new DateOnly(2027, 3, 2), "Standard", "Low", "Low", new DateOnly(2027, 3, 2))),
+            Line("Sam Rivers", reliance: new RegisterReliance(["Kauri Wealth Limited"], false),
+                approved: new RegisterApproved(1, new DateOnly(2027, 3, 2), "Standard", "Low", "Low", new DateOnly(2027, 3, 2)))
+        };
+
+        var rows = Rows(Section(DueDiligenceRegisterReport.Build(Read(lines)), 2));
+
+        rows[0][8].ShouldBe("Reliance: Harbour Trustees Limited; Kauri Wealth Limited, Records awaited");
+        rows[1][8].ShouldBe("Reliance: Kauri Wealth Limited");
     }
 
     [Test]
@@ -189,12 +219,13 @@ public class DueDiligenceRegisterReportTests
     }
 
     [Test]
-    public void WhatToKnow_PrintsTheFiveSentencesInTheirOrder()
+    public void WhatToKnow_PrintsTheSixSentencesInTheirOrder()
     {
         Texts(Section(DueDiligenceRegisterReport.Build(Read()), 3)).ShouldBe([
             "Each line is what the platform held about a customer at 2027-07-01 02:00 UTC. The level, the rating and the days of approval are those of the approved submission of the record.",
             "A record is due for review while it has an open review reason, and overdue when it has been due for more than 30 days. Neither stops anything on an account.",
             "PEP means that a person of the firm marked a screening hit as a match, or named the circumstance on the record. Trust or vehicle means that the customer is a trust, or that the record names the circumstance. Overseas is the country of the address the record holds for the customer. None of the three is a finding of the platform.",
+            "Reliance means that a person of the firm recorded that another firm verified the customer, or a person behind the customer. The firm approved and rated the customer itself.",
             "Keep until is the day through which the firm keeps the records of a customer whose relationship it recorded as ended, under its own setting. The platform removes nothing on that day.",
             "This report names every customer of the firm. It is the firm's own record. It does not say that the firm has met a requirement of the law."
         ]);
