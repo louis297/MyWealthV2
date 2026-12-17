@@ -1,20 +1,24 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Messages, Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { documentTypeLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { documentRoute, dueDiligenceRoute, submissionRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { problemsOf } from "@/features/dueDiligence/problems";
 import {
+  useCheckReviewMutation,
   useGetNoUpdateDecisionsQuery,
   useGetRecordReasonsQuery,
   useGetReviewQuery,
+  useRaiseReasonMutation,
   type ReviewRead,
   type ReviewReason,
 } from "@/features/review/reviewApi";
 import { closedLabel, raisedByLabel, reasonWords, reviewDueWord } from "@/features/review/reviewLabels";
+import { NoteDialog } from "@/features/screening/NoteDialog";
 import { holdsCompliancePermissions, isComplianceOfficer } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -54,8 +58,29 @@ export function ReviewPage() {
 
 /** "The summary": whether the record is due, the approved submission, the last and the next review and the last check. */
 function Summary({ customerId, review, approved }: { customerId: string; review: ReviewRead; approved: number }) {
+  const [check, checking] = useCheckReviewMutation();
+  const [messages, setMessages] = useState<string[]>([]);
+
+  // R19, R21 and point 7: a check writes only what the daily check would write, so it asks for no confirmation.
+  async function checkNow() {
+    setMessages([]);
+    try {
+      await check(customerId).unwrap();
+    } catch (error: unknown) {
+      setMessages(problemsOf(error).general);
+    }
+  }
+
   return (
-    <Section title="Summary">
+    <Section
+      title="Summary"
+      actions={
+        <Button type="button" variant="outline" size="sm" disabled={checking.isLoading} onClick={() => void checkNow()}>
+          Check now
+        </Button>
+      }
+    >
+      <Messages messages={messages} />
       <Card>
         <CardContent className="flex flex-col gap-2 text-sm">
           {review.due ? (
@@ -144,8 +169,17 @@ function ReasonCell({ customerId, reason }: { customerId: string; reason: Review
 
 /** "Open reasons": a table of the open reasons the caller reads, the oldest first, as the read orders them. */
 function OpenReasons({ customerId, review }: { customerId: string; review: ReviewRead }) {
+  const raise = useRaise(customerId);
   return (
-    <Section title="Open reasons">
+    <Section
+      title="Open reasons"
+      actions={
+        <Button type="button" variant="outline" size="sm" onClick={() => raise.setOpen(true)}>
+          Raise a reason
+        </Button>
+      }
+    >
+      <Messages messages={raise.messages} />
       {review.reasons.length === 0 ? (
         <Muted>
           {review.due ? "This record is due for a reason that the people of your firm who decide read." : "No open reason."}
@@ -196,8 +230,60 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
         are open when it is submitted, and its approval closes them. When nothing needs to change, a person who decides
         says so with "No update needed".
       </p>
+      {raise.dialog}
     </Section>
   );
+}
+
+/**
+ * "Raise a reason": a dialog with a required note and its two sentences, for everyone who reads the record (R9, R16).
+ * A refusal of the note is shown in the dialog; any other refusal closes it and shows the server's sentence.
+ */
+function useRaise(customerId: string) {
+  const [send, sending] = useRaiseReasonMutation();
+  const [open, setOpen] = useState(false);
+  const [noteMessages, setNoteMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<string[]>([]);
+
+  function close() {
+    setOpen(false);
+    setNoteMessages([]);
+  }
+
+  async function run(note: string) {
+    setMessages([]);
+    setNoteMessages([]);
+    try {
+      await send({ customerId, note }).unwrap();
+      close();
+    } catch (error: unknown) {
+      const problems = problemsOf(error, ["Note"]);
+      if (problems.fields.Note) {
+        setNoteMessages(problems.fields.Note);
+        return;
+      }
+      close();
+      setMessages(problems.general);
+    }
+  }
+
+  const dialog = open ? (
+    <NoteDialog
+      open
+      title="Raise a reason"
+      sentences={[
+        "Say what you learned and why the record should be looked at again.",
+        "Everyone who reads this record reads the note. Do not write a suspicion here.",
+      ]}
+      required
+      confirmLabel="Raise a reason"
+      busy={sending.isLoading}
+      noteMessages={noteMessages}
+      onConfirm={(note) => void run(note ?? "")}
+      onClose={close}
+    />
+  ) : null;
+  return { setOpen, messages, dialog };
 }
 
 /** "Expired documents": information, not shown with none (R18). */

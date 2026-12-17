@@ -70,6 +70,17 @@ export function reviewReasonsQuery({ status, kind, page, pageSize }: ReviewReaso
   return `/review-reasons?${parts.join("&")}`;
 }
 
+/** A reason raised or closed changes the review, the record, the Customer's item and list, and the count. */
+function writeTags(customerId: string) {
+  return [
+    ...reviewTags(customerId),
+    { type: "DueDiligence" as const, id: customerId },
+    { type: "Customer" as const, id: customerId },
+    "Customer" as const,
+    "ReviewReasons" as const,
+  ];
+}
+
 export const reviewApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getReview: builder.query<ReviewRead, string>({
@@ -89,7 +100,28 @@ export const reviewApi = api.injectEndpoints({
       query: reviewReasonsQuery,
       providesTags: ["ReviewReasons"],
     }),
+    /** R21: a check writes what the daily check would write; the review, the record and the count are read again. */
+    checkReview: builder.mutation<void, string>({
+      query: (customerId) => ({ url: `${dueDiligencePath(customerId)}/review/check`, method: "POST" }),
+      invalidatesTags: (_result, _error, customerId) => [
+        ...reviewTags(customerId),
+        { type: "DueDiligence" as const, id: customerId },
+        "ReviewReasons" as const,
+      ],
+    }),
+    /** R16: a reason by hand; the review, the record, the Customer item, which carries reviewDue, and the count. */
+    raiseReason: builder.mutation<{ id: string }, { customerId: string; note: string }>({
+      query: ({ customerId, note }) => ({ url: `${dueDiligencePath(customerId)}/review/reasons`, method: "POST", body: { note } }),
+      invalidatesTags: (_result, _error, args) => writeTags(args.customerId),
+    }),
   }),
 });
 
-export const { useGetReviewReasonsQuery, useGetReviewQuery, useGetRecordReasonsQuery, useGetNoUpdateDecisionsQuery } = reviewApi;
+export const {
+  useGetReviewReasonsQuery,
+  useGetReviewQuery,
+  useGetRecordReasonsQuery,
+  useGetNoUpdateDecisionsQuery,
+  useCheckReviewMutation,
+  useRaiseReasonMutation,
+} = reviewApi;
