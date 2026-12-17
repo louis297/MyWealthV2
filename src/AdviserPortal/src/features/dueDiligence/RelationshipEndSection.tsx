@@ -216,7 +216,7 @@ function EndsHistory({ customerId, writes }: { customerId: string; writes: boole
  * adviser-portal-due-diligence-file "The section": the end of the business relationship on the tab Due diligence.
  * Every reader of the tab sees that an end is in force. A TenantAdmin and a ComplianceOfficer read the ends (the gate
  * of the callers who read the whole firm); a TenantAdmin records and withdraws one, in every Tenant, since the two
- * writes take `customers.manage` and are no compliance permission (point 8).
+ * writes take `customers.manage`, which is none of the eight permissions of the set (point 8).
  */
 export function RelationshipEndSection({ customerId }: { customerId: string }) {
   const role = useAppSelector((state) => state.session.currentUser?.role);
