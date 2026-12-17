@@ -20,6 +20,8 @@ export type Tenant = {
     country: string | null;
     countryName: string | null;
   };
+  // due-diligence-file-and-register R11: the record keeping settings. Optional for fixtures written before it.
+  recordKeeping?: { retentionYears: number; reviewOverdueDays: number };
   isActive: boolean;
   rowVersion: string;
   created: string;
