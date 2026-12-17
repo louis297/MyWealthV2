@@ -45,6 +45,15 @@ related:
   - ../adviser-portal/adviser-portal.md
   - ../adviser-portal/adviser-portal-due-diligence.md
   - ../customer-portal/customer-portal-due-diligence.md
+  - ../adviser-portal/adviser-portal-due-diligence-enhanced.md
+  - ../adviser-portal/adviser-portal-due-diligence-screening.md
+  - ../adviser-portal/adviser-portal-due-diligence-review.md
+  - ../adviser-portal/adviser-portal-due-diligence-entities.md
+  - ../adviser-portal/adviser-portal-due-diligence-identity-checks.md
+  - ../adviser-portal/adviser-portal-account-monitoring.md
+  - ../adviser-portal/adviser-portal-due-diligence-file.md
+  - ../adviser-portal/adviser-portal-due-diligence-reliance.md
+  - ../adviser-portal/adviser-portal-compliance-officer-accounts.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
   - ../known-issues/request-log-prints-record-requests.md
   - ../adr/0012-user-activation-invite-deferred.md
@@ -523,7 +532,7 @@ Written on 2026-12-16. Each has a recommendation. Q23 and Q24 were confirmed on 
 
 | # | Question | Recommendation | For |
 | --- | --- | --- | --- |
-| Q19 | What comes after KY11: a candidate, or the pages? | The pages first. KY5 to KY11 are built or specified on the server and have no page but the register's form; a firm cannot use a screening, a review, a company, an identity check, an alert or a file without the API. One portal spec for the Adviser Portal, or a few, and one for the settings in the Back Office. It is no candidate and no item of this plan: it is what the order still owes | — |
+| Q19 | What comes after KY11: a candidate, or the pages? | The pages first. KY5 to KY11 are built or specified on the server and have no page but the register's form; a firm cannot use a screening, a review, a company, an identity check, an alert or a file without the API. One portal spec for the Adviser Portal, or a few, and one for the settings in the Back Office. It is no candidate and no item of this plan: it is what the order still owes. For the Adviser Portal the answer is written as nine portal specs, in `review` since 2026-12-17 (§9.2); the Back Office spec is not written | — |
 | Q20 | May a Customer write in the Customer Portal? | Yes for their own details and documents, as a proposal that a person of the firm takes over, and for nothing else by this plan. It reverses custodial-roadmap D6 for one thing, and that decision is made there, not in a spec of KY12 | KY12 |
 | Q21 | Is a tax number stored? | To be decided before KY13 is opened, with interest-run. A self-certification without the number is a statement that one exists, which is what `irdNumberHeld` is today | KY13 |
 | Q22 | Is a Tenant still one firm that advises and holds the assets? | Yes until reports-roadmap F5 is discussed. KY14 inward can be written for one firm that relies on another firm outside the platform; two Tenants that share one Customer is a larger change that this plan does not start | KY14 (due-diligence-reliance §2, R12: confirmed 2026-12-17. A Tenant stays one firm, and the other firm of a reliance arrangement is outside the platform, also when it is a Tenant). |
@@ -563,8 +572,9 @@ What the order still owes, before any candidate:
 | Work | State |
 | --- | --- |
 | KY11 on the server | Accepted (2026-12-16); landed 2026-12-17 |
-| The pages of KY5 to KY11 in the Adviser Portal: the enhanced level, screening and hits, review reasons and the no-update decision, companies and trusts with their related parties, identity checks and links, alerts and suspicion records, the due diligence file and the end of a relationship | No portal spec. Each item says what its pages have to cover, in its §9. The register has its form (adviser-portal-reports D132) |
+| The pages of KY5 to KY11 in the Adviser Portal: the enhanced level, screening and hits, review reasons and the no-update decision, companies and trusts with their related parties, identity checks and links, alerts and suspicion records, the due diligence file and the end of a relationship | Nine portal specs, written on 2026-12-17 and in `review`: §9.2. They also draw the pages of KY14 and the account pages that KY15 left for a ComplianceOfficer. The register has its form (adviser-portal-reports D132) |
 | The settings of a Tenant in the Back Office: screening, review, identity checks, monitoring, record keeping, and the list of risk ratings with the band, the review months and the mark for the enhanced level of each | No Back Office spec. The tenant form sends none of them, so every Tenant runs on the starting values |
+| "Your details" in the Customer Portal for a Customer that is a company or a trust (due-diligence-entities R44) | No Customer Portal spec. The Profile page was written for one party that is a person |
 
 The candidates, in the order suggested:
 
@@ -577,6 +587,35 @@ The candidates, in the order suggested:
 | 5 | KY16 the end of retention | The one candidate the law asks for, and the one with the most time: no record reaches its day before five years after the first end is stated. Last in building, but its spec is worth writing before a firm's first Customer leaves, because it decides what each new table must be able to give up | KY11 landed; a hold (Q25, Q26) | — | candidate |
 
 KY15 and KY14 can change places. KY13 can move before KY12 when it is entered by staff. KY16 does not move up for a technical reason, only when a real firm asks for it. None of the five is needed by another: each can be opened alone.
+
+### 9.2 The pages in the Adviser Portal that the order still owes
+
+Written on 2026-12-17, after KY15 and KY14 landed. It answers Q19 for the Adviser Portal: nine portal specs, one for each server item that has no page and one for the account pages of a compliance officer. All nine are in `review`; none is a build contract until it is accepted, and each has its own "Points to confirm".
+
+**What was missing.** Checked on 2026-12-17 in the docs and in the code of `src/AdviserPortal`. No page calls a route or reads a field of KY5 to KY11 or of KY14, the form of the register apart. The BFF of the portal lacks five prefixes: `/screening-hits`, `/review-reasons`, `/monitoring-alerts`, `/suspicion-records` and `/reliance-arrangements`. Two things are wrong and not only missing: a save of the form of the record clears an enhanced part, and the decision card sends the level `Standard` for every record, so a record at the enhanced level is not approved on a page. A ComplianceOfficer reads accounts over the API and opens no page of one.
+
+| Order | Spec | Item | What it draws | Server change | Needs first | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) | KY5 | The level and the enhanced part on the form of the record, sent in every body; the indicators; supporting documents; a verification of an address or of a source; the level on the decision card | None | — | `review` (2026-12-17). Eleven points to confirm |
+| 2 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | KY6 | A nav group Compliance with the list of the firm's hits and its count; the state of the screening on the tab; a page for the screening of a record, with the four actions on a hit, "Ask again" and an own search; what holds an approval, on the decision card | The prefix `/screening-hits` | 1 | `review` (2026-12-17). Twelve points to confirm |
+| 3 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | KY7 | The list of review reasons with its count, for an Adviser too; the mark and the filter on the Customers list; a page for the review of a record, with "Raise a reason", "Check now" and the no-update decision | The prefix `/review-reasons` | 2 | `review` (2026-12-17). Twelve points to confirm |
+| 4 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | KY8 | The kind of holder and an entity on the form of the record; a form and a page for one related party; the table of related parties and the former parties; entity documents; a verification of a structure and of an authority; the rates of a company on the tax profile form | A name on a former party of the evidence read | 1 | `review` (2026-12-17). Eleven points to confirm |
+| 5 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | KY9 | The identity checks of a person with what each source said; "Ask for a check"; the checks and the link on the form of a verification; "Complete the link" with the choice of a deposit; an open link where a person decides | None | 4 | `review` (2026-12-17). Ten points to confirm |
+| 6 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | KY10 | The list of alerts with its count, an alert in words and its closing; "Tell the firm" on the customer page; the account activity beside the expectation; the suspicion records | The prefixes `/monitoring-alerts` and `/suspicion-records` | 3 | `review` (2026-12-17). Twelve points to confirm |
+| 7 | [adviser-portal-due-diligence-file.md](../adviser-portal/adviser-portal-due-diligence-file.md) | KY11 | The end of a business relationship in the header, with its history and its two actions on the tab; no account while an end is in force, said before the form is sent; "Make the file" and the files made | None | — | `review` (2026-12-17). Nine points to confirm |
+| 8 | [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) | KY14 | The reliance arrangements of the firm; the method "Another firm verified"; the verification records under a verification; "Make a file for another firm" | The prefix `/reliance-arrangements` | 5, 7 | `review` (2026-12-17). Ten points to confirm |
+| 9 | [adviser-portal-compliance-officer-accounts.md](../adviser-portal/adviser-portal-compliance-officer-accounts.md) | KY15 | For a ComplianceOfficer, read only: the accounts and the bank accounts of a Customer, the page of an account, and the pages of a Transaction, a withdrawal and a transfer | None | — | `review` (2026-12-17). Seven points to confirm |
+
+The order is that of the server items, so each spec depends only on those before it. 7 and 9 need none of the others and can move up. 1 is worth landing first whatever follows: it ends the clearing of an enhanced part by a save.
+
+Four things the nine decide together, each as a point of the spec that first needs it:
+
+- **Why nine.** Each server spec says that its pages are "a portal spec of its own", and an accepted spec is a build contract: one spec for all of it would be about forty pages and sections in one contract (enhanced, point 1).
+- **A nav group "Compliance".** The firm's hits, review reasons, alerts, suspicion records and reliance arrangements are five lists that belong to no group of today. The second spec opens the group, and each later one adds its item (screening, point 1).
+- **A page under the tab Due diligence for each job that is not preparing a record.** The screening and the review of a record are pages under the tab, as a document and a submission are, with one row on the status card. A related party has a page of its own. The tab keeps what a person reads together to prepare and to decide (screening, point 2; review, point 1; entities, point 1).
+- **The gates.** A thing behind a compliance permission is shown to a caller whose `compliancePermissions` is `true`, never by the role (compliance-role R24). What a role reads on a page is what the read returns to it; a page draws no placeholder for a field that was left out.
+
+What is still without a spec after these nine: the settings of a Tenant in the Back Office, and "Your details" for a company or a trust in the Customer Portal (§9.1). Neither is an Adviser Portal page.
 
 ---
 
