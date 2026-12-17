@@ -27,7 +27,7 @@ related:
 
 # Adviser Portal — Review pages
 
-Portal cut for ongoing due diligence: that an approved record is due for review, why, and what a person did about it. It is the third of the eight portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY7**. It consumes [features/due-diligence-review.md](../features/due-diligence-review.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `RV` in the Adviser Portal.
+Portal cut for ongoing due diligence: that an approved record is due for review, why, and what a person did about it. It is the third of the nine portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY7**. It consumes [features/due-diligence-review.md](../features/due-diligence-review.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `RV` in the Adviser Portal.
 
 Since KY7 the `worker` checks every approved record once a day and writes review reasons. No page shows that a record is due, so the reasons of a firm stay open until someone reads them over the API, and a no-update decision is made there only.
 

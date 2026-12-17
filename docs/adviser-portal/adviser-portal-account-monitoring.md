@@ -27,7 +27,7 @@ related:
 
 # Adviser Portal — Account monitoring pages
 
-Portal cut for the alerts of account monitoring, the account activity of a Customer and the suspicion records of a firm. It is the sixth of the eight portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY10**. It consumes [features/account-monitoring.md](../features/account-monitoring.md), accepted and landed (2026-12-16). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `AM` in the Adviser Portal. It needs [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) landed, which draws the reason that a closing raises.
+Portal cut for the alerts of account monitoring, the account activity of a Customer and the suspicion records of a firm. It is the sixth of the nine portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY10**. It consumes [features/account-monitoring.md](../features/account-monitoring.md), accepted and landed (2026-12-16). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `AM` in the Adviser Portal. It needs [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) landed, which draws the reason that a closing raises.
 
 Since KY10 the `worker` writes alerts every 15 minutes, and they are read and closed over the API only. A firm has alerts that stay open. An Adviser who sees something has no place in the portal to say so.
 

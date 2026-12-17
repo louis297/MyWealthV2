@@ -23,7 +23,7 @@ related:
 
 # Adviser Portal — Enhanced due diligence pages
 
-Portal cut for the enhanced level of a due diligence record. It is the first of the eight portal specs that [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2 lists for the pages the order still owes, and it draws roadmap item **KY5**. It consumes [features/due-diligence-enhanced.md](../features/due-diligence-enhanced.md), accepted and landed (2026-12-14). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `ED` in the Adviser Portal. It changes pages that [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) owns; that file stays the contract of everything this one does not name.
+Portal cut for the enhanced level of a due diligence record. It is the first of the nine portal specs that [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2 lists for the pages the order still owes, and it draws roadmap item **KY5**. It consumes [features/due-diligence-enhanced.md](../features/due-diligence-enhanced.md), accepted and landed (2026-12-14). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `ED` in the Adviser Portal. It changes pages that [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) owns; that file stays the contract of everything this one does not name.
 
 Since KY5 a record is prepared at the level `Standard` or `Enhanced`, and no page shows the level or writes the enhanced part. Two things are wrong today, not only missing:
 

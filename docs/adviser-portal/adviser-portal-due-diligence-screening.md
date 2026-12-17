@@ -27,7 +27,7 @@ related:
 
 # Adviser Portal — Screening pages
 
-Portal cut for the screening of the parties of a due diligence record, and for the hits a person decides. It is the second of the eight portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY6**. It consumes [features/due-diligence-screening.md](../features/due-diligence-screening.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `SC` in the Adviser Portal.
+Portal cut for the screening of the parties of a due diligence record, and for the hits a person decides. It is the second of the nine portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY6**. It consumes [features/due-diligence-screening.md](../features/due-diligence-screening.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `SC` in the Adviser Portal.
 
 Since KY6 a submit asks for a screening of each party, and an approval is refused while a hit is not decided. No page shows a screening or a hit, so a record with a hit waits until someone calls the API. A firm with no provider needs an own search before each approval, and no page records one.
 

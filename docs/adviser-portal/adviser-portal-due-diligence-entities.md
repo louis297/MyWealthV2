@@ -26,7 +26,7 @@ related:
 
 # Adviser Portal — Company and trust pages
 
-Portal cut for a Customer that is a company or a trust, and for the people and the entities behind any Customer. It is the fourth of the eight portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY8**. It consumes [features/due-diligence-entities.md](../features/due-diligence-entities.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `EN` in the Adviser Portal. It needs [adviser-portal-due-diligence-enhanced.md](adviser-portal-due-diligence-enhanced.md) landed: a trust is prepared at the enhanced level.
+Portal cut for a Customer that is a company or a trust, and for the people and the entities behind any Customer. It is the fourth of the nine portal specs of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2, and it draws roadmap item **KY8**. It consumes [features/due-diligence-entities.md](../features/due-diligence-entities.md), accepted and landed (2026-12-15). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `EN` in the Adviser Portal. It needs [adviser-portal-due-diligence-enhanced.md](adviser-portal-due-diligence-enhanced.md) landed: a trust is prepared at the enhanced level.
 
 Since KY8 a record may be of a `Company` or a `Trust` and may name up to 29 related parties. The pages were built for one party that is a person. A record of a company or a trust is written over the API only, and what the tab shows for one is not specified.
 
