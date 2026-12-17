@@ -342,11 +342,11 @@ One change, to the Feature Spec that owns the rule, made in place when this file
 
 Rule R43 of [due-diligence-entities.md](../features/due-diligence-entities.md) gains:
 
-> An entry of a former party also carries `name`: the name of the party in the latest submission that holds it, the first, middle and family names of a person with one space between them or the legal name of an entity, as the due diligence file prints a former party (due-diligence-file-and-register R25). `null` when no submission holds the party, or when it has no name there. An entry of a party in the current submission carries no `name`: the staff read has its particulars.
+> An entry of a former party also carries `name`: the name of the party in the latest submission that holds it, the first, middle and family names of a person with one space between them or the legal name of an entity, as the due diligence file prints a former party (due-diligence-file-and-register R25). It is left out when no submission holds the party, or when it has no name there, and a page reads it as `null`. An entry of a party in the current submission carries no `name`: the staff read has its particulars.
 
 **Why it is needed.** The evidence read returns a former party by its id, with its documents, so that they can be read and removed. The staff read returns the parties of the current submission only. So a page has documents and verifications of a party it cannot name, unless it reads every earlier submission to find one that held it. The due diligence file already prints the name by this rule.
 
-Tests, written first, in `Application.FunctionalTests`, `DueDiligence/EntityEvidenceTests`: a party that was in an approved submission and is left out of the next reads with the name it had there; a party added and taken out in one submission in preparation, with a document, reads `null`; a party in the current submission has no `name`; another Tenant's record is 404.
+Tests, written first, in `Application.FunctionalTests`, `DueDiligence/EntityEvidenceTests`: a party that was in an approved submission and is left out of the next reads with the name it had there; a party added and taken out in one submission in preparation, with a document, reads with no `name`; a party in the current submission has no `name`; another Tenant's record is 404.
 
 ---
 

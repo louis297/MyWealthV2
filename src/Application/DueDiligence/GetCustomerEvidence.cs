@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -101,6 +102,7 @@ public class GetCustomerEvidenceQueryHandler(
                         .ToList(),
                     LinkOpen = submission.Holds(party) && EvidenceReader.LinkOpen(party, submission, verifications),
                     Former = !submission.Holds(party),
+                    Name = submission.Holds(party) ? null : FormerName(record, party),
                     UnderDueDiligence = submission.Holds(party) ? record.UnderDueDiligence(party) : null,
                     ReliedOn = submission.Holds(party) && EvidenceReader.ReliedOn(party, submission, verifications),
                     RelianceRecordsAwaited = submission.Holds(party)
@@ -111,5 +113,27 @@ public class GetCustomerEvidenceQueryHandler(
         {
             IdentityCheckProvider = provider
         };
+    }
+
+    /// <summary>Due-diligence-entities R43: the name of a former party in the latest submission that holds it, a
+    /// person's names with one space between them or an entity's legal name, as the due diligence file prints it; null
+    /// when no submission holds it or it has no name there.</summary>
+    private static string? FormerName(DueDiligenceRecord record, DueDiligenceParty party)
+    {
+        var latest = record.Submissions.Where(row => row.Holds(party)).MaxBy(row => row.Number);
+        if (latest is null)
+        {
+            return null;
+        }
+
+        if (party.Kind == PartyKind.Entity)
+        {
+            return latest.EntityOf(party)?.LegalName;
+        }
+
+        var person = latest.ParticularsOf(party);
+        var name = string.Join(' ', new[] { person.FirstName, person.MiddleNames, person.FamilyName }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        return name.Length == 0 ? null : name;
     }
 }
