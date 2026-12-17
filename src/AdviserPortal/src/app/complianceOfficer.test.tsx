@@ -58,6 +58,9 @@ function handler(request: Request) {
   if (path === "/api/reports/executions") {
     return page([]);
   }
+  if (path === "/api/screening-hits") {
+    return page([]);
+  }
   return undefined;
 }
 
@@ -121,5 +124,13 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(await screen.findByText("Due Diligence Register")).toBeInTheDocument();
     // The role holds no reports.book.*: no call of the Book scope, which would answer 403.
     expect(requests.map((request) => request.url).filter((url) => url.includes("scope=Book"))).toEqual([]);
+  });
+
+  it("opens /screening-hits, the item Screening hits of the group Compliance (adviser-portal-due-diligence-screening SC1)", async () => {
+    renderPortal(officer(), appRoutes, "/screening-hits", handler);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Screening hits" }, { timeout: 3000 })).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "Compliance" });
+    expect(within(group).getByRole("link", { name: /^Screening hits/ })).toHaveAttribute("aria-current", "page");
   });
 });
