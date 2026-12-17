@@ -240,7 +240,7 @@ A button in the header of the customer page, on every tab, for everyone who read
 
 ## The account activity
 
-A section "Account activity" on the tab Due diligence, after Relationship, from `GET …/account-activity`. It is what a person puts beside "Expected deposits in a year" (R35). Everyone who reads the record reads it.
+A section "Account activity" on the tab Due diligence, after Relationship and the block "Level of due diligence" that ED7 of [adviser-portal-due-diligence-enhanced.md](adviser-portal-due-diligence-enhanced.md) puts next to it, from `GET …/account-activity`. It is what a person puts beside "Expected deposits in a year" (R35). Everyone who reads the record reads it.
 
 | Shows | From | Notes |
 | --- | --- | --- |

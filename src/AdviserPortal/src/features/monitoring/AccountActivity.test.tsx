@@ -37,9 +37,11 @@ describe("the account activity on the tab Due diligence (adviser-portal-account-
     const section = await activitySection();
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(headings.indexOf("Account activity")).toBe(headings.indexOf("Relationship") + 1);
+    // After Relationship, behind the block Level of due diligence that ED7 puts next to it.
+    expect(headings.indexOf("Account activity")).toBe(headings.indexOf("Level of due diligence") + 1);
+    expect(headings.indexOf("Level of due diligence")).toBe(headings.indexOf("Relationship") + 1);
     expect(within(section).getByText("Expected deposits").parentElement).toHaveTextContent("60,000.00 NZD (submission 1)");
-    const deposits = within(section).getByText("Deposits").parentElement as HTMLElement;
+    const deposits = within(section).getAllByText("Deposits")[0].parentElement as HTMLElement;
     expect(deposits).toHaveTextContent("3 deposits");
     expect(deposits).toHaveTextContent("175,000.00 NZD");
     expect(deposits).toHaveTextContent("175,000.00 NZD in the currency of the expectation");

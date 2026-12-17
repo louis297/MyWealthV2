@@ -46,6 +46,7 @@ import {
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { maxParties } from "@/features/dueDiligence/recordWrite";
 import { PartyEvidence } from "@/features/dueDiligence/PartyEvidence";
+import { AccountActivitySection } from "@/features/monitoring/AccountActivitySection";
 import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
@@ -596,6 +597,7 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
         </Section>
         <RelatedParties customerId={customerId} record={record} />
         <LevelBlock level={null} enhanced={null} indicators={record.indicators} />
+        <AccountActivitySection customerId={customerId} />
       </>
     );
   }
@@ -614,6 +616,9 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
       <RelatedParties customerId={customerId} record={record} />
       <RelationshipBlock relationship={record.relationship} verification={customerVerification(record, evidence)} />
       <LevelBlock level={record.level} enhanced={record.enhanced} indicators={record.indicators} />
+      {/* adviser-portal-account-monitoring AM9: after Relationship, behind the level that ED7 puts next to it; for
+          everyone who reads the record. */}
+      <AccountActivitySection customerId={customerId} />
     </>
   );
 }
