@@ -160,7 +160,7 @@ function ReasonLinks({ customerId, reason }: { customerId: string; reason: Revie
 /** The words of a reason, with what may be opened beside it. */
 function ReasonCell({ customerId, reason }: { customerId: string; reason: ReviewReason }) {
   return (
-    <div className="flex max-w-xl flex-col gap-1 whitespace-normal">
+    <div className="flex min-w-48 max-w-xl flex-col gap-1 whitespace-normal">
       <span className="break-words">{reasonWords(reason)}</span>
       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
         <ReasonLinks customerId={customerId} reason={reason} />
@@ -221,13 +221,13 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
                     <TableCell>
                       <ReasonCell customerId={customerId} reason={reason} />
                     </TableCell>
-                    <TableCell>{raisedText(reason)}</TableCell>
+                    <TableCell className="min-w-32 whitespace-normal">{raisedText(reason)}</TableCell>
                     <TableCell>
                       <Link to={submissionRoute(customerId, reason.submission)} className={recordLinkClass}>
                         submission {reason.submission}
                       </Link>
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell className="min-w-40 whitespace-normal">
                       {reason.answeredBy !== null ? (
                         <span>
                           <Link to={submissionRoute(customerId, reason.answeredBy)} className={recordLinkClass}>
@@ -387,16 +387,20 @@ function ExpiredDocuments({ customerId, review }: { customerId: string; review: 
         These documents have expired since they were used to verify. This is information: an expired document makes no
         record due.
       </p>
-      <ul className="flex flex-col gap-1 text-sm">
-        {review.expiredDocuments.map((document) => (
-          <li key={document.id} className="flex flex-wrap items-baseline gap-x-3">
-            <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
-              {documentTypeLabel(document.type)}
-            </Link>
-            <span>expired {document.expiryDate}</span>
-          </li>
-        ))}
-      </ul>
+      <Card>
+        <CardContent>
+          <ul className="flex flex-col gap-1 text-sm">
+            {review.expiredDocuments.map((document) => (
+              <li key={document.id} className="flex flex-wrap items-baseline gap-x-3">
+                <Link to={documentRoute(customerId, document.id)} className={recordLinkClass}>
+                  {documentTypeLabel(document.type)}
+                </Link>
+                <span>expired {document.expiryDate}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
     </Section>
   );
 }
@@ -449,7 +453,7 @@ function NoUpdateDecisions({ customerId }: { customerId: string }) {
                       <TableCell>{item.by.name}</TableCell>
                       <TableCell>submission {item.submission}</TableCell>
                       <TableCell>{item.reasons.length}</TableCell>
-                      {withNote ? <TableCell className="max-w-xl whitespace-normal break-words">{item.note}</TableCell> : null}
+                      {withNote ? <TableCell className="min-w-48 max-w-xl whitespace-normal break-words">{item.note}</TableCell> : null}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -492,9 +496,9 @@ function ClosedReasons({ customerId }: { customerId: string }) {
                 <TableBody>
                   {items.map((reason) => (
                     <TableRow key={reason.id}>
-                      <TableCell className="max-w-xl whitespace-normal break-words">{reasonWords(reason)}</TableCell>
-                      <TableCell>{raisedText(reason)}</TableCell>
-                      <TableCell className="whitespace-normal">{reason.closed ? closedLabel(reason.closed) : null}</TableCell>
+                      <TableCell className="min-w-48 max-w-xl whitespace-normal break-words">{reasonWords(reason)}</TableCell>
+                      <TableCell className="min-w-32 whitespace-normal">{raisedText(reason)}</TableCell>
+                      <TableCell className="min-w-40 whitespace-normal">{reason.closed ? closedLabel(reason.closed) : null}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

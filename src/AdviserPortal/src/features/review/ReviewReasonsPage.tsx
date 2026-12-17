@@ -99,9 +99,9 @@ export function ReviewReasonsPage() {
                         </Link>
                       ) : null}
                     </TableCell>
-                    <TableCell className="max-w-md whitespace-normal break-words">{reasonWords(item)}</TableCell>
-                    <TableCell>{`${formatInstant(item.raisedAt)} ${raisedByLabel(item)}`}</TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell className="min-w-48 max-w-md whitespace-normal break-words">{reasonWords(item)}</TableCell>
+                    <TableCell className="min-w-32 whitespace-normal">{`${formatInstant(item.raisedAt)} ${raisedByLabel(item)}`}</TableCell>
+                    <TableCell className="min-w-40 whitespace-normal">
                       <StatusBadge status={word.word} tone={word.tone} />
                       {item.closed ? <span className="block text-xs text-muted-foreground">{closedLabel(item.closed)}</span> : null}
                     </TableCell>
