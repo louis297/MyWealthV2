@@ -530,13 +530,9 @@ No problem code is new. The registry of [api-design.md](../api-design.md) §4.2 
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write: [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) (accepted 2026-12-17, not landed). What it has to cover: the enhanced part and the source of wealth on the form of the record; the indicators on the tab Due diligence; the seven types on the form of a document, with supporting documents apart from identity documents; `Address` and the two sources on the form of a verification, with the note; what is unverified beside the address and each source; the level on the decision card, where `level` is the level of the submission and is no longer the fixed text "Standard"; the message of R28. The Customer Portal has no change: its read does not change (R37).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write: [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) (accepted 2026-12-17, landed 2026-12-17). What it covers: the enhanced part and the source of wealth on the form of the record; the indicators on the tab Due diligence; the seven types on the form of a document, with supporting documents apart from identity documents; `Address` and the two sources on the form of a verification, with the note; what is unverified beside the address and each source; the level on the decision card, where `level` is the level of the submission and is no longer the fixed text "Standard"; the message of R28. The Customer Portal has no change: its read does not change (R37).
 
-Until that spec lands, the pages of KY4 meet this slice as follows:
-
-- **The decision card** sends `"level": "Standard"`. That is right for every record a page can prepare. For a rating that needs the enhanced level it shows the message of R28 at the level, which is a field of that card ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) DD6).
-- **The form of the record** sends the whole document without `enhanced` and `sourceOfWealth`. A save on it would clear an enhanced part that was written over the API. So the portal spec lands before a firm prepares a record at the enhanced level; the rich seed (§9.1) is read, not saved.
-- **The tab** shows a document of a new type, and an item of `missing` or of `unverified` it does not know, under the name the server sends: its labels fall back to the name (checked in `dueDiligenceLabels.ts` on 2026-12-14). Its form of a verification offers `Name` and `DateOfBirth` only.
+Since that spec landed, the form of the record sends `enhanced` and `sourceOfWealth` in every body, so a save no longer clears an enhanced part, and the decision card sends the level of the record, so a record at the enhanced level is approved on a page.
 
 ### 9.1 Seeds, fixtures and hosting
 
@@ -771,6 +767,7 @@ What changed in this file after it landed. The text of each change is in git (`g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-17 | [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) | §9: the pages are that portal spec, accepted and not landed. The three bullets of "Until that spec lands" go when it lands. No rule changed |
+| 2026-12-17 | [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) | §9: the portal spec landed, and the three bullets of "Until that spec lands" are one sentence of what the pages do now. No rule changed |
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | R6: `riskMitigated`. R7: six circumstances, `PersonalAssetVehicle` in place of the reserved `Trust`, and what `PoliticallyExposedPerson` means for an entity. R13: no indicator for the kind. R14, R28: a third and a fourth thing require the level. R17: what the level asks of each party. R18: the exception for a trust. §2 "Out" and "Still open": the circumstances have their spec. Accepted, not landed |
 | 2026-12-15 | [due-diligence-entities.md](due-diligence-entities.md) | Landed with the code: the rules named in the row above hold as written. No rule changed |
 | 2026-12-14 | [due-diligence-screening.md](due-diligence-screening.md) | R7: a match as a politically exposed person needs the circumstance. R13, R15: two more indicators and who reads them. R14, R28: a second thing requires the level. R29: what a decision keeps. §2 "Out" and "Still open": screening has its spec. Accepted, not landed |

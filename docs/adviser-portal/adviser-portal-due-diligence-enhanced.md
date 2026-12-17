@@ -32,7 +32,7 @@ Since KY5 a record is prepared at the level `Standard` or `Enhanced`, and no pag
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-17). It is a build contract. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-17), and it landed on 2026-12-17. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that enhanced due diligence "was conducted" or that a source "is true" (due-diligence-enhanced R30; roadmap P9). A page says which level a person of the firm prepared and approved the record at, and what a person stated and verified.
 
@@ -389,6 +389,14 @@ Each point states the recommendation, which the sections above are written by, a
 - **The select of types had one list.** `documentTypes` of `dueDiligenceLabels.ts` becomes two lists; `documentTypeLabel` knows all eighteen.
 - **The page of a document finds its document among the parties of the evidence read**, so a supporting document needs no call of its own.
 
+### Found while building
+
+- **DetailItem breaks a text anywhere** (`break-all`), for ids and numbers. A source of wealth, a reason or a circumstance broke in the middle of a word in the browser, so the blocks Relationship and Level of due diligence wrap their texts between words. The source of funds and the purpose of KY4 had the same fault; they wrap between words too.
+- **The form of the record reads the evidence** of the record, to say "Changing the text of a source means it has to be verified again." when a verification in force names a source. It is a read of "Calls" of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md), and a Customer with no record does not send it.
+- **The rating of the fixtures with the band High needs the enhanced level**, as in the starting list (due-diligence-enhanced R33). The test of DD6 that approved a record at the standard level with that rating now chooses another one.
+- **The words test of DD28** lets "has to be stated above and verified" through, as what is still to do; ED18 adds "conducted" and a source said to be verified without "by".
+- **The portal suite has a flaky unhandled error** after the teardown of a test file, `Cannot read properties of null (reading '_location')`, in about half of the full runs; every test passes. It is on `master` before this cut too, from files of other features, and is not changed here.
+
 ---
 
 ## Still open
@@ -416,6 +424,23 @@ Made on 2026-12-17, when this file was accepted. The rows of the landing are mad
 
 ---
 
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligence.tsx`, with the bodies of due-diligence-enhanced §8.1.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The types of the reads and the words | `features/dueDiligence/dueDiligenceApi.ts`, `dueDiligenceLabels.ts`; `shared/types/tenant.ts` (`requiresEnhanced`) | the files below |
+| The form of the record (ED1 to ED5) | `features/dueDiligence/DueDiligenceRecordForm.tsx` | `DueDiligenceRecordForm.test.tsx` |
+| The tab: the level, the block, the documents by group, the lines beside the address and the sources, the verifications, the submissions (ED6 to ED9, ED15, ED16) | `DueDiligenceTab.tsx`, `dueDiligenceParts.tsx` (`LevelBlock`, `ComparedNote`, `DecisionLines`) | `DueDiligenceTab.test.tsx` |
+| A supporting document (ED10, ED11) | `IdentityDocumentForm.tsx`, `IdentityDocumentPage.tsx` | `IdentityDocumentPages.test.tsx` |
+| A verification (ED12) | `VerificationForm.tsx` | `VerificationForm.test.tsx` |
+| The decision card (ED13, ED14) | `DecisionCard.tsx` | `DecisionCard.test.tsx` |
+| One submission (ED16) | `SubmissionPage.tsx` | `SubmissionPage.test.tsx` |
+| What stays in the browser, the words (ED17, ED18) | — | `DueDiligenceBrowser.test.tsx`, `dueDiligenceWords.test.ts` |
+
+---
+
 ## History
 
 What changed in this file after it was written. The text of each change is in git.
@@ -423,3 +448,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-17 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-17 | Landed as written, in six cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
