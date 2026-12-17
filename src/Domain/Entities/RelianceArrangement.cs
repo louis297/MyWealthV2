@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Instruments;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -101,7 +102,7 @@ public class RelianceArrangement : BaseAuditableEntity
     /// <summary>R5, R10: not ended.</summary>
     public bool InForce => EndedAt is null;
 
-    public RelianceArrangementStatus Status => throw new NotImplementedException();
+    public RelianceArrangementStatus Status => InForce ? RelianceArrangementStatus.InForce : RelianceArrangementStatus.Ended;
 
     /// <summary>R7, R8: what the five fields of the other firm break, for <paramref name="direction"/> and
     /// <paramref name="basis"/>, with <paramref name="today"/> the current UTC day. Each refusal names the field and the
@@ -114,8 +115,47 @@ public class RelianceArrangement : BaseAuditableEntity
         string? registration,
         DateOnly? agreedOn,
         string? note,
-        DateOnly today) =>
-        throw new NotImplementedException();
+        DateOnly today)
+    {
+        var refusals = new List<DueDiligenceRefusal>();
+        if (direction == RelianceDirection.Outward && basis == RelianceBasis.OverseasEquivalent)
+        {
+            refusals.Add(new(nameof(Basis), OutwardOverseasMessage));
+        }
+
+        if (Text(firmName, FirmNameMaxLength) is null)
+        {
+            refusals.Add(new(nameof(FirmName), FirmNameMessage));
+        }
+
+        if (CountryOf(country) is not { } code)
+        {
+            refusals.Add(new(nameof(Country), CountryMessage));
+        }
+        else if (basis == RelianceBasis.OverseasEquivalent && direction == RelianceDirection.Inward
+                 && code == Countries.NewZealand)
+        {
+            refusals.Add(new(nameof(Country), OverseasNewZealandMessage));
+        }
+
+        if (registration is not null && Text(registration, RegistrationMaxLength) is null)
+        {
+            refusals.Add(new(nameof(Registration), RegistrationMessage));
+        }
+
+        if (agreedOn is not { } day || day < EarliestDay || day > today.AddDays(1))
+        {
+            refusals.Add(new(nameof(AgreedOn), AgreedOnMessage));
+        }
+
+        if ((note is null && direction == RelianceDirection.Inward)
+            || (note is not null && Text(note, NoteMaxLength) is null))
+        {
+            refusals.Add(new(nameof(Note), NoteMessage));
+        }
+
+        return refusals;
+    }
 
     /// <summary>R8: an arrangement in force, with the texts trimmed and the country upper case.</summary>
     public static RelianceArrangement Create(
@@ -130,6 +170,41 @@ public class RelianceArrangement : BaseAuditableEntity
         int createdByUserId,
         string createdByName,
         DateTimeOffset createdAt,
-        Guid? publicId = null) =>
-        throw new NotImplementedException();
+        Guid? publicId = null)
+    {
+        Refuse(RefusalsOf(direction, basis, firmName, country, registration, agreedOn, note, Today(createdAt)));
+        return new RelianceArrangement
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            Direction = direction,
+            Basis = basis,
+            FirmName = Text(firmName, FirmNameMaxLength)!,
+            Country = CountryOf(country)!,
+            Registration = Text(registration, RegistrationMaxLength),
+            AgreedOn = agreedOn,
+            Note = Text(note, NoteMaxLength),
+            CreatedByUserId = createdByUserId,
+            CreatedByName = createdByName,
+            CreatedAt = createdAt
+        };
+    }
+
+    /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
+    public static string? Text(string? text, int maxLength) =>
+        text?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
+
+    /// <summary>R8: a code of <see cref="Countries"/>, upper case, or null.</summary>
+    public static string? CountryOf(string? country) =>
+        country?.ToUpperInvariant() is { Length: 2 } code && Countries.All.Any(row => row.Code == code) ? code : null;
+
+    private static DateOnly Today(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);
+
+    private static void Refuse(IReadOnlyList<DueDiligenceRefusal> refusals)
+    {
+        if (refusals.Count > 0)
+        {
+            throw new DomainException(refusals[0].Message);
+        }
+    }
 }

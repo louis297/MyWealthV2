@@ -1,6 +1,13 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.DueDiligence.Reliance;
 
@@ -55,6 +62,71 @@ public static class RelianceArrangementReads
 {
     public const string Policy = Policies.RelianceArrangementsManage + "," + Policies.CustomersManage + ","
                                  + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage;
+
+    /// <summary>The current UTC day.</summary>
+    public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+
+    /// <summary>R11: the comma-separated names of <c>basis</c>, or null when one is no name.</summary>
+    public static IReadOnlyList<RelianceBasis>? BasesOf(string basis)
+    {
+        var bases = new List<RelianceBasis>();
+        foreach (var name in basis.Split(','))
+        {
+            if (!EvidenceBodies.TryParseEnum<RelianceBasis>(name.Trim(), out var value))
+            {
+                return null;
+            }
+
+            bases.Add(value);
+        }
+
+        return bases;
+    }
+
+    /// <summary>R1: the arrangement <paramref name="id"/> of the caller's Tenant, under the tenant filter; else 404.</summary>
+    public static async Task<RelianceArrangement> ArrangementAsync(
+        IApplicationDbContext db, Guid id, bool tracked, CancellationToken cancellationToken)
+    {
+        var arrangements = tracked ? db.RelianceArrangements : db.RelianceArrangements.AsNoTracking();
+        return await arrangements.SingleOrDefaultAsync(row => row.PublicId == id, cancellationToken)
+               ?? throw new NotFoundException("RelianceArrangement", id);
+    }
+
+    /// <summary>R11: the items of <paramref name="arrangements"/>, with the people they kept and their counts.</summary>
+    public static async Task<IReadOnlyList<RelianceArrangementDto>> ItemsAsync(
+        IApplicationDbContext db, IReadOnlyList<RelianceArrangement> arrangements, CancellationToken cancellationToken)
+    {
+        var userIds = arrangements.Select(row => row.CreatedByUserId)
+            .Concat(arrangements.Where(row => row.EndedByUserId != null).Select(row => row.EndedByUserId!.Value))
+            .Distinct()
+            .ToList();
+        var people = await db.Users.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.PublicId, cancellationToken);
+        return arrangements.Select(row => new RelianceArrangementDto(
+                row.PublicId,
+                row.Direction.ToString(),
+                row.Basis.ToString(),
+                row.FirmName,
+                row.Country,
+                Domain.Instruments.Countries.All.Single(country => country.Code == row.Country).Name,
+                row.Registration,
+                row.AgreedOn,
+                row.Note,
+                row.Status.ToString(),
+                new RelianceArrangementPersonDto(people[row.CreatedByUserId], row.CreatedByName),
+                row.CreatedAt,
+                row.EndedOn is { } endedOn
+                    ? new RelianceArrangementEndDto(
+                        endedOn, new RelianceArrangementPersonDto(people[row.EndedByUserId!.Value], row.EndedByName!),
+                        row.EndedAt!.Value, row.EndNote!)
+                    : null,
+                0,
+                0,
+                0,
+                Convert.ToBase64String(row.RowVersion)))
+            .ToList();
+    }
 }
 
 /// <summary>R11: a person as the arrangement kept them.</summary>
@@ -83,23 +155,165 @@ public sealed record RelianceArrangementDto(
     int FilesMade,
     string RowVersion);
 
-public class CreateRelianceArrangementCommandHandler
+public class CreateRelianceArrangementCommandValidator : AbstractValidator<CreateRelianceArrangementCommand>
+{
+    public CreateRelianceArrangementCommandValidator(TimeProvider time)
+    {
+        // R37: every message names the field and the rule, never the value sent.
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            var refusals = new List<DueDiligenceRefusal>();
+            var directionIsName = EvidenceBodies.TryParseEnum<RelianceDirection>(command.Direction, out var direction);
+            if (!directionIsName)
+            {
+                refusals.Add(new(nameof(command.Direction), RelianceArrangement.DirectionMessage));
+            }
+
+            var basisIsName = EvidenceBodies.TryParseEnum<RelianceBasis>(command.Basis, out var basis);
+            if (!basisIsName)
+            {
+                refusals.Add(new(nameof(command.Basis), RelianceArrangement.BasisMessage));
+            }
+
+            if (!DueDiligenceBodies.TryParseDay(command.AgreedOn, out var agreedOn))
+            {
+                refusals.Add(new(nameof(command.AgreedOn), RelianceArrangement.AgreedOnMessage));
+            }
+
+            // Without a known direction and basis, the rules that do not depend on them: those of an outward one.
+            var known = directionIsName && basisIsName;
+            refusals.AddRange(RelianceArrangement.RefusalsOf(
+                known ? direction : RelianceDirection.Outward,
+                known ? basis : RelianceBasis.ReportingEntity,
+                command.FirmName,
+                command.Country,
+                command.Registration,
+                agreedOn,
+                command.Note,
+                RelianceArrangementReads.Today(time)));
+            foreach (var refusal in refusals.DistinctBy(refusal => refusal.Field))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        });
+    }
+}
+
+public class GetRelianceArrangementsQueryValidator : AbstractValidator<GetRelianceArrangementsQuery>
+{
+    public const string DirectionMessage = "Direction must be Inward or Outward.";
+
+    public const string StatusMessage = "Status must be InForce or Ended.";
+
+    public const string BasisMessage =
+        "Basis must be one or more of ReportingEntity, OverseasEquivalent, BusinessGroupMember and Agent, comma-separated.";
+
+    public GetRelianceArrangementsQueryValidator()
+    {
+        RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
+        RuleFor(query => query.Direction)
+            .Must(direction => direction is null || EvidenceBodies.TryParseEnum<RelianceDirection>(direction, out _))
+            .WithMessage(DirectionMessage);
+        RuleFor(query => query.Status)
+            .Must(status => status is null || EvidenceBodies.TryParseEnum<RelianceArrangementStatus>(status, out _))
+            .WithMessage(StatusMessage);
+        RuleFor(query => query.Basis)
+            .Must(basis => basis is null || RelianceArrangementReads.BasesOf(basis) is not null)
+            .WithMessage(BasisMessage);
+    }
+}
+
+public class CreateRelianceArrangementCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<CreateRelianceArrangementCommand, Guid>
 {
-    public Task<Guid> Handle(CreateRelianceArrangementCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Guid> Handle(CreateRelianceArrangementCommand request, CancellationToken cancellationToken)
+    {
+        // R8: at most 500 arrangements of a Tenant, in force or ended.
+        if (await db.RelianceArrangements.CountAsync(cancellationToken) >= RelianceArrangement.MaxPerTenant)
+        {
+            throw new ValidationException([new ValidationFailure("Arrangements", RelianceArrangement.ArrangementsMessage)]);
+        }
+
+        var caller = currentUser.Person!;
+        DueDiligenceBodies.TryParseDay(request.AgreedOn, out var agreedOn);
+        var arrangement = RelianceArrangement.Create(
+            caller.TenantId!.Value,
+            Enum.Parse<RelianceDirection>(request.Direction!),
+            Enum.Parse<RelianceBasis>(request.Basis!),
+            request.FirmName,
+            request.Country,
+            request.Registration,
+            agreedOn!.Value,
+            request.Note,
+            caller.Id,
+            caller.Name,
+            timeProvider.GetUtcNow());
+        db.RelianceArrangements.Add(arrangement);
+        await db.SaveChangesAsync(cancellationToken);
+        return arrangement.PublicId;
+    }
 }
 
-public class GetRelianceArrangementsQueryHandler
+public class GetRelianceArrangementsQueryHandler(IApplicationDbContext db)
     : IRequestHandler<GetRelianceArrangementsQuery, PagedList<RelianceArrangementDto>>
 {
-    public Task<PagedList<RelianceArrangementDto>> Handle(GetRelianceArrangementsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<RelianceArrangementDto>> Handle(
+        GetRelianceArrangementsQuery request, CancellationToken cancellationToken)
+    {
+        var arrangements = db.RelianceArrangements.AsNoTracking();
+        if (request.Direction is not null)
+        {
+            var direction = Enum.Parse<RelianceDirection>(request.Direction);
+            arrangements = arrangements.Where(row => row.Direction == direction);
+        }
+
+        if (request.Status is not null)
+        {
+            arrangements = Enum.Parse<RelianceArrangementStatus>(request.Status) == RelianceArrangementStatus.InForce
+                ? arrangements.Where(row => row.EndedAt == null)
+                : arrangements.Where(row => row.EndedAt != null);
+        }
+
+        if (request.Basis is not null)
+        {
+            var bases = RelianceArrangementReads.BasesOf(request.Basis)!;
+            arrangements = arrangements.Where(row => bases.Contains(row.Basis));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+            arrangements = arrangements.Where(row => row.FirmName.Contains(search));
+        }
+
+        var totalCount = await arrangements.CountAsync(cancellationToken);
+
+        // R11: the order of the firm name without regard to case, then of the id.
+        var page = await arrangements
+            .OrderBy(row => row.FirmName.ToUpper()).ThenBy(row => row.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        return new PagedList<RelianceArrangementDto>
+        {
+            Items = await RelianceArrangementReads.ItemsAsync(db, page, cancellationToken),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
 }
 
-public class GetRelianceArrangementQueryHandler
+public class GetRelianceArrangementQueryHandler(IApplicationDbContext db)
     : IRequestHandler<GetRelianceArrangementQuery, RelianceArrangementDto>
 {
-    public Task<RelianceArrangementDto> Handle(GetRelianceArrangementQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<RelianceArrangementDto> Handle(GetRelianceArrangementQuery request, CancellationToken cancellationToken)
+    {
+        var arrangement = await RelianceArrangementReads.ArrangementAsync(db, request.Id, tracked: false, cancellationToken);
+        return (await RelianceArrangementReads.ItemsAsync(db, [arrangement], cancellationToken)).Single();
+    }
 }

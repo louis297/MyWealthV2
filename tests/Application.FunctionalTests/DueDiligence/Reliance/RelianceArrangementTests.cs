@@ -188,10 +188,15 @@ public class RelianceArrangementTests : TestBase
         using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.RelianceArrangements.AddRange(Enumerable.Range(0, RelianceArrangement.MaxPerTenant).Select(index =>
-                RelianceArrangement.Create(
+            foreach (var index in Enumerable.Range(0, RelianceArrangement.MaxPerTenant))
+            {
+                var row = RelianceArrangement.Create(
                     world.Tenant.Id, RelianceDirection.Outward, RelianceBasis.ReportingEntity, $"Firm {index}", "NZ", null,
-                    new DateOnly(2026, 3, 1), null, world.Adviser.Id, world.Adviser.Name, DateTimeOffset.UtcNow)));
+                    new DateOnly(2026, 3, 1), null, world.Adviser.Id, world.Adviser.Name, DateTimeOffset.UtcNow);
+                row.CreatedBy = "test";
+                db.RelianceArrangements.Add(row);
+            }
+
             await db.SaveChangesAsync();
         }
 
