@@ -549,3 +549,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | Routes: `/monitoring-alerts`, `/monitoring-alerts/:id`, `/suspicion-records`, `/suspicion-records/new` and `/suspicion-records/:id`. PS17: "Tell the firm" in the header of the customer page. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | The five routes and "Tell the firm" landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md) | PS10: "Reopen" for a Customer with an end in force. PS17: the badge and the line of an ended relationship. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md) | The clauses of PS10 and PS17 landed as written. No rule changed |

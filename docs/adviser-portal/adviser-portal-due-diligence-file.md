@@ -31,7 +31,7 @@ Since KY11 a file is made and an end is stated over the API only. A Customer wit
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The nine points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The nine points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that a record "must be destroyed" on a day, or that a file "is complete for" a law (due-diligence-file-and-register R9; roadmap P9). A page shows the keep-until day as the platform works it out, and says what a file holds and does not hold.
 
@@ -321,6 +321,33 @@ Each point states the recommendation, which the sections above are written by, a
 
 ---
 
+### Found while building
+
+- **The sentence of an end on the New account form is over the button**, and while an end is in force the sentences of DD25 are not shown. A TenantAdmin gets the link "End of the business relationship" to the section, which has the anchor `#relationship-end`; every other caller gets the sentence alone. In the place of "Reopen" the sentence stands where the sentence of DD25 stands.
+- **The page of an account reads the Customer item for every Closed account.** The test of DD25 that said an External account reads none now says that it does.
+- **The dialog of an end waits for the read of an open account** before it shows its fields; with an open account it offers no button to send.
+- **The file is fetched by a function of `documentFiles.ts`**, beside the calls of a copy, with `cache: "no-store"` and the request header of a write. Its refusal carries the errors by key: `errors.Reason` and `errors.Copies` are shown at their place, and every other refusal reads "The file was not made." with the detail. The files made are read again when the dialog closes.
+- **The page of the customer kept the formatting of the code base.** A formatter with no project config had reformatted it with "Tell the firm" ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md)); this cut put it back, with that button kept.
+- **The words test of the due diligence pages** refused a comment that named the set of permissions by a word it keeps out; the comments say "the set of permissions". DF11 allows the column "Expires" of a document, which is the expiry of the document and not of a record.
+- **The guard tests of DF11 and DF12 held from the start.**
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: nothing needed a change.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are those of `test/dueDiligence.tsx`, whose firm has `recordKeeping`, and the bodies of due-diligence-file-and-register §8.1 in the tests.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The reads and the writes of an end, and the files made | `features/dueDiligence/relationshipApi.ts`; `features/customers/customersApi.ts` (`relationship`); `shared/types/tenant.ts` (`recordKeeping`) | — |
+| The header, the list and the section of an end (DF1 to DF4) | `features/customers/CustomerDetailPage.tsx`, `CustomersListPage.tsx`; `features/dueDiligence/RelationshipEndSection.tsx`, `dueDiligenceLabels.ts` | `features/dueDiligence/RelationshipEnd.test.tsx` |
+| No account while an end is in force (DF5) | `features/dueDiligence/CustodialGate.tsx`; `features/accounts/CreateAccountPage.tsx`, `AccountDetailPage.tsx` | `features/dueDiligence/CustodialGate.test.tsx` |
+| The file and the files made (DF6 to DF10) | `features/dueDiligence/DueDiligenceFileSection.tsx`, `documentFiles.ts` | `features/dueDiligence/DueDiligenceFile.test.tsx` |
+| The words, what stays in the browser (DF11, DF12) | — | `dueDiligenceWords.test.ts`, `DueDiligenceFile.test.tsx` |
+
+---
+
 ## Still open
 
 - The record keeping settings of a Tenant in the Back Office.
@@ -357,3 +384,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in five cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

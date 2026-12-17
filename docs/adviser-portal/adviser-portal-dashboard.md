@@ -659,3 +659,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-18 | [adviser-portal-due-diligence-entities](adviser-portal-due-diligence-entities.md) | D58: the rate select lists the rates of the read, and the sentence of a company. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities](adviser-portal-due-diligence-entities.md) | Landed: D58 as built. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md) | D17, D21, D33: the New account form and "Reopen" for a Customer with an end of the business relationship in force. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-file.md](adviser-portal-due-diligence-file.md) | Landed: the clauses of D17, D21 and D33 as written. No rule changed |
