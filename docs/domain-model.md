@@ -14,6 +14,7 @@ related:
   - features/period-close.md
   - features/outside-date-booking.md
   - features/compliance-role.md
+  - features/due-diligence-reliance.md
 ---
 
 # Domain model
@@ -1040,6 +1041,20 @@ Invariants: an alert of a rule other than `RaisedByPerson` has a fact key, a sub
 
 Invariants: a Customer has at most one end that is in force; an end has a day, a note, who stated it and when, and a withdrawn one who, when and a note; a record of a file made has a reason, and counts of copies that are 0 unless it was made with copies. A Customer with an end in force has no `Open` account: the statement checks it and the handlers that open and reopen an account keep it, in Application (`BusinessRelationships`), since an Account does not know an end. The keep-until day and "overdue" are worked out by readers and are not stored. Nothing else reads an end, and nothing is removed by a date. No domain event.
 
+### 8.41 Reliance (accepted 2026-12-17, not landed — due-diligence-reliance slice)
+
+[features/due-diligence-reliance.md](features/due-diligence-reliance.md) §5. The firm's record of an arrangement with another firm under which customer due diligence is done by someone else, a verification that names one, and what the platform keeps of a reliance file it made. The reliance file itself is a document, not a type: it is built from the reads of §8.31 to §8.38 and stores nothing of its own.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `RelianceArrangement` | Aggregate | Tenant, `Direction` (`Inward`, `Outward`), `Basis` (`ReportingEntity`, `OverseasEquivalent`, `BusinessGroupMember`, `Agent`), `FirmName`, `Country`, `Registration`, `AgreedOn`, `Note`, who wrote it with the kept name and when, and the end: the day, who with the kept name, when, the note. `Create(…)`, `Change(…)`, `End(endedOn, by, at, note)`, `InForce`. The direction and the basis are fixed at the create |
+| `IdentityVerification` | Aggregate (existing, §8.32) | `VerificationMethod` gains `Reliance`. Such a verification has the arrangement and the firm name it kept, and the verification records: a request (the day, who with the kept name, when) and a receipt (the day, who with the kept name, when, the note). `RequestRecords(…)`, `ReceiveRecords(…)`, which adds documents the verification then rests on; `RecordsState` (`NotRequested`, `Requested`, `Received`), worked out and not stored |
+| `IdentityVerificationDocument` | Entity (existing, §8.32) | Gains whether the document came with the verification records |
+| `DueDiligenceReviewReason` | Aggregate (existing, §8.36) | `ReviewReasonKind` gains `RelianceEnded`, with the verification and the arrangement as its detail |
+| `DueDiligenceFileExport` | Entity (existing, §8.40) | Gains `Form` (`Whole`, `Reliance`), the arrangement with the firm name it kept, and `RequestedOn` |
+
+Invariants: an arrangement, the verifications and the files that name it are of one Tenant; an `OverseasEquivalent` arrangement is `Inward` and has a country other than `NZ`; an ended arrangement has a day, who, when and a note, and one in force none of the four; a verification has an arrangement and a kept firm name exactly when its method is `Reliance`, and the arrangement is `Inward`; only such a verification has a request or a receipt, and a receipt is not before a request; a file made has an arrangement exactly when its form is `Reliance`, and the arrangement is `Outward`. A verification by reliance covers as any other: nothing reads the state of its records but the reads and the review check. No domain event.
+
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1184,3 +1199,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-17 | The due diligence file and the register landed (§8.40; [features/due-diligence-file-and-register.md](features/due-diligence-file-and-register.md)): the types as §8.40 names them, with `TenantRecordKeepingSettings` as the stored row of the settings of a Tenant; `RecordKeepingSettings` holds `KeepUntil`, `IsOverdue` and `DueDays` |
 | 2026-12-17 | The compliance role (§4.1, §4.2, §5): `UserRole.ComplianceOfficer`, the shape of such a person and the guard of the last Active one; `Tenant.ComplianceReserved` with `ReserveCompliance` and `ReleaseCompliance`. No new type, table or event ([features/compliance-role.md](features/compliance-role.md)). Accepted, landed 2026-12-17 |
 | 2026-12-17 | The compliance role landed (§4.1, §4.2, §5; [features/compliance-role.md](features/compliance-role.md)): `UserRole.ComplianceOfficer = 5`; `User.DisableComplianceOfficer(lastActiveWhileReserved)` with its sentence `LastOfficerMessage`; `Tenant.ComplianceReserved` with `ReserveCompliance(hasActiveOfficer)` and `ReleaseCompliance()`. No new type, table or event |
+| 2026-12-17 | Due diligence done by someone else (§8.41): `RelianceArrangement` with `RelianceDirection` and `RelianceBasis`; `VerificationMethod.Reliance`, the arrangement and the verification records on `IdentityVerification`; `ReviewReasonKind.RelianceEnded`; the form of a `DueDiligenceFileExport`. No event ([features/due-diligence-reliance.md](features/due-diligence-reliance.md)). Accepted, not landed |

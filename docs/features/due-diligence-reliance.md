@@ -1,6 +1,6 @@
 ---
 title: "Due diligence done by someone else"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-17
@@ -40,7 +40,7 @@ related:
 
 # Due diligence done by someone else
 
-Candidate **KY14** of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md), the second of the order its §9.1 suggests: "due diligence done by someone else". It asks the roadmap's **Q22** again, as the roadmap says the first spec of a candidate does, and answers the four points of the candidate's "Also decide".
+Candidate **KY14** of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md), the second of the order its §9.1 suggests: "due diligence done by someone else". It writes the roadmap's **Q22** as rules, confirmed with it, and answers the four points of the candidate's "Also decide".
 
 Today every verification on a due diligence record is the statement of a person of the firm that they verified something, by one of four methods ([due-diligence-evidence.md](due-diligence-evidence.md) R24, R26). A firm often does not verify a Customer itself. It takes over Customers from a previous provider, it gets Customers through another firm that already knows them, it is in a group with the firm that holds the assets, or it pays an outsourcing firm to do the checks. Such a firm has no place to say so: it records the method `Other` with a note, or `InPerson` for a meeting that nobody of the firm attended. The other direction has no place either. A firm that is asked by another firm for what it holds to identify a Customer has only the due diligence file, which is whole: it prints the rating, the hits and the alerts, and those never leave the firm ([due-diligence-file-and-register.md](due-diligence-file-and-register.md) R18).
 
@@ -54,7 +54,7 @@ This slice adds three things:
 
 New: the resource `/reliance-arrangements` (five routes); one permission, `reliance-arrangements.manage`, a ninth compliance permission; the method `Reliance` on a verification, with two routes for its verification records; `POST /users/customers/{customerId}/due-diligence/reliance-file`; a ninth kind of review reason, `RelianceEnded`; a mark and two counts in the Due Diligence Register; one script; four glossary terms. No domain event, outbox event, port, job or queue, and no problem code. No page. No change to how a record is submitted, decided or rated, to a screening, to the gate on Custodial accounts or to a restriction.
 
-**Status is `review` (2026-12-17).** It is not a build contract. The twenty-three points of §11 wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
+**Status is `accepted` (2026-12-17), not landed.** It is a build contract. The twenty-three points of §11 were confirmed as recommended on 2026-12-17. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec claims that a firm which records an arrangement here may rely on the other firm, that a verification by reliance meets a condition of the Act, or that a reliance file is the identity information or the verification information the Act asks one firm to give another (roadmap P9). §11 names what was read for it.
 
@@ -606,7 +606,7 @@ No new ADR. [ADR 0013](../adr/0013-roles-authorization-single-user-table.md) is 
 
 ### What was read for this spec
 
-Read on 2026-12-17 from local copies (roadmap §11, S16, S18, S19, S22): the Department of Internal Affairs' "Guidance: Reliance on Another Reporting Entity", version 1.0, July 2026, in full; its "Guidance: Outsourcing to a Third-Party Agent", version 1.0, July 2026, in full; of the Anti-Money Laundering and Countering Financing of Terrorism Act 2009 as at 1 July 2026, sections 32 to 37, the definitions of identity information and verification information in section 5(1), and section 50 again; of the AML/CFT (Requirements and Compliance) Regulations 2011 as at 19 May 2026, regulations 13B, 13C, 13D, 14 and 15G, and questions 5.10 and 8.1 of Schedule 2; the AML/CFT (Class Exemptions) Amendment Notice 2026 Amendment Notice 2026 (LI 2026/346), Parts 5 and 6 in full with its explanatory note; the Ministry of Justice's page "Renewal of the AML/CFT (Class Exemptions) Notice 2018", as saved on 2026-12-16. The platform records; the firm decides what its own programme needs (roadmap P1).
+Read on 2026-12-17 from local copies (roadmap §11, S16, S18 and S19): the Department of Internal Affairs' "Guidance: Reliance on Another Reporting Entity", version 1.0, July 2026, in full; its "Guidance: Outsourcing to a Third-Party Agent", version 1.0, July 2026, in full; of the Anti-Money Laundering and Countering Financing of Terrorism Act 2009 as at 1 July 2026, sections 32 to 37, the definitions of identity information and verification information in section 5(1), and section 50 again; of the AML/CFT (Requirements and Compliance) Regulations 2011 as at 19 May 2026, regulations 13B, 13C, 13D, 14 and 15G, and questions 5.10 and 8.1 of Schedule 2; the AML/CFT (Class Exemptions) Amendment Notice 2026 Amendment Notice 2026 (LI 2026/346), Parts 5 and 6 in full with its explanatory note; the Ministry of Justice's page "Renewal of the AML/CFT (Class Exemptions) Notice 2018", as saved on 2026-12-16. The platform records; the firm decides what its own programme needs (roadmap P1).
 
 | What this spec does | What was read |
 | --- | --- |
@@ -629,9 +629,9 @@ Read on 2026-12-17 from local copies (roadmap §11, S16, S18, S19, S22): the Dep
 
 Not read for this spec: the Department's two guidance documents on designated business groups, "Scope" and "Formation and Change", which are not held; section 36 beyond its words, on the privacy protections inside a group; the first amendment notice of 2026 to the class exemptions notice, which is not held; the Privacy Act again, for principle 11 and a disclosure to another agency; the Financial Markets Conduct Act, for what a custodian and a licensed adviser owe each other. Not checked: whether a rule made under section 156B prescribes a condition for section 33(2)(e) or for section 34 beside regulations 13B and 13C; whether an entity or a class was approved under section 33(3A) since July 2026; whether the class exemption of Part 5 was changed after 30 October 2026; where the bill of the roadmap's S21 stands, which as introduced would replace designated business groups by reporting groups. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-three were confirmed as recommended on 2026-12-17.
 
 1. **One spec for both directions** (§1). Recommended: the arrangement, its permission and the record of a file made are shared, and the outward part is small. Alternative: two specs, the reliance file after the rest; the roadmap allows either.
 2. **Reliance is a method of a verification, not a level** (R13, R16; roadmap "Also decide"). Recommended, as the roadmap: it is the model the evidence already has, a record reads `unverified` or not by the rules of today, and the decision of a second person with a rating is untouched. Alternative: a level `Relied` beside `Standard` and `Enhanced`, with a record that needs no verification of its own; then every rule that reads a level has a third case, and the firm's own rating has no evidence under it.
@@ -657,7 +657,7 @@ Each point states the recommendation, written into the rules above, and the alte
 22. **No seed and no page** (§9, §9.1). Recommended: without a page an arrangement shows nothing in Development, and the pages are one portal spec with those of KY5 to KY11. Alternative: the rich seed gives the demo tenant one arrangement and one record that rests on it, so that the register shows the mark.
 23. **The names** (§5, §8). Recommended: "reliance arrangement" and `/reliance-arrangements`; `Inward` and `Outward`; the four bases; the method `Reliance`; "verification records"; "reliance file" and `…/due-diligence/reliance-file`; `RelianceEnded`; `reliance-arrangements.manage`; the file `due-diligence-reliance.md`.
 
-Four glossary terms are new, in review with this spec, in [glossary.md](../glossary.md): **Reliance arrangement**, **Verification by reliance**, **Verification records** and **Reliance file**.
+Four glossary terms are new, accepted with this spec, in [glossary.md](../glossary.md): **Reliance arrangement**, **Verification by reliance**, **Verification records** and **Reliance file**.
 
 ### Found while writing
 
@@ -713,27 +713,29 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-A plan. Each doc is changed in place when this spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-17). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY14 and §9.1 row 2: its spec and what it decided. §8.1: Q22 confirmed, with the rule ids. §8: Q9 gains the rule ids for a reliance file. §10: the documents the item touches. §11: what was read of S16, S18, S19 and S22. With the code: §1.1 and §3 |
-| [due-diligence-evidence.md](due-diligence-evidence.md) | R24: the fifth method, `relianceArrangement`, and `sourceReference` for it. R26: with the method `Reliance` the caller says that another firm verified. R14, R19: a document that came with verification records is in evidence. R31: `reliance` on a verification, the two fields on a party. R37: a reliance file prints the evidence of an approved submission. §5, §6: the enum and the columns. "Still open". History row |
-| [due-diligence-decision.md](due-diligence-decision.md) | R7, R9: a verification by reliance covers and is kept as any other; awaited records hold nothing. R39, R41: the two fields on a party. R45: a third document. History row |
-| [due-diligence-review.md](due-diligence-review.md) | R4, R17 and §4.3: a ninth kind, `RelianceEnded`, as a new rule R16b. R34, R36, R38: the kind on the reads, and who reads it. History row |
-| [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-entities.md](due-diligence-entities.md), [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | A clause each: an address, a source, a structure and an authority may be verified by reliance; identity checks may stand beside it; a link is still for `Electronic` only. History row each |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY14 and §9.1 row 2: its spec and what it decided. §8.1: Q22 confirmed, with the rule ids. §8: Q9 gains the rule ids for a reliance file. §10: the documents the item touches. §11: what was read of S16, S18 and S19. With the code: §1.1 and §3 |
+| [due-diligence-evidence.md](due-diligence-evidence.md) | R24: the fifth method, `relianceArrangement`, and `sourceReference` for it. R26: with the method `Reliance` the caller says that another firm verified. R14, R19: a document that came with verification records is in evidence. R31: `reliance` on a verification, the two fields on a party. R37: a reliance file prints the evidence of an approved submission. History row |
+| [due-diligence-records.md](due-diligence-records.md) | R20: the two fields on a party. R27: a reliance file prints the particulars of an approved submission. History row |
+| [due-diligence-decision.md](due-diligence-decision.md) | R7, R9: a verification by reliance covers and is kept as any other; awaited records hold nothing. R39: the two fields on a party, and the ninth kind. R45: a reliance file prints no rating, reason or note. History row |
+| [due-diligence-review.md](due-diligence-review.md) | R4, R17 and §4.3: a ninth kind, `RelianceEnded`, as a new rule R16b. R38: who reads it. History row |
+| [due-diligence-enhanced.md](due-diligence-enhanced.md), [due-diligence-entities.md](due-diligence-entities.md), [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | A clause each: an address and a source (R24 of the first), a structure and an authority (R29 of the second) may be verified by reliance; a link is still for `Electronic` only (R27 of the third). The rule "Nowhere else" of each (R40, R46, R45): what a reliance file prints of it. History row each |
+| [account-monitoring.md](account-monitoring.md) | R39: a reliance file holds no alert and no suspicion record. History row |
 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R17: the form, the arrangement and `requestedOn` of a row. R18: a due diligence file is whole, and the reliance file is a document of its own. R25, R30: what sections 3 and 8 print. R37, R41, R45, R47, R48: the mark, the two counts and the sentence. R53: a third document. §2 "Out" and "Still open": the line that names KY14. History row |
 | [compliance-role.md](compliance-role.md) | R8: nine permissions. R9: seventeen. §11 "Locked": the set. A new section, History |
 | [migration-batches.md](migration-batches.md), [custody-modes.md](custody-modes.md) | None. Checked at acceptance: a batch creates no record and names no arrangement, and the gate reads the status of a record as before |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a verification by reliance and the reliance file under the due diligence record. History row |
 | [tenants.md](tenants.md) | None: an arrangement is no setting of a Tenant |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The first: the `/users` row names the two routes of verification records and the reliance file, with "no page calls it yet"; `/reliance-arrangements` waits for the portal spec. The second: none |
-| [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | "Still open": the pages of an arrangement, of a verification by reliance and of the reliance file. DD11: a method the page does not know is printed by its name |
-| [architecture.md](../architecture.md) | The ports table: no port for a firm that is relied on. Change log |
-| [api-design.md](../api-design.md) | §3.1: the permission, in the set of the compliance permissions. §6: a row for `/reliance-arrangements`. §7.4: the routes, the method and the new fields. Change log |
-| [domain-model.md](../domain-model.md) | A new section for `RelianceArrangement`; the changed types of §5. Change log |
-| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section for the table and the altered ones. Change log |
-| [glossary.md](../glossary.md) | The four terms: accepted. "Verification (of identity)", "Evidence of identity", "Review reason", "Due diligence file", "Due Diligence Register", "Compliance permissions", "Migration batch" and "Outside party": one clause each |
+| [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | "Still open": the pages of an arrangement, of a verification by reliance and of the reliance file. DD11: a method the page does not know is printed by its name. History row |
+| [architecture.md](../architecture.md) | §6, "Outside parties": a firm that is relied on is not one, and has no port. Changelog |
+| [api-design.md](../api-design.md) | §3.1: the permission, as a ninth row with the mark of the compliance permissions. §6: a row for `/reliance-arrangements`. §7.4: the routes, the method and the new fields. Change log |
+| [domain-model.md](../domain-model.md) | A new section §8.41: `RelianceArrangement` and the changed types of §5. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.37 for the table and the altered ones. Change log |
+| [glossary.md](../glossary.md) | The four terms: accepted. "Verification (of identity)", "Evidence of identity", "Review reason", "Due diligence file", "Due Diligence Register", "Compliance permissions", "ComplianceOfficer", "Migration batch" and "Outside party": one clause each |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | F5: KY14 was written for one firm that relies on a firm outside the platform, and does not need the answer |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built. With the code: §3 and §7, what is built |
