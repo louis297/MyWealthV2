@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertPage } from "@/features/monitoring/AlertPage";
 import type { MonitoringAlert } from "@/features/monitoring/monitoringApi";
 import { admin, customerId, renderPortal } from "@/test/dueDiligence";
-import { feeUser, json, stubBrowser } from "@/test/fees";
+import { feeUser, json, problem, stubBrowser } from "@/test/fees";
 import {
   accountId,
   alertId,
@@ -188,5 +188,131 @@ describe("a closed alert (adviser-portal-account-monitoring AM5)", () => {
     await screen.findByRole("heading", { level: 1, name: "Payer name" });
     expect(screen.queryByRole("link", { name: "Suspicion records that name this alert" })).not.toBeInTheDocument();
     expect(within(document.body).queryByText("This closing made the due diligence record due for review.")).not.toBeInTheDocument();
+  });
+});
+
+describe("the other alerts of the customer and Close (adviser-portal-account-monitoring AM6)", () => {
+  function renderWithClose(alert: MonitoringAlert, others: MonitoringAlert[], answer: () => Response = () => new Response(null, { status: 204 })) {
+    const path = `/monitoring-alerts/${alert.id}`;
+    stubBrowser(path);
+    return renderPortal(admin(), routes, path, (request) => {
+      const url = new URL(request.url);
+      if (request.method === "POST" && url.pathname === "/api/monitoring-alerts/close") {
+        return answer();
+      }
+      if (request.method !== "GET") {
+        return undefined;
+      }
+      if (url.pathname === `/api/monitoring-alerts/${alert.id}`) {
+        return json(alert);
+      }
+      if (url.pathname === "/api/monitoring-alerts") {
+        return json(page([alert, ...others]));
+      }
+      return undefined;
+    });
+  }
+
+  function othersSection() {
+    return screen.getByRole("heading", { name: "Other alerts of this customer" }).closest("section") as HTMLElement;
+  }
+
+  it("lists the other alerts of the customer, the open ones first, with a checkbox on each open one", async () => {
+    const closedOne = newPayeeAlert({ status: "Closed", closed: explained, raisedAt: "2027-01-01T00:00:00Z" });
+    const { requests } = renderWithClose(payerAlert(), [closedOne, handAlert(), ownerAlert()]);
+
+    await screen.findByRole("heading", { name: "Other alerts of this customer" });
+    const table = within(othersSection()).getByRole("table");
+    await within(table).findByText("Raised by a person");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Raised by a person");
+    expect(rows[1]).toHaveTextContent("Owner change");
+    expect(rows[2]).toHaveTextContent("New payee");
+    expect(within(rows[0]).getByRole("checkbox")).toBeInTheDocument();
+    expect(within(rows[2]).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(table).queryByText("Payer name")).not.toBeInTheDocument();
+    const read = requests.map((request) => new URL(request.url)).find((url) => url.pathname === "/api/monitoring-alerts");
+    expect(read?.searchParams.get("customerId")).toBe(customerId);
+  });
+
+  it("says when the customer has no other alert", async () => {
+    renderWithClose(payerAlert(), []);
+    expect(await screen.findByText("No other alert of this customer.")).toBeInTheDocument();
+  });
+
+  it("closes this alert and the ticked ones with an outcome and a required note", async () => {
+    const { requests } = renderWithClose(payerAlert(), [handAlert(), ownerAlert()]);
+
+    const table = within(await screen.findByRole("heading", { name: "Other alerts of this customer" }).then(() => othersSection())).getByRole("table");
+    const handRow = (await within(table).findByText("Raised by a person")).closest("tr") as HTMLElement;
+    fireEvent.click(within(handRow).getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Payer name, raised 2027-01-11")).toBeInTheDocument();
+    expect(within(dialog).getByText("Raised by a person, raised 2027-03-06")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Owner change/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Explained")).not.toBeChecked();
+    expect(within(dialog).getByLabelText("Not explained")).not.toBeChecked();
+    expect(
+      within(dialog).getByText("What your firm knows of the customer accounts for what the alert shows. Nothing follows on the platform."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "It does not. The customer's due diligence record becomes due for review, when it is approved. This does not say that your firm suspects anything.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("One person closes an alert. A closed alert is not opened again. A suspicion is a record of its own, and no outcome names one."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByLabelText("Not explained"));
+    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Sample data: the customer gave no reason." } });
+    const before = requests.filter((request) => request.method === "GET" && new URL(request.url).pathname.startsWith("/api/monitoring-alerts")).length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close the alerts" }));
+
+    await waitFor(() => expect(requests.filter((request) => request.method === "POST")).toHaveLength(1));
+    const posted = requests.find((request) => request.method === "POST") as Request;
+    expect(new URL(posted.url).pathname).toBe("/api/monitoring-alerts/close");
+    expect(await posted.json()).toEqual({
+      alerts: [alertId, handAlert().id],
+      outcome: "Unexplained",
+      note: "Sample data: the customer gave no reason.",
+    });
+    await waitFor(() =>
+      expect(requests.filter((request) => request.method === "GET" && new URL(request.url).pathname.startsWith("/api/monitoring-alerts")).length).toBeGreaterThan(before + 1),
+    );
+  });
+
+  it("sends nothing without an outcome and a note", async () => {
+    const { requests } = renderWithClose(payerAlert(), []);
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close the alerts" }));
+    expect(await within(dialog).findByText("Choose an outcome.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Write what you looked at and what you found.")).toBeInTheDocument();
+    expect(requests.filter((request) => request.method === "POST")).toHaveLength(0);
+  });
+
+  it("shows a refusal in the dialog and reads the alert and the table again", async () => {
+    const { requests } = renderWithClose(payerAlert(), [], () =>
+      problem(400, { title: "Bad Request", errors: { Alerts: ["An alert is no longer open."] } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByLabelText("Explained"));
+    fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Sample data." } });
+    const before = requests.filter((request) => request.method === "GET").length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close the alerts" }));
+
+    expect(await within(dialog).findByText("An alert is no longer open.")).toBeInTheDocument();
+    await waitFor(() => expect(requests.filter((request) => request.method === "GET").length).toBeGreaterThan(before));
+  });
+
+  it("offers no Close for a closed alert", async () => {
+    renderWithClose(payerAlert({ status: "Closed", closed: explained }), []);
+    await screen.findByText("Closed as explained");
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
   });
 });
