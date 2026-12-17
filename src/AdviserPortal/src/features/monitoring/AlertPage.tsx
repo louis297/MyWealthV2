@@ -1,13 +1,23 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
+import { CloseAlertsDialog } from "@/features/monitoring/CloseAlertsDialog";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
-import { useGetMonitoringAlertQuery, type MonitoringAlert } from "@/features/monitoring/monitoringApi";
+import {
+  useCloseAlertsMutation,
+  useGetMonitoringAlertQuery,
+  useGetMonitoringAlertsQuery,
+  type MonitoringAlert,
+} from "@/features/monitoring/monitoringApi";
 import {
   alertSentences,
   alertStatus,
+  alertSummary,
   cannotTell,
   closingLabel,
   extraLines,
@@ -16,6 +26,7 @@ import {
   useMoney,
 } from "@/features/monitoring/monitoringLabels";
 import { canAccessAccounts, canAccessInKindTransfers, canAccessTransactions, canAccessWithdrawals } from "@/features/session/roles";
+import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
 /** The subject of an alert by its kind: the words, its page and who may open it. */
@@ -132,25 +143,156 @@ function AlertBody({ alert }: { alert: MonitoringAlert }) {
 }
 
 /**
+ * adviser-portal-account-monitoring "Other alerts of this customer": the alerts of the Customer of this page but this
+ * one, the open ones first, with a checkbox on each open one for "Close".
+ */
+function OtherAlerts({
+  alert,
+  ticked,
+  onTick,
+}: {
+  alert: MonitoringAlert;
+  ticked: MonitoringAlert[];
+  onTick: (other: MonitoringAlert, on: boolean) => void;
+}) {
+  const money = useMoney();
+  const [page, setPage] = useState(1);
+  const list = useGetMonitoringAlertsQuery({ customerId: alert.customer.id, page, pageSize: 20 }, { refetchOnMountOrArgChange: true });
+  const others = (list.data?.items ?? []).filter((item) => item.id !== alert.id);
+  const ordered = [...others.filter((item) => item.status === "Open"), ...others.filter((item) => item.status !== "Open")];
+  return (
+    <Section title="Other alerts of this customer">
+      {list.data && ordered.length === 0 ? (
+        <Muted>No other alert of this customer.</Muted>
+      ) : (
+        <Card className="gap-0 py-0">
+          <CardContent className="px-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
+                    <span className="sr-only">Close with this alert</span>
+                  </TableHead>
+                  <TableHead>Alert</TableHead>
+                  <TableHead>Raised</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ordered.map((item) => {
+                  const word = alertStatus(item);
+                  const label = `${ruleLabel(item.rule)}, raised ${formatInstant(item.raisedAt)}`;
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        {item.status === "Open" && alert.status === "Open" ? (
+                          <input
+                            type="checkbox"
+                            aria-label={label}
+                            className="size-4 accent-primary"
+                            checked={ticked.some((other) => other.id === item.id)}
+                            disabled={!ticked.some((other) => other.id === item.id) && ticked.length >= 49}
+                            onChange={(event) => onTick(item, event.target.checked)}
+                          />
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="min-w-64 max-w-md whitespace-normal break-words">
+                        <Link to={`/monitoring-alerts/${item.id}`} className={recordLinkClass}>
+                          {ruleLabel(item.rule)}
+                        </Link>
+                        <span className="block text-xs text-muted-foreground">{alertSummary(item, money)}</span>
+                      </TableCell>
+                      <TableCell className="min-w-32 whitespace-normal">
+                        {item.raisedBy ? `${formatInstant(item.raisedAt)} by ${item.raisedBy.name}` : formatInstant(item.raisedAt)}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={word.word} tone={word.tone} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+      {list.data && list.data.totalCount > list.data.pageSize ? (
+        <Pager page={page} pageSize={list.data.pageSize} totalCount={list.data.totalCount} onPage={setPage} />
+      ) : null}
+    </Section>
+  );
+}
+
+/**
  * adviser-portal-account-monitoring "One alert": the alert, its closing or the button to close it, and the other
- * alerts of the Customer.
+ * alerts of the Customer. "Close" closes this alert and every ticked one, at most 50 (R21).
  */
 export function AlertPage() {
   const { id = "" } = useParams();
   const alert = useGetMonitoringAlertQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
+  const [close, closing] = useCloseAlertsMutation();
+  const [ticked, setTicked] = useState<MonitoringAlert[]>([]);
+  const [dialog, setDialog] = useState(false);
+  const [problems, setProblems] = useState<Problems>(noProblems);
   if (alert.isError) {
     return <Muted>Not found</Muted>;
   }
   if (!alert.data) {
     return <Muted>Loading…</Muted>;
   }
-  const word = alertStatus(alert.data);
+  const current = alert.data;
+  const word = alertStatus(current);
+  const toClose = [current, ...ticked];
+
+  async function onConfirm(outcome: string, note: string) {
+    setProblems(noProblems);
+    try {
+      await close({ alerts: toClose.map((item) => item.id), outcome, note }).unwrap();
+      setDialog(false);
+      setTicked([]);
+    } catch (error: unknown) {
+      // errors.Alerts: a colleague closed one in between; the call's tags read the alert and the table again.
+      setProblems(problemsOf(error, ["Alerts", "Outcome", "Note"]));
+    }
+  }
+
   return (
     <Page>
-      <PageHeading title={ruleLabel(alert.data.rule)} description={<StatusBadge status={word.word} tone={word.tone} />} />
+      <PageHeading
+        title={ruleLabel(current.rule)}
+        description={<StatusBadge status={word.word} tone={word.tone} />}
+        actions={
+          current.status === "Open" ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setProblems(noProblems);
+                setDialog(true);
+              }}
+            >
+              Close
+            </Button>
+          ) : null
+        }
+      />
       <Section title="The alert">
-        <AlertBody alert={alert.data} />
+        <AlertBody alert={current} />
       </Section>
+      <OtherAlerts
+        alert={current}
+        ticked={ticked}
+        onTick={(other, on) => setTicked((list) => (on ? [...list, other] : list.filter((item) => item.id !== other.id)))}
+      />
+      {dialog ? (
+        <CloseAlertsDialog
+          alerts={toClose}
+          busy={closing.isLoading}
+          problems={problems}
+          onConfirm={(outcome, note) => void onConfirm(outcome, note)}
+          onClose={() => setDialog(false)}
+        />
+      ) : null}
     </Page>
   );
 }
