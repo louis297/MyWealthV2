@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import type {
+  Address,
   CurrentSubmission,
   Decision,
   Discarded,
@@ -150,6 +151,70 @@ function VerifiedNote({
   );
 }
 
+/** An address in one line: its lines and the name of its country, with a comma between them. */
+export function addressText(address: Pick<Address, "lines" | "countryName">): string {
+  return [...address.lines, address.countryName].join(", ");
+}
+
+/** due-diligence-enhanced R25: line for line, character for character, and the country. */
+function sameAddress(kept: Address | null, now: Address | null) {
+  return (
+    kept !== null &&
+    now !== null &&
+    kept.country === now.country &&
+    kept.lines.length === now.lines.length &&
+    kept.lines.every((line, index) => line === now.lines[index])
+  );
+}
+
+/** What a verification kept of an address or of a source, and whether it equals what the record holds now. */
+function keptEquals(item: Verification, particular: string, now: { address?: Address | null; text?: string | null }) {
+  switch (particular) {
+    case "Address":
+      return sameAddress(item.verified.address, now.address ?? null);
+    case "SourceOfWealth":
+      return item.verified.sourceOfWealth !== null && item.verified.sourceOfWealth === now.text;
+    case "SourceOfFunds":
+      return item.verified.sourceOfFunds !== null && item.verified.sourceOfFunds === now.text;
+    default:
+      return false;
+  }
+}
+
+/**
+ * adviser-portal-due-diligence-enhanced "Relationship" (point 9): beside the address and each source, "Not verified"
+ * when `unverified` names it; otherwise the person and the day of the newest verification in force that names it in
+ * `verifies` and kept what the record holds now; otherwise nothing. `unverified` names only what the level asks for, so the page
+ * compares.
+ */
+function ComparedNote({
+  particular,
+  unverified,
+  verifications,
+  now,
+}: {
+  particular: string;
+  unverified: string[];
+  verifications: Verification[];
+  now: { address?: Address | null; text?: string | null };
+}) {
+  if (unverified.includes(particular)) {
+    return <span className="block text-xs text-status-attention-foreground">Not verified</span>;
+  }
+  const newest = newestCovering(
+    verifications.filter((item) => keptEquals(item, particular, now)),
+    particular,
+  );
+  if (!newest) {
+    return null;
+  }
+  return (
+    <span className="block text-xs text-muted-foreground">
+      verified by {newest.verifiedBy.name} on {newest.verifiedOn}
+    </span>
+  );
+}
+
 const notProvided = "Not provided";
 
 /**
@@ -193,6 +258,9 @@ export function ParticularsBlock({
               ) : (
                 notProvided
               )}
+              {verification ? (
+                <ComparedNote particular="Address" {...verification} now={{ address: person.address }} />
+              ) : null}
             </DetailItem>
           </DetailGrid>
         </CardContent>
@@ -201,7 +269,14 @@ export function ParticularsBlock({
   );
 }
 
-export function RelationshipBlock({ relationship }: { relationship: Relationship }) {
+/** With `verification`, each source has the line of ComparedNote. */
+export function RelationshipBlock({
+  relationship,
+  verification,
+}: {
+  relationship: Relationship;
+  verification?: { unverified: string[]; verifications: Verification[] };
+}) {
   const currencies = useGetCurrenciesQuery();
   const deposits = relationship.expectedDeposits;
   const places = currencies.data?.find((currency) => currency.code === deposits?.currency)?.decimalPlaces;
@@ -211,8 +286,18 @@ export function RelationshipBlock({ relationship }: { relationship: Relationship
         <CardContent>
           <DetailGrid>
             <DetailItem label="Purpose">{relationship.purpose ?? notProvided}</DetailItem>
-            <DetailItem label="Source of funds">{relationship.sourceOfFunds ?? notProvided}</DetailItem>
-            <DetailItem label="Source of wealth">{relationship.sourceOfWealth ?? notProvided}</DetailItem>
+            <DetailItem label="Source of funds">
+              {relationship.sourceOfFunds ?? notProvided}
+              {verification ? (
+                <ComparedNote particular="SourceOfFunds" {...verification} now={{ text: relationship.sourceOfFunds }} />
+              ) : null}
+            </DetailItem>
+            <DetailItem label="Source of wealth">
+              {relationship.sourceOfWealth ?? notProvided}
+              {verification ? (
+                <ComparedNote particular="SourceOfWealth" {...verification} now={{ text: relationship.sourceOfWealth }} />
+              ) : null}
+            </DetailItem>
             <DetailItem label="Expected deposits in a year">
               {deposits ? formatMoney(deposits.amount, deposits.currency, places) : notProvided}
             </DetailItem>
@@ -335,10 +420,27 @@ export function VerificationsTable({
             {verifications.flatMap((item) => {
               const rows = [
                 <TableRow key={item.id}>
-                  <TableCell>
+                  <TableCell className="min-w-64 whitespace-normal">
                     {item.verifies.includes("Name") ? <span className="block">Name: {legalName(item.verified)}</span> : null}
                     {item.verifies.includes("DateOfBirth") ? (
                       <span className="block">Date of birth: {item.verified.dateOfBirth}</span>
+                    ) : null}
+                    {item.verifies.includes("Address") && item.verified.address ? (
+                      <span className="block">
+                        Address:{" "}
+                        {item.verified.address.lines.map((line, index) => (
+                          <span key={index} className="block">
+                            {line}
+                          </span>
+                        ))}
+                        <span className="block">{item.verified.address.countryName}</span>
+                      </span>
+                    ) : null}
+                    {item.verifies.includes("SourceOfWealth") ? (
+                      <span className="block">Source of wealth: {item.verified.sourceOfWealth}</span>
+                    ) : null}
+                    {item.verifies.includes("SourceOfFunds") ? (
+                      <span className="block">Source of funds: {item.verified.sourceOfFunds}</span>
                     ) : null}
                   </TableCell>
                   <TableCell>

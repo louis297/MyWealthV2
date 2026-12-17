@@ -340,6 +340,15 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
   );
 }
 
+/** What is unverified on the Customer party, and its verifications: the sources belong to it (due-diligence-enhanced R23). */
+function customerVerification(record: DueDiligenceRecord, evidence: Evidence) {
+  const party = record.parties.find((item) => item.role === "Customer");
+  return {
+    unverified: party?.unverified ?? [],
+    verifications: evidence.parties.find((item) => item.id === party?.id)?.verifications ?? [],
+  };
+}
+
 /** adviser-portal-due-diligence "Particulars and relationship": the content of the current submission. */
 function Particulars({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
   if (record.parties.length === 0) {
@@ -374,7 +383,7 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
           }}
         />
       ))}
-      <RelationshipBlock relationship={record.relationship} />
+      <RelationshipBlock relationship={record.relationship} verification={customerVerification(record, evidence)} />
       <LevelBlock level={record.level} enhanced={record.enhanced} indicators={record.indicators} />
     </>
   );

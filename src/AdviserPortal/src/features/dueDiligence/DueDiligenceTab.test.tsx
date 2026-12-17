@@ -711,7 +711,7 @@ describe("the verification of the address and of the sources on the tab (adviser
     const table = (await screen.findByRole("heading", { name: "Verifications" })).closest("section")!.querySelector("table")!;
     const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
     expect(rows[0].cells[0]).toHaveTextContent("Address: 12 Example StreetSydney NSW 2000Australia");
-    expect(rows[2].cells[0]).toHaveTextContent(`Source of wealth: ${sourceOfWealth}Source of funds: ${sourceOfFunds}`);
+    expect(rows[1].cells[0]).toHaveTextContent(`Source of wealth: ${sourceOfWealth}Source of funds: ${sourceOfFunds}`);
     expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toBeInTheDocument();
   });
 });

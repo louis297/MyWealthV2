@@ -128,7 +128,8 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       );
 
       expect(await screen.findByLabelText("Date of birth")).toBeDisabled();
-      expect(screen.getByText("Not on the record yet.")).toBeInTheDocument();
+      // The date of birth, and the source of wealth that the fixture does not state (adviser-portal-due-diligence-enhanced ED12).
+      expect(screen.getAllByText("Not on the record yet.")).toHaveLength(2);
       expect(screen.getByLabelText("Name")).not.toBeDisabled();
     });
 
