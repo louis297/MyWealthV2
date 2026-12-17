@@ -1,7 +1,7 @@
 import type { StateWord } from "@/features/dueDiligence/dueDiligenceLabels";
 
-// adviser-portal-due-diligence-screening "Words and tones". No word here says that a Customer "is" a politically exposed
-// person, "is sanctioned" or "is clear" (SC18): a word says what a list returned and what a person decided.
+// adviser-portal-due-diligence-screening "Words and tones". No word here puts a Customer on a list or takes one off it
+// (SC18): a word says what a list returned and what a person decided.
 
 /** The state of the screening of a record (`screening.state`), a line of text and not a badge. */
 export function screeningStateLabel(state: string): string {
