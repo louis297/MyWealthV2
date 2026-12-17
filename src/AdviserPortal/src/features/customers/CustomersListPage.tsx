@@ -14,6 +14,7 @@ import {
   localDay,
   notApprovedStatuses,
   recordStatus,
+  relationshipEndedWord,
   restrictedWord,
 } from "@/features/dueDiligence/dueDiligenceLabels";
 import { reviewDueWord } from "@/features/review/reviewLabels";
@@ -227,6 +228,8 @@ export function CustomersListPage() {
                     <div className="flex flex-wrap gap-1">
                       <StatusBadge status={item.status} tone={personStatusTone(item.status)} />
                       {item.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
+                      {/* adviser-portal-due-diligence-file DF1: the mark, with no day and no filter (point 7). */}
+                      {item.relationship ? <StatusBadge status={relationshipEndedWord.word} tone={relationshipEndedWord.tone} /> : null}
                     </div>
                   </TableCell>
                   <TableCell>

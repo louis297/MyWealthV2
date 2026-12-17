@@ -457,3 +457,11 @@ export function mechanismLabel(mechanism: string): string {
 
 /** R30: beside every "Open" of a link. */
 export const openLinkStopsNothing = "An open link stops nothing.";
+
+/** adviser-portal-due-diligence-file "Words and tones": a statement of the firm; nothing waits for anyone. */
+export const relationshipEndedWord: StateWord = { word: "Relationship ended", tone: "neutral" };
+
+/** The line of the header of the customer page, and the start of the sentence of the section (DF1, DF2). */
+export function relationshipEndedLine(relationship: { endedOn: string; keepUntil: string }): string {
+  return `The business relationship ended on ${relationship.endedOn}. Records kept until ${relationship.keepUntil}.`;
+}

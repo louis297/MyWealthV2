@@ -32,7 +32,7 @@ import { personStatusTone } from "@/shared/status/personStatus";
 import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatAmount } from "@/shared/format/money";
-import { restrictedWord } from "@/features/dueDiligence/dueDiligenceLabels";
+import { relationshipEndedLine, relationshipEndedWord, restrictedWord } from "@/features/dueDiligence/dueDiligenceLabels";
 import { TellTheFirmButton } from "@/features/monitoring/TellTheFirm";
 
 function isStatus(error: unknown, status: number) {
@@ -97,6 +97,7 @@ export function CustomerDetailPage() {
               <span>{data.email}</span>
               <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
               {data.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
+              {data.relationship ? <StatusBadge status={relationshipEndedWord.word} tone={relationshipEndedWord.tone} /> : null}
             </span>
           }
           actions={
@@ -122,6 +123,8 @@ export function CustomerDetailPage() {
             </>
           }
         />
+        {/* adviser-portal-due-diligence-file DF1: under the line of the email, on every tab. */}
+        {data.relationship ? <p className="text-sm">{relationshipEndedLine(data.relationship)}</p> : null}
         <p className="text-xs text-muted-foreground">
           {`Created ${data.created.slice(0, 10)} · Id `}
           <RecordId id={data.id} />
