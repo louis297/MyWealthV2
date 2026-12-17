@@ -111,6 +111,8 @@ describe("nothing of an alert on the pages of an Adviser (adviser-portal-account
   it("changes nothing on the customer page after Tell the firm", async () => {
     renderPage(adviserMe());
     await screen.findByRole("heading", { name: "Particulars" });
+    // The currencies are read after the record: the amounts take their decimal places then.
+    await screen.findByText("60,000.00 NZD");
     const before = document.body.textContent;
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByLabelText("What you saw"), { target: { value: "Sample data." } });
