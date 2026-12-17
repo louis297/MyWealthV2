@@ -29,7 +29,7 @@ Since KY9 a person of the firm can ask the Tenant's identity check provider abou
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut gives a result a tick, a colour or a verdict, says that an identity "was verified by" a provider, or says that a link "was matched" (due-diligence-identity-checks R25, R31; roadmap P1, P9). A result says what a source answered. A verification and a link are what a person of the firm stated.
 
@@ -376,6 +376,41 @@ Each point states the recommendation, which the sections above are written by, a
 
 ---
 
+### Found while building
+
+- **"Ask for a check" carries `?party=` for a related party only**, as the other buttons of the evidence do; the form of the Customer party has none.
+- **The form of a check returns with a state of the router**, which the table of checks reads to say "The answer comes within a few minutes. Open this page again to see it." Nothing of it is stored.
+- **The statement of a check is shown once the day of the consent is typed**; the sentence under it is always shown.
+- **The form of a check for an entity** reads "An identity check is of a person. An entity has none.", with the link back, in the place of the form.
+- **The body of a verification leaves `link` out for a method other than an electronic check**, as it leaves `identityChecks` out with none ticked. For an electronic check, "Not stated" sends `link` `null`.
+- **The note of a link is labelled "Note of the link"**, beside the note of the verification.
+- **No choice of the list of deposits is preselected**, "No deposit" included, and the note is marked required while no deposit is chosen. An amount is printed with the decimal places of its currency.
+- **"Complete the link" is on the tab and on the page of a party.** The page of a submission has no action (DD21), so it shows an open link with no button.
+- **The receipt of a first payment is a link for a role that opens the page of a Transaction**, a TenantAdmin and an Adviser; for a ComplianceOfficer it is text until [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) lands.
+- **The line of an open link beside the Customer party is inside the block Particulars**, for a person and for an entity.
+- **The guard tests of IC17 and IC18 held from the start.**
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: the radio of a mechanism, of a deposit and of a document stood in the middle of a label of two lines. It is on the first line now. At a narrow window the tables of checks and of verifications scroll as the other tables do, and the lines under a row wrap at the width of the table.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligence.tsx`, with the check item of due-diligence-identity-checks §8.1.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The calls and the words | `features/dueDiligence/dueDiligenceApi.ts`, `dueDiligenceLabels.ts` | — |
+| The table of checks, "Ask for a check" and "Cancel" (IC1 to IC5) | `features/dueDiligence/IdentityChecks.tsx`, `PartyEvidence.tsx` | `IdentityChecks.test.tsx` |
+| The form of a check (IC6, IC7) | `features/dueDiligence/IdentityCheckForm.tsx`; `features/customers/customerPageRoutes.tsx` | `IdentityCheckForm.test.tsx`, `app/complianceOfficer.test.tsx` |
+| The checks, the source and the link on the form of a verification (IC8 to IC10) | `features/dueDiligence/VerificationForm.tsx` | `VerificationForm.test.tsx`, `VerificationLink.test.tsx` |
+| The lines under a verification (IC11, IC16) | `features/dueDiligence/VerificationLinkLines.tsx`, `dueDiligenceParts.tsx`, `SubmissionPage.tsx` | `VerificationLink.test.tsx` |
+| The form of a link (IC12, IC13) | `features/dueDiligence/LinkForm.tsx` | `LinkForm.test.tsx` |
+| An open link (IC14) | `features/dueDiligence/DueDiligenceTab.tsx`, `DecisionCard.tsx` | `VerificationLink.test.tsx` |
+| The page of a document (IC15) | `features/dueDiligence/IdentityDocumentPage.tsx` | `IdentityDocumentPages.test.tsx` |
+| The words, what stays in the browser (IC17, IC18) | — | `dueDiligenceWords.test.ts`, `DueDiligenceBrowser.test.tsx` |
+
+---
+
 ## Still open
 
 - A list of the open links of the firm.
@@ -410,3 +445,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The ten points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in seven cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

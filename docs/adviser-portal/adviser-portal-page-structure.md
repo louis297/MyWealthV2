@@ -544,3 +544,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) | Routes: `/customers/:id/due-diligence/parties/new`, `/customers/:id/due-diligence/parties/:partyId` and `/customers/:id/due-diligence/parties/:partyId/edit`. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md) | The three routes landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) | Routes: `/customers/:id/due-diligence/identity-checks/new` and `/customers/:id/due-diligence/verifications/:verificationId/link`. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](adviser-portal-due-diligence-identity-checks.md) | The two routes landed as written. No rule changed |

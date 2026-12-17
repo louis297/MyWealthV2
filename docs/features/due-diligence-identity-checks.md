@@ -584,14 +584,9 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant. The staff pages are [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) (accepted 2026-12-18, not landed). What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant. The staff pages are [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) (accepted 2026-12-18, landed 2026-12-18). What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
 
-Until that spec lands, the pages of KY4 meet this slice as follows:
-
-- **The verification form** records an electronic verification with a typed source, as today. It sends no `identityChecks` and no `link`, and both are optional, so it works unchanged.
-- **A check is asked for, read and cancelled over the API only**, and a link is stated and completed there. The tab shows a verification that rests on a check as an electronic verification with no source.
-- **Removing a document** that a pending check names shows the detail of `document_in_evidence`, as it shows the detail of any problem (api-design C7).
-- **The decision card** does not show `linkOpen`. A firm that links by first payment does not rely on the platform to show an open link until the portal spec lands.
+Since the staff pages landed (2026-12-18), the evidence of each person has a table of its identity checks with what each source said, "Ask for a check" as a form with the choice of a document and the consent, and "Cancel"; the form of a verification lists the checks it may rest on and has a section for the link; "Complete the link" is a form with the choice of a deposit for a link by first payment; an open link is said beside the party, on the status card and on the decision card; and the page of a document says that a check that waits holds its removal.
 
 ### 9.1 Seeds, fixtures and hosting
 
@@ -847,3 +842,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R27: a verification by reliance takes no link. R45: what a reliance file prints of a check and of a link. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | §9: the staff pages are that file. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | The staff pages landed. §9: the bullets of the pages until then are a paragraph of what the pages do now. No rule changed |

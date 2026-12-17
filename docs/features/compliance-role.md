@@ -679,3 +679,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | R23: the three routes of a related party. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | R23: the three routes landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | R23: the two routes of an identity check and of a link. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | R23: the two routes landed as written. No rule changed |
