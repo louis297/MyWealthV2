@@ -1117,6 +1117,7 @@ export const tenant: Tenant = {
   rowVersion: "AAAA",
   created: "2026-01-01T00:00:00Z",
   riskRatings,
+  recordKeeping: { retentionYears: 5, reviewOverdueDays: 30 },
 };
 
 /**

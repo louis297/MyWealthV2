@@ -36,3 +36,29 @@ export function CustodialGateSentence({ gate, customerId }: { gate: CustodialGat
   }
   return null;
 }
+
+/**
+ * adviser-portal-due-diligence-file "No account while an end is in force": the server refuses an account of either
+ * custody mode, and a reopen, with `business_relationship_ended` (due-diligence-file-and-register R7). The sentence is
+ * said first: the server checks the end before the gate of due diligence.
+ */
+export function relationshipEnded(customer: Customer | undefined): boolean {
+  return Boolean(customer?.relationship);
+}
+
+/** The sentence of an end in force; a TenantAdmin, who may withdraw it, gets the link to the section of the tab. */
+export function RelationshipEndedSentence({ customerId, withLink }: { customerId: string; withLink: boolean }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      An account can be opened once the end of the business relationship is withdrawn.
+      {withLink ? (
+        <>
+          {" "}
+          <Link to={`/customers/${customerId}/due-diligence#relationship-end`} className={recordLinkClass}>
+            End of the business relationship
+          </Link>
+        </>
+      ) : null}
+    </p>
+  );
+}

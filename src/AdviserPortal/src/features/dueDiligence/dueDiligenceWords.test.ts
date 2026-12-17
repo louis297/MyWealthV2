@@ -89,3 +89,17 @@ describe("the words of the identity checks (adviser-portal-due-diligence-identit
     }
   });
 });
+
+describe("the words of an end and of a file (adviser-portal-due-diligence-file DF11)", () => {
+  it("never says delete, destroy or expires of a record, and says Records kept until", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) =>
+      [...text.matchAll(/\b(?:deleted?|destroy(?:ed)?|expires)\b/gi)]
+        // The column Expires of a document is the expiry of the document, not of a record.
+        .filter((match) => !text.slice(Math.max(0, match.index - 11), match.index + match[0].length + 12).includes("<TableHead>Expires</TableHead>"))
+        .filter((match) => !/\.(?:delete|destroy)\b|method: "DELETE"|DELETE"/i.test(text.slice(Math.max(0, match.index - 10), match.index + match[0].length + 2)))
+        .map((match) => `${file}: …${text.slice(Math.max(0, match.index - 20), match.index + 30)}…`),
+    );
+    expect(found).toEqual([]);
+    expect(Object.values(sources).join("\n")).toContain("Records kept until");
+  });
+});
