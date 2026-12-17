@@ -361,3 +361,4 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-17 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | "Waiting for someone": a line Review reasons, third, and six counts; an Adviser has the panel with that one line. WF6, WF7, WF8, WF15. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | The line Review reasons, the six counts and the panel of an Adviser landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | "Waiting for someone": a line Alerts, fourth, and seven counts; nothing of a suspicion record. WF6, WF7, WF8, WF15. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) | The line Alerts and the seven counts landed as written. No rule changed |

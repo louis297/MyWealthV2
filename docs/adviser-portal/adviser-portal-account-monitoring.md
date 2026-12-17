@@ -33,7 +33,7 @@ Since KY10 the `worker` writes alerts every 15 minutes, and they are read and cl
 
 It needs **one server change**, in "Server part": the prefixes `/monitoring-alerts` and `/suspicion-records` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that an alert is a finding, that a Customer did something "unusual" or "suspicious", or that a closing "cleared" anyone (account-monitoring R7, R24, R29; roadmap P9). And no page that an Adviser or a Customer can open says that a Customer has an alert or a suspicion record (R27, R37; roadmap P8).
 
@@ -464,6 +464,38 @@ Each point states the recommendation, which the sections above are written by, a
 
 ---
 
+### Found while building
+
+- **The account activity follows the block "Level of due diligence"**, which ED7 of the enhanced pages puts next to Relationship. The section of the account activity and DD10 say so since cut 5.
+- **"Tell the firm" is in the header for a ComplianceOfficer too**, beside no "Edit" and no "Disable". The dialog asks for the note before it sends ("Write what you saw."), and "Done" closes it after "Sent.". The test of the page of a submission lists the button among those of the header.
+- **The dialog of a closing asks for an outcome and a note before it sends** ("Choose an outcome.", "Write what you looked at and what you found."). A refusal of the server is shown in the dialog, and the call's tags read the alert, the table and the count again.
+- **The other alerts of a Customer are read 20 to a page**, with the server's pager, and the open ones are put first within the page.
+- **The form of a suspicion record reads the Customer item** for the name of a Customer of the address, and up to 100 alerts of the Customer for the checkboxes. The page of a record names its alerts by their rule and day from the same read, and "An alert" for one that is not on it. The form leaves the checks of a day and of the grounds to the server, whose refusals are shown at their fields.
+- **AB2 is met by the cache of reads:** the two reads of a suspicion record are dropped as soon as no page uses them, and each page reads again when it opens. A sign-out leaves nothing of them.
+- **A review reason of the kind `MonitoringAlert` names its rule** from the `detail`; a rule the page does not know is printed by its name.
+- **The guard tests of AM14 and AM15 held from the start.** The test that the page of a record names no day leaves out the grounds, which are the firm's own words.
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: nothing needed a change. At a narrow window the tables of alerts and of records scroll as the other tables do.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/monitoring.tsx`, with the bodies of account-monitoring §8.1. The server part is `src/BffAdviserPortal/ApiProxy.cs`, tested in `tests/Application.FunctionalTests/Bff/BffApiTests.cs` and `BffCustomer/CustomerBffTests.cs`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The calls and the words | `features/monitoring/monitoringApi.ts`, `monitoringLabels.ts` | — |
+| The list of alerts (AM3) | `features/monitoring/AlertsPage.tsx` | `AlertsPage.test.tsx` |
+| One alert, the other alerts and Close (AM4 to AM6) | `features/monitoring/AlertPage.tsx`, `CloseAlertsDialog.tsx` | `AlertPage.test.tsx` |
+| Tell the firm (AM7, AM8) | `features/monitoring/TellTheFirm.tsx`; `features/customers/CustomerDetailPage.tsx` | `TellTheFirm.test.tsx` |
+| The account activity (AM9) | `features/monitoring/AccountActivitySection.tsx`; `features/dueDiligence/DueDiligenceTab.tsx` | `AccountActivity.test.tsx` |
+| The suspicion records (AM10 to AM12) | `features/monitoring/SuspicionRecordsPage.tsx`, `SuspicionRecordForm.tsx`, `SuspicionRecordPage.tsx` | `SuspicionRecords.test.tsx` |
+| The nav, the count, the Dashboard line and the routes (AM1, AM2) | `layouts/navGroups.ts`, `navCounts.ts`, `ShellLayout.tsx`; `features/dashboard/WaitingPanel.tsx`; `app/router.tsx` | `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx`, `app/router.test.tsx`, `app/complianceOfficer.test.tsx` |
+| A review reason of an alert (AM13) | `features/review/reviewLabels.ts`, `ReviewPage.tsx`, `ReviewReasonsPage.tsx` | `ReviewPage.test.tsx`, `ReviewReasonsPage.test.tsx` |
+| The words, what stays in the browser (AM14, AM15) | — | `monitoringWords.test.ts`, `MonitoringBrowser.test.tsx` |
+
+---
+
 ## Still open
 
 - The monitoring settings of a Tenant in the Back Office.
@@ -503,3 +535,5 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | "The account activity": after the block Level of due diligence, which ED7 puts next to Relationship |
+| 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
