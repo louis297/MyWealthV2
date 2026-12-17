@@ -556,6 +556,92 @@ export function evidence(
 
 export const noEvidence: Evidence = { parties: [], upload };
 
+export const trustDeedId = "d0c00000-0000-0000-0000-000000000010";
+export const robinPassportId = "d0c00000-0000-0000-0000-000000000011";
+export const formerPartyId = "f0f00000-0000-0000-0000-000000000001";
+export const entityVerificationId = "7e700000-0000-0000-0000-000000000010";
+
+/** An entity document of the trust (due-diligence-entities R28). */
+export function trustDeed(overrides: Partial<IdentityDocument> = {}): IdentityDocument {
+  return passport({
+    id: trustDeedId,
+    type: "TrustDeed",
+    group: "Entity",
+    description: "Deed of the Harper Family Trust, 2 June 2015",
+    issuingCountry: null,
+    issuingCountryName: null,
+    number: null,
+    issueDate: "2015-06-02",
+    expiryDate: null,
+    expired: null,
+    sameNumber: { customers: [], elsewhere: false },
+    copies: [],
+    inEvidence: true,
+    recordedAt: "2027-02-01T21:40:00Z",
+    ...overrides,
+  });
+}
+
+/** A verification of the name and the structure of the trust, as it kept them. */
+export function entityVerification(overrides: Partial<Verification> = {}): Verification {
+  return verification({
+    id: entityVerificationId,
+    method: "CertifiedCopy",
+    verifies: ["Name", "Structure"],
+    verified: {
+      ...keptNothing,
+      legalName: "Harper Family Trust",
+      registrationNumber: null,
+      legalForm: "Discretionary family trust",
+      country: "NZ",
+      countryName: "New Zealand",
+      formedOn: "2015-06-02",
+      structure: trustStructure,
+      authority: null,
+    },
+    documents: [trustDeedId],
+    verifiedOn: "2027-02-01",
+    note: "The deed names three trustees and gives Robin and Jamie the power to appoint.",
+    recordedAt: "2027-02-01T21:45:00Z",
+    ...overrides,
+  });
+}
+
+/** The evidence of the trust's four parties: the deed of the trust and Robin's passport, and `former` after them. */
+export function trustEvidence(
+  customer: { documents?: IdentityDocument[]; verifications?: Verification[]; unverified?: string[] } = {},
+  former: Evidence["parties"] = [],
+): Evidence {
+  return {
+    parties: [
+      {
+        id: trustPartyId,
+        kind: "Entity",
+        role: "Customer",
+        former: false,
+        underDueDiligence: true,
+        unverified: customer.unverified ?? ["Name", "Structure"],
+        documents: customer.documents ?? [trustDeed()],
+        verifications: customer.verifications ?? [],
+      },
+      {
+        id: robinId,
+        kind: "Person",
+        role: "Related",
+        former: false,
+        underDueDiligence: true,
+        unverified: ["Name", "DateOfBirth", "Authority"],
+        documents: [passport({ id: robinPassportId, inEvidence: false })],
+        verifications: [],
+      },
+      { id: jamieId, kind: "Person", role: "Related", former: false, underDueDiligence: true, unverified: ["Name", "DateOfBirth"], documents: [], verifications: [] },
+      { id: trusteeCompanyId, kind: "Entity", role: "Related", former: false, underDueDiligence: false, unverified: [], documents: [], verifications: [] },
+      ...former,
+    ],
+    upload,
+  };
+}
+
 export function submissionLine(overrides: Partial<Submission> = {}): Submission {
   return {
     number: 1,
