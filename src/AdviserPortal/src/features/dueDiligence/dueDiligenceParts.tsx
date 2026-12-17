@@ -493,6 +493,15 @@ export function LevelBlock({
                 <DetailItem label="The firm examines">
                   <Lines items={enhanced.examines.map(examinedLabel)} />
                 </DetailItem>
+                {enhanced.riskMitigated ? (
+                  // adviser-portal-due-diligence-entities "Level of due diligence" (due-diligence-entities R27).
+                  <DetailItem label="Satisfied without verification">
+                    <Prose>{enhanced.riskMitigated}</Prose>
+                    <span className="block text-muted-foreground">
+                      The record asks for no verification of an address or of a source while this stands.
+                    </span>
+                  </DetailItem>
+                ) : null}
               </>
             ) : null}
             {indicators !== undefined ? (
