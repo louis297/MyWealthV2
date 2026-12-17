@@ -32,7 +32,7 @@ Since KY8 a record may be of a `Company` or a `Trust` and may name up to 29 rela
 
 It needs **one server change**, in "Server part": a name on a former party of the evidence read. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut works out who is a beneficial owner, marks a trustee as one, or says that every person behind a Customer was found (due-diligence-entities R22; roadmap P1). A page shows what a person of the firm stated, and asks for what the record lacks.
 
@@ -471,6 +471,41 @@ Each point states the recommendation, which the sections above are written by, a
 - **The page of a submission links a party to its page of today**, which shows the party as it is now, or as a former party. What it was in the submission is on the page of the submission.
 - **`holdsLogin` moves by two entries of one body.** The server refuses two parties that hold it (R19), so the form unticks the other.
 
+### Found while building
+
+- **The name of a former party is left out when it has none**, as the other fields of the evidence read that may be null are, and not sent as `null`. S1 and due-diligence-entities R43 say so; a page reads a missing name as `null` and prints "Former party".
+- **"Take out of the record" landed with the page of a party**, in the cut of EN12, since its button is on that page; the cut of the form of a party wired the route of the page to a stub, so that a save of a changed party could return to it.
+- **The lines of "What is still to do" have the name of the party first for every record but an individual with no related party**, the Customer party's lines too ("Example Harper Family Trust: structure is not verified."), so that the lines of an individual's record read as before (EN20). A label after the name starts with a small letter.
+- **The kind of holder is text once the record has an approval, or its status is `Approved` or `Declined`.** The page cannot see a declined submission behind a change otherwise; the server's 400 `errors.HolderKind` covers the rest, as "Found while writing" says.
+- **The statement of a trust is sent only for a trust**: `riskMitigated` is in the enhanced part of a trust, `null` when it is not shown, and is left out of the enhanced part of an individual and of a company, whose body is the one of today.
+- **`errors.Country` of an entity is shown under "Formed under the law of".** The server names the country of the entity and the country of an address with the same key; the form of a person shows it under the country of the address, as before.
+- **The page of a submission reads the kind of holder from the staff read**: an item of a submission carries none, and every decided submission has the kind of the record (due-diligence-entities R6).
+- **The form of a document for a party returns to the page of the party after a 201** (EN13); with no party it opens the page of the new document, as DD15 says. Its copies are added from that page.
+- **The statement of a verification of an entity with no registration number** reads "the legal name Harper Family Trust, with no registration number".
+- **The evidence of one party is a component of its own**, `PartyEvidence.tsx`, which the tab draws for the Customer party and the page of a party for that party; the small parts of the forms of the record and of a party are in `formFields.tsx`. A former party has no button of a document either.
+- **The verifications table shows what a verification of an entity or of an authority kept**: the legal name and the registration number, the legal form, the country and the day formed with the text of the structure under them, and the authority.
+- **A test of the form of a verification** opened it for a related party with no `?party=`; under EN13 that is the Customer party, and the test names the party in the address now.
+- **The guard tests of EN21 and EN22 held from the start.** The words test allows "marks no one as a beneficial owner", the sentence of the form of a party.
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: the sentence under "Satisfied without verification" broke inside a word, the column "What it is" shrank to a word a line at a narrow window, and the link to the Screening page of a party read as a heading. The sentence wraps between words, the two tables of related parties have a least width and scroll as the other tables do, and the link is in a sentence.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligence.tsx`, with the staff item of due-diligence-entities §8.1. The server part is `src/Application/DueDiligence/GetCustomerEvidence.cs` and `EvidenceDto.cs`, tested in `tests/Application.FunctionalTests/DueDiligence/EntityEvidenceTests.cs`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The reads, the write and the words | `features/dueDiligence/dueDiligenceApi.ts`, `recordWrite.ts`, `dueDiligenceLabels.ts` | `recordWrite.test.ts` |
+| The form of the record (EN1 to EN4, EN20) | `features/dueDiligence/DueDiligenceRecordForm.tsx`, `formFields.tsx` | `DueDiligenceRecordForm.test.tsx` |
+| The tab (EN9 to EN11, EN16, EN18) | `features/dueDiligence/DueDiligenceTab.tsx`, `PartyEvidence.tsx`, `dueDiligenceParts.tsx` | `DueDiligenceTab.test.tsx` |
+| The form of a party (EN5 to EN7) | `features/dueDiligence/PartyForm.tsx`; `features/customers/customerPageRoutes.tsx` | `PartyForm.test.tsx`, `app/complianceOfficer.test.tsx` |
+| The page of a party (EN8, EN12, EN16) | `features/dueDiligence/PartyPage.tsx` | `PartyPage.test.tsx` |
+| The forms of a document and of a verification (EN13 to EN15) | `features/dueDiligence/IdentityDocumentForm.tsx`, `VerificationForm.tsx` | `IdentityDocumentPages.test.tsx`, `VerificationForm.test.tsx` |
+| The page of a submission (EN17) | `features/dueDiligence/SubmissionPage.tsx` | `SubmissionPage.test.tsx` |
+| The tax profile form (EN19) | `features/interest/TaxDetailsSection.tsx`, `interestApi.ts` | `features/interest/InterestPortal.test.tsx` |
+| The words, what stays in the browser (EN21, EN22) | — | `dueDiligenceWords.test.ts`, `DueDiligenceBrowser.test.tsx` |
+
 ---
 
 ## Still open
@@ -511,3 +546,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in seven cuts, "Take out of the record" with the page of a party. "Found while building" and "Where the code and its tests are" added. S1 and R43: a missing name is left out. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

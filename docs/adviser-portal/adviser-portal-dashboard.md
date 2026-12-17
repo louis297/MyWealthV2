@@ -657,3 +657,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-14 | [adviser-portal-due-diligence](adviser-portal-due-diligence.md) | Routes: the tab Due diligence and the routes under it. D5: six tabs. D17, D21: the Custodial option for a Customer who is restricted or not approved. D34: the label of `CustomerRestricted`. Due diligence pages. Accepted, not landed |
 | 2026-12-14 | [adviser-portal-due-diligence](adviser-portal-due-diligence.md) | Landed: the routes of the tab Due diligence, D5 (six tabs), D17, D21 and D34 as built. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities](adviser-portal-due-diligence-entities.md) | D58: the rate select lists the rates of the read, and the sentence of a company. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-entities](adviser-portal-due-diligence-entities.md) | Landed: D58 as built. No rule changed |

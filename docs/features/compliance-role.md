@@ -677,3 +677,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | R23: the two routes of the review pages and the item Review reasons in the group Compliance. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | R23: the two routes and the item Review reasons landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | R23: the three routes of a related party. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-entities.md](../adviser-portal/adviser-portal-due-diligence-entities.md) | R23: the three routes landed as written. No rule changed |
