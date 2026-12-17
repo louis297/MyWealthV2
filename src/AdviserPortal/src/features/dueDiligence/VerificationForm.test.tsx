@@ -2,7 +2,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adviserMe,
+  cancelledCheck,
+  checkId,
+  checksEvidence,
   customerId,
+  identityCheck,
+  pendingCheck,
+  staleCheckId,
   enhancedRecord,
   enhancedRelationship,
   evidence,
@@ -117,13 +123,15 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
         screen.getByText("Your firm received a certified copy. Choose at least one document that is recorded as a certified copy."),
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Electronic check")).toBeInTheDocument();
-      expect(screen.getByText("An electronic source or an identity service answered, outside this platform. Name the source.")).toBeInTheDocument();
+      expect(
+        screen.getByText("An electronic source or an identity service answered. Tick the identity checks, or name the source of a check made outside the platform."),
+      ).toBeInTheDocument();
       expect(screen.getByLabelText("Other")).toBeInTheDocument();
       expect(screen.getByText("Anything else your firm's programme allows. Say in the note what was done.")).toBeInTheDocument();
       expect(screen.getByLabelText("Passport, New Zealand, *****4567")).toBeInTheDocument();
       expect(screen.getByLabelText("Driver licence, New Zealand, ****1234, certified copy")).toBeInTheDocument();
       expect(screen.getByLabelText("Verified on")).toHaveValue(today());
-      expect(screen.queryByLabelText("Source")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Source( \(required\))?$/)).not.toBeInTheDocument();
       expect(
         screen.getByText("The platform records your statement. It does not check whether this is enough under your firm's programme."),
       ).toBeInTheDocument();
@@ -146,11 +154,11 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       renderAt(formPath, world());
 
       fireEvent.click(await screen.findByLabelText("Electronic check"));
-      expect(screen.getByLabelText("Source")).toBeInTheDocument();
+      expect(screen.getByLabelText("Source (required)")).toBeInTheDocument();
       expect(screen.getByLabelText("Source reference")).toBeInTheDocument();
       expect(screen.getByLabelText("Note")).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText("Other"));
-      expect(screen.queryByLabelText("Source")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Source( \(required\))?$/)).not.toBeInTheDocument();
       expect(screen.getByLabelText("Note (required)")).toBeInTheDocument();
     });
 
@@ -213,13 +221,13 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
 
       fireEvent.click(await screen.findByLabelText("Name"));
       fireEvent.click(screen.getByLabelText("Electronic check"));
-      fireEvent.change(screen.getByLabelText("Source"), { target: { value: "Example Identity Service" } });
+      fireEvent.change(screen.getByLabelText("Source (required)"), { target: { value: "Example Identity Service" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
       expect(await screen.findByText("The record changed. Check the particulars below, then save again.")).toBeInTheDocument();
       expect(await screen.findByText("You are stating that you verified: the name Jordan Mere Lee-Smith.")).toBeInTheDocument();
       expect(screen.getByLabelText("Name")).toBeChecked();
-      expect(screen.getByLabelText("Source")).toHaveValue("Example Identity Service");
+      expect(screen.getByLabelText("Source (required)")).toHaveValue("Example Identity Service");
       expect(requestsTo(requests, "POST", postPath)).toHaveLength(1);
     });
 
@@ -464,5 +472,107 @@ describe("a verification of a party (adviser-portal-due-diligence-entities EN13,
     expect(within(cell).getByText("Name: Harper Family Trust")).toBeInTheDocument();
     expect(within(cell).getByText("Structure: Discretionary family trust, New Zealand, formed on 2015-06-02")).toBeInTheDocument();
     expect(within(cell).getByText(trustStructure)).toBeInTheDocument();
+  });
+});
+
+describe("the identity checks a verification rests on (adviser-portal-due-diligence-identity-checks IC8, IC9)", () => {
+  const checksWorld = () =>
+    world({
+      evidence: checksEvidence(
+        [
+          cancelledCheck(),
+          identityCheck(),
+          identityCheck({ id: staleCheckId, matchesParticulars: false, inEvidence: false }),
+          pendingCheck(),
+        ],
+        { verifications: [] },
+      ),
+    });
+
+  function checksList() {
+    return screen.getByRole("group", { name: "Identity checks this rests on" });
+  }
+
+  it("lists the answered checks of the particulars while Name or Date of birth is ticked, for every method", async () => {
+    renderAt(formPath, checksWorld());
+
+    await screen.findByLabelText("Name");
+    expect(screen.queryByRole("group", { name: "Identity checks this rests on" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Date of birth"));
+    const list = checksList();
+    expect(within(list).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(list).getByLabelText("Asked 2026-12-16 15:10, Passport, New Zealand")).not.toBeChecked();
+    expect(within(list).getByText("Sample credit file: name Matched, date of birth Matched, document Not checked")).toBeInTheDocument();
+    expect(within(list).getByText("Sample passport register: name Matched, date of birth Not matched, document Matched")).toBeInTheDocument();
+    expect(
+      screen.getByText("The platform reads no result. Tick the checks you read, and say in your statement what you verified."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("In person"));
+    expect(checksList()).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Date of birth"));
+    expect(screen.queryByRole("group", { name: "Identity checks this rests on" })).not.toBeInTheDocument();
+  });
+
+  it("sends the ticked checks as identityChecks, and leaves the field out when none is ticked", async () => {
+    const { requests } = renderAt(formPath, checksWorld(), (request) =>
+      request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000ab" }, 201) : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Asked 2026-12-16 15:10, Passport, New Zealand"));
+    fireEvent.click(screen.getByLabelText("Electronic check"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", postPath)).toHaveLength(1));
+    const body = JSON.parse(await requestsTo(requests, "POST", postPath)[0].clone().text());
+    expect(body.identityChecks).toEqual([checkId]);
+    expect(body.source).toBeNull();
+  });
+
+  it("leaves identityChecks out of a body with none ticked", async () => {
+    const { requests } = renderAt(formPath, checksWorld(), (request) =>
+      request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000ac" }, 201) : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("In person"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", postPath)).toHaveLength(1));
+    expect(JSON.parse(await requestsTo(requests, "POST", postPath)[0].clone().text())).not.toHaveProperty("identityChecks");
+  });
+
+  it("marks Source required for an electronic check only while no check is ticked (IC9)", async () => {
+    renderAt(formPath, checksWorld());
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Electronic check"));
+    expect(screen.getByLabelText("Source (required)")).toBeInTheDocument();
+    expect(screen.queryByText("The results name their sources. Add a source only for a check made outside the platform.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Asked 2026-12-16 15:10, Passport, New Zealand"));
+    expect(screen.getByLabelText("Source")).toBeInTheDocument();
+    expect(screen.getByLabelText("Source reference")).toBeInTheDocument();
+    expect(screen.getByText("The results name their sources. Add a source only for a check made outside the platform.")).toBeInTheDocument();
+  });
+
+  it("shows errors.IdentityChecks and errors.Source at their fields", async () => {
+    renderAt(formPath, checksWorld(), (request) =>
+      request.method === "POST"
+        ? problem(400, {
+            title: "Bad Request",
+            errors: { IdentityChecks: ["Choose answered checks of these particulars."], Source: ["Name the source, or tick an identity check."] },
+          })
+        : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Electronic check"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await within(checksList()).findByText("Choose answered checks of these particulars.")).toBeInTheDocument();
+    expect(screen.getByText("Name the source, or tick an identity check.")).toBeInTheDocument();
   });
 });
