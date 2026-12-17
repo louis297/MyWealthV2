@@ -244,6 +244,14 @@ function ComparedNote({
 const notProvided = "Not provided";
 
 /**
+ * Text written by a person, which wraps between words: DetailItem breaks anywhere, for ids and numbers, and a source
+ * or a reason broken in the middle of a word is hard to read.
+ */
+function Prose({ children }: { children: ReactNode }) {
+  return <span className="block [word-break:normal] break-words">{children}</span>;
+}
+
+/**
  * The block Particulars of one party. With `verification`, each of the name and the date of birth has the line of
  * the newest verification in force that covers it, or "Not verified".
  */
@@ -311,15 +319,17 @@ export function RelationshipBlock({
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Purpose">{relationship.purpose ?? notProvided}</DetailItem>
+            <DetailItem label="Purpose">
+              <Prose>{relationship.purpose ?? notProvided}</Prose>
+            </DetailItem>
             <DetailItem label="Source of funds">
-              {relationship.sourceOfFunds ?? notProvided}
+              <Prose>{relationship.sourceOfFunds ?? notProvided}</Prose>
               {verification ? (
                 <ComparedNote particular="SourceOfFunds" {...verification} now={{ text: relationship.sourceOfFunds }} />
               ) : null}
             </DetailItem>
             <DetailItem label="Source of wealth">
-              {relationship.sourceOfWealth ?? notProvided}
+              <Prose>{relationship.sourceOfWealth ?? notProvided}</Prose>
               {verification ? (
                 <ComparedNote particular="SourceOfWealth" {...verification} now={{ text: relationship.sourceOfWealth }} />
               ) : null}
@@ -327,7 +337,9 @@ export function RelationshipBlock({
             <DetailItem label="Expected deposits in a year">
               {deposits ? formatMoney(deposits.amount, deposits.currency, places) : notProvided}
             </DetailItem>
-            <DetailItem label="Expected activity">{relationship.expectedActivity ?? notProvided}</DetailItem>
+            <DetailItem label="Expected activity">
+              <Prose>{relationship.expectedActivity ?? notProvided}</Prose>
+            </DetailItem>
           </DetailGrid>
         </CardContent>
       </Card>
@@ -340,9 +352,7 @@ function Lines({ items }: { items: string[] }) {
   return (
     <>
       {items.map((item) => (
-        <span key={item} className="block">
-          {item}
-        </span>
+        <Prose key={item}>{item}</Prose>
       ))}
     </>
   );
@@ -376,7 +386,9 @@ export function LevelBlock({
                 <DetailItem label="Circumstances">
                   <Lines items={enhanced.circumstances.map(circumstanceLabel)} />
                 </DetailItem>
-                <DetailItem label="Why it applies">{enhanced.reason}</DetailItem>
+                <DetailItem label="Why it applies">
+                  <Prose>{enhanced.reason}</Prose>
+                </DetailItem>
                 <DetailItem label="The firm examines">
                   <Lines items={enhanced.examines.map(examinedLabel)} />
                 </DetailItem>

@@ -234,11 +234,11 @@ export function VerificationForm() {
               {documentsInOrder.map((document) => {
                 const checked = documents.includes(document.id);
                 return (
-                  <div key={document.id} className="flex items-center gap-2 text-sm">
+                  <div key={document.id} className="flex items-start gap-2 text-sm">
                     <input
                       id={`dd-document-${document.id}`}
                       type="checkbox"
-                      className="size-4 accent-primary"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
                       checked={checked}
                       disabled={!checked && documents.length >= maxDocuments}
                       onChange={(event) => setDocuments(toggle(documents, document.id, event.target.checked))}

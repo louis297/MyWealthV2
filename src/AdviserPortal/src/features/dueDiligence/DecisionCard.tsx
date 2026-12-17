@@ -95,7 +95,7 @@ export function DecisionCard({
             </p>
           ) : null}
           <FieldMessages messages={fields.Level} />
-          <SelectField id="dd-risk-rating" label="Risk rating" value={riskRating} onChange={(event) => setRiskRating(event.target.value)}>
+          <SelectField id="dd-risk-rating" width="long" label="Risk rating" value={riskRating} onChange={(event) => setRiskRating(event.target.value)}>
             {riskRatings.map((rating) => (
               <SelectItem key={rating.name} value={rating.name}>
                 {rating.requiresEnhanced ? `${riskRatingLabel(rating)} — needs enhanced due diligence` : riskRatingLabel(rating)}
