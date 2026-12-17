@@ -17,14 +17,7 @@ import {
 } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { CustomerBankAccountsSection } from "@/features/nominatedBankAccounts/CustomerBankAccountsSection";
 import { CustomerReportsSection } from "@/features/reports/CustomerReportsSection";
@@ -43,12 +36,7 @@ import { restrictedWord } from "@/features/dueDiligence/dueDiligenceLabels";
 import { TellTheFirmButton } from "@/features/monitoring/TellTheFirm";
 
 function isStatus(error: unknown, status: number) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    error.status === status
-  );
+  return typeof error === "object" && error !== null && "status" in error && error.status === status;
 }
 
 /**
@@ -60,12 +48,8 @@ function isStatus(error: unknown, status: number) {
 export function CustomerDetailPage() {
   const { id } = useParams();
   // compliance-role R23: an officer sees the header and the one tab Due diligence, and changes nothing of the Customer.
-  const officer = isComplianceOfficer(
-    useAppSelector((state) => state.session.currentUser?.role),
-  );
-  const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", {
-    skip: !id,
-  });
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
+  const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
   const [disableCustomer] = useDisableCustomerMutation();
   const [enableCustomer] = useEnableCustomerMutation();
   const [conflict, setConflict] = useState(false);
@@ -111,16 +95,8 @@ export function CustomerDetailPage() {
           description={
             <span className="inline-flex flex-wrap items-center gap-2">
               <span>{data.email}</span>
-              <StatusBadge
-                status={data.status}
-                tone={personStatusTone(data.status)}
-              />
-              {data.restricted ? (
-                <StatusBadge
-                  status={restrictedWord.word}
-                  tone={restrictedWord.tone}
-                />
-              ) : null}
+              <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
+              {data.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
             </span>
           }
           actions={
@@ -129,30 +105,15 @@ export function CustomerDetailPage() {
               <TellTheFirmButton customerId={data.id} />
               {officer ? null : (
                 <>
-                  <Link
-                    to={`${base}/edit`}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                    )}
-                  >
+                  <Link to={`${base}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                     Edit
                   </Link>
                   {data.status === "disabled" ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void runStatusChange("enable")}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => void runStatusChange("enable")}>
                       Enable
                     </Button>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => void runStatusChange("disable")}
-                    >
+                    <Button type="button" variant="destructive" size="sm" onClick={() => void runStatusChange("disable")}>
                       Disable
                     </Button>
                   )}
@@ -192,10 +153,7 @@ export function CustomerAccountsTab() {
   const { id = "" } = useParams();
   const [accountsPage, setAccountsPage] = useState(1);
   const currencies = useGetCurrenciesQuery();
-  const accounts = useGetAccountsQuery(
-    { page: accountsPage, customerId: id },
-    { skip: !id },
-  );
+  const accounts = useGetAccountsQuery({ page: accountsPage, customerId: id }, { skip: !id });
 
   if (!accounts.data) {
     return null;
@@ -205,10 +163,7 @@ export function CustomerAccountsTab() {
     <Section
       title="Accounts"
       actions={
-        <Link
-          to={`/customers/${id}/accounts/new`}
-          className={cn(buttonVariants({ size: "sm" }))}
-        >
+        <Link to={`/customers/${id}/accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
           New account
         </Link>
       }
@@ -230,10 +185,7 @@ export function CustomerAccountsTab() {
               {accounts.data.items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
-                    <Link
-                      to={`/accounts/${item.id}`}
-                      className={recordLinkClass}
-                    >
+                    <Link to={`/accounts/${item.id}`} className={recordLinkClass}>
                       {item.name}
                     </Link>
                   </TableCell>
@@ -245,16 +197,11 @@ export function CustomerAccountsTab() {
                   <TableCell numeric>
                     {formatAmount(
                       item.cashBalance,
-                      currencies.data?.find(
-                        (currency) => currency.code === item.currency,
-                      )?.decimalPlaces,
+                      currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces,
                     )}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge
-                      status={item.status}
-                      tone={accountStatusTone(item.status)}
-                    />
+                    <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -262,12 +209,7 @@ export function CustomerAccountsTab() {
           </Table>
         </CardContent>
       </Card>
-      <Pager
-        page={accountsPage}
-        pageSize={20}
-        totalCount={accounts.data.totalCount}
-        onPage={setAccountsPage}
-      />
+      <Pager page={accountsPage} pageSize={20} totalCount={accounts.data.totalCount} onPage={setAccountsPage} />
     </Section>
   );
 }
