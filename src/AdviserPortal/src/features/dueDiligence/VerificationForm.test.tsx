@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adviserMe,
   customerId,
+  enhancedRecord,
+  enhancedRelationship,
   evidence,
   licence,
   partyId,
@@ -11,6 +13,10 @@ import {
   person,
   record,
   renderDueDiligence,
+  saleAgreement,
+  saleAgreementId,
+  sourceOfFunds,
+  sourceOfWealth,
   submitted,
   verification,
   verificationId,
@@ -200,7 +206,7 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       fireEvent.change(screen.getByLabelText("Source"), { target: { value: "Example Identity Service" } });
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      expect(await screen.findByText("The record changed. Check the name and the date of birth below, then save again.")).toBeInTheDocument();
+      expect(await screen.findByText("The record changed. Check the particulars below, then save again.")).toBeInTheDocument();
       expect(await screen.findByText("You are stating that you verified: the name Jordan Mere Lee-Smith.")).toBeInTheDocument();
       expect(screen.getByLabelText("Name")).toBeChecked();
       expect(screen.getByLabelText("Source")).toHaveValue("Example Identity Service");
@@ -215,5 +221,145 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       ).toBeInTheDocument();
       expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("a verification of an address or of a source (adviser-portal-due-diligence-enhanced ED12)", () => {
+  const enhancedWorld = () => world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [verification()]) });
+
+  it("offers the five particulars, at either level", async () => {
+    renderAt(formPath, world());
+
+    const group = (await screen.findByText("What you verified")).closest("fieldset") as HTMLElement;
+    expect(within(group).getAllByRole("checkbox").map((box) => box.getAttribute("id"))).toEqual([
+      "dd-verifies-Name",
+      "dd-verifies-DateOfBirth",
+      "dd-verifies-Address",
+      "dd-verifies-SourceOfWealth",
+      "dd-verifies-SourceOfFunds",
+    ]);
+    expect(screen.getByLabelText("Address")).not.toBeDisabled();
+    expect(screen.getByLabelText("Source of funds")).not.toBeDisabled();
+    // The record of the fixture states no source of wealth.
+    expect(screen.getByLabelText("Source of wealth")).toBeDisabled();
+    expect(within(group).getAllByText("Not on the record yet.")).toHaveLength(1);
+  });
+
+  it("disables an address the record does not hold", async () => {
+    const base = record();
+    renderAt(formPath, world({ record: record({ parties: [{ ...base.parties[0], person: { ...person, address: null } }] }) }));
+
+    expect(await screen.findByLabelText("Address")).toBeDisabled();
+  });
+
+  it("offers no source on a party that is not the Customer party", async () => {
+    const base = enhancedRecord();
+    renderAt(formPath, world({ record: enhancedRecord({ parties: [{ ...base.parties[0], role: "Related" }] }) }));
+
+    expect(await screen.findByLabelText("Address")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Source of wealth")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Source of funds")).not.toBeInTheDocument();
+  });
+
+  it("lists the identity documents first, then the supporting documents by type and description", async () => {
+    renderAt(formPath, world({ record: enhancedRecord(), evidence: evidence([saleAgreement(), passport()], [verification()]) }));
+
+    const group = (await screen.findByText("Documents")).closest("fieldset") as HTMLElement;
+    expect(within(group).getAllByRole("checkbox").map((box) => ((box as HTMLInputElement).labels?.[0]?.textContent ?? ""))).toEqual([
+      "Passport, New Zealand, *****4567",
+      "Sale agreement, Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026",
+    ]);
+  });
+
+  it("marks the note required when a source is ticked, with its sentence", async () => {
+    renderAt(formPath, enhancedWorld());
+
+    fireEvent.click(await screen.findByLabelText("Address"));
+    expect(screen.getByLabelText("Note")).toBeInTheDocument();
+    expect(screen.queryByText("Say what the documents showed and what you concluded.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Source of funds"));
+    expect(screen.getByLabelText("Note (required)")).toBeInTheDocument();
+    expect(screen.getByText("Say what the documents showed and what you concluded.")).toBeInTheDocument();
+  });
+
+  it("states the address and the text of each source ticked, and sends no address and no text", async () => {
+    const { requests } = renderAt(formPath, enhancedWorld(), (request) =>
+      request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000ab" }, 201) : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Address"));
+    expect(
+      screen.getByText("You are stating that you verified: the address 12 Example Street, Sydney NSW 2000, Australia."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Source of wealth"));
+    fireEvent.click(screen.getByLabelText("Source of funds"));
+    expect(
+      screen.getByText(
+        `You are stating that you verified: the address 12 Example Street, Sydney NSW 2000, Australia; the source of wealth "${sourceOfWealth}"; the source of funds "${sourceOfFunds}".`,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Certified copy"));
+    fireEvent.click(screen.getByLabelText(/^Sale agreement/));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "A sale to an unrelated buyer." } });
+    fireEvent.change(screen.getByLabelText("Verified on"), { target: { value: "2026-12-16" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", postPath)).toHaveLength(1));
+    expect(JSON.parse(await requestsTo(requests, "POST", postPath)[0].clone().text())).toEqual({
+      verifies: ["Address", "SourceOfWealth", "SourceOfFunds"],
+      method: "CertifiedCopy",
+      documents: [saleAgreementId],
+      verifiedOn: "2026-12-16",
+      source: null,
+      sourceReference: null,
+      note: "A sale to an unrelated buyer.",
+      rowVersion: "AAAAAAAAB9E=",
+    });
+  });
+
+  it("shows errors.Verifies and errors.Note at their fields", async () => {
+    renderAt(formPath, enhancedWorld(), (request) =>
+      request.method === "POST"
+        ? problem(400, {
+            title: "Bad Request",
+            errors: {
+              Verifies: ["Verifies names something the record does not hold."],
+              Note: ["Note is required when a source of wealth or of funds is verified."],
+            },
+          })
+        : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Source of wealth"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const group = (await screen.findByText("What you verified")).closest("fieldset") as HTMLElement;
+    expect(await within(group).findByText("Verifies names something the record does not hold.")).toBeInTheDocument();
+    expect(screen.getByText("Note is required when a source of wealth or of funds is verified.")).toBeInTheDocument();
+  });
+
+  it("on a 409 shows the new values, and unticks and disables a particular the record no longer holds", async () => {
+    let reads = 0;
+    const changed = enhancedRecord({ relationship: { ...enhancedRelationship, sourceOfWealth: "Inherited a farm in 2019." , sourceOfFunds: null }, rowVersion: "AAAAAAAAB9F=" });
+    renderAt(formPath, enhancedWorld(), (request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method === "GET" && path === `/api${dd}`) {
+        reads += 1;
+        return json(reads === 1 ? enhancedRecord() : changed);
+      }
+      return request.method === "POST" ? problem(409, { title: "Conflict", code: "stale_row_version" }) : undefined;
+    });
+
+    fireEvent.click(await screen.findByLabelText("Source of wealth"));
+    fireEvent.click(screen.getByLabelText("Source of funds"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("The record changed. Check the particulars below, then save again.")).toBeInTheDocument();
+    expect(
+      await screen.findByText('You are stating that you verified: the source of wealth "Inherited a farm in 2019.".'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Source of wealth")).toBeChecked();
+    expect(screen.getByLabelText("Source of funds")).not.toBeChecked();
+    expect(screen.getByLabelText("Source of funds")).toBeDisabled();
   });
 });

@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addressVerification,
   admin,
   adviserMe,
+  alex,
   approval,
   approvalForAdviser,
   approved,
@@ -22,6 +24,10 @@ import {
   saleAgreement,
   saleAgreementId,
   sent,
+  sourceOfFunds,
+  sourceOfWealth,
+  sourceVerification,
+  sydney,
   submissionLine,
   submitted,
   verification,
@@ -631,5 +637,81 @@ describe("the documents by group on the tab (adviser-portal-due-diligence-enhanc
     expect(within(card("Identity documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
     expect(within(card("Supporting documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^Record an? (identity|supporting) document$/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("the verification of the address and of the sources on the tab (adviser-portal-due-diligence-enhanced ED8, ED9)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  function noteOf(section: HTMLElement, label: string) {
+    const term = within(section).getAllByRole("term").find((item) => item.textContent === label)!;
+    return term.nextElementSibling as HTMLElement;
+  }
+
+  it("says Not verified beside the address and each source that unverified names", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [verification()], ["Address", "SourceOfWealth", "SourceOfFunds"]) }));
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(within(noteOf(card("Particulars"), "Address")).getByText("Not verified")).toHaveClass("text-status-attention-foreground");
+    expect(within(noteOf(card("Relationship"), "Source of wealth")).getByText("Not verified")).toBeInTheDocument();
+    expect(within(noteOf(card("Relationship"), "Source of funds")).getByText("Not verified")).toBeInTheDocument();
+  });
+
+  it("names who verified the address and each source when the newest verification in force kept what the record holds now", async () => {
+    const older = sourceVerification({ id: "7e700000-0000-0000-0000-000000000004", verifiedOn: "2026-12-10", verifiedBy: { id: "x", name: "Morgan Admin" } });
+    const base = enhancedRecord();
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: enhancedRecord({ parties: [{ ...base.parties[0], unverified: [] }], ready: true }),
+        evidence: evidence([passport(), saleAgreement()], [verification(), older, addressVerification(), sourceVerification()]),
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(noteOf(card("Particulars"), "Address")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of wealth")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of funds")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+  });
+
+  it("shows no line at the standard level for a verification that kept another text, or that was withdrawn", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({
+        record: record({ relationship: { ...record().relationship, sourceOfWealth, sourceOfFunds: "Another text." } }),
+        evidence: evidence(
+          [passport(), saleAgreement()],
+          [
+            verification(),
+            sourceVerification(),
+            addressVerification({ verified: { ...addressVerification().verified, address: { ...sydney, country: "NZ", countryName: "New Zealand" } } }),
+            addressVerification({
+              id: "7e700000-0000-0000-0000-000000000005",
+              verified: { ...addressVerification().verified, address: record().parties[0].person.address },
+              withdrawn: { by: alex, at: "2026-12-17T00:00:00Z", reason: "Wrong." },
+            }),
+          ],
+        ),
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "Relationship" });
+    expect(noteOf(card("Relationship"), "Source of wealth")).toHaveTextContent("verified by Alex Adviser on 2026-12-16");
+    expect(noteOf(card("Relationship"), "Source of funds")).toHaveTextContent(/^Another text\.$/);
+    expect(noteOf(card("Particulars"), "Address")).not.toHaveTextContent(/verified/i);
+  });
+
+  it("lists in the verifications table the address and the sources that a verification kept", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: enhancedRecord(), evidence: evidence([passport(), saleAgreement()], [addressVerification(), sourceVerification()]) }));
+
+    const table = (await screen.findByRole("heading", { name: "Verifications" })).closest("section")!.querySelector("table")!;
+    const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
+    expect(rows[0].cells[0]).toHaveTextContent("Address: 12 Example StreetSydney NSW 2000Australia");
+    expect(rows[2].cells[0]).toHaveTextContent(`Source of wealth: ${sourceOfWealth}Source of funds: ${sourceOfFunds}`);
+    expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toBeInTheDocument();
   });
 });
