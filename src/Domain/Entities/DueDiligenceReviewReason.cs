@@ -163,8 +163,13 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
     /// <summary>R16b; due-diligence-reliance R21: the arrangement of a verification by reliance that the approved
     /// submission rests on has ended, and its records never came. Fact key: the verification.</summary>
     public static DueDiligenceReviewReason RaiseRelianceEnded(
-        int tenantId, int recordId, int submissionId, int verificationId, int arrangementId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        int tenantId, int recordId, int submissionId, int verificationId, int arrangementId, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, recordId, submissionId, ReviewReasonKind.RelianceEnded, Key(verificationId), at);
+        reason.VerificationId = verificationId;
+        reason.RelianceArrangementId = arrangementId;
+        return reason;
+    }
 
     /// <summary>R15: the rating the approval kept is not on the Tenant's list. Fact key: the number of the approved
     /// submission.</summary>

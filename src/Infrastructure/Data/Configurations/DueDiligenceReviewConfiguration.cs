@@ -71,6 +71,11 @@ public class DueDiligenceReviewReasonConfiguration : IEntityTypeConfiguration<Du
             .HasForeignKey(reason => reason.AlertId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_DueDiligenceReviewReasons_MonitoringAlerts_TenantId_AlertId");
+        builder.HasOne<RelianceArrangement>()
+            .WithMany()
+            .HasForeignKey(reason => reason.RelianceArrangementId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceReviewReasons_RelianceArrangements_TenantId_RelianceArrangementId");
         builder.HasOne(reason => reason.ClosedByDecision)
             .WithMany()
             .HasForeignKey(reason => reason.ClosedByDecisionId)

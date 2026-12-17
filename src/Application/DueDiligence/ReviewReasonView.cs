@@ -18,6 +18,7 @@ internal sealed class ReviewReasonView
     private readonly IReadOnlyDictionary<int, Guid> _decisions;
     private readonly IReadOnlyDictionary<int, int> _answeredBy;
     private readonly IReadOnlyDictionary<int, (Guid Id, MonitoringRule Rule)> _alerts;
+    private readonly IReadOnlyDictionary<int, Guid> _arrangements;
 
     private ReviewReasonView(
         IReadOnlyDictionary<int, int> numbers,
@@ -27,7 +28,8 @@ internal sealed class ReviewReasonView
         IReadOnlyDictionary<int, Guid> verifications,
         IReadOnlyDictionary<int, Guid> decisions,
         IReadOnlyDictionary<int, int> answeredBy,
-        IReadOnlyDictionary<int, (Guid Id, MonitoringRule Rule)> alerts)
+        IReadOnlyDictionary<int, (Guid Id, MonitoringRule Rule)> alerts,
+        IReadOnlyDictionary<int, Guid> arrangements)
     {
         _numbers = numbers;
         _people = people;
@@ -37,6 +39,7 @@ internal sealed class ReviewReasonView
         _decisions = decisions;
         _answeredBy = answeredBy;
         _alerts = alerts;
+        _arrangements = arrangements;
     }
 
     public static async Task<ReviewReasonView> CreateAsync(
@@ -85,6 +88,10 @@ internal sealed class ReviewReasonView
         var alerts = await db.MonitoringAlerts.AsNoTracking()
             .Where(alert => alertIds.Contains(alert.Id))
             .ToDictionaryAsync(alert => alert.Id, alert => (alert.PublicId, alert.Rule), cancellationToken);
+        var arrangementIds = Ids(reasons, reason => reason.RelianceArrangementId);
+        var arrangements = await db.RelianceArrangements.AsNoTracking()
+            .Where(arrangement => arrangementIds.Contains(arrangement.Id))
+            .ToDictionaryAsync(arrangement => arrangement.Id, arrangement => arrangement.PublicId, cancellationToken);
         return new ReviewReasonView(
             numbers,
             people,
@@ -93,7 +100,8 @@ internal sealed class ReviewReasonView
             verifications,
             decisions,
             answeredBy,
-            alerts.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Rule)));
+            alerts.ToDictionary(pair => pair.Key, pair => (pair.Value.PublicId, pair.Value.Rule)),
+            arrangements);
     }
 
     public ReviewReasonDto Item(DueDiligenceReviewReason reason) => new(
@@ -120,6 +128,8 @@ internal sealed class ReviewReasonView
         ReviewReasonKind.RiskRatingNotOnList => new RiskRatingNotOnListDetailDto(reason.RiskRatingName!),
         ReviewReasonKind.MonitoringAlert =>
             new MonitoringAlertDetailDto(_alerts[reason.AlertId!.Value].Id, _alerts[reason.AlertId.Value].Rule.ToString()),
+        ReviewReasonKind.RelianceEnded => new RelianceEndedDetailDto(
+            _verifications[reason.VerificationId!.Value], _arrangements[reason.RelianceArrangementId!.Value]),
         _ => null
     };
 
