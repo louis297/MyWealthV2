@@ -16,6 +16,7 @@ import type {
   SubmissionItem,
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
+import type { NoUpdateDecision, ReviewRead, ReviewReason } from "@/features/review/reviewApi";
 import type { ScreeningHit, ScreeningItem, ScreeningParty, ScreeningRead } from "@/features/screening/screeningApi";
 import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
@@ -24,7 +25,8 @@ import { currencies, feeUser, json, type Handler } from "@/test/fees";
 
 // adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1;
 // adviser-portal-due-diligence-enhanced "Tests": those of due-diligence-enhanced §8.1;
-// adviser-portal-due-diligence-screening "Tests": those of due-diligence-screening §8.1.
+// adviser-portal-due-diligence-screening "Tests": those of due-diligence-screening §8.1;
+// adviser-portal-due-diligence-review "Tests": those of due-diligence-review §8.1.
 
 export const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 export const partyId = "0b9f0000-0000-0000-0000-000000008d90";
@@ -541,6 +543,81 @@ export function screeningRead(overrides: Partial<ScreeningRead> = {}): Screening
   };
 }
 
+export const reasonId = "4ea50000-0000-0000-0000-000000000001";
+export const handReasonId = "4ea50000-0000-0000-0000-000000000002";
+export const decisionId = "dec10000-0000-0000-0000-000000000001";
+export const bankAccountId = "ba000000-0000-0000-0000-000000000001";
+
+/** due-diligence-review §8.1: an open reason of the kind TaxResidencyChanged, raised by the check against submission 1. */
+export function reviewReason(overrides: Partial<ReviewReason> = {}): ReviewReason {
+  return {
+    id: reasonId,
+    kind: "TaxResidencyChanged",
+    status: "Open",
+    raisedAt: "2027-05-03T16:00:04Z",
+    raisedBy: null,
+    note: null,
+    submission: 1,
+    detail: { from: "NewZealand", to: "Overseas" },
+    answeredBy: null,
+    closed: null,
+    ...overrides,
+  };
+}
+
+/** A reason Alex raised by hand. */
+export function handReason(overrides: Partial<ReviewReason> = {}): ReviewReason {
+  return reviewReason({
+    id: handReasonId,
+    kind: "RaisedByPerson",
+    raisedAt: "2027-05-04T01:00:00Z",
+    raisedBy: alex,
+    note: "Sample data: an invented reason.",
+    detail: null,
+    ...overrides,
+  });
+}
+
+/** The review read of §8.1, as a TenantAdmin reads it: approved submission 1, due for one reason. */
+export function reviewRead(overrides: Partial<ReviewRead> = {}): ReviewRead {
+  return {
+    approved: 1,
+    due: true,
+    dueSince: "2027-05-03T16:00:04Z",
+    lastReviewedAt: "2027-02-03T02:15:00Z",
+    nextReviewOn: null,
+    checkedAt: "2027-05-03T16:00:04Z",
+    reasons: [reviewReason()],
+    expiredDocuments: [],
+    ...overrides,
+  };
+}
+
+/** The review read of a record that is not approved (R35). */
+export const notApprovedReview: ReviewRead = {
+  approved: null,
+  due: false,
+  dueSince: null,
+  lastReviewedAt: null,
+  nextReviewOn: null,
+  checkedAt: null,
+  reasons: [],
+  expiredDocuments: [],
+};
+
+/** §8.1: a no-update decision as a TenantAdmin reads it. */
+export function noUpdateDecision(overrides: Partial<NoUpdateDecision> = {}): NoUpdateDecision {
+  return {
+    id: decisionId,
+    by: taylor,
+    at: "2028-12-18T01:10:00Z",
+    submission: 1,
+    reasons: [reasonId],
+    note: "Scheduled review. Particulars confirmed with the customer by phone on 15 December; deposits as expected; rating stays.",
+    ...overrides,
+  };
+}
+
 /** What the stub API answers for the Customer; each read can be replaced. */
 export type World = {
   customer: typeof customer;
@@ -553,6 +630,14 @@ export type World = {
   screenings: ScreeningItem[];
   /** The list of the firm's hits, `GET /screening-hits`. */
   firmHits: ScreeningHit[];
+  /** The review read, `GET …/due-diligence/review`. */
+  review: ReviewRead;
+  /** The reasons of the record, `GET …/review/reasons`, filtered by `status` as the server does. */
+  reasons: ReviewReason[];
+  /** The no-update decisions of the record, `GET …/review/decisions`. */
+  decisions: NoUpdateDecision[];
+  /** The list of the firm's reasons, `GET /review-reasons`. */
+  firmReasons: ReviewReason[];
 };
 
 export function world(overrides: Partial<World> = {}): World {
@@ -566,6 +651,10 @@ export function world(overrides: Partial<World> = {}): World {
     screening: screeningRead(),
     screenings: [],
     firmHits: [],
+    review: reviewRead(),
+    reasons: [],
+    decisions: [],
+    firmReasons: [],
     ...overrides,
   };
 }
@@ -610,6 +699,19 @@ export function readsOf(w: World): Handler {
     }
     if (path === "/api/screening-hits") {
       return page(w.firmHits);
+    }
+    if (path === `${base}/due-diligence/review`) {
+      return json(w.review);
+    }
+    if (path === `${base}/due-diligence/review/reasons`) {
+      const status = new URL(request.url).searchParams.get("status");
+      return page(w.reasons.filter((item) => !status || item.status === status));
+    }
+    if (path === `${base}/due-diligence/review/decisions`) {
+      return page(w.decisions);
+    }
+    if (path === "/api/review-reasons") {
+      return page(w.firmReasons);
     }
     if (path === "/api/countries") {
       return json(countries);
