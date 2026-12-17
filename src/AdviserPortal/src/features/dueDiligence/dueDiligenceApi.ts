@@ -52,6 +52,8 @@ export type Party = {
   underDueDiligence?: boolean;
   unverified?: string[];
   missing?: string[];
+  /** due-diligence-identity-checks R33. */
+  linkOpen?: boolean;
 } & Partial<Standing>;
 
 /** A person with no particulars: what a page draws for a party that is not a person. */
@@ -215,7 +217,51 @@ export type Verification = {
   verifiedBy: PersonRef;
   recordedAt: string;
   withdrawn: { by: PersonRef; at: string; reason: string } | null;
+  /** due-diligence-identity-checks R32: the ids of the checks it rests on. */
+  identityChecks?: string[];
+  /** due-diligence-identity-checks R27, R28: what binds the person to the identity, `null` for none. */
+  link?: VerificationLink | null;
 };
+
+/** due-diligence-identity-checks §8.1: a receipt a completed link by first payment kept. */
+export type LinkReceipt = { transaction: string; valueDate: string; payerName: string | null; payerAccount: string | null };
+
+export type VerificationLink = {
+  mechanism: string;
+  note: string | null;
+  open: boolean;
+  completed: { on: string; by: PersonRef; at: string; note: string | null; receipt: LinkReceipt | null } | null;
+};
+
+/** due-diligence-identity-checks §8.1: one source's answer, each of the three `Matched`, `NotMatched` or `NotChecked`. */
+export type IdentityCheckResult = { source: string; name: string; dateOfBirth: string; document: string; detail: string | null };
+
+/** due-diligence-identity-checks R32, §8.1: a check of a person, on the party entry of the evidence read. */
+export type IdentityCheck = {
+  id: string;
+  status: string;
+  checked: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null };
+  submission: number;
+  matchesParticulars: boolean;
+  document: { id: string; type: string; issuingCountry: string | null; removed: boolean } | null;
+  consent: { givenOn: string; how: string };
+  connection: string;
+  country: string;
+  countryName: string;
+  requestedBy: PersonRef;
+  requestedAt: string;
+  attempts: number;
+  lastAttemptAt: string | null;
+  lastFailure: string | null;
+  answeredAt: string | null;
+  reference: string | null;
+  results: IdentityCheckResult[];
+  cancelled: { by: PersonRef; at: string } | null;
+  inEvidence: boolean;
+};
+
+/** due-diligence-identity-checks R32: the Tenant's identity check connection, `null` for none. */
+export type IdentityCheckProvider = { connection: string; country: string; countryName: string };
 
 export type EvidenceParty = {
   id: string;
@@ -229,12 +275,18 @@ export type EvidenceParty = {
   unverified: string[];
   documents: IdentityDocument[];
   verifications: Verification[];
+  /** due-diligence-identity-checks R32: every check of the party, oldest first. */
+  identityChecks?: IdentityCheck[];
+  /** due-diligence-identity-checks R30: a link of an electronic verification of the party is open. */
+  linkOpen?: boolean;
 };
 
 /** due-diligence-evidence R31: the evidence read. */
 export type Evidence = {
   parties: EvidenceParty[];
   upload: { enabled: boolean; maxFileBytes: number; contentTypes: string[] };
+  /** due-diligence-identity-checks R32. */
+  identityCheckProvider?: IdentityCheckProvider | null;
 };
 
 export type Submission = {

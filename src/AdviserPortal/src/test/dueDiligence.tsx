@@ -12,6 +12,7 @@ import type {
   Party,
   RecordReview,
   Evidence,
+  IdentityCheck,
   IdentityDocument,
   Restriction,
   Submission,
@@ -639,6 +640,100 @@ export function trustEvidence(
       ...former,
     ],
     upload,
+  };
+}
+
+// adviser-portal-due-diligence-identity-checks "Tests": the check item of due-diligence-identity-checks §8.1, of Jordan Lee.
+export const checkId = "c41a0000-0000-0000-0000-000000000001";
+export const pendingCheckId = "c41a0000-0000-0000-0000-000000000002";
+export const cancelledCheckId = "c41a0000-0000-0000-0000-000000000003";
+export const staleCheckId = "c41a0000-0000-0000-0000-000000000004";
+export const emptyCheckId = "c41a0000-0000-0000-0000-000000000005";
+
+export const identityCheckProvider = { connection: "simulator", country: "NZ", countryName: "New Zealand" };
+
+/** An answered check of the passport, with two results, that a verification rests on. */
+export function identityCheck(overrides: Partial<IdentityCheck> = {}): IdentityCheck {
+  return {
+    id: checkId,
+    status: "Answered",
+    checked: { firstName: "Jordan", middleNames: "Mere", familyName: "Lee", dateOfBirth: "1984-03-17" },
+    submission: 1,
+    matchesParticulars: true,
+    document: { id: passportId, type: "Passport", issuingCountry: "NZ", removed: false },
+    consent: { givenOn: "2026-12-16", how: "Signed application form, section 4." },
+    connection: "simulator",
+    country: "NZ",
+    countryName: "New Zealand",
+    requestedBy: alex,
+    requestedAt: "2026-12-16T02:10:00Z",
+    attempts: 1,
+    lastAttemptAt: "2026-12-16T02:10:40Z",
+    lastFailure: null,
+    answeredAt: "2026-12-16T02:10:41Z",
+    reference: "5f0c-IC7",
+    results: [
+      { source: "Sample credit file", name: "Matched", dateOfBirth: "Matched", document: "NotChecked", detail: null },
+      { source: "Sample passport register", name: "Matched", dateOfBirth: "NotMatched", document: "Matched", detail: "Sample data: a date of another year." },
+    ],
+    cancelled: null,
+    inEvidence: true,
+    ...overrides,
+  };
+}
+
+/** A check with no document that waits, tried three times. */
+export function pendingCheck(overrides: Partial<IdentityCheck> = {}): IdentityCheck {
+  return identityCheck({
+    id: pendingCheckId,
+    status: "Pending",
+    document: null,
+    requestedBy: taylor,
+    requestedAt: "2026-12-17T01:00:00Z",
+    attempts: 3,
+    lastAttemptAt: "2026-12-17T01:20:00Z",
+    lastFailure: "Timeout",
+    answeredAt: null,
+    reference: null,
+    results: [],
+    inEvidence: false,
+    ...overrides,
+  });
+}
+
+/** A check that was tried twice and then cancelled by Taylor. */
+export function cancelledCheck(overrides: Partial<IdentityCheck> = {}): IdentityCheck {
+  return pendingCheck({
+    id: cancelledCheckId,
+    status: "Cancelled",
+    attempts: 2,
+    requestedAt: "2026-12-15T01:00:00Z",
+    cancelled: { by: taylor, at: "2026-12-15T03:00:00Z" },
+    ...overrides,
+  });
+}
+
+/** The evidence of Jordan Lee with `checks`, and the firm's provider. */
+export function checksEvidence(
+  checks: IdentityCheck[],
+  overrides: { documents?: IdentityDocument[]; verifications?: Verification[]; linkOpen?: boolean } = {},
+  provider: Evidence["identityCheckProvider"] = identityCheckProvider,
+): Evidence {
+  return {
+    parties: [
+      {
+        id: partyId,
+        kind: "Person",
+        role: "Customer",
+        unverified: [],
+        documents: overrides.documents ?? [passport()],
+        verifications: overrides.verifications ?? [verification()],
+        identityChecks: checks,
+        linkOpen: overrides.linkOpen ?? false,
+      },
+    ],
+    upload,
+    identityCheckProvider: provider,
   };
 }
 
