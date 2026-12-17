@@ -58,6 +58,30 @@ export function StatusWord({ status }: { status: string }) {
   return <StatusBadge status={state.word} tone={state.tone} />;
 }
 
+/**
+ * adviser-portal-due-diligence-enhanced "The status card": the indicators a decision kept (due-diligence-enhanced
+ * R29), "Nothing." for an empty list, and no row for a decision from before KY5, which kept none.
+ */
+function HeldAtDecision({ indicators }: { indicators: string[] | null | undefined }) {
+  if (indicators === null || indicators === undefined) {
+    return null;
+  }
+  return (
+    <div className="text-sm">
+      <p>What the platform held at the decision:</p>
+      {indicators.length === 0 ? (
+        <p className="pl-4">Nothing.</p>
+      ) : (
+        indicators.map((name) => (
+          <p key={name} className="pl-4">
+            {indicatorLabel(name)}
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
 /** adviser-portal-due-diligence "The decision": what the read carries of it, and nothing in place of what it leaves out. */
 export function DecisionLines({ decision }: { decision: Decision }) {
   const by = `${decision.by.name} on ${formatInstant(decision.at)}`;
@@ -67,6 +91,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
         <Line>Declined by {by}</Line>
         <Line>Adviser at the decision: {decision.adviser.name}</Line>
         {decision.note ? <Line>Note: {decision.note}</Line> : null}
+        <HeldAtDecision indicators={decision.indicators} />
       </>
     );
   }
@@ -78,6 +103,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
       {decision.riskRating ? <Line>Risk rating: {riskRatingLabel(decision.riskRating)}</Line> : null}
       {decision.riskRatingReason ? <Line>Reason for the rating: {decision.riskRatingReason}</Line> : null}
       {decision.note ? <Line>Note: {decision.note}</Line> : null}
+      <HeldAtDecision indicators={decision.indicators} />
     </>
   );
 }

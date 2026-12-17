@@ -99,6 +99,7 @@ export function CustomerDueDiligenceTab() {
                   <TableRow>
                     <TableHead>Number</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Level</TableHead>
                     <TableHead>Submitted</TableHead>
                     <TableHead>Decided</TableHead>
                     {holdsSet ? <TableHead>Risk rating</TableHead> : null}
@@ -117,6 +118,7 @@ export function CustomerDueDiligenceTab() {
                         <TableCell>
                           <StatusBadge status={status.word} tone={status.tone} />
                         </TableCell>
+                        <TableCell>{item.level ? levelLabel(item.level) : null}</TableCell>
                         <TableCell>
                           {item.submittedBy && item.submittedAt
                             ? `${item.submittedBy.name}, ${formatInstant(item.submittedAt)}`

@@ -401,6 +401,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
         "Number",
         "Status",
+        "Level",
         "Submitted",
         "Decided",
         "Risk rating",
@@ -429,6 +430,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
         "Number",
         "Status",
+        "Level",
         "Submitted",
         "Decided",
       ]);

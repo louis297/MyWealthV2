@@ -2,7 +2,10 @@ import { useParams } from "react-router";
 import { Muted, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGetEvidenceQuery, useGetSubmissionQuery } from "@/features/dueDiligence/dueDiligenceApi";
+import { levelLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import {
+  LevelBlock,
+  Line,
   ParticularsBlock,
   RelationshipBlock,
   StatusWord,
@@ -51,6 +54,7 @@ export function SubmissionPage() {
             <div className="flex flex-wrap gap-1">
               <StatusWord status={item.status} />
             </div>
+            {item.level ? <Line>Level: {levelLabel(item.level)}</Line> : null}
             <SubmissionLines submission={item} />
           </CardContent>
         </Card>
@@ -63,6 +67,8 @@ export function SubmissionPage() {
             <ParticularsBlock key={party.id} holderKind={party.kind === "Person" ? "Individual" : party.kind} person={party.person} />
           ))}
           <RelationshipBlock relationship={item.relationship} />
+          {/* adviser-portal-due-diligence-enhanced ED16: the content, without the indicators of today. */}
+          {item.level ? <LevelBlock level={item.level} enhanced={item.enhanced ?? null} /> : null}
           <Section title="It rests on">
             {evidence.data ? (
               <VerificationsTable customerId={id} verifications={restsOn} documents={documents} />
