@@ -44,6 +44,7 @@ import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
+import { hitKindLabel, screeningStateLabel } from "@/features/screening/screeningLabels";
 import { holdsCompliancePermissions } from "@/features/session/roles";
 import { problemCode } from "@/shared/api/problem";
 import { Pager } from "@/shared/components/Pager";
@@ -311,6 +312,7 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
             {change ? <StatusBadge status={change.word} tone={change.tone} /> : null}
           </div>
           {record.status !== "None" ? <Line>Level: {levelLabel(record.level)}</Line> : null}
+          {record.status !== "None" ? <ScreeningRow customerId={customerId} record={record} /> : null}
           {record.status !== "None" && record.since ? <Line>Since {formatInstant(record.since)}</Line> : null}
           {current?.status === "InPreparation" && record.updatedBy && record.updatedAt ? (
             <Line>
@@ -339,6 +341,43 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
         </CardContent>
       </Card>
     </Section>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-screening "The status card": the state of the screening, for everyone who reads the
+ * record; for a holder of the set of permissions (`compliancePermissions`) also the hits to decide, the kinds marked as a match and the link
+ * to the Screening page. The read leaves the three out for anyone else, and the row draws no placeholder (R41).
+ */
+function ScreeningRow({ customerId, record }: { customerId: string; record: DueDiligenceRecord }) {
+  const me = useAppSelector((state) => state.session.currentUser);
+  const connection = useAppSelector((state) => state.session.tenant?.screening?.connection);
+  const holder = holdsCompliancePermissions(me);
+  const { state, hitsToDecide = 0, matches = [] } = record.screening;
+  const word = screeningStateLabel(state);
+  return (
+    <>
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        <span>Screening: {word.charAt(0).toLowerCase() + word.slice(1)}</span>
+        {holder && hitsToDecide > 0 ? (
+          <AttentionText>{hitsToDecide === 1 ? "1 hit to decide" : `${hitsToDecide} hits to decide`}</AttentionText>
+        ) : null}
+        {holder && matches.length > 0 ? <span>Marked as a match: {matches.map(hitKindLabel).join(", ")}</span> : null}
+        {holder ? (
+          <Link to={dueDiligenceRoute(customerId, "/screening")} className={recordLinkClass}>
+            Screening
+          </Link>
+        ) : null}
+      </p>
+      {state === "Waiting" ? (
+        <p className="text-sm text-muted-foreground">The answer comes within a few minutes. Open this tab again to see it.</p>
+      ) : null}
+      {state === "NotAsked" && holder && connection === null ? (
+        <p className="text-sm text-muted-foreground">
+          Your firm has no screening provider. Record your own search on the Screening page.
+        </p>
+      ) : null}
+    </>
   );
 }
 

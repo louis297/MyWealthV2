@@ -532,7 +532,7 @@ describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhan
     });
 
     it("shows only the level and the indicators at the standard level, and an indicator it does not know by its name", async () => {
-      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["HighRiskRating", "PoliticallyExposedPersonMatch"] }) }));
+      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["HighRiskRating", "SomeLaterIndicator"] }) }));
 
       const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
       const row = rows(block);
@@ -540,7 +540,7 @@ describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhan
       expect(row.Level).toHaveTextContent("Standard due diligence");
       expect(within(row["The platform holds"]).getAllByText(/./).map((line) => line.textContent)).toEqual([
         "The approved record has a risk rating of the band High",
-        "PoliticallyExposedPersonMatch",
+        "SomeLaterIndicator",
         "These are facts, not a decision.",
       ]);
     });

@@ -82,6 +82,17 @@ function HeldAtDecision({ indicators }: { indicators: string[] | null | undefine
   );
 }
 
+/**
+ * adviser-portal-due-diligence-screening "A decision": whether the record was screened at the decision (R39), shown to
+ * everyone who reads the decision; no row for a decision from before KY6.
+ */
+function ScreenedAtDecision({ screened }: { screened: boolean | null | undefined }) {
+  if (screened === null || screened === undefined) {
+    return null;
+  }
+  return <Line>Screened at the decision: {screened ? "yes" : "no"}</Line>;
+}
+
 /** adviser-portal-due-diligence "The decision": what the read carries of it, and nothing in place of what it leaves out. */
 export function DecisionLines({ decision }: { decision: Decision }) {
   const by = `${decision.by.name} on ${formatInstant(decision.at)}`;
@@ -91,6 +102,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
         <Line>Declined by {by}</Line>
         <Line>Adviser at the decision: {decision.adviser.name}</Line>
         {decision.note ? <Line>Note: {decision.note}</Line> : null}
+        <ScreenedAtDecision screened={decision.screened} />
         <HeldAtDecision indicators={decision.indicators} />
       </>
     );
@@ -103,6 +115,7 @@ export function DecisionLines({ decision }: { decision: Decision }) {
       {decision.riskRating ? <Line>Risk rating: {riskRatingLabel(decision.riskRating)}</Line> : null}
       {decision.riskRatingReason ? <Line>Reason for the rating: {decision.riskRatingReason}</Line> : null}
       {decision.note ? <Line>Note: {decision.note}</Line> : null}
+      <ScreenedAtDecision screened={decision.screened} />
       <HeldAtDecision indicators={decision.indicators} />
     </>
   );
@@ -400,7 +413,18 @@ export function LevelBlock({
                   "Nothing that the platform looks at."
                 ) : (
                   <>
-                    <Lines items={indicators.map(indicatorLabel)} />
+                    {indicators.map((name) => (
+                      <span key={name} className="block">
+                        <Prose>{indicatorLabel(name)}</Prose>
+                        {name === "PoliticallyExposedPersonMatch" ? (
+                          // adviser-portal-due-diligence-screening "Level of due diligence" (due-diligence-screening R38).
+                          <Prose>
+                            This one is more than a fact to look at: the record is approved only at the enhanced level with
+                            the circumstance of a politically exposed person.
+                          </Prose>
+                        ) : null}
+                      </span>
+                    ))}
                     <span className="block text-muted-foreground">These are facts, not a decision.</span>
                   </>
                 )}
