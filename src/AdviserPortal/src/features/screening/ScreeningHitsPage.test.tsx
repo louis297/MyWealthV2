@@ -51,7 +51,8 @@ describe("the hits of the firm (adviser-portal-due-diligence-screening SC3)", ()
     );
 
     expect(await screen.findByRole("heading", { level: 1, name: "Screening hits" })).toBeInTheDocument();
-    const table = await screen.findByRole("table");
+    await screen.findAllByRole("link", { name: "Jordan Lee" });
+    const table = screen.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Customer",
       "List entry",
@@ -84,7 +85,7 @@ describe("the hits of the firm (adviser-portal-due-diligence-screening SC3)", ()
   it("keeps the filters in the address, sends them as written and opens page 1 on a change", async () => {
     const { requests, router } = renderPortal(admin(), routes, "/screening-hits?page=2", serve([firmHit()], 30));
 
-    await screen.findByRole("table");
+    await screen.findByRole("link", { name: "Jordan Lee" });
     await chooseOption("Status", "Marked as a match");
     await waitFor(() => expect(router.state.location.search).toContain("status=Match"));
     expect(new URLSearchParams(router.state.location.search).get("page")).toBe("1");
@@ -126,7 +127,8 @@ describe("the hits of the firm (adviser-portal-due-diligence-screening SC3)", ()
   it("pages 20 to a page", async () => {
     const { requests } = renderPortal(admin(), routes, "/screening-hits", serve([firmHit()], 45));
 
-    await screen.findByRole("table");
+    // The table is drawn before the list answers; Next is enabled once it has.
+    await screen.findByRole("link", { name: "Jordan Lee" });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(hitCalls(requests).at(-1)!.searchParams.get("page")).toBe("2"));
   });
