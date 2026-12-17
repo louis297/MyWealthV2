@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  admin,
   adviserMe,
   checksEvidence,
   completedFirstPayment,
@@ -11,7 +12,11 @@ import {
   partyId,
   receiptTransactionId,
   renderDueDiligence,
+  robinId,
   submissionItem,
+  submitted,
+  trustEvidence,
+  trustRecord,
   verification,
   world,
   type World,
@@ -206,5 +211,55 @@ describe("the checks and the link of a verification a submission rests on (advis
     expect(within(restsOn).getByText("A first payment from a bank account in the person's name")).toBeInTheDocument();
     expect(within(restsOn).getByText("Open")).toBeInTheDocument();
     expect(within(restsOn).queryByRole("link", { name: "Complete the link" })).not.toBeInTheDocument();
+  });
+});
+
+describe("an open link, where a person decides (adviser-portal-due-diligence-identity-checks IC14)", () => {
+  const openLinkSentence = "A link of an electronic verification is open.";
+
+  it("says so beside the Customer party, on the status card, and on the decision card, which it does not disable", async () => {
+    stubBrowser(tabPath);
+    const jordan = { ...submitted().parties[0], linkOpen: true };
+    renderDueDiligence(admin(), tabPath, {
+      ...linkWorld(),
+      record: submitted({ parties: [jordan] }),
+    });
+
+    const card = (await screen.findByRole("heading", { name: "Decision" })).closest("section") as HTMLElement;
+    expect(
+      within(card).getByText(
+        "Jordan Mere Lee: a link of an electronic verification is open. The person is not yet bound to the identity that was verified. An approval is not held by it.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Approve" })).not.toBeDisabled();
+
+    const status = screen.getByRole("heading", { name: "Status" }).closest("section") as HTMLElement;
+    expect(within(status).getByText("1 open link of an electronic verification. An open link stops nothing.")).toBeInTheDocument();
+
+    const particulars = screen.getByRole("heading", { name: "Particulars" }).closest("section") as HTMLElement;
+    const beside = within(particulars).getByText(openLinkSentence);
+    expect(beside.className).toContain("text-status-attention-foreground");
+  });
+
+  it("says so beside a related party in the table of related parties", async () => {
+    stubBrowser(tabPath);
+    const record = trustRecord();
+    record.parties = record.parties.map((party) => (party.id === robinId ? { ...party, linkOpen: true } : party));
+    renderDueDiligence(admin(), tabPath, world({ record, evidence: trustEvidence() }));
+
+    const related = (await screen.findByRole("heading", { name: "Related parties" })).closest("section") as HTMLElement;
+    expect(within(related).getAllByText(openLinkSentence)).toHaveLength(1);
+    const status = screen.getByRole("heading", { name: "Status" }).closest("section") as HTMLElement;
+    expect(within(status).getByText("1 open link of an electronic verification. An open link stops nothing.")).toBeInTheDocument();
+  });
+
+  it("draws none of the lines with no open link", async () => {
+    stubBrowser(tabPath);
+    renderDueDiligence(admin(), tabPath, world({ record: submitted() }));
+
+    await screen.findByRole("heading", { name: "Decision" });
+    expect(screen.queryByText(openLinkSentence)).not.toBeInTheDocument();
+    expect(screen.queryByText(/open link of an electronic verification/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/a link of an electronic verification is open/)).not.toBeInTheDocument();
   });
 });
