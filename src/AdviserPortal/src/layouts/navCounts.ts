@@ -2,6 +2,8 @@ import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adj
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { useGetScreeningHitsQuery } from "@/features/screening/screeningApi";
+import { hitsToDecideStatus } from "@/features/screening/screeningLabels";
 import {
   canApproveInKindTransfers,
   canManageAdjustments,
@@ -13,6 +15,8 @@ import type { NavCount } from "@/layouts/navGroups";
 export const navCountVisible: Record<NavCount, (role: string | null | undefined, compliancePermissions?: boolean) => boolean> = {
   // DD24; compliance-role R24: the count is for a holder of the compliance permissions, whatever the role.
   dueDiligence: (_role, compliancePermissions) => compliancePermissions === true,
+  // adviser-portal-due-diligence-screening: the hits not decided, for the same callers.
+  screeningHits: (_role, compliancePermissions) => compliancePermissions === true,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
   adjustments: canManageAdjustments,
@@ -22,7 +26,7 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The four counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
+ * The five counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
  * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
@@ -31,6 +35,11 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
   const dueDiligence = useGetCustomersQuery(
     { dueDiligenceSubmissionStatus: "Submitted", pageSize: 1 },
     { skip: !navCountVisible.dueDiligence(role, compliancePermissions) },
+  );
+  // adviser-portal-due-diligence-screening SC2: the hits that are not decided (due-diligence-screening R44).
+  const screeningHits = useGetScreeningHitsQuery(
+    { status: hitsToDecideStatus, pageSize: 1 },
+    { skip: !navCountVisible.screeningHits(role, compliancePermissions) },
   );
   // D88: the transfers waiting for approval.
   const transfers = useGetInKindTransfersQuery(
@@ -50,6 +59,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
 
   return {
     dueDiligence: { count: dueDiligence.data?.totalCount, failed: dueDiligence.isError },
+    screeningHits: { count: screeningHits.data?.totalCount, failed: screeningHits.isError },
     transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },

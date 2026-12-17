@@ -48,10 +48,11 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   const firmName = tenant?.name;
   const { pathname } = useLocation();
   const role = me?.role;
-  // D88, D90, D103, DD24: the four counts of the nav. The Dashboard reads the same requests.
+  // D88, D90, D103, DD24 and the screening hits: the five counts of the nav. The Dashboard reads the same requests.
   const states = useNavCounts(role, me?.compliancePermissions);
   const counts: Record<NavCount, number | undefined> = {
     dueDiligence: states.dueDiligence.count,
+    screeningHits: states.screeningHits.count,
     transfers: states.transfers.count,
     custodyMovements: states.custodyMovements.count,
     adjustments: states.adjustments.count,
@@ -71,7 +72,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
-          <ShellNav role={role} pathname={pathname} counts={counts} />
+          <ShellNav role={role} compliancePermissions={me?.compliancePermissions} pathname={pathname} counts={counts} />
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
@@ -98,10 +99,12 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
 /** adviser-portal-nav-groups: the groups the user sees, each with a label that folds it. */
 function ShellNav({
   role,
+  compliancePermissions,
   pathname,
   counts,
 }: {
   role: string | null | undefined;
+  compliancePermissions?: boolean;
   pathname: string;
   counts: Record<NavCount, number | undefined>;
 }) {
@@ -116,7 +119,7 @@ function ShellNav({
     writeFoldedNavGroups(next);
   }
 
-  return visibleNavGroups(role).map((group, index) => {
+  return visibleNavGroups(role, compliancePermissions).map((group, index) => {
     // NG5: the group of the current page is open whatever is kept, and its label does not fold it.
     const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
     const open = rail || holdsCurrent || !folded.includes(group.id);

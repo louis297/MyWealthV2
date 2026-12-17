@@ -53,7 +53,9 @@ import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ForbiddenPage } from "@/features/session/ForbiddenPage";
 import { HomePage } from "@/features/session/HomePage";
 import { RequireSession } from "@/features/session/RequireSession";
+import { ComplianceGate } from "@/features/session/ComplianceGate";
 import { RoleGate } from "@/features/session/RoleGate";
+import { ScreeningHitsPage } from "@/features/screening/ScreeningHitsPage";
 import { roles } from "@/features/session/roles";
 import { SessionProbePage } from "@/features/session/SessionProbePage";
 import { AddBankAccountPage } from "@/features/nominatedBankAccounts/AddBankAccountPage";
@@ -370,6 +372,13 @@ export const appRoutes: RouteObject[] = [
             path: "/nominated-bank-accounts",
             element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
             children: [{ index: true, element: <BankAccountChecksPage /> }],
+          },
+          {
+            // adviser-portal-due-diligence-screening "Routes": the hits of the firm, for a holder of the compliance
+            // permissions, whatever the role (compliance-role R24).
+            path: "/screening-hits",
+            element: <ComplianceGate />,
+            children: [{ index: true, element: <ScreeningHitsPage /> }],
           },
           {
             // compliance-role R23: a ComplianceOfficer opens the list and the customer page with its tab Due diligence;

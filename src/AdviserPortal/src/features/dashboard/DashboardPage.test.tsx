@@ -945,7 +945,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
   });
 
   it.each([
-    ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management", "/users/customers"]],
+    ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management", "/screening-hits", "/users/customers"]],
     ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management"]],
   ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15, NP16)", async (_who, me, expected) => {
     const { requests } = renderFees(me, alone, "/dashboard", serve);

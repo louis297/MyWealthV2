@@ -18,6 +18,7 @@ import {
   ReceiptIcon,
   RefreshCwIcon,
   ScaleIcon,
+  ShieldAlertIcon,
   ShieldCheckIcon,
   SplitIcon,
   UserRoundCogIcon,
@@ -51,14 +52,18 @@ import {
   canReadLedgerCheck,
 } from "@/features/session/roles";
 
-/** The four counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24). */
-export type NavCount = "dueDiligence" | "transfers" | "custodyMovements" | "adjustments";
+/**
+ * The five counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
+ * adviser-portal-due-diligence-screening "The nav and Waiting for someone").
+ */
+export type NavCount = "dueDiligence" | "screeningHits" | "transfers" | "custodyMovements" | "adjustments";
 
 export type NavItem = {
   to: string;
   label: string;
   icon: LucideIcon;
-  visible: (role: string | null | undefined) => boolean;
+  /** Whether the user sees the item, by the role and, for the group Compliance, by `compliancePermissions`. */
+  visible: (role: string | null | undefined, compliancePermissions?: boolean) => boolean;
   /** A count shown beside the label when above 0. */
   count?: NavCount;
   /** NG6: routes of pages with no item of their own that are reached from this item, and mark it. */
@@ -91,6 +96,20 @@ export const navGroups: NavGroup[] = [
       { to: "/customers", label: "Customers", icon: UsersIcon, visible: canAccessCustomers, count: "dueDiligence" },
       { to: "/accounts", label: "Accounts", icon: WalletIcon, visible: canAccessAccounts },
       { to: "/portfolios", label: "Portfolios", icon: BriefcaseIcon, visible: canAccessPortfolios },
+    ],
+  },
+  {
+    // adviser-portal-due-diligence-screening point 1: the lists of the people with the compliance permissions.
+    id: "compliance",
+    label: "Compliance",
+    items: [
+      {
+        to: "/screening-hits",
+        label: "Screening hits",
+        icon: ShieldAlertIcon,
+        visible: (_role, compliancePermissions) => compliancePermissions === true,
+        count: "screeningHits",
+      },
     ],
   },
   {
@@ -168,9 +187,9 @@ export const navGroups: NavGroup[] = [
 ];
 
 /** NG2: the groups a role sees, each with the items it sees. A group with no such item is left out. */
-export function visibleNavGroups(role: string | null | undefined): NavGroup[] {
+export function visibleNavGroups(role: string | null | undefined, compliancePermissions?: boolean): NavGroup[] {
   return navGroups
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.visible(role)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.visible(role, compliancePermissions)) }))
     .filter((group) => group.items.length > 0);
 }
 

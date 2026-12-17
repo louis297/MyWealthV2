@@ -9,6 +9,7 @@ import { type NavCount, visibleNavGroups } from "@/layouts/navGroups";
 /** What waits in each queue, in a few words. */
 const words: Record<NavCount, string> = {
   dueDiligence: "waiting for a decision",
+  screeningHits: "to decide",
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
   adjustments: "waiting for approval",
@@ -24,7 +25,7 @@ const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
  * with none sees no panel.
  */
 export function waitingLines(role: string | null | undefined, compliancePermissions?: boolean) {
-  return visibleNavGroups(role)
+  return visibleNavGroups(role, compliancePermissions)
     .flatMap((group) => group.items)
     .flatMap((item) =>
       item.count && navCountVisible[item.count](role, compliancePermissions) ? [{ ...item, ...lineOf[item.count], count: item.count }] : [],
