@@ -209,3 +209,98 @@ describe("the refusals and the wait (adviser-portal-due-diligence-file DF9)", ()
     await waitFor(() => expect(clicked).toHaveLength(1));
   });
 });
+
+describe("the files made (adviser-portal-due-diligence-file DF10)", () => {
+  const whole = {
+    id: "f11e0000-0000-0000-0000-000000000001",
+    form: "Whole",
+    arrangement: null,
+    requestedOn: null,
+    madeBy: { id: "x", name: "Taylor Admin" },
+    madeAt: "2027-06-03T03:12:00Z",
+    reason: "Sample data: notice of the supervisor.",
+    copies: true,
+    copiesIncluded: 2,
+    copiesMissing: 1,
+  };
+  const reliance = {
+    ...whole,
+    id: "f11e0000-0000-0000-0000-000000000002",
+    form: "Reliance",
+    arrangement: { id: "9c1b0000-0000-0000-0000-000000000001", firmName: "Harbour Trustees Limited" },
+    requestedOn: "2027-05-04",
+    madeBy: { id: "y", name: "Morgan Reid" },
+    madeAt: "2027-05-05T02:40:00Z",
+    reason: "Sample data: Harbour Trustees asked.",
+    copies: false,
+    copiesIncluded: 0,
+    copiesMissing: 0,
+  };
+
+  function renderMade(items: unknown[]) {
+    stubBrowser(tabPath);
+    return renderDueDiligence(admin(), tabPath, world(), (request) => {
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === exportsPath) {
+        return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+      }
+      if (request.method === "POST" && url.pathname === filePath) {
+        return pdf();
+      }
+      return undefined;
+    });
+  }
+
+  it("lists the files made with their columns, a reliance file with the firm and the day it asked", async () => {
+    renderMade([whole, reliance]);
+    const section = await fileSection();
+    const table = await within(section).findByRole("table");
+
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Made", "File", "Reason", "Copies"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("2027-06-03 15:12Taylor AdminThe whole fileSample data: notice of the supervisor.2 copies1 could not be read");
+    expect(rows[1]).toHaveTextContent(
+      "2027-05-05 14:40Morgan ReidFor another firm: Harbour Trustees Limitedasked for on 2027-05-04Sample data: Harbour Trustees asked.Without copies",
+    );
+    expect(within(section).getByText("A row says that the platform made a file. It does not say that the file was received.")).toBeInTheDocument();
+  });
+
+  it("says when no file was made, and reads the list again after a file is made", async () => {
+    const { requests } = renderMade([]);
+    const section = await fileSection();
+    expect(await within(section).findByText("No file was made for this customer.")).toBeInTheDocument();
+
+    const reads = () => requests.filter((request) => new URL(request.url).pathname === exportsPath).length;
+    const before = reads();
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+});
+
+describe("what stays in the browser of a file and of an end (adviser-portal-due-diligence-file DF12)", () => {
+  it("keeps no reason, note or bytes of a file in storage, the address, a cookie, the title or the cache of reads", async () => {
+    const title = document.title;
+    const reason = "Sample data: a reason that must not stay.";
+    const { router, store } = renderTab(admin());
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: reason } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+    await within(dialog).findByRole("button", { name: "Done" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(store.getState()),
+      document.title,
+    ].join("\n");
+    expect(kept).not.toContain(reason);
+    expect(kept).not.toContain("%PDF");
+    expect(document.title).toBe(title);
+  });
+});
