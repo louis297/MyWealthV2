@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Enhanced due diligence pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
 updated: 2026-12-17
@@ -32,7 +32,7 @@ Since KY5 a record is prepared at the level `Standard` or `Enhanced`, and no pag
 
 **No server change.** No route, prefix, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-17). It is a build contract. The eleven points of "Points confirmed" were confirmed as recommended on 2026-12-17, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that enhanced due diligence "was conducted" or that a source "is true" (due-diligence-enhanced R30; roadmap P9). A page says which level a person of the firm prepared and approved the record at, and what a person stated and verified.
 
@@ -364,9 +364,9 @@ Cut 1 ends the clearing of an enhanced part. Cut 5 lets a record at the enhanced
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All eleven were confirmed as recommended on 2026-12-17.
 
 1. **One portal spec for each server item, and one for the account pages of a compliance officer: nine in all. The ids here are `ED`.** Recommended: each server spec says that its pages are "a portal spec of its own", each lands alone, and this one ends a fault of today. The order is the order of the roadmap, so that each depends only on those before it ([kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.2). Alternative: one spec for the pages of KY5 to KY15, which is one build contract of about forty pages and sections, and holds the form of a trust back until the last list is drawn.
 2. **The level is chosen on the form of the record, with the enhanced part under it.** Recommended: the enhanced part is a part of the same write, and the person who chooses the level is the one who reads the indicators and writes the relationship. Alternative: a page of its own, `…/due-diligence/level`, which would send the whole document as the form does and so needs everything the form read.
@@ -403,7 +403,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-17, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -413,3 +413,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/due-diligence-entities.md](../features/due-diligence-entities.md) | §9: the form of the record shows the guard for a record of a company or a trust |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 step 5 and §9.2: accepted. With the code: §3, a page shows the enhanced level |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-17 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. Not landed |
