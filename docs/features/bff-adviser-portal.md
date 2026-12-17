@@ -448,3 +448,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8.3: the prefix `/screening-hits` (S1). R20 unchanged: the list is in §8.3. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | §8.3: the prefix `/review-reasons` (S1). R20 unchanged: the list is in §8.3. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | The prefix `/review-reasons` (S1) landed as written. No rule changed |

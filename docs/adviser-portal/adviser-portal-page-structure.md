@@ -538,3 +538,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | Routes: `/screening-hits`, `/customers/:id/due-diligence/screening` and `/customers/:id/due-diligence/parties/:partyId/screenings/new`. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | The three routes landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | Routes: `/review-reasons` and `/customers/:id/due-diligence/review`. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | The two routes landed as written. No rule changed |

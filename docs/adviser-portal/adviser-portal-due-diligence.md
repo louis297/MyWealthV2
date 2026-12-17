@@ -799,3 +799,4 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | DD3, DD6, DD8, DD21: a clause each that points to the rows SC. "Still open": the pages of the screening leave it. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | The row above landed as written. The section Restriction has the anchor `#restriction`. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | DD3, DD6, DD21, DD23: a clause each that points to the rows RV. "Still open": the pages of the review and "a page of its own for the list" leave it. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | The clauses of DD3, DD6, DD21 and DD23 landed as written. No rule changed |
