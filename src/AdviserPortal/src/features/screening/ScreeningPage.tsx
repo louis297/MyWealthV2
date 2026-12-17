@@ -420,7 +420,7 @@ function ScreeningRow({ item, record }: { item: ScreeningItem; record: DueDilige
         <TableCell>
           {own ? screeningKindLabel(item.kind) : `${screeningKindLabel(item.kind)}, ${lower(triggerLabel(item.trigger, item.requestedBy))}`}
         </TableCell>
-        <TableCell className="whitespace-normal">
+        <TableCell className="min-w-56 whitespace-normal">
           {screenedAs(item)}
           {item.coversParticulars ? null : ", for a name or a date of birth that was changed since"}
         </TableCell>

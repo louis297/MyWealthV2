@@ -147,7 +147,10 @@ export function OwnSearchForm() {
               {entries.map((entry, index) => (
                 <fieldset key={entry.key} className="flex flex-col gap-3 rounded-lg border p-3">
                   <legend className="px-1 text-sm font-medium">Entry {index + 1}</legend>
-                  <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label="Kind">
+                  <p id={`screening-entry-${entry.key}-kind`} className="-mb-2 text-xs font-medium">
+                    Kind
+                  </p>
+                  <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-labelledby={`screening-entry-${entry.key}-kind`}>
                     {hitKinds.map((kind) => (
                       <div key={kind.value} className="flex items-center gap-2">
                         <input
