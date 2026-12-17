@@ -13,6 +13,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceApi";
 import { documentTypeLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { AttentionText, documentRoute, dueDiligenceRoute, VerificationsTable } from "@/features/dueDiligence/dueDiligenceParts";
+import { IdentityChecksSection } from "@/features/dueDiligence/IdentityChecks";
 import { problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
@@ -125,6 +126,8 @@ export function PartyEvidence({
           }
         />
       </Section>
+      {/* adviser-portal-due-diligence-identity-checks IC1: a third table of the evidence of a person; an entity has none. */}
+      {isEntity ? null : <IdentityChecksSection party={party} />}
     </div>
   );
 }
