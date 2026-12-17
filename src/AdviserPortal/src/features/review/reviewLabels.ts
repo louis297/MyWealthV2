@@ -4,7 +4,7 @@ import type { ReasonClosed, ReviewReason } from "@/features/review/reviewApi";
 import { formatInstant } from "@/shared/time/instant";
 
 // adviser-portal-due-diligence-review "Words and tones". A reason says that a fact changed or that a day came; no word
-// here says that something is wrong with a Customer, or that a review went one way or the other (RV14).
+// here judges a Customer, or says how a review came out (RV14).
 
 /** A record due for review (`review.due`, `reviewDue`): it waits for a person of the firm. */
 export const reviewDueWord: StateWord = { word: "Due for review", tone: "attention" };
