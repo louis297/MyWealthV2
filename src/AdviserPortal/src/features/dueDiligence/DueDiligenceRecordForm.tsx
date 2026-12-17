@@ -19,6 +19,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceApi";
 import { circumstances, examinedSources, indicatorLabel, levelLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { bodyFromRead } from "@/features/dueDiligence/recordWrite";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { cn } from "cn";
 
@@ -97,12 +98,16 @@ function text(value: string): string | null {
 /**
  * DD13: the whole document, with the id of the party the read returned, and the row version of the read. ED2: every
  * body carries `enhanced`, `null` at the standard level, and `relationship.sourceOfWealth`.
+ * adviser-portal-due-diligence-entities "One write": the body is built from the read, and the form changes the Customer
+ * entry, the relationship and the enhanced part; every related party is sent as it was read.
  */
 function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
-  const partyId = record.parties[0]?.id;
+  const read = bodyFromRead(record);
+  const partyId = record.parties.find((party) => party.role === "Customer")?.id;
   const lines = draft.lines.map((line) => line.trim()).filter((line) => line !== "");
   const amount = draft.amount.trim();
   return {
+    ...read,
     holderKind: "Individual",
     parties: [
       {
@@ -116,6 +121,7 @@ function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
           address: lines.length === 0 && draft.country === "" ? null : { lines, country: draft.country || null },
         },
       },
+      ...read.parties.filter((party) => party.role === "Related"),
     ],
     relationship: {
       purpose: text(draft.purpose),
@@ -132,7 +138,6 @@ function bodyOf(record: DueDiligenceRecord, draft: Draft): SaveRecordBody {
             examines: inOrder(examinedSources, draft.examines),
           }
         : null,
-    rowVersion: record.rowVersion,
   };
 }
 
