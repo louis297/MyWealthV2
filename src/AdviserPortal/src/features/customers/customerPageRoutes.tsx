@@ -14,6 +14,7 @@ import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPa
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
 import { VerificationForm } from "@/features/dueDiligence/VerificationForm";
 import { OwnSearchForm } from "@/features/screening/OwnSearchForm";
+import { ReviewPage } from "@/features/review/ReviewPage";
 import { ScreeningPage } from "@/features/screening/ScreeningPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { isComplianceOfficer, roles } from "@/features/session/roles";
@@ -42,6 +43,7 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "due-diligence/screening", element: <ScreeningPage /> },
   { path: "due-diligence/parties/:partyId/screenings/new", element: <OwnSearchForm /> },
+  { path: "due-diligence/review", element: <ReviewPage /> },
   {
     // compliance-role R23: the tabs other than Due diligence are the TenantAdmin's and the Adviser's.
     element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,

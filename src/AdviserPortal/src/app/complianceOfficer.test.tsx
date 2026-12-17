@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/router";
-import { customer, customerId, noRecord, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
+import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
 import { feeUser, json } from "@/test/fees";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
@@ -58,8 +58,11 @@ function handler(request: Request) {
   if (path === "/api/reports/executions") {
     return page([]);
   }
-  if (path === "/api/screening-hits") {
+  if (path === "/api/screening-hits" || path === "/api/review-reasons") {
     return page([]);
+  }
+  if (path === `/api/users/customers/${customerId}/due-diligence/review`) {
+    return json(notApprovedReview);
   }
   return undefined;
 }
@@ -132,5 +135,22 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(await screen.findByRole("heading", { level: 1, name: "Screening hits" }, { timeout: 3000 })).toBeInTheDocument();
     const group = screen.getByRole("group", { name: "Compliance" });
     expect(within(group).getByRole("link", { name: /^Screening hits/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens /review-reasons, the item Review reasons of the group Compliance (adviser-portal-due-diligence-review RV1)", async () => {
+    renderPortal(officer(), appRoutes, "/review-reasons", handler);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Review reasons" }, { timeout: 3000 })).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "Compliance" });
+    expect(within(group).getByRole("link", { name: /^Review reasons/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens the Review page of a Customer under the tab Due diligence (adviser-portal-due-diligence-review, Session)", async () => {
+    renderPortal(officer(), appRoutes, `/customers/${customerId}/due-diligence/review`, handler);
+
+    expect(
+      await screen.findByText("This customer has no approved due diligence record. A review is of an approved record.", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 });

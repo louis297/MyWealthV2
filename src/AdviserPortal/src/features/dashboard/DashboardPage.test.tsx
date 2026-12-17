@@ -847,7 +847,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
   });
 
   const alone = [{ path: "/dashboard", element: <DashboardPage /> }];
-  const lists = ["/in-kind-transfers", "/custody-movements", "/adjustment-requests"];
+  const lists = ["/in-kind-transfers", "/custody-movements", "/adjustment-requests", "/review-reasons"];
 
   const serve: Handler = (request) => {
     const path = new URL(request.url).pathname.replace(/^\/api/, "");
@@ -927,11 +927,12 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
     expect(row.contains(screen.getByRole("heading", { name: "By currency" }))).toBe(false);
   });
 
-  it("holds the net worth card and the chart in the first row of an Adviser, who has no panel (WF8)", async () => {
+  it("holds the panel, the net worth card and the chart in the first row of an Adviser too (WF8; review RV2)", async () => {
     renderFees(adviser(), alone, "/dashboard", serve);
 
     expect(await partsInOrder()).toEqual([
       "Dashboard",
+      "Waiting for someone",
       "Total net worth",
       "Funds under management over time",
       "By currency",
@@ -941,12 +942,16 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
     ]);
     const chart = card(screen.getByRole("heading", { name: "Funds under management over time" }));
     expect(chart).not.toBeNull();
-    expect([...chart!.parentElement!.children]).toEqual([card(screen.getByText("Total net worth")), chart]);
+    expect([...chart!.parentElement!.children]).toEqual([
+      card(screen.getByRole("heading", { name: "Waiting for someone" })),
+      card(screen.getByText("Total net worth")),
+      chart,
+    ]);
   });
 
   it.each([
-    ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management", "/screening-hits", "/users/customers"]],
-    ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management"]],
+    ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management", "/review-reasons", "/screening-hits", "/users/customers"]],
+    ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management", "/review-reasons"]],
   ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15, NP16)", async (_who, me, expected) => {
     const { requests } = renderFees(me, alone, "/dashboard", serve);
     await partsInOrder();
@@ -975,9 +980,10 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     },
   ];
   const alone = [{ path: "/dashboard", element: <DashboardPage /> }];
-  const lists = ["/users/customers", "/screening-hits", "/in-kind-transfers", "/custody-movements", "/adjustment-requests"];
+  const lists = ["/users/customers", "/screening-hits", "/review-reasons", "/in-kind-transfers", "/custody-movements", "/adjustment-requests"];
+  const othersThanReview = lists.filter((list) => list !== "/review-reasons");
 
-  /** Answers the reads of the page, and the five list calls with a total count each, a failure or no answer. */
+  /** Answers the reads of the page, and the six list calls with a total count each, a failure or no answer. */
   function serve(counts: Record<string, number | "fails" | "never">): Handler {
     return (request) => {
       const url = new URL(request.url);
@@ -1001,9 +1007,17 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     };
   }
 
-  const waiting = { "/users/customers": 1, "/screening-hits": 5, "/in-kind-transfers": 2, "/custody-movements": 3, "/adjustment-requests": 4 };
+  const waiting = {
+    "/users/customers": 1,
+    "/screening-hits": 5,
+    "/review-reasons": 6,
+    "/in-kind-transfers": 2,
+    "/custody-movements": 3,
+    "/adjustment-requests": 4,
+  };
   const dueDiligence = (said: string) => [`Due diligence, ${said}`, "/customers?dueDiligence=Submitted"];
   const screeningHits = (said: string) => [`Screening hits, ${said}`, "/screening-hits"];
+  const reviewReasons = (said: string) => [`Review reasons, ${said}`, "/review-reasons"];
 
   /** The panel, once the net-worth read has answered; null when the page has none. */
   async function panel() {
@@ -1018,7 +1032,7 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
       .map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")]);
   }
 
-  it("shows a TenantAdmin the five queues in the order of the nav, each a link with its words and its count (WF6; due diligence DD24; screening SC2)", async () => {
+  it("shows a TenantAdmin the six queues in the order of the nav, each a link with its words and its count (WF6; due diligence DD24; screening SC2; review RV2)", async () => {
     renderFees(feeUser(), inShell, "/dashboard", serve(waiting));
 
     const card = await panel();
@@ -1027,6 +1041,7 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
       expect(lines(card!)).toEqual([
         dueDiligence("1 waiting for a decision"),
         screeningHits("5 to decide"),
+        reviewReasons("6 open"),
         ["Custody movements, 3 in suspense", "/custody-movements"],
         ["Transfers, 2 waiting for approval", "/transfers"],
         ["Adjustments, 4 waiting for approval", "/adjustments"],
@@ -1035,17 +1050,18 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     expect(within(card!).getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Due diligencewaiting for a decision1",
       "Screening hitsto decide5",
+      "Review reasonsopen6",
       "Custody movementsin suspense3",
       "Transferswaiting for approval2",
       "Adjustmentswaiting for approval4",
     ]);
     expect(within(card!).getByText("in suspense")).toHaveClass("text-muted-foreground");
-    for (const count of ["1", "5", "3", "2", "4"]) {
+    for (const count of ["1", "5", "6", "3", "2", "4"]) {
       expect(within(card!).getByText(count)).toHaveClass("bg-count", "text-count-foreground");
     }
-    // The title has the sum of the five counts.
+    // The title has the sum of the six counts.
     const title = within(card!).getByRole("heading", { name: "Waiting for someone" });
-    expect(within(title.parentElement!).getByText("15")).toHaveClass("bg-count", "text-count-foreground");
+    expect(within(title.parentElement!).getByText("21")).toHaveClass("bg-count", "text-count-foreground");
     expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
   });
 
@@ -1063,7 +1079,7 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
 
     const card = await panel();
     expect(card).toBeInTheDocument();
-    await waitFor(() => expect(within(card!).getByText("15")).toBeInTheDocument());
+    await waitFor(() => expect(within(card!).getByText("21")).toBeInTheDocument());
     // The nav shows the same number beside its item.
     const navItem = document.querySelector<HTMLElement>('[data-slot="sidebar-group"] a[href="/transfers"]');
     await waitFor(() => expect(navItem).toHaveTextContent("Transfers2"));
@@ -1080,10 +1096,11 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     const customers = new URL(requestsTo(requests, "GET", "/users/customers")[0].url).searchParams;
     expect([customers.get("dueDiligenceSubmissionStatus"), customers.get("pageSize")]).toEqual(["Submitted", "1"]);
     expect(sent("/screening-hits")).toEqual(["Open,NotAMatchProposed", "1"]);
+    expect(sent("/review-reasons")).toEqual(["Open", "1"]);
   });
 
-  it("says Nothing is waiting. and lists the five lines with 0 when every count is 0 (WF7)", async () => {
-    const none = { "/users/customers": 0, "/screening-hits": 0, "/in-kind-transfers": 0, "/custody-movements": 0, "/adjustment-requests": 0 };
+  it("says Nothing is waiting. and lists the six lines with 0 when every count is 0 (WF7)", async () => {
+    const none = Object.fromEntries(lists.map((list) => [list, 0]));
     renderFees(feeUser(), inShell, "/dashboard", serve(none));
 
     const card = await panel();
@@ -1092,12 +1109,13 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     expect(lines(card!)).toEqual([
       dueDiligence("0 waiting for a decision"),
       screeningHits("0 to decide"),
+      reviewReasons("0 open"),
       ["Custody movements, 0 in suspense", "/custody-movements"],
       ["Transfers, 0 waiting for approval", "/transfers"],
       ["Adjustments, 0 waiting for approval", "/adjustments"],
     ]);
     const zeros = within(card!).getAllByText("0");
-    expect(zeros).toHaveLength(5);
+    expect(zeros).toHaveLength(6);
     for (const zero of zeros) {
       expect(zero).toHaveClass("text-muted-foreground");
       expect(zero).not.toHaveClass("bg-count");
@@ -1118,12 +1136,13 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
       expect(lines(card!)).toEqual([
         dueDiligence("1 waiting for a decision"),
         screeningHits("5 to decide"),
+        reviewReasons("6 open"),
         ["Custody movements, not loaded", "/custody-movements"],
         ["Transfers, 2 waiting for approval", "/transfers"],
         ["Adjustments, 4 waiting for approval", "/adjustments"],
       ]),
     );
-    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["1", "5", "2", "4"]);
+    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["1", "5", "6", "2", "4"]);
     expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
   });
 
@@ -1133,14 +1152,16 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     const card = await panel();
     expect(card).toBeInTheDocument();
     await waitFor(() => expect(within(card!).getByText("4")).toBeInTheDocument());
+    await waitFor(() => expect(within(card!).getByText("6")).toBeInTheDocument());
     expect(lines(card!)).toEqual([
       dueDiligence("1 waiting for a decision"),
       screeningHits("5 to decide"),
+      reviewReasons("6 open"),
       ["Custody movements, 3 in suspense", "/custody-movements"],
       ["Transfers, waiting for approval", "/transfers"],
       ["Adjustments, 4 waiting for approval", "/adjustments"],
     ]);
-    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["1", "5", "3", "4"]);
+    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["1", "5", "6", "3", "4"]);
     expect(within(card!).queryByText("Not loaded")).not.toBeInTheDocument();
     expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
   });
@@ -1150,7 +1171,7 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
 
     const card = await panel();
     expect(card).toBeInTheDocument();
-    await waitFor(() => expect(within(card!).getByText("15")).toBeInTheDocument());
+    await waitFor(() => expect(within(card!).getByText("21")).toBeInTheDocument());
     for (const list of lists) {
       expect(requestsTo(requests, "GET", list)).toHaveLength(1);
     }
@@ -1160,8 +1181,9 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     const { requests } = renderFees(feeUser({ compliancePermissions: false }), inShell, "/dashboard", serve(waiting));
 
     const card = await panel();
-    await waitFor(() => expect(within(card!).getByText("9")).toBeInTheDocument());
+    await waitFor(() => expect(within(card!).getByText("15")).toBeInTheDocument());
     expect(lines(card!).map(([label]) => label)).toEqual([
+      "Review reasons, 6 open",
       "Custody movements, 3 in suspense",
       "Transfers, 2 waiting for approval",
       "Adjustments, 4 waiting for approval",
@@ -1173,14 +1195,15 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
   it.each([
     ["in the shell", inShell],
     ["alone", alone],
-  ])("shows an Adviser no panel and sends none of the five list calls, %s (WF8; due diligence DD24)", async (_case, routes) => {
+  ])("shows an Adviser the panel with the one line Review reasons, and sends that one list call and none of the other five, %s (WF8; review RV2)", async (_case, routes) => {
     const { requests } = renderFees(adviser(), routes, "/dashboard", serve(waiting));
 
-    expect(await panel()).toBeNull();
-    expect(screen.queryByText("Waiting for someone")).not.toBeInTheDocument();
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    await waitFor(() => expect(lines(card!)).toEqual([reviewReasons("6 open")]));
     expect(screen.getByText("Total net worth")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Funds under management over time" })).toBeInTheDocument();
-    for (const list of lists) {
+    expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
+    for (const list of othersThanReview) {
       expect(requestsTo(requests, "GET", list)).toHaveLength(0);
     }
   });

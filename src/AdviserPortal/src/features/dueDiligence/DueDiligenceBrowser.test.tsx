@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   admin,
   approval,
+  approved,
+  handReason,
+  noUpdateDecision,
+  reviewRead,
   copyId,
   customerId,
   enhancedPart,
@@ -215,6 +219,82 @@ describe("what stays in the browser of the screening (adviser-portal-due-diligen
     await router.navigate(tabPath);
     await screen.findByRole("heading", { name: "Particulars" });
     await router.navigate(`${tabPath}/screening`);
+    await waitFor(() => expect(reads()).toBeGreaterThan(first));
+  });
+});
+
+describe("what stays in the browser of the review (adviser-portal-due-diligence-review RV15)", () => {
+  const consoleCalls: unknown[][] = [];
+  const reviewPath = `${tabPath}/review`;
+
+  beforeEach(() => {
+    stubBrowser(reviewPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no note of a reason or of a no-update decision in storage, the address, a cookie or the console", async () => {
+    const title = document.title;
+    const readNote = "Sample data: the customer said they are moving to Sydney in March.";
+    const decisionNote = "Sample data: particulars confirmed by phone; nothing changes.";
+    const raisedNote = "Sample data: the customer changed employer.";
+    const typedDecision = "Sample data: looked at the bank account names again.";
+    const w = world({
+      record: approved(),
+      review: reviewRead({ reasons: [handReason({ note: readNote })] }),
+      decisions: [noUpdateDecision({ note: decisionNote })],
+    });
+    const { router } = renderDueDiligence(admin(), reviewPath, w, (request) =>
+      request.method === "POST" ? json({ status: 400, title: "Bad Request", errors: { Status: ["The customer has no approved due diligence record."] } }, 400) : undefined,
+    );
+
+    expect(await screen.findByText(readNote)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show no-update decisions" }));
+    expect(await screen.findByText(decisionNote)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Raise a reason" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: raisedNote } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Raise a reason" }).at(-1)!);
+    await screen.findByText("The customer has no approved due diligence record.");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: readNote }));
+    fireEvent.click(screen.getByRole("button", { name: "No update needed" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: typedDecision } });
+    fireEvent.click(screen.getAllByRole("button", { name: "No update needed" }).at(-1)!);
+    await waitFor(() => expect(screen.getAllByText("The customer has no approved due diligence record.").length).toBeGreaterThan(0));
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Particulars" });
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of [readNote, decisionNote, raisedNote, typedDecision]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
+  });
+
+  it("reads the Review page again when it is opened again (DB5)", async () => {
+    const { router, requests } = renderDueDiligence(admin(), reviewPath, world({ record: approved(), review: reviewRead() }));
+
+    await screen.findByRole("heading", { name: "Summary" });
+    const reads = () => requests.filter((request) => new URL(request.url).pathname === `/api${dd}/review`).length;
+    const first = reads();
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Particulars" });
+    await router.navigate(reviewPath);
     await waitFor(() => expect(reads()).toBeGreaterThan(first));
   });
 });

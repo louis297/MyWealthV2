@@ -16,6 +16,7 @@ import {
   recordStatus,
   restrictedWord,
 } from "@/features/dueDiligence/dueDiligenceLabels";
+import { reviewDueWord } from "@/features/review/reviewLabels";
 import { isComplianceOfficer, roles } from "@/features/session/roles";
 import { Button } from "@/components/ui/button";
 import { Pager } from "@/shared/components/Pager";
@@ -27,7 +28,7 @@ function createdDate(value: string) {
 }
 
 /** The filters of the list kept in the address; "Clear filters" removes them all. */
-const filterKeys = ["search", "enabledOnly", "adviserId", "dueDiligence", "notApproved", "restricted"];
+const filterKeys = ["search", "enabledOnly", "adviserId", "dueDiligence", "notApproved", "restricted", "reviewDue"];
 
 /** adviser-portal-due-diligence "The Customers list": the state of the record, from the Customer item. */
 function DueDiligenceCell({ customer }: { customer: Customer }) {
@@ -42,6 +43,8 @@ function DueDiligenceCell({ customer }: { customer: Customer }) {
       <div className="flex flex-wrap gap-1">
         <StatusBadge status={status.word} tone={status.tone} />
         {change ? <StatusBadge status={change.word} tone={change.tone} /> : null}
+        {/* adviser-portal-due-diligence-review "The Customers list": the mark after the badges of the state (RV4). */}
+        {state.reviewDue ? <StatusBadge status={reviewDueWord.word} tone={reviewDueWord.tone} /> : null}
       </div>
       {state.status !== "None" && state.since ? (
         <span className="text-xs text-muted-foreground">since {localDay(state.since)}</span>
@@ -61,6 +64,7 @@ export function CustomersListPage() {
   const dueDiligence = dueDiligenceFilters.some((item) => item.value === dueDiligenceParam) ? dueDiligenceParam : "";
   const notApproved = params.get("notApproved") === "true";
   const restricted = params.get("restricted") === "true";
+  const reviewDue = params.get("reviewDue") === "true";
   const filtered = filterKeys.some((key) => params.has(key));
   const isTenantAdmin = me?.role === roles.tenantAdmin;
   // compliance-role R23: an officer reads the whole firm, and reads no Adviser, so has no filter by Adviser.
@@ -97,6 +101,7 @@ export function CustomersListPage() {
     dueDiligenceSubmissionStatus: dueDiligence || undefined,
     dueDiligenceStatus: notApproved ? notApprovedStatuses : undefined,
     restricted: restricted || undefined,
+    reviewDue: reviewDue || undefined,
   });
 
   const { data: advisers } = useGetAdvisersQuery(
@@ -191,6 +196,9 @@ export function CustomersListPage() {
         </CheckField>
         <CheckField checked={restricted} onChange={(event) => updateParam("restricted", event.target.checked ? "true" : null)}>
           Restricted
+        </CheckField>
+        <CheckField checked={reviewDue} onChange={(event) => updateParam("reviewDue", event.target.checked ? "true" : null)}>
+          Due for review
         </CheckField>
       </FilterBar>
       <Card className="gap-0 py-0">

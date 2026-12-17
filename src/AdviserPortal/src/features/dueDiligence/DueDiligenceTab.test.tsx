@@ -30,6 +30,8 @@ import {
   sourceOfFunds,
   sourceOfWealth,
   sourceVerification,
+  staffReview,
+  notDueForAdviser,
   sydney,
   customerRoutes,
   tenant,
@@ -942,5 +944,104 @@ describe("the screening on the tab Due diligence (adviser-portal-due-diligence-s
           "A hit on a sanctions list is marked as a match",
       );
     });
+  });
+});
+
+describe("the review on the status card (adviser-portal-due-diligence-review RV5)", () => {
+  const reviewRecord = (review: Parameters<typeof approved>[1]) => approved(approval, review);
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  it("shows a record that is due: the badge, since, the reasons, the last and the next review, the link and the sentence", async () => {
+    renderDueDiligence(
+      admin(),
+      tabPath,
+      world({ record: reviewRecord(staffReview({ reasons: ["TaxResidencyChanged", "RaisedByPerson"], nextReviewOn: "2028-02-03" })) }),
+    );
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    const badges = Array.from(section.querySelectorAll("[data-tone]")).map((badge) => badge.textContent);
+    expect(badges).toEqual(["Approved", "Due for review"]);
+    expect(within(section).getByText("Due for review")).toHaveAttribute("data-tone", "attention");
+    expect(within(section).getByText("since 2027-05-04 04:00")).toBeInTheDocument();
+    expect(within(section).getByText("Review reasons: Tax residency, Raised by a person")).toBeInTheDocument();
+    expect(within(section).getByText("Last reviewed 2027-02-03 15:15")).toBeInTheDocument();
+    expect(within(section).getByText("Next review on 2028-02-03")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Review" })).toHaveAttribute("href", `${tabPath}/review`);
+    expect(within(section).getByText("Being due stops nothing. A person of the firm decides what follows.")).toBeInTheDocument();
+  });
+
+  it("names each of the nine kinds by its short name, and a kind it does not know by its name", async () => {
+    const kinds = [
+      "ScheduledReview",
+      "TaxResidencyChanged",
+      "BankAccountName",
+      "ScreeningMatch",
+      "EvidenceWithdrawn",
+      "RiskRatingNotOnList",
+      "RaisedByPerson",
+      "MonitoringAlert",
+      "RelianceEnded",
+      "SomethingNew",
+    ];
+    renderDueDiligence(admin(), tabPath, world({ record: reviewRecord(staffReview({ reasons: kinds })) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(
+      within(card("Status")).getByText(
+        "Review reasons: Review date, Tax residency, Bank account name, Screening match, Evidence withdrawn, Risk rating, Raised by a person, Monitoring alert, Reliance ended, SomethingNew",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says that the people who decide read the reasons when the record is due and the read gives none", async () => {
+    renderDueDiligence(adviserMe(), tabPath, world({ record: reviewRecord({ ...notDueForAdviser, due: true, dueSince: "2027-05-03T16:00:04Z" }) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).getByText("The reasons are read by the people of your firm who decide.")).toBeInTheDocument();
+    expect(within(section).queryByText(/^Review reasons:/)).not.toBeInTheDocument();
+  });
+
+  it("shows a record that is not due with no badge, no since, no reasons and no sentence, and the last review and the link", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: approved() }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).queryByText("Due for review")).not.toBeInTheDocument();
+    expect(within(section).queryByText(/^since /)).not.toBeInTheDocument();
+    expect(within(section).queryByText(/Review reasons|read by the people/)).not.toBeInTheDocument();
+    expect(within(section).queryByText(/Being due stops nothing/)).not.toBeInTheDocument();
+    expect(within(section).getByText("Last reviewed 2026-12-17 14:20")).toBeInTheDocument();
+    expect(within(section).getByText("Next review on 2027-12-17")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Review" })).toBeInTheDocument();
+  });
+
+  it("says that the rating has no interval for a null next review", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: reviewRecord(staffReview({ nextReviewOn: null })) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    expect(within(card("Status")).getByText("No review date: the rating has no interval.")).toBeInTheDocument();
+  });
+
+  it("shows no next review, and no placeholder for it, when the read leaves it out", async () => {
+    renderDueDiligence(adviserMe(), tabPath, world({ record: reviewRecord(notDueForAdviser) }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).getByText("Last reviewed 2026-12-17 14:20")).toBeInTheDocument();
+    expect(within(section).queryByText(/Next review|No review date/)).not.toBeInTheDocument();
+  });
+
+  it("shows no row of the review for a record whose review is null", async () => {
+    renderDueDiligence(admin(), tabPath, world({ record: submitted() }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    const section = card("Status");
+    expect(within(section).queryByText(/Last reviewed|Due for review|Next review/)).not.toBeInTheDocument();
+    expect(within(section).queryByRole("link", { name: "Review" })).not.toBeInTheDocument();
   });
 });

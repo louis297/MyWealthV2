@@ -401,7 +401,7 @@ Changed:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
-Both BFFs proxy the prefix `/users` already, so the routes under a Customer need no allow-list change; `webapi` answers 403 to a Customer. `/review-reasons` is a new prefix: the Adviser Portal BFF gets it with the portal spec that first calls it (§9).
+Both BFFs proxy the prefix `/users` already, so the routes under a Customer need no allow-list change; `webapi` answers 403 to a Customer. `/review-reasons` is a new prefix: the Adviser Portal BFF gets it with the portal spec that first calls it (§9), [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) ("Server part" S1; accepted 2026-12-17).
 
 ### 8.1 Bodies
 
@@ -533,13 +533,10 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the settings of a Tenant. What the first has to cover: on the tab Due diligence, that a record is due, since when, and its reasons, for an Adviser and for a TenantAdmin; the dates of the last and the next review; the expired documents; "Raise a reason" and "Check now"; the no-update decision, with its note and the refusal of R27; which reasons a submission answers, on the decision card; the mark and the filter on the Customers list; the list of the firm's reasons, with a count beside "Waiting for someone"; and the past reviews of a record. It also adds the prefix `/review-reasons` to the Adviser Portal BFF. The Customer Portal has no change (R41).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) (accepted 2026-12-17, landed 2026-12-18), and a Back Office spec for the settings of a Tenant. What the first has to cover: on the tab Due diligence, that a record is due, since when, and its reasons, for an Adviser and for a TenantAdmin; the dates of the last and the next review; the expired documents; "Raise a reason" and "Check now"; the no-update decision, with its note and the refusal of R27; which reasons a submission answers, on the decision card; the mark and the filter on the Customers list; the list of the firm's reasons, with a count beside "Waiting for someone"; and the past reviews of a record. It also adds the prefix `/review-reasons` to the Adviser Portal BFF. The Customer Portal has no change (R41).
 
-Until that spec lands, the pages of KY4 meet this slice as follows:
+Since that spec landed (2026-12-18), the tab Due diligence says whether an approved record is due, since when and why, with the last and the next review; a Review page under the tab lists the open reasons in words, raises a reason, has the record checked now, closes reasons with a no-update decision for a holder of the compliance permissions, and lists the expired documents and the past reviews; the decision card says which reasons an approval closes; the Customers list marks and filters the records that are due; and the list Review reasons, with its count on the nav and in "Waiting for someone", is there for an Adviser too.
 
-- **Nothing is refused and nothing is asked for.** Every page works as before: no route answers differently, and the new fields are ones the pages do not read.
-- **Submit and approve** answer and close reasons without showing them.
-- **A record that is due is seen over the API only**, and a no-update decision is made there. So a firm that sets `reviewMonths` gets reasons that stay open until the portal spec lands, or until a new submission is approved.
 - **The Back Office tenant form** sends neither `review` nor `riskRatings`, so a Tenant made there gets the starting values, and an update leaves them alone.
 
 ### 9.1 Seeds, fixtures and hosting
@@ -795,3 +792,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. `ReviewReasonAccess.Readable(UserRole)` is gone: the kinds a caller reads are worked out from what the caller holds (`ICurrentUser.Holds`), and no reader asks with a role alone. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R4, R17 and a new rule R16b: a ninth kind, `RelianceEnded`, for a verification by reliance whose arrangement ended and whose verification records never came. R38: everyone who reads the record reads it. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-17 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | §8: the prefix `/review-reasons` is that spec's server part. §9: the pages are that spec. No rule changed. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-review.md](../adviser-portal/adviser-portal-due-diligence-review.md) | §9: the portal spec landed, and the three bullets of "Until that spec lands" on the pages are one paragraph of what the pages do now; the bullet on the Back Office stays. No rule changed |

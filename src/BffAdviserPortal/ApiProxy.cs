@@ -42,7 +42,8 @@ public static class ApiProxy
         "/adjustment-requests",
         "/period-close",
         "/ledger-replays",
-        "/screening-hits"
+        "/screening-hits",
+        "/review-reasons"
     ];
 
     public static WebApplication MapBffApi(this WebApplication app)

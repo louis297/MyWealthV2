@@ -208,10 +208,12 @@ No route is removed, and every address of today opens what it opened. A route in
 | `/customers/:id/performance` | as `/customers/:id` | The tab Performance, added by [adviser-portal-performance.md](adviser-portal-performance.md) (RT14) |
 | `/customers/:id/due-diligence`, and under it `/edit`, `/documents/new`, `/documents/:documentId`, `/verifications/new` and `/submissions/:number` | as `/customers/:id` | The tab Due diligence, its three forms and its two pages, added by [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) (DD1). The forms and the pages show the header and the tabs, with Due diligence current |
 | **`/customers/:id/due-diligence/screening`** and **`/customers/:id/due-diligence/parties/:partyId/screenings/new`** | as `/customers/:id` | The Screening page and the form of an own search, under the tab Due diligence, for a holder of the compliance permissions, added by [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17). They show the header and the tabs, with Due diligence current |
+| **`/customers/:id/due-diligence/review`** | as `/customers/:id` | The Review page, under the tab Due diligence, added by [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) (accepted 2026-12-17). It shows the header and the tabs, with Due diligence current |
 | **`/customers/:id/tax`** | as `/customers/:id` | The tab Tax details |
 | **`/customers/:id/bank-accounts`** | as `/customers/:id` | The tab Bank accounts. `/customers/:id/bank-accounts/new` is its form, as today |
 | **`/customers/:id/reports`** | as `/customers/:id` | The tab Reports |
 | **`/screening-hits`** | A holder of the compliance permissions | The hits of the firm, the item Screening hits of the group Compliance, added by [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17) |
+| **`/review-reasons`** | TenantAdmin, Adviser, ComplianceOfficer | The review reasons in the caller's scope, the item Review reasons of the group Compliance, added by [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) (accepted 2026-12-17) |
 | `/reports` | as today | The tab Reports: the reports and the form of the one chosen |
 | **`/reports/schedules`** | as `/reports` | The tab Schedules |
 | **`/reports/history`** | as `/reports` | The tab History |
@@ -535,3 +537,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | PS16 landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | Routes: `/screening-hits`, `/customers/:id/due-diligence/screening` and `/customers/:id/due-diligence/parties/:partyId/screenings/new`. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) | The three routes landed as written. No rule changed |
+| 2026-12-17 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | Routes: `/review-reasons` and `/customers/:id/due-diligence/review`. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) | The two routes landed as written. No rule changed |

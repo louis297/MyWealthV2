@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   admin,
   adviserMe,
+  approvedWithChange,
   customerId,
+  handReason,
+  reviewRead,
+  reviewReason,
   enhancedRecord,
   holderScreening,
   morgan,
@@ -341,5 +345,75 @@ describe("the screening on the decision card (adviser-portal-due-diligence-scree
 
     expect(await screen.findByText("The record waits for its screening: an answer is missing or a hit is not decided.")).toBeInTheDocument();
     await waitFor(() => expect(requestsTo(requests, "GET", dd).length).toBeGreaterThan(before));
+  });
+});
+
+describe("what an approval closes, on the decision card (adviser-portal-due-diligence-review RV13)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  function reviewCalls(requests: Request[]) {
+    return requestsTo(requests, "GET", `${dd}/review`);
+  }
+
+  it("says how many reasons the approval closes with their short names, and how many were raised after the submission", async () => {
+    const reasons = [
+      reviewReason({ id: "a1", answeredBy: 2 }),
+      handReason({ id: "a2", answeredBy: 2 }),
+      handReason({ id: "n1", answeredBy: null }),
+    ];
+    const { requests } = renderCard(admin(), world({ record: approvedWithChange("Submitted"), review: reviewRead({ reasons }) }));
+
+    await screen.findByRole("heading", { name: "Decision" });
+    const card = decisionCard();
+    expect(await within(card).findByText("Approving this submission closes 2 review reasons: Tax residency, Raised by a person.")).toBeInTheDocument();
+    expect(within(card).getByText("1 was raised after it was submitted. The approval does not close it.")).toBeInTheDocument();
+    expect(reviewCalls(requests)).toHaveLength(1);
+  });
+
+  it("says it in the singular and the plural, and names a kind once", async () => {
+    const reasons = [
+      reviewReason({ id: "a1", answeredBy: 2 }),
+      handReason({ id: "n1", answeredBy: null }),
+      handReason({ id: "n2", answeredBy: null }),
+    ];
+    const first = renderCard(admin(), world({ record: approvedWithChange("Submitted"), review: reviewRead({ reasons }) }));
+
+    await screen.findByRole("heading", { name: "Decision" });
+    const card = decisionCard();
+    expect(await within(card).findByText("Approving this submission closes 1 review reason: Tax residency.")).toBeInTheDocument();
+    expect(within(card).getByText("2 were raised after it was submitted. The approval does not close them.")).toBeInTheDocument();
+    first.unmount();
+
+    const twoOfAKind = [handReason({ id: "a1", answeredBy: 2 }), handReason({ id: "a2", answeredBy: 2 })];
+    renderCard(admin(), world({ record: approvedWithChange("Submitted"), review: reviewRead({ reasons: twoOfAKind }) }));
+    expect(await screen.findByText("Approving this submission closes 2 review reasons: Raised by a person.")).toBeInTheDocument();
+  });
+
+  it("says nothing with no open reason", async () => {
+    const { requests } = renderCard(admin(), world({ record: approvedWithChange("Submitted"), review: reviewRead({ reasons: [] }) }));
+
+    await screen.findByRole("heading", { name: "Decision" });
+    await waitFor(() => expect(reviewCalls(requests)).toHaveLength(1));
+    expect(within(decisionCard()).queryByText(/review reason|was raised after|were raised after/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a first submission, with no approval", () => submitted()],
+    ["an approved record with a change in preparation", () => approvedWithChange("InPreparation")],
+  ])("does not read the review for %s", async (_what, make) => {
+    const { requests } = renderCard(admin(), world({ record: make() }));
+
+    await screen.findByRole("heading", { name: "Status" });
+    await screen.findByRole("heading", { name: "Evidence of identity" });
+    expect(reviewCalls(requests)).toHaveLength(0);
+  });
+
+  it("does not read the review for a caller who sees no decision card", async () => {
+    const { requests } = renderCard(adviserMe(), world({ record: approvedWithChange("Submitted") }));
+
+    await screen.findByText("This record waits for a decision.");
+    expect(reviewCalls(requests)).toHaveLength(0);
   });
 });

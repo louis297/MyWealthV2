@@ -2,12 +2,14 @@ import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adj
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { useGetReviewReasonsQuery } from "@/features/review/reviewApi";
 import { useGetScreeningHitsQuery } from "@/features/screening/screeningApi";
 import { hitsToDecideStatus } from "@/features/screening/screeningLabels";
 import {
   canApproveInKindTransfers,
   canManageAdjustments,
   canManageCustodyMovements,
+  canReadReviewReasons,
 } from "@/features/session/roles";
 import type { NavCount } from "@/layouts/navGroups";
 
@@ -17,6 +19,8 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
   dueDiligence: (_role, compliancePermissions) => compliancePermissions === true,
   // adviser-portal-due-diligence-screening: the hits not decided, for the same callers.
   screeningHits: (_role, compliancePermissions) => compliancePermissions === true,
+  // adviser-portal-due-diligence-review point 3: the open reasons, for every role that sees the item, an Adviser too.
+  reviewReasons: canReadReviewReasons,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
   adjustments: canManageAdjustments,
@@ -26,7 +30,7 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The five counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
+ * The six counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
  * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
@@ -40,6 +44,11 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
   const screeningHits = useGetScreeningHitsQuery(
     { status: hitsToDecideStatus, pageSize: 1 },
     { skip: !navCountVisible.screeningHits(role, compliancePermissions) },
+  );
+  // adviser-portal-due-diligence-review RV2: the open reasons the caller reads (due-diligence-review R38, R39).
+  const reviewReasons = useGetReviewReasonsQuery(
+    { status: "Open", pageSize: 1 },
+    { skip: !navCountVisible.reviewReasons(role, compliancePermissions) },
   );
   // D88: the transfers waiting for approval.
   const transfers = useGetInKindTransfersQuery(
@@ -60,6 +69,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
   return {
     dueDiligence: { count: dueDiligence.data?.totalCount, failed: dueDiligence.isError },
     screeningHits: { count: screeningHits.data?.totalCount, failed: screeningHits.isError },
+    reviewReasons: { count: reviewReasons.data?.totalCount, failed: reviewReasons.isError },
     transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },

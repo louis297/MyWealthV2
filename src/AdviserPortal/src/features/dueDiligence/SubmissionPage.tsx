@@ -1,9 +1,10 @@
-import { useParams } from "react-router";
-import { Muted, Section } from "@/components/portal";
+import { Link, useParams } from "react-router";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGetEvidenceQuery, useGetSubmissionQuery } from "@/features/dueDiligence/dueDiligenceApi";
 import { levelLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import {
+  dueDiligenceRoute,
   LevelBlock,
   Line,
   ParticularsBlock,
@@ -70,6 +71,15 @@ export function SubmissionPage() {
           {/* adviser-portal-due-diligence-enhanced ED16: the content, without the indicators of today. */}
           {item.level ? <LevelBlock level={item.level} enhanced={item.enhanced ?? null} /> : null}
           <Section title="It rests on">
+            {/* adviser-portal-due-diligence-review "One submission": the reasons it answers, in words on the Review page. */}
+            {item.answers.length > 0 ? (
+              <p className="text-sm">
+                {item.answers.length === 1 ? "It answers 1 review reason." : `It answers ${item.answers.length} review reasons.`}{" "}
+                <Link to={dueDiligenceRoute(id, "/review")} className={recordLinkClass}>
+                  Review
+                </Link>
+              </p>
+            ) : null}
             {evidence.data ? (
               <VerificationsTable customerId={id} verifications={restsOn} documents={documents} />
             ) : (

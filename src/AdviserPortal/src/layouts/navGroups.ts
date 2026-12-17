@@ -4,6 +4,7 @@ import {
   BanknoteArrowUpIcon,
   BriefcaseIcon,
   CalendarCheckIcon,
+  CalendarClockIcon,
   ClipboardListIcon,
   FileChartColumnIcon,
   HandCoinsIcon,
@@ -50,13 +51,14 @@ import {
   canManageStatementLines,
   canManageTradeSettlements,
   canReadLedgerCheck,
+  canReadReviewReasons,
 } from "@/features/session/roles";
 
 /**
- * The five counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
- * adviser-portal-due-diligence-screening "The nav and Waiting for someone").
+ * The six counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
+ * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone").
  */
-export type NavCount = "dueDiligence" | "screeningHits" | "transfers" | "custodyMovements" | "adjustments";
+export type NavCount = "dueDiligence" | "screeningHits" | "reviewReasons" | "transfers" | "custodyMovements" | "adjustments";
 
 export type NavItem = {
   to: string;
@@ -110,6 +112,8 @@ export const navGroups: NavGroup[] = [
         visible: (_role, compliancePermissions) => compliancePermissions === true,
         count: "screeningHits",
       },
+      // adviser-portal-due-diligence-review point 2: the reasons of the firm, or of an Adviser's own Customers.
+      { to: "/review-reasons", label: "Review reasons", icon: CalendarClockIcon, visible: canReadReviewReasons, count: "reviewReasons" },
     ],
   },
   {

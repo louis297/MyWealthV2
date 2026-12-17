@@ -13,6 +13,7 @@ import {
   useWithdrawVerificationMutation,
   type DueDiligenceRecord,
   type RecordAction,
+  type RecordReview,
   type Submission,
   type Verification,
   type Evidence,
@@ -44,6 +45,7 @@ import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
 import { RestrictionNotice, RestrictionSection } from "@/features/dueDiligence/RestrictionSection";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { submittedSentence } from "@/features/dueDiligence/VerificationForm";
+import { reasonKindLabel, reviewDueWord } from "@/features/review/reviewLabels";
 import { hitKindLabel, screeningStateLabel } from "@/features/screening/screeningLabels";
 import { holdsCompliancePermissions } from "@/features/session/roles";
 import { problemCode } from "@/shared/api/problem";
@@ -313,6 +315,7 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
           </div>
           {record.status !== "None" ? <Line>Level: {levelLabel(record.level)}</Line> : null}
           {record.status !== "None" ? <ScreeningRow customerId={customerId} record={record} /> : null}
+          {record.review ? <ReviewRow customerId={customerId} review={record.review} /> : null}
           {record.status !== "None" && record.since ? <Line>Since {formatInstant(record.since)}</Line> : null}
           {current?.status === "InPreparation" && record.updatedBy && record.updatedAt ? (
             <Line>
@@ -378,6 +381,37 @@ function ScreeningRow({ customerId, record }: { customerId: string; record: DueD
         </p>
       ) : null}
     </>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-review "The status card": the review of a record with an approval. The reasons are the
+ * kinds of the open reasons the caller reads; `nextReviewOn` is drawn only when the read carries it (R34).
+ */
+function ReviewRow({ customerId, review }: { customerId: string; review: RecordReview }) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {review.due ? (
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <StatusBadge status={reviewDueWord.word} tone={reviewDueWord.tone} />
+          {review.dueSince ? <span>since {formatInstant(review.dueSince)}</span> : null}
+        </p>
+      ) : null}
+      {review.reasons.length > 0 ? <p>Review reasons: {review.reasons.map(reasonKindLabel).join(", ")}</p> : null}
+      {review.due && review.reasons.length === 0 ? (
+        <p className="text-muted-foreground">The reasons are read by the people of your firm who decide.</p>
+      ) : null}
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {review.lastReviewedAt ? <span>Last reviewed {formatInstant(review.lastReviewedAt)}</span> : null}
+        {review.nextReviewOn !== undefined ? (
+          <span>{review.nextReviewOn ? `Next review on ${review.nextReviewOn}` : "No review date: the rating has no interval."}</span>
+        ) : null}
+        <Link to={dueDiligenceRoute(customerId, "/review")} className={recordLinkClass}>
+          Review
+        </Link>
+      </p>
+      {review.due ? <p className="text-muted-foreground">Being due stops nothing. A person of the firm decides what follows.</p> : null}
+    </div>
   );
 }
 

@@ -31,7 +31,7 @@ const customer = {
   status: "active",
   rowVersion: "AAAA",
   created: "2026-09-14T00:00:00+00:00",
-  dueDiligence: { status: "None", change: null, since: null },
+  dueDiligence: { status: "None", change: null, since: null, reviewDue: false },
   restricted: false,
 };
 
@@ -208,13 +208,13 @@ describe("CustomersListPage", () => {
       ...customer,
       id: "dddddddd-dddd-dddd-dddd-dddddddddddd",
       name: "Riley Shaw",
-      dueDiligence: { status: "Approved", change: "Submitted", since: "2026-12-16T20:00:00Z" },
+      dueDiligence: { status: "Approved", change: "Submitted", since: "2026-12-16T20:00:00Z", reviewDue: false },
     };
     const declined = {
       ...customer,
       id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
       name: "Casey Tran",
-      dueDiligence: { status: "Declined", change: null, since: "2026-12-15T01:00:00Z" },
+      dueDiligence: { status: "Declined", change: null, since: "2026-12-15T01:00:00Z", reviewDue: false },
       restricted: true,
     };
 
@@ -316,6 +316,59 @@ describe("CustomersListPage", () => {
       expect(screen.getByLabelText("Due diligence")).toBeInTheDocument();
       expect(screen.getByLabelText("Not approved")).toBeInTheDocument();
       expect(screen.getByLabelText("Restricted")).toBeInTheDocument();
+      expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+    });
+  });
+
+  describe("due for review (adviser-portal-due-diligence-review RV4)", () => {
+    const due = {
+      ...customer,
+      id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      name: "Robin Hale",
+      dueDiligence: { status: "Approved", change: "Submitted", since: "2026-12-16T20:00:00Z", reviewDue: true },
+    };
+
+    it("shows the badge Due for review after the badges of the state, and none for an item that is not due", async () => {
+      renderList(user(), "/customers", [customer, due]);
+
+      const robin = (await screen.findByText("Robin Hale")).closest("tr")!;
+      const cell = within(robin).getByText("Approved").closest("td")!;
+      const badges = Array.from(cell.querySelectorAll("[data-tone]")).map((badge) => badge.textContent);
+      expect(badges).toEqual(["Approved", "Change waiting for a decision", "Due for review"]);
+      expect(within(cell).getByText("Due for review")).toHaveAttribute("data-tone", "attention");
+      const jordan = screen.getByText("Jordan Lee").closest("tr")!;
+      expect(within(jordan).queryByText("Due for review")).not.toBeInTheDocument();
+    });
+
+    it("reads the checkbox Due for review from the address and sends reviewDue=true with the other filters", async () => {
+      const { fetchMock } = renderList(user(), "/customers?reviewDue=true&restricted=true");
+
+      await screen.findByText("Jordan Lee");
+      const sent = customersUrl(fetchMock).searchParams;
+      expect(sent.get("reviewDue")).toBe("true");
+      expect(sent.get("restricted")).toBe("true");
+      expect(screen.getByLabelText("Due for review")).toBeChecked();
+    });
+
+    it("sends no reviewDue with the checkbox off", async () => {
+      const { fetchMock } = renderList(user(), "/customers?reviewDue=false");
+
+      await screen.findByText("Jordan Lee");
+      expect(customersUrl(fetchMock).searchParams.has("reviewDue")).toBe(false);
+      expect(screen.getByLabelText("Due for review")).not.toBeChecked();
+    });
+
+    it("keeps the checkbox in the address, opens page 1, and Clear filters removes it", async () => {
+      const { fetchMock, router } = renderList(user({ role: "adviser", name: "Sam Reed", id: adviserId }), "/customers?page=2", []);
+
+      await vi.waitFor(() => expect(customersUrl(fetchMock)).toBeTruthy());
+      fireEvent.click(screen.getByLabelText("Due for review"));
+      await vi.waitFor(() => expect(router.state.location.search).toContain("reviewDue=true"));
+      expect(new URLSearchParams(router.state.location.search).get("page")).toBe("1");
+      await vi.waitFor(() => expect(customersUrl(fetchMock).searchParams.get("reviewDue")).toBe("true"));
+
+      fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+      await vi.waitFor(() => expect(router.state.location.search).not.toContain("reviewDue"));
       expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
     });
   });

@@ -66,6 +66,18 @@ export type RecordScreening = {
   matches?: string[];
 };
 
+/**
+ * due-diligence-review R34: the review of an approved record, `null` for any other. `reasons` are the kinds of the open
+ * reasons the caller may read; `nextReviewOn` is left out for a caller who does not hold `due-diligence.approve`.
+ */
+export type RecordReview = {
+  due: boolean;
+  dueSince: string | null;
+  lastReviewedAt: string | null;
+  reasons: string[];
+  nextReviewOn?: string | null;
+};
+
 export type Returned = { by: PersonRef; at: string; note: string };
 
 export type Discarded = { by: PersonRef; at: string };
@@ -89,6 +101,8 @@ export type DueDiligenceRecord = {
   indicators: string[];
   /** due-diligence-screening R41. */
   screening: RecordScreening;
+  /** due-diligence-review R34. */
+  review: RecordReview | null;
   parties: Party[];
   relationship: Relationship;
   missing: string[];
@@ -193,6 +207,8 @@ export type SubmissionItem = Submission & {
   /** due-diligence-enhanced R35: a discarded submission has none. */
   enhanced?: Enhanced | null;
   restsOn: string[];
+  /** due-diligence-review R37: the ids of the review reasons it answers that the caller reads. */
+  answers: string[];
 };
 
 export type Restriction = {
