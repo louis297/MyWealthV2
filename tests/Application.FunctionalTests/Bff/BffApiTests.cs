@@ -202,6 +202,67 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesMonitoringAlertsAndSuspicionRecords()
+    {
+        // adviser-portal-account-monitoring S1 (bff-adviser-portal §8.3): the alerts and the suspicion records of the firm
+        // are read under /monitoring-alerts and /suspicion-records.
+        const string body = """{"items":[],"page":1,"pageSize":1,"totalCount":0}""";
+        _api.Scripts["/monitoring-alerts"] = (HttpStatusCode.OK, body);
+        _api.Scripts["/suspicion-records"] = (HttpStatusCode.OK, body);
+
+        foreach (var path in new[] { "/api/monitoring-alerts?status=Open&pageSize=1", "/api/suspicion-records?status=Open" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+
+            var response = await _bff.SendAsync(request);
+
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
+            (await response.Content.ReadAsStringAsync()).ShouldBe(body);
+        }
+
+        _api.Calls.ShouldContain(call => call.Path == "/monitoring-alerts" && call.Method == HttpMethod.Get);
+        _api.Calls.ShouldContain(call => call.Path == "/suspicion-records" && call.Method == HttpMethod.Get);
+    }
+
+    [Test]
+    public async Task Session_ProxiesTheWritesOfMonitoringAlertsAndSuspicionRecords()
+    {
+        // adviser-portal-account-monitoring S1: an alert by hand, a closing, a new suspicion record and its decision carry
+        // their JSON body and the antiforgery header, as every write does.
+        var id = Guid.NewGuid();
+        _api.Scripts["/monitoring-alerts"] = (HttpStatusCode.Created, """{"id":"alert"}""");
+        _api.Scripts["/monitoring-alerts/close"] = (HttpStatusCode.NoContent, "");
+        _api.Scripts["/suspicion-records"] = (HttpStatusCode.Created, """{"id":"record"}""");
+        _api.Scripts[$"/suspicion-records/{id}/decide"] = (HttpStatusCode.NoContent, "");
+
+        foreach (var path in new[]
+                 {
+                     "/api/monitoring-alerts",
+                     "/api/monitoring-alerts/close",
+                     "/api/suspicion-records",
+                     $"/api/suspicion-records/{id}/decide"
+                 })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path);
+            request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+            request.Headers.TryAddWithoutValidation(RequestHeader, "1");
+            request.Content = new StringContent("""{"note":"Sample data."}""", System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _bff.SendAsync(request);
+
+            response.StatusCode.ShouldNotBe(HttpStatusCode.NotFound, path);
+        }
+
+        foreach (var path in new[] { "/monitoring-alerts", "/monitoring-alerts/close", "/suspicion-records", $"/suspicion-records/{id}/decide" })
+        {
+            var call = _api.Calls.Single(item => item.Path == path && item.Method == HttpMethod.Post);
+            call.ContentType.ShouldNotBeNull();
+            call.ContentType.ShouldContain("application/json");
+        }
+    }
+
+    [Test]
     public async Task Session_ProxiesNetWorthAndCustomerNetWorth()
     {
         var customerId = Guid.NewGuid();

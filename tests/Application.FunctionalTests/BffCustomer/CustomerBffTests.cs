@@ -126,6 +126,9 @@ public class CustomerBffTests : TestBase
         (await _bff.GetAsync("/api/screening-hits")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         // A Customer reads nothing of the review (due-diligence-review R41; adviser-portal-due-diligence-review S1).
         (await _bff.GetAsync("/api/review-reasons")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // A Customer reads nothing of account monitoring (account-monitoring R37; adviser-portal-account-monitoring S1).
+        (await _bff.GetAsync("/api/monitoring-alerts")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await _bff.GetAsync("/api/suspicion-records")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
