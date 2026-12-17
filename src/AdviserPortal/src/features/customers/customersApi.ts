@@ -14,6 +14,8 @@ export type Customer = {
   dueDiligence: CustomerDueDiligence;
   /** due-diligence-decision R42: a restriction is in force. */
   restricted: boolean;
+  /** due-diligence-file-and-register R10: an end of the business relationship in force, `null` for none. */
+  relationship?: { endedOn: string; keepUntil: string } | null;
 };
 
 export type CustomerDueDiligence = {
