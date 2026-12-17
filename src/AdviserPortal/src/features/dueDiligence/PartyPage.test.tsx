@@ -87,7 +87,7 @@ describe("the page of a party (adviser-portal-due-diligence-entities EN12)", () 
       "href",
       `${tabPath}/verifications/new?party=${robinId}`,
     );
-    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", `${pagePath(robinId)}/edit`);
+    expect(within(section("Robin Harper")).getByRole("link", { name: "Edit" })).toHaveAttribute("href", `${pagePath(robinId)}/edit`);
     expect(screen.getByRole("button", { name: "Take out of the record" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Screening" })).toHaveAttribute("href", `${tabPath}/screening`);
   });
@@ -125,7 +125,7 @@ describe("the page of a party (adviser-portal-due-diligence-entities EN12)", () 
     renderPage(pagePath(robinId), trustWorld({ record: { ...trustRecord(), submission: approved().submission, status: "Approved" } }));
 
     await screen.findByRole("heading", { name: "Robin Harper" });
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(within(section("Robin Harper")).queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Take out of the record" })).not.toBeInTheDocument();
   });
 });
@@ -183,7 +183,7 @@ describe("the page of a former party (adviser-portal-due-diligence-entities EN16
     expect(screen.queryByRole("link", { name: "Record a verification" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Record an identity document" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(within(section("Sam Harper")).queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Take out of the record" })).not.toBeInTheDocument();
   });
 

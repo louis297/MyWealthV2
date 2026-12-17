@@ -238,7 +238,7 @@ function keptEquals(item: Verification, particular: string, now: { address?: Add
  * `verifies` and kept what the record holds now; otherwise nothing. `unverified` names only what the level asks for, so the page
  * compares.
  */
-function ComparedNote({
+export function ComparedNote({
   particular,
   unverified,
   verifications,
@@ -278,14 +278,15 @@ function Prose({ children }: { children: ReactNode }) {
 
 /**
  * The block Particulars of one party. With `verification`, each of the name and the date of birth has the line of
- * the newest verification in force that covers it, or "Not verified".
+ * the newest verification in force that covers it, or "Not verified". With no `holderKind`, as on the page of a related
+ * party, the kind of holder is not shown.
  */
 export function ParticularsBlock({
   holderKind,
   person,
   verification,
 }: {
-  holderKind: string | null;
+  holderKind?: string | null;
   person: Person;
   verification?: { unverified: string[]; verifications: Verification[] };
 }) {
@@ -295,7 +296,9 @@ export function ParticularsBlock({
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Kind of holder">{holderKind ? holderKindLabel(holderKind) : notProvided}</DetailItem>
+            {holderKind !== undefined ? (
+              <DetailItem label="Kind of holder">{holderKind ? holderKindLabel(holderKind) : notProvided}</DetailItem>
+            ) : null}
             <DetailItem label="Legal name">
               {name || notProvided}
               {verification ? <VerifiedNote particular="Name" {...verification} /> : null}
