@@ -71,6 +71,9 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
     /// <summary>R16a; account-monitoring R23: the alert a person closed as not explained.</summary>
     public int? AlertId { get; private set; }
 
+    /// <summary>R16b; due-diligence-reliance R21: the arrangement that ended.</summary>
+    public int? RelianceArrangementId { get; private set; }
+
     public ReviewReasonStatus Status { get; private set; }
 
     public ReviewClosedHow? ClosedHow { get; private set; }
@@ -156,6 +159,12 @@ public class DueDiligenceReviewReason : BaseAuditableEntity
         reason.VerificationId = verificationId;
         return reason;
     }
+
+    /// <summary>R16b; due-diligence-reliance R21: the arrangement of a verification by reliance that the approved
+    /// submission rests on has ended, and its records never came. Fact key: the verification.</summary>
+    public static DueDiligenceReviewReason RaiseRelianceEnded(
+        int tenantId, int recordId, int submissionId, int verificationId, int arrangementId, DateTimeOffset at) =>
+        throw new NotImplementedException();
 
     /// <summary>R15: the rating the approval kept is not on the Tenant's list. Fact key: the number of the approved
     /// submission.</summary>

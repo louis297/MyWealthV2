@@ -101,6 +101,16 @@ public class DueDiligenceReviewReasonTests
     }
 
     [Test]
+    public void AnEndedReliance_NamesTheVerificationAndTheArrangement_AndIsKeyedByTheVerification()
+    {
+        var reason = DueDiligenceReviewReason.RaiseRelianceEnded(Tenant, Record, Approved, 51, 61, At);
+
+        ShouldBeRaisedByTheCheck(reason, ReviewReasonKind.RelianceEnded, "51");
+        reason.VerificationId.ShouldBe(51);
+        reason.RelianceArrangementId.ShouldBe(61);
+    }
+
+    [Test]
     public void ARatingNotOnTheList_KeepsTheName_AndIsKeyedByTheApprovedNumber()
     {
         var reason = DueDiligenceReviewReason.RaiseRiskRatingNotOnList(Tenant, Record, Approved, 3, "Elevated", At);
