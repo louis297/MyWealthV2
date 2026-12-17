@@ -207,7 +207,7 @@ function OpenReasons({ customerId, review }: { customerId: string; review: Revie
                 {review.reasons.map((reason) => (
                   <TableRow key={reason.id}>
                     {decides ? (
-                      <TableCell className="w-8">
+                      <TableCell>
                         <input
                           type="checkbox"
                           className="size-4 accent-primary"
