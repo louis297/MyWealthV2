@@ -17,6 +17,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-12-17 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Company and trust pages](adviser-portal/adviser-portal-due-diligence-entities.md) | review | adviser-portal |
+| 2026-12-17 | [Adviser Portal — Identity check pages](adviser-portal/adviser-portal-due-diligence-identity-checks.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | review | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
