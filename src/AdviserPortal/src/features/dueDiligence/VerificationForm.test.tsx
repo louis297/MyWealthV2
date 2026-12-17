@@ -22,6 +22,15 @@ import {
   verificationId,
   world,
   type World,
+  entityVerification,
+  formerPartyId,
+  jamieId,
+  robinId,
+  trusteeCompanyId,
+  trustEvidence,
+  trustPartyId,
+  trustRecord,
+  trustStructure,
 } from "@/test/dueDiligence";
 import { json, problem, requestsTo, stubBrowser } from "@/test/fees";
 
@@ -362,5 +371,97 @@ describe("a verification of an address or of a source (adviser-portal-due-dilige
     expect(screen.getByLabelText("Source of wealth")).toBeChecked();
     expect(screen.getByLabelText("Source of funds")).not.toBeChecked();
     expect(screen.getByLabelText("Source of funds")).toBeDisabled();
+  });
+});
+
+describe("a verification of a party (adviser-portal-due-diligence-entities EN13, EN15)", () => {
+  const trustWorld = (evidenceOverride = trustEvidence()) => world({ record: trustRecord(), evidence: evidenceOverride });
+  const respond = (request: Request) => (request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000cc" }, 201) : undefined);
+  const offered = () =>
+    within(screen.getByRole("group", { name: "What you verified" }))
+      .getAllByRole("checkbox")
+      .map((box) => box.parentElement?.querySelector("label")?.textContent);
+
+  async function sent(requests: Request[], partyId: string) {
+    const path = `${dd}/parties/${partyId}/verifications`;
+    await waitFor(() => expect(requestsTo(requests, "POST", path)).toHaveLength(1));
+    return JSON.parse(await requestsTo(requests, "POST", path)[0].clone().text());
+  }
+
+  it("offers the name and the structure of the trust, its address and the sources, and states what is copied (EN15)", async () => {
+    const { requests, router } = renderAt(formPath, trustWorld(), respond);
+
+    expect(await screen.findByRole("heading", { name: "Record a verification" })).toBeInTheDocument();
+    expect(offered()).toEqual(["Legal name and registration number", "Structure", "Address", "Source of wealth", "Source of funds"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Legal name and registration number" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Structure" }));
+    expect(screen.getByLabelText("Note (required)")).toBeInTheDocument();
+    expect(screen.getByText("Say what the documents showed about who owns and controls the entity.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You are stating that you verified: the legal name Harper Family Trust, with no registration number; the structure: Discretionary family trust, New Zealand, formed on 2015-06-02, and the text of the structure.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Certified copy" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Trust deed, Deed of the Harper Family Trust, 2 June 2015" }));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "The deed names three trustees." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await sent(requests, trustPartyId)).verifies).toEqual(["Name", "Structure"]);
+    await waitFor(() => expect(router.state.location.pathname).toBe(tabPath));
+  });
+
+  it("offers a related person who acts on behalf the authority and no source, names the person and returns to its page (EN13, EN15)", async () => {
+    const { requests, router } = renderAt(`${formPath}?party=${robinId}`, trustWorld(), respond);
+
+    expect(await screen.findByRole("heading", { name: "Record a verification for Robin Harper" })).toBeInTheDocument();
+    expect(offered()).toEqual(["Name", "Date of birth", "Address", "Authority to act"]);
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", `${tabPath}/parties/${robinId}`);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Authority to act" }));
+    expect(
+      screen.getByText(
+        'You are stating that you verified: the authority "Trustee under the deed. Gives instructions for the trust with one other trustee.".',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Other" }));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "Read the deed." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await sent(requests, robinId)).verifies).toEqual(["Authority"]);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${tabPath}/parties/${robinId}`));
+  });
+
+  it("offers no authority to a party that does not act on behalf, and no date of birth to an entity (EN15)", async () => {
+    const { unmount } = renderAt(`${formPath}?party=${jamieId}`, trustWorld());
+    await screen.findByRole("heading", { name: "Record a verification for Jamie Harper" });
+    expect(offered()).toEqual(["Name", "Date of birth", "Address"]);
+    unmount();
+
+    renderAt(`${formPath}?party=${trusteeCompanyId}`, trustWorld());
+    await screen.findByRole("heading", { name: "Record a verification for Example Trustees (2015) Limited" });
+    expect(offered()).toEqual(["Legal name and registration number", "Structure", "Address"]);
+    // The record holds no structure and no address of the trustee company.
+    expect(screen.getByRole("checkbox", { name: "Structure" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Address" })).toBeDisabled();
+  });
+
+  it("shows no form for a former party (EN15)", async () => {
+    renderAt(
+      `${formPath}?party=${formerPartyId}`,
+      trustWorld(trustEvidence({}, [{ id: formerPartyId, kind: "Person", role: "Related", former: true, name: "Sam Harper", unverified: [], documents: [], verifications: [] }])),
+    );
+
+    expect(await screen.findByText("This party is not in the current submission.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("lists what a verification of an entity kept in the verifications table", async () => {
+    renderAt(tabPath, world({ record: trustRecord(), evidence: trustEvidence({ unverified: [], verifications: [entityVerification()] }) }));
+
+    const table = (await screen.findByRole("heading", { name: "Verifications" })).closest("section")!.querySelector("table")!;
+    const cell = within(table).getAllByRole("row")[1].querySelector("td") as HTMLElement;
+    expect(within(cell).getByText("Name: Harper Family Trust")).toBeInTheDocument();
+    expect(within(cell).getByText("Structure: Discretionary family trust, New Zealand, formed on 2015-06-02")).toBeInTheDocument();
+    expect(within(cell).getByText(trustStructure)).toBeInTheDocument();
   });
 });
