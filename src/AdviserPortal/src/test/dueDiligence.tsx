@@ -713,6 +713,42 @@ export function cancelledCheck(overrides: Partial<IdentityCheck> = {}): Identity
   });
 }
 
+export const electronicVerificationId = "7e700000-0000-0000-0000-000000000020";
+export const receiptTransactionId = "7a000000-0000-0000-0000-000000000001";
+
+/** An electronic verification of the name and the date of birth that rests on `identityCheck`, with an open link by
+ * first payment (due-diligence-identity-checks §8.1, before step 7). */
+export function electronicVerification(overrides: Partial<Verification> = {}): Verification {
+  return verification({
+    id: electronicVerificationId,
+    method: "Electronic",
+    documents: [],
+    identityChecks: [checkId],
+    link: {
+      mechanism: "FirstPayment",
+      note: "Jordan was told that the first deposit must come from a bank account in their own name.",
+      open: true,
+      completed: null,
+    },
+    recordedAt: "2026-12-16T02:20:00Z",
+    ...overrides,
+  });
+}
+
+/** The same link, completed by Alex with the receipt of the first deposit (§8.1, after step 7). */
+export const completedFirstPayment = {
+  mechanism: "FirstPayment",
+  note: "Jordan was told that the first deposit must come from a bank account in their own name.",
+  open: false,
+  completed: {
+    on: "2026-12-21",
+    by: alex,
+    at: "2026-12-22T00:15:00Z",
+    note: null,
+    receipt: { transaction: receiptTransactionId, valueDate: "2026-12-21", payerName: "LEE J M", payerAccount: "****7788" },
+  },
+};
+
 /** The evidence of Jordan Lee with `checks`, and the firm's provider. */
 export function checksEvidence(
   checks: IdentityCheck[],
