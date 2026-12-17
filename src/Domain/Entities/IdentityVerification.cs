@@ -83,6 +83,28 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-reliance R13.</summary>
     public const string RelianceArrangementRefusedMessage = "Only a verification by reliance names a reliance arrangement.";
 
+    /// <summary>Due-diligence-reliance R18, R19.</summary>
+    public const string RecordsMethodMessage = "Only a verification by reliance has verification records.";
+
+    public const string RecordsWithdrawnMessage = "The verification is withdrawn.";
+
+    public const string RecordsRequestedMessage = "The verification records are already requested or received.";
+
+    public const string RecordsReceivedMessage = "The verification records are already received.";
+
+    public const string RequestedOnMessage =
+        "RequestedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.";
+
+    public const string ReceivedOnMessage =
+        "ReceivedOn is required and must be a date from 1900-01-01 to the day after the current UTC day, and not before the day of the request.";
+
+    public const string RecordsDocumentsMessage =
+        "Documents must name at most 5 documents of the party that are not removed, without a repeat, and none the verification rests on already.";
+
+    public const string RecordsNoteMessage = "Note must be at most 1000 characters.";
+
+    public const string RecordsNoteNeededMessage = "Say what was received when no document is named.";
+
     private readonly List<IdentityVerificationDocument> _documents = [];
 
     private readonly List<IdentityVerificationIdentityCheck> _identityChecks = [];
@@ -217,6 +239,30 @@ public class IdentityVerification : BaseAuditableEntity
 
     /// <summary>Due-diligence-reliance R15: the firm name of the arrangement as it was at the write.</summary>
     public string? RelianceFirmName { get; private set; }
+
+    /// <summary>Due-diligence-reliance R18: the day the firm asked the other firm for its verification records.</summary>
+    public DateOnly? RecordsRequestedOn { get; private set; }
+
+    public int? RecordsRequestedByUserId { get; private set; }
+
+    public string? RecordsRequestedByName { get; private set; }
+
+    public DateTimeOffset? RecordsRequestedAt { get; private set; }
+
+    /// <summary>Due-diligence-reliance R19: the day the verification records came.</summary>
+    public DateOnly? RecordsReceivedOn { get; private set; }
+
+    public int? RecordsReceivedByUserId { get; private set; }
+
+    public string? RecordsReceivedByName { get; private set; }
+
+    public DateTimeOffset? RecordsReceivedAt { get; private set; }
+
+    public string? RecordsNote { get; private set; }
+
+    /// <summary>Due-diligence-reliance R17: the state of the verification records of a verification by reliance; null
+    /// for another method.</summary>
+    public RelianceRecordsState? RecordsState => throw new NotImplementedException();
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -574,6 +620,28 @@ public class IdentityVerification : BaseAuditableEntity
         return verification;
     }
 
+    /// <summary>Due-diligence-reliance R18: the refusals of recording that the records were requested on
+    /// <paramref name="requestedOn"/>.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> RequestRecordsRefusalsOf(DateOnly? requestedOn, DateOnly today) =>
+        throw new NotImplementedException();
+
+    /// <summary>Due-diligence-reliance R18: records the request, with who and when. A request is not undone.</summary>
+    public void RequestRecords(DateOnly requestedOn, DueDiligenceActor by, DateTimeOffset at) =>
+        throw new NotImplementedException();
+
+    /// <summary>Due-diligence-reliance R19: the refusals of recording that the records came on
+    /// <paramref name="receivedOn"/> with <paramref name="documents"/> (null for one that was not found).</summary>
+    public IReadOnlyList<DueDiligenceRefusal> ReceiveRecordsRefusalsOf(
+        DateOnly? receivedOn, IReadOnlyList<IdentityDocument?> documents, string? note, DateOnly today) =>
+        throw new NotImplementedException();
+
+    /// <summary>Due-diligence-reliance R19: records the receipt, with who and when; the verification rests on
+    /// <paramref name="documents"/> from then on, each marked as having come with the records. A receipt is not
+    /// undone.</summary>
+    public void ReceiveRecords(
+        DateOnly receivedOn, IReadOnlyList<IdentityDocument> documents, string? note, DueDiligenceActor by, DateTimeOffset at) =>
+        throw new NotImplementedException();
+
     /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
     /// <paramref name="completedOn"/>, with a receipt or not; empty when it may be completed. Whether the receipt is a
     /// deposit of the Customer is the handler's. <paramref name="today"/> is the current UTC day.</summary>
@@ -720,6 +788,9 @@ public class IdentityVerificationDocument
     public int DocumentId { get; private set; }
 
     public int TenantId { get; private set; }
+
+    /// <summary>Due-diligence-reliance R19: whether the document came with the verification records.</summary>
+    public bool WithRecords { get; private set; }
 
     internal static IdentityVerificationDocument Create(int tenantId, int documentId) =>
         new() { TenantId = tenantId, DocumentId = documentId };

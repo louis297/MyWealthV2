@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Application.DueDiligence.Reliance;
 
 namespace MyWealthV2.Web.Endpoints;
 
@@ -42,6 +43,8 @@ public class DueDiligenceEvidence : IEndpointGroup
         groupBuilder.MapPost(AskIdentityCheck, $"{Base}/parties/{{partyId:guid}}/identity-checks").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(CancelIdentityCheck, $"{Base}/identity-checks/{{checkId:guid}}/cancel").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(CompleteVerificationLink, $"{Base}/verifications/{{verificationId:guid}}/link/complete").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(RequestVerificationRecords, $"{Base}/verifications/{{verificationId:guid}}/records/request").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(ReceiveVerificationRecords, $"{Base}/verifications/{{verificationId:guid}}/records/receive").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -191,6 +194,34 @@ public class DueDiligenceEvidence : IEndpointGroup
         Guid customerId,
         Guid verificationId,
         CompleteVerificationLinkCommand command)
+    {
+        command.CustomerId = customerId;
+        command.VerificationId = verificationId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Record that the verification records were requested")]
+    [EndpointDescription("Records the day the firm asked the other firm of a verification by reliance for the copies of what it used to verify. Nothing waits for them, and the platform counts no working days.")]
+    public static async Task<NoContent> RequestVerificationRecords(
+        ISender sender,
+        Guid customerId,
+        Guid verificationId,
+        RequestVerificationRecordsCommand command)
+    {
+        command.CustomerId = customerId;
+        command.VerificationId = verificationId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Record that the verification records were received")]
+    [EndpointDescription("Records the day the copies of a verification by reliance came, with the documents of the party they are, which the verification rests on from then on, or a note of what came. A receipt is not undone.")]
+    public static async Task<NoContent> ReceiveVerificationRecords(
+        ISender sender,
+        Guid customerId,
+        Guid verificationId,
+        ReceiveVerificationRecordsCommand command)
     {
         command.CustomerId = customerId;
         command.VerificationId = verificationId;
