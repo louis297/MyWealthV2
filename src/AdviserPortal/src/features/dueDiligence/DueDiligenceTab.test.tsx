@@ -19,6 +19,8 @@ import {
   passportId,
   record,
   renderDueDiligence,
+  saleAgreement,
+  saleAgreementId,
   sent,
   submissionLine,
   submitted,
@@ -563,5 +565,71 @@ describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhan
     renderDueDiligence(admin(), tabPath);
     const standard = (await screen.findByRole("heading", { name: "Relationship" })).closest("section") as HTMLElement;
     expect(rows(standard)["Source of wealth"]).toHaveTextContent("Not provided");
+  });
+});
+
+describe("the documents by group on the tab (adviser-portal-due-diligence-enhanced ED9)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const newPath = `${tabPath}/documents/new`;
+
+  it("lists the identity documents and the supporting documents in two tables, each with its button", async () => {
+    renderDueDiligence(admin(), tabPath, world({ evidence: evidence([passport(), saleAgreement()]) }));
+
+    const identity = (await screen.findByRole("heading", { name: "Identity documents" })).closest("section") as HTMLElement;
+    expect(within(identity).getByRole("link", { name: "Record an identity document" })).toHaveAttribute("href", `${newPath}?group=identity`);
+    const identityRows = within(identity.querySelector("table")!).getAllByRole("row").slice(1);
+    expect(identityRows).toHaveLength(1);
+    expect(within(identityRows[0]).getByRole("link", { name: "Passport" })).toBeInTheDocument();
+
+    const supporting = card("Supporting documents");
+    expect(within(supporting).getByRole("link", { name: "Record a supporting document" })).toHaveAttribute(
+      "href",
+      `${newPath}?group=supporting`,
+    );
+    const table = supporting.querySelector("table")!;
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Document",
+      "Issued by",
+      "Issued",
+      "Copies",
+      "In evidence",
+    ]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByRole("link", { name: "Sale agreement" })).toHaveAttribute(
+      "href",
+      `/customers/${customerId}/due-diligence/documents/${saleAgreementId}`,
+    );
+    expect(within(rows[0]).getByText("Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Australia")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("2026-03-03")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("0")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("Yes")).toBeInTheDocument();
+  });
+
+  it("says No supporting document under its title and button", async () => {
+    renderDueDiligence(admin(), tabPath);
+
+    await screen.findByRole("heading", { name: "Supporting documents" });
+    const supporting = card("Supporting documents");
+    expect(within(supporting).getByRole("link", { name: "Record a supporting document" })).toBeInTheDocument();
+    expect(within(supporting).getByText("No supporting document.")).toBeInTheDocument();
+    expect(supporting.querySelector("table")).toBeNull();
+  });
+
+  it("puts the sentence of the limit in the place of both buttons at 20 documents of both groups", async () => {
+    const ten = (make: typeof passport, group: string) =>
+      Array.from({ length: 10 }, (_, index) =>
+        make({ id: `d0c00000-0000-0000-0000-0000000${group}${String(index).padStart(2, "0")}`, inEvidence: false }),
+      );
+    renderDueDiligence(admin(), tabPath, world({ evidence: evidence([...ten(passport, "101"), ...ten(saleAgreement, "201")], []) }));
+
+    await screen.findByRole("heading", { name: "Supporting documents" });
+    expect(within(card("Identity documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
+    expect(within(card("Supporting documents")).getByText("A party holds at most 20 documents.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Record an? (identity|supporting) document$/ })).not.toBeInTheDocument();
   });
 });

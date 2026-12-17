@@ -56,7 +56,7 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       expect(screen.getAllByRole("button", { name: "Withdraw" })).toHaveLength(1);
     });
 
-    it("offers neither while the record is submitted, says why, and still offers Record a document", async () => {
+    it("offers neither while the record is submitted, says why, and still offers to record a document", async () => {
       renderAt(tabPath, world({ record: submitted() }));
 
       expect(
@@ -64,7 +64,8 @@ describe("verifications (adviser-portal-due-diligence DD12, DD20)", () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Record a verification" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Record a document" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Record an identity document" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Record a supporting document" })).toBeInTheDocument();
     });
 
     it("withdraws a verification with a required reason", async () => {

@@ -13,6 +13,8 @@ import {
   passport,
   passportId,
   renderDueDiligence,
+  saleAgreement,
+  saleAgreementId,
   verification,
   world,
   type World,
@@ -44,10 +46,13 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
   });
 
   describe("the form (DD15)", () => {
-    it("is opened by Record a document over the documents of the tab", async () => {
+    it("is opened by Record an identity document over the identity documents of the tab", async () => {
       renderAt(adviserMe(), tabPath, world());
 
-      expect(await screen.findByRole("link", { name: "Record a document" })).toHaveAttribute("href", newPath);
+      expect(await screen.findByRole("link", { name: "Record an identity document" })).toHaveAttribute(
+        "href",
+        `${newPath}?group=identity`,
+      );
     });
 
     it("is not offered for a party with 20 documents", async () => {
@@ -57,7 +62,7 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
       renderAt(adviserMe(), tabPath, world({ evidence: evidence(twenty, []) }));
 
       expect(await screen.findByText("A party holds at most 20 documents.")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Record a document" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /^Record an? (identity|supporting) document$/ })).not.toBeInTheDocument();
     });
 
     it("offers the eleven types and marks the fields each type requires", async () => {
@@ -463,6 +468,141 @@ describe("an identity document (adviser-portal-due-diligence DD15, DD16, DD19)",
           await within(dialog).findByText("This copy is recorded, and its file is missing or damaged. It cannot be shown."),
         ).toBeInTheDocument();
       });
+    });
+  });
+});
+
+describe("a supporting document (adviser-portal-due-diligence-enhanced ED10, ED11)", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  const supportingPath = `${newPath}?group=supporting`;
+  const sentences: [string, string][] = [
+    ["Investment statement", "A statement of an investment, a superannuation or a KiwiSaver account."],
+    ["Income document", "A payslip, a confirmation of a salary, or a statement of earnings of a tax authority."],
+    ["Financial accounts", "The financial statements of a business."],
+    ["Sale agreement", "An agreement for the sale of a property, a business or shares, or its settlement statement."],
+    ["Estate document", "A grant of probate, letters of administration, or a will."],
+    ["Professional letter", "A letter of a lawyer, an accountant or another agent of the person."],
+    ["Utility document", "A bill or a letter of a utility, a council or a landlord."],
+  ];
+
+  describe("the form (ED10)", () => {
+    it("lists the seven types, marks Description required, and shows no Number but the sentence in its place", async () => {
+      renderAt(admin(), supportingPath, world());
+
+      expect(await screen.findByRole("heading", { name: "Record a supporting document" })).toBeInTheDocument();
+      await openSelect("Type (required)");
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(sentences.map(([type]) => type));
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+      expect(screen.getByLabelText("Description (required)")).toBeInTheDocument();
+      expect(screen.getByText("What the document is, who issued it and what period it covers.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Issued by")).toBeInTheDocument();
+      expect(screen.getByLabelText("Issue date")).toBeInTheDocument();
+      expect(screen.getByLabelText("Expiry date")).toBeInTheDocument();
+      expect(screen.getByLabelText("This is a certified copy")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Number/)).not.toBeInTheDocument();
+      expect(screen.getByText("The number of an account, of a tax file or of a contract is not recorded.")).toBeInTheDocument();
+    });
+
+    it.each(sentences)("says what the type %s is when it is chosen", async (type, sentence) => {
+      renderAt(admin(), supportingPath, world());
+
+      await chooseOption("Type (required)", type);
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      for (const [, other] of sentences.filter(([name]) => name !== type)) {
+        expect(screen.queryByText(other)).not.toBeInTheDocument();
+      }
+    });
+
+    it("sends a supporting document with no number and opens its page after a 201", async () => {
+      const { requests, router } = renderAt(admin(), supportingPath, world(), (request) =>
+        request.method === "POST" ? json({ id: saleAgreementId }, 201) : undefined,
+      );
+
+      await chooseOption("Type (required)", "Sale agreement");
+      fireEvent.change(screen.getByLabelText("Description (required)"), {
+        target: { value: " Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026 " },
+      });
+      await chooseOption("Issued by", "Australia");
+      fireEvent.change(screen.getByLabelText("Issue date"), { target: { value: "2026-03-03" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      const path = `${dd}/parties/${partyId}/documents`;
+      await waitFor(() => expect(requestsTo(requests, "POST", path)).toHaveLength(1));
+      expect(JSON.parse(await requestsTo(requests, "POST", path)[0].clone().text())).toEqual({
+        type: "SaleAgreement",
+        description: "Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026",
+        issuingCountry: "AU",
+        number: null,
+        issueDate: "2026-03-03",
+        expiryDate: null,
+        certification: null,
+      });
+      await waitFor(() => expect(router.state.location.pathname).toBe(pagePath(saleAgreementId)));
+    });
+
+    it("shows errors.Description and errors.Number at their fields", async () => {
+      renderAt(admin(), supportingPath, world(), (request) =>
+        request.method === "POST"
+          ? problem(400, {
+              title: "Bad Request",
+              errors: { Description: ["Description is required."], Number: ["A supporting document takes no number."] },
+            })
+          : undefined,
+      );
+
+      await chooseOption("Type (required)", "Income document");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText("Description is required.")).toBeInTheDocument();
+      expect(screen.getByText("A supporting document takes no number.")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["?group=identity", `${newPath}?group=identity`],
+      ["no group", newPath],
+    ])("is the form of an identity document with %s", async (_name, path) => {
+      renderAt(admin(), path, world());
+
+      expect(await screen.findByRole("heading", { name: "Record an identity document" })).toBeInTheDocument();
+      await openSelect("Type (required)");
+      expect(screen.getAllByRole("option")).toHaveLength(11);
+      expect(screen.getAllByRole("option")[0]).toHaveTextContent("Passport");
+    });
+  });
+
+  describe("the page (ED11)", () => {
+    const withSupporting = () => world({ evidence: evidence([passport(), saleAgreement()]) });
+
+    it("has no number, no Show number and no same number, and sends no call of the full read", async () => {
+      const { requests } = renderAt(adviserMe(), pagePath(saleAgreementId), withSupporting());
+
+      expect(await screen.findByRole("heading", { name: "Sale agreement" })).toBeInTheDocument();
+      expect(screen.getByText("Agreement for the sale of the shares of Tan Freight Pty Ltd, 3 March 2026")).toBeInTheDocument();
+      expect(screen.getByText("Australia")).toBeInTheDocument();
+      expect(screen.getByText("2026-03-03")).toBeInTheDocument();
+      expect(screen.queryByText("Number")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show number" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Showing the number is recorded with your name.")).not.toBeInTheDocument();
+      expect(screen.queryByText(/same document number/)).not.toBeInTheDocument();
+      expect(requestsTo(requests, "GET", `${dd}/documents/${saleAgreementId}`)).toHaveLength(0);
+    });
+
+    it("has the copies, the upload and the removal as an identity document has them", async () => {
+      renderAt(
+        adviserMe(),
+        pagePath(saleAgreementId),
+        world({ evidence: evidence([passport(), saleAgreement({ inEvidence: false, copies: passport().copies })]) }),
+      );
+
+      expect(await screen.findByRole("heading", { name: "Copies" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Add a copy")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove document" })).toBeInTheDocument();
     });
   });
 });
