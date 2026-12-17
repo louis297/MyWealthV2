@@ -224,7 +224,8 @@ describe("the form of an own search (SC15)", () => {
     }
     expect(screen.getAllByRole("group", { name: /^Entry \d+$/ })).toHaveLength(20);
     expect(screen.queryByRole("button", { name: "Add an entry" })).not.toBeInTheDocument();
-  });
+    // Twenty entries, each with a select, take jsdom longer than the default five seconds to draw.
+  }, 30000);
 
   it("shows a 400 at its field", async () => {
     renderDueDiligence(admin(), formPath, world(), (request) =>

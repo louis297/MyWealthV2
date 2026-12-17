@@ -1,17 +1,19 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
-import { Button } from "@/components/ui/button";
+import { ConflictNotice, FormActions, Messages, Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetDueDiligenceQuery, type DueDiligenceRecord, type Party } from "@/features/dueDiligence/dueDiligenceApi";
 import { legalName } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
+import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { HitActions } from "@/features/screening/HitActions";
 import {
   useGetScreeningQuery,
   useGetScreeningsQuery,
+  useRequestScreeningMutation,
   type ScreeningHit,
   type ScreeningItem,
   type ScreeningParty,
@@ -29,6 +31,7 @@ import {
 import { holdsCompliancePermissions } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
+import { cn } from "cn";
 
 /** DB5: the reads are read again each time the page is opened. */
 const fresh = { refetchOnMountOrArgChange: true } as const;
@@ -74,7 +77,15 @@ export function ScreeningPage() {
     <div className="flex flex-col gap-6">
       <ProviderSection read={screening.data} />
       {screening.data.parties.map((party) => (
-        <PartySection key={party.id} customerId={id} record={record.data!} party={party} refetch={screening.refetch} />
+        <PartySection
+          key={party.id}
+          customerId={id}
+          record={record.data!}
+          party={party}
+          hasProvider={screening.data!.provider !== null}
+          refetch={screening.refetch}
+          refetchRecord={record.refetch}
+        />
       ))}
       <AllScreenings customerId={id} record={record.data} />
     </div>
@@ -144,21 +155,52 @@ function PartySection({
   customerId,
   record,
   party,
+  hasProvider,
   refetch,
+  refetchRecord,
 }: {
   customerId: string;
   record: DueDiligenceRecord;
   party: ScreeningParty;
+  hasProvider: boolean;
   refetch: () => unknown;
+  refetchRecord: () => unknown;
 }) {
   const recordParty = record.parties.find((item) => item.id === party.id);
   const name = partyName(record, party.id);
   const covering = party.covering;
   const pending = party.pending;
+  const [request, requesting] = useRequestScreeningMutation();
+  const [messages, setMessages] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
+  // R10: a party with no family name or no date of birth is not screened.
+  const screenable = recordParty?.person.familyName && recordParty.person.dateOfBirth ? recordParty.person : null;
+
+  async function askAgain() {
+    if (!screenable || !window.confirm(`A new screening of ${legalName(screenable)}, born ${screenable.dateOfBirth}, is sent to the provider.`)) {
+      return;
+    }
+    setMessages([]);
+    setConflict(false);
+    try {
+      await request({ customerId, partyId: party.id, rowVersion: record.rowVersion }).unwrap();
+    } catch (error: unknown) {
+      if (isConflict(error)) {
+        setConflict(true);
+        void refetchRecord();
+        void refetch();
+      } else {
+        setMessages(problemsOf(error).general);
+      }
+    }
+  }
+
   return (
     <Section title={name}>
       <Card>
         <CardContent className="flex flex-col gap-4">
+          {conflict ? <ConflictNotice /> : null}
+          <Messages messages={messages} />
           <dl className="flex flex-col gap-2">
             <Row label="State">{partyState(party)}</Row>
             {party.underDueDiligence ? null : (
@@ -200,6 +242,23 @@ function PartySection({
               </Row>
             ) : null}
           </dl>
+          {screenable ? (
+            <FormActions>
+              {hasProvider && !pending ? (
+                <Button type="button" variant="outline" size="sm" disabled={requesting.isLoading} onClick={() => void askAgain()}>
+                  Ask again
+                </Button>
+              ) : null}
+              <Link
+                to={dueDiligenceRoute(customerId, `/parties/${party.id}/screenings/new`)}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                Record your own search
+              </Link>
+            </FormActions>
+          ) : (
+            <p className="text-sm text-muted-foreground">Add the name and the date of birth to the record first.</p>
+          )}
           {party.hits.length === 0 ? (
             <p className="text-sm text-muted-foreground">No hit.</p>
           ) : (
