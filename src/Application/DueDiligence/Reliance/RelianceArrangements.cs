@@ -195,6 +195,13 @@ public static class RelianceArrangementReads
                 Awaited = group.Count(row => row.RecordsRequestedOn != null && row.RecordsReceivedOn == null)
             })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
+
+        // R11: the reliance files made for each arrangement.
+        var files = await db.DueDiligenceFileExports.AsNoTracking()
+            .Where(row => row.RelianceArrangementId != null && ids.Contains(row.RelianceArrangementId.Value))
+            .GroupBy(row => row.RelianceArrangementId!.Value)
+            .Select(group => new { Id = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Id, row => row.Count, cancellationToken);
         return arrangements.Select(row => new RelianceArrangementDto(
                 row.PublicId,
                 row.Direction.ToString(),
@@ -215,7 +222,7 @@ public static class RelianceArrangementReads
                     : null,
                 counts.GetValueOrDefault(row.Id)?.InForce ?? 0,
                 counts.GetValueOrDefault(row.Id)?.Awaited ?? 0,
-                0,
+                files.GetValueOrDefault(row.Id),
                 Convert.ToBase64String(row.RowVersion)))
             .ToList();
     }

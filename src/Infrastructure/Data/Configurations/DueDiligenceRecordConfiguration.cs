@@ -199,6 +199,12 @@ public class DueDiligenceFileExportConfiguration : IEntityTypeConfiguration<DueD
             .HasForeignKey(export => export.CustomerId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_DueDiligenceFileExports_Users_TenantId_CustomerId");
+        builder.Property(export => export.RelianceFirmName).HasMaxLength(RelianceArrangement.FirmNameMaxLength);
+        builder.HasOne<RelianceArrangement>()
+            .WithMany()
+            .HasForeignKey(export => export.RelianceArrangementId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceFileExports_RelianceArrangements_TenantId_RelianceArrangementId");
     }
 }
 

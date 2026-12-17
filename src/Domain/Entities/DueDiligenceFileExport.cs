@@ -95,6 +95,19 @@ public class DueDiligenceFileExport : BaseAuditableEntity
         int copiesMissing,
         RelianceArrangement arrangement,
         DateOnly? requestedOn,
-        Guid? publicId = null) =>
-        throw new NotImplementedException();
+        Guid? publicId = null)
+    {
+        if (arrangement.Direction != RelianceDirection.Outward)
+        {
+            throw new DomainException("A reliance file is made for an outward reliance arrangement.");
+        }
+
+        var export = Record(
+            tenantId, customerId, madeByUserId, madeByName, madeAt, reason, withCopies, copiesIncluded, copiesMissing, publicId);
+        export.Form = DueDiligenceFileForm.Reliance;
+        export.RelianceArrangementId = arrangement.Id;
+        export.RelianceFirmName = arrangement.FirmName;
+        export.RequestedOn = requestedOn;
+        return export;
+    }
 }

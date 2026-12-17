@@ -68,6 +68,12 @@ public class GetDueDiligenceFileExportsQueryHandler(IApplicationDbContext db, IC
         var publicIds = await db.Users.AsNoTracking().IgnoreQueryFilters()
             .Where(user => ids.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.PublicId, cancellationToken);
+
+        // Due-diligence-reliance R28: the arrangement of a reliance file, with the firm name the row kept.
+        var arrangementIds = page.Select(row => row.RelianceArrangementId).OfType<int>().Distinct().ToList();
+        var arrangements = await db.RelianceArrangements.AsNoTracking()
+            .Where(arrangement => arrangementIds.Contains(arrangement.Id))
+            .ToDictionaryAsync(arrangement => arrangement.Id, arrangement => arrangement.PublicId, cancellationToken);
         return new PagedList<DueDiligenceFileExportDto>
         {
             Items = page
@@ -78,7 +84,14 @@ public class GetDueDiligenceFileExportsQueryHandler(IApplicationDbContext db, IC
                     row.Reason,
                     row.WithCopies,
                     row.CopiesIncluded,
-                    row.CopiesMissing))
+                    row.CopiesMissing)
+                {
+                    Form = row.Form.ToString(),
+                    Arrangement = row.RelianceArrangementId is { } arrangementId
+                        ? new FileExportArrangementDto(arrangements[arrangementId], row.RelianceFirmName!)
+                        : null,
+                    RequestedOn = row.RequestedOn
+                })
                 .ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
