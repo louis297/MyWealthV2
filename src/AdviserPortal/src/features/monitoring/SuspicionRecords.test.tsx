@@ -275,6 +275,7 @@ describe("the page of a suspicion record (adviser-portal-account-monitoring AM12
   it("shows no number of days and no day by which anything is due", async () => {
     renderAt(path);
     await screen.findByRole("heading", { name: "Decide" });
-    expect(document.body.textContent).not.toMatch(/\bdays?\b|\bdue\b|deadline/i);
+    // The grounds are the firm's own words, printed as they are; the page's own words name no day.
+    expect((document.body.textContent ?? "").replace(suspicionRecord().grounds, "")).not.toMatch(/\bdays?\b|\bdue\b|deadline/i);
   });
 });
