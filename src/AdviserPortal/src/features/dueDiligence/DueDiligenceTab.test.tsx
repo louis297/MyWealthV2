@@ -44,6 +44,7 @@ import {
   entityVerification,
   formerPartyId,
   robinId,
+  trustEnhanced,
   trustEntity,
   trusteeCompanyId,
   trustEvidence,
@@ -1239,5 +1240,18 @@ describe("a company or a trust on the tab (adviser-portal-due-diligence-entities
 
     await screen.findByRole("heading", { name: "Related parties" });
     expect(screen.queryByRole("heading", { name: "Former parties" })).not.toBeInTheDocument();
+  });
+
+  it("shows Satisfied without verification with its text and sentence when riskMitigated is not null (EN18)", async () => {
+    const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: trustRecord(), evidence: trustEvidence() }));
+    const level = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+    const item = within(level).getByText("Satisfied without verification").parentElement as HTMLElement;
+    expect(item).toHaveTextContent(trustEnhanced.riskMitigated);
+    expect(item).toHaveTextContent("The record asks for no verification of an address or of a source while this stands.");
+    unmount();
+
+    renderDueDiligence(admin(), tabPath, world({ record: trustRecord({ enhanced: { ...trustEnhanced, riskMitigated: null } }), evidence: trustEvidence() }));
+    await screen.findByRole("heading", { name: "Level of due diligence" });
+    expect(screen.queryByText("Satisfied without verification")).not.toBeInTheDocument();
   });
 });
