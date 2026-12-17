@@ -12,6 +12,14 @@ export type Tenant = {
   // due-diligence-decision R24, R44: the risk ratings of the firm, in their order. Optional for fixtures written before it.
   // due-diligence-enhanced R33, R39: requiresEnhanced on each. Optional for fixtures written before it.
   riskRatings?: { name: string; band: string; requiresEnhanced?: boolean }[];
+  // due-diligence-screening R46: the screening settings, with the country of the provider. Optional for fixtures written before it.
+  screening?: {
+    connection: string | null;
+    approvalWaits: boolean;
+    repeatDays: number | null;
+    country: string | null;
+    countryName: string | null;
+  };
   isActive: boolean;
   rowVersion: string;
   created: string;

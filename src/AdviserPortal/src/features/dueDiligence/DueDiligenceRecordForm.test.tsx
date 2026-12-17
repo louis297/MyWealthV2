@@ -347,7 +347,7 @@ describe("the level and the source of wealth on the form of the record (adviser-
   });
 
   it("lists the indicators over the level as facts, and an indicator it does not know by its name (ED3)", async () => {
-    renderForm(world({ record: record({ indicators: ["AddressOverseas", "TaxResidencyOverseas", "HighRiskRating", "SanctionsMatch"] }) }));
+    renderForm(world({ record: record({ indicators: ["AddressOverseas", "TaxResidencyOverseas", "HighRiskRating", "SomeLaterIndicator"] }) }));
 
     const section = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
     expect(within(section).getByText("The platform holds:")).toBeInTheDocument();
@@ -355,7 +355,7 @@ describe("the level and the source of wealth on the form of the record (adviser-
       "The address is outside New Zealand",
       "The tax profile says tax residency overseas",
       "The approved record has a risk rating of the band High",
-      "SanctionsMatch",
+      "SomeLaterIndicator",
     ]);
     expect(within(section).getByText("These are facts, not a decision. Your firm decides which level applies.")).toBeInTheDocument();
   });

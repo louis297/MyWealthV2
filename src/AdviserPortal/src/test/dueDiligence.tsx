@@ -15,13 +15,15 @@ import type {
   SubmissionItem,
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
+import type { ScreeningHit, ScreeningItem, ScreeningParty, ScreeningRead } from "@/features/screening/screeningApi";
 import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { currencies, feeUser, json, type Handler } from "@/test/fees";
 
 // adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1;
-// adviser-portal-due-diligence-enhanced "Tests": those of due-diligence-enhanced §8.1.
+// adviser-portal-due-diligence-enhanced "Tests": those of due-diligence-enhanced §8.1;
+// adviser-portal-due-diligence-screening "Tests": those of due-diligence-screening §8.1.
 
 export const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 export const partyId = "0b9f0000-0000-0000-0000-000000008d90";
@@ -83,6 +85,7 @@ export function record(overrides: Partial<DueDiligenceRecord> = {}): DueDiligenc
     level: "Standard",
     enhanced: null,
     indicators: [],
+    screening: { state: "NotAsked", approvalWaits: true },
     parties: [{ id: partyId, kind: "Person", role: "Customer", person, unverified: [] }],
     relationship,
     missing: [],
@@ -104,6 +107,7 @@ export const noRecord: DueDiligenceRecord = {
   level: "Standard",
   enhanced: null,
   indicators: [],
+  screening: { state: "NotAsked", approvalWaits: true },
   parties: [],
   relationship: { purpose: null, sourceOfFunds: null, expectedDeposits: null, expectedActivity: null, sourceOfWealth: null },
   missing: ["FamilyName", "DateOfBirth", "Address", "Purpose"],
@@ -417,6 +421,103 @@ export const countries = [
   { code: "NZ", name: "New Zealand" },
 ];
 
+export const screeningId = "5c500000-0000-0000-0000-000000000001";
+export const pendingScreeningId = "5c500000-0000-0000-0000-000000000002";
+export const hitId = "41700000-0000-0000-0000-000000000001";
+export const sanctionsHitId = "41700000-0000-0000-0000-000000000002";
+
+/** The record's screening as a holder of the compliance permissions reads it (due-diligence-screening R41). */
+export function holderScreening(overrides: Partial<DueDiligenceRecord["screening"]> = {}): DueDiligenceRecord["screening"] {
+  return { state: "Answered", approvalWaits: true, screened: true, hitsToDecide: 0, matches: [], ...overrides };
+}
+
+/** An answered provider screening of Jordan Lee that covers the party, §8.1. */
+export function screeningItem(overrides: Partial<ScreeningItem> = {}): ScreeningItem {
+  return {
+    id: screeningId,
+    party: partyId,
+    kind: "Provider",
+    status: "Answered",
+    trigger: "Submission",
+    screened: { firstName: "Jordan", middleNames: "Mere", familyName: "Lee", dateOfBirth: "1984-03-17" },
+    submission: 1,
+    coversParticulars: true,
+    connection: "simulator",
+    requestedAt: "2026-12-16T03:00:00Z",
+    requestedBy: null,
+    attempts: 1,
+    lastAttemptAt: "2026-12-16T03:00:40Z",
+    lastFailure: null,
+    answeredAt: "2026-12-16T03:00:41Z",
+    reference: "5f0c-SC14",
+    moreHits: false,
+    searched: null,
+    searchedOn: null,
+    searchedBy: null,
+    hits: [],
+    ...overrides,
+  };
+}
+
+/** A screening that waits for the provider, tried three times. */
+export function pendingScreening(overrides: Partial<ScreeningItem> = {}): ScreeningItem {
+  return screeningItem({
+    id: pendingScreeningId,
+    status: "Pending",
+    trigger: "Request",
+    requestedBy: taylor,
+    requestedAt: "2026-12-17T01:00:00Z",
+    attempts: 3,
+    lastAttemptAt: "2026-12-17T01:20:00Z",
+    lastFailure: "Timeout",
+    answeredAt: null,
+    reference: null,
+    ...overrides,
+  });
+}
+
+/** A hit of the provider, as a holder reads it, §8.1. */
+export function hit(overrides: Partial<ScreeningHit> = {}): ScreeningHit {
+  return {
+    id: hitId,
+    party: partyId,
+    kind: "PoliticallyExposedPerson",
+    source: "Provider",
+    name: "Jordan Lee",
+    dateOfBirth: "1961-05-02",
+    country: "NZ",
+    countryName: "New Zealand",
+    listName: "Sample list of prominent public functions",
+    detail: "Sample entry: a former deputy minister.",
+    score: 40,
+    status: "Open",
+    firstSeenAt: "2026-12-16T03:00:41Z",
+    lastSeenAt: "2026-12-16T03:00:41Z",
+    inLatestAnswer: true,
+    restriction: null,
+    rowVersion: "AAAAAAAAC1E=",
+    actions: [],
+    ...overrides,
+  };
+}
+
+/** A party of the screening read, screened by `screeningItem`. */
+export function screeningParty(overrides: Partial<ScreeningParty> = {}): ScreeningParty {
+  return { underDueDiligence: true, id: partyId, screened: true, covering: screeningItem(), pending: null, hits: [], ...overrides };
+}
+
+/** The screening read of a firm with the simulator as its provider, §8.1. */
+export function screeningRead(overrides: Partial<ScreeningRead> = {}): ScreeningRead {
+  return {
+    provider: { connection: "simulator", country: "NZ", countryName: "New Zealand" },
+    approvalWaits: true,
+    repeatDays: 30,
+    screened: true,
+    parties: [screeningParty()],
+    ...overrides,
+  };
+}
+
 /** What the stub API answers for the Customer; each read can be replaced. */
 export type World = {
   customer: typeof customer;
@@ -425,6 +526,10 @@ export type World = {
   submissions: Submission[];
   items: SubmissionItem[];
   restrictions: Restriction[];
+  screening: ScreeningRead;
+  screenings: ScreeningItem[];
+  /** The list of the firm's hits, `GET /screening-hits`. */
+  firmHits: ScreeningHit[];
 };
 
 export function world(overrides: Partial<World> = {}): World {
@@ -435,6 +540,9 @@ export function world(overrides: Partial<World> = {}): World {
     submissions: [],
     items: [],
     restrictions: [],
+    screening: screeningRead(),
+    screenings: [],
+    firmHits: [],
     ...overrides,
   };
 }
@@ -470,6 +578,15 @@ export function readsOf(w: World): Handler {
     }
     if (path === `${base}/restrictions`) {
       return page(w.restrictions);
+    }
+    if (path === `${base}/due-diligence/screening`) {
+      return json(w.screening);
+    }
+    if (path === `${base}/due-diligence/screenings`) {
+      return page(w.screenings);
+    }
+    if (path === "/api/screening-hits") {
+      return page(w.firmHits);
     }
     if (path === "/api/countries") {
       return json(countries);

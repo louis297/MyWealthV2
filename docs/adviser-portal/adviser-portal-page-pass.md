@@ -116,6 +116,10 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 | | a `change` | Change in preparation / Change waiting for a decision / Change declined | as the status of the same name |
 | | a submission that is `Discarded` | Discarded | `neutral` |
 | A restricted Customer: the customers list and the header of the customer page | `restricted` | Restricted | `attention` |
+| A screening hit: the Screening page of a Customer and the list of the firm's hits ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md), "Words and tones"; accepted 2026-12-17) | `Open` | To decide | `attention` |
+| | `NotAMatchProposed` | Not a match, to confirm | `attention` |
+| | `NotAMatch` | Not a match | `neutral` |
+| | `Match` | Marked as a match | `neutral` |
 | An account: the account page, the accounts table of the customer page | `Open` | Open | `done` |
 | | `Closed` | Closed | `neutral` |
 | A portfolio: the portfolios list and page | active | Active | `done` |

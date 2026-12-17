@@ -70,7 +70,7 @@ export function RestrictionSection({ customerId }: { customerId: string }) {
 
   if (!restrictions.data) {
     return (
-      <Section title="Restriction">
+      <Section id="restriction" title="Restriction">
         <Muted>{restrictions.isError ? "The restrictions could not be read." : "Loading…"}</Muted>
       </Section>
     );
@@ -91,6 +91,7 @@ export function RestrictionSection({ customerId }: { customerId: string }) {
 
   return (
     <Section
+      id="restriction"
       title="Restriction"
       actions={
         inForce ? null : (

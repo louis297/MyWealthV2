@@ -50,6 +50,20 @@ export type Decision = {
   riskRatingReason?: string | null;
   /** due-diligence-enhanced R29: the indicators kept at the decision; `null` for a decision from before KY5. */
   indicators?: string[] | null;
+  /** due-diligence-screening R39: whether the record was screened at the decision; `null` for one from before KY6. */
+  screened?: boolean | null;
+};
+
+/**
+ * due-diligence-screening R41: the screening of the record. Every caller reads `state` and `approvalWaits`; the three
+ * others are left out for a caller who does not hold `due-diligence.screen`.
+ */
+export type RecordScreening = {
+  state: string;
+  approvalWaits: boolean;
+  screened?: boolean;
+  hitsToDecide?: number;
+  matches?: string[];
 };
 
 export type Returned = { by: PersonRef; at: string; note: string };
@@ -73,6 +87,8 @@ export type DueDiligenceRecord = {
   enhanced: Enhanced | null;
   /** due-diligence-enhanced R13, R15: the indicators the caller reads. */
   indicators: string[];
+  /** due-diligence-screening R41. */
+  screening: RecordScreening;
   parties: Party[];
   relationship: Relationship;
   missing: string[];

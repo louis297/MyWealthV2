@@ -173,6 +173,22 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  it("lets a TenantAdmin who holds the compliance permissions open /screening-hits (adviser-portal-due-diligence-screening SC1)", async () => {
+    renderApp(user({ compliancePermissions: true }), "/screening-hits");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Screening hits" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false })],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false })],
+  ])("sends %s on /screening-hits to /forbidden (adviser-portal-due-diligence-screening SC1)", async (_who, me) => {
+    renderApp(me, "/screening-hits");
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("lets TenantAdmin open /period-close (period close CL1)", async () => {
     renderApp(user(), "/period-close");
 

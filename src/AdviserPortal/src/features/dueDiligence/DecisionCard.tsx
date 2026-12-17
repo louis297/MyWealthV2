@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { ConflictNotice, FormActions, Messages, Section, SelectField } from "@/components/portal";
+import { ConflictNotice, FormActions, Messages, recordLinkClass, Section, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -8,6 +9,7 @@ import { SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRecordActionMutation, type DueDiligenceRecord } from "@/features/dueDiligence/dueDiligenceApi";
 import { levelLabel, riskRatingLabel } from "@/features/dueDiligence/dueDiligenceLabels";
+import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { holdsCompliancePermissions } from "@/features/session/roles";
@@ -44,6 +46,7 @@ export function DecisionCard({
   const level = record.level;
   const chosen = riskRatings.find((rating) => rating.name === riskRating);
   const needsEnhanced = level === "Standard" && chosen?.requiresEnhanced === true;
+  const held = screeningHolds(record);
   if (submission?.status !== "Submitted") {
     return null;
   }
@@ -88,6 +91,7 @@ export function DecisionCard({
         <CardContent className="flex flex-col gap-4">
           {conflict ? <ConflictNotice /> : null}
           <Messages messages={problems.general} />
+          <ScreeningSentences customerId={customerId} sentences={held.sentences} />
           <p className="text-sm">Level: {levelLabel(level)}</p>
           {level === "Enhanced" ? (
             <p className="text-xs text-muted-foreground">
@@ -122,7 +126,7 @@ export function DecisionCard({
           <FormActions>
             <Button
               type="button"
-              disabled={sending.isLoading || needsEnhanced}
+              disabled={sending.isLoading || needsEnhanced || held.disables}
               onClick={() =>
                 void decide("approve", {
                   level,
@@ -150,5 +154,88 @@ export function DecisionCard({
         </CardContent>
       </Card>
     </Section>
+  );
+}
+
+/**
+ * A sentence of the card; with `link`, its last words "the Screening page." are a link to that page. A sentence of
+ * what holds the approval is in the tone `attention`; the others inform.
+ */
+type ScreeningSentence = { text: string; link: boolean; holds?: boolean };
+
+/**
+ * adviser-portal-due-diligence-screening "The decision card": what of the screening holds the approval, said before
+ * the form is sent, from `screening` of the record read, its level and its enhanced part. The first of the three cases
+ * that applies is shown, and the two of a match beside it. The server still decides (R33 to R35).
+ */
+function screeningHolds(record: DueDiligenceRecord): { sentences: ScreeningSentence[]; disables: boolean } {
+  const { screened, hitsToDecide = 0, matches = [], approvalWaits } = record.screening;
+  const sentences: ScreeningSentence[] = [];
+  let disables = false;
+  if (hitsToDecide > 0) {
+    sentences.push({
+      text:
+        hitsToDecide === 1
+          ? "1 hit is not decided. Decide it on the Screening page."
+          : `${hitsToDecide} hits are not decided. Decide them on the Screening page.`,
+      link: true,
+      holds: true,
+    });
+    disables = true;
+  } else if (screened === false && approvalWaits) {
+    sentences.push({
+      text: "No screening answer covers every party yet. Wait for the answer, or record your own search on the Screening page.",
+      link: true,
+      holds: true,
+    });
+    disables = true;
+  } else if (screened === false) {
+    sentences.push({
+      text: "No screening answer covers every party yet. Your firm's setting lets you approve before it; the decision keeps that no answer was there.",
+      link: false,
+    });
+  }
+  const pepCircumstance = record.level === "Enhanced" && (record.enhanced?.circumstances ?? []).includes("PoliticallyExposedPerson");
+  if (matches.includes("PoliticallyExposedPerson") && !pepCircumstance) {
+    sentences.push({
+      text: "A hit as a politically exposed person is marked as a match. The record is approved only at the enhanced level with that circumstance. Return it so that it is prepared so.",
+      link: false,
+      holds: true,
+    });
+    disables = true;
+  }
+  if (matches.includes("Sanctions")) {
+    sentences.push({
+      text: "A hit on a sanctions list is marked as a match, and the customer is restricted. An approval lifts no restriction.",
+      link: false,
+    });
+  }
+  return { sentences, disables };
+}
+
+const linkWords = "the Screening page.";
+
+function ScreeningSentences({ customerId, sentences }: { customerId: string; sentences: ScreeningSentence[] }) {
+  if (sentences.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {sentences.map((sentence) =>
+        sentence.link && sentence.text.endsWith(linkWords) ? (
+          <p key={sentence.text} className={sentence.holds ? "text-status-attention-foreground" : undefined}>
+            {sentence.text.slice(0, -linkWords.length)}the{" "}
+            <Link to={dueDiligenceRoute(customerId, "/screening")} className={recordLinkClass}>
+              Screening page
+            </Link>
+            .
+          </p>
+        ) : (
+          <p key={sentence.text} className={sentence.holds ? "text-status-attention-foreground" : undefined}>
+            {sentence.text}
+          </p>
+        ),
+      )}
+    </div>
   );
 }

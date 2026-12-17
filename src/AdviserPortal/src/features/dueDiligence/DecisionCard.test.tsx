@@ -5,6 +5,7 @@ import {
   adviserMe,
   customerId,
   enhancedRecord,
+  holderScreening,
   morgan,
   record,
   renderDueDiligence,
@@ -212,5 +213,133 @@ describe("the level on the decision card (adviser-portal-due-diligence-enhanced 
     const message = await within(decisionCard()).findByText("Level must be Standard, the level the record was prepared at.");
     const level = within(decisionCard()).getByText("Level: Enhanced due diligence");
     expect(level.compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("the screening on the decision card (adviser-portal-due-diligence-screening SC16)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  const screeningPage = `${tabPath}/screening`;
+  const hitsSentence = "2 hits are not decided. Decide them on the Screening page.";
+  const waitSentence = "No screening answer covers every party yet. Wait for the answer, or record your own search on the Screening page.";
+  const mayGoOnSentence =
+    "No screening answer covers every party yet. Your firm's setting lets you approve before it; the decision keeps that no answer was there.";
+  const pepSentence =
+    "A hit as a politically exposed person is marked as a match. The record is approved only at the enhanced level with that circumstance. Return it so that it is prepared so.";
+  const sanctionsSentence = "A hit on a sanctions list is marked as a match, and the customer is restricted. An approval lifts no restriction.";
+
+  async function shownCard(screening: ReturnType<typeof holderScreening>, current = submitted({ screening })) {
+    const view = renderCard(admin(), world({ record: { ...current, screening } }));
+    await screen.findByRole("heading", { name: "Decision" });
+    return { ...view, card: decisionCard() };
+  }
+
+  it("says that hits are not decided, links the Screening page and disables Approve, and never Decline", async () => {
+    const { card } = await shownCard(holderScreening({ screened: false, hitsToDecide: 2 }));
+
+    expect(card).toHaveTextContent(hitsSentence);
+    expect(within(card).getByRole("link", { name: "Screening page" })).toHaveAttribute("href", screeningPage);
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Decline" })).toBeEnabled();
+  });
+
+  it("says 1 hit is not decided", async () => {
+    const { card } = await shownCard(holderScreening({ screened: false, hitsToDecide: 1 }));
+
+    expect(card).toHaveTextContent("1 hit is not decided. Decide it on the Screening page.");
+  });
+
+  it("says that no answer covers every party and disables Approve when an approval waits", async () => {
+    const { card } = await shownCard(holderScreening({ state: "Waiting", screened: false, approvalWaits: true }));
+
+    expect(card).toHaveTextContent(waitSentence);
+    expect(within(card).getByRole("link", { name: "Screening page" })).toHaveAttribute("href", screeningPage);
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Decline" })).toBeEnabled();
+  });
+
+  it("says that the firm's setting lets an approval come first, and leaves Approve enabled", async () => {
+    const { card } = await shownCard(holderScreening({ state: "Waiting", screened: false, approvalWaits: false }));
+
+    expect(card).toHaveTextContent(mayGoOnSentence);
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("shows only the first of the three cases that applies", async () => {
+    const { card } = await shownCard(holderScreening({ state: "Waiting", screened: false, hitsToDecide: 2, approvalWaits: true }));
+
+    expect(card).toHaveTextContent(hitsSentence);
+    expect(card).not.toHaveTextContent("No screening answer covers every party yet.");
+  });
+
+  it("says nothing of the screening for a screened record", async () => {
+    const { card } = await shownCard(holderScreening());
+
+    expect(card).not.toHaveTextContent(/not decided|No screening answer|marked as a match/);
+    expect(within(card).queryByRole("link", { name: "Screening page" })).not.toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("says that a match as a politically exposed person needs the enhanced level, and disables Approve at the standard level", async () => {
+    const { card } = await shownCard(holderScreening({ matches: ["PoliticallyExposedPerson"] }));
+
+    expect(card).toHaveTextContent(pepSentence);
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Decline" })).toBeEnabled();
+  });
+
+  it("disables Approve at the enhanced level without the circumstance, and not with it", async () => {
+    const screening = holderScreening({ matches: ["PoliticallyExposedPerson"] });
+    const without = enhancedRecord({ status: "Submitted", submission: submitted().submission, ready: true });
+    const first = renderCard(admin(), world({ record: { ...without, screening } }));
+    await screen.findByRole("heading", { name: "Decision" });
+    expect(decisionCard()).toHaveTextContent(pepSentence);
+    expect(within(decisionCard()).getByRole("button", { name: "Approve" })).toBeDisabled();
+    first.unmount();
+
+    const withCircumstance = {
+      ...without,
+      enhanced: { ...without.enhanced!, circumstances: ["PoliticallyExposedPerson", "AssessedRisk"] },
+      screening,
+    };
+    renderCard(admin(), world({ record: withCircumstance }));
+    await screen.findByRole("heading", { name: "Decision" });
+    expect(decisionCard()).not.toHaveTextContent(pepSentence);
+    expect(within(decisionCard()).getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("says that a match on a sanctions list restricts the customer, beside another case, and leaves Approve enabled", async () => {
+    const { card, unmount } = await shownCard(holderScreening({ matches: ["Sanctions"] }));
+
+    expect(card).toHaveTextContent(sanctionsSentence);
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
+    unmount();
+
+    const both = await shownCard(holderScreening({ screened: false, hitsToDecide: 2, matches: ["PoliticallyExposedPerson", "Sanctions"] }));
+    expect(both.card).toHaveTextContent(hitsSentence);
+    expect(both.card).toHaveTextContent(pepSentence);
+    expect(both.card).toHaveTextContent(sanctionsSentence);
+  });
+
+  it("shows the detail of due_diligence_not_screened over the card and reads the record again", async () => {
+    const { requests } = renderCard(admin(), world({ record: submitted({ screening: holderScreening() }) }), () =>
+      problem(400, {
+        title: "Due diligence is not screened",
+        code: "due_diligence_not_screened",
+        detail: "The record waits for its screening: an answer is missing or a hit is not decided.",
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "Decision" });
+    const card = decisionCard();
+    await chooseOption("Risk rating", "Low", within(card));
+    fireEvent.change(within(card).getByLabelText("Reason for the rating"), { target: { value: "Salary." } });
+    const before = requestsTo(requests, "GET", dd).length;
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("The record waits for its screening: an answer is missing or a hit is not decided.")).toBeInTheDocument();
+    await waitFor(() => expect(requestsTo(requests, "GET", dd).length).toBeGreaterThan(before));
   });
 });

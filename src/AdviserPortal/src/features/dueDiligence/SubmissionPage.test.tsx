@@ -179,3 +179,28 @@ describe("the level of one submission (adviser-portal-due-diligence-enhanced ED1
     expect(within(block).getAllByRole("term").map((term) => term.textContent)).toEqual(["Level"]);
   });
 });
+
+describe("a submission and the screening (adviser-portal-due-diligence-screening SC17)", () => {
+  beforeEach(() => {
+    stubBrowser(path(1));
+  });
+
+  it("says whether the record was screened at the decision, and the indicators of a match", async () => {
+    renderDueDiligence(
+      admin(),
+      path(1),
+      world({ items: [submissionItem({ decision: { ...approval, screened: false, indicators: ["SanctionsMatch"] } })] }),
+    );
+
+    const top = (await screen.findByRole("heading", { name: "Submission 1" })).closest("section") as HTMLElement;
+    expect(within(top).getByText("Screened at the decision: no")).toBeInTheDocument();
+    expect(top).toHaveTextContent("What the platform held at the decision:A hit on a sanctions list is marked as a match");
+  });
+
+  it("draws no row for a decision from before KY6", async () => {
+    renderDueDiligence(adviserMe(), path(1), world({ items: [submissionItem({ decision: { ...approvalForAdviser, screened: null } })] }));
+
+    const top = (await screen.findByRole("heading", { name: "Submission 1" })).closest("section") as HTMLElement;
+    expect(within(top).queryByText(/Screened at the decision/)).not.toBeInTheDocument();
+  });
+});

@@ -14,13 +14,16 @@ import {
   enhancedPart,
   enhancedRecord,
   evidence,
+  holderScreening,
   licence,
   noEvidence,
   noRecord,
   passport,
   passportId,
+  readsOf,
   record,
   renderDueDiligence,
+  renderPortal,
   saleAgreement,
   saleAgreementId,
   sent,
@@ -28,6 +31,8 @@ import {
   sourceOfWealth,
   sourceVerification,
   sydney,
+  customerRoutes,
+  tenant,
   submissionLine,
   submitted,
   verification,
@@ -527,7 +532,7 @@ describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhan
     });
 
     it("shows only the level and the indicators at the standard level, and an indicator it does not know by its name", async () => {
-      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["HighRiskRating", "PoliticallyExposedPersonMatch"] }) }));
+      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["HighRiskRating", "SomeLaterIndicator"] }) }));
 
       const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
       const row = rows(block);
@@ -535,7 +540,7 @@ describe("the level on the tab Due diligence (adviser-portal-due-diligence-enhan
       expect(row.Level).toHaveTextContent("Standard due diligence");
       expect(within(row["The platform holds"]).getAllByText(/./).map((line) => line.textContent)).toEqual([
         "The approved record has a risk rating of the band High",
-        "PoliticallyExposedPersonMatch",
+        "SomeLaterIndicator",
         "These are facts, not a decision.",
       ]);
     });
@@ -776,5 +781,166 @@ describe("a decision and the submissions at a level (adviser-portal-due-diligenc
     const rows = within(table).getAllByRole("row").slice(1) as HTMLTableRowElement[];
     expect(rows[0].cells[2]).toHaveTextContent("Enhanced due diligence");
     expect(rows[1].cells[2]).toHaveTextContent("Standard due diligence");
+  });
+});
+
+describe("the screening on the tab Due diligence (adviser-portal-due-diligence-screening SC4, SC17)", () => {
+  beforeEach(() => {
+    stubBrowser(tabPath);
+  });
+
+  describe("the status card (SC4)", () => {
+    it.each([
+      ["a TenantAdmin", admin(), holderScreening()],
+      ["an Adviser", adviserMe(), { state: "Answered", approvalWaits: true }],
+    ])("says the state of the screening to %s, under the level", async (_who, me, screening) => {
+      renderDueDiligence(me, tabPath, world({ record: submitted({ screening }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("Screening: an answer is there")).toBeInTheDocument();
+      expect(section.textContent!.indexOf("Level:")).toBeLessThan(section.textContent!.indexOf("Screening:"));
+    });
+
+    it.each([
+      ["NotAsked", "Screening: not asked for"],
+      ["Waiting", "Screening: waiting for an answer"],
+    ])("says the state %s in its words", async (state, line) => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: submitted({ screening: { state, approvalWaits: true } }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText(line)).toBeInTheDocument();
+    });
+
+    it("shows a holder the hits to decide, the kinds marked as a match and the link Screening", async () => {
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({
+          record: submitted({
+            screening: holderScreening({ screened: false, hitsToDecide: 2, matches: ["PoliticallyExposedPerson", "Sanctions"] }),
+          }),
+        }),
+      );
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).getByText("2 hits to decide")).toHaveClass("text-status-attention-foreground");
+      expect(within(section).getByText("Marked as a match: Politically exposed person, Sanctions")).toBeInTheDocument();
+      expect(within(section).getByRole("link", { name: "Screening" })).toHaveAttribute("href", `${tabPath}/screening`);
+    });
+
+    it("says 1 hit to decide, and no count and no kinds when there are none", async () => {
+      const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: submitted({ screening: holderScreening({ hitsToDecide: 1 }) }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText("1 hit to decide")).toBeInTheDocument();
+      unmount();
+
+      renderDueDiligence(admin(), tabPath, world({ record: submitted({ screening: holderScreening() }) }));
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByText(/to decide/)).not.toBeInTheDocument();
+      expect(within(card("Status")).queryByText(/Marked as a match/)).not.toBeInTheDocument();
+      expect(within(card("Status")).getByRole("link", { name: "Screening" })).toBeInTheDocument();
+    });
+
+    it("shows an Adviser no count, no kind and no link, and no placeholder for them", async () => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: submitted({ screening: { state: "Answered", approvalWaits: true } }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      const section = card("Status");
+      expect(within(section).queryByRole("link", { name: "Screening" })).not.toBeInTheDocument();
+      expect(within(section).queryByText(/to decide|Marked as a match/)).not.toBeInTheDocument();
+      expect(within(section).getByText("Screening: an answer is there").textContent).toBe("Screening: an answer is there");
+    });
+
+    it("shows a TenantAdmin of a Tenant that reserves compliance what an Adviser sees", async () => {
+      renderDueDiligence(admin({ compliancePermissions: false }), tabPath, world({ record: submitted({ screening: { state: "Answered", approvalWaits: true } }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByRole("link", { name: "Screening" })).not.toBeInTheDocument();
+    });
+
+    it("says that the answer comes within a few minutes while it waits", async () => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: submitted({ screening: { state: "Waiting", approvalWaits: true } }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText("The answer comes within a few minutes. Open this tab again to see it.")).toBeInTheDocument();
+    });
+
+    it("tells a holder of a firm with no provider to record an own search, and not an Adviser", async () => {
+      const noProvider = { ...tenant, screening: { connection: null, approvalWaits: true, repeatDays: 30, country: null, countryName: null } };
+      const w = world({ record: submitted({ screening: holderScreening({ state: "NotAsked", screened: false }) }) });
+      const sentence = "Your firm has no screening provider. Record your own search on the Screening page.";
+      const { unmount } = renderPortal(admin(), customerRoutes, tabPath, readsOf(w), noProvider);
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText(sentence)).toBeInTheDocument();
+      unmount();
+
+      renderPortal(adviserMe(), customerRoutes, tabPath, readsOf({ ...w, record: submitted({ screening: { state: "NotAsked", approvalWaits: true } }) }), noProvider);
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByText(sentence)).not.toBeInTheDocument();
+    });
+
+    it("draws no row with no record", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: noRecord, evidence: noEvidence }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByText(/^Screening:/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("a decision and the indicators (SC17)", () => {
+    it.each([
+      [true, "Screened at the decision: yes"],
+      [false, "Screened at the decision: no"],
+    ])("says whether the record was screened at the decision (%s)", async (screened, line) => {
+      renderDueDiligence(adviserMe(), tabPath, world({ record: approved({ ...approvalForAdviser, screened }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText(line)).toBeInTheDocument();
+    });
+
+    it("draws no row for a decision from before KY6, and says it of a decline too", async () => {
+      const { unmount } = renderDueDiligence(admin(), tabPath, world({ record: approved({ ...approval, screened: null }) }));
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).queryByText(/Screened at the decision/)).not.toBeInTheDocument();
+      unmount();
+
+      const base = declined();
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({ record: { ...base, submission: { ...base.submission!, decision: { ...base.submission!.decision!, screened: false } } } }),
+      );
+      await screen.findByRole("heading", { name: "Status" });
+      expect(within(card("Status")).getByText("Screened at the decision: no")).toBeInTheDocument();
+    });
+
+    it("reads the two indicators of a match with their words, at the decision", async () => {
+      renderDueDiligence(
+        admin(),
+        tabPath,
+        world({ record: approved({ ...approval, indicators: ["PoliticallyExposedPersonMatch", "SanctionsMatch"] }) }),
+      );
+
+      await screen.findByRole("heading", { name: "Status" });
+      expect(card("Status")).toHaveTextContent(
+        "What the platform held at the decision:A hit as a politically exposed person is marked as a matchA hit on a sanctions list is marked as a match",
+      );
+    });
+
+    it("reads the two indicators in the block Level of due diligence, with the sentence under the match as a politically exposed person", async () => {
+      renderDueDiligence(admin(), tabPath, world({ record: record({ indicators: ["PoliticallyExposedPersonMatch", "SanctionsMatch"] }) }));
+
+      const block = (await screen.findByRole("heading", { name: "Level of due diligence" })).closest("section") as HTMLElement;
+      expect(block).toHaveTextContent(
+        "A hit as a politically exposed person is marked as a match" +
+          "This one is more than a fact to look at: the record is approved only at the enhanced level with the circumstance of a politically exposed person." +
+          "A hit on a sanctions list is marked as a match",
+      );
+    });
   });
 });

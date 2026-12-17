@@ -192,6 +192,11 @@ export function indicatorLabel(name: string): string {
       return "The tax profile says tax residency overseas";
     case "HighRiskRating":
       return "The approved record has a risk rating of the band High";
+    // adviser-portal-due-diligence-screening "Words and tones" (due-diligence-screening R38).
+    case "PoliticallyExposedPersonMatch":
+      return "A hit as a politically exposed person is marked as a match";
+    case "SanctionsMatch":
+      return "A hit on a sanctions list is marked as a match";
     default:
       return name;
   }
