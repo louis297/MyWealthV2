@@ -10,8 +10,9 @@ namespace MyWealthV2.Application.Reports.DueDiligenceRegister;
 /// Due-diligence-file-and-register R36 to R42: the register of one Tenant, read in sets with no person's permission in
 /// the way: a report has no caller. The state of a record, the review days and "screened" come from the functions the
 /// reads of the earlier specs use (<see cref="ReviewReader.Dates"/>, <see cref="ScreeningReader.Of"/>); the keep-until day
-/// and overdue from <see cref="RecordKeepingSettings"/>. It reads no document, no copy, no verification, no particular but
-/// the name and the country of R38, no note and no reason.
+/// and overdue from <see cref="RecordKeepingSettings"/>. It reads no document, no copy, no particular but the name and the
+/// country of R38, no note and no reason; of the verifications, only the firm and the records of one by reliance
+/// (due-diligence-reliance R31).
 /// </summary>
 public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
 {
@@ -49,6 +50,7 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
                 .Include(record => record.Submissions).ThenInclude(submission => submission.Parties)
                 .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
                 .Include(record => record.Submissions).ThenInclude(submission => submission.EntityParticulars)
+                .Include(record => record.Submissions).ThenInclude(submission => submission.RestsOn)
                 .Where(record => record.TenantId == tenantId)
                 .ToListAsync(cancellationToken))
             .ToDictionary(record => record.CustomerId);
@@ -92,6 +94,19 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
             .Where(end => end.TenantId == tenantId && end.WithdrawnAt == null)
             .ToDictionaryAsync(end => end.CustomerId, end => end.EndedOn, cancellationToken);
 
+        // Due-diligence-reliance R31: the verifications by reliance in force of the Tenant, with the firm they kept.
+        var byReliance = await db.IdentityVerifications.IgnoreQueryFilters().AsNoTracking()
+            .Where(verification => verification.TenantId == tenantId
+                                   && verification.Method == VerificationMethod.Reliance
+                                   && verification.WithdrawnAt == null)
+            .Select(verification => new
+            {
+                verification.Id,
+                verification.RelianceFirmName,
+                Awaited = verification.RecordsRequestedOn != null && verification.RecordsReceivedOn == null
+            })
+            .ToDictionaryAsync(row => row.Id, row => (Firm: row.RelianceFirmName!, row.Awaited), cancellationToken);
+
         var lines = new List<(RegisterLine Line, string Kind)>();
         foreach (var customer in customers)
         {
@@ -115,7 +130,8 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
                 openAlerts.GetValueOrDefault(customer.Id),
                 firstAccounts.ContainsKey(customer.Id),
                 firstAccounts.TryGetValue(customer.Id, out var account) ? Day(account) : null,
-                ends.TryGetValue(customer.Id, out var endedOn) ? new RegisterRelationship(endedOn, settings.KeepUntil(endedOn)) : null);
+                ends.TryGetValue(customer.Id, out var endedOn) ? new RegisterRelationship(endedOn, settings.KeepUntil(endedOn)) : null,
+                record is null ? null : Reliance(record, byReliance));
             lines.Add((line, record?.HolderKind is HolderKind.Company or HolderKind.Trust ? "Entity" : "Individual"));
         }
 
@@ -245,6 +261,27 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
         };
     }
 
+    /// <summary>Due-diligence-reliance R31: the firms of the verifications by reliance in force that the approved
+    /// submission of an approved record rests on, and whether one awaits its records; null for any other record.</summary>
+    private static RegisterReliance? Reliance(
+        DueDiligenceRecord record, IReadOnlyDictionary<int, (string Firm, bool Awaited)> byReliance)
+    {
+        if (record.Status != DueDiligenceSubmissionStatus.Approved || record.ApprovedSubmission is not { } approved)
+        {
+            return null;
+        }
+
+        var restsOn = approved.RestsOn
+            .Where(row => byReliance.ContainsKey(row.VerificationId))
+            .Select(row => byReliance[row.VerificationId])
+            .ToList();
+        return restsOn.Count == 0
+            ? null
+            : new RegisterReliance(
+                restsOn.Select(row => row.Firm).Distinct().Order(StringComparer.OrdinalIgnoreCase).ToList(),
+                restsOn.Any(row => row.Awaited));
+    }
+
     /// <summary>R39, R40: the counts of the year from <paramref name="first"/> to <paramref name="last"/>.</summary>
     private static RegisterYearCounts Year(
         IReadOnlyList<(RegisterLine Line, string Kind)> lines,
@@ -347,6 +384,8 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
             lines.Count(line => line.Screening.HitsToDecide > 0),
             lines.Count(line => line.OpenAlerts > 0),
             lines.Count(line => line.Relationship is not null),
-            lines.Count(line => line.Relationship is { } end && end.KeepUntil < today));
+            lines.Count(line => line.Relationship is { } end && end.KeepUntil < today),
+            lines.Count(line => line.Reliance is not null),
+            lines.Count(line => line.Reliance is { RecordsAwaited: true }));
     }
 }

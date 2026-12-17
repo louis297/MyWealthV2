@@ -101,6 +101,8 @@ public static class DueDiligenceRegisterReport
                     Row("Due for review", now.Due),
                     Row("Overdue for review", now.Overdue),
                     Row("Approved with no next review day", now.NoNextReview),
+                    Row("Approved, resting on the due diligence of another firm", now.Reliance),
+                    Row("… with verification records awaited", now.RelianceRecordsAwaited),
                     Row("Restricted", now.Restricted),
                     Row("With a hit to decide", now.WithHitToDecide),
                     Row("With an open alert", now.WithOpenAlert),
@@ -223,6 +225,16 @@ public static class DueDiligenceRegisterReport
             marks.Add($"Open alerts: {Count(line.OpenAlerts)}");
         }
 
+        // Due-diligence-reliance R31.
+        if (line.Reliance is { } reliance)
+        {
+            marks.Add($"Reliance: {string.Join("; ", reliance.Firms)}");
+            if (reliance.RecordsAwaited)
+            {
+                marks.Add("Records awaited");
+            }
+        }
+
         return
         [
             customer,
@@ -253,6 +265,7 @@ public static class DueDiligenceRegisterReport
         new PerformanceText($"Each line is what the platform held about a customer at {at}. The level, the rating and the days of approval are those of the approved submission of the record."),
         new PerformanceText($"A record is due for review while it has an open review reason, and overdue when it has been due for more than {read.RecordKeeping.ReviewOverdueDays} days. Neither stops anything on an account."),
         new PerformanceText("PEP means that a person of the firm marked a screening hit as a match, or named the circumstance on the record. Trust or vehicle means that the customer is a trust, or that the record names the circumstance. Overseas is the country of the address the record holds for the customer. None of the three is a finding of the platform."),
+        new PerformanceText("Reliance means that a person of the firm recorded that another firm verified the customer, or a person behind the customer. The firm approved and rated the customer itself."),
         new PerformanceText("Keep until is the day through which the firm keeps the records of a customer whose relationship it recorded as ended, under its own setting. The platform removes nothing on that day."),
         new PerformanceText("This report names every customer of the firm. It is the firm's own record. It does not say that the firm has met a requirement of the law.")
     ];
