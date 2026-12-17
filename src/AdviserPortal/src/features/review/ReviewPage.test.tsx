@@ -291,7 +291,7 @@ describe("the Review page (adviser-portal-due-diligence-review)", () => {
     });
 
     it("sends the call of each list only when it is opened", async () => {
-      const { requests } = renderDueDiligence(admin(), pagePath, approvedWorld({ decisions: [noUpdateDecision()] }));
+      const { requests } = renderDueDiligence(admin(), pagePath, approvedWorld({ decisions: [noUpdateDecision()], reasons: [closedByApproval] }));
 
       await screen.findByRole("heading", { name: "No-update decisions" });
       expect(sent(requests).filter((call) => call.includes("/review/"))).toEqual([]);

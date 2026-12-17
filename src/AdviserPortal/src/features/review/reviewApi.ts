@@ -1,4 +1,6 @@
-import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import { dueDiligencePath, type PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import { api } from "@/shared/api/api";
+import type { PagedList } from "@/shared/types/page";
 
 /** due-diligence-review §8.1: how a closed reason was closed. */
 export type ReasonClosed = {
@@ -48,3 +50,28 @@ export type NoUpdateDecision = {
   reasons: string[];
   note?: string;
 };
+
+/** The reads the review of a record changes: the review and its lists. */
+export function reviewTags(customerId: string) {
+  return [{ type: "Review" as const, id: customerId }];
+}
+
+export const reviewApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getReview: builder.query<ReviewRead, string>({
+      query: (customerId) => `${dueDiligencePath(customerId)}/review`,
+      providesTags: (_result, _error, customerId) => reviewTags(customerId),
+    }),
+    getRecordReasons: builder.query<PagedList<ReviewReason>, { customerId: string; status: string; page: number }>({
+      query: ({ customerId, status, page }) =>
+        `${dueDiligencePath(customerId)}/review/reasons?status=${status}&page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => reviewTags(args.customerId),
+    }),
+    getNoUpdateDecisions: builder.query<PagedList<NoUpdateDecision>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${dueDiligencePath(customerId)}/review/decisions?page=${page}&pageSize=20`,
+      providesTags: (_result, _error, args) => reviewTags(args.customerId),
+    }),
+  }),
+});
+
+export const { useGetReviewQuery, useGetRecordReasonsQuery, useGetNoUpdateDecisionsQuery } = reviewApi;
