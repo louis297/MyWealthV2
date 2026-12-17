@@ -30,6 +30,14 @@ export function canAccessCustomers(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
+/**
+ * adviser-portal-due-diligence-review "Routes": the review reasons in the caller's scope, and their count (due-diligence-review
+ * R39): an Adviser reads those of their own Customers. The route asks no role for a kind of reason; the server does.
+ */
+export function canReadReviewReasons(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
 /** compliance-role R23: a ComplianceOfficer reads every Customer and writes none. */
 export function isComplianceOfficer(role: string | null | undefined) {
   return role === roles.complianceOfficer;

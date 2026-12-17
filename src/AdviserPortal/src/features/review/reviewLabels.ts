@@ -21,6 +21,13 @@ export function reasonStatus(status: string): StateWord {
   }
 }
 
+/** The filter Status of the list of the firm's reasons: the value in the address and what is sent. */
+export const reasonStatusFilters: { value: string; label: string; sent: string | undefined }[] = [
+  { value: "Open", label: "Open", sent: "Open" },
+  { value: "Closed", label: "Closed", sent: "Closed" },
+  { value: "All", label: "All", sent: undefined },
+];
+
 /** The nine kinds, in the order of due-diligence-review §4.3, with the short name of each. */
 export const reasonKinds: { value: string; label: string }[] = [
   { value: "ScheduledReview", label: "Review date" },
