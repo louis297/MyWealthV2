@@ -76,13 +76,16 @@ export function Section({
   title,
   actions,
   children,
+  id,
 }: {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
+  /** An anchor a link may point to, `#id`. */
+  id?: string;
 }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section id={id} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         {actions}
