@@ -11,6 +11,9 @@ import type {
   SaveRecordBody,
 } from "@/features/dueDiligence/dueDiligenceApi";
 
+/** A record holds at most 30 parties, the Customer party among them (due-diligence-entities R10). */
+export const maxParties = 30;
+
 /** An address as the write takes it: its lines and the code of its country, without the name the read adds. */
 export function addressBody(address: Address | null): AddressBody | null {
   return address ? { lines: address.lines, country: address.country } : null;
