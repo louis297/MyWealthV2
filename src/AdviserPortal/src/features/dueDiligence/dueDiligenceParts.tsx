@@ -287,10 +287,13 @@ export function ParticularsBlock({
   holderKind,
   person,
   verification,
+  after,
 }: {
   holderKind?: string | null;
   person: Person;
   verification?: { unverified: string[]; verifications: Verification[] };
+  /** A line under the particulars, in the section (adviser-portal-due-diligence-identity-checks IC14). */
+  after?: ReactNode;
 }) {
   const name = legalName(person);
   return (
@@ -329,6 +332,7 @@ export function ParticularsBlock({
           </DetailGrid>
         </CardContent>
       </Card>
+      {after}
     </Section>
   );
 }
@@ -360,11 +364,14 @@ export function EntityParticularsBlock({
   entity,
   verification,
   title = "Particulars",
+  after,
 }: {
   holderKind?: string | null;
   entity: Entity;
   verification?: { unverified: string[]; verifications: Verification[] };
   title?: string;
+  /** A line under the particulars, in the section (adviser-portal-due-diligence-identity-checks IC14). */
+  after?: ReactNode;
 }) {
   return (
     <Section title={title}>
@@ -405,6 +412,7 @@ export function EntityParticularsBlock({
           </DetailGrid>
         </CardContent>
       </Card>
+      {after}
     </Section>
   );
 }

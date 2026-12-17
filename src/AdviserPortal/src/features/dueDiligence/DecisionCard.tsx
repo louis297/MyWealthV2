@@ -8,7 +8,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRecordActionMutation, type DueDiligenceRecord } from "@/features/dueDiligence/dueDiligenceApi";
-import { levelLabel, riskRatingLabel } from "@/features/dueDiligence/dueDiligenceLabels";
+import { levelLabel, partyName, riskRatingLabel } from "@/features/dueDiligence/dueDiligenceLabels";
 import { dueDiligenceRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
@@ -94,6 +94,14 @@ export function DecisionCard({
           {conflict ? <ConflictNotice /> : null}
           <Messages messages={problems.general} />
           <ScreeningSentences customerId={customerId} sentences={held.sentences} />
+          {/* adviser-portal-due-diligence-identity-checks IC14: an open link is said and disables nothing (R30). */}
+          {record.parties
+            .filter((party) => party.linkOpen)
+            .map((party) => (
+              <p key={party.id} className="text-sm text-status-attention-foreground">
+                {`${partyName(party)}: a link of an electronic verification is open. The person is not yet bound to the identity that was verified. An approval is not held by it.`}
+              </p>
+            ))}
           {record.approved ? <ReviewSentences customerId={customerId} number={submission.number} /> : null}
           <p className="text-sm">Level: {levelLabel(level)}</p>
           {level === "Enhanced" ? (

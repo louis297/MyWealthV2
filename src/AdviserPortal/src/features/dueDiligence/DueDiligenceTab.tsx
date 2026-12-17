@@ -29,6 +29,7 @@ import {
   standingLines,
   underDueDiligenceLabel,
   unverifiedLabel,
+  openLinkStopsNothing,
 } from "@/features/dueDiligence/dueDiligenceLabels";
 import {
   AttentionText,
@@ -364,11 +365,27 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
               </AttentionText>
             </Line>
           ) : null}
+          <OpenLinksLine record={record} />
           <StillToDo record={record} />
           {actions}
         </CardContent>
       </Card>
     </Section>
+  );
+}
+
+/** adviser-portal-due-diligence-identity-checks IC14: how many parties have an open link (R30). */
+function OpenLinksLine({ record }: { record: DueDiligenceRecord }) {
+  const count = record.parties.filter((party) => party.linkOpen).length;
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <Line>
+      <AttentionText>
+        {`${count} open ${count === 1 ? "link" : "links"} of an electronic verification. ${openLinkStopsNothing}`}
+      </AttentionText>
+    </Line>
   );
 }
 
@@ -532,6 +549,7 @@ function RelatedParties({ customerId, record }: { customerId: string; record: Du
                         {missing.length + unverified.length > 0 ? (
                           <AttentionText>{`${missing.length} missing, ${unverified.length} not verified`}</AttentionText>
                         ) : null}
+                        {party.linkOpen ? <OpenLinkBeside /> : null}
                       </TableCell>
                     </TableRow>
                   );
@@ -555,11 +573,17 @@ function CustomerParticulars({ record, evidence }: { record: DueDiligenceRecord;
     unverified: party.unverified ?? [],
     verifications: evidence.parties.find((item) => item.id === party.id)?.verifications ?? [],
   };
+  const after = party.linkOpen ? <OpenLinkBeside /> : null;
   return party.entity ? (
-    <EntityParticularsBlock holderKind={record.holderKind} entity={party.entity} verification={verification} />
+    <EntityParticularsBlock holderKind={record.holderKind} entity={party.entity} verification={verification} after={after} />
   ) : (
-    <ParticularsBlock holderKind={record.holderKind} person={party.person ?? noPerson} verification={verification} />
+    <ParticularsBlock holderKind={record.holderKind} person={party.person ?? noPerson} verification={verification} after={after} />
   );
+}
+
+/** adviser-portal-due-diligence-identity-checks "An open link, where a person decides": beside a party. */
+function OpenLinkBeside() {
+  return <p className="text-sm text-status-attention-foreground">A link of an electronic verification is open.</p>;
 }
 
 /** adviser-portal-due-diligence "Particulars and relationship": the content of the current submission. */
