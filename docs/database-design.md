@@ -15,6 +15,7 @@ related:
   - features/period-close.md
   - features/outside-date-booking.md
   - features/compliance-role.md
+  - features/due-diligence-reliance.md
 ---
 
 # Database design
@@ -425,6 +426,7 @@ Beyond PK / unique constraints already listed:
 0090_account_monitoring.sql                 -- MonitoringAlerts, SuspicionRecords, SuspicionRecordAlerts, MonitoringCheckStates, TenantMonitoringSettings; DueDiligenceReviewReasons.AlertId and kind 7
 0091_due_diligence_file_and_register.sql    -- BusinessRelationshipEnds, DueDiligenceFileExports, TenantRecordKeepingSettings; the row due-diligence-register in Reports
 0092_compliance_role.sql                    -- CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
+0093_due_diligence_reliance.sql             -- RelianceArrangements; Method 0-4, the arrangement and the verification records on DueDiligenceVerifications; WithRecords on DueDiligenceVerificationDocuments; review reason Kind 0-8 with RelianceArrangementId; Form and the arrangement on DueDiligenceFileExports
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -978,6 +980,18 @@ The permissions of the role are code (`RolePermissions`); nothing of them is in 
 
 As built, the check keeps its name `CK_Users_RoleShape`; the script drops it and adds it again inside one transaction, since the applicator runs a script without a surrounding one. The column has the default constraint `DF_Tenants_ComplianceReserved` (`0`). In EF `Tenant.ComplianceReserved` maps to the column.
 
+### 11.37 Reliance (accepted and landed 2026-12-17)
+
+Feature spec: [features/due-diligence-reliance.md](features/due-diligence-reliance.md) §6. Script `0093_due_diligence_reliance.sql`. It adds one table and alters four:
+
+- `RelianceArrangements` — the Tenant's record of an arrangement with one other firm: `PublicId`, `TenantId`, `Direction` (0 `Inward`, 1 `Outward`), `Basis` (0 to 3), `FirmName`, `Country char(2)`, `Registration`, `AgreedOn date`, `Note`, who wrote it with the kept name and when, and the end: `EndedOn`, who with the kept name, when, `EndNote`. Row version and audit. Index `(TenantId, Direction, FirmName)`. CHECKs hold the basis 1 to `Direction = 0` and a country other than `NZ`, a note on every inward row, the five columns of an end set together or not at all, and `EndedOn >= AgreedOn`.
+- `DueDiligenceVerifications` (§11.27) — `RelianceArrangementId`, `RelianceFirmName`, and the verification records: `RecordsRequestedOn` with who, the kept name and when; `RecordsReceivedOn` with who, the kept name and when; `RecordsNote`. `Method` takes 0 to 4, and `SourceReference` is allowed for the methods 2 and 4. CHECKs hold the arrangement and its name set exactly for the method 4, no column of the records on another method, each group of four set together or not at all, a note only with a receipt, and a receipt not before a request.
+- `DueDiligenceVerificationDocuments` (§11.27) — `WithRecords bit NOT NULL`, default `0`: the document came with the verification records.
+- `DueDiligenceReviewReasons` (§11.31) — `RelianceArrangementId`. `Kind` takes 0 to 8; the detail check is dropped and added again, so that `VerificationId` is set for the kinds 4 and 8 and `RelianceArrangementId` for the kind 8 only.
+- `DueDiligenceFileExports` (§11.35) — `Form` (0 `Whole`, 1 `Reliance`), default `0`; `RelianceArrangementId`, `RelianceFirmName` and `RequestedOn`, set only for the form 1.
+
+Every FK is RESTRICT and carries `TenantId`. Nothing is back-filled: every verification that exists has a method from 0 to 3, and every file made is `Whole`. The reliance file itself is in no table and in no store.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1053,6 +1067,8 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-11 | `0081` | Custodian reconciliation report (§14): the catalog row `custodian-reconciliation`, scope `Tenant`; eleven demo grants. No table, column or index: the newest run of an account is read through the index of `0056`. Accepted, not landed; the number is the next free one when it is built ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md) §6) |
 | 2026-12-17 | `0092`, not written yet | The compliance role (§11.36): `CK_Users_RoleShape` takes Role 5 with a Tenant and no Adviser; `Tenants.ComplianceReserved`. No table. [features/compliance-role.md](features/compliance-role.md). Accepted, landed 2026-12-17 |
 | 2026-12-17 | `0092` | The compliance role (§11.36) landed: the script is written as §11.36 says, with `CK_Users_RoleShape` dropped and added again in one transaction and the default constraint `DF_Tenants_ComplianceReserved` |
+| 2026-12-17 | `0093`, not written yet | Reliance (§11.37): the table `RelianceArrangements`; the method 4, the arrangement and the verification records on `DueDiligenceVerifications`; `WithRecords` on `DueDiligenceVerificationDocuments`; the kind 8 and `RelianceArrangementId` on `DueDiligenceReviewReasons`; `Form` and the arrangement on `DueDiligenceFileExports`. [features/due-diligence-reliance.md](features/due-diligence-reliance.md). Accepted, not landed |
+| 2026-12-17 | `0093` | Reliance (§11.37) landed: the script is written as §11.37 says, in one transaction, with the statements that name a new column run through `EXEC`. The CHECKs are `CK_RelianceArrangements_Direction`, `_Basis`, `_OverseasEquivalent`, `_Note`, `_End` and `_EndedOn`; on `DueDiligenceVerifications` `CK_…_Method` (0 to 4) and `CK_…_SourceReference` (2 or 4) dropped and added again, with `CK_…_Reliance`, `_RecordsRequest`, `_RecordsReceipt`, `_Records`, `_RecordsNote` and `_RecordsOrder`; `CK_DueDiligenceReviewReasons_Kind` (0 to 8) and `_Detail` dropped and added again; `CK_DueDiligenceFileExports_Form`, `_Reliance` and `_RequestedOn`; defaults `DF_DueDiligenceVerificationDocuments_WithRecords` and `DF_DueDiligenceFileExports_Form`. No FK to `Tenants`: the composite FKs to `Users` hold the Tenant |
 
 ---
 

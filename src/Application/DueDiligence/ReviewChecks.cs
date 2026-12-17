@@ -139,6 +139,24 @@ public class ReviewChecks(IApplicationDbContext db)
             Raise(DueDiligenceReviewReason.RaiseEvidenceWithdrawn(record.TenantId, recordId, approved.Id, verification, now));
         }
 
+        // R16b; due-diligence-reliance R21: a verification by reliance in force that the approval rests on, whose
+        // arrangement has ended and whose records were not received.
+        var ended = await db.IdentityVerifications.IgnoreQueryFilters().AsNoTracking()
+            .Where(verification => restsOn.Contains(verification.Id)
+                                   && verification.Method == VerificationMethod.Reliance
+                                   && verification.WithdrawnAt == null
+                                   && verification.RecordsReceivedOn == null)
+            .Join(db.RelianceArrangements.IgnoreQueryFilters().Where(arrangement => arrangement.EndedAt != null),
+                verification => verification.RelianceArrangementId,
+                arrangement => (int?)arrangement.Id,
+                (verification, arrangement) => new { verification.Id, Arrangement = arrangement.Id })
+            .OrderBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var row in ended)
+        {
+            Raise(DueDiligenceReviewReason.RaiseRelianceEnded(record.TenantId, recordId, approved.Id, row.Id, row.Arrangement, now));
+        }
+
         // R15: the rating the approval kept is the name of no rating of the Tenant's list.
         if (tenant.RiskRatingNamed(approved.RiskRatingName) is null)
         {

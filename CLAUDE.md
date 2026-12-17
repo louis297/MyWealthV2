@@ -16,7 +16,8 @@ Do not read, list, search, edit, create, delete, move, or otherwise touch anythi
 
 When the user says it is a docs task (for example "It's a docs task", "docs only", or "这是文档任务"), we are discussing design. The task stays in docs mode until the user says otherwise.
 
-- Change files under `docs/` only. Do not change code, tests, `database/schema/`, config, or CI.
+- Change files under `docs/` and `laws/` only. Do not change code, tests, `database/schema/`, config, or CI.
+- `laws/` holds the local copies of legislation and official guidance that the docs cite. It is git-ignored, so a change there is not committed. When a docs task reads a file of `laws/` for a spec, or adds one, update `laws/INDEX.md` in the same task: the "Read" column, the date, and the "Missing" list.
 - You may read code to check how something works now. Do not "fix" code you find that disagrees with a doc. Note it in the doc or tell the user.
 - All design docs live under `docs/`. Do not put doc files at the repo root, next to code, or in a new top-level folder. The only exceptions are the existing root `README.md`, `CLAUDE.md`, and tool READMEs such as `.devcontainer/README.md`.
 - Follow the doc conventions in `docs/README.md`: front matter, `status`, glossary terms.

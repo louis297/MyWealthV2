@@ -48,6 +48,9 @@ public class RecordIdentityVerificationCommand : IRequest<Guid>
 
     public string? Note { get; init; }
 
+    /// <summary>Due-diligence-reliance R13: the inward arrangement a verification by reliance names.</summary>
+    public Guid? RelianceArrangement { get; init; }
+
     /// <summary>R23: the row version of the record, as the staff read of KY1 returned it.</summary>
     public string? RowVersion
     {
@@ -130,7 +133,8 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
                     command.Note,
                     verifiedOnIsDay ? verifiedOn : EvidenceReader.Today(time),
                     EvidenceReader.Today(time),
-                    identityChecks.Count));
+                    identityChecks.Count,
+                    namesArrangement: command.RelianceArrangement is not null));
             }
 
             // Due-diligence-identity-checks R27: the link, at its field.
@@ -256,7 +260,15 @@ public class RecordIdentityVerificationCommandHandler(
         var submission = record.CurrentSubmission;
         var particulars = submission.PartyParticularsOf(party);
         var relationship = EvidenceReader.RelationshipOf(party, submission);
+
+        // Due-diligence-reliance R13: the arrangement under the tenant filter; one of another Tenant is not found.
+        var arrangement = request.RelianceArrangement is { } arrangementId
+            ? await db.RelianceArrangements.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.PublicId == arrangementId, cancellationToken)
+            : null;
         if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents, relationship, identityChecks)
+                .Concat(IdentityVerification.RelianceRefusalsOf(method, arrangement))
+                .ToList()
             is { Count: > 0 } refusals)
         {
             throw new Common.Exceptions.ValidationException(
@@ -281,7 +293,8 @@ public class RecordIdentityVerificationCommandHandler(
             timeProvider.GetUtcNow(),
             relationship: relationship,
             identityChecks: identityChecks!,
-            link: VerificationBodies.TryParseLink(request.Link, out var link) ? link : null);
+            link: VerificationBodies.TryParseLink(request.Link, out var link) ? link : null,
+            arrangement: arrangement);
         db.IdentityVerifications.Add(verification);
         await db.SaveChangesAsync(cancellationToken);
         return verification.PublicId;

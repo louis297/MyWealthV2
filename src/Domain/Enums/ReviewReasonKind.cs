@@ -26,5 +26,9 @@ public enum ReviewReasonKind
     RaisedByPerson = 6,
 
     /// <summary>R16a; account-monitoring R23: a person closed an alert as not explained.</summary>
-    MonitoringAlert = 7
+    MonitoringAlert = 7,
+
+    /// <summary>R16b; due-diligence-reliance R21: the arrangement of a verification by reliance that the approval rests
+    /// on has ended, and its verification records never came.</summary>
+    RelianceEnded = 8
 }

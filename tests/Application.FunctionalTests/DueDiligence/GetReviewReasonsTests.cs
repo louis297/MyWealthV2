@@ -15,7 +15,7 @@ public class GetReviewReasonsTests : TestBase
     private const string StatusMessage = "Status must name one or more of Open and Closed, comma-separated.";
 
     private const string KindMessage =
-        "Kind must name one or more of ScheduledReview, TaxResidencyChanged, BankAccountName, ScreeningMatch, EvidenceWithdrawn, RiskRatingNotOnList, RaisedByPerson and MonitoringAlert, comma-separated.";
+        "Kind must name one or more of ScheduledReview, TaxResidencyChanged, BankAccountName, ScreeningMatch, EvidenceWithdrawn, RiskRatingNotOnList, RaisedByPerson, MonitoringAlert and RelianceEnded, comma-separated.";
 
     private static async Task<JsonElement> ListAsync(string accessToken, string query = "") =>
         await ReviewHttp.GetJsonAsync(accessToken, Path + (query.Length == 0 ? "" : "?" + query));

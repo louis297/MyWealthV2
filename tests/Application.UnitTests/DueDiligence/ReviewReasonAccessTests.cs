@@ -16,13 +16,15 @@ public class ReviewReasonAccessTests
         ReviewReasonKind.TaxResidencyChanged,
         ReviewReasonKind.BankAccountName,
         ReviewReasonKind.EvidenceWithdrawn,
-        ReviewReasonKind.RaisedByPerson
+        ReviewReasonKind.RaisedByPerson,
+        // Due-diligence-reliance R21: read as EvidenceWithdrawn is.
+        ReviewReasonKind.RelianceEnded
     ];
 
     private static Func<string, bool> Holds(params string[] policies) => policies.Contains;
 
     [Test]
-    public void ACallerWithNeither_ReadsTheFiveKindsOfEveryone()
+    public void ACallerWithNeither_ReadsTheSixKindsOfEveryone()
     {
         ReviewReasonAccess.Readable(Holds()).ShouldBe(Everyone);
     }

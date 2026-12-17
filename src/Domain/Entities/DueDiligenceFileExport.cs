@@ -36,6 +36,18 @@ public class DueDiligenceFileExport : BaseAuditableEntity
 
     public int CopiesMissing { get; private set; }
 
+    /// <summary>Due-diligence-reliance R28: whole, or a reliance file.</summary>
+    public DueDiligenceFileForm Form { get; private set; }
+
+    /// <summary>Due-diligence-reliance R28: the outward arrangement a reliance file was made for.</summary>
+    public int? RelianceArrangementId { get; private set; }
+
+    /// <summary>Due-diligence-reliance R28: the firm name of the arrangement as it was at the write.</summary>
+    public string? RelianceFirmName { get; private set; }
+
+    /// <summary>Due-diligence-reliance R24, R28: the day the other firm asked.</summary>
+    public DateOnly? RequestedOn { get; private set; }
+
     /// <summary>R15, R17: a file made with the reason trimmed; counts of copies only for a file with copies.</summary>
     public static DueDiligenceFileExport Record(
         int tenantId,
@@ -67,5 +79,35 @@ public class DueDiligenceFileExport : BaseAuditableEntity
             CopiesIncluded = copiesIncluded,
             CopiesMissing = copiesMissing
         };
+    }
+
+    /// <summary>Due-diligence-reliance R28: a reliance file made for <paramref name="arrangement"/>, an outward one,
+    /// with the firm name as it is now and the day the other firm asked.</summary>
+    public static DueDiligenceFileExport RecordReliance(
+        int tenantId,
+        int customerId,
+        int madeByUserId,
+        string madeByName,
+        DateTimeOffset madeAt,
+        string? reason,
+        bool withCopies,
+        int copiesIncluded,
+        int copiesMissing,
+        RelianceArrangement arrangement,
+        DateOnly? requestedOn,
+        Guid? publicId = null)
+    {
+        if (arrangement.Direction != RelianceDirection.Outward)
+        {
+            throw new DomainException("A reliance file is made for an outward reliance arrangement.");
+        }
+
+        var export = Record(
+            tenantId, customerId, madeByUserId, madeByName, madeAt, reason, withCopies, copiesIncluded, copiesMissing, publicId);
+        export.Form = DueDiligenceFileForm.Reliance;
+        export.RelianceArrangementId = arrangement.Id;
+        export.RelianceFirmName = arrangement.FirmName;
+        export.RequestedOn = requestedOn;
+        return export;
     }
 }

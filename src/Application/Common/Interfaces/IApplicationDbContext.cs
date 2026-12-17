@@ -46,6 +46,8 @@ public interface IApplicationDbContext
 
     DbSet<BusinessRelationshipEnd> BusinessRelationshipEnds { get; }
 
+    DbSet<RelianceArrangement> RelianceArrangements { get; }
+
     DbSet<DueDiligenceFileExport> DueDiligenceFileExports { get; }
 
     DbSet<TenantRiskRating> TenantRiskRatings { get; }

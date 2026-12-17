@@ -25,6 +25,11 @@ public sealed record RegisterMarks(bool PoliticallyExposed, bool PersonalAssetVe
 /// <summary>R37, R9: the end in force and its keep-until day.</summary>
 public sealed record RegisterRelationship(DateOnly EndedOn, DateOnly KeepUntil);
 
+/// <summary>Due-diligence-reliance R31: an approved record whose approved submission rests on a verification by reliance
+/// in force: the firm names those verifications kept, each once in the order of the name, and whether one has verification
+/// records that are requested.</summary>
+public sealed record RegisterReliance(IReadOnlyList<string> Firms, bool RecordsAwaited);
+
 /// <summary>R37: the line of one Customer.</summary>
 public sealed record RegisterLine(
     Guid CustomerId,
@@ -45,7 +50,8 @@ public sealed record RegisterLine(
     int OpenAlerts,
     bool HasAccount,
     DateOnly? FirstAccountOn,
-    RegisterRelationship? Relationship);
+    RegisterRelationship? Relationship,
+    RegisterReliance? Reliance = null);
 
 /// <summary>R40: a count with its share in percent, to one decimal place.</summary>
 public sealed record RegisterShare(string Kind, int Count, decimal Percent);
@@ -90,7 +96,9 @@ public sealed record RegisterNowCounts(
     int WithHitToDecide,
     int WithOpenAlert,
     int Ended,
-    int KeptPast);
+    int KeptPast,
+    int Reliance = 0,
+    int RelianceRecordsAwaited = 0);
 
 /// <summary>Due-diligence-file-and-register R36 to R41: the register of a Tenant as the reader gives it.</summary>
 public sealed record DueDiligenceRegisterRead(

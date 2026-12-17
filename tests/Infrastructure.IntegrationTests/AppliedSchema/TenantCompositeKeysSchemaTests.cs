@@ -1057,7 +1057,20 @@ public class TenantCompositeKeysSchemaTests
         ("FK_SuspicionRecordAlerts_MonitoringAlerts_TenantId_AlertId", "MonitoringAlerts",
             MonitoringRows() + SuspicionRecordAlertRow(alert: "@{p}_alert")),
         ("FK_DueDiligenceReviewReasons_MonitoringAlerts_TenantId_AlertId", "MonitoringAlerts",
-            MonitoringRows() + DueDiligenceReviewReasonDetailRow(7, "[AlertId]", "@{p}_alert"))
+            MonitoringRows() + DueDiligenceReviewReasonDetailRow(7, "[AlertId]", "@{p}_alert")),
+        ("FK_RelianceArrangements_Users_TenantId_CreatedByUserId", "Users", RelianceArrangementRow(createdBy: "@{p}_adviser")),
+        ("FK_RelianceArrangements_Users_TenantId_EndedByUserId", "Users", RelianceArrangementRow(endedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerifications_RelianceArrangements_TenantId_RelianceArrangementId", "RelianceArrangements",
+            EvidenceRows() + RelianceArrangementRows() + RelianceVerificationRow(arrangement: "@{p}_arrangement")),
+        ("FK_DueDiligenceVerifications_Users_TenantId_RecordsRequestedByUserId", "Users",
+            EvidenceRows() + RelianceArrangementRows() + RelianceVerificationRow(requestedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerifications_Users_TenantId_RecordsReceivedByUserId", "Users",
+            EvidenceRows() + RelianceArrangementRows() + RelianceVerificationRow(receivedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceReviewReasons_RelianceArrangements_TenantId_RelianceArrangementId", "RelianceArrangements",
+            ReviewRows() + RelianceArrangementRows() + DueDiligenceReviewReasonDetailRow(
+                8, "[VerificationId], [RelianceArrangementId]", "@a_ddverification, @{p}_arrangement")),
+        ("FK_DueDiligenceFileExports_RelianceArrangements_TenantId_RelianceArrangementId", "RelianceArrangements",
+            RelianceArrangementRows() + FileExportRow(reliance: "1, @{p}_arrangement, N'Harbour Trustees Limited'"))
     ];
 
     /// <summary><see cref="ReviewRows"/> with, for each tenant, a withdrawal (<c>@{prefix}_withdrawal</c>), an in-kind
@@ -1548,12 +1561,66 @@ public class TenantCompositeKeysSchemaTests
 
     /// <summary>A record of a file made of the Customer of tenant <c>a</c>; the optional columns point at the parent under
     /// test (script 0091).</summary>
-    private static string FileExportRow(string customer = "@a_customer", string madeBy = "@a_adviser") => $"""
-        INSERT INTO [DueDiligenceFileExports]
-            ([PublicId], [TenantId], [CustomerId], [MadeByUserId], [MadeByName], [MadeAt], [Reason], [WithCopies],
-             [CopiesIncluded], [CopiesMissing], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, {customer}, {madeBy}, N'Admin', SYSDATETIMEOFFSET(), N'Notice.', 0, 0, 0,
+    private static string FileExportRow(
+        string customer = "@a_customer", string madeBy = "@a_adviser", string? reliance = null) => reliance is null
+        ? $"""
+          INSERT INTO [DueDiligenceFileExports]
+              ([PublicId], [TenantId], [CustomerId], [MadeByUserId], [MadeByName], [MadeAt], [Reason], [WithCopies],
+               [CopiesIncluded], [CopiesMissing], [Created], [CreatedBy])
+          VALUES (NEWID(), @a_tenant, {customer}, {madeBy}, N'Admin', SYSDATETIMEOFFSET(), N'Notice.', 0, 0, 0,
+                  SYSDATETIMEOFFSET(), N'test');
+
+          """
+        : $"""
+          INSERT INTO [DueDiligenceFileExports]
+              ([PublicId], [TenantId], [CustomerId], [MadeByUserId], [MadeByName], [MadeAt], [Reason], [WithCopies],
+               [CopiesIncluded], [CopiesMissing], [Form], [RelianceArrangementId], [RelianceFirmName], [Created], [CreatedBy])
+          VALUES (NEWID(), @a_tenant, {customer}, {madeBy}, N'Admin', SYSDATETIMEOFFSET(), N'Notice.', 0, 0, 0,
+                  {reliance}, SYSDATETIMEOFFSET(), N'test');
+
+          """;
+
+    /// <summary>An inward arrangement of each tenant, in <c>@{prefix}_arrangement</c> (script 0093).</summary>
+    private static string RelianceArrangementRows() =>
+        string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [RelianceArrangements]
+                ([PublicId], [TenantId], [Direction], [Basis], [FirmName], [Country], [AgreedOn], [Note],
+                 [CreatedByUserId], [CreatedByName], [CreatedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, 0, 0, N'Kauri Wealth Limited', 'NZ', '2027-03-01', N'Checked.',
+                    @{prefix}_adviser, N'Morgan', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_arrangement int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>An arrangement of tenant <c>a</c>; the optional columns point at the parent under test (script
+    /// 0093).</summary>
+    private static string RelianceArrangementRow(string createdBy = "@a_adviser", string endedBy = "NULL") => $"""
+        INSERT INTO [RelianceArrangements]
+            ([PublicId], [TenantId], [Direction], [Basis], [FirmName], [Country], [AgreedOn], [Note],
+             [CreatedByUserId], [CreatedByName], [CreatedAt], [EndedOn], [EndedByUserId], [EndedByName], [EndedAt],
+             [EndNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, 0, 0, N'Kauri Wealth Limited', 'NZ', '2027-03-01', N'Checked.',
+                {createdBy}, N'Morgan', SYSDATETIMEOFFSET(),
+                {(endedBy == "NULL" ? "NULL, NULL, NULL, NULL, NULL" : $"'2027-09-30', {endedBy}, N'Morgan', SYSDATETIMEOFFSET(), N'Gone.'")},
                 SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A verification by reliance of a party of tenant <c>a</c> with its records requested and received; the
+    /// optional columns point at the parent under test (script 0093).</summary>
+    private static string RelianceVerificationRow(
+        string arrangement = "@a_arrangement", string requestedBy = "@a_adviser", string receivedBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceVerifications]
+            ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
+             [DateOfBirth], [VerifiedOn], [VerifiedByUserId], [VerifiedByName], [RecordedAt],
+             [RelianceArrangementId], [RelianceFirmName],
+             [RecordsRequestedOn], [RecordsRequestedByUserId], [RecordsRequestedByName], [RecordsRequestedAt],
+             [RecordsReceivedOn], [RecordsReceivedByUserId], [RecordsReceivedByName], [RecordsReceivedAt],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, @a_ddparty, @a_ddsubmission, 4, 0, 1, '1984-03-17', '2027-03-02', @a_adviser,
+                N'Alex Adviser', SYSDATETIMEOFFSET(), {arrangement}, N'Kauri Wealth Limited',
+                '2027-03-10', {requestedBy}, N'Alex Adviser', SYSDATETIMEOFFSET(),
+                '2027-03-12', {receivedBy}, N'Alex Adviser', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
 
         """;
 
@@ -1780,7 +1847,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

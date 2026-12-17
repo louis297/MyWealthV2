@@ -233,9 +233,9 @@ public class AccountMonitoringSchemaTests
     }
 
     [Test]
-    public async Task AReviewReasonOfTheKind8_ViolatesTheCheck()
+    public async Task AReviewReasonOfTheKind9_ViolatesTheCheck()
     {
-        await ShouldViolate($"{World()}{ReviewReason(kind: "8", alert: "NULL")}", "CK_DueDiligenceReviewReasons_Kind");
+        await ShouldViolate($"{World()}{ReviewReason(kind: "9", alert: "NULL")}", "CK_DueDiligenceReviewReasons_Kind");
     }
 
     [TestCase("[InAndOutPercent] = 0", "CK_TenantMonitoringSettings_InAndOutPercent")]

@@ -20,7 +20,7 @@ public class GetReviewReasonsQueryValidator : AbstractValidator<GetReviewReasons
     public const string StatusMessage = "Status must name one or more of Open and Closed, comma-separated.";
 
     public const string KindMessage =
-        "Kind must name one or more of ScheduledReview, TaxResidencyChanged, BankAccountName, ScreeningMatch, EvidenceWithdrawn, RiskRatingNotOnList, RaisedByPerson and MonitoringAlert, comma-separated.";
+        "Kind must name one or more of ScheduledReview, TaxResidencyChanged, BankAccountName, ScreeningMatch, EvidenceWithdrawn, RiskRatingNotOnList, RaisedByPerson, MonitoringAlert and RelianceEnded, comma-separated.";
 
     public GetReviewReasonsQueryValidator()
     {

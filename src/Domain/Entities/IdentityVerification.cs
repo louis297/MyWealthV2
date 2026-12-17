@@ -47,7 +47,7 @@ public class IdentityVerification : BaseAuditableEntity
     /// <summary>Due-diligence-entities R29.</summary>
     public const string StructureNoteMessage = "Note is required when a structure is verified.";
 
-    public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic or Other.";
+    public const string MethodMessage = "Method must be InPerson, CertifiedCopy, Electronic, Other or Reliance.";
 
     public const string DocumentsMessage = "Documents must name at most 5 documents of the party that are not removed, without a repeat.";
 
@@ -61,7 +61,7 @@ public class IdentityVerification : BaseAuditableEntity
 
     public const string SourceReferenceMessage = "SourceReference must be at most 100 characters.";
 
-    public const string SourceReferenceRefusedMessage = "SourceReference is taken for the method Electronic only.";
+    public const string SourceReferenceRefusedMessage = "SourceReference is taken for the methods Electronic and Reliance only.";
 
     public const string NoteRequiredMessage = "Note is required for the method Other.";
 
@@ -72,6 +72,38 @@ public class IdentityVerification : BaseAuditableEntity
     public const string ReasonMessage = "Reason is required and must be at most 1000 characters.";
 
     public const string WithdrawnMessage = "The verification is already withdrawn.";
+
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementNeededMessage = "A verification by reliance names a reliance arrangement.";
+
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementMessage =
+        "RelianceArrangement must be an inward reliance arrangement of the firm that has not ended.";
+
+    /// <summary>Due-diligence-reliance R13.</summary>
+    public const string RelianceArrangementRefusedMessage = "Only a verification by reliance names a reliance arrangement.";
+
+    /// <summary>Due-diligence-reliance R18, R19.</summary>
+    public const string RecordsMethodMessage = "Only a verification by reliance has verification records.";
+
+    public const string RecordsWithdrawnMessage = "The verification is withdrawn.";
+
+    public const string RecordsRequestedMessage = "The verification records are already requested or received.";
+
+    public const string RecordsReceivedMessage = "The verification records are already received.";
+
+    public const string RequestedOnMessage =
+        "RequestedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.";
+
+    public const string ReceivedOnMessage =
+        "ReceivedOn is required and must be a date from 1900-01-01 to the day after the current UTC day, and not before the day of the request.";
+
+    public const string RecordsDocumentsMessage =
+        "Documents must name at most 5 documents of the party that are not removed, without a repeat, and none the verification rests on already.";
+
+    public const string RecordsNoteMessage = "Note must be at most 1000 characters.";
+
+    public const string RecordsNoteNeededMessage = "Say what was received when no document is named.";
 
     private readonly List<IdentityVerificationDocument> _documents = [];
 
@@ -202,6 +234,42 @@ public class IdentityVerification : BaseAuditableEntity
 
     public string? LinkReceiptPayerAccount { get; private set; }
 
+    /// <summary>Due-diligence-reliance R13, R15: the inward arrangement a verification by reliance names.</summary>
+    public int? RelianceArrangementId { get; private set; }
+
+    /// <summary>Due-diligence-reliance R15: the firm name of the arrangement as it was at the write.</summary>
+    public string? RelianceFirmName { get; private set; }
+
+    /// <summary>Due-diligence-reliance R18: the day the firm asked the other firm for its verification records.</summary>
+    public DateOnly? RecordsRequestedOn { get; private set; }
+
+    public int? RecordsRequestedByUserId { get; private set; }
+
+    public string? RecordsRequestedByName { get; private set; }
+
+    public DateTimeOffset? RecordsRequestedAt { get; private set; }
+
+    /// <summary>Due-diligence-reliance R19: the day the verification records came.</summary>
+    public DateOnly? RecordsReceivedOn { get; private set; }
+
+    public int? RecordsReceivedByUserId { get; private set; }
+
+    public string? RecordsReceivedByName { get; private set; }
+
+    public DateTimeOffset? RecordsReceivedAt { get; private set; }
+
+    public string? RecordsNote { get; private set; }
+
+    /// <summary>Due-diligence-reliance R17: the state of the verification records of a verification by reliance; null
+    /// for another method.</summary>
+    public RelianceRecordsState? RecordsState => Method != VerificationMethod.Reliance
+        ? null
+        : RecordsReceivedOn is not null
+            ? RelianceRecordsState.Received
+            : RecordsRequestedOn is not null
+                ? RelianceRecordsState.Requested
+                : RelianceRecordsState.NotRequested;
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-identity-checks R27, R28: the link, or null.</summary>
@@ -258,7 +326,8 @@ public class IdentityVerification : BaseAuditableEntity
         string? note,
         DateOnly? verifiedOn,
         DateOnly today,
-        int identityCheckCount = 0)
+        int identityCheckCount = 0,
+        bool namesArrangement = false)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if (verifies.Count < 1
@@ -322,10 +391,28 @@ public class IdentityVerification : BaseAuditableEntity
                 refusals.Add(new DueDiligenceRefusal(nameof(Source), SourceRefusedMessage));
             }
 
-            if (sourceReference is not null)
+            // Due-diligence-reliance R13: the reference of the other firm is taken for Reliance too.
+            if (method == VerificationMethod.Reliance)
+            {
+                if (trimmedReference is { Length: > SourceReferenceMaxLength } || (sourceReference is not null && trimmedReference is null))
+                {
+                    refusals.Add(new DueDiligenceRefusal(nameof(SourceReference), SourceReferenceMessage));
+                }
+            }
+            else if (sourceReference is not null)
             {
                 refusals.Add(new DueDiligenceRefusal(nameof(SourceReference), SourceReferenceRefusedMessage));
             }
+        }
+
+        // Due-diligence-reliance R13: a verification by reliance names an arrangement, and only it.
+        if (method == VerificationMethod.Reliance && !namesArrangement)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementNeededMessage));
+        }
+        else if (method != VerificationMethod.Reliance && namesArrangement)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementRefusedMessage));
         }
 
         switch (PersonParticulars.Normalise(note))
@@ -351,6 +438,14 @@ public class IdentityVerification : BaseAuditableEntity
 
         return refusals;
     }
+
+    /// <summary>Due-diligence-reliance R13: the arrangement a verification by reliance names, as the handler found it
+    /// under the tenant filter (null when it is unknown or of another Tenant).</summary>
+    public static IReadOnlyList<DueDiligenceRefusal> RelianceRefusalsOf(VerificationMethod method, RelianceArrangement? arrangement) =>
+        method == VerificationMethod.Reliance
+        && arrangement is not { Direction: RelianceDirection.Inward, InForce: true }
+            ? [new DueDiligenceRefusal(nameof(RelianceArrangement), RelianceArrangementMessage)]
+            : [];
 
     /// <summary>The refusals of R23 and R24 that need the particulars and the documents: a particular that is not
     /// filled in; a document that is missing (<c>null</c>), removed, of another party or named twice; no certified
@@ -439,11 +534,15 @@ public class IdentityVerification : BaseAuditableEntity
         Guid? publicId = null,
         DueDiligenceRelationship? relationship = null,
         IReadOnlyList<DueDiligenceIdentityCheck>? identityChecks = null,
-        LinkStatement? link = null)
+        LinkStatement? link = null,
+        RelianceArrangement? arrangement = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         var checks = identityChecks ?? [];
-        if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count)
+        if (ShapeRefusalsOf(
+                    verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today, checks.Count,
+                    namesArrangement: arrangement is not null || method == VerificationMethod.Reliance)
+                .Concat(RelianceRefusalsOf(method, arrangement))
                 .Concat(VerificationLink.RefusalsOf(method, link, today))
                 .Concat(EvidenceRefusalsOf(partyId, now, verifies, method, documents, relationship, checks))
                 .FirstOrDefault() is { } refusal)
@@ -501,7 +600,9 @@ public class IdentityVerification : BaseAuditableEntity
             VerifiedByName = verifiedByName,
             RecordedAt = recordedAt,
             LinkMechanism = link?.Mechanism,
-            LinkNote = PersonParticulars.Normalise(link?.Note)
+            LinkNote = PersonParticulars.Normalise(link?.Note),
+            RelianceArrangementId = method == VerificationMethod.Reliance ? arrangement!.Id : null,
+            RelianceFirmName = method == VerificationMethod.Reliance ? arrangement!.FirmName : null
         };
 
         // Due-diligence-identity-checks R28: a link complete at the write keeps the verifier and the time of the write.
@@ -523,6 +624,111 @@ public class IdentityVerification : BaseAuditableEntity
         }
 
         return verification;
+    }
+
+    /// <summary>Due-diligence-reliance R18: the refusals of recording that the records were requested on
+    /// <paramref name="requestedOn"/>.</summary>
+    public IReadOnlyList<DueDiligenceRefusal> RequestRecordsRefusalsOf(DateOnly? requestedOn, DateOnly today)
+    {
+        if (RecordsRefusal() is { } refusal)
+        {
+            return [refusal];
+        }
+
+        if (RecordsState != RelianceRecordsState.NotRequested)
+        {
+            return [new DueDiligenceRefusal("Records", RecordsRequestedMessage)];
+        }
+
+        return requestedOn is { } day && EvidenceDays.IsTypedDay(day, today)
+            ? []
+            : [new DueDiligenceRefusal("RequestedOn", RequestedOnMessage)];
+    }
+
+    /// <summary>Due-diligence-reliance R18: records the request, with who and when. A request is not undone.</summary>
+    public void RequestRecords(DateOnly requestedOn, DueDiligenceActor by, DateTimeOffset at)
+    {
+        Refuse(RequestRecordsRefusalsOf(requestedOn, DateOnly.FromDateTime(at.UtcDateTime)));
+        RecordsRequestedOn = requestedOn;
+        RecordsRequestedByUserId = by.UserId;
+        RecordsRequestedByName = by.Name;
+        RecordsRequestedAt = at;
+    }
+
+    /// <summary>Due-diligence-reliance R19: the refusals of recording that the records came on
+    /// <paramref name="receivedOn"/> with <paramref name="documents"/> (null for one that was not found).</summary>
+    public IReadOnlyList<DueDiligenceRefusal> ReceiveRecordsRefusalsOf(
+        DateOnly? receivedOn, IReadOnlyList<IdentityDocument?> documents, string? note, DateOnly today)
+    {
+        if (RecordsRefusal() is { } refusal)
+        {
+            return [refusal];
+        }
+
+        if (RecordsState == RelianceRecordsState.Received)
+        {
+            return [new DueDiligenceRefusal("Records", RecordsReceivedMessage)];
+        }
+
+        var refusals = new List<DueDiligenceRefusal>();
+        if (receivedOn is not { } day || !EvidenceDays.IsTypedDay(day, today) || day < RecordsRequestedOn)
+        {
+            refusals.Add(new DueDiligenceRefusal("ReceivedOn", ReceivedOnMessage));
+        }
+
+        if (documents.Count > MaxDocuments
+            || documents.Any(document => document is null || document.IsRemoved || document.PartyId != PartyId
+                                         || _documents.Any(row => row.DocumentId == document.Id))
+            || documents.Select(document => document?.Id).Distinct().Count() != documents.Count)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Documents), RecordsDocumentsMessage));
+        }
+
+        var trimmed = PersonParticulars.Normalise(note);
+        if (note is not null && (trimmed is null || trimmed.Length > NoteMaxLength))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Note), trimmed is null ? RecordsNoteNeededMessage : RecordsNoteMessage));
+        }
+        else if (trimmed is null && documents.Count == 0)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Note), RecordsNoteNeededMessage));
+        }
+
+        return refusals;
+    }
+
+    /// <summary>Due-diligence-reliance R19: records the receipt, with who and when; the verification rests on
+    /// <paramref name="documents"/> from then on, each marked as having come with the records. A receipt is not
+    /// undone.</summary>
+    public void ReceiveRecords(
+        DateOnly receivedOn, IReadOnlyList<IdentityDocument> documents, string? note, DueDiligenceActor by, DateTimeOffset at)
+    {
+        Refuse(ReceiveRecordsRefusalsOf(receivedOn, documents, note, DateOnly.FromDateTime(at.UtcDateTime)));
+        RecordsReceivedOn = receivedOn;
+        RecordsReceivedByUserId = by.UserId;
+        RecordsReceivedByName = by.Name;
+        RecordsReceivedAt = at;
+        RecordsNote = PersonParticulars.Normalise(note);
+        foreach (var document in documents)
+        {
+            _documents.Add(IdentityVerificationDocument.WithTheRecords(TenantId, document.Id));
+        }
+    }
+
+    /// <summary>Due-diligence-reliance R18, R19: only a verification by reliance in force has verification records.</summary>
+    private DueDiligenceRefusal? RecordsRefusal() =>
+        Method != VerificationMethod.Reliance
+            ? new DueDiligenceRefusal("Records", RecordsMethodMessage)
+            : !IsInForce
+                ? new DueDiligenceRefusal("Records", RecordsWithdrawnMessage)
+                : null;
+
+    private static void Refuse(IReadOnlyList<DueDiligenceRefusal> refusals)
+    {
+        if (refusals.FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
     }
 
     /// <summary>Due-diligence-identity-checks R28, R29: the refusals of completing the link on
@@ -672,8 +878,15 @@ public class IdentityVerificationDocument
 
     public int TenantId { get; private set; }
 
+    /// <summary>Due-diligence-reliance R19: whether the document came with the verification records.</summary>
+    public bool WithRecords { get; private set; }
+
     internal static IdentityVerificationDocument Create(int tenantId, int documentId) =>
         new() { TenantId = tenantId, DocumentId = documentId };
+
+    /// <summary>Due-diligence-reliance R19: a document that came with the verification records.</summary>
+    internal static IdentityVerificationDocument WithTheRecords(int tenantId, int documentId) =>
+        new() { TenantId = tenantId, DocumentId = documentId, WithRecords = true };
 }
 
 /// <summary>Due-diligence-identity-checks R23: an identity check a verification rests on.</summary>

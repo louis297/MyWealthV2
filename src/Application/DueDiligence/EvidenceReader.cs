@@ -217,6 +217,82 @@ internal static class EvidenceReader
             .Select(particular => particular.ToString())
             .ToList();
 
+    /// <summary>Due-diligence-reliance R32, R33: a verification by reliance in force covers something of
+    /// <paramref name="party"/>, as <paramref name="submission"/> holds it.</summary>
+    public static bool ReliedOn(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications)
+    {
+        var now = submission.PartyParticularsOf(party);
+        var relationship = RelationshipOf(party, submission);
+        return ByRelianceCovering(party, now, relationship, verifications).Any();
+    }
+
+    /// <summary>Due-diligence-reliance R32: the verifications by reliance in force of <paramref name="party"/> that
+    /// cover something of it.</summary>
+    public static IEnumerable<IdentityVerification> ByRelianceCovering(
+        DueDiligenceParty party,
+        PartyParticulars now,
+        DueDiligenceRelationship? relationship,
+        IEnumerable<IdentityVerification> verifications) =>
+        verifications.Where(row => row.PartyId == party.Id
+                                   && row.Method == VerificationMethod.Reliance
+                                   && row.IsInForce
+                                   && row.Verifies.Any(particular => row.Covers(particular, now, relationship)));
+
+    /// <summary>Due-diligence-reliance R32: the arrangements that <paramref name="verifications"/> name, under the
+    /// tenant filter.</summary>
+    public static async Task<IReadOnlyDictionary<int, RelianceArrangement>> ArrangementsAsync(
+        IApplicationDbContext db,
+        IEnumerable<IdentityVerification> verifications,
+        CancellationToken cancellationToken)
+    {
+        var ids = verifications.Select(row => row.RelianceArrangementId).OfType<int>().Distinct().ToList();
+        return ids.Count == 0
+            ? new Dictionary<int, RelianceArrangement>()
+            : await db.RelianceArrangements.AsNoTracking()
+                .Where(arrangement => ids.Contains(arrangement.Id))
+                .ToDictionaryAsync(arrangement => arrangement.Id, cancellationToken);
+    }
+
+    /// <summary>Due-diligence-reliance R32: the arrangement of a verification by reliance with the firm name it kept,
+    /// and the basis and the end of the arrangement now; null for another method.</summary>
+    public static VerificationRelianceDto? Reliance(
+        IdentityVerification verification,
+        IReadOnlyDictionary<int, RelianceArrangement> arrangements,
+        IReadOnlyDictionary<int, Guid> documentIds,
+        IReadOnlyDictionary<int, EvidencePersonDto> people) =>
+        verification.RelianceArrangementId is { } id && arrangements[id] is var arrangement
+            ? new VerificationRelianceDto(new RelianceArrangementRefDto(
+                arrangement.PublicId, verification.RelianceFirmName!, arrangement.Basis.ToString(), arrangement.EndedOn))
+            {
+                Records = new RelianceRecordsDto(
+                    verification.RecordsState!.Value.ToString(),
+                    verification.RecordsRequestedOn,
+                    verification.RecordsRequestedByUserId is { } requestedBy
+                        ? new EvidencePersonDto(people[requestedBy].Id, verification.RecordsRequestedByName!)
+                        : null,
+                    verification.RecordsReceivedOn,
+                    verification.RecordsReceivedByUserId is { } receivedBy
+                        ? new EvidencePersonDto(people[receivedBy].Id, verification.RecordsReceivedByName!)
+                        : null,
+                    verification.RecordsNote,
+                    verification.Documents.Where(document => document.WithRecords)
+                        .Select(document => documentIds[document.DocumentId])
+                        .ToList())
+            }
+            : null;
+
+    /// <summary>Due-diligence-reliance R32, R33: such a verification of <paramref name="party"/> has verification
+    /// records that are requested and have not come.</summary>
+    public static bool RelianceRecordsAwaited(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications) =>
+        ByRelianceCovering(party, submission.PartyParticularsOf(party), RelationshipOf(party, submission), verifications)
+            .Any(row => row.RecordsState == RelianceRecordsState.Requested);
+
     /// <summary>Due-diligence-identity-checks R30: whether <paramref name="party"/> has an open link, as the current
     /// submission holds it; the staff read and the evidence read call it.</summary>
     public static bool LinkOpen(
@@ -275,7 +351,8 @@ internal static class EvidenceReader
         IReadOnlyDictionary<int, Guid> documentIds,
         IReadOnlyDictionary<int, EvidencePersonDto> people,
         IReadOnlyDictionary<int, Guid> identityCheckIds,
-        IReadOnlyDictionary<int, Guid> receiptIds) => new(
+        IReadOnlyDictionary<int, Guid> receiptIds,
+        IReadOnlyDictionary<int, RelianceArrangement> arrangements) => new(
         verification.PublicId,
         verification.Method.ToString(),
         verification.Verifies.Select(particular => particular.ToString()).ToList(),
@@ -312,12 +389,17 @@ internal static class EvidenceReader
             : null)
     {
         IdentityChecks = verification.IdentityChecks.Select(check => identityCheckIds[check.IdentityCheckId]).ToList(),
-        Link = Link(verification, people, receiptIds)
+        Link = Link(verification, people, receiptIds),
+        Reliance = Reliance(verification, arrangements, documentIds, people)
     };
 
     /// <summary>The user ids a verification item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
-        new[] { verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId }.OfType<int>();
+        new[]
+        {
+            verification.VerifiedByUserId, verification.WithdrawnByUserId, verification.LinkCompletedByUserId,
+            verification.RecordsRequestedByUserId, verification.RecordsReceivedByUserId
+        }.OfType<int>();
 
     /// <summary>Due-diligence-identity-checks R32: the identity checks of <paramref name="partyIds"/>, with their
     /// results, oldest first.</summary>

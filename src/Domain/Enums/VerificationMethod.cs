@@ -14,5 +14,9 @@ public enum VerificationMethod
     Electronic = 2,
 
     /// <summary>Anything else, such as an exception the firm's programme allows.</summary>
-    Other = 3
+    Other = 3,
+
+    /// <summary>Due-diligence-reliance R13: another firm did the due diligence, and the firm relies on it under an
+    /// inward reliance arrangement in force.</summary>
+    Reliance = 4
 }

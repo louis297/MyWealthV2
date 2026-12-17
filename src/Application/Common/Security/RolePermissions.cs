@@ -8,7 +8,9 @@ public static class RolePermissions
     [
         Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.DueDiligenceScreen,
         Policies.CustomersRestrict, Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage,
-        Policies.DueDiligenceFile, Policies.DueDiligenceRegister
+        Policies.DueDiligenceFile, Policies.DueDiligenceRegister,
+        // Due-diligence-reliance R2: the ninth.
+        Policies.RelianceArrangementsManage
     ];
 
     private static readonly Dictionary<UserRole, HashSet<string>> Map = new()

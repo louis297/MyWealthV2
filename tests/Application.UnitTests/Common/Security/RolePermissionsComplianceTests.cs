@@ -6,15 +6,15 @@ using Shouldly;
 
 namespace MyWealthV2.Application.UnitTests.Common.Security;
 
-/// <summary>Compliance-role R1, R8, R9, R15: the compliance permissions as one set, what a ComplianceOfficer holds, and
-/// what a TenantAdmin holds in a Tenant that reserves compliance.</summary>
+/// <summary>Compliance-role R1, R8, R9, R15 and due-diligence-reliance R2: the compliance permissions as one set of nine,
+/// what a ComplianceOfficer holds, and what a TenantAdmin holds in a Tenant that reserves compliance.</summary>
 public class RolePermissionsComplianceTests
 {
-    private static readonly string[] TheEight =
+    private static readonly string[] TheNine =
     [
         Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.DueDiligenceScreen,
         Policies.CustomersRestrict, Policies.MonitoringAlertsManage, Policies.SuspicionRecordsManage,
-        Policies.DueDiligenceFile, Policies.DueDiligenceRegister
+        Policies.DueDiligenceFile, Policies.DueDiligenceRegister, Policies.RelianceArrangementsManage
     ];
 
     private static IEnumerable<string> AllPolicies() =>
@@ -28,30 +28,31 @@ public class RolePermissionsComplianceTests
         Policies.ComplianceOfficersManage.ShouldBe("compliance-officers.manage");
         Policies.DueDiligenceManage.ShouldBe("due-diligence.manage");
         Policies.DueDiligenceRegister.ShouldBe("due-diligence.register");
+        Policies.RelianceArrangementsManage.ShouldBe("reliance-arrangements.manage");
     }
 
     [Test]
-    public void CompliancePermissions_AreTheEight()
+    public void CompliancePermissions_AreTheNine()
     {
         RolePermissions.CompliancePermissions.OrderBy(name => name, StringComparer.Ordinal)
-            .ShouldBe(TheEight.OrderBy(name => name, StringComparer.Ordinal));
+            .ShouldBe(TheNine.OrderBy(name => name, StringComparer.Ordinal));
     }
 
     [Test]
-    public void EveryRole_HoldsTheEightTogetherOrNone_UnderEitherSetting(
+    public void EveryRole_HoldsTheNineTogetherOrNone_UnderEitherSetting(
         [Values] UserRole role, [Values] bool reserved)
     {
-        var held = TheEight.Count(policy => RolePermissions.Has(role, policy, reserved));
+        var held = TheNine.Count(policy => RolePermissions.Has(role, policy, reserved));
 
-        held.ShouldBeOneOf(0, TheEight.Length);
+        held.ShouldBeOneOf(0, TheNine.Length);
     }
 
     [Test]
-    public void AComplianceOfficer_HoldsTheSixteen_AndNoOther([Values] bool reserved)
+    public void AComplianceOfficer_HoldsTheSeventeen_AndNoOther([Values] bool reserved)
     {
-        string[] sixteen =
+        string[] seventeen =
         [
-            .. TheEight, Policies.DueDiligenceManage, Policies.TenantsRead, Policies.UsersMe,
+            .. TheNine, Policies.DueDiligenceManage, Policies.TenantsRead, Policies.UsersMe,
             Policies.AccountsRead, Policies.TransactionsRead, Policies.WithdrawalsRead,
             Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead
         ];
@@ -59,13 +60,13 @@ public class RolePermissionsComplianceTests
         var held = AllPolicies().Where(policy => RolePermissions.Has(UserRole.ComplianceOfficer, policy, reserved));
 
         held.OrderBy(name => name, StringComparer.Ordinal)
-            .ShouldBe(sixteen.OrderBy(name => name, StringComparer.Ordinal));
+            .ShouldBe(seventeen.OrderBy(name => name, StringComparer.Ordinal));
     }
 
     [Test]
-    public void ATenantAdmin_HoldsTheEight_OnlyWhileComplianceIsNotReserved()
+    public void ATenantAdmin_HoldsTheNine_OnlyWhileComplianceIsNotReserved()
     {
-        foreach (var policy in TheEight)
+        foreach (var policy in TheNine)
         {
             RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false).ShouldBeTrue(policy);
             RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: true).ShouldBeFalse(policy);
@@ -75,7 +76,7 @@ public class RolePermissionsComplianceTests
     [Test]
     public void ATenantAdmin_HoldsEveryOtherPermission_AsBefore_UnderBothSettings()
     {
-        foreach (var policy in AllPolicies().Except(TheEight))
+        foreach (var policy in AllPolicies().Except(TheNine))
         {
             RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: true)
                 .ShouldBe(RolePermissions.Has(UserRole.TenantAdmin, policy, complianceReserved: false), policy);

@@ -483,6 +483,36 @@ public static class DueDiligenceFile
                 yield return FileLine.Field("Withdrawn", $"{Time(withdrawn.At)} by {withdrawn.By.Name}: {withdrawn.Reason}", 3);
             }
 
+            // Due-diligence-reliance R30: the firm it kept, the basis and the end of the arrangement, and the records.
+            if (verification.Reliance is { } reliance)
+            {
+                yield return FileLine.Field(
+                    "By reliance on",
+                    $"{reliance.Arrangement.FirmName}, {reliance.Arrangement.Basis}"
+                    + (reliance.Arrangement.Ended is { } ended ? $", the arrangement ended on {Day(ended)}" : string.Empty),
+                    3);
+                if (reliance.Records is { } records)
+                {
+                    yield return FileLine.Field("Verification records", records.State, 3);
+                    if (records is { RequestedOn: { } requestedOn, RequestedBy: { } requestedBy })
+                    {
+                        yield return FileLine.Field("Records requested", $"{Day(requestedOn)}, recorded by {requestedBy.Name}", 3);
+                    }
+
+                    if (records is { ReceivedOn: { } receivedOn, ReceivedBy: { } receivedBy })
+                    {
+                        yield return FileLine.Field(
+                            "Records received",
+                            $"{Day(receivedOn)}, recorded by {receivedBy.Name}" + (records.Note is { } recordsNote ? $": {recordsNote}" : string.Empty),
+                            3);
+                        yield return FileLine.Field(
+                            "Came with the records",
+                            List(records.Documents.Select(id => _documentTypes.GetValueOrDefault(id, "A removed document"))),
+                            3);
+                    }
+                }
+            }
+
             if (verification.Link is { } link)
             {
                 yield return FileLine.Field(
@@ -728,6 +758,7 @@ public static class DueDiligenceFile
             EvidenceWithdrawnDetailDto withdrawn => $"Verification {_verificationNumbers.GetValueOrDefault(withdrawn.Verification, withdrawn.Verification.ToString("D"))} was withdrawn",
             RiskRatingNotOnListDetailDto rating => $"The rating {rating.RiskRating} left the list",
             MonitoringAlertDetailDto alert => $"Alert {alert.Alert:D} of the rule {alert.Rule} was closed as Unexplained",
+            RelianceEndedDetailDto ended => $"The arrangement of verification {_verificationNumbers.GetValueOrDefault(ended.Verification, ended.Verification.ToString("D"))} ended and its records never came",
             null => NotProvided,
             _ => JsonSerializer.Serialize(detail)
         };
@@ -848,6 +879,14 @@ public static class DueDiligenceFile
             {
                 lines.Add(FileLine.Heading($"Made {Time(export.MadeAt)} by {export.MadeBy.Name}"));
                 lines.Add(FileLine.Field("Made for", export.Reason, 1));
+
+                // Due-diligence-reliance R30: the form, and for a reliance file the firm and the day it asked.
+                lines.Add(FileLine.Field(
+                    "Form",
+                    export.Arrangement is { } arrangement
+                        ? $"Reliance file for {arrangement.FirmName}" + (export.RequestedOn is { } asked ? $", asked on {Day(asked)}" : string.Empty)
+                        : export.Form,
+                    1));
                 lines.Add(FileLine.Field(
                     "Copies",
                     export.Copies ? $"Yes, {export.CopiesIncluded} in the archive, {export.CopiesMissing} left out" : "No",
