@@ -120,11 +120,58 @@ describe("the gate before a form is sent (adviser-portal-due-diligence DD25)", (
       expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
     });
 
-    it("reads the Customer for a Closed Custodial account only", async () => {
+    it("offers Reopen of a Closed External account whatever the record, and reads the Customer for it (adviser-portal-due-diligence-file DF5)", async () => {
       const { requests } = renderAccount({ ...closedCustodial, custodyMode: "External" }, { ...customer, dueDiligence: state("None") });
 
       expect(await screen.findByRole("button", { name: "Reopen" })).toBeInTheDocument();
-      expect(requestsTo(requests, "GET", `/users/customers/${customerId}`)).toHaveLength(0);
+      // An end of the relationship refuses a reopen of both custody modes, so the page reads the Customer item for
+      // every Closed account (adviser-portal-due-diligence-file, "Found while writing").
+      expect(requestsTo(requests, "GET", `/users/customers/${customerId}`).length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("no account while an end of the relationship is in force (adviser-portal-due-diligence-file DF5)", () => {
+  const endSentence = "An account can be opened once the end of the business relationship is withdrawn.";
+  const approved = { ...customer, dueDiligence: state("Approved") };
+  const ended = { ...approved, relationship: { endedOn: "2027-08-14", keepUntil: "2032-08-14" } };
+
+  it("disables Create account for both custody modes, with the sentence and a link to the section for a TenantAdmin", async () => {
+    renderNew(ended);
+
+    expect(await screen.findByText(endSentence)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "End of the business relationship" })).toHaveAttribute(
+      "href",
+      `/customers/${customerId}/due-diligence#relationship-end`,
+    );
+    for (const mode of [/External/, /Custodial/]) {
+      const radio = screen.getByRole("radio", { name: mode });
+      if (!(radio as HTMLInputElement).disabled) {
+        radio.click();
+      }
+      expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+    }
+  });
+
+  it("says the end before the sentences of the gate of due diligence", async () => {
+    renderNew({ ...ended, dueDiligence: state("InPreparation") });
+
+    expect(await screen.findByText(endSentence)).toBeInTheDocument();
+    expect(screen.queryByText(notApproved)).not.toBeInTheDocument();
+  });
+
+  it("replaces Reopen of a Closed account of either custody mode with the sentence", async () => {
+    for (const custodyMode of ["Custodial", "External"]) {
+      const { unmount, requests } = renderAccount({ ...closedCustodial, custodyMode, type: custodyMode === "External" ? "KiwiSaver" : "Brokerage" }, ended);
+      expect(await screen.findByText(endSentence)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
+      expect(requestsTo(requests, "GET", `/users/customers/${customerId}`).length).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
+  it("offers Reopen of a Closed External account of a Customer whose relationship has not ended", async () => {
+    renderAccount({ ...closedCustodial, custodyMode: "External", type: "KiwiSaver" }, { ...approved, relationship: null });
+    expect(await screen.findByRole("button", { name: "Reopen" })).toBeInTheDocument();
   });
 });
