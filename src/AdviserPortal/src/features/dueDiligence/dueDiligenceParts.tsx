@@ -8,6 +8,7 @@ import type {
   CurrentSubmission,
   Decision,
   Discarded,
+  Enhanced,
   IdentityDocument,
   Person,
   Relationship,
@@ -15,7 +16,10 @@ import type {
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
 import {
+  circumstanceLabel,
   documentTypeLabel,
+  examinedLabel,
+  indicatorLabel,
   legalName,
   levelLabel,
   methodLabel,
@@ -208,10 +212,77 @@ export function RelationshipBlock({ relationship }: { relationship: Relationship
           <DetailGrid>
             <DetailItem label="Purpose">{relationship.purpose ?? notProvided}</DetailItem>
             <DetailItem label="Source of funds">{relationship.sourceOfFunds ?? notProvided}</DetailItem>
+            <DetailItem label="Source of wealth">{relationship.sourceOfWealth ?? notProvided}</DetailItem>
             <DetailItem label="Expected deposits in a year">
               {deposits ? formatMoney(deposits.amount, deposits.currency, places) : notProvided}
             </DetailItem>
             <DetailItem label="Expected activity">{relationship.expectedActivity ?? notProvided}</DetailItem>
+          </DetailGrid>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
+/** Lines of text, one for each item. */
+function Lines({ items }: { items: string[] }) {
+  return (
+    <>
+      {items.map((item) => (
+        <span key={item} className="block">
+          {item}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * adviser-portal-due-diligence-enhanced "Level of due diligence": the level and the enhanced part of a submission, and
+ * the indicators of the read when `indicators` is given. With no `level` (a Customer with no record) only the
+ * indicators are shown, and nothing when the list is empty.
+ */
+export function LevelBlock({
+  level,
+  enhanced,
+  indicators,
+}: {
+  level: string | null;
+  enhanced: Enhanced | null;
+  indicators?: string[];
+}) {
+  if (level === null && (indicators === undefined || indicators.length === 0)) {
+    return null;
+  }
+  return (
+    <Section title="Level of due diligence">
+      <Card>
+        <CardContent>
+          <DetailGrid>
+            {level !== null ? <DetailItem label="Level">{levelLabel(level)}</DetailItem> : null}
+            {level !== null && enhanced ? (
+              <>
+                <DetailItem label="Circumstances">
+                  <Lines items={enhanced.circumstances.map(circumstanceLabel)} />
+                </DetailItem>
+                <DetailItem label="Why it applies">{enhanced.reason}</DetailItem>
+                <DetailItem label="The firm examines">
+                  <Lines items={enhanced.examines.map(examinedLabel)} />
+                </DetailItem>
+              </>
+            ) : null}
+            {indicators !== undefined ? (
+              <DetailItem label="The platform holds">
+                {indicators.length === 0 ? (
+                  "Nothing that the platform looks at."
+                ) : (
+                  <>
+                    <Lines items={indicators.map(indicatorLabel)} />
+                    <span className="block text-muted-foreground">These are facts, not a decision.</span>
+                  </>
+                )}
+              </DetailItem>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>

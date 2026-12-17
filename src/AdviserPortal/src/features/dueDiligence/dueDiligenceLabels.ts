@@ -69,6 +69,10 @@ export function missingLabel(name: string): string {
       return "Address";
     case "Purpose":
       return "Purpose of the relationship";
+    case "SourceOfWealth":
+      return "Source of wealth";
+    case "SourceOfFunds":
+      return "Source of funds";
     default:
       return name;
   }
@@ -81,6 +85,12 @@ export function unverifiedLabel(name: string): string {
       return "Name";
     case "DateOfBirth":
       return "Date of birth";
+    case "Address":
+      return "Address";
+    case "SourceOfWealth":
+      return "Source of wealth";
+    case "SourceOfFunds":
+      return "Source of funds";
     default:
       return name;
   }

@@ -21,6 +21,7 @@ import {
 import {
   changeStatus,
   documentTypeLabel,
+  levelLabel,
   missingLabel,
   recordStatus,
   riskRatingLabel,
@@ -30,6 +31,7 @@ import {
   AttentionText,
   documentRoute,
   dueDiligenceRoute,
+  LevelBlock,
   Line,
   ParticularsBlock,
   RelationshipBlock,
@@ -306,6 +308,7 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
             <StatusBadge status={status.word} tone={status.tone} />
             {change ? <StatusBadge status={change.word} tone={change.tone} /> : null}
           </div>
+          {record.status !== "None" ? <Line>Level: {levelLabel(record.level)}</Line> : null}
           {record.status !== "None" && record.since ? <Line>Since {formatInstant(record.since)}</Line> : null}
           {current?.status === "InPreparation" && record.updatedBy && record.updatedAt ? (
             <Line>
@@ -341,9 +344,12 @@ function StatusCard({ customerId, record, actions }: { customerId: string; recor
 function Particulars({ customerId, record, evidence }: { customerId: string; record: DueDiligenceRecord; evidence: Evidence }) {
   if (record.parties.length === 0) {
     return (
-      <Section title="Particulars">
-        <Muted>No due diligence record yet.</Muted>
-      </Section>
+      <>
+        <Section title="Particulars">
+          <Muted>No due diligence record yet.</Muted>
+        </Section>
+        <LevelBlock level={null} enhanced={null} indicators={record.indicators} />
+      </>
     );
   }
   return (
@@ -369,6 +375,7 @@ function Particulars({ customerId, record, evidence }: { customerId: string; rec
         />
       ))}
       <RelationshipBlock relationship={record.relationship} />
+      <LevelBlock level={record.level} enhanced={record.enhanced} indicators={record.indicators} />
     </>
   );
 }
