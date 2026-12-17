@@ -104,4 +104,8 @@ public static class Policies
     /// <summary>Compliance-role R13: the Due Diligence Register, in the place of <c>reports.tenant.*</c>. One of the
     /// compliance permissions.</summary>
     public const string DueDiligenceRegister = "due-diligence.register";
+
+    /// <summary>Due-diligence-reliance R1, R2: create, change and end the reliance arrangements of the Tenant. The ninth
+    /// compliance permission.</summary>
+    public const string RelianceArrangementsManage = "reliance-arrangements.manage";
 }
