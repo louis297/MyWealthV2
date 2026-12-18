@@ -54,6 +54,10 @@ export type Party = {
   missing?: string[];
   /** due-diligence-identity-checks R33. */
   linkOpen?: boolean;
+  /** due-diligence-reliance R33: a verification by reliance in force covers a particular of the party. */
+  reliedOn?: boolean;
+  /** due-diligence-reliance R33: such a verification has its records requested and not received. */
+  relianceRecordsAwaited?: boolean;
 } & Partial<Standing>;
 
 /** A person with no particulars: what a page draws for a party that is not a person. */
