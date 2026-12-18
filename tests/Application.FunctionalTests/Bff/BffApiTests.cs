@@ -263,6 +263,54 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesRelianceArrangements()
+    {
+        // adviser-portal-due-diligence-reliance S1 (bff-adviser-portal §8.3): the reliance arrangements of the firm are
+        // read under /reliance-arrangements.
+        const string body = """{"items":[],"page":1,"pageSize":20,"totalCount":0}""";
+        _api.Scripts["/reliance-arrangements"] = (HttpStatusCode.OK, body);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/reliance-arrangements?status=InForce&page=1&pageSize=20");
+        request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+
+        var response = await _bff.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(body);
+        _api.Calls.ShouldContain(call => call.Path == "/reliance-arrangements" && call.Method == HttpMethod.Get);
+    }
+
+    [Test]
+    public async Task Session_ProxiesTheWritesOfRelianceArrangements()
+    {
+        // adviser-portal-due-diligence-reliance S1: a new arrangement, a change and an end carry their JSON body and the
+        // antiforgery header, as every write does.
+        var id = Guid.NewGuid();
+        _api.Scripts["/reliance-arrangements"] = (HttpStatusCode.Created, """{"id":"arrangement"}""");
+        _api.Scripts[$"/reliance-arrangements/{id}"] = (HttpStatusCode.NoContent, "");
+        _api.Scripts[$"/reliance-arrangements/{id}/end"] = (HttpStatusCode.NoContent, "");
+
+        foreach (var (method, path) in new[]
+                 {
+                     (HttpMethod.Post, "/reliance-arrangements"),
+                     (HttpMethod.Put, $"/reliance-arrangements/{id}"),
+                     (HttpMethod.Post, $"/reliance-arrangements/{id}/end")
+                 })
+        {
+            using var request = new HttpRequestMessage(method, "/api" + path);
+            request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+            request.Headers.TryAddWithoutValidation(RequestHeader, "1");
+            request.Content = new StringContent("""{"note":"Sample data."}""", System.Text.Encoding.UTF8, "application/json");
+
+            var response = await _bff.SendAsync(request);
+
+            response.StatusCode.ShouldNotBe(HttpStatusCode.NotFound, path);
+            var call = _api.Calls.Single(item => item.Path == path && item.Method == method);
+            call.ContentType.ShouldNotBeNull();
+            call.ContentType.ShouldContain("application/json");
+        }
+    }
+
+    [Test]
     public async Task Session_ProxiesNetWorthAndCustomerNetWorth()
     {
         var customerId = Guid.NewGuid();

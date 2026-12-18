@@ -374,3 +374,18 @@ describe("a review reason of an alert (adviser-portal-account-monitoring AM13)",
     );
   });
 });
+
+describe("a review reason of an ended arrangement (adviser-portal-due-diligence-reliance RL13)", () => {
+  it("links to the arrangement and to the evidence on the Review page", async () => {
+    stubBrowser(pagePath);
+    const arrangementId = "5e7a0000-0000-0000-0000-000000000001";
+    const reason = reviewReason({ kind: "RelianceEnded", detail: { verification: verificationId, arrangement: arrangementId } });
+    renderDueDiligence(admin(), pagePath, approvedWorld({ review: reviewRead({ reasons: [reason] }) }));
+
+    const words = "A reliance arrangement has ended, and the other firm's verification records never came.";
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    const row = within(reasonRow(words));
+    expect(row.getByRole("link", { name: "Arrangement" })).toHaveAttribute("href", `/reliance-arrangements/${arrangementId}`);
+    expect(row.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", `/customers/${customerId}/due-diligence`);
+  });
+});

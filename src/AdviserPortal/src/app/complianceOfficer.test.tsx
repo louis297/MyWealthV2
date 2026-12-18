@@ -58,7 +58,7 @@ function handler(request: Request) {
   if (path === "/api/reports/executions") {
     return page([]);
   }
-  if (path === "/api/screening-hits" || path === "/api/review-reasons" || path === "/api/monitoring-alerts" || path === "/api/suspicion-records") {
+  if (path === "/api/screening-hits" || path === "/api/review-reasons" || path === "/api/monitoring-alerts" || path === "/api/suspicion-records" || path === "/api/reliance-arrangements") {
     return page([]);
   }
   if (path === `/api/users/customers/${customerId}/due-diligence/review`) {
@@ -148,7 +148,8 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
   it.each([
     ["/monitoring-alerts", "Alerts"],
     ["/suspicion-records", "Suspicion records"],
-  ])("opens %s, an item of the group Compliance (adviser-portal-account-monitoring AM1)", async (path, name) => {
+    ["/reliance-arrangements", "Reliance arrangements"],
+  ])("opens %s, an item of the group Compliance (adviser-portal-account-monitoring AM1; reliance RL1)", async (path, name) => {
     renderPortal(officer(), appRoutes, path, handler);
 
     expect(await screen.findByRole("heading", { level: 1, name }, { timeout: 3000 })).toBeInTheDocument();

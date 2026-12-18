@@ -54,6 +54,10 @@ export type Party = {
   missing?: string[];
   /** due-diligence-identity-checks R33. */
   linkOpen?: boolean;
+  /** due-diligence-reliance R33: a verification by reliance in force covers a particular of the party. */
+  reliedOn?: boolean;
+  /** due-diligence-reliance R33: such a verification has its records requested and not received. */
+  relianceRecordsAwaited?: boolean;
 } & Partial<Standing>;
 
 /** A person with no particulars: what a page draws for a party that is not a person. */
@@ -185,6 +189,23 @@ export type IdentityDocument = {
   recordedAt: string;
 };
 
+/** due-diligence-reliance §8.1: the verification records of a verification by reliance. */
+export type RelianceRecords = {
+  state: string;
+  requestedOn: string | null;
+  requestedBy: PersonRef | null;
+  receivedOn: string | null;
+  receivedBy: PersonRef | null;
+  note: string | null;
+  documents: string[];
+};
+
+/** due-diligence-reliance R32: what a verification by reliance gains; `ended` is the day its arrangement ended. */
+export type VerificationReliance = {
+  arrangement: { id: string; firmName: string; basis: string; ended: string | null };
+  records: RelianceRecords;
+};
+
 export type Verification = {
   id: string;
   method: string;
@@ -221,6 +242,8 @@ export type Verification = {
   identityChecks?: string[];
   /** due-diligence-identity-checks R27, R28: what binds the person to the identity, `null` for none. */
   link?: VerificationLink | null;
+  /** due-diligence-reliance R32: the arrangement and the verification records of a verification by reliance. */
+  reliance?: VerificationReliance | null;
 };
 
 /** due-diligence-identity-checks §8.1: a receipt a completed link by first payment kept. */
@@ -409,6 +432,8 @@ export type RecordVerificationBody = {
   identityChecks?: string[];
   /** due-diligence-identity-checks R27: for an electronic check only, `null` when none is stated. */
   link?: { mechanism: string; note: string | null; completedOn: string | null } | null;
+  /** due-diligence-reliance R13: the inward arrangement in force of a verification by reliance; for that method only. */
+  relianceArrangement?: string | null;
 };
 
 /** due-diligence-identity-checks §8.1: asking for a check of a person. */
@@ -493,6 +518,26 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    // due-diligence-reliance R18, R19: the request and the receipt of the verification records of a verification by reliance.
+    requestRelianceRecords: builder.mutation<void, { customerId: string; verificationId: string; requestedOn: string }>({
+      query: ({ customerId, verificationId, requestedOn }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/records/request`,
+        method: "POST",
+        body: { requestedOn },
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    receiveRelianceRecords: builder.mutation<
+      void,
+      { customerId: string; verificationId: string; body: { receivedOn: string; documents: string[]; note: string | null } }
+    >({
+      query: ({ customerId, verificationId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/records/receive`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
     askIdentityCheck: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: AskIdentityCheckBody }>({
       query: ({ customerId, partyId, body }) => ({
         url: `${dueDiligencePath(customerId)}/parties/${partyId}/identity-checks`,
@@ -547,6 +592,8 @@ export const {
   useRemoveCopyMutation,
   useRecordVerificationMutation,
   useWithdrawVerificationMutation,
+  useRequestRelianceRecordsMutation,
+  useReceiveRelianceRecordsMutation,
   useAskIdentityCheckMutation,
   useCancelIdentityCheckMutation,
   useCompleteLinkMutation,

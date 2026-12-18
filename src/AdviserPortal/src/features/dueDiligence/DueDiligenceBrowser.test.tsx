@@ -39,6 +39,7 @@ import {
   trustStructure,
 } from "@/test/dueDiligence";
 import { json, stubBrowser } from "@/test/fees";
+import { relianceVerification, relianceVerificationId } from "@/test/reliance";
 
 vi.mock("@/features/session/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/session/session")>();
@@ -444,6 +445,55 @@ describe("what stays in the browser of the identity checks (adviser-portal-due-d
       JSON.stringify(consoleCalls),
     ].join("\n");
     for (const value of [consent, detail, typedConsent, "LEE J M", "****7788"]) {
+      expect(kept).not.toContain(value);
+    }
+    expect(document.title).toBe(title);
+  });
+});
+
+describe("what stays in the browser of reliance (adviser-portal-due-diligence-reliance RL15)", () => {
+  const consoleCalls: unknown[][] = [];
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no note of a receipt, read or typed, in storage, the address, a cookie, the console or the title", async () => {
+    const title = document.title;
+    const readNote = "The report and a copy of the passport came by secure email.";
+    const typedNote = "Sample data: the copies came by courier.";
+    const w = world({ evidence: evidence([passport()], [relianceVerification("Received", { id: "7e700000-0000-0000-0000-000000000041" }), relianceVerification("Requested")]) });
+    const { router } = renderDueDiligence(admin(), tabPath, w, (request) =>
+      request.method === "POST" ? json({ status: 400, title: "Bad Request", errors: { Records: ["The verification records were received already."] } }, 400) : undefined,
+    );
+
+    expect(await screen.findByText(readNote)).toBeInTheDocument();
+    await router.navigate(`${tabPath}/verifications/${relianceVerificationId}/records`);
+    fireEvent.change(await screen.findByLabelText("Note (required)"), { target: { value: typedNote } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The verification records were received already.");
+    await router.navigate(tabPath);
+    await screen.findByText(readNote);
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+      document.title,
+    ].join("\n");
+    for (const value of [readNote, typedNote]) {
       expect(kept).not.toContain(value);
     }
     expect(document.title).toBe(title);

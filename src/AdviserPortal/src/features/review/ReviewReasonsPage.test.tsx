@@ -183,3 +183,21 @@ describe("a review reason of an alert in the list of the firm (adviser-portal-ac
     expect(within(words.closest("tr") as HTMLElement).getByRole("link", { name: "Alert" })).toHaveAttribute("href", `/monitoring-alerts/${alertId}`);
   });
 });
+
+describe("a review reason of an ended arrangement in the list of the firm (adviser-portal-due-diligence-reliance RL13)", () => {
+  it("links to the arrangement and to the evidence of the Customer", async () => {
+    stubBrowser("/review-reasons");
+    const arrangementId = "5e7a0000-0000-0000-0000-000000000001";
+    renderPortal(
+      admin(),
+      routes,
+      "/review-reasons",
+      serve([firmReason({ kind: "RelianceEnded", detail: { verification: "7e700000-0000-0000-0000-000000000040", arrangement: arrangementId } })]),
+    );
+
+    const words = await screen.findByText("A reliance arrangement has ended, and the other firm's verification records never came.");
+    const row = within(words.closest("tr") as HTMLElement);
+    expect(row.getByRole("link", { name: "Arrangement" })).toHaveAttribute("href", `/reliance-arrangements/${arrangementId}`);
+    expect(row.getByRole("link", { name: "Evidence" })).toHaveAttribute("href", `/customers/${customerId}/due-diligence`);
+  });
+});

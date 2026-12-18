@@ -45,6 +45,7 @@ import {
 } from "@/features/dueDiligence/dueDiligenceParts";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { maxParties } from "@/features/dueDiligence/recordWrite";
+import { RelianceMarks } from "@/features/dueDiligence/RelianceLines";
 import { PartyEvidence } from "@/features/dueDiligence/PartyEvidence";
 import { AccountActivitySection } from "@/features/monitoring/AccountActivitySection";
 import { DecisionCard } from "@/features/dueDiligence/DecisionCard";
@@ -555,6 +556,7 @@ function RelatedParties({ customerId, record }: { customerId: string; record: Du
                           <AttentionText>{`${missing.length} missing, ${unverified.length} not verified`}</AttentionText>
                         ) : null}
                         {party.linkOpen ? <OpenLinkBeside /> : null}
+                        <RelianceMarks party={party} />
                       </TableCell>
                     </TableRow>
                   );
@@ -578,7 +580,13 @@ function CustomerParticulars({ record, evidence }: { record: DueDiligenceRecord;
     unverified: party.unverified ?? [],
     verifications: evidence.parties.find((item) => item.id === party.id)?.verifications ?? [],
   };
-  const after = party.linkOpen ? <OpenLinkBeside /> : null;
+  const after =
+    party.linkOpen || party.reliedOn ? (
+      <>
+        {party.linkOpen ? <OpenLinkBeside /> : null}
+        <RelianceMarks party={party} />
+      </>
+    ) : null;
   return party.entity ? (
     <EntityParticularsBlock holderKind={record.holderKind} entity={party.entity} verification={verification} after={after} />
   ) : (

@@ -209,6 +209,8 @@ export const verificationMethods: { value: string; label: string }[] = [
   { value: "CertifiedCopy", label: "Certified copy" },
   { value: "Electronic", label: "Electronic check" },
   { value: "Other", label: "Other" },
+  // adviser-portal-due-diligence-reliance point 2: the method `Reliance` reads as what happened.
+  { value: "Reliance", label: "Another firm verified" },
 ];
 
 export function methodLabel(method: string): string {
@@ -464,4 +466,10 @@ export const relationshipEndedWord: StateWord = { word: "Relationship ended", to
 /** The line of the header of the customer page, and the start of the sentence of the section (DF1, DF2). */
 export function relationshipEndedLine(relationship: { endedOn: string; keepUntil: string }): string {
   return `The business relationship ended on ${relationship.endedOn}. Records kept until ${relationship.keepUntil}.`;
+}
+
+/** Today's date of the browser, the day a date input of a form opens on (adviser-portal-due-diligence-reliance). */
+export function todayOfBrowser() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }

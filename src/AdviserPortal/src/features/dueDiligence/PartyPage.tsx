@@ -28,6 +28,7 @@ import {
   ParticularsBlock,
   partyRoute,
 } from "@/features/dueDiligence/dueDiligenceParts";
+import { RelianceMarks } from "@/features/dueDiligence/RelianceLines";
 import { PartyEvidence } from "@/features/dueDiligence/PartyEvidence";
 import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
 import { bodyFromRead, withoutParty } from "@/features/dueDiligence/recordWrite";
@@ -196,9 +197,9 @@ export function PartyPage() {
       />
       <Standing party={party} evidence={evidenceParty} />
       {party.entity ? (
-        <EntityParticularsBlock entity={party.entity} verification={verification} />
+        <EntityParticularsBlock entity={party.entity} verification={verification} after={<RelianceMarks party={party} />} />
       ) : (
-        <ParticularsBlock person={party.person ?? noPerson} verification={verification} />
+        <ParticularsBlock person={party.person ?? noPerson} verification={verification} after={<RelianceMarks party={party} />} />
       )}
       <StillToDo party={party} />
       {screening ? (

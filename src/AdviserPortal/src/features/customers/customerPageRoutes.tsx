@@ -13,6 +13,7 @@ import { IdentityCheckForm } from "@/features/dueDiligence/IdentityCheckForm";
 import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentForm";
 import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
 import { LinkForm } from "@/features/dueDiligence/LinkForm";
+import { RelianceReceiptForm } from "@/features/dueDiligence/RelianceReceiptForm";
 import { PartyForm } from "@/features/dueDiligence/PartyForm";
 import { PartyPage } from "@/features/dueDiligence/PartyPage";
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
@@ -46,6 +47,7 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/verifications/new", element: <VerificationForm /> },
   { path: "due-diligence/identity-checks/new", element: <IdentityCheckForm /> },
   { path: "due-diligence/verifications/:verificationId/link", element: <LinkForm /> },
+  { path: "due-diligence/verifications/:verificationId/records", element: <RelianceReceiptForm /> },
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "due-diligence/screening", element: <ScreeningPage /> },
   { path: "due-diligence/parties/:partyId/screenings/new", element: <OwnSearchForm /> },

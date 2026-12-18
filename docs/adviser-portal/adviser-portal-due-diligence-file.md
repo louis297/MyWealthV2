@@ -58,7 +58,6 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The reliance file. [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) adds its button beside "Make the file". A row of a reliance file in the list of files made is drawn by this cut, since the read returns it.
 - The record keeping settings of a Tenant. A SystemAdmin writes them; the Back Office form is a spec of its own.
 - A filter of the Customers list by an ended relationship. The list takes none (R10).
 - "Overdue for review" on a page. The file and the register print it (R13).
@@ -179,6 +178,8 @@ The server refuses with `business_relationship_ended` (R7). The pages say so bef
 ## The due diligence file
 
 A section "Due diligence file" on the tab Due diligence, after "End of the business relationship", for a holder of the compliance permissions. Every other caller sees no section and sends no call of it.
+
+The section has a second button, "Make a file for another firm", after "Make the file": the reliance file, with its dialog and its download, drawn in [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) ("Make a file for another firm", RL12; accepted 2026-12-18). A row of a reliance file in "Files made" is drawn by this cut, since the read returns it.
 
 ### Make the file
 
@@ -385,3 +386,5 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-18 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | Landed as written, in five cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-18 | "The due diligence file": the second button, "Make a file for another firm", drawn in [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md). "Out": the reliance file leaves it. That spec is accepted, not landed |
+| 2026-12-18 | The second button, "Make a file for another firm", landed as written, by [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md). No rule changed |

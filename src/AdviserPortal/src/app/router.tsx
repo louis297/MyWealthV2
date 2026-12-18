@@ -59,6 +59,9 @@ import { SuspicionRecordForm } from "@/features/monitoring/SuspicionRecordForm";
 import { SuspicionRecordPage } from "@/features/monitoring/SuspicionRecordPage";
 import { SuspicionRecordsPage } from "@/features/monitoring/SuspicionRecordsPage";
 import { ComplianceGate } from "@/features/session/ComplianceGate";
+import { RelianceArrangementForm } from "@/features/reliance/RelianceArrangementForm";
+import { RelianceArrangementPage } from "@/features/reliance/RelianceArrangementPage";
+import { RelianceArrangementsPage } from "@/features/reliance/RelianceArrangementsPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { ReviewReasonsPage } from "@/features/review/ReviewReasonsPage";
 import { ScreeningHitsPage } from "@/features/screening/ScreeningHitsPage";
@@ -396,6 +399,18 @@ export const appRoutes: RouteObject[] = [
               { path: "/suspicion-records", element: <SuspicionRecordsPage /> },
               { path: "/suspicion-records/new", element: <SuspicionRecordForm /> },
               { path: "/suspicion-records/:id", element: <SuspicionRecordPage /> },
+            ],
+          },
+          {
+            // adviser-portal-due-diligence-reliance "Routes": the arrangements of the firm, read by everyone who prepares
+            // records (due-diligence-reliance R11); the writes are for a holder of the compliance permissions.
+            path: "/reliance-arrangements",
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
+            children: [
+              { index: true, element: <RelianceArrangementsPage /> },
+              { path: "new", element: <RelianceArrangementForm /> },
+              { path: ":id", element: <RelianceArrangementPage /> },
+              { path: ":id/edit", element: <RelianceArrangementForm /> },
             ],
           },
           {

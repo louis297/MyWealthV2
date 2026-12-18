@@ -9,6 +9,7 @@ import { AlertReasonLink } from "@/features/review/ReviewPage";
 import { useGetReviewReasonsQuery } from "@/features/review/reviewApi";
 import { closedLabel, raisedByLabel, reasonKinds, reasonStatus, reasonStatusFilters, reasonWords } from "@/features/review/reviewLabels";
 import { Pager } from "@/shared/components/Pager";
+import { RelianceEndedLinks } from "@/features/review/RelianceEndedLinks";
 import { formatInstant } from "@/shared/time/instant";
 
 /**
@@ -105,6 +106,11 @@ export function ReviewReasonsPage() {
                       {item.kind === "MonitoringAlert" ? (
                         <span className="block text-xs">
                           <AlertReasonLink reason={item} />
+                        </span>
+                      ) : null}
+                      {item.kind === "RelianceEnded" && item.customer ? (
+                        <span className="flex flex-wrap gap-x-3 text-xs">
+                          <RelianceEndedLinks customerId={item.customer.id} reason={item} />
                         </span>
                       ) : null}
                     </TableCell>

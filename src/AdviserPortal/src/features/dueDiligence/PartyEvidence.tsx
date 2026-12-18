@@ -126,6 +126,13 @@ export function PartyEvidence({
               ? undefined
               : (item) => dueDiligenceRoute(customerId, `/verifications/${item.id}/link${partyParam ? `?party=${partyParam}` : ""}`)
           }
+          receiptHref={
+            // adviser-portal-due-diligence-reliance: the records may be requested and received while the record is
+            // submitted, since each adds a fact and changes no cover (R20); a former party has no action.
+            former
+              ? undefined
+              : (item) => dueDiligenceRoute(customerId, `/verifications/${item.id}/records${partyParam ? `?party=${partyParam}` : ""}`)
+          }
           action={
             closed
               ? undefined
