@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "@/features/session/sessionSlice";
-import { admin, adviserMe, customerId, evidence, renderDueDiligence, world, type World } from "@/test/dueDiligence";
+import { admin, adviserMe, approved, customerId, evidence, renderDueDiligence, world, type World } from "@/test/dueDiligence";
+import { endedOnboarding, harbour, harbourId, kauri } from "@/test/reliance";
 import { feeUser, json, problem, stubBrowser } from "@/test/fees";
 
 vi.mock("@/features/session/session", async (importOriginal) => {
@@ -302,5 +303,149 @@ describe("what stays in the browser of a file and of an end (adviser-portal-due-
     expect(kept).not.toContain(reason);
     expect(kept).not.toContain("%PDF");
     expect(document.title).toBe(title);
+  });
+});
+
+const reliancePath = `/api/users/customers/${customerId}/due-diligence/reliance-file`;
+const holds =
+  "The file holds what your firm held to identify this customer when it approved the record: the particulars of each party, the level, and each verification with its documents. It holds no rating, hit, alert or note, nothing about the customer's accounts, and no name of a person of your firm.";
+const sendsToNobody =
+  "The platform sends the file to nobody. Whether the customer was told that their information goes to the other firm is for your firm to settle before you make it.";
+
+function renderReliance(me: CurrentUser, w: World, answer: () => Response | Promise<Response> = pdf) {
+  stubBrowser(tabPath);
+  return renderDueDiligence(me, tabPath, w, (request) => {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === reliancePath) {
+      return answer() as Response;
+    }
+    if (request.method === "GET" && url.pathname === exportsPath) {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    return undefined;
+  });
+}
+
+const approvedWithOutward = () => world({ record: approved(), arrangements: [kauri(), harbour(), endedOnboarding()] });
+
+async function openRelianceDialog() {
+  fireEvent.click(await within(await fileSection()).findByRole("button", { name: "Make a file for another firm" }));
+  return screen.findByRole("dialog");
+}
+
+describe("Make a file for another firm (adviser-portal-due-diligence-reliance RL12)", () => {
+  it("is a second button of the section for a holder, with the outward arrangements in force to choose and its sentences", async () => {
+    const { requests } = renderReliance(admin(), approvedWithOutward());
+    const dialog = await openRelianceDialog();
+
+    expect(within(dialog).getByText(holds)).toBeInTheDocument();
+    expect(within(dialog).getByText(sendsToNobody)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Reason")).toHaveValue("");
+    expect(within(dialog).getByLabelText("The other firm asked on")).toHaveValue("");
+    expect(within(dialog).getByLabelText("With the copies of the documents")).not.toBeChecked();
+    expect(within(dialog).queryByText(/Putting a copy in is recorded/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText("With the copies of the documents"));
+    expect(
+      within(dialog).getByText("The file is then an archive with each copy beside it. Putting a copy in is recorded as a read of that copy, with your name."),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText("For"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Harbour Trustees Limited"]);
+    const read = requests.find((request) => new URL(request.url).pathname === "/api/reliance-arrangements")!;
+    const params = new URL(read.url).searchParams;
+    expect(params.get("direction")).toBe("Outward");
+    expect(params.get("status")).toBe("InForce");
+    expect(params.get("pageSize")).toBe("100");
+  });
+
+  it("sends the arrangement, the copies, the day asked and the reason, saves the bytes as a reliance file, and reads the files made again", async () => {
+    vi.setSystemTime(new Date("2027-05-05T02:40:00Z"));
+    const { requests } = renderReliance(admin(), approvedWithOutward());
+    const dialog = await openRelianceDialog();
+    fireEvent.click(within(dialog).getByLabelText("For"));
+    const option = await screen.findByRole("option", { name: "Harbour Trustees Limited" });
+    fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
+    fireEvent.click(option);
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Harbour Trustees asked for the verification records." } });
+    fireEvent.change(within(dialog).getByLabelText("The other firm asked on"), { target: { value: "2027-05-04" } });
+    const exportReads = () => requests.filter((request) => new URL(request.url).pathname === exportsPath).length;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    const posted = requests.find((request) => request.method === "POST") as Request;
+    expect(new URL(posted.url).pathname).toBe(reliancePath);
+    expect(await posted.json()).toEqual({
+      arrangement: harbourId,
+      copies: false,
+      requestedOn: "2027-05-04",
+      reason: "Harbour Trustees asked for the verification records.",
+    });
+    expect(clicked[0].download).toBe(`reliance-file-${customerId}-20270505.pdf`);
+    expect(revoked).toEqual(["blob:file-1"]);
+    vi.useRealTimers();
+    const before = exportReads();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
+    await waitFor(() => expect(exportReads()).toBeGreaterThan(before));
+  });
+
+  it("sends no day as null, and names an archive .zip", async () => {
+    const { requests } = renderReliance(admin(), approvedWithOutward(), () =>
+      new Response(new Uint8Array([80, 75]), { status: 200, headers: { "Content-Type": "application/zip" } }),
+    );
+    const dialog = await openRelianceDialog();
+    fireEvent.click(within(dialog).getByLabelText("For"));
+    const option = await screen.findByRole("option", { name: "Harbour Trustees Limited" });
+    fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
+    fireEvent.click(option);
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Sample data." } });
+    fireEvent.click(within(dialog).getByLabelText("With the copies of the documents"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(await (requests.find((request) => request.method === "POST") as Request).json()).toEqual({
+      arrangement: harbourId,
+      copies: true,
+      requestedOn: null,
+      reason: "Sample data.",
+    });
+    expect(clicked[0].download).toMatch(new RegExp(`^reliance-file-${customerId}-\\d{8}\\.zip$`));
+  });
+
+  it("shows a 400 at its field and errors.Status as the server's sentence", async () => {
+    renderReliance(admin(), approvedWithOutward(), () =>
+      problem(400, { title: "Bad Request", errors: { Arrangement: ["Choose an outward arrangement in force."], Status: ["The record is not approved."] } }),
+    );
+    const dialog = await openRelianceDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+
+    expect(await within(dialog).findByText("Choose an outward arrangement in force.")).toBeInTheDocument();
+    expect(within(dialog).getByText("The record is not approved.")).toBeInTheDocument();
+    expect(clicked).toHaveLength(0);
+  });
+
+  it("says in the place of the button that the record is not approved", async () => {
+    const { requests } = renderReliance(admin(), world({ arrangements: [harbour()] }));
+
+    expect(
+      await within(await fileSection()).findByText("A file for another firm is made for a customer whose due diligence record is approved."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make a file for another firm" })).not.toBeInTheDocument();
+    expect(within(await fileSection()).getByRole("button", { name: "Make the file" })).toBeInTheDocument();
+    expect(requests.some((request) => new URL(request.url).pathname === "/api/reliance-arrangements")).toBe(false);
+  });
+
+  it("says in the place of the button that the firm has no outward arrangement in force", async () => {
+    renderReliance(admin(), world({ record: approved(), arrangements: [kauri(), endedOnboarding()] }));
+
+    expect(await within(await fileSection()).findByText("Your firm has no arrangement in force under which another firm relies on it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make a file for another firm" })).not.toBeInTheDocument();
+  });
+
+  it("is shown to no caller without the compliance permissions", async () => {
+    renderReliance(adviserMe(), approvedWithOutward());
+
+    await screen.findByRole("heading", { name: "Particulars" });
+    expect(screen.queryByRole("button", { name: "Make a file for another firm" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/A file for another firm/)).not.toBeInTheDocument();
   });
 });
