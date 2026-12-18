@@ -67,6 +67,20 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, compliance, rowVersion }, Json),
             cancellationToken);
 
+    public Task UpdateTenantDueDiligenceAsync(
+        Guid id,
+        string name,
+        string rowVersion,
+        TenantDueDiligenceUpdate update,
+        CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ScreeningConnectionItem>>([]);
+
+    public Task<IReadOnlyList<IdentityCheckConnectionItem>> ListIdentityCheckConnectionsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<IdentityCheckConnectionItem>>([]);
+
     public Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(HttpMethod.Post, $"/tenants/{id}/disable", RowVersion(rowVersion), cancellationToken);
 
