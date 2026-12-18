@@ -31,7 +31,7 @@ Since KY14 a verification has a fifth method, `Reliance`. The form of a verifica
 
 It needs **one server change**, in "Server part": the prefix `/reliance-arrangements` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that a party "is verified by" another firm as a fact, that the other firm "is approved", or that either firm met a requirement of the law (due-diligence-reliance R4, R29; roadmap P1, P9). A page says that a person of the firm stated that another firm verified, and that the firm decides and rates every Customer itself.
 
@@ -446,6 +446,43 @@ Each point states the recommendation, which the sections above are written by, a
 
 ---
 
+### Found while building
+
+- **The party of the statement of a verification by reliance, and of the line of the decision card, is named by its legal name**, as the line of an open link is: "Jordan Mere Lee". The table "Messages" writes "Jordan Lee".
+- **The words test of the due diligence pages (DD28) allows "another firm verified"**, the method a person records (point 2).
+- **Two NG9 tests of the shell count the items of the nav.** They say 29 for a TenantAdmin and 15 for an Adviser now.
+- **Under the select of a basis the form says whose capacity the basis is**, words this file did not give: "The basis is that of the other firm, which does the due diligence." for an inward arrangement, and "The basis is that of your firm, which does the due diligence." for an outward one. The select has the width `long`, after the look in the browser, so that "Member of the same business group" is not cut.
+- **The edit form of an ended arrangement opens the page of the arrangement**; the server refuses the change anyway (`errors.Status`). The heading of the edit form is "Edit the arrangement", with the firm name under it.
+- **A 409 of "End the arrangement" shows the conflict notice**, reads the arrangement again and disables the button of the dialog, so nothing is sent again. An end reads the review and the review reasons again.
+- **The form of a receipt says each case with no form**: "This verification does not rest on another firm.", "This verification was withdrawn." and "The verification records of this verification were received."; a verification the evidence does not hold shows "Not found". The link of the sentence over the documents reads "Back to the documents". The documents it offers are the party's documents that the verification does not rest on yet; the evidence read holds no removed document.
+- **The dialog "Record the request" says under its title** "The day your firm asked the other firm for its verification records."
+- **The lines under a verification by reliance are a row under the verification** in the verifications table, as the lines of a link are; the submission page draws them with no button.
+- **The marks beside a party are two badges of the tone `neutral`.** On the tab they are under Particulars, with the line of an open link.
+- **The section of the file reads the outward arrangements in force only for an approved record.** The sentence of the case stands over the files made. The select of a reliance file names the firm only. The choice of copies, and "This site holds no copies of documents." when the upload is off, are shared by both dialogs.
+- **The verification form reads the inward arrangements only once the method is chosen.**
+- **The guard tests of RL14 and RL15 held from the start**, and are one commit of tests.
+- **In the browser**, at 1400 and 420 px in both themes with the calls answered from fixtures and not by the backend: only the width of the select of a basis changed. The verifications table scrolls sideways at 420 px, as it did.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/reliance.ts`, with the bodies of due-diligence-reliance §8.1, and `arrangements` in the world of `test/dueDiligence.tsx`, answered by direction and status. The server part (S1) is `src/BffAdviserPortal/ApiProxy.cs`, tested in `tests/Application.FunctionalTests/Bff/BffApiTests.cs` and `BffCustomer/CustomerBffTests.cs`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The reads and the writes of an arrangement, the words | `features/reliance/relianceApi.ts`, `relianceLabels.ts` | — |
+| The nav and the routes (RL1) | `layouts/navGroups.ts`; `app/router.tsx` | `layouts/ShellLayout.test.tsx`, `app/router.test.tsx`, `app/complianceOfficer.test.tsx` |
+| The list, the page, the form and the end (RL2 to RL5) | `features/reliance/RelianceArrangementsPage.tsx`, `RelianceArrangementPage.tsx`, `RelianceArrangementForm.tsx` | `features/reliance/RelianceArrangements.test.tsx` |
+| The fifth method (RL6 to RL8) | `features/dueDiligence/VerificationForm.tsx`, `dueDiligenceApi.ts`, `dueDiligenceLabels.ts` | `features/dueDiligence/VerificationForm.test.tsx` |
+| Under a verification, the request, the receipt (RL9, RL10) | `features/dueDiligence/RelianceLines.tsx`, `RelianceReceiptForm.tsx`, `dueDiligenceParts.tsx`, `PartyEvidence.tsx`; `features/customers/customerPageRoutes.tsx` | `features/dueDiligence/RelianceRecords.test.tsx` |
+| The marks and the decision card (RL11) | `features/dueDiligence/RelianceLines.tsx`, `DueDiligenceTab.tsx`, `PartyPage.tsx`, `DecisionCard.tsx` | `features/dueDiligence/RelianceMarks.test.tsx` |
+| The reliance file (RL12) | `features/dueDiligence/DueDiligenceFileSection.tsx`, `documentFiles.ts` | `features/dueDiligence/DueDiligenceFile.test.tsx` |
+| A review reason of an ended arrangement (RL13) | `features/review/RelianceEndedLinks.tsx`, `ReviewPage.tsx`, `ReviewReasonsPage.tsx` | `features/review/ReviewPage.test.tsx`, `ReviewReasonsPage.test.tsx` |
+| The words, what stays in the browser (RL14, RL15) | — | `features/reliance/relianceWords.test.ts`, `features/dueDiligence/DueDiligenceBrowser.test.tsx`, `DueDiligenceFile.test.tsx` |
+
+---
+
 ## Still open
 
 - A search in the select of arrangements.
@@ -483,3 +520,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The ten points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

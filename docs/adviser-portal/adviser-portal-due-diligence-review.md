@@ -488,3 +488,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | "Words and tones": the words of a `MonitoringAlert` reason name its rule and link to its alert; "Out": the link leaves, by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), accepted 2026-12-18. Not landed |
 | 2026-12-18 | The words and the link of a `MonitoringAlert` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |
 | 2026-12-18 | "Open reasons": the links "Arrangement" and "Evidence" of a `RelianceEnded` reason; "Out": the link leaves, by [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md), accepted 2026-12-18. Not landed |
+| 2026-12-18 | The links "Arrangement" and "Evidence" of a `RelianceEnded` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |

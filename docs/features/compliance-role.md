@@ -683,3 +683,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-18 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | R23: the five routes, the two items of the nav and "Tell the firm". Accepted, not landed |
 | 2026-12-18 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | R23: the five routes, the two items and "Tell the firm" landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) | R23: the five routes of the reliance pages and the item Reliance arrangements in the group Compliance. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) | R23: the five routes and the item Reliance arrangements landed as written. No rule changed |
