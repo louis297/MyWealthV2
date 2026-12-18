@@ -225,6 +225,17 @@ describe("app routes", () => {
     expect(sent.filter((url) => url.includes("/monitoring-alerts") || url.includes("/suspicion-records"))).toEqual([]);
   });
 
+  it.each([
+    ["a TenantAdmin", user({ compliancePermissions: true })],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false })],
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false })],
+  ])("lets %s open /reliance-arrangements (adviser-portal-due-diligence-reliance RL1, RL2)", async (_who, me) => {
+    renderApp(me, "/reliance-arrangements");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Reliance arrangements" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
   it("lets TenantAdmin open /period-close (period close CL1)", async () => {
     renderApp(user(), "/period-close");
 
