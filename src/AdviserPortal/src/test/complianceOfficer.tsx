@@ -17,6 +17,9 @@ export const externalId = "c0c0c0c0-0000-4000-8000-000000000002";
 export const closedId = "c0c0c0c0-0000-4000-8000-000000000003";
 export const buyId = "7a7a7a7a-0000-4000-8000-000000000001";
 export const fillId = "7a7a7a7a-0000-4000-8000-000000000002";
+export const splitId = "7a7a7a7a-0000-4000-8000-000000000003";
+export const feeCollectionId = "7a7a7a7a-0000-4000-8000-000000000004";
+export const chargeId = "6f6f6f6f-0000-4000-8000-000000000001";
 export const withdrawalId = "3d3d3d3d-0000-4000-8000-000000000001";
 export const transferId = "4e4e4e4e-0000-4000-8000-000000000001";
 export const orderId = "5f5f5f5f-0000-4000-8000-000000000001";
@@ -132,6 +135,36 @@ export const fill = {
     documents: { confirmation: { executionId: "9a9a9a9a-0000-4000-8000-000000000001", status: "Succeeded" }, cancellation: null },
   },
   corporateAction: null,
+};
+
+/** A split of a corporate action: its link goes to the corporate action, which the role cannot open. */
+export const split = {
+  ...buy,
+  id: splitId,
+  type: "Split",
+  source: { kind: "CorporateAction", id: corporateActionId },
+  cash: [],
+  corporateAction: {
+    id: corporateActionId,
+    kind: "Split",
+    ratioNew: 2,
+    ratioHeld: 1,
+    exDate: "2026-11-02",
+    recordDate: null,
+    paymentDate: null,
+    quantityBefore: 100,
+    quantityAfter: 200,
+  },
+};
+
+/** An advisory fee collection: its link goes to the charge under the tab Advisory fee, which the role cannot open. */
+export const feeCollection = {
+  ...buy,
+  id: feeCollectionId,
+  type: "Fee",
+  source: { kind: "AdvisoryFeeRun", id: "6f6f6f6f-0000-4000-8000-000000000002" },
+  cash: [leg(custodialId, -25, { role: "Fee" })],
+  advisoryFee: { chargeId, periodFrom: "2026-10-01", periodTo: "2026-10-31", days: 31, chargeAmount: 25 },
 };
 
 export const withdrawal = {
@@ -318,6 +351,12 @@ export const accountWorld: Handler = (request) => {
   }
   if (path === `/transactions/${fillId}`) {
     return json(fill);
+  }
+  if (path === `/transactions/${splitId}`) {
+    return json(split);
+  }
+  if (path === `/transactions/${feeCollectionId}`) {
+    return json(feeCollection);
   }
   if (path === "/withdrawals") {
     return page(accountId === custodialId ? [withdrawal] : []);

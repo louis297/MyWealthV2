@@ -17,6 +17,9 @@ import {
   transferInOnOutsideDate,
 } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { appRoutes } from "@/app/router";
+import * as officerWorld from "@/test/complianceOfficer";
+import { renderPortal } from "@/test/dueDiligence";
 
 const originalId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const reverseId = "99999999-9999-9999-9999-999999999999";
@@ -981,5 +984,76 @@ describe("TransactionDetailPage names (names-not-ids B4)", () => {
     const id = Array.from(document.querySelectorAll("dt")).at(-1)?.nextElementSibling as HTMLElement;
     expect(within(id).getByRole("button", { name: "Copy id" })).toBeInTheDocument();
     expect(id.textContent).toBe(originalId);
+  });
+});
+
+describe("TransactionDetailPage for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO5)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function asOfficer(id: string) {
+    const me = officerWorld.officer();
+    return renderPortal(me, appRoutes, `/transactions/${id}`, officerWorld.signedIn(me));
+  }
+
+  it("shows the Transaction with its legs, the account and the Customer as links, and no Reverse", async () => {
+    asOfficer(officerWorld.buyId);
+
+    expect(await screen.findByText(officerWorld.buyId, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    const legs = screen.getByRole("table", { name: "Cash legs" });
+    expect(within(legs).getByRole("link", { name: "Share trading" })).toHaveAttribute("href", `/accounts/${officerWorld.externalId}`);
+    expect(within(legs).getByRole("link", { name: officerWorld.customer.name })).toHaveAttribute(
+      "href",
+      `/customers/${officerWorld.customerId}`,
+    );
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("shows Reverse on the same Transaction to a TenantAdmin (CO9)", async () => {
+    const me = feeUser();
+    renderPortal(me, appRoutes, `/transactions/${officerWorld.buyId}`, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("button", { name: "Reverse" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("shows an order fill with no trade documents, and the order and the fee schedule as text", async () => {
+    asOfficer(officerWorld.fillId);
+
+    expect(await screen.findByRole("heading", { name: "Trade" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("CN-1")).toBeInTheDocument();
+    expect(screen.queryByText("Documents")).not.toBeInTheDocument();
+    expect(screen.queryByText("Confirmation")).not.toBeInTheDocument();
+    expect(screen.getByText("View the order")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View the order" })).not.toBeInTheDocument();
+    expect(screen.getByText("View schedule")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View schedule" })).not.toBeInTheDocument();
+  });
+
+  it("shows the trade documents and the links of an order fill to a TenantAdmin (CO9)", async () => {
+    const me = feeUser();
+    renderPortal(me, appRoutes, `/transactions/${officerWorld.fillId}`, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("link", { name: "View the order" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Confirmation")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View schedule" })).toBeInTheDocument();
+  });
+
+  it("names the corporate action of an entitlement posting as text", async () => {
+    asOfficer(officerWorld.splitId);
+
+    expect(await screen.findByText("100 → 200 shares", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Corporate action")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Corporate action" })).not.toBeInTheDocument();
+  });
+
+  it("names the charge of an advisory fee collection as text", async () => {
+    asOfficer(officerWorld.feeCollectionId);
+
+    expect(await screen.findByRole("heading", { name: "Advisory fee" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("View the charge")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View the charge" })).not.toBeInTheDocument();
   });
 });

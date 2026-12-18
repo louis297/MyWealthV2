@@ -58,13 +58,13 @@ export const complianceOfficerPages: readonly ComplianceOfficerPage[] = [
   {
     name: "One withdrawal",
     route: "/withdrawals/:id",
-    actions: ["Approve", "Reject", "Cancel"],
+    actions: ["Approve", "Reject", "Cancel withdrawal"],
     blocks: [],
   },
   {
     name: "One transfer of securities",
     route: "/transfers/:id",
-    actions: ["Approve", "Reject", "Cancel", "Set aside"],
+    actions: ["Approve", "Reject", "Cancel transfer", "Set aside"],
     blocks: [],
   },
 ];

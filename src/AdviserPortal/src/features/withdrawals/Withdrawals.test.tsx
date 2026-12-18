@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WithdrawalDetailPage } from "@/features/withdrawals/WithdrawalDetailPage";
 import { WithdrawalsListPage } from "@/features/withdrawals/WithdrawalsListPage";
 import { WithdrawPage } from "@/features/withdrawals/WithdrawPage";
@@ -8,6 +8,9 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
+import { appRoutes } from "@/app/router";
+import * as officerWorld from "@/test/complianceOfficer";
+import { renderPortal } from "@/test/dueDiligence";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -359,5 +362,34 @@ describe("WithdrawalDetailPage (withdrawals D47)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText("The bank account is no longer verified.")).toBeInTheDocument();
+  });
+});
+
+describe("WithdrawalDetailPage for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO5)", () => {
+  const path = `/withdrawals/${officerWorld.withdrawalId}`;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it("shows what a TenantAdmin reads, with the account as a link, and no action", async () => {
+    const me = officerWorld.officer();
+    renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+
+    expect(await screen.findByText("****8900", { exact: false }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    for (const name of ["Approve", "Reject", "Cancel withdrawal"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows the actions to a TenantAdmin (CO9)", async () => {
+    const me = feeUser();
+    renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("button", { name: "Approve" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel withdrawal" })).toBeInTheDocument();
   });
 });
