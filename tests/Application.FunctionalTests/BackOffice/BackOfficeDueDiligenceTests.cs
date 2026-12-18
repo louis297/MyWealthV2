@@ -306,6 +306,115 @@ public partial class BackOfficePageTests
         SaveButton(starting, "review").ShouldNotContain(" disabled");
     }
 
+    /// <summary>BO-D1: the six groups in their order.</summary>
+    [Test]
+    public async Task TenantDueDiligence_HasTheSixGroups_InTheirOrder()
+    {
+        var body = await GetDueDiligenceAsync(TenantId);
+
+        string[] groups = ["risk-ratings", "review", "screening", "identity-checks", "monitoring", "record-keeping"];
+        var at = groups.Select(group => body.IndexOf($"data-group=\"{group}\"", StringComparison.Ordinal)).ToList();
+        at.ShouldAllBe(index => index >= 0);
+        at.ShouldBeInOrder();
+        Group(body, "monitoring").ShouldContain(">Account monitoring<");
+        Group(body, "record-keeping").ShouldContain(">Record keeping<");
+    }
+
+    /// <summary>BO-D14: the five checkboxes follow the rules, and the ten numbers follow the other members.</summary>
+    [Test]
+    public async Task TenantDueDiligence_Monitoring_FollowsTheItem()
+    {
+        var starting = Group(await GetDueDiligenceAsync(TenantId), "monitoring");
+        var own = Group(await GetDueDiligenceAsync(OwnSettingsTenantId), "monitoring");
+
+        foreach (var rule in new[] { "PayerName", "ExpectedDeposits", "InAndOut", "NewPayee", "OwnerChange" })
+        {
+            Field(starting, $"monitoring-{rule}").ShouldContain(" checked");
+            Field(own, $"monitoring-{rule}").Contains(" checked").ShouldBe(rule == "InAndOut");
+        }
+
+        foreach (var (field, value) in new[]
+                 {
+                     ("expected-deposits-percent-low", 300), ("expected-deposits-percent-medium", 250), ("expected-deposits-percent-high", 120),
+                     ("in-and-out-days-low", 5), ("in-and-out-days-medium", 10), ("in-and-out-days-high", 20),
+                     ("new-payee-days-low", 3), ("new-payee-days-medium", 6), ("new-payee-days-high", 9),
+                     ("in-and-out-percent", 60)
+                 })
+            Field(own, field).ShouldContain($"value=\"{value}\"");
+        Field(starting, "expected-deposits-percent-low").ShouldContain("value=\"200\"");
+        Field(starting, "expected-deposits-percent-low").ShouldContain("min=\"100\"");
+        Field(starting, "expected-deposits-percent-low").ShouldContain("max=\"1000\"");
+        Field(starting, "in-and-out-percent").ShouldContain("value=\"50\"");
+        Field(starting, "in-and-out-percent").ShouldContain("max=\"100\"");
+        Field(starting, "new-payee-days-high").ShouldContain("max=\"90\"");
+
+        var text = Text(starting);
+        foreach (var label in new[]
+                 {
+                     "Payer name: the payer of a deposit is not the customer",
+                     "Expected deposits: more came in than the record expects",
+                     "In and out: money comes in and goes out within days",
+                     "New payee: a withdrawal to a bank account verified days ago",
+                     "Owner change: securities change their beneficial owner",
+                     "Low", "Medium", "High",
+                     "Expected deposits: alert when the deposits of 365 days pass this percent of the expected amount",
+                     "In and out: days before a withdrawal that are looked at",
+                     "New payee: alert when a withdrawal is asked for within this many days after its bank account was verified",
+                     "In and out: alert when the smaller of money in and money out is at least this percent of the larger",
+                     "The band is that of the risk rating a customer was approved with. A customer with no approved record is watched with the numbers of High.",
+                     "The check runs every 15 minutes and reads these settings then. A fact that was already checked is not checked again, and an alert keeps the numbers it was raised with.",
+                     "Advisers of the firm do not read these numbers.",
+                     "A new tenant starts with all five rules; 200, 150 and 100 percent; 7, 14 and 30 days; 50 percent; 7, 14 and 30 days. Starting values, not rules of law. The numbers are the firm's."
+                 })
+            text.ShouldContain(label);
+        text.ShouldNotContain("With no rule on");
+        SaveButton(starting, "monitoring").ShouldNotContain(" disabled");
+    }
+
+    /// <summary>BO-D15: the two fields follow the record keeping settings.</summary>
+    [Test]
+    public async Task TenantDueDiligence_RecordKeeping_FollowsTheItem()
+    {
+        var starting = Group(await GetDueDiligenceAsync(TenantId), "record-keeping");
+        var own = Group(await GetDueDiligenceAsync(OwnSettingsTenantId), "record-keeping");
+
+        Field(starting, "retention-years").ShouldContain("value=\"5\"");
+        Field(starting, "retention-years").ShouldContain("min=\"5\"");
+        Field(starting, "retention-years").ShouldContain("max=\"50\"");
+        Field(starting, "review-overdue-days").ShouldContain("value=\"30\"");
+        Field(starting, "review-overdue-days").ShouldContain("max=\"365\"");
+        Field(own, "retention-years").ShouldContain("value=\"7\"");
+        Field(own, "review-overdue-days").ShouldContain("value=\"45\"");
+        var text = Text(starting);
+        foreach (var sentence in new[]
+                 {
+                     "Keep records for (years) after the end of a business relationship",
+                     "A record that is due for review is overdue after (days)",
+                     "The platform takes no number of years below 5.",
+                     "Both numbers are read each time a page, a due diligence file or the register is made. A change moves the keep-until day of every customer whose relationship has ended, and writes nothing. Nothing is removed on that day.",
+                     "A record that is overdue is said so on the due diligence file and in the register. Nothing stops because of it.",
+                     "A new tenant starts with 5 years and 30 days. Starting values, not rules of law. The numbers are the firm's."
+                 })
+            text.ShouldContain(sentence);
+        SaveButton(starting, "record-keeping").ShouldNotContain(" disabled");
+    }
+
+    /// <summary>BO-D16: a Save per group, and no way to run a job, read a Customer or see who changed a setting.</summary>
+    [Test]
+    public async Task TenantDueDiligence_OffersOnlyTheFormsActions()
+    {
+        var body = await GetDueDiligenceAsync(TenantId);
+        var page = body[body.IndexOf("data-group=\"risk-ratings\"", StringComparison.Ordinal)..];
+
+        Regex.Matches(page, "data-save=\"([^\"]+)\"").Select(match => match.Groups[1].Value)
+            .ShouldBe(["risk-ratings", "review", "screening", "identity-checks", "monitoring", "record-keeping"]);
+        Regex.Matches(page, "<span class=\"mud-button-label\">([^<]*)<").Select(match => match.Groups[1].Value).Distinct()
+            .ShouldBe(["Up", "Down", "Remove", "Add rating", "Save"], ignoreOrder: true);
+        page.ShouldNotContain("href=\"/customers");
+        Text(page).ShouldNotContain("Run ");
+        Text(page).ShouldNotContain("Changed by");
+    }
+
     private static string Action(string markup, string action)
     {
         var match = Regex.Match(markup, $"<button[^>]*data-action=\"{action}\"[^>]*>");
