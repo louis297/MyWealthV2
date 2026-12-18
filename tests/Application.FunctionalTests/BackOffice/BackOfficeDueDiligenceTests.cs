@@ -234,6 +234,85 @@ public partial class BackOfficePageTests
         Text(create).ShouldContain("A new tenant starts with no screening provider and no identity check provider, and with the starting values of the other due diligence settings. Set them under Due diligence once the tenant is made.");
     }
 
+    /// <summary>BO-D5: the table of the starting ratings with its columns, its moves, "Add rating" and the sentences.</summary>
+    [Test]
+    public async Task TenantDueDiligence_RiskRatings_ShowTheRowsOfTheItem_WithTheirMoves()
+    {
+        var ratings = Group(await GetDueDiligenceAsync(TenantId), "risk-ratings");
+
+        ratings.ShouldContain(">Risk ratings<");
+        foreach (var column in new[] { ">Name<", ">Band<", ">Needs the enhanced level<", ">Review every (months)<" })
+            ratings.ShouldContain(column);
+        Field(ratings, "rating-name-0").ShouldContain("value=\"Low\"");
+        Field(ratings, "rating-name-0").ShouldContain("maxlength=\"50\"");
+        Field(ratings, "rating-name-1").ShouldContain("value=\"Medium\"");
+        Field(ratings, "rating-name-2").ShouldContain("value=\"High\"");
+        Field(ratings, "rating-band-1").ShouldContain("value=\"Medium\"");
+        Field(ratings, "rating-enhanced-0").ShouldNotContain(" checked");
+        Field(ratings, "rating-enhanced-2").ShouldContain(" checked");
+        Field(ratings, "rating-months-0").ShouldNotContain("value=");
+        Field(ratings, "rating-months-1").ShouldContain("value=\"24\"");
+        Field(ratings, "rating-months-2").ShouldContain("value=\"12\"");
+        Field(ratings, "rating-months-2").ShouldContain("max=\"120\"");
+        Action(ratings, "up-0").ShouldContain(" disabled");
+        Action(ratings, "up-1").ShouldNotContain(" disabled");
+        Action(ratings, "down-2").ShouldContain(" disabled");
+        Action(ratings, "remove-0").ShouldNotContain(" disabled");
+        Action(ratings, "add-rating").ShouldNotContain(" disabled");
+        var text = Text(ratings);
+        text.ShouldContain("Add rating");
+        text.ShouldContain("An approval keeps the name and the band it was given. A change here changes no decision that was made.");
+        text.ShouldContain("The band of a rating gives the numbers of the monitoring rules below. The months are read at each review check.");
+        text.ShouldContain("A new tenant starts with Low, Medium and High, each with its own band; High needs the enhanced level; no scheduled review for Low, every 24 months for Medium and every 12 for High. Starting values, not rules of law. The numbers are the firm's.");
+        text.ShouldNotContain("Taken off the list");
+        SaveButton(ratings, "risk-ratings").ShouldNotContain(" disabled");
+    }
+
+    [Test]
+    public async Task TenantDueDiligence_RiskRatings_OfATenantWithItsOwn_AreItsRowsInTheirOrder()
+    {
+        var ratings = Group(await GetDueDiligenceAsync(OwnSettingsTenantId), "risk-ratings");
+
+        Field(ratings, "rating-name-0").ShouldContain("value=\"Standard\"");
+        Field(ratings, "rating-months-0").ShouldContain("value=\"36\"");
+        Field(ratings, "rating-name-1").ShouldContain("value=\"Elevated\"");
+        Field(ratings, "rating-band-1").ShouldContain("value=\"High\"");
+        ratings.ShouldNotContain("data-field=\"rating-name-2\"");
+    }
+
+    /// <summary>BO-D9: the two checkboxes follow the changes and the field follows the months.</summary>
+    [Test]
+    public async Task TenantDueDiligence_Review_FollowsTheItem()
+    {
+        var starting = Group(await GetDueDiligenceAsync(TenantId), "review");
+        var own = Group(await GetDueDiligenceAsync(OwnSettingsTenantId), "review");
+
+        starting.ShouldContain(">Review<");
+        Field(starting, "review-TaxResidencyChanged").ShouldContain(" checked");
+        Field(starting, "review-BankAccountName").ShouldContain(" checked");
+        Field(starting, "enhanced-review-months").ShouldContain("value=\"12\"");
+        Field(own, "review-TaxResidencyChanged").ShouldNotContain(" checked");
+        Field(own, "review-BankAccountName").ShouldContain(" checked");
+        Field(own, "enhanced-review-months").ShouldNotContain("value=");
+        var text = Text(starting);
+        text.ShouldContain("Changes that raise a review reason");
+        text.ShouldContain("Tax residency: the tax residency of the customer is no longer what the approval was shown");
+        text.ShouldContain("Bank account name: a nominated bank account whose name does not hold the customer's name");
+        text.ShouldContain("Review a record approved at the enhanced level every (months)");
+        text.ShouldContain("When a record has an interval from its rating and this one, the shorter is used.");
+        text.ShouldContain("The review check runs every day and reads these settings then. A shorter interval makes records due at the next check. A longer or an empty one closes no reason that is open. A change that is taken off raises no new reason and closes none.");
+        text.ShouldContain("A match after the approval, withdrawn evidence, a rating that left the list, an alert closed as not explained and an ended reliance arrangement raise a reason whatever is set here.");
+        text.ShouldContain("A new tenant starts with both changes and 12 months. Starting values, not rules of law. The numbers are the firm's.");
+        SaveButton(starting, "review").ShouldNotContain(" disabled");
+    }
+
+    private static string Action(string markup, string action)
+    {
+        var match = Regex.Match(markup, $"<button[^>]*data-action=\"{action}\"[^>]*>");
+        match.Success.ShouldBeTrue($"no action {action}");
+        return match.Value;
+    }
+
     private async Task<string> GetDueDiligenceAsync(Guid tenantId) =>
         WebUtility.HtmlDecode(await GetAsync($"/tenants/{tenantId}/due-diligence"));
 
