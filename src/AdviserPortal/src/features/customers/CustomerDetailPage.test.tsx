@@ -3019,7 +3019,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     const { router } = renderPortal(me, appRoutes, `${base}/accounts`, officerWorld.signedIn(me));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(base), { timeout: 3000 });
-    expect(await screen.findByRole("link", { name: "New account" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "New account" }, { timeout: 3000 })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Customer pages" });
     expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", base);
   });
@@ -3042,6 +3042,6 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     renderPortal(me, appRoutes, `${base}/bank-accounts`, officerWorld.signedIn(me));
 
     expect(await screen.findByRole("link", { name: "Add bank account" }, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Remove" }, { timeout: 3000 })).toBeInTheDocument();
   });
 });

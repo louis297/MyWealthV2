@@ -34,12 +34,27 @@ function CustomerIndexTab() {
 }
 
 /**
+ * adviser-portal-compliance-officer-accounts CO1: the address of the tab Accounts for a ComplianceOfficer, whose first
+ * tab is Due diligence. For a TenantAdmin and an Adviser it opens `/customers/:id`, the address they know (PS4).
+ */
+function CustomerAccountsRoute() {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  if (isComplianceOfficer(role)) {
+    return <CustomerAccountsTab />;
+  }
+  return <Navigate to=".." replace />;
+}
+
+/**
  * adviser-portal-page-structure PS16 and adviser-portal-due-diligence "Routes": the routes under the header of a
  * Customer, `/customers/:id/…`. The pages under the tab Due diligence are here too, so that they show the header and
  * the tabs.
  */
 export const customerPageRoutes: RouteObject[] = [
   { index: true, element: <CustomerIndexTab /> },
+  { path: "accounts", element: <CustomerAccountsRoute /> },
+  // adviser-portal-compliance-officer-accounts CO2: the tab Bank accounts, read only for a ComplianceOfficer.
+  { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
   { path: "due-diligence", element: <CustomerDueDiligenceTab /> },
   { path: "due-diligence/edit", element: <DueDiligenceRecordForm /> },
   { path: "due-diligence/documents/new", element: <IdentityDocumentForm /> },
@@ -56,12 +71,12 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/parties/:partyId/edit", element: <PartyForm /> },
   { path: "due-diligence/review", element: <ReviewPage /> },
   {
-    // compliance-role R23: the tabs other than Due diligence are the TenantAdmin's and the Adviser's.
+    // compliance-role R23: the tabs other than Due diligence, Accounts and Bank accounts are the TenantAdmin's and the
+    // Adviser's (adviser-portal-compliance-officer-accounts point 3).
     element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
     children: [
       { path: "performance", element: <CustomerPerformanceTab /> },
       { path: "tax", element: <CustomerTaxTab /> },
-      { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
       { path: "reports", element: <CustomerReportsTab /> },
     ],
   },
