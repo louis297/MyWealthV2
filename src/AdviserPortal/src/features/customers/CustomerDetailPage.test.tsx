@@ -19,6 +19,10 @@ import { chooseOption, openSelect } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { newSchedule, reportRows, runReport } from "@/test/reports";
+import { appRoutes } from "@/app/router";
+import * as officerWorld from "@/test/complianceOfficer";
+import { renderPortal } from "@/test/dueDiligence";
+import { feeUser } from "@/test/fees";
 
 const startLogin = vi.fn();
 
@@ -2961,5 +2965,83 @@ describe("CustomerDetailPage a report made by an event (D128)", () => {
     const row = await screen.findByRole("row", { name: /Trade Confirmation/ });
     expect(within(row).getByText("Made for this customer for each trade the firm makes for them.")).toBeInTheDocument();
     expect(within(row).queryByText("Made for this customer when the firm makes it for its customers.")).not.toBeInTheDocument();
+  });
+});
+
+describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO1, CO2)", () => {
+  const base = `/customers/${officerWorld.customerId}`;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function tabsShown() {
+    const nav = screen.getByRole("navigation", { name: "Customer pages" });
+    return within(nav)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+  }
+
+  it("shows the tabs Due diligence, Accounts and Bank accounts, in this order, and /customers/:id opens Due diligence", async () => {
+    const me = officerWorld.officer();
+    const { router } = renderPortal(me, appRoutes, base, officerWorld.signedIn(me));
+
+    await screen.findByRole("navigation", { name: "Customer pages" }, { timeout: 3000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/due-diligence`));
+    expect(tabsShown()).toEqual([
+      ["Due diligence", `${base}/due-diligence`],
+      ["Accounts", `${base}/accounts`],
+      ["Bank accounts", `${base}/bank-accounts`],
+    ]);
+  });
+
+  it("shows on /customers/:id/accounts the accounts of the Customer, each a link to its page, with no New account", async () => {
+    const me = officerWorld.officer();
+    renderPortal(me, appRoutes, `${base}/accounts`, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("link", { name: "Managed portfolio" }, { timeout: 3000 })).toHaveAttribute(
+      "href",
+      `/accounts/${officerWorld.custodialId}`,
+    );
+    expect(screen.getByRole("link", { name: "Share trading" })).toHaveAttribute("href", `/accounts/${officerWorld.externalId}`);
+    expect(screen.queryByRole("link", { name: "New account" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Customer pages" });
+    expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a TenantAdmin", () => feeUser()],
+    ["an Adviser", () => feeUser({ role: "adviser", name: "Sam Reed" })],
+  ])("opens /customers/:id from /customers/:id/accounts for %s, with the tab Accounts and New account", async (_, who) => {
+    const me = who();
+    const { router } = renderPortal(me, appRoutes, `${base}/accounts`, officerWorld.signedIn(me));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(base), { timeout: 3000 });
+    expect(await screen.findByRole("link", { name: "New account" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Customer pages" });
+    expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", base);
+  });
+
+  it("shows on the tab Bank accounts the nominated bank accounts with their status, and no action", async () => {
+    const me = officerWorld.officer();
+    renderPortal(me, appRoutes, `${base}/bank-accounts`, officerWorld.signedIn(me));
+
+    const table = await screen.findByRole("table", { name: "Bank accounts" }, { timeout: 3000 });
+    expect(within(table).getByText("06-0123-0456789-00")).toBeInTheDocument();
+    expect(within(table).getByText("Verified")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add bank account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Customer pages" });
+    expect(within(nav).getByRole("link", { name: "Bank accounts" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("keeps Add bank account and Remove on the tab Bank accounts for a TenantAdmin (CO9)", async () => {
+    const me = feeUser();
+    renderPortal(me, appRoutes, `${base}/bank-accounts`, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("link", { name: "Add bank account" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 });
