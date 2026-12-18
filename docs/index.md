@@ -16,30 +16,38 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | --- | --- | --- | --- |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
+| 2026-12-18 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Company and trust pages](adviser-portal/adviser-portal-due-diligence-entities.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Due diligence file and end of relationship pages](adviser-portal/adviser-portal-due-diligence-file.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Identity check pages](adviser-portal/adviser-portal-due-diligence-identity-checks.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Reliance pages](adviser-portal/adviser-portal-due-diligence-reliance.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
-| 2026-12-18 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | review | backoffice |
+| 2026-12-18 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | accepted | adviser-portal |
+| 2026-12-18 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
+| 2026-12-18 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
+| 2026-12-18 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-18 | [Back Office](backoffice/README.md) | accepted | backoffice |
+| 2026-12-18 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
+| 2026-12-18 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
+| 2026-12-18 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
+| 2026-12-18 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
+| 2026-12-18 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
+| 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
+| 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
+| 2026-12-18 | [Tenants](features/tenants.md) | accepted | features |
+| 2026-12-18 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-18 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
-| 2026-12-17 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
-| 2026-12-17 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | accepted | adviser-portal |
-| 2026-12-17 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-17 | [API design](api-design.md) | accepted | . |
 | 2026-12-17 | [Architecture](architecture.md) | draft | . |
-| 2026-12-17 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-17 | [Database design](database-design.md) | draft | . |
 | 2026-12-17 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-17 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-17 | [Account closure](features/account-closure.md) | accepted | features |
-| 2026-12-17 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
 | 2026-12-17 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-17 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-17 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
@@ -48,16 +56,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-17 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-17 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
-| 2026-12-17 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
-| 2026-12-17 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
-| 2026-12-17 | [The due diligence file and the register](features/due-diligence-file-and-register.md) | accepted | features |
-| 2026-12-17 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-17 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-17 | [Due diligence done by someone else](features/due-diligence-reliance.md) | accepted | features |
-| 2026-12-17 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
-| 2026-12-17 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-17 | [Identity & Auth](features/identity-auth.md) | accepted | features |
 | 2026-12-17 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-17 | [Posting](features/posting.md) | accepted | features |
@@ -67,9 +69,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-17 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-17 | [TenantAdmins](features/tenant-admins.md) | accepted | features |
-| 2026-12-17 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-17 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-17 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-17 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-17 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-17 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |

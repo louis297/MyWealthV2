@@ -1,6 +1,6 @@
 ---
 title: Back Office — Due diligence settings
-status: review
+status: accepted
 language: en
 created: 2026-12-18
 updated: 2026-12-18
@@ -47,7 +47,7 @@ Back Office cut for customer due diligence. It is what the order of [kyc-roadmap
 
 This cut needs **no server change**: no route, field, permission or problem code. So it is a portal spec and not a Feature Spec.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are forms and tables in the look the Back Office has.
+**Status is `accepted`** (2026-12-18). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are forms and tables in the look the Back Office has.
 
 Backend prerequisites (landed):
 
@@ -347,9 +347,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All twelve were confirmed as recommended on 2026-12-18.
 
 1. **One spec for the six settings and the two lists.** Recommended: the six are members of one item, written by one route under one permission, and a SystemAdmin who takes on a firm sets them in one sitting; the lists are what two of the selects read. The Adviser Portal needed nine specs because each server item brought pages of its own; here each brings one group of a form. Alternatives: a spec per server item, six small files that each restate S1 to S7; or rows straight into [back-office.md](back-office.md), as the valuation runs were written.
 2. **A page of its own.** Recommended: `/tenants/{id}/due-diligence`. The tenant detail page holds the name, the currency, the custody modes, the broker, the firm details and reserved compliance in one form with one Save; six more groups with a table of ratings and ten numbers would make it a form nobody reads to the end, and one Save would write things the person did not look at. The configuration page holds grants, accounts and runs, which are rows with their own routes, not members of the tenant item. Alternatives: the six groups on the tenant detail page, as the custody modes and the firm details are; or on `/tenants/{id}/config`.
@@ -391,7 +391,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted. The row of this file in [README.md](README.md), the index, and the rows of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) that say whether a spec exists were written with this file.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code. The row of this file in [README.md](README.md), the index, and the rows of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) that say whether a spec exists were written with this file.
 
 | Doc | Change |
 | --- | --- |
@@ -405,3 +405,13 @@ A plan. Each doc is changed in place when this file is accepted. The row of this
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) and the specs of the enhanced level, the screening, the review, the identity checks, account monitoring and the file | "Out" and "Still open" of each: the Back Office form is this file |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9.1, Q19 and the last paragraph of §9.2: accepted |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 related:
   - account-monitoring.md
   - ../customer-portal/customer-portal-due-diligence.md
@@ -598,7 +598,7 @@ None in this slice. The section "Due diligence" of the Customer page, the list o
 Three pages that exist meet a value they do not know:
 
 - The Bank receipts page labels each unmatched reason (deposit-matching D34), and the migration batch page labels each issue. The label of `CustomerRestricted` on the Bank receipts pages is "Customer restricted", and the migration batch page shows the message of an issue and needs none ([adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) DD26). Both landed on 2026-12-14.
-- The Back Office tenant form does not send `riskRatings`, so a Tenant made there gets the starting list and an update leaves the list alone. A form for it is a Back Office spec of its own.
+- The Back Office tenant form does not send `riskRatings`, so a Tenant made there gets the starting list and an update leaves the list alone. The form for it is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed), on a page of its own, `/tenants/{id}/due-diligence`; the tenant form still sends none.
 
 ### 9.1 Seeds, fixtures and hosting
 
@@ -752,7 +752,7 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Due diligence st
 Still open, not this slice:
 
 - The states of a Customer without a Custodial account in the rich seed at a scale too small to have such Customers
-- The Back Office form for the risk ratings (a Back Office spec). The staff pages and the labels of the new reasons landed with their spec: [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14)
+- The Back Office form for the risk ratings: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). The staff pages and the labels of the new reasons landed with their spec: [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) (accepted 2026-12-14, landed 2026-12-14)
 - The enhanced level and an approval reserved for a senior person (KY5: [due-diligence-enhanced.md](due-diligence-enhanced.md), accepted 2026-12-14, landed 2026-12-14)
 - Whether an approval waits for a screening answer (KY6: [due-diligence-screening.md](due-diligence-screening.md), accepted 2026-12-14, landed 2026-12-15)
 - A reason to look again, a review date per rating, withdrawn evidence as a reason, and a record that names a rating the list no longer has (KY7: [due-diligence-review.md](due-diligence-review.md), accepted 2026-12-15, landed 2026-12-15)
@@ -865,3 +865,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written: the detail of `customer_restricted` ends `The firm can lift the restriction.` (R37). No other rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R7, R9: a verification by reliance covers and is kept as any other, and awaited verification records hold nothing. R39: the two fields on a party, and the kind `RelianceEnded`. R45: a reliance file holds no rating, reason or note. The decision, the level and the rating are the firm's as before. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the Back Office form of the risk ratings is that file. No rule changed. Accepted, not landed |

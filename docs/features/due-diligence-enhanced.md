@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../function-plan.md
@@ -530,7 +530,7 @@ No problem code is new. The registry of [api-design.md](../api-design.md) §4.2 
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write: [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) (accepted 2026-12-17, landed 2026-12-17). What it covers: the enhanced part and the source of wealth on the form of the record; the indicators on the tab Due diligence; the seven types on the form of a document, with supporting documents apart from identity documents; `Address` and the two sources on the form of a verification, with the note; what is unverified beside the address and each source; the level on the decision card, where `level` is the level of the submission and is no longer the fixed text "Standard"; the message of R28. The Customer Portal has no change: its read does not change (R37).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write: [adviser-portal-due-diligence-enhanced.md](../adviser-portal/adviser-portal-due-diligence-enhanced.md) (accepted 2026-12-17, landed 2026-12-17). What it covers: the enhanced part and the source of wealth on the form of the record; the indicators on the tab Due diligence; the seven types on the form of a document, with supporting documents apart from identity documents; `Address` and the two sources on the form of a verification, with the note; what is unverified beside the address and each source; the level on the decision card, where `level` is the level of the submission and is no longer the fixed text "Standard"; the message of R28. The Customer Portal has no change: its read does not change (R37). The Back Office form for the risk ratings, with `requiresEnhanced`, is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 
 Since that spec landed, the form of the record sends `enhanced` and `sourceOfWealth` in every body, so a save no longer clears an enhanced part, and the decision card sends the level of the record, so a record at the enhanced level is approved on a page.
 
@@ -690,7 +690,7 @@ Still open, not this slice:
 - A record of the additional measures of regulation 12AB (point 14)
 - A rename of `IdentityDocument`
 - Encryption of the copies at rest, with deployment.md (roadmap Q7)
-- The Back Office form for the risk ratings, which now also has a flag (a Back Office spec; due-diligence-decision §9)
+- The Back Office form for the risk ratings, which now also has a flag: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed)
 
 ---
 
@@ -780,3 +780,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | R24: an address and a source may be verified by reliance. R40: a reliance file prints the level and the examined sources, and nothing else of the enhanced part. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the Back Office form of the risk ratings, with the flag, is that file. No rule changed. Accepted, not landed |

@@ -63,7 +63,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The review settings of a Tenant and the months of each rating. A SystemAdmin writes them; the Back Office form is a spec of its own.
+- The review settings of a Tenant and the months of each rating. A SystemAdmin writes them; the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 - "Overdue for review". Only the due diligence file and the register print it (R7).
 - A count of records in preparation for long. KY7 brought no setting for it (adviser-portal-due-diligence point 5).
 - A notice, an email, a reminder.
@@ -447,7 +447,7 @@ The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligenc
 
 ## Still open
 
-- The review settings of a Tenant and the months of each rating in the Back Office.
+- The review settings of a Tenant and the months of each rating in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 - "Overdue for review" on a page.
 - A filter of the firm's reasons by Adviser.
 - One timeline of the reviews of a record.
@@ -489,3 +489,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | The words and the link of a `MonitoringAlert` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |
 | 2026-12-18 | "Open reasons": the links "Arrangement" and "Evidence" of a `RelianceEnded` reason; "Out": the link leaves, by [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md), accepted 2026-12-18. Not landed |
 | 2026-12-18 | The links "Arrangement" and "Evidence" of a `RelianceEnded` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |
+| 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |

@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - ../function-plan.md
@@ -30,6 +30,7 @@ related:
   - back-office-advisory-fees.md
   - ../features/advisory-fee-accrual.md
   - ../features/compliance-role.md
+  - back-office-due-diligence.md
 ---
 
 # Back Office
@@ -56,6 +57,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
 - The ledger check of a Tenant with the Repair action, the ledger replay records, and the close date on the Tenant page, read only. Contract: [back-office-ledger.md](back-office-ledger.md)
 - The advisory fee runs of a Tenant on the tenant configuration page: the currencies the firm has a schedule in, the newest runs and a "Run through a date" form. Contract: [back-office-advisory-fees.md](back-office-advisory-fees.md)
+- The due diligence settings of a Tenant on a page of their own, `/tenants/{id}/due-diligence`, with six groups each with its own Save, and the page "Due diligence providers" with the screening connections and the identity check connections. Contract: [back-office-due-diligence.md](back-office-due-diligence.md) (accepted 2026-12-18)
 - Direct calls to existing `webapi` endpoints under policy `tenants.manage` (and `tenant-admins.manage`) and the instrument policies (`instruments.read` / `instruments.create` / `instruments.manage`) The pages of compliance officers call under `compliance-officers.manage`.
 
 **Out**
@@ -98,6 +100,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/tenants/new` | SystemAdmin | Create (name, code, reportingCurrency) |
 | `/tenants/{id}` | SystemAdmin | Detail + core settings (rename / reporting currency / disable / enable) |
 | `/tenants/{id}/config` | SystemAdmin | Tenant configuration (grants for active catalog reports only) |
+| `/tenants/{id}/due-diligence` | SystemAdmin | The due diligence settings of the Tenant. See [back-office-due-diligence.md](back-office-due-diligence.md) |
 | `/reports` | SystemAdmin | Platform catalog. `GET /reports/catalog`. Set IsActive and AllowedTriggers |
 | `/instruments` | SystemAdmin | Tenant instrument catalog. Requires tenant selection. See [back-office-instruments.md](back-office-instruments.md) |
 | `/instruments/new` | SystemAdmin | Create instrument for the chosen tenant |
@@ -107,6 +110,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/tenants/{id}/ledger-check` | SystemAdmin | The ledger check of the Tenant and the Repair action. Optional query `accountId`. See [back-office-ledger.md](back-office-ledger.md) |
 | `/tenants/{id}/ledger-replays` | SystemAdmin | The ledger replay records of the Tenant. Optional queries `accountId`, `instrumentId`, `page`. See [back-office-ledger.md](back-office-ledger.md) |
 | `/ledger-replays/{id}` | SystemAdmin | One ledger replay record with its restated legs. See [back-office-ledger.md](back-office-ledger.md) |
+| `/due-diligence-providers` | SystemAdmin | The screening connections and the identity check connections with the state of their last send. `GET /screening-connections`, `GET /identity-check-connections`. See [back-office-due-diligence.md](back-office-due-diligence.md) |
 | `/tenant-admins` | SystemAdmin | List (filter by tenant, search); links to create / detail |
 | `/tenant-admins/new` | SystemAdmin | Create (tenant, name, email, password) |
 | `/tenant-admins/{id}` | SystemAdmin | Detail + rename / disable / enable |
@@ -398,6 +402,12 @@ Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../fea
 
 ---
 
+### Due diligence settings
+
+Accepted 2026-12-18, not landed. Field rules: [tenants](../features/tenants.md) R25 to R30 and the due diligence Feature Specs it names. The routes, the field bindings and the acceptance (BO-D1 to BO-D20) are in [back-office-due-diligence.md](back-office-due-diligence.md). Calls: `GET /tenants/{id}`, `PUT /tenants/{id}` with one of `riskRatings`, `review`, `screening`, `identityChecks`, `monitoring` and `recordKeeping` at a time, `GET /screening-connections` and `GET /identity-check-connections`, all `tenants.manage`. The tenant detail gets a button "Due diligence" beside "Compliance officers", and the new tenant form a sentence; neither form sends any of the six. The nav gets the item "Due diligence providers" under "Custodian".
+
+---
+
 ## Tests
 
 Back Office tests assert routes, role gate, and that the UI client sends the shapes expected by the existing Feature Specs. Do not re-prove backend isolation or dual-write here.
@@ -407,7 +417,6 @@ Back Office tests assert routes, role gate, and that the UI client sends the sha
 ## Later slices
 
 - Advisers (requires policy amendment: grant `advisers.manage` to SystemAdmin and accept `tenantId` on create)
-- The other settings of a Tenant for due diligence: the risk ratings, `screening`, `review`, `identityChecks`, `monitoring` and `recordKeeping` ([kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.1). The tenant form sends none of them
 - Cross-tenant ledger inspection (Accounts, Transactions, Holdings, Net worth)
 - Portfolios catalog management (same SystemAdmin + `tenantId` pattern as instruments; page contract not yet written)
 - Further tenant configuration (invitation settings, etc.) as those slices land. Trade fee schedules: no Back Office page for now (decided 2026-11-15); SystemAdmin uses `/fees/trade-schedules` through Scalar ([features/trade-fees.md](../features/trade-fees.md) §9). Advisory fee schedules: no Back Office page either; SystemAdmin uses `/fees/advisory-schedules` through Scalar, and the firm's TenantAdmin sets them in the Adviser Portal ([back-office-advisory-fees.md](back-office-advisory-fees.md))
@@ -441,3 +450,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-08 | [customer-statement](../features/customer-statement.md) | Firm details (BO36). Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38). Reserved compliance (BO39, BO40). Current slice, Routes, Later slices. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38) and Reserved compliance (BO39, BO40) landed as written. The refusal of the last officer is shown with the server's sentence through `ComplianceOfficerText.Refusal`. No behaviour changed |
+| 2026-12-18 | [back-office-due-diligence](back-office-due-diligence.md) | Current slice, Routes, Due diligence settings (BO-D1 to BO-D20), Later slices. Accepted, not landed |

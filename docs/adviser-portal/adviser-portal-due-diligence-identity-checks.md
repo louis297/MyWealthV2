@@ -59,7 +59,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The identity check setting of a Tenant, and `GET /identity-check-connections`. The Back Office's.
+- The identity check setting of a Tenant, and `GET /identity-check-connections`. The Back Office's: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 - A check that the person takes part in: a sign-in at an identity service, a comparison of a face. The port carries a comparison of data only (R8). Candidate KY12.
 - A page that reads again by itself while a check waits, as for a screening.
 - A count or a list of open links across the firm. No read lists them.
@@ -416,7 +416,7 @@ The paths are under `src/AdviserPortal/src/`. The fixtures are `test/dueDiligenc
 - A list of the open links of the firm.
 - A check the person takes part in, and a consent the Customer gives in the Customer Portal (candidate KY12).
 - A page that reads again while a check waits.
-- The identity check setting of a Tenant in the Back Office.
+- The identity check setting of a Tenant in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 
 ---
 
@@ -446,3 +446,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-18 | Accepted. The ten points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | Landed as written, in seven cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |

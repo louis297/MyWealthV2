@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -627,7 +627,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) (accepted and landed 2026-12-17), and a Back Office spec for the setting of a Tenant. What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) (accepted and landed 2026-12-17), and a Back Office spec for the setting of a Tenant and the list of connections, [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). What the first has to cover: the state of the screening on the tab Due diligence, for an Adviser and for a TenantAdmin; the screenings and the hits of a party, with what was screened and what came back; the four actions on a hit, with the note and the sentence of the four-eyes rule; the form of an own search; "Ask again"; the list of the hits that wait, with a count beside "Waiting for someone"; the message of `due_diligence_not_screened` and of R35 on the decision card; and the two indicators. It also adds the prefix `/screening-hits` to the Adviser Portal BFF. The Customer Portal has no change (R45).
 
 Since that spec landed (2026-12-17), a holder of the compliance permissions decides a hit on the Screening page of its Customer, asks for a screening again, records an own search, and finds the hits that wait in the list Screening hits and its count; the decision card says what holds an approval before it is sent; and the tab says to everyone whether an answer is there.
 
@@ -791,7 +791,7 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Screening**, **
 
 Still open, not this slice:
 
-- The pages (a portal spec in `adviser-portal/`, and the setting of a Tenant in the Back Office)
+- The setting of a Tenant and the list of connections in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed)
 - A reason on the list of what is due for a hit that is not decided. A match has one (KY7: [due-diligence-review.md](due-diligence-review.md) R13, accepted 2026-12-15, landed 2026-12-15)
 - An interval of the repeat per risk rating. KY7 did not take it up ([due-diligence-review.md](due-diligence-review.md), point 21)
 - The screening of every person of a record, and not only of those under due diligence. The screening of the people behind a company or a trust has its spec (KY8: [due-diligence-entities.md](due-diligence-entities.md) R32, R33, accepted 2026-12-15, landed 2026-12-15)
@@ -897,3 +897,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | The row above landed as written. No rule changed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §8: the prefix `/screening-hits` is that spec's server part. §9: the pages are that spec. No rule changed. Accepted, not landed |
 | 2026-12-17 | [adviser-portal-due-diligence-screening.md](../adviser-portal/adviser-portal-due-diligence-screening.md) | §9: the portal spec landed, and the four bullets of "Until that spec lands" are one sentence of what the pages do now. No rule changed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the setting of a Tenant and the list of connections in the Back Office are that file. No rule changed. Accepted, not landed |

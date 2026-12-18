@@ -3,7 +3,7 @@ title: Adviser Portal — Enhanced due diligence pages
 status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -65,7 +65,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 - The message of a match as a politically exposed person on the decision card. [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md) (accepted 2026-12-17), which also gives the two indicators of screening the words in "Words".
 - A help text on which document is enough for a source. The form says what each type is (point 6).
-- A form for `requiresEnhanced` of a rating. A SystemAdmin writes the list with the Tenant; the Back Office form is a spec of its own.
+- A form for `requiresEnhanced` of a rating. A SystemAdmin writes the list with the Tenant; the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 - The level on the Customers list. The Customer item carries none (due-diligence-enhanced R38).
 - The Customer Portal. Its read does not change (R37).
 
@@ -405,7 +405,7 @@ Each point states the recommendation, which the sections above are written by, a
 ## Still open
 
 - A help text on evidence of a source.
-- The Back Office form for the risk ratings of a firm, with `requiresEnhanced`.
+- The Back Office form for the risk ratings of a firm, with `requiresEnhanced`: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
 - The level on the Customers list.
 
 ---
@@ -453,3 +453,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-17 | With [adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md), accepted: "Words" gains the two indicators of screening; "Out" and "Still open" no longer hold them |
 | 2026-12-18 | With [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md), accepted: the guard and ED5 go; "Words" gains the two circumstances of a company and a trust; "Out" and "Still open" no longer hold them |
 | 2026-12-18 | With [adviser-portal-due-diligence-entities.md](adviser-portal-due-diligence-entities.md), landed: the form of the record has no guard and writes every kind. No rule changed |
+| 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |
