@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRightIcon,
   NotebookPenIcon,
+  HandshakeIcon,
   SirenIcon,
   BanknoteArrowUpIcon,
   BriefcaseIcon,
@@ -130,6 +131,9 @@ export const navGroups: NavGroup[] = [
         icon: NotebookPenIcon,
         visible: (_role, compliancePermissions) => compliancePermissions === true,
       },
+      // adviser-portal-due-diligence-reliance RL1: the arrangements of the firm, for everyone who prepares records, with
+      // no count: nothing in the list waits for a person.
+      { to: "/reliance-arrangements", label: "Reliance arrangements", icon: HandshakeIcon, visible: canReadReviewReasons },
     ],
   },
   {
