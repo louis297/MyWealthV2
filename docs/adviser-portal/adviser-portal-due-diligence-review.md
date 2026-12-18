@@ -66,7 +66,6 @@ Session stays the BFF cookie. All calls go through `/api`.
 - The review settings of a Tenant and the months of each rating. A SystemAdmin writes them; the Back Office form is a spec of its own.
 - "Overdue for review". Only the due diligence file and the register print it (R7).
 - A count of records in preparation for long. KY7 brought no setting for it (adviser-portal-due-diligence point 5).
-- The link from a reason of the kind `RelianceEnded` to its verification. [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) adds it. Until then it reads as text. The link of a `MonitoringAlert` reason is added by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md) (accepted 2026-12-18).
 - A notice, an email, a reminder.
 - The Customer Portal. A Customer reads nothing of this (R41).
 
@@ -217,6 +216,7 @@ A table from `reasons`, the oldest first.
 - Beside a reason of the kind `ScreeningMatch`: a link "Screening" to the Screening page, for a caller who reads it; and "One person does not close this while the hit is a match." (R27).
 - Beside one of the kind `BankAccountName`: a link "Bank accounts" to `/customers/:id/bank-accounts`, for a caller who sees that tab.
 - Beside one of the kind `EvidenceWithdrawn`: a link "Evidence" to the tab.
+- Beside one of the kind `RelianceEnded`, here and in the list of the firm's reasons: the links "Arrangement", to `/reliance-arrangements/{arrangement}`, and "Evidence", to the tab, from its `detail` ([adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md), "A review reason of an ended arrangement", RL13; accepted 2026-12-18).
 - With no open reason: "No open reason."
 - When `due` is `true` and the table is empty: "This record is due for a reason that the people of your firm who decide read."
 
@@ -487,3 +487,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
 | 2026-12-18 | "Words and tones": the words of a `MonitoringAlert` reason name its rule and link to its alert; "Out": the link leaves, by [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), accepted 2026-12-18. Not landed |
 | 2026-12-18 | The words and the link of a `MonitoringAlert` reason landed as written, on the Review page and in the list of the firm's reasons. No rule changed |
+| 2026-12-18 | "Open reasons": the links "Arrangement" and "Evidence" of a `RelianceEnded` reason; "Out": the link leaves, by [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md), accepted 2026-12-18. Not landed |

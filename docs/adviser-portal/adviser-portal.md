@@ -99,6 +99,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/review-reasons` | TenantAdmin, Adviser, ComplianceOfficer | The review reasons in the caller's scope ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17). |
 | `/monitoring-alerts` | A holder of the compliance permissions | The alerts of account monitoring of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
 | `/suspicion-records` | A holder of the compliance permissions | The suspicion records of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
+| `/reliance-arrangements` | TenantAdmin, Adviser, ComplianceOfficer | The reliance arrangements of the firm; the create, the change and the end for a holder of the compliance permissions ([adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18). |
 | `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | `/session` | Dev aid | Landed probe. Not in the product menu. |
 | `/login` | — | Must not be a password page. |

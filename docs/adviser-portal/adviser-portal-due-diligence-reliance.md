@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Reliance pages
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -31,7 +31,7 @@ Since KY14 a verification has a fifth method, `Reliance`. The form of a verifica
 
 It needs **one server change**, in "Server part": the prefix `/reliance-arrangements` on the allow-list of this portal's BFF. No route, table, permission or problem code.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-18). It is a build contract. The ten points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 No page of this cut says that a party "is verified by" another firm as a fact, that the other firm "is approved", or that either firm met a requirement of the law (due-diligence-reliance R4, R29; roadmap P1, P9). A page says that a person of the firm stated that another firm verified, and that the firm decides and rates every Customer itself.
 
@@ -326,7 +326,7 @@ On the Review page and in the list of the firm's reasons, a reason of the kind `
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule, made in place when this file was accepted.
 
 ### S1. The prefix `/reliance-arrangements`
 
@@ -420,9 +420,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All ten were confirmed as recommended on 2026-12-18.
 
 1. **The arrangements are a nav item of the group Compliance, read by everyone who prepares records.** Recommended: an arrangement belongs to the firm and names no Customer, an Adviser reads the list to know which firm to name, and a holder of the compliance permissions writes it. It is the last item, with no count. Alternative: a tab of a page "Firm setup", where the settings of the firm that a TenantAdmin writes are; but a TenantAdmin of a Tenant that reserves compliance does not write it.
 2. **The method reads "Another firm verified", not "Reliance".** Recommended: the person who records it says what happened, and "reliance" is the word of the law for it. The page says who stated it. Alternative: "By reliance", the name of the API.
@@ -457,7 +457,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -473,3 +473,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23: the five routes for the role. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9.1, the row of KY14, and §9.2: accepted. With the code: §3, a page records an arrangement and a verification by reliance |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The ten points confirmed as recommended; "Changes to other docs" made. Not landed |

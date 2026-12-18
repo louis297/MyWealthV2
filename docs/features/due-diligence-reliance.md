@@ -259,7 +259,7 @@ What the example shows:
 | --- | --- |
 | R32 | **The evidence read.** Changes due-diligence-evidence R31. A verification item gains `reliance`: `null` for another method, or `{ "arrangement": { id, firmName, basis, ended }, "records": { state, requestedOn, requestedBy, receivedOn, receivedBy, note, documents } }`. `firmName` is the name the verification kept; `basis` and `ended` (`null`, or the day) are those of the arrangement now. `records.documents` holds the ids of the documents that came with the verification records; the `documents` of the item holds every document the verification rests on, those among them. A person is `{ id, name }` with the name kept. Each party entry gains `reliedOn`, `true` when a verification by reliance that is in force covers something of the party, and `relianceRecordsAwaited`, `true` when such a verification has records that are `Requested`. A former party is returned with its verifications as today. This read is still not recorded. |
 | R33 | **The staff read, and the submissions.** Changes due-diligence-records R20 and due-diligence-decision R39. Each party entry of `GET /users/customers/{customerId}/due-diligence` gains `reliedOn` and `relianceRecordsAwaited`, as R32 has them. `review.reasons` names the kind `RelianceEnded` where it is open (due-diligence-review R34). The page of one submission returns the verifications of `restsOn` in their state of today, a verification by reliance among them (due-diligence-decision R41). Neither field is kept on a decision: a decided submission keeps the verifications it rests on, each keeps its method and its firm name, and the request and the receipt keep their times, so a reader can tell what a decision was shown. |
-| R34 | **The Adviser Portal of today.** No page changes in this slice. The tab Due diligence prints a method it does not know by its name, so a verification by reliance reads "Reliance" in the verifications table, with its day and who recorded it, and without the firm. The form of a verification still offers four methods. A person records a verification by reliance, the verification records, an arrangement and a reliance file over the API until the portal spec lands (§9). The Adviser Portal BFF proxies `/users` already; `/reliance-arrangements` is a prefix for the portal spec, and the allow-list does not change. |
+| R34 | **The Adviser Portal of today.** No page changes in this slice. The tab Due diligence prints a method it does not know by its name, so a verification by reliance reads "Reliance" in the verifications table, with its day and who recorded it, and without the firm. The form of a verification still offers four methods. A person records a verification by reliance, the verification records, an arrangement and a reliance file over the API until the portal spec lands (§9). The Adviser Portal BFF proxies `/users` already; `/reliance-arrangements` is a prefix for the portal spec, and the allow-list does not change. The portal spec is [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) (accepted 2026-12-18, not landed): its pages read "Another firm verified" with the firm and the verification records, and it adds the prefix ("Server part" S1). |
 | R35 | **A Customer reads nothing of it.** `GET /users/me/due-diligence` and every other read a Customer can call return what they return today: `unverified` as it is worked out, and the type and the day of each document. No read tells a Customer which firm the firm relies on, that a file went to another firm, or the state of verification records. The Customer Portal does not change. |
 
 ### 4.7 What never leaves, and what stays
@@ -398,7 +398,7 @@ Changed:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
-Both BFFs proxy the prefix `/users` already, so no allow-list changes. `/reliance-arrangements` is not proxied until a portal spec asks for it (R34).
+Both BFFs proxy the prefix `/users` already, so no allow-list changes. `/reliance-arrangements` is not proxied until a portal spec asks for it (R34): [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) ("Server part" S1; accepted 2026-12-18).
 
 ### 8.1 Bodies
 
@@ -544,7 +544,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. What the pages of today show of it is R34: the word "Reliance" in the verifications table.
+None in this slice. What the pages of today show of it is R34: the word "Reliance" in the verifications table. The staff pages are [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) (accepted 2026-12-18, not landed).
 
 What the portal spec of the pages of KY5 to KY11 has to cover for this item, in the Adviser Portal: a page of the arrangements of the firm, with the create, the change and the end for a holder of the compliance permissions and the list for everyone who prepares records; the method "Another firm verified" on the form of a verification, with the arrangement from a list of the `Inward` ones in force; on a verification by reliance, the firm, whether the arrangement has ended, and the verification records with "Record the request" and "Record the receipt"; the marks of `reliedOn` and `relianceRecordsAwaited` beside a party and on the decision card; and, beside the button of the due diligence file, "Make a file for another firm" with the `Outward` arrangements in force. It asks `compliancePermissions` of the current user, not the role (compliance-role R24).
 
@@ -773,3 +773,13 @@ Each doc was changed in place when this spec was accepted (2026-12-17), and the 
 | The due diligence file (R30) | `src/Application/DueDiligence/File/DueDiligenceFile.cs` | unit `DueDiligence/DueDiligenceFileRelianceTests.cs` |
 | The register (R31) | `src/Application/Reports/DueDiligenceRegister/DueDiligenceRegisterRead.cs`, `DueDiligenceRegisterReader.cs`, `DueDiligenceRegisterReport.cs` | unit `Reports/DueDiligenceRegisterReportTests.cs`; functional `Reports/DueDiligenceRegister/RegisterRelianceTests.cs` |
 | Privacy (R35 to R37) | the `ToString()` of the command classes | functional `DueDiligence/Reliance/ReliancePrivacyTests.cs` |
+
+---
+
+## 15. History
+
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/features/due-diligence-reliance.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-18 | [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) | R34 and §8: the prefix `/reliance-arrangements` is added by that file. §9: the staff pages are that file. Accepted, not landed |
