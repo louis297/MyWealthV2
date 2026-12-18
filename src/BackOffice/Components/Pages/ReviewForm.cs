@@ -3,13 +3,33 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 /// <summary>Back-office-due-diligence "Review" (BO-D9): the two changes and the months of the enhanced level.</summary>
 public sealed class ReviewForm
 {
-    public IReadOnlyList<NamedChoice> Changes { get; } = [];
+    private ReviewForm(IReadOnlyList<NamedChoice> changes) => Changes = changes;
+
+    /// <summary>The two changes, in the order of the group.</summary>
+    public IReadOnlyList<NamedChoice> Changes { get; }
 
     public int? EnhancedReviewMonths { get; set; }
 
-    public static ReviewForm From(ReviewSettingsItem? item) => new();
+    /// <summary>The group set from the item; a missing member reads as the starting values (due-diligence-review R30).</summary>
+    public static ReviewForm From(ReviewSettingsItem? item)
+    {
+        var settings = item ?? new ReviewSettingsItem(["TaxResidencyChanged", "BankAccountName"], 12);
+        IReadOnlyList<NamedChoice> changes =
+        [
+            new("TaxResidencyChanged", "Tax residency: the tax residency of the customer is no longer what the approval was shown"),
+            new("BankAccountName", "Bank account name: a nominated bank account whose name does not hold the customer's name")
+        ];
+        foreach (var change in changes)
+        {
+            change.Ticked = settings.Changes.Contains(change.Name);
+        }
 
-    public bool CanSave => false;
+        return new ReviewForm(changes) { EnhancedReviewMonths = settings.EnhancedReviewMonths };
+    }
 
-    public ReviewSettingsItem ToBody() => new([], null);
+    public bool CanSave => DueDiligenceLimits.EnhancedReviewMonths.Holds(EnhancedReviewMonths);
+
+    public ReviewSettingsItem ToBody() =>
+        new(Changes.Where(change => change.Ticked).Select(change => change.Name).ToList(),
+            DueDiligenceLimits.EnhancedReviewMonths.Clamp(EnhancedReviewMonths));
 }

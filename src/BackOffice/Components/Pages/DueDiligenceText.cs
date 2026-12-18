@@ -34,6 +34,24 @@ public static class DueDiligenceText
 
     public const string IdentityChecksStarting = "A new tenant starts with no provider.";
 
+    public static readonly IReadOnlyList<string> RiskRatingSentences =
+    [
+        "An approval keeps the name and the band it was given. A change here changes no decision that was made.",
+        "The band of a rating gives the numbers of the monitoring rules below. The months are read at each review check."
+    ];
+
+    public const string RiskRatingsStarting =
+        "A new tenant starts with Low, Medium and High, each with its own band; High needs the enhanced level; no scheduled review for Low, every 24 months for Medium and every 12 for High.";
+
+    public static readonly IReadOnlyList<string> ReviewSentences =
+    [
+        "When a record has an interval from its rating and this one, the shorter is used.",
+        "The review check runs every day and reads these settings then. A shorter interval makes records due at the next check. A longer or an empty one closes no reason that is open. A change that is taken off raises no new reason and closes none.",
+        "A match after the approval, withdrawn evidence, a rating that left the list, an alert closed as not explained and an ended reliance arrangement raise a reason whatever is set here."
+    ];
+
+    public const string ReviewStarting = "A new tenant starts with both changes and 12 months.";
+
     /// <summary>S7: the starting line of a group with the note.</summary>
     public static string Starting(string line) => $"{line} {StartingNote}";
 
