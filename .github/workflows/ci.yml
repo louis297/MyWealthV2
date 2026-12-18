@@ -100,8 +100,11 @@ jobs:
           filter="${filter:1}"
 
           # The log shows only failures and totals; the uploaded trx files hold every result.
+          # A test that runs past 10 minutes is stopped and named in the log, so a hang fails
+          # the job well inside its timeout and says which test hung.
           args=(--no-build --configuration Release --verbosity minimal
-            --logger "trx;LogFileName=test-results.trx")
+            --logger "trx;LogFileName=test-results.trx"
+            --blame-hang-timeout 10m --blame-hang-dump-type none)
           if [ -n "$filter" ]; then
             echo "Filter: $filter"
             args+=(--filter "$filter")
