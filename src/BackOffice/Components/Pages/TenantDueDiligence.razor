@@ -8,7 +8,7 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
-@if (item is not null && ratings is not null && review is not null && screening is not null && identityChecks is not null)
+@if (item is not null && ratings is not null && review is not null && screening is not null && identityChecks is not null && monitoring is not null && recordKeeping is not null)
 {
     <MudText Typo="Typo.h4">Due diligence settings</MudText>
     <MudText Typo="Typo.h6" Class="mb-2"><MudLink Href="@TenantPage">@item.Name</MudLink></MudText>
@@ -186,6 +186,72 @@
             @GroupEnd(IdentityChecks, true, () => SaveAsync(IdentityChecks, DueDiligenceSave.IdentityChecks, new TenantDueDiligenceUpdate(IdentityChecks: identityChecks.ToBody())))
         </MudStack>
     </MudPaper>
+
+    @* Account monitoring (account-monitoring R10 to R16, R30 to R32, BO-D14). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="monitoring">
+        <MudText Typo="Typo.h5" Class="mb-2">Account monitoring</MudText>
+        <MudStack Spacing="3">
+            <MudStack Spacing="0">
+                @foreach (var rule in monitoring.Rules)
+                {
+                    <MudCheckBox T="bool" @bind-Value="rule.Ticked" Label="@rule.Label" UserAttributes="@Attribute($"monitoring-{rule.Name}")" />
+                }
+            </MudStack>
+            @if (monitoring.NoRuleNotice is { } noRule)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@noRule</MudAlert>
+            }
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead>
+                    <tr><th></th><th>Low</th><th>Medium</th><th>High</th></tr>
+                </thead>
+                <tbody>
+                    @BandRow("Expected deposits: alert when the deposits of 365 days pass this percent of the expected amount",
+                        monitoring.ExpectedDepositsPercent, DueDiligenceLimits.ExpectedDepositsPercent, "expected-deposits-percent")
+                    @BandRow("In and out: days before a withdrawal that are looked at",
+                        monitoring.InAndOutDays, DueDiligenceLimits.InAndOutDays, "in-and-out-days")
+                    @BandRow("New payee: alert when a withdrawal is asked for within this many days after its bank account was verified",
+                        monitoring.NewPayeeDays, DueDiligenceLimits.NewPayeeDays, "new-payee-days")
+                    <tr>
+                        <td>In and out: alert when the smaller of money in and money out is at least this percent of the larger</td>
+                        <td colspan="3">
+                            <MudNumericField T="int?" @bind-Value="monitoring.InAndOutPercent" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                             HideSpinButtons="true" Style="max-width: 8rem;"
+                                             Min="DueDiligenceLimits.InAndOutPercent.Min" Max="DueDiligenceLimits.InAndOutPercent.Max"
+                                             UserAttributes="@Attribute("in-and-out-percent")" />
+                        </td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+            @foreach (var sentence in DueDiligenceText.MonitoringSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.MonitoringStarting)</MudText>
+            @GroupEnd(Monitoring, monitoring.CanSave, () => SaveAsync(Monitoring, DueDiligenceSave.Monitoring, new TenantDueDiligenceUpdate(Monitoring: monitoring.ToBody())))
+        </MudStack>
+    </MudPaper>
+
+    @* Record keeping (due-diligence-file-and-register R9, R11 to R13, BO-D15). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="record-keeping">
+        <MudText Typo="Typo.h5" Class="mb-2">Record keeping</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudNumericField T="int?" @bind-Value="recordKeeping.RetentionYears" Label="Keep records for (years) after the end of a business relationship"
+                             Variant="Variant.Outlined" HideSpinButtons="true"
+                             Min="DueDiligenceLimits.RetentionYears.Min" Max="DueDiligenceLimits.RetentionYears.Max"
+                             UserAttributes="@Attribute("retention-years")" />
+            <MudNumericField T="int?" @bind-Value="recordKeeping.ReviewOverdueDays" Label="A record that is due for review is overdue after (days)"
+                             Variant="Variant.Outlined" HideSpinButtons="true"
+                             Min="DueDiligenceLimits.ReviewOverdueDays.Min" Max="DueDiligenceLimits.ReviewOverdueDays.Max"
+                             UserAttributes="@Attribute("review-overdue-days")" />
+            @foreach (var sentence in DueDiligenceText.RecordKeepingSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.RecordKeepingStarting)</MudText>
+            @GroupEnd(RecordKeeping, recordKeeping.CanSave, () => SaveAsync(RecordKeeping, DueDiligenceSave.RecordKeeping, new TenantDueDiligenceUpdate(RecordKeeping: recordKeeping.ToBody())))
+        </MudStack>
+    </MudPaper>
 }
 
 @code {
@@ -193,6 +259,8 @@
     private const string Review = "review";
     private const string Screening = "screening";
     private const string IdentityChecks = "identity-checks";
+    private const string Monitoring = "monitoring";
+    private const string RecordKeeping = "record-keeping";
 
     [Parameter]
     public Guid Id { get; set; }
@@ -205,6 +273,8 @@
     private ReviewForm? review;
     private ScreeningForm? screening;
     private IdentityChecksForm? identityChecks;
+    private MonitoringForm? monitoring;
+    private RecordKeepingForm? recordKeeping;
     private string? error;
     private string? saving;
     private readonly HashSet<string> saved = [];
@@ -220,7 +290,7 @@
             item = await Api.GetTenantAsync(Id);
             screeningConnections = await Api.ListScreeningConnectionsAsync();
             identityCheckConnections = await Api.ListIdentityCheckConnectionsAsync();
-            foreach (var group in new[] { RiskRatings, Review, Screening, IdentityChecks })
+            foreach (var group in new[] { RiskRatings, Review, Screening, IdentityChecks, Monitoring, RecordKeeping })
             {
                 Reset(group);
             }
@@ -254,6 +324,12 @@
                 break;
             case IdentityChecks:
                 identityChecks = IdentityChecksForm.From(item.IdentityChecks, identityCheckConnections);
+                break;
+            case Monitoring:
+                monitoring = MonitoringForm.From(item.Monitoring);
+                break;
+            case RecordKeeping:
+                recordKeeping = RecordKeepingForm.From(item.RecordKeeping);
                 break;
         }
     }
@@ -339,6 +415,19 @@
                            UserAttributes="@(new Dictionary<string, object?> { ["data-save"] = group })">Save</MudButton>
             </div>
         </MudStack>;
+
+    /// <summary>A row of the monitoring numbers: one number per band, each bounded to the row's limits.</summary>
+    private RenderFragment BandRow(string label, BandNumbers numbers, NumberLimits limits, string field) =>
+        @<tr>
+            <td>@label</td>
+            <td>@BandField(() => numbers.Low, value => numbers.Low = value, limits, $"{field}-low")</td>
+            <td>@BandField(() => numbers.Medium, value => numbers.Medium = value, limits, $"{field}-medium")</td>
+            <td>@BandField(() => numbers.High, value => numbers.High = value, limits, $"{field}-high")</td>
+        </tr>;
+
+    private RenderFragment BandField(Func<int?> get, Action<int?> set, NumberLimits limits, string field) =>
+        @<MudNumericField T="int?" Value="get()" ValueChanged="set" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          HideSpinButtons="true" Min="limits.Min" Max="limits.Max" UserAttributes="@Attribute(field)" />;
 
     private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
 

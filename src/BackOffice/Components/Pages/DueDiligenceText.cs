@@ -52,6 +52,25 @@ public static class DueDiligenceText
 
     public const string ReviewStarting = "A new tenant starts with both changes and 12 months.";
 
+    public static readonly IReadOnlyList<string> MonitoringSentences =
+    [
+        "The band is that of the risk rating a customer was approved with. A customer with no approved record is watched with the numbers of High.",
+        "The check runs every 15 minutes and reads these settings then. A fact that was already checked is not checked again, and an alert keeps the numbers it was raised with.",
+        "Advisers of the firm do not read these numbers."
+    ];
+
+    public const string MonitoringStarting =
+        "A new tenant starts with all five rules; 200, 150 and 100 percent; 7, 14 and 30 days; 50 percent; 7, 14 and 30 days.";
+
+    public static readonly IReadOnlyList<string> RecordKeepingSentences =
+    [
+        "The platform takes no number of years below 5.",
+        "Both numbers are read each time a page, a due diligence file or the register is made. A change moves the keep-until day of every customer whose relationship has ended, and writes nothing. Nothing is removed on that day.",
+        "A record that is overdue is said so on the due diligence file and in the register. Nothing stops because of it."
+    ];
+
+    public const string RecordKeepingStarting = "A new tenant starts with 5 years and 30 days.";
+
     /// <summary>S7: the starting line of a group with the note.</summary>
     public static string Starting(string line) => $"{line} {StartingNote}";
 
