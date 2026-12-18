@@ -86,12 +86,34 @@ export async function makeDueDiligenceFile(
 }
 
 /**
- * The name the portal sets, since the BFF's proxy passes no `Content-Disposition` (point 4): the id of the Customer and
- * the UTC day, `.pdf` or `.zip` by the content type. It holds no name of a person.
+ * adviser-portal-due-diligence-reliance "Make a file for another firm": due-diligence-reliance R24, the reliance file
+ * for an outward arrangement in force, made as the due diligence file is.
  */
-export function dueDiligenceFileName(customerId: string, contentType: string, now: Date = new Date()): string {
+export async function makeRelianceFile(
+  customerId: string,
+  body: { arrangement: string | null; copies: boolean; requestedOn: string | null; reason: string },
+): Promise<FileCall<{ bytes: ArrayBuffer; contentType: string }>> {
+  const response = await fetch(`/api${dueDiligencePath(customerId)}/reliance-file`, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-MyWealth-Request": "1", Accept: "application/pdf, application/zip, application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    return refusal(response);
+  }
+  return { ok: true, value: { bytes: await response.arrayBuffer(), contentType: response.headers.get("Content-Type") ?? "" } };
+}
+
+/**
+ * The name the portal sets, since the BFF's proxy passes no `Content-Disposition` (point 4): the id of the Customer and
+ * the UTC day, `.pdf` or `.zip` by the content type. It holds no name of a person. A reliance file is named
+ * `reliance-file-…` (adviser-portal-due-diligence-reliance RL12).
+ */
+export function dueDiligenceFileName(customerId: string, contentType: string, now: Date = new Date(), prefix = "due-diligence-file"): string {
   const day = now.toISOString().slice(0, 10).replaceAll("-", "");
-  return `due-diligence-file-${customerId}-${day}.${contentType.includes("zip") ? "zip" : "pdf"}`;
+  return `${prefix}-${customerId}-${day}.${contentType.includes("zip") ? "zip" : "pdf"}`;
 }
 
 /** Saves bytes through the browser: an object URL and a link that downloads it, revoked once the save has started. */
