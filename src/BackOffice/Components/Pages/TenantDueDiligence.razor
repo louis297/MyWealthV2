@@ -1,0 +1,9 @@
+@page "/tenants/{Id:guid}/due-diligence"
+@inject IPlatformApi Api
+
+<PageTitle>Due diligence settings</PageTitle>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+}
