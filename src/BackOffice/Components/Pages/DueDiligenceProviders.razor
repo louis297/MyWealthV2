@@ -2,3 +2,82 @@
 @inject IPlatformApi Api
 
 <PageTitle>Due diligence providers</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Due diligence providers</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">Configured connections to screening providers and to identity check providers. A tenant names one of each, or none, in its due diligence settings.</MudText>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="my-4">@error</MudAlert>
+}
+else if (screening is not null && identityChecks is not null)
+{
+    <MudText Typo="Typo.h5" Class="mt-6 mb-2">Screening</MudText>
+    @if (screening.Count == 0)
+    {
+        <MudText>No screening connection is configured. No firm can use a screening provider; people of a firm record their own searches.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true">
+            @Head
+            <tbody>
+            @foreach (var connection in screening)
+            {
+                @Row((connection.Name, connection.Adapter, connection.Country, connection.CountryName, connection.Checks))
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Identity checks</MudText>
+    @if (identityChecks.Count == 0)
+    {
+        <MudText>No identity check connection is configured. No firm can ask for an identity check on the platform.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true">
+            @Head
+            <tbody>
+            @foreach (var connection in identityChecks)
+            {
+                @Row((connection.Name, connection.Adapter, connection.Country, connection.CountryName, connection.Checks))
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    private IReadOnlyList<ScreeningConnectionItem>? screening;
+    private IReadOnlyList<IdentityCheckConnectionItem>? identityChecks;
+    private string? error;
+
+    private static readonly RenderFragment Head =
+        @<thead>
+            <tr><th>Name</th><th>Adapter</th><th title="Where the provider holds what it is sent">Country</th><th>Checks</th></tr>
+        </thead>;
+
+    private static readonly RenderFragment<(string Name, string Adapter, string Country, string? CountryName, ProviderChecksItem? Checks)> Row =
+        connection =>
+            @<tr>
+                <td>@connection.Name</td>
+                <td>@connection.Adapter</td>
+                <td>@DueDiligenceText.Country(connection.Country, connection.CountryName)</td>
+                <td>@DueDiligenceText.Checks(connection.Checks)</td>
+            </tr>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            screening = await Api.ListScreeningConnectionsAsync();
+            identityChecks = await Api.ListIdentityCheckConnectionsAsync();
+        }
+        catch (PlatformApiException exception)
+        {
+            error = exception.Message;
+        }
+    }
+}
