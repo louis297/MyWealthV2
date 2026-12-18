@@ -21,6 +21,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Adviser Portal — Identity check pages](adviser-portal/adviser-portal-due-diligence-identity-checks.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Reliance pages](adviser-portal/adviser-portal-due-diligence-reliance.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
+| 2026-12-18 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | review | backoffice |
+| 2026-12-18 | [Back Office](backoffice/README.md) | accepted | backoffice |
+| 2026-12-18 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-12-17 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Screening pages](adviser-portal/adviser-portal-due-diligence-screening.md) | accepted | adviser-portal |
@@ -72,7 +75,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-17 | [Documentation](README.md) | draft | . |
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
-| 2026-12-17 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-17 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-16 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
@@ -185,7 +187,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-03 | [Adviser Portal — Period close](adviser-portal/adviser-portal-period-close.md) | accepted | adviser-portal |
 | 2026-12-03 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-02 | [Back Office — Advisory fee runs](backoffice/back-office-advisory-fees.md) | accepted | backoffice |
-| 2026-12-02 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
 | 2026-12-02 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
