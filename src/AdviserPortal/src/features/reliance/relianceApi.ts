@@ -41,6 +41,30 @@ export function arrangementsQuery({ direction, status, basis, search, page, page
   return `/reliance-arrangements?${parts.join("&")}`;
 }
 
+/** due-diligence-reliance R8: the seven fields of a new arrangement. */
+export type NewArrangementBody = {
+  direction: string;
+  basis: string;
+  firmName: string;
+  country: string;
+  registration: string | null;
+  agreedOn: string;
+  note: string | null;
+};
+
+/** due-diligence-reliance R9: a change; the direction and the basis are fixed. */
+export type ChangeArrangementBody = {
+  firmName: string;
+  country: string;
+  registration: string | null;
+  agreedOn: string;
+  note: string | null;
+  rowVersion: string;
+};
+
+/** due-diligence-reliance R10: an end. */
+export type EndArrangementBody = { endedOn: string; note: string; rowVersion: string };
+
 export const relianceApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getRelianceArrangements: builder.query<PagedList<RelianceArrangement>, ArrangementsArgs>({
@@ -51,7 +75,26 @@ export const relianceApi = api.injectEndpoints({
       query: (id) => `/reliance-arrangements/${id}`,
       providesTags: ["RelianceArrangements"],
     }),
+    recordRelianceArrangement: builder.mutation<{ id: string }, NewArrangementBody>({
+      query: (body) => ({ url: "/reliance-arrangements", method: "POST", body }),
+      invalidatesTags: ["RelianceArrangements"],
+    }),
+    changeRelianceArrangement: builder.mutation<void, { id: string; body: ChangeArrangementBody }>({
+      query: ({ id, body }) => ({ url: `/reliance-arrangements/${id}`, method: "PUT", body }),
+      invalidatesTags: ["RelianceArrangements"],
+    }),
+    endRelianceArrangement: builder.mutation<void, { id: string; body: EndArrangementBody }>({
+      query: ({ id, body }) => ({ url: `/reliance-arrangements/${id}/end`, method: "POST", body }),
+      // An end may make records due for review at the next check (R21): the review is read again.
+      invalidatesTags: ["RelianceArrangements", "Review", "ReviewReasons"],
+    }),
   }),
 });
 
-export const { useGetRelianceArrangementsQuery, useGetRelianceArrangementQuery } = relianceApi;
+export const {
+  useGetRelianceArrangementsQuery,
+  useGetRelianceArrangementQuery,
+  useRecordRelianceArrangementMutation,
+  useChangeRelianceArrangementMutation,
+  useEndRelianceArrangementMutation,
+} = relianceApi;
