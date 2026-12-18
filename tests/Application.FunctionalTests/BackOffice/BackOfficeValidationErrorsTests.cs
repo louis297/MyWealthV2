@@ -23,6 +23,24 @@ public class BackOfficeValidationErrorsTests
         errors.Count.ShouldBe(2);
     }
 
+    /// <summary>Back-office-due-diligence BO-D3: the six members of a tenant's due diligence settings.</summary>
+    [Test]
+    public void BadRequestOfATenant_GivesEachDueDiligenceMember()
+    {
+        var exception = new PlatformApiException(400, """
+            {"status":400,"errors":{"RiskRatings":["r"],"Review":["v"],"Screening":["s"],"IdentityChecks":["i"],"Monitoring":["m"],"RecordKeeping":["k"]}}
+            """);
+
+        var errors = ValidationErrors.From(exception);
+
+        errors["RiskRatings"].ShouldBe("r");
+        errors["Review"].ShouldBe("v");
+        errors["Screening"].ShouldBe("s");
+        errors["IdentityChecks"].ShouldBe("i");
+        errors["Monitoring"].ShouldBe("m");
+        errors["RecordKeeping"].ShouldBe("k");
+    }
+
     [TestCase(400, """{"title":"Tenant is disabled","code":"disabled","target":"tenant"}""")]
     [TestCase(409, """{"title":"Stale","code":"stale_row_version","errors":{"RowVersion":["stale"]}}""")]
     [TestCase(400, "not json")]

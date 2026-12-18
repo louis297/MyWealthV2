@@ -58,7 +58,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The record keeping settings of a Tenant. A SystemAdmin writes them; the Back Office form is a spec of its own.
+- The record keeping settings of a Tenant. A SystemAdmin writes them; the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 - A filter of the Customers list by an ended relationship. The list takes none (R10).
 - "Overdue for review" on a page. The file and the register print it (R13).
 - Removing anything on or after the keep-until day. Candidate KY16.
@@ -351,7 +351,7 @@ The paths are under `src/AdviserPortal/src/`. The fixtures are those of `test/du
 
 ## Still open
 
-- The record keeping settings of a Tenant in the Back Office.
+- The record keeping settings of a Tenant in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 - A filter of the Customers list by an ended relationship.
 - "Overdue for review" on a page.
 - A rule of the BFF's proxy for `Content-Disposition`.
@@ -388,3 +388,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | Landed as written, in five cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
 | 2026-12-18 | "The due diligence file": the second button, "Make a file for another firm", drawn in [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md). "Out": the reliance file leaves it. That spec is accepted, not landed |
 | 2026-12-18 | The second button, "Make a file for another firm", landed as written, by [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md). No rule changed |
+| 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |
+| 2026-12-18 | The Back Office pages of [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) landed as written. No rule changed |

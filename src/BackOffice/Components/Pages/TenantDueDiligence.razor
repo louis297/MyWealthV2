@@ -1,0 +1,435 @@
+@page "/tenants/{Id:guid}/due-diligence"
+@inject IPlatformApi Api
+
+<PageTitle>Due diligence settings</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && ratings is not null && review is not null && screening is not null && identityChecks is not null && monitoring is not null && recordKeeping is not null)
+{
+    <MudText Typo="Typo.h4">Due diligence settings</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2"><MudLink Href="@TenantPage">@item.Name</MudLink></MudText>
+    <MudStack Row="true" Spacing="4" Class="mb-4" AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.body2">@DueDiligenceText.WhoDecidesBefore<MudLink Href="@TenantPage" Typo="Typo.body2">@DueDiligenceText.WhoDecidesLink</MudLink>@DueDiligenceText.WhoDecidesAfter</MudText>
+        <MudLink Href="/due-diligence-providers" Typo="Typo.body2">Providers</MudLink>
+    </MudStack>
+
+    @* Risk ratings (due-diligence-decision R23 to R25, BO-D5 to BO-D8). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="risk-ratings">
+        <MudText Typo="Typo.h5" Class="mb-2">Risk ratings</MudText>
+        <MudStack Spacing="3">
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead>
+                    <tr><th>Name</th><th>Band</th><th>Needs the enhanced level</th><th>Review every (months)</th><th></th></tr>
+                </thead>
+                <tbody>
+                @for (var i = 0; i < ratings.Rows.Count; i++)
+                {
+                    var index = i;
+                    var row = ratings.Rows[index];
+                    <tr @key="row">
+                        <td>
+                            <MudTextField T="string" @bind-Value="row.Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          MaxLength="RiskRatingsForm.NameLength" Immediate="true"
+                                          UserAttributes="@Attribute($"rating-name-{index}")" />
+                        </td>
+                        <td>
+                            <MudSelect T="string" Value="row.Band" ValueChanged="@(band => ratings.SetBand(row, band))"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense" UserAttributes="@Attribute($"rating-band-{index}")">
+                                @foreach (var band in RiskRatingsForm.Bands)
+                                {
+                                    <MudSelectItem T="string" Value="@band">@band</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </td>
+                        <td>
+                            <MudCheckBox T="bool" @bind-Value="row.RequiresEnhanced" UserAttributes="@Attribute($"rating-enhanced-{index}")" />
+                        </td>
+                        <td>
+                            <MudNumericField T="int?" @bind-Value="row.ReviewMonths" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                             HideSpinButtons="true" Clearable="true"
+                                             Min="DueDiligenceLimits.ReviewMonths.Min" Max="DueDiligenceLimits.ReviewMonths.Max"
+                                             UserAttributes="@Attribute($"rating-months-{index}")" />
+                        </td>
+                        <td>
+                            <MudStack Row="true" Spacing="1">
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(!ratings.CanMoveUp(index))"
+                                           OnClick="@(() => ratings.MoveUp(index))" UserAttributes="@Action($"up-{index}")">Up</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(!ratings.CanMoveDown(index))"
+                                           OnClick="@(() => ratings.MoveDown(index))" UserAttributes="@Action($"down-{index}")">Down</MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="@(!ratings.CanRemove)"
+                                           OnClick="@(() => ratings.Remove(index))" UserAttributes="@Action($"remove-{index}")">Remove</MudButton>
+                            </MudStack>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </MudSimpleTable>
+            <div>
+                <MudButton Variant="Variant.Outlined" Disabled="@(!ratings.CanAdd)" OnClick="ratings.Add" UserAttributes="@Action("add-rating")">Add rating</MudButton>
+            </div>
+            @foreach (var sentence in DueDiligenceText.RiskRatingSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.RiskRatingsStarting)</MudText>
+            @if (ratingsConfirm is not null)
+            {
+                @* BO-D8: a Save that takes names off the list waits for this step, in place of the Save button. *@
+                <MudAlert Severity="Severity.Warning">@ratingsConfirm</MudAlert>
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(saving is not null)" OnClick="SaveRatingsAsync"
+                               UserAttributes="@(new Dictionary<string, object?> { ["data-save"] = "risk-ratings-confirm" })">Save the list</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => ratingsConfirm = null)">Cancel</MudButton>
+                </MudStack>
+            }
+            else
+            {
+                @GroupEnd(RiskRatings, ratings.CanSave, AskToSaveRatingsAsync)
+            }
+        </MudStack>
+    </MudPaper>
+
+    @* Review (due-diligence-review R10 to R16b, R30, BO-D9). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="review">
+        <MudText Typo="Typo.h5" Class="mb-2">Review</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudStack Spacing="0">
+                <MudText Typo="Typo.subtitle2">Changes that raise a review reason</MudText>
+                @foreach (var change in review.Changes)
+                {
+                    <MudCheckBox T="bool" @bind-Value="change.Ticked" Label="@change.Label" UserAttributes="@Attribute($"review-{change.Name}")" />
+                }
+            </MudStack>
+            <MudNumericField T="int?" @bind-Value="review.EnhancedReviewMonths" Label="Review a record approved at the enhanced level every (months)"
+                             Variant="Variant.Outlined" HideSpinButtons="true" Clearable="true"
+                             Min="DueDiligenceLimits.EnhancedReviewMonths.Min" Max="DueDiligenceLimits.EnhancedReviewMonths.Max"
+                             UserAttributes="@Attribute("enhanced-review-months")" />
+            @foreach (var sentence in DueDiligenceText.ReviewSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.ReviewStarting)</MudText>
+            @GroupEnd(Review, review.CanSave, () => SaveAsync(Review, DueDiligenceSave.Review, new TenantDueDiligenceUpdate(Review: review.ToBody())))
+        </MudStack>
+    </MudPaper>
+
+    @* Screening (due-diligence-screening R6, BO-D10 to BO-D12). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="screening">
+        <MudText Typo="Typo.h5" Class="mb-2">Screening</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudSelect T="string" @bind-Value="screening.Provider.Value" Label="Screening provider" Variant="Variant.Outlined"
+                       ToStringFunc="screening.Provider.Label" UserAttributes="@Attribute("screening-connection")">
+                @foreach (var option in screening.Provider.Options)
+                {
+                    <MudSelectItem T="string" Value="@option">@screening.Provider.Label(option)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (screening.Provider.CountryLine is { } screeningCountry)
+            {
+                <MudText Typo="Typo.caption">@screeningCountry</MudText>
+            }
+            @if (screening.Provider.NoneConfigured is { } noScreening)
+            {
+                <MudText Typo="Typo.body2">@noScreening</MudText>
+            }
+            <MudCheckBox T="bool" @bind-Value="screening.ApprovalWaits" Label="An approval waits for a screening"
+                         UserAttributes="@Attribute("approval-waits")" />
+            <MudNumericField T="int?" @bind-Value="screening.RepeatDays" Label="Screen approved customers again every (days)"
+                             Variant="Variant.Outlined" HideSpinButtons="true" Clearable="true"
+                             Min="DueDiligenceLimits.RepeatDays.Min" Max="DueDiligenceLimits.RepeatDays.Max"
+                             UserAttributes="@Attribute("repeat-days")" />
+            @foreach (var notice in screening.Notices)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@notice</MudAlert>
+            }
+            @foreach (var sentence in DueDiligenceText.ScreeningSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.ScreeningStarting)</MudText>
+            @GroupEnd(Screening, screening.CanSave, () => SaveAsync(Screening, DueDiligenceSave.Screening, new TenantDueDiligenceUpdate(Screening: screening.ToBody())))
+        </MudStack>
+    </MudPaper>
+
+    @* Identity checks (due-diligence-identity-checks R6, BO-D12, BO-D13). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="identity-checks">
+        <MudText Typo="Typo.h5" Class="mb-2">Identity checks</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudSelect T="string" @bind-Value="identityChecks.Provider.Value" Label="Identity check provider" Variant="Variant.Outlined"
+                       ToStringFunc="identityChecks.Provider.Label" UserAttributes="@Attribute("identity-check-connection")">
+                @foreach (var option in identityChecks.Provider.Options)
+                {
+                    <MudSelectItem T="string" Value="@option">@identityChecks.Provider.Label(option)</MudSelectItem>
+                }
+            </MudSelect>
+            @if (identityChecks.Provider.CountryLine is { } identityCountry)
+            {
+                <MudText Typo="Typo.caption">@identityCountry</MudText>
+            }
+            @if (identityChecks.Provider.NoneConfigured is { } noIdentityChecks)
+            {
+                <MudText Typo="Typo.body2">@noIdentityChecks</MudText>
+            }
+            @foreach (var notice in identityChecks.Notices)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@notice</MudAlert>
+            }
+            @foreach (var sentence in DueDiligenceText.IdentityCheckSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.IdentityChecksStarting)</MudText>
+            @GroupEnd(IdentityChecks, true, () => SaveAsync(IdentityChecks, DueDiligenceSave.IdentityChecks, new TenantDueDiligenceUpdate(IdentityChecks: identityChecks.ToBody())))
+        </MudStack>
+    </MudPaper>
+
+    @* Account monitoring (account-monitoring R10 to R16, R30 to R32, BO-D14). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="monitoring">
+        <MudText Typo="Typo.h5" Class="mb-2">Account monitoring</MudText>
+        <MudStack Spacing="3">
+            <MudStack Spacing="0">
+                @foreach (var rule in monitoring.Rules)
+                {
+                    <MudCheckBox T="bool" @bind-Value="rule.Ticked" Label="@rule.Label" UserAttributes="@Attribute($"monitoring-{rule.Name}")" />
+                }
+            </MudStack>
+            @if (monitoring.NoRuleNotice is { } noRule)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true">@noRule</MudAlert>
+            }
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead>
+                    <tr><th></th><th>Low</th><th>Medium</th><th>High</th></tr>
+                </thead>
+                <tbody>
+                    @BandRow("Expected deposits: alert when the deposits of 365 days pass this percent of the expected amount",
+                        monitoring.ExpectedDepositsPercent, DueDiligenceLimits.ExpectedDepositsPercent, "expected-deposits-percent")
+                    @BandRow("In and out: days before a withdrawal that are looked at",
+                        monitoring.InAndOutDays, DueDiligenceLimits.InAndOutDays, "in-and-out-days")
+                    @BandRow("New payee: alert when a withdrawal is asked for within this many days after its bank account was verified",
+                        monitoring.NewPayeeDays, DueDiligenceLimits.NewPayeeDays, "new-payee-days")
+                    <tr>
+                        <td>In and out: alert when the smaller of money in and money out is at least this percent of the larger</td>
+                        <td colspan="3">
+                            <MudNumericField T="int?" @bind-Value="monitoring.InAndOutPercent" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                             HideSpinButtons="true" Style="max-width: 8rem;"
+                                             Min="DueDiligenceLimits.InAndOutPercent.Min" Max="DueDiligenceLimits.InAndOutPercent.Max"
+                                             UserAttributes="@Attribute("in-and-out-percent")" />
+                        </td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+            @foreach (var sentence in DueDiligenceText.MonitoringSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.MonitoringStarting)</MudText>
+            @GroupEnd(Monitoring, monitoring.CanSave, () => SaveAsync(Monitoring, DueDiligenceSave.Monitoring, new TenantDueDiligenceUpdate(Monitoring: monitoring.ToBody())))
+        </MudStack>
+    </MudPaper>
+
+    @* Record keeping (due-diligence-file-and-register R9, R11 to R13, BO-D15). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="record-keeping">
+        <MudText Typo="Typo.h5" Class="mb-2">Record keeping</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudNumericField T="int?" @bind-Value="recordKeeping.RetentionYears" Label="Keep records for (years) after the end of a business relationship"
+                             Variant="Variant.Outlined" HideSpinButtons="true"
+                             Min="DueDiligenceLimits.RetentionYears.Min" Max="DueDiligenceLimits.RetentionYears.Max"
+                             UserAttributes="@Attribute("retention-years")" />
+            <MudNumericField T="int?" @bind-Value="recordKeeping.ReviewOverdueDays" Label="A record that is due for review is overdue after (days)"
+                             Variant="Variant.Outlined" HideSpinButtons="true"
+                             Min="DueDiligenceLimits.ReviewOverdueDays.Min" Max="DueDiligenceLimits.ReviewOverdueDays.Max"
+                             UserAttributes="@Attribute("review-overdue-days")" />
+            @foreach (var sentence in DueDiligenceText.RecordKeepingSentences)
+            {
+                <MudText Typo="Typo.caption">@sentence</MudText>
+            }
+            <MudText Typo="Typo.caption">@DueDiligenceText.Starting(DueDiligenceText.RecordKeepingStarting)</MudText>
+            @GroupEnd(RecordKeeping, recordKeeping.CanSave, () => SaveAsync(RecordKeeping, DueDiligenceSave.RecordKeeping, new TenantDueDiligenceUpdate(RecordKeeping: recordKeeping.ToBody())))
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private const string RiskRatings = "risk-ratings";
+    private const string Review = "review";
+    private const string Screening = "screening";
+    private const string IdentityChecks = "identity-checks";
+    private const string Monitoring = "monitoring";
+    private const string RecordKeeping = "record-keeping";
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TenantItem? item;
+    private IReadOnlyList<ScreeningConnectionItem> screeningConnections = [];
+    private IReadOnlyList<IdentityCheckConnectionItem> identityCheckConnections = [];
+    private RiskRatingsForm? ratings;
+    private string? ratingsConfirm;
+    private ReviewForm? review;
+    private ScreeningForm? screening;
+    private IdentityChecksForm? identityChecks;
+    private MonitoringForm? monitoring;
+    private RecordKeepingForm? recordKeeping;
+    private string? error;
+    private string? saving;
+    private readonly HashSet<string> saved = [];
+    private readonly Dictionary<string, string> groupErrors = [];
+
+    private string TenantPage => $"/tenants/{Id}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // S1: the three reads.
+            item = await Api.GetTenantAsync(Id);
+            screeningConnections = await Api.ListScreeningConnectionsAsync();
+            identityCheckConnections = await Api.ListIdentityCheckConnectionsAsync();
+            foreach (var group in new[] { RiskRatings, Review, Screening, IdentityChecks, Monitoring, RecordKeeping })
+            {
+                Reset(group);
+            }
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+
+    /// <summary>S3: a group is set from the item it was last read from; the others keep what was typed.</summary>
+    private void Reset(string group)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        switch (group)
+        {
+            case RiskRatings:
+                ratings = RiskRatingsForm.From(item.RiskRatings);
+                ratingsConfirm = null;
+                break;
+            case Review:
+                review = ReviewForm.From(item.Review);
+                break;
+            case Screening:
+                screening = ScreeningForm.From(item.Screening, screeningConnections);
+                break;
+            case IdentityChecks:
+                identityChecks = IdentityChecksForm.From(item.IdentityChecks, identityCheckConnections);
+                break;
+            case Monitoring:
+                monitoring = MonitoringForm.From(item.Monitoring);
+                break;
+            case RecordKeeping:
+                recordKeeping = RecordKeepingForm.From(item.RecordKeeping);
+                break;
+        }
+    }
+
+    /// <summary>S2 to S4: one PUT with the name as read, the rowVersion and the group; after the 204 the item is read
+    /// again and the group set from it.</summary>
+    private async Task SaveAsync(string group, string member, TenantDueDiligenceUpdate update)
+    {
+        if (item is null || saving is not null)
+        {
+            return;
+        }
+
+        saving = group;
+        saved.Remove(group);
+        groupErrors.Remove(group);
+        error = null;
+        try
+        {
+            await Api.UpdateTenantDueDiligenceAsync(Id, item.Name, item.RowVersion, update);
+            item = await Api.GetTenantAsync(Id);
+            Reset(group);
+            saved.Add(group);
+        }
+        catch (PlatformApiException exception)
+        {
+            var refusal = DueDiligenceSave.Refusal(exception, member);
+            if (refusal.AtGroup is { } atGroup)
+            {
+                groupErrors[group] = atGroup;
+            }
+            else
+            {
+                error = refusal.AboveGroups;
+            }
+        }
+        finally
+        {
+            saving = null;
+        }
+    }
+
+    /// <summary>BO-D8: a Save of the ratings that takes no name off sends at once; one that does shows the confirm step.</summary>
+    private async Task AskToSaveRatingsAsync()
+    {
+        if (ratings?.ConfirmSentence() is { } confirm)
+        {
+            saved.Remove(RiskRatings);
+            ratingsConfirm = confirm;
+            return;
+        }
+
+        await SaveRatingsAsync();
+    }
+
+    private async Task SaveRatingsAsync()
+    {
+        if (ratings is null)
+        {
+            return;
+        }
+
+        await SaveAsync(RiskRatings, DueDiligenceSave.RiskRatings, new TenantDueDiligenceUpdate(RiskRatings: ratings.ToBody()));
+        if (groupErrors.ContainsKey(RiskRatings) || error is not null)
+        {
+            ratingsConfirm = null;
+        }
+    }
+
+    /// <summary>The end of a group: its refusal, "Saved." and its Save.</summary>
+    private RenderFragment GroupEnd(string group, bool canSave, Func<Task> save) =>
+        @<MudStack Spacing="1">
+            @if (groupErrors.TryGetValue(group, out var refusal))
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@refusal</MudText>
+            }
+            @if (saved.Contains(group))
+            {
+                <MudText Typo="Typo.body2" Color="Color.Success">@DueDiligenceSave.Saved</MudText>
+            }
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="save" Disabled="@(!canSave || saving is not null)"
+                           UserAttributes="@(new Dictionary<string, object?> { ["data-save"] = group })">Save</MudButton>
+            </div>
+        </MudStack>;
+
+    /// <summary>A row of the monitoring numbers: one number per band, each bounded to the row's limits.</summary>
+    private RenderFragment BandRow(string label, BandNumbers numbers, NumberLimits limits, string field) =>
+        @<tr>
+            <td>@label</td>
+            <td>@BandField(() => numbers.Low, value => numbers.Low = value, limits, $"{field}-low")</td>
+            <td>@BandField(() => numbers.Medium, value => numbers.Medium = value, limits, $"{field}-medium")</td>
+            <td>@BandField(() => numbers.High, value => numbers.High = value, limits, $"{field}-high")</td>
+        </tr>;
+
+    private RenderFragment BandField(Func<int?> get, Action<int?> set, NumberLimits limits, string field) =>
+        @<MudNumericField T="int?" Value="get()" ValueChanged="set" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          HideSpinButtons="true" Min="limits.Min" Max="limits.Max" UserAttributes="@Attribute(field)" />;
+
+    private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
+
+    private static Dictionary<string, object?> Action(string action) => new() { ["data-action"] = action };
+}

@@ -11,7 +11,77 @@ public sealed record TenantItem(
     string? BrokerConnection = null,
     DateOnly? ClosedThrough = null,
     FirmDetailsItem? FirmDetails = null,
-    ComplianceItem? Compliance = null);
+    ComplianceItem? Compliance = null,
+    IReadOnlyList<RiskRatingItem>? RiskRatings = null,
+    ScreeningSettingsItem? Screening = null,
+    IdentityChecksItem? IdentityChecks = null,
+    ReviewSettingsItem? Review = null,
+    MonitoringSettingsItem? Monitoring = null,
+    RecordKeepingItem? RecordKeeping = null);
+
+/// <summary>Due-diligence-decision R23, due-diligence-enhanced R33, due-diligence-review R31: one risk rating of a
+/// tenant, in the order of the list. Also the body of a rating on <c>PUT /tenants/{id}</c>.</summary>
+public sealed record RiskRatingItem(string Name, string Band, bool RequiresEnhanced, int? ReviewMonths);
+
+/// <summary>Due-diligence-screening R46: <c>screening</c> on the tenant item, with the country of the connection.</summary>
+public sealed record ScreeningSettingsItem(
+    string? Connection,
+    bool ApprovalWaits,
+    int? RepeatDays,
+    string? Country = null,
+    string? CountryName = null);
+
+/// <summary>Due-diligence-identity-checks R35: <c>identityChecks</c> on the tenant item.</summary>
+public sealed record IdentityChecksItem(string? Connection, string? Country = null, string? CountryName = null);
+
+/// <summary>Due-diligence-review R30: <c>review</c> on the tenant item and on <c>PUT /tenants/{id}</c>.</summary>
+public sealed record ReviewSettingsItem(IReadOnlyList<string> Changes, int? EnhancedReviewMonths);
+
+/// <summary>Account-monitoring R30: one number per band.</summary>
+public sealed record BandNumbersItem(int Low, int Medium, int High);
+
+/// <summary>Account-monitoring R30, R33: <c>monitoring</c> on the tenant item and on <c>PUT /tenants/{id}</c>.</summary>
+public sealed record MonitoringSettingsItem(
+    IReadOnlyList<string> Rules,
+    BandNumbersItem ExpectedDepositsPercent,
+    BandNumbersItem InAndOutDays,
+    int InAndOutPercent,
+    BandNumbersItem NewPayeeDays);
+
+/// <summary>Due-diligence-file-and-register R11: <c>recordKeeping</c> on the tenant item and on
+/// <c>PUT /tenants/{id}</c>.</summary>
+public sealed record RecordKeepingItem(int RetentionYears, int ReviewOverdueDays);
+
+/// <summary>Due-diligence-screening R6: <c>screening</c> as <c>PUT /tenants/{id}</c> takes it, with exactly three
+/// members.</summary>
+public sealed record ScreeningSettingsInput(string? Connection, bool ApprovalWaits, int? RepeatDays);
+
+/// <summary>Due-diligence-identity-checks R6: <c>identityChecks</c> as <c>PUT /tenants/{id}</c> takes it.</summary>
+public sealed record IdentityChecksInput(string? Connection);
+
+/// <summary>Back-office-due-diligence S2: the one group a Save writes. Exactly one member is set; the others are left
+/// out of the body.</summary>
+public sealed record TenantDueDiligenceUpdate(
+    IReadOnlyList<RiskRatingItem>? RiskRatings = null,
+    ReviewSettingsItem? Review = null,
+    ScreeningSettingsInput? Screening = null,
+    IdentityChecksInput? IdentityChecks = null,
+    MonitoringSettingsItem? Monitoring = null,
+    RecordKeepingItem? RecordKeeping = null);
+
+/// <summary>Due-diligence-screening R23, due-diligence-identity-checks R22: the state of the last send to a provider,
+/// null until the first one was tried.</summary>
+public sealed record ProviderChecksItem(DateTimeOffset? LastSucceededAt, DateTimeOffset? LastFailedAt, string? LastFailure);
+
+/// <summary>Due-diligence-screening R7: a configured screening connection.</summary>
+public sealed record ScreeningConnectionItem(string Name, string Adapter, string Country, string? CountryName, ProviderChecksItem? Checks);
+
+public sealed record ScreeningConnectionPage(IReadOnlyList<ScreeningConnectionItem> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>Due-diligence-identity-checks R7: a configured identity check connection.</summary>
+public sealed record IdentityCheckConnectionItem(string Name, string Adapter, string Country, string? CountryName, ProviderChecksItem? Checks);
+
+public sealed record IdentityCheckConnectionPage(IReadOnlyList<IdentityCheckConnectionItem> Items, int Page, int PageSize, int TotalCount);
 
 /// <summary>Compliance-role R14 (BO39): whether only the compliance officers of the tenant hold the compliance
 /// permissions.</summary>

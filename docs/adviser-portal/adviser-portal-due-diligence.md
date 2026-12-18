@@ -3,7 +3,7 @@ title: Adviser Portal — Due diligence pages
 status: accepted
 language: en
 created: 2026-12-14
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -81,7 +81,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - A count or a list of records "in preparation for longer than a number of days". The list shows since when; a number of days is a choice of the firm, and its setting comes with the settings of KY7 (point 5).
 - A help text that sets out the pathways of the Identity Verification Code of Practice 2026. The form says what each method records (point 13).
 - A download of a copy to the person's disk. A copy is shown in the page (point 9).
-- A form for the risk ratings of a firm. A SystemAdmin writes them with the Tenant; the Back Office form is a spec of its own (due-diligence-decision §9).
+- A form for the risk ratings of a firm. A SystemAdmin writes them with the Tenant; the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 - A mark of a restricted Customer on the page of an account, on Place order and on the transfer forms. They show the server's refusal, as today (point 16).
 - Anything for an Adviser on the Dashboard. An Adviser finds returned and declined records with the filter of the Customers list.
 - A notice to anyone, an email, a reminder.
@@ -722,7 +722,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - Something for an Adviser on the Dashboard: records returned to them, and records declined.
 - A download of a copy.
 - A print view of a submission.
-- The Back Office form for the risk ratings of a firm.
+- The Back Office form for the risk ratings of a firm: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 - Rule R25 on the Customer Portal BFF. 
 - The pages of KY5 to KY11 for a holder of the compliance permissions: they ask `compliancePermissions` of the current user and not the role ([compliance-role.md](../features/compliance-role.md) R24, §9; accepted 2026-12-17, landed 2026-12-17). The pages of an account and of what moved on it for a ComplianceOfficer are [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) (accepted 2026-12-18).
 - Whether Firefox and Safari frame a PDF from an object URL under the BFF's frame policy, as Chromium does.
@@ -807,3 +807,5 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-18 | [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) | The clauses of DD6, DD11 and DD20 landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | DD1: the customer page of a ComplianceOfficer has three tabs. "Still open": the pages of an account for the role leave it. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The clause of DD1 landed as written. No rule changed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | "Out" and "Still open": the Back Office form is that file. No rule changed. Accepted, not landed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |

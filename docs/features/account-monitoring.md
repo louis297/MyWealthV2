@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-16
-last_updated: 2026-12-17
+last_updated: 2026-12-18
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -595,7 +595,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the settings of a Tenant. The staff pages are [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) (accepted 2026-12-18, landed 2026-12-18). What the first has to cover: the list of alerts for a TenantAdmin, with a count beside "Waiting for someone"; an alert with its detail in words, its subject as a link, and the earlier alerts of the Customer; the closing of one alert and of several, with the two outcomes said plainly (R22 to R24); "Tell the firm" on the customer page for an Adviser, with words that say that no answer comes back; the account activity on the customer page, beside the expectation; the suspicion records for the people with the permission, on pages that no other page links to with a count or a mark; and words that say what a rule can and cannot tell (R7, R29). It also adds the prefixes `/monitoring-alerts` and `/suspicion-records` to the Adviser Portal BFF. The Customer Portal has no change (R37).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the settings of a Tenant, [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18). The staff pages are [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) (accepted 2026-12-18, landed 2026-12-18). What the first has to cover: the list of alerts for a TenantAdmin, with a count beside "Waiting for someone"; an alert with its detail in words, its subject as a link, and the earlier alerts of the Customer; the closing of one alert and of several, with the two outcomes said plainly (R22 to R24); "Tell the firm" on the customer page for an Adviser, with words that say that no answer comes back; the account activity on the customer page, beside the expectation; the suspicion records for the people with the permission, on pages that no other page links to with a count or a mark; and words that say what a rule can and cannot tell (R7, R29). It also adds the prefixes `/monitoring-alerts` and `/suspicion-records` to the Adviser Portal BFF. The Customer Portal has no change (R37).
 
 Since the staff pages landed (2026-12-18), a holder of the compliance permissions has the items Alerts, with a count of the open alerts that is also a line of "Waiting for someone", and Suspicion records; the list of alerts and the page of one say each alert in the words of its rule, with what the rule cannot tell, and close one alert or several of a Customer; "Tell the firm" in the header of the customer page raises an alert by hand, for an Adviser too; the tab Due diligence shows the account activity; the suspicion records have a list, a form and a page with their decision; and a review reason of the kind `MonitoringAlert` links to its alert. The Back Office tenant form still sends no `monitoring`, so a Tenant made there gets the starting value, and an update leaves it alone.
 
@@ -757,7 +757,7 @@ Four glossary terms are new, accepted with this spec, in [glossary.md](../glossa
 
 Still open, not this slice:
 
-- The pages (a portal spec in `adviser-portal/`, and the settings of a Tenant in the Back Office)
+- The settings of a Tenant in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18)
 - More rules: a single large amount, a payer that pays several Customers, an account that wakes, securities that come in and leave, a sale that is withdrawn at once
 - A list of payers that a firm has accepted for a Customer
 - A rule worked out inside a request, before a second person approves (point 3)
@@ -866,3 +866,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | §8: the prefixes are added by that file. §9: the staff pages are that file. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) | The staff pages landed. §9: the bullets of the pages until then are a paragraph of what the pages do now. No rule changed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the settings of a Tenant in the Back Office are that file. No rule changed. Accepted, not landed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |

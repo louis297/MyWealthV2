@@ -3,7 +3,7 @@ title: Adviser Portal — Screening pages
 status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -65,8 +65,8 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The screening settings of a Tenant. A SystemAdmin writes them; the Back Office form is a spec of its own. The pages show what the tenant item carries.
-- `GET /screening-connections`. It is the Back Office's.
+- The screening settings of a Tenant. A SystemAdmin writes them; the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18). The pages show what the tenant item carries.
+- `GET /screening-connections`. It is the Back Office's, on the page "Due diligence providers" of the same file.
 - Anything for an Adviser beyond the state of the screening. An Adviser reads that an answer is there and not what it says (R41).
 - A notice, an email, a reminder.
 - A page that reads again by itself while a screening waits (point 9).
@@ -476,7 +476,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Still open
 
-- The screening settings of a Tenant in the Back Office.
+- The screening settings of a Tenant in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 - Actions on the list of the firm's hits.
 - A page that reads again while a screening waits.
 - A recorded read of a hit (due-diligence-screening point 16; compliance-role, "Also decide").
@@ -543,3 +543,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-17 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-17 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
 | 2026-12-17 | "Out": the review reason of a match after an approval leaves it; [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md) (accepted 2026-12-17) shows it on the Review page, with a link to the Screening page |
+| 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |
+| 2026-12-18 | The Back Office pages of [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) landed as written. No rule changed |

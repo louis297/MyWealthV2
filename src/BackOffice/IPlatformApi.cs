@@ -13,6 +13,16 @@ public interface IPlatformApi
     /// <paramref name="compliance"/> sends no <c>compliance</c>.</summary>
     Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, ComplianceItem? compliance = null, CancellationToken cancellationToken = default);
 
+    /// <summary>Back-office-due-diligence S2: <c>PUT /tenants/{id}</c> with the name as read, the rowVersion and the one
+    /// group of <paramref name="update"/>, and nothing else of the tenant.</summary>
+    Task UpdateTenantDueDiligenceAsync(Guid id, string name, string rowVersion, TenantDueDiligenceUpdate update, CancellationToken cancellationToken = default);
+
+    /// <summary>Due-diligence-screening R7: the configured screening connections, every entry on page 1.</summary>
+    Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Due-diligence-identity-checks R7: the configured identity check connections, every entry on page 1.</summary>
+    Task<IReadOnlyList<IdentityCheckConnectionItem>> ListIdentityCheckConnectionsAsync(CancellationToken cancellationToken = default);
+
     Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
     Task EnableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default);

@@ -143,6 +143,140 @@ public class BackOfficeApiTests
         Body(api.Requests[2]).TryGetProperty("compliance", out _).ShouldBeFalse();
     }
 
+    /// <summary>Back-office-due-diligence S1: the six due diligence members are read from the tenant item.</summary>
+    [Test]
+    public async Task TenantItem_ReadsTheSixDueDiligenceMembers()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, DueDiligenceTenantJson());
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+
+        item.RiskRatings.ShouldBe([
+            new RiskRatingItem("Low", "Low", false, null),
+            new RiskRatingItem("High", "High", true, 12)
+        ]);
+        item.Screening.ShouldBe(new ScreeningSettingsItem("simulator", true, 30, "NZ", "New Zealand"));
+        item.IdentityChecks.ShouldBe(new IdentityChecksItem(null, null, null));
+        item.Review!.Changes.ShouldBe(["TaxResidencyChanged", "BankAccountName"]);
+        item.Review.EnhancedReviewMonths.ShouldBe(12);
+        item.Monitoring!.Rules.ShouldBe(["PayerName", "OwnerChange"]);
+        item.Monitoring.ExpectedDepositsPercent.ShouldBe(new BandNumbersItem(200, 150, 100));
+        item.Monitoring.InAndOutDays.ShouldBe(new BandNumbersItem(7, 14, 30));
+        item.Monitoring.InAndOutPercent.ShouldBe(50);
+        item.Monitoring.NewPayeeDays.ShouldBe(new BandNumbersItem(7, 14, 30));
+        item.RecordKeeping.ShouldBe(new RecordKeepingItem(5, 30));
+    }
+
+    /// <summary>Back-office-due-diligence S2, S6 (BO-D2): a Save sends the name as read, the rowVersion and its own
+    /// group whole, with every member of it, and nothing else of the tenant.</summary>
+    [Test]
+    public async Task UpdateTenantDueDiligence_SendsTheNameTheRowVersionAndOneGroup_AndNothingElse()
+    {
+        var api = new ScriptedHandler();
+        for (var i = 0; i < 6; i++)
+            api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+        var bands = new BandNumbersItem(200, 150, 100);
+
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv1", new TenantDueDiligenceUpdate(
+            RiskRatings: [new RiskRatingItem("Low", "Low", false, null), new RiskRatingItem("High", "High", true, 12)]));
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv2", new TenantDueDiligenceUpdate(
+            Review: new ReviewSettingsItem([], null)));
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv3", new TenantDueDiligenceUpdate(
+            Screening: new ScreeningSettingsInput(null, true, null)));
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv4", new TenantDueDiligenceUpdate(
+            IdentityChecks: new IdentityChecksInput("simulator")));
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv5", new TenantDueDiligenceUpdate(
+            Monitoring: new MonitoringSettingsItem([], bands, new BandNumbersItem(7, 14, 30), 50, new BandNumbersItem(1, 2, 3))));
+        await platform.UpdateTenantDueDiligenceAsync(TenantId, "North", "rv6", new TenantDueDiligenceUpdate(
+            RecordKeeping: new RecordKeepingItem(7, 45)));
+
+        api.Requests.Count.ShouldBe(6);
+        string[] members = ["riskRatings", "review", "screening", "identityChecks", "monitoring", "recordKeeping"];
+        for (var i = 0; i < 6; i++)
+        {
+            AssertRequest(api.Requests[i], "PUT", $"/tenants/{TenantId}");
+            var body = Body(api.Requests[i]);
+            body.EnumerateObject().Select(member => member.Name).OrderBy(name => name, StringComparer.Ordinal)
+                .ShouldBe(new[] { "name", "rowVersion", members[i] }.OrderBy(name => name, StringComparer.Ordinal));
+            body.GetProperty("name").GetString().ShouldBe("North");
+            body.GetProperty("rowVersion").GetString().ShouldBe($"rv{i + 1}");
+        }
+
+        var ratings = Body(api.Requests[0]).GetProperty("riskRatings").EnumerateArray().ToList();
+        ratings.Count.ShouldBe(2);
+        ratings[0].GetProperty("name").GetString().ShouldBe("Low");
+        ratings[0].GetProperty("band").GetString().ShouldBe("Low");
+        ratings[0].GetProperty("requiresEnhanced").GetBoolean().ShouldBeFalse();
+        ratings[0].GetProperty("reviewMonths").ValueKind.ShouldBe(JsonValueKind.Null);
+        ratings[1].GetProperty("requiresEnhanced").GetBoolean().ShouldBeTrue();
+        ratings[1].GetProperty("reviewMonths").GetInt32().ShouldBe(12);
+
+        var review = Body(api.Requests[1]).GetProperty("review");
+        review.GetProperty("changes").GetArrayLength().ShouldBe(0);
+        review.GetProperty("enhancedReviewMonths").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        var screening = Body(api.Requests[2]).GetProperty("screening");
+        screening.EnumerateObject().Select(member => member.Name).ShouldBe(["connection", "approvalWaits", "repeatDays"]);
+        screening.GetProperty("connection").ValueKind.ShouldBe(JsonValueKind.Null);
+        screening.GetProperty("approvalWaits").GetBoolean().ShouldBeTrue();
+        screening.GetProperty("repeatDays").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        var identityChecks = Body(api.Requests[3]).GetProperty("identityChecks");
+        identityChecks.EnumerateObject().Select(member => member.Name).ShouldBe(["connection"]);
+        identityChecks.GetProperty("connection").GetString().ShouldBe("simulator");
+
+        var monitoring = Body(api.Requests[4]).GetProperty("monitoring");
+        monitoring.EnumerateObject().Select(member => member.Name)
+            .ShouldBe(["rules", "expectedDepositsPercent", "inAndOutDays", "inAndOutPercent", "newPayeeDays"]);
+        monitoring.GetProperty("rules").GetArrayLength().ShouldBe(0);
+        monitoring.GetProperty("expectedDepositsPercent").GetProperty("medium").GetInt32().ShouldBe(150);
+        monitoring.GetProperty("inAndOutPercent").GetInt32().ShouldBe(50);
+        monitoring.GetProperty("newPayeeDays").GetProperty("high").GetInt32().ShouldBe(3);
+
+        var recordKeeping = Body(api.Requests[5]).GetProperty("recordKeeping");
+        recordKeeping.GetProperty("retentionYears").GetInt32().ShouldBe(7);
+        recordKeeping.GetProperty("reviewOverdueDays").GetInt32().ShouldBe(45);
+    }
+
+    /// <summary>Due-diligence-screening R7, due-diligence-identity-checks R7 (BO-D18): the two lists of providers.</summary>
+    [Test]
+    public async Task ProviderConnections_ReadTheTwoLists_WithTheirChecks()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"items":[
+              {"name":"simulator","adapter":"Simulator","country":"NZ","countryName":"New Zealand",
+               "checks":{"lastSucceededAt":"2026-12-18T02:13:00Z","lastFailedAt":null,"lastFailure":null}},
+              {"name":"other","adapter":"Simulator","country":"XK","countryName":null,"checks":null}
+            ],"page":1,"pageSize":20,"totalCount":2}
+            """);
+        api.Enqueue(HttpStatusCode.OK, """
+            {"items":[
+              {"name":"simulator","adapter":"Simulator","country":"NZ","countryName":"New Zealand",
+               "checks":{"lastSucceededAt":null,"lastFailedAt":"2026-12-18T02:14:00Z","lastFailure":"Timeout"}}
+            ],"page":1,"pageSize":20,"totalCount":1}
+            """);
+        var platform = Create(api);
+
+        var screening = await platform.ListScreeningConnectionsAsync();
+        var identityChecks = await platform.ListIdentityCheckConnectionsAsync();
+
+        screening.ShouldBe([
+            new ScreeningConnectionItem("simulator", "Simulator", "NZ", "New Zealand",
+                new ProviderChecksItem(new DateTimeOffset(2026, 12, 18, 2, 13, 0, TimeSpan.Zero), null, null)),
+            new ScreeningConnectionItem("other", "Simulator", "XK", null, null)
+        ]);
+        identityChecks.ShouldBe([
+            new IdentityCheckConnectionItem("simulator", "Simulator", "NZ", "New Zealand",
+                new ProviderChecksItem(null, new DateTimeOffset(2026, 12, 18, 2, 14, 0, TimeSpan.Zero), "Timeout"))
+        ]);
+        AssertRequest(api.Requests[0], "GET", "/screening-connections");
+        AssertRequest(api.Requests[1], "GET", "/identity-check-connections");
+    }
+
     [Test]
     public async Task ComplianceOfficerCalls_UseTheirRoutes_WithTheRowVersion()
     {
@@ -946,6 +1080,18 @@ public class BackOfficeApiTests
     private static string TenantJson() =>
         $$"""
         {"id":"{{TenantId}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External","Custodial"],"isActive":true,"rowVersion":"rv1","created":"2026-10-25T00:00:00+00:00"}
+        """;
+
+    private static string DueDiligenceTenantJson() =>
+        $$$"""
+        {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1",
+         "riskRatings":[{"name":"Low","band":"Low","requiresEnhanced":false,"reviewMonths":null},{"name":"High","band":"High","requiresEnhanced":true,"reviewMonths":12}],
+         "screening":{"connection":"simulator","approvalWaits":true,"repeatDays":30,"country":"NZ","countryName":"New Zealand"},
+         "identityChecks":{"connection":null,"country":null,"countryName":null},
+         "review":{"changes":["TaxResidencyChanged","BankAccountName"],"enhancedReviewMonths":12},
+         "monitoring":{"rules":["PayerName","OwnerChange"],"expectedDepositsPercent":{"low":200,"medium":150,"high":100},
+           "inAndOutDays":{"low":7,"medium":14,"high":30},"inAndOutPercent":50,"newPayeeDays":{"low":7,"medium":14,"high":30}},
+         "recordKeeping":{"retentionYears":5,"reviewOverdueDays":30}}
         """;
 
     private static string InstrumentJson(Guid id) =>

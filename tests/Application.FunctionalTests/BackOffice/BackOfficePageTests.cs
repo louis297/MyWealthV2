@@ -1116,10 +1116,10 @@ public partial class BackOfficePageTests
         public Task<TenantItem> GetTenantAsync(Guid id, CancellationToken cancellationToken = default)
         {
             TenantReads.Add(id);
-            return Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
+            return Task.FromResult(WithDueDiligence(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
                 id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null,
                 new FirmDetailsItem("North Advisory Limited", "1 Example Street\nWellington 6011", "Questions: statements@north.example", null),
-                new ComplianceItem(id == ReservedTenantId)));
+                new ComplianceItem(id == ReservedTenantId))));
         }
 
         public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default) =>

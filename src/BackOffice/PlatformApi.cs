@@ -67,6 +67,45 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, compliance, rowVersion }, Json),
             cancellationToken);
 
+    public Task UpdateTenantDueDiligenceAsync(
+        Guid id,
+        string name,
+        string rowVersion,
+        TenantDueDiligenceUpdate update,
+        CancellationToken cancellationToken = default)
+    {
+        // S2: only the name, the rowVersion and the one group; every other member of the tenant is left out. The group
+        // itself is written whole, its nulls included (S6).
+        var body = new Dictionary<string, object?> { ["name"] = name, ["rowVersion"] = rowVersion };
+        AddWhenSet(body, "riskRatings", update.RiskRatings);
+        AddWhenSet(body, "review", update.Review);
+        AddWhenSet(body, "screening", update.Screening);
+        AddWhenSet(body, "identityChecks", update.IdentityChecks);
+        AddWhenSet(body, "monitoring", update.Monitoring);
+        AddWhenSet(body, "recordKeeping", update.RecordKeeping);
+        return SendExpectingSuccessAsync(HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(body, Json), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
+    {
+        var page = await ReadAsync<ScreeningConnectionPage>(HttpMethod.Get, "/screening-connections", json: null, cancellationToken);
+        return page.Items;
+    }
+
+    public async Task<IReadOnlyList<IdentityCheckConnectionItem>> ListIdentityCheckConnectionsAsync(CancellationToken cancellationToken = default)
+    {
+        var page = await ReadAsync<IdentityCheckConnectionPage>(HttpMethod.Get, "/identity-check-connections", json: null, cancellationToken);
+        return page.Items;
+    }
+
+    private static void AddWhenSet(Dictionary<string, object?> body, string member, object? value)
+    {
+        if (value is not null)
+        {
+            body[member] = value;
+        }
+    }
+
     public Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(HttpMethod.Post, $"/tenants/{id}/disable", RowVersion(rowVersion), cancellationToken);
 
