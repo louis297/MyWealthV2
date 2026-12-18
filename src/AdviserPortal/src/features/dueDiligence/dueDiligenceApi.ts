@@ -514,6 +514,26 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    // due-diligence-reliance R18, R19: the request and the receipt of the verification records of a verification by reliance.
+    requestRelianceRecords: builder.mutation<void, { customerId: string; verificationId: string; requestedOn: string }>({
+      query: ({ customerId, verificationId, requestedOn }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/records/request`,
+        method: "POST",
+        body: { requestedOn },
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    receiveRelianceRecords: builder.mutation<
+      void,
+      { customerId: string; verificationId: string; body: { receivedOn: string; documents: string[]; note: string | null } }
+    >({
+      query: ({ customerId, verificationId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/records/receive`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
     askIdentityCheck: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: AskIdentityCheckBody }>({
       query: ({ customerId, partyId, body }) => ({
         url: `${dueDiligencePath(customerId)}/parties/${partyId}/identity-checks`,
@@ -568,6 +588,8 @@ export const {
   useRemoveCopyMutation,
   useRecordVerificationMutation,
   useWithdrawVerificationMutation,
+  useRequestRelianceRecordsMutation,
+  useReceiveRelianceRecordsMutation,
   useAskIdentityCheckMutation,
   useCancelIdentityCheckMutation,
   useCompleteLinkMutation,

@@ -30,6 +30,7 @@ import {
   recordStatus,
   riskRatingLabel,
 } from "@/features/dueDiligence/dueDiligenceLabels";
+import { RelianceLines } from "@/features/dueDiligence/RelianceLines";
 import { VerificationLinkLines } from "@/features/dueDiligence/VerificationLinkLines";
 import { formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -564,6 +565,7 @@ export function VerificationsTable({
   action,
   checks = [],
   completeHref,
+  receiptHref,
 }: {
   customerId: string;
   verifications: Verification[];
@@ -573,6 +575,8 @@ export function VerificationsTable({
   checks?: IdentityCheck[];
   /** Where "Complete the link" of an open link goes; a page with no action passes none. */
   completeHref?: (verification: Verification) => string;
+  /** adviser-portal-due-diligence-reliance: where "Record the receipt" goes; a page with no action passes none. */
+  receiptHref?: (verification: Verification) => string;
 }) {
   if (verifications.length === 0) {
     return <Muted>No verification recorded.</Muted>;
@@ -675,6 +679,21 @@ export function VerificationsTable({
                   <TableRow key={`${item.id}-link`}>
                     <TableCell colSpan={action ? 7 : 6} className="whitespace-normal">
                       <VerificationLinkLines verification={item} checks={checks} completeHref={completeHref?.(item)} />
+                    </TableCell>
+                  </TableRow>,
+                );
+              }
+              if (item.method === "Reliance" && item.reliance) {
+                rows.push(
+                  <TableRow key={`${item.id}-reliance`}>
+                    <TableCell colSpan={action ? 7 : 6} className="whitespace-normal">
+                      <RelianceLines
+                        customerId={customerId}
+                        verification={item}
+                        documents={documents}
+                        documentHref={(documentId) => documentRoute(customerId, documentId)}
+                        receiptHref={receiptHref?.(item)}
+                      />
                     </TableCell>
                   </TableRow>,
                 );
