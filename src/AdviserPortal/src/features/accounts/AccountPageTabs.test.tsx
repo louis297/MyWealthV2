@@ -1,5 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { appRoutes } from "@/app/router";
+import * as officerWorld from "@/test/complianceOfficer";
+import { renderPortal } from "@/test/dueDiligence";
 import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
@@ -554,5 +557,166 @@ describe("each tab reads what it shows (PS5, PS35)", () => {
     await screen.findByRole("heading", { name: heading });
     await waitFor(() => expect(own.filter((read) => !sent(requests, read))).toEqual([]));
     expect(all.filter((read) => !own.includes(read) && sent(requests, read))).toEqual([]);
+  });
+});
+
+describe("the account page for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO3, CO4)", () => {
+  const custodialBase = `/accounts/${officerWorld.custodialId}`;
+  const externalBase = `/accounts/${officerWorld.externalId}`;
+  const closedBase = `/accounts/${officerWorld.closedId}`;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function asOfficer(path: string) {
+    const me = officerWorld.officer();
+    return renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+  }
+
+  function asAdmin(path: string) {
+    const me = feeUser();
+    return renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+  }
+
+  it.each([
+    ["a Custodial account", custodialBase],
+    ["an External account", externalBase],
+  ])("shows the four tabs Overview, Holdings, Activity and Valuation for %s", async (_, base) => {
+    asOfficer(base);
+
+    await screen.findByRole("navigation", { name: "Account pages" }, { timeout: 3000 });
+    expect(tabsShown()).toEqual([
+      ["Overview", base],
+      ["Holdings", `${base}/holdings`],
+      ["Activity", `${base}/activity`],
+      ["Valuation", `${base}/valuation`],
+    ]);
+  });
+
+  it.each(["Holdings", "Activity", "Valuation"])("opens the tab %s", async (name) => {
+    asOfficer(custodialBase);
+
+    await openAccountTab(name);
+    await waitFor(() => expect(currentTab()).toEqual([name]));
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    `${custodialBase}/advisory-fee`,
+    `${custodialBase}/settings`,
+    `${custodialBase}/close`,
+    `${custodialBase}/withdraw`,
+    `${custodialBase}/order`,
+    `${custodialBase}/transfer`,
+    `${custodialBase}/convert`,
+    `${custodialBase}/transfer-securities`,
+    `${custodialBase}/adjust`,
+    `${externalBase}/transactions/new`,
+  ])("shows /forbidden on %s", async (path) => {
+    asOfficer(path);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("names the account and its Customer, as a link, with no Close", async () => {
+    asOfficer(custodialBase);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Managed portfolio" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: officerWorld.customer.name })).toHaveAttribute("href", `/customers/${officerWorld.customerId}`);
+    expect(screen.queryByRole("link", { name: "Close" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  });
+
+  it("shows on a closed account no Reopen and no notice of a closure, and sends no read of the closure", async () => {
+    const { requests } = asOfficer(closedBase);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Old portfolio" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("Nothing in progress.")).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Closed by account closure/)).not.toBeInTheDocument();
+    expect(requests.filter((request) => new URL(request.url).pathname.includes("/closures"))).toEqual([]);
+  });
+
+  it("shows the notice of a closure to a TenantAdmin (CO9)", async () => {
+    asAdmin(closedBase);
+
+    expect(await screen.findByText("Closed by account closure on 2026-12-01", {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("shows on Overview the cash figures, Value and return and, in In progress, the transfers and the withdrawals only, with no action", async () => {
+    const { requests } = asOfficer(custodialBase);
+
+    expect(await screen.findByRole("heading", { name: "Open withdrawals" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Open transfers" })).toBeInTheDocument();
+    expect(screen.getByText("Available to withdraw")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Value and return" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Open orders" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Adjustments waiting for approval" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Nothing in progress.")).not.toBeInTheDocument();
+    for (const name of ["Transfer", "Convert", "Withdraw", "Adjust"]) {
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    const paths = requests.map((request) => new URL(request.url).pathname);
+    expect(paths).not.toContain("/api/orders");
+    expect(paths).not.toContain("/api/adjustment-requests");
+  });
+
+  it("shows the open orders and the actions on Overview to a TenantAdmin (CO9)", async () => {
+    asAdmin(custodialBase);
+
+    expect(await screen.findByRole("heading", { name: "Open orders" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Withdraw" })).toBeInTheDocument();
+  });
+
+  it("shows on Overview of an External account no Cash in or out", async () => {
+    asOfficer(externalBase);
+
+    expect(await screen.findByText("Cash balance", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cash in or out" })).not.toBeInTheDocument();
+  });
+
+  it("shows on Holdings the holdings with no Target column, no line about a portfolio and no action, and reads no portfolio", async () => {
+    const { requests } = asOfficer(`${custodialBase}/holdings`);
+
+    const table = await screen.findByRole("table", { name: "Holdings" }, { timeout: 3000 });
+    expect(within(table).getByText("ACME.SIM")).toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: "Target" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/This account follows the portfolio/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Place order" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Transfer securities" })).not.toBeInTheDocument();
+    const paths = requests.map((request) => new URL(request.url).pathname);
+    expect(paths.filter((path) => path.endsWith("/portfolio") || path.startsWith("/api/portfolios"))).toEqual([]);
+  });
+
+  it("shows the Target column on Holdings to a TenantAdmin (CO9)", async () => {
+    asAdmin(`${custodialBase}/holdings`);
+
+    const table = await screen.findByRole("table", { name: "Holdings" }, { timeout: 3000 });
+    expect(await within(table).findByRole("columnheader", { name: "Target" })).toBeInTheDocument();
+  });
+
+  it("shows on Holdings of an External account no New transaction", async () => {
+    asOfficer(`${externalBase}/holdings`);
+
+    expect(await screen.findByRole("table", { name: "Holdings" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New transaction" })).not.toBeInTheDocument();
+  });
+
+  it("shows on Activity every Transaction with its type as a link, and no Reverse and no New transaction", async () => {
+    asOfficer(`${externalBase}/activity`);
+
+    const table = await screen.findByRole("table", { name: "Activity" }, { timeout: 3000 });
+    expect(within(table).getByRole("link", { name: "Buy" })).toHaveAttribute("href", `/transactions/${officerWorld.buyId}`);
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New transaction" })).not.toBeInTheDocument();
+  });
+
+  it("shows Reverse on Activity to a TenantAdmin (CO9)", async () => {
+    asAdmin(`${externalBase}/activity`);
+
+    expect(await screen.findByRole("button", { name: "Reverse" }, { timeout: 3000 })).toBeInTheDocument();
   });
 });
