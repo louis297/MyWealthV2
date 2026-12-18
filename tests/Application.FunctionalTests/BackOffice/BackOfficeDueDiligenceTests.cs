@@ -171,7 +171,8 @@ public partial class BackOfficePageTests
             Field(screening, "approval-waits").ShouldNotContain(" checked");
             Field(screening, "repeat-days").ShouldNotContain("value=");
             Text(screening).ShouldContain("Holds what it is sent in New Zealand (NZ).");
-            Text(screening).ShouldNotContain("With no provider");
+            Text(screening).ShouldNotContain("With no provider, a record is approved only after");
+            Text(screening).ShouldNotContain("With no provider nobody is screened again.");
             identityChecks.ShouldContain(">Identity checks<");
             Text(identityChecks).ShouldContain("Identity check provider");
             Field(identityChecks, "identity-check-connection").ShouldContain("value=\"simulator\"");

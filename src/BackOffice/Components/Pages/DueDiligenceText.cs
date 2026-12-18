@@ -7,6 +7,36 @@ public static class DueDiligenceText
 {
     public const string NoCheckSentYet = "No check sent yet";
 
+    /// <summary>S1: the line under the heading; "tenant page" is a link.</summary>
+    public const string WhoDecidesBefore = "Who decides on due diligence in this firm is set on the ";
+    public const string WhoDecidesLink = "tenant page";
+    public const string WhoDecidesAfter = ", under Compliance.";
+
+    /// <summary>S7: said after the starting line of every group.</summary>
+    public const string StartingNote = "Starting values, not rules of law. The numbers are the firm's.";
+
+    /// <summary>BO-D17: under the new tenant form.</summary>
+    public const string NewTenant =
+        "A new tenant starts with no screening provider and no identity check provider, and with the starting values of the other due diligence settings. Set them under Due diligence once the tenant is made.";
+
+    public static readonly IReadOnlyList<string> ScreeningSentences =
+    [
+        "A change holds for the next screening that is asked for. A screening that waits for its answer stays with the provider it was asked of."
+    ];
+
+    public const string ScreeningStarting = "A new tenant starts with no provider, an approval that waits, and 30 days.";
+
+    public static readonly IReadOnlyList<string> IdentityCheckSentences =
+    [
+        "With no provider, people of the firm cannot ask for an identity check on the platform. They record an electronic check that was made elsewhere as a source they type.",
+        "A check that waits for its answer stays with the provider it was asked of."
+    ];
+
+    public const string IdentityChecksStarting = "A new tenant starts with no provider.";
+
+    /// <summary>S7: the starting line of a group with the note.</summary>
+    public static string Starting(string line) => $"{line} {StartingNote}";
+
     /// <summary>BO-D18: the "Checks" column of a provider connection. A failure later than the last answer, or with no
     /// answer, is failing; times are worded as BO18.</summary>
     public static string Checks(ProviderChecksItem? checks)
