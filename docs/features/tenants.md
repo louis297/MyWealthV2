@@ -312,7 +312,7 @@ None — API / Scalar only.
 
 Do not add a tenants **manage** page to the Adviser Portal. SystemAdmin uses Scalar. The portal shell may call `GET /tenants/by-code/{code}` only.
 
-The Back Office writes R25 to R30, the due diligence settings of a Tenant, one member at a time on the page of [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed).
+The Back Office writes R25 to R30, the due diligence settings of a Tenant, one member at a time on the page of [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18).
 
 ---
 
@@ -413,3 +413,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | A new rule, R31, for `compliance`, and the item of §8.1. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R31: landed as written; `compliance` is read as a JSON value, so that every wrong shape is refused at `errors.Compliance`, and `Tenant.ReserveCompliance` and `ReleaseCompliance` write it. No rule changed |
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9: the Back Office writes R25 to R30 on the page of that file. No rule changed. Accepted, not landed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |

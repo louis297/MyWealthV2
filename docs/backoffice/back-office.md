@@ -57,7 +57,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
 - The ledger check of a Tenant with the Repair action, the ledger replay records, and the close date on the Tenant page, read only. Contract: [back-office-ledger.md](back-office-ledger.md)
 - The advisory fee runs of a Tenant on the tenant configuration page: the currencies the firm has a schedule in, the newest runs and a "Run through a date" form. Contract: [back-office-advisory-fees.md](back-office-advisory-fees.md)
-- The due diligence settings of a Tenant on a page of their own, `/tenants/{id}/due-diligence`, with six groups each with its own Save, and the page "Due diligence providers" with the screening connections and the identity check connections. Contract: [back-office-due-diligence.md](back-office-due-diligence.md) (accepted 2026-12-18)
+- The due diligence settings of a Tenant on a page of their own, `/tenants/{id}/due-diligence`, with six groups each with its own Save, and the page "Due diligence providers" with the screening connections and the identity check connections. Contract: [back-office-due-diligence.md](back-office-due-diligence.md) (accepted and landed 2026-12-18)
 - Direct calls to existing `webapi` endpoints under policy `tenants.manage` (and `tenant-admins.manage`) and the instrument policies (`instruments.read` / `instruments.create` / `instruments.manage`) The pages of compliance officers call under `compliance-officers.manage`.
 
 **Out**
@@ -404,7 +404,7 @@ Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../fea
 
 ### Due diligence settings
 
-Accepted 2026-12-18, not landed. Field rules: [tenants](../features/tenants.md) R25 to R30 and the due diligence Feature Specs it names. The routes, the field bindings and the acceptance (BO-D1 to BO-D20) are in [back-office-due-diligence.md](back-office-due-diligence.md). Calls: `GET /tenants/{id}`, `PUT /tenants/{id}` with one of `riskRatings`, `review`, `screening`, `identityChecks`, `monitoring` and `recordKeeping` at a time, `GET /screening-connections` and `GET /identity-check-connections`, all `tenants.manage`. The tenant detail gets a button "Due diligence" beside "Compliance officers", and the new tenant form a sentence; neither form sends any of the six. The nav gets the item "Due diligence providers" under "Custodian".
+Accepted 2026-12-18, landed 2026-12-18. Field rules: [tenants](../features/tenants.md) R25 to R30 and the due diligence Feature Specs it names. The routes, the field bindings and the acceptance (BO-D1 to BO-D20) are in [back-office-due-diligence.md](back-office-due-diligence.md). Calls: `GET /tenants/{id}`, `PUT /tenants/{id}` with one of `riskRatings`, `review`, `screening`, `identityChecks`, `monitoring` and `recordKeeping` at a time, `GET /screening-connections` and `GET /identity-check-connections`, all `tenants.manage`. The tenant detail gets a button "Due diligence" beside "Compliance officers", and the new tenant form a sentence; neither form sends any of the six. The nav gets the item "Due diligence providers" under "Custodian".
 
 ---
 
@@ -451,3 +451,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38). Reserved compliance (BO39, BO40). Current slice, Routes, Later slices. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38) and Reserved compliance (BO39, BO40) landed as written. The refusal of the last officer is shown with the server's sentence through `ComplianceOfficerText.Refusal`. No behaviour changed |
 | 2026-12-18 | [back-office-due-diligence](back-office-due-diligence.md) | Current slice, Routes, Due diligence settings (BO-D1 to BO-D20), Later slices. Accepted, not landed |
+| 2026-12-18 | [back-office-due-diligence](back-office-due-diligence.md) | Due diligence settings (BO-D1 to BO-D20) landed as written. No behaviour changed |

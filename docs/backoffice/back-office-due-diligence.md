@@ -47,7 +47,7 @@ Back Office cut for customer due diligence. It is what the order of [kyc-roadmap
 
 This cut needs **no server change**: no route, field, permission or problem code. So it is a portal spec and not a Feature Spec.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are forms and tables in the look the Back Office has.
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The twelve points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages are forms and tables in the look the Back Office has.
 
 Backend prerequisites (landed):
 
@@ -345,6 +345,30 @@ Each a failing-tests commit and then its code. Each depends only on those before
 | 4 | Risk ratings with the confirm step, and Review | BO-D5 to BO-D9 |
 | 5 | Account monitoring and Record keeping; the sentences of every group | BO-D14 to BO-D16 |
 
+### Found while building
+
+- **The cuts were built as suggested**, each a commit of failing tests and then its code. The forbidden cases of BO-D20 passed from their first run: the host sends another role to `/forbidden` on every route.
+- **Each group reads a member the item leaves out as the starting values**, so a form is never empty. A SystemAdmin always gets all six members (tenants R25 to R30, account-monitoring R33).
+- **"Saved." stays at a group until its next Save**, even after a field of the group is changed. It says that the last Save of the group answered 204. It does not say that the fields still hold what is stored.
+- **A number that no longer fits its limits is brought within them by the page.** That covers a number typed into the field and one that leaves the form. So the page sends no number outside its row's limits (S5), and the server's limits stay the server's.
+- **In the browser** the page was looked at on the AppHost, signed in as the SystemAdmin of the seed on Demo Advisory 2. That Tenant has the values the scripts gave it: `simulator` for both providers and the starting values of the rest. A Save of each group with the values as they were answered 204 and said "Saved.". "High" renamed to "High risk" showed the confirm step with "Taken off the list: High.", and "Cancel" kept the rows. A change of case only, "HIGH" and then "High", saved at once. A band chosen on a new row set the flag and 12 months. "None" as the screening provider showed both of its notices, and was not saved. Nothing of the Tenant changed. On the providers page both connections said "No check sent yet" at first, since no check had been sent on this database. After an "Ask again" in the Adviser Portal the screening connection said "Last answered". With the simulator stopped and one more "Ask again", it said "Failing since …: Provider did not answer in time". When the simulator started again it said "Last answered". The identity check connection stayed at "No check sent yet".
+
+---
+
+## Where the code and its tests are
+
+The code is under `src/BackOffice/`, the tests under `tests/Application.FunctionalTests/BackOffice/`. The page tests render a page over the stub `StubApi` of `BackOfficePageTests`, whose tenant item carries the six members through `WithDueDiligence`.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The calls and the models (BO-D2, BO-D18) | `IPlatformApi.cs`, `PlatformApi.cs` (`UpdateTenantDueDiligenceAsync`, `ListScreeningConnectionsAsync`, `ListIdentityCheckConnectionsAsync`), `PlatformModels.cs` | `BackOfficeApiTests.cs` |
+| The providers page and its nav item (BO-D18 to BO-D20) | `Components/Pages/DueDiligenceProviders.razor`, `DueDiligenceText.cs`; `Components/Layout/MainLayout.razor` | `DueDiligenceTextTests.cs`, `BackOfficeDueDiligenceTests.cs`, `BackOfficeForbiddenTests.cs` |
+| The page, its reads and a Save (BO-D1 to BO-D4, BO-D16) | `Components/Pages/TenantDueDiligence.razor`, `DueDiligenceSave.cs`, `DueDiligenceLimits.cs` | `DueDiligenceProviderFormTests.cs` (`DueDiligenceSaveTests`), `BackOfficeValidationErrorsTests.cs`, `BackOfficeDueDiligenceTests.cs` |
+| Risk ratings and Review (BO-D5 to BO-D9) | `RiskRatingsForm.cs`, `ReviewForm.cs`, `NamedChoice.cs` | `DueDiligenceRatingsFormTests.cs`, `BackOfficeDueDiligenceTests.cs` |
+| Screening and Identity checks (BO-D10 to BO-D13) | `ProviderChoice.cs`, `ScreeningForm.cs` | `DueDiligenceProviderFormTests.cs`, `BackOfficeDueDiligenceTests.cs` |
+| Account monitoring and Record keeping (BO-D14, BO-D15) | `MonitoringForm.cs` | `DueDiligenceMonitoringFormTests.cs`, `BackOfficeDueDiligenceTests.cs` |
+| The tenant pages (BO-D17) | `TenantDetail.razor`, `TenantNew.razor` | `BackOfficeDueDiligenceTests.cs` |
+
 ---
 
 ## Points confirmed
@@ -415,3 +439,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in five cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser on the AppHost, signed in as the SystemAdmin of the seed |

@@ -584,7 +584,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant and the list of connections, [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). The staff pages are [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) (accepted 2026-12-18, landed 2026-12-18). What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
+None in this slice. The pages are a portal spec in `adviser-portal/`, which this spec does not write, and a Back Office spec for the setting of a Tenant and the list of connections, [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18). The staff pages are [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) (accepted 2026-12-18, landed 2026-12-18). What the first has to cover: the checks of a party on the tab Due diligence, with what was sent, to which provider and in which country, and what each source said; "Ask for a check" with the choice of a document and the consent; "Cancel"; a check that is no longer of the particulars; the choice of checks and the link on the verification form; "Complete the link" with the choice of a deposit; `linkOpen` beside the party and on the decision card; and words that say what a result is and is not (R25, R31). The Customer Portal has no change (R34).
 
 Since the staff pages landed (2026-12-18), the evidence of each person has a table of its identity checks with what each source said, "Ask for a check" as a form with the choice of a document and the consent, and "Cancel"; the form of a verification lists the checks it may rest on and has a section for the link; "Complete the link" is a form with the choice of a deposit for a link by first payment; an open link is said beside the party, on the status card and on the decision card; and the page of a document says that a check that waits holds its removal.
 
@@ -743,7 +743,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Identity check*
 
 Still open, not this slice:
 
-- The setting of a Tenant and the list of connections in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed)
+- The setting of a Tenant and the list of connections in the Back Office: [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted and landed 2026-12-18)
 - A real provider, and with it: an answer that comes later, a verdict of the provider, a version number of a driver licence, and the cost of a check
 - A check that the Customer takes part in: a sign-in at RealMe, a credential, a comparison of a face (KY12)
 - A check of an address, and a check of an entity against a register
@@ -844,3 +844,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | §9: the staff pages are that file. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-identity-checks.md](../adviser-portal/adviser-portal-due-diligence-identity-checks.md) | The staff pages landed. §9: the bullets of the pages until then are a paragraph of what the pages do now. No rule changed |
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the setting of a Tenant and the list of connections in the Back Office are that file. No rule changed. Accepted, not landed |
+| 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |
