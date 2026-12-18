@@ -156,7 +156,7 @@ function ArrangementFields({ arrangement }: { arrangement?: RelianceArrangement 
                 <FieldMessages messages={fields.Direction} />
               </fieldset>
               <div className="flex flex-col gap-1">
-                <SelectField id="reliance-basis" label="Basis" value={draft.basis} onChange={(event) => set("basis", event.target.value)}>
+                <SelectField id="reliance-basis" label="Basis" width="long" value={draft.basis} onChange={(event) => set("basis", event.target.value)}>
                   {offeredBases.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
