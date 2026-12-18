@@ -129,6 +129,8 @@ public class CustomerBffTests : TestBase
         // A Customer reads nothing of account monitoring (account-monitoring R37; adviser-portal-account-monitoring S1).
         (await _bff.GetAsync("/api/monitoring-alerts")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await _bff.GetAsync("/api/suspicion-records")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // A Customer reads no reliance arrangement (due-diligence-reliance R35; adviser-portal-due-diligence-reliance S1).
+        (await _bff.GetAsync("/api/reliance-arrangements")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
