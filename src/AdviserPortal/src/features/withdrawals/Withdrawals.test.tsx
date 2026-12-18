@@ -378,7 +378,7 @@ describe("WithdrawalDetailPage for a ComplianceOfficer (adviser-portal-complianc
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
     expect(await screen.findByText("****8900", { exact: false }, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
+    expect(await screen.findByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
     for (const name of ["Approve", "Reject", "Cancel withdrawal"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

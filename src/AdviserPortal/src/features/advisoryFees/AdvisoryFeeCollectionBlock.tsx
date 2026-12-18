@@ -1,5 +1,6 @@
-import { Link } from "react-router";
-import { recordLinkClass, Section } from "@/components/portal";
+import { useAppSelector } from "@/app/hooks";
+import { MaybeLink, Section } from "@/components/portal";
+import { canAccessAccounts } from "@/features/session/roles";
 import type { Transaction } from "@/features/transactions/transactionsApi";
 import { formatMoney } from "@/shared/format/money";
 
@@ -14,6 +15,9 @@ export function AdvisoryFeeCollectionBlock({
   transaction: Transaction;
   places: (currency: string) => number | undefined;
 }) {
+  // adviser-portal-compliance-officer-accounts CO5: the charge is a page under the tab Advisory fee, which a
+  // ComplianceOfficer does not open, so the link is text for the role.
+  const role = useAppSelector((state) => state.session.currentUser?.role);
   const fee = transaction.advisoryFee;
   const leg = transaction.cash.find((item) => item.role === "Fee");
   if (!fee || !leg) {
@@ -29,9 +33,9 @@ export function AdvisoryFeeCollectionBlock({
   return (
     <Section title="Advisory fee">
       <p className="text-sm">{sentence}</p>
-      <Link to={`/accounts/${leg.accountId}/advisory-fee/charges/${fee.chargeId}`} className={recordLinkClass}>
+      <MaybeLink to={`/accounts/${leg.accountId}/advisory-fee/charges/${fee.chargeId}`} may={canAccessAccounts(role)}>
         View the charge
-      </Link>
+      </MaybeLink>
     </Section>
   );
 }

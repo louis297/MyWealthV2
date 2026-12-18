@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAppSelector } from "@/app/hooks";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import { roles } from "@/features/session/roles";
+import { isComplianceOfficer, roles } from "@/features/session/roles";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages, problemStatus } from "@/features/statementLines/statementLineLabels";
 import {
@@ -56,7 +56,9 @@ export function WithdrawalDetailPage() {
   const requester = item.requestedBy.id === me?.id;
   const tenantAdmin = me?.role === roles.tenantAdmin;
   const requested = item.status === "Requested";
-  const cancellable = requested || (item.status === "Approved" && (item.payment?.attempts ?? 0) === 0);
+  // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer reads the withdrawal with no action (CR2).
+  const officer = isComplianceOfficer(me?.role);
+  const cancellable = !officer && (requested || (item.status === "Approved" && (item.payment?.attempts ?? 0) === 0));
   const closurePayout = Boolean(item.accountClosureId);
 
   async function run(action: WithdrawalAction, actionNote: string | null) {
@@ -144,7 +146,7 @@ export function WithdrawalDetailPage() {
           </Card>
         </Section>
       ) : null}
-      {requested || cancellable ? (
+      {(requested && !officer) || cancellable ? (
         <Section title="Actions">
           {requested && tenantAdmin && requester ? <p className="text-sm">Waiting for another administrator to approve.</p> : null}
           <label htmlFor="withdrawal-note" className="text-sm font-medium">Note (optional)</label>

@@ -262,10 +262,15 @@ export const appRoutes: RouteObject[] = [
             ],
           },
           {
+            // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer opens one Transaction, read only, and
+            // not the list.
             path: "/transactions",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
-              { index: true, element: <TransactionsListPage /> },
+              {
+                element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                children: [{ index: true, element: <TransactionsListPage /> }],
+              },
               { path: ":id", element: <TransactionDetailPage /> },
             ],
           },
@@ -349,10 +354,14 @@ export const appRoutes: RouteObject[] = [
           },
           {
             // in-kind-transfers D88, D89.
+            // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer opens one transfer, read only.
             path: "/transfers",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
-              { index: true, element: <TransfersListPage /> },
+              {
+                element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                children: [{ index: true, element: <TransfersListPage /> }],
+              },
               { path: ":id", element: <TransferDetailPage /> },
             ],
           },
@@ -382,10 +391,14 @@ export const appRoutes: RouteObject[] = [
             ],
           },
           {
+            // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer opens one withdrawal, read only.
             path: "/withdrawals",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
-              { index: true, element: <WithdrawalsListPage /> },
+              {
+                element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                children: [{ index: true, element: <WithdrawalsListPage /> }],
+              },
               { path: ":id", element: <WithdrawalDetailPage /> },
             ],
           },

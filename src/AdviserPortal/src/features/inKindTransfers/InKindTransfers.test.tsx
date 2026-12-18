@@ -538,8 +538,8 @@ describe("TransferDetailPage for a ComplianceOfficer (adviser-portal-compliance-
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
-    expect(await screen.findByText("Harbour Brokers", { exact: false }, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
+    expect((await screen.findAllByText("Harbour Brokers", { exact: false }, { timeout: 3000 })).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
     for (const name of ["Approve", "Reject", "Cancel transfer", "Set aside"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

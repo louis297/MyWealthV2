@@ -1,9 +1,10 @@
-import { Link } from "react-router";
-import { DetailGrid, DetailItem, recordLinkClass, Section } from "@/components/portal";
+import { useAppSelector } from "@/app/hooks";
+import { DetailGrid, DetailItem, MaybeLink, Section } from "@/components/portal";
 import { perShare } from "@/features/corporateActions/corporateActionText";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { taxKindLabel } from "@/features/interest/interestText";
 import type { Transaction } from "@/features/transactions/transactionsApi";
+import { canAccessCorporateActions } from "@/features/session/roles";
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 
 /**
@@ -12,6 +13,8 @@ import { formatMoney, sumAmounts } from "@/shared/format/money";
  * was not entered.
  */
 export function DividendPostingBlock({ transaction }: { transaction: Transaction }) {
+  // adviser-portal-compliance-officer-accounts CO5: text for a role that cannot open the corporate action.
+  const role = useAppSelector((state) => state.session.currentUser?.role);
   const currencies = useGetCurrenciesQuery();
   const detail = transaction.dividend!;
   const principal = transaction.cash.find((leg) => leg.role === "Principal");
@@ -56,7 +59,7 @@ export function DividendPostingBlock({ transaction }: { transaction: Transaction
       ) : null}
       <p className="text-sm font-medium">{`Net cash ${money(net)}`}</p>
       {detail.corporateActionId ? (
-        <Link to={`/corporate-actions/${detail.corporateActionId}`} className={recordLinkClass}>Corporate action</Link>
+        <MaybeLink to={`/corporate-actions/${detail.corporateActionId}`} may={canAccessCorporateActions(role)}>Corporate action</MaybeLink>
       ) : null}
     </Section>
   );

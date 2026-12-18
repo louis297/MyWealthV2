@@ -68,6 +68,14 @@ export function canAccessTransactions(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser;
 }
 
+/**
+ * adviser-portal-compliance-officer-accounts "Routes": who opens the page of an account, of a Transaction, of a
+ * withdrawal and of a transfer. A ComplianceOfficer reads them with no action and has none of their lists.
+ */
+export function canOpenAccountPages(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
 export function canAccessAdvisers(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }
