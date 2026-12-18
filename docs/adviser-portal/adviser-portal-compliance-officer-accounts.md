@@ -1,9 +1,9 @@
 ---
 title: Adviser Portal — Account pages for a compliance officer
-status: review
+status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 related:
   - README.md
   - frontend-conventions.md
@@ -31,7 +31,7 @@ The role holds five reads of accounts and of what moves on them, "so that the su
 
 **No server change.** No route, prefix, table, permission or problem code. The role holds what it holds.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the pages exist, and the cut takes things off them for one role.
+**Status is `accepted`** (2026-12-18). It is a build contract. The seven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages exist, and the cut takes things off them for one role.
 
 This cut draws no new block. It opens five pages that exist to a third role, read only, and takes off each page what the role cannot read or do.
 
@@ -178,9 +178,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All seven were confirmed as recommended on 2026-12-18.
 
 1. **A spec of its own, the ninth.** Recommended: it changes the pages of accounts and of what moves on them, which no other spec of the nine touches, it has one rule (CR1) and one test that proves it, and it depends on nothing but the role. compliance-role §9 gave this work to "the portal spec of KY5 to KY11"; those are eight specs now, and none of them owns an account page. Alternative: a section of [adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md), whose alerts are why the role reads an account.
 2. **No nav item and no list for the role.** Recommended: the role reads an account to understand an alert or a record, and it comes from a Customer or from an alert. Four nav items would give the role a ledger to browse, with filters built for people who work in it. Alternative: Accounts and Transactions in the nav of the role, read only.
@@ -211,7 +211,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made on 2026-12-18, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -225,3 +225,13 @@ A plan. Each doc is changed in place when this file is accepted.
 | [features/compliance-role.md](../features/compliance-role.md) | R23 and §9: the routes the role opens, and that the pages of R12 are this file. History row |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9.1, the row of KY15, and §9.2: accepted |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-18 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. Not landed |
