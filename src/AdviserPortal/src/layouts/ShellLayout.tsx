@@ -123,7 +123,7 @@ function ShellNav({
 
   return visibleNavGroups(role, compliancePermissions).map((group, index) => {
     // NG5: the group of the current page is open whatever is kept, and its label does not fold it.
-    const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
+    const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname, role));
     const open = rail || holdsCurrent || !folded.includes(group.id);
     const listId = `nav-group-${group.id}`;
     // NG7: a folded group shows the sum of the counts of its items; an open one shows none, its items do.
@@ -158,7 +158,7 @@ function ShellNav({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const count = item.count ? counts[item.count] : undefined;
-                const current = isCurrentNavItem(item, pathname);
+                const current = isCurrentNavItem(item, pathname, role);
                 return (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
