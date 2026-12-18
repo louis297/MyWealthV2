@@ -155,7 +155,7 @@ The nav still folds to a rail of icons, from the same control and with the same 
 
 ## The current item
 
-The current item has the ground `sidebar-accent`, and its link has `aria-current`. An item is current when the path is its route or starts with its route and a `/`, with two additions:
+The current item has the ground `sidebar-accent`, and its link has `aria-current`. An item is current when the path is its route or starts with its route and a `/`, with two additions, and the pages of a ComplianceOfficer below:
 
 | Path | Current item | Why |
 | --- | --- | --- |
@@ -163,6 +163,8 @@ The current item has the ground `sidebar-accent`, and its link has `aria-current
 | `/ledger-replays`, `/ledger-replays/:id` | Ledger check | The records are the tab Replay records of the Ledger check page (LC1; page structure PS29) |
 
 The item of a subject is current on every tab of its secondary navigation: a tab whose route does not start with the route of the item is an addition of this table. Before this cut neither page marked an item. With groups that fold, the group of these two pages must be known, so that it is open.
+
+For a ComplianceOfficer, who has no item Accounts, Transactions, Withdrawals or Transfers, the item Customers is current on `/accounts/:id` and its tabs, `/transactions/:id`, `/withdrawals/:id` and `/transfers/:id`: the role reaches them from a Customer ([adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) CO7; accepted 2026-12-18). For the other roles these paths mark the item they mark today.
 
 `/profile`, `/forbidden` and `/session` have no current item, and no group is opened for them.
 
@@ -307,3 +309,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-18 | [adviser-portal-account-monitoring](adviser-portal-account-monitoring.md) | The items Alerts and Suspicion records, the count of alerts and the seven calls landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-due-diligence-reliance](adviser-portal-due-diligence-reliance.md) | Groups: the item Reliance arrangements, with no count, last in the group Compliance, for a TenantAdmin, an Adviser and a ComplianceOfficer; the numbers of items of each role. Counts, NG1, NG2, NG7: no new call. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-reliance](adviser-portal-due-diligence-reliance.md) | The item Reliance arrangements, with no count, landed as written. No rule changed |
+| 2026-12-18 | [adviser-portal-compliance-officer-accounts](adviser-portal-compliance-officer-accounts.md) | The current item: Customers on the pages of an account, a Transaction, a withdrawal and a transfer, for a ComplianceOfficer. No item, group or count. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-compliance-officer-accounts](adviser-portal-compliance-officer-accounts.md) | The current item of the role landed as written. No rule changed |

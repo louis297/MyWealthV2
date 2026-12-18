@@ -68,7 +68,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - Anything that an Adviser reads of an alert after raising one. The answer does not come back through the platform (R15).
 - A recorded read of a suspicion record, and fewer readers than every holder (R28).
 - Sending a report, a deadline, a count of working days (R26, R29).
-- The pages of an account and of what moved on it for a ComplianceOfficer: [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md). Until it lands the subject of an alert is a link for a TenantAdmin and text for the role.
+- The pages of an account and of what moved on it for a ComplianceOfficer: [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) (accepted and landed 2026-12-18). The subject of an alert and its account are links for the role too.
 - The Customer Portal. A Customer reads nothing of this (R37).
 
 ---
@@ -537,3 +537,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | "The account activity": after the block Level of due diligence, which ED7 puts next to Relationship |
 | 2026-12-18 | Landed as written, in eight cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-18 | "Out": the subject of an alert is a link for a ComplianceOfficer once [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) lands. Accepted, not landed |
+| 2026-12-18 | The subject of an alert and its account are links for a ComplianceOfficer: [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) landed. No rule changed |

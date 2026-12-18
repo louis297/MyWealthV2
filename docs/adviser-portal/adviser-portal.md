@@ -89,7 +89,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/` | Allowed roles | Redirect `/customers`. Any other role → `/forbidden` (C4, C5). |
 | `/customers` | TenantAdmin, Adviser | List. Also a ComplianceOfficer, over the whole firm, with no "New customer" and no filter by Adviser ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
 | `/customers/new` | Same | Create. |
-| `/customers/:id` | Same | Read-only detail. |
+| `/customers/:id` | Same | Read-only detail. For a ComplianceOfficer the tabs Due diligence, Accounts (`/customers/:id/accounts`) and Bank accounts, read only, and from them the pages of an account, of a Transaction, of a withdrawal and of a transfer ([adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md); accepted 2026-12-18). |
 | `/customers/:id/edit` | Same | Rename; TenantAdmin may reassign. |
 | `/advisers` | TenantAdmin | List. |
 | `/advisers/new` | TenantAdmin | Create. |

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useAppSelector } from "@/app/hooks";
+import { isComplianceOfficer } from "@/features/session/roles";
 import { CheckField, Messages, Muted, Section, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,8 +19,12 @@ import { cn } from "cn";
 
 export const changedBankAccountSentence = "This bank account changed. Check it and try again.";
 
-/** D40, D43: the Customer page's bank accounts; Removed and Rejected rows are behind "Show removed". */
+/**
+ * D40, D43: the Customer page's bank accounts; Removed and Rejected rows are behind "Show removed". A ComplianceOfficer
+ * reads them with no action (adviser-portal-compliance-officer-accounts CO2, CR2).
+ */
 export function CustomerBankAccountsSection({ customerId }: { customerId: string }) {
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const { data, refetch } = useGetNominatedBankAccountsQuery({ customerId });
   const [act, { isLoading }] = useActOnNominatedBankAccountMutation();
   const [showRemoved, setShowRemoved] = useState(false);
@@ -48,9 +54,11 @@ export function CustomerBankAccountsSection({ customerId }: { customerId: string
     <Section
       title="Bank accounts"
       actions={
-        <Link to={`/customers/${customerId}/bank-accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
-          Add bank account
-        </Link>
+        officer ? null : (
+          <Link to={`/customers/${customerId}/bank-accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
+            Add bank account
+          </Link>
+        )
       }
     >
       <Messages messages={messages} />
@@ -86,7 +94,7 @@ export function CustomerBankAccountsSection({ customerId }: { customerId: string
                     </TableCell>
                     <TableCell>{row.added.by.name}</TableCell>
                     <TableCell>
-                      {row.status === "Pending" || row.status === "Verified" ? (
+                      {!officer && (row.status === "Pending" || row.status === "Verified") ? (
                         <Button size="sm" variant="outline" onClick={() => setRemoving(row)}>
                           Remove
                         </Button>

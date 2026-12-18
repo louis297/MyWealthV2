@@ -47,7 +47,8 @@ function isStatus(error: unknown, status: number) {
  */
 export function CustomerDetailPage() {
   const { id } = useParams();
-  // compliance-role R23: an officer sees the header and the one tab Due diligence, and changes nothing of the Customer.
+  // compliance-role R23: an officer changes nothing of the Customer; adviser-portal-compliance-officer-accounts CO1: the
+  // officer has the tabs Due diligence, Accounts and Bank accounts, in this order.
   const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
   const [disableCustomer] = useDisableCustomerMutation();
@@ -135,7 +136,11 @@ export function CustomerDetailPage() {
         label="Customer pages"
         tabs={
           officer
-            ? [{ to: `${base}/due-diligence`, label: "Due diligence" }]
+            ? [
+                { to: `${base}/due-diligence`, label: "Due diligence" },
+                { to: `${base}/accounts`, label: "Accounts" },
+                { to: `${base}/bank-accounts`, label: "Bank accounts" },
+              ]
             : [
                 { to: base, label: "Accounts", end: true },
                 { to: `${base}/due-diligence`, label: "Due diligence" },
@@ -151,9 +156,13 @@ export function CustomerDetailPage() {
   );
 }
 
-/** adviser-portal-page-structure PS16, PS18: the tab Accounts of the customer page, with New account. */
+/**
+ * adviser-portal-page-structure PS16, PS18: the tab Accounts of the customer page, with New account. A ComplianceOfficer
+ * reads it with no New account (adviser-portal-compliance-officer-accounts CO2).
+ */
 export function CustomerAccountsTab() {
   const { id = "" } = useParams();
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const [accountsPage, setAccountsPage] = useState(1);
   const currencies = useGetCurrenciesQuery();
   const accounts = useGetAccountsQuery({ page: accountsPage, customerId: id }, { skip: !id });
@@ -166,9 +175,11 @@ export function CustomerAccountsTab() {
     <Section
       title="Accounts"
       actions={
-        <Link to={`/customers/${id}/accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
-          New account
-        </Link>
+        officer ? null : (
+          <Link to={`/customers/${id}/accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
+            New account
+          </Link>
+        )
       }
     >
       <Card className="gap-0 py-0">

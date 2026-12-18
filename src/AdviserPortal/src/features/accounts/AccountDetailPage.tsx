@@ -2,7 +2,8 @@ import { useGetCustomerQuery } from "@/features/customers/customersApi";
 import { custodialGate, CustodialGateSentence, relationshipEnded, RelationshipEndedSentence } from "@/features/dueDiligence/CustodialGate";
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
-import { canAccessAccounts, roles } from "@/features/session/roles";
+import { canAccessAccounts, isComplianceOfficer, roles } from "@/features/session/roles";
+import { complianceOfficerAccountTabs } from "@/features/session/complianceOfficerPages";
 import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
@@ -130,11 +131,15 @@ export function useAccountPage() {
  */
 export function AccountDetailPage() {
   const { id } = useParams();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  // adviser-portal-compliance-officer-accounts CO4: a ComplianceOfficer reads the account with no action and no notice
+  // of a closure, whose read takes account-closures.read (CR1, CR2).
+  const officer = isComplianceOfficer(role);
   const account = useGetAccountQuery(id ?? "", { skip: !id });
   // D55 (account-closure R11): an Account with a closure in progress is closing.
   const closing = account.data?.closure?.status === "InProgress";
   const closureWithdrawal = useGetWithdrawalQuery(account.data?.closure?.withdrawalId ?? "", {
-    skip: !closing || !account.data?.closure?.withdrawalId,
+    skip: officer || !closing || !account.data?.closure?.withdrawalId,
   });
   // adviser-portal-advisory-fees FA33: the fee a closure took and waived, from the closure item.
   const closureForFee = account.data?.closure;
@@ -142,6 +147,7 @@ export function AccountDetailPage() {
     { accountId: id ?? "", closureId: closureForFee?.id ?? "" },
     {
       skip:
+        officer ||
         !closureForFee ||
         !(closureForFee.status === "InProgress" || (account.data?.status === "Closed" && closureForFee.status === "Completed")),
     },
@@ -152,10 +158,10 @@ export function AccountDetailPage() {
   // an end of the relationship refuses a reopen of both custody modes, so the Customer item is read for every Closed account.
   const closed = account.data?.status === "Closed";
   const closedCustodial = closed && account.data?.custodyMode === "Custodial";
-  const customer = useGetCustomerQuery(account.data?.customerId ?? "", { skip: !closed });
+  const customer = useGetCustomerQuery(account.data?.customerId ?? "", { skip: officer || !closed });
   const ended = closed && relationshipEnded(customer.data);
   const gate = closedCustodial ? custodialGate(customer.data) : null;
-  const isTenantAdmin = useAppSelector((state) => state.session.currentUser?.role) === roles.tenantAdmin;
+  const isTenantAdmin = role === roles.tenantAdmin;
   const currencies = useGetCurrenciesQuery();
   const [messages, setMessages] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
@@ -203,7 +209,7 @@ export function AccountDetailPage() {
 
   const data = account.data;
   const places = currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces;
-  const closedByClosure = data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
+  const closedByClosure = !officer && data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
     ? formatInstant(data.closure.completedAt).slice(0, 10)
     : null;
   const base = `/accounts/${data.id}`;
@@ -227,7 +233,7 @@ export function AccountDetailPage() {
             </span>
           }
           actions={
-            closing ? null : data.status === "Open" && isCustodial(data) ? (
+            officer || closing ? null : data.status === "Open" && isCustodial(data) ? (
               // D53: a Custodial account is closed with an account closure.
               <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
                 Close
@@ -252,7 +258,7 @@ export function AccountDetailPage() {
           <RecordId id={data.id} />
         </p>
       </div>
-      {closing && data.closure ? (
+      {!officer && closing && data.closure ? (
         <Card>
           <CardContent className="flex flex-col gap-2">
             <p>
@@ -297,7 +303,7 @@ export function AccountDetailPage() {
                 { to: `${base}/settings`, label: "Settings" },
               ]
             : []),
-        ]}
+        ].filter((tab) => !officer || complianceOfficerAccountTabs.some((path) => tab.to === (path ? `${base}/${path}` : base)))}
       />
       <Outlet context={context} />
     </Page>
@@ -308,8 +314,9 @@ export function AccountDetailPage() {
 export function AccountOverviewTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const { account: data, places, closing } = useAccountPage();
-  // D55: a closing account accepts no new activity, so every action is hidden.
-  const open = data.status === "Open" && !closing;
+  const officer = isComplianceOfficer(role);
+  // D55: a closing account accepts no new activity, so every action is hidden; a ComplianceOfficer has none (CR2).
+  const open = data.status === "Open" && !closing && !officer;
   const custodial = isCustodial(data);
   const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
@@ -386,7 +393,7 @@ export function AccountOverviewTab() {
       </Card>
       {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
       {isCustodial(data) ? (
-        <AccountInProgressSection accountId={data.id} withAdjustments={role === roles.tenantAdmin} />
+        <AccountInProgressSection accountId={data.id} withOrders={!officer} withAdjustments={role === roles.tenantAdmin} />
       ) : null}
     </div>
   );
@@ -398,8 +405,11 @@ export function AccountOverviewTab() {
  */
 export function AccountHoldingsTab() {
   const { account: data, closing } = useAccountPage();
+  // adviser-portal-compliance-officer-accounts CO4: a ComplianceOfficer reads no portfolio, so it has no Target column
+  // and no line about a portfolio (CR1), and no action (CR2).
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
-  const eligible = data.status === "Open" && isCustodial(data);
+  const eligible = data.status === "Open" && isCustodial(data) && !officer;
   const holdings = useGetAccountHoldingsQuery(data.id);
   const assignment = useGetAccountPortfolioQuery(data.id, { skip: !eligible });
   const targetPortfolio = useGetPortfolioQuery(assignment.data?.portfolioId ?? "", {
@@ -414,7 +424,7 @@ export function AccountHoldingsTab() {
   const items = holdings.data.items;
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
   // D55: a closing account accepts no new activity, so every action is hidden.
-  const open = data.status === "Open" && !closing;
+  const open = data.status === "Open" && !closing && !officer;
   const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
   const actions = !open ? null : isCustodial(data) ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -552,12 +562,14 @@ export function AccountHoldingsTab() {
  */
 export function AccountActivityTab() {
   const { account: data, places, closing } = useAccountPage();
+  // adviser-portal-compliance-officer-accounts CO4: a ComplianceOfficer has no New transaction and no Reverse (CR2).
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const [page, setPage] = useState(1);
   const transactions = useGetTransactionsQuery({ accountId: data.id, page });
 
   // D18: an External account enters a Transaction by hand; the form groups its types (PS32).
   const actions =
-    !isCustodial(data) && data.status === "Open" && !closing ? (
+    !officer && !isCustodial(data) && data.status === "Open" && !closing ? (
       <Link
         to={`/accounts/${data.id}/transactions/new?type=Buy`}
         className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -607,7 +619,7 @@ export function AccountActivityTab() {
                       <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
                     ) : null}
                   </TableCell>
-                  <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
+                  <TableCell>{!officer && canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

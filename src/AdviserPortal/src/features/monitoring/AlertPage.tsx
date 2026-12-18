@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { MaybeLink, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,7 +25,7 @@ import {
   ruleLabel,
   useMoney,
 } from "@/features/monitoring/monitoringLabels";
-import { canAccessAccounts, canAccessInKindTransfers, canAccessTransactions, canAccessWithdrawals } from "@/features/session/roles";
+import { canOpenAccountPages } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -33,25 +33,14 @@ import { formatInstant } from "@/shared/time/instant";
 function subjectOf(kind: string, id: string): { word: string; to: string; may: (role: string | null | undefined) => boolean } | null {
   switch (kind) {
     case "Transaction":
-      return { word: "The deposit", to: `/transactions/${id}`, may: canAccessTransactions };
+      return { word: "The deposit", to: `/transactions/${id}`, may: canOpenAccountPages };
     case "Withdrawal":
-      return { word: "The withdrawal", to: `/withdrawals/${id}`, may: canAccessWithdrawals };
+      return { word: "The withdrawal", to: `/withdrawals/${id}`, may: canOpenAccountPages };
     case "InKindTransfer":
-      return { word: "The transfer", to: `/transfers/${id}`, may: canAccessInKindTransfers };
+      return { word: "The transfer", to: `/transfers/${id}`, may: canOpenAccountPages };
     default:
       return null;
   }
-}
-
-/** A link for a caller who may open the page; otherwise the words as text. */
-function MaybeLink({ to, may, children }: { to: string; may: boolean; children: ReactNode }) {
-  return may ? (
-    <Link to={to} className={recordLinkClass}>
-      {children}
-    </Link>
-  ) : (
-    <span>{children}</span>
-  );
 }
 
 /** The alert itself: its words, who raised it, the band, the subject and the account, and its closing. */
@@ -95,7 +84,7 @@ function AlertBody({ alert }: { alert: MonitoringAlert }) {
               </MaybeLink>
             ) : null}
             {alert.accountId ? (
-              <MaybeLink to={`/accounts/${alert.accountId}`} may={canAccessAccounts(role)}>
+              <MaybeLink to={`/accounts/${alert.accountId}`} may={canOpenAccountPages(role)}>
                 The account
               </MaybeLink>
             ) : null}

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferDetailPage } from "@/features/inKindTransfers/TransferDetailPage";
 import { TransferSecuritiesPage } from "@/features/inKindTransfers/TransferSecuritiesPage";
 import { TransfersListPage } from "@/features/inKindTransfers/TransfersListPage";
@@ -11,6 +11,9 @@ import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } 
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { accountPageRoute, openAccountTab } from "@/test/accountPage";
+import { appRoutes } from "@/app/router";
+import * as officerWorld from "@/test/complianceOfficer";
+import { renderPortal } from "@/test/dueDiligence";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -520,5 +523,34 @@ describe("TransactionDetailPage of a transfer (in-kind-transfers D93)", () => {
     expect(screen.getByText("Owner changes: no")).toBeInTheDocument();
     expect(screen.getByText("w-M12")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reverse/ })).toBeNull();
+  });
+});
+
+describe("TransferDetailPage for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO5)", () => {
+  const path = `/transfers/${officerWorld.transferId}`;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it("shows what a TenantAdmin reads, with the account as a link, and no action", async () => {
+    const me = officerWorld.officer();
+    renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+
+    expect((await screen.findAllByText("Harbour Brokers", { exact: false }, { timeout: 3000 })).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${officerWorld.custodialId}`);
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    for (const name of ["Approve", "Reject", "Cancel transfer", "Set aside"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows the actions to a TenantAdmin (CO9)", async () => {
+    const me = feeUser();
+    renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("button", { name: "Approve" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel transfer" })).toBeInTheDocument();
   });
 });

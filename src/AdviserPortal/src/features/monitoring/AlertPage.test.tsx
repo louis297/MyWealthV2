@@ -80,13 +80,11 @@ describe("the page of an alert (adviser-portal-account-monitoring AM4)", () => {
     expect(screen.getByRole("link", { name: "The account" })).toHaveAttribute("href", `/accounts/${accountId}`);
   });
 
-  it("names the subject and the account as text for a ComplianceOfficer", async () => {
+  it("links the subject and the account for a ComplianceOfficer too (adviser-portal-compliance-officer-accounts)", async () => {
     renderAlert(newPayeeAlert(), feeUser({ role: "complianceOfficer" }));
 
-    expect(await screen.findByText("The withdrawal")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "The withdrawal" })).not.toBeInTheDocument();
-    expect(screen.getByText("The account")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "The account" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "The withdrawal" })).toHaveAttribute("href", expect.stringMatching(/^\/withdrawals\//));
+    expect(screen.getByRole("link", { name: "The account" })).toHaveAttribute("href", `/accounts/${accountId}`);
   });
 
   it("says the words of each rule, and that the numbers are those of the settings for a rule with a number", async () => {

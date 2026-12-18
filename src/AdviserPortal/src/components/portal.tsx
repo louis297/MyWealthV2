@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import { cn } from "cn";
 
 /**
@@ -482,3 +482,17 @@ export function CheckField({ children, ...props }: ComponentProps<"input"> & { c
 }
 
 export const recordLinkClass = "font-medium underline-offset-4 hover:underline";
+
+/**
+ * A link to a record for a caller who may open its page; otherwise the words as text, so that no link leads to
+ * `/forbidden` (adviser-portal-account-monitoring AM4; adviser-portal-compliance-officer-accounts CR2).
+ */
+export function MaybeLink({ to, may, children }: { to: string; may: boolean; children: ReactNode }) {
+  return may ? (
+    <Link to={to} className={recordLinkClass}>
+      {children}
+    </Link>
+  ) : (
+    <span>{children}</span>
+  );
+}

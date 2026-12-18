@@ -55,6 +55,7 @@ import {
   canManageTradeSettlements,
   canReadLedgerCheck,
   canReadReviewReasons,
+  isComplianceOfficer,
 } from "@/features/session/roles";
 
 /**
@@ -73,6 +74,11 @@ export type NavItem = {
   count?: NavCount;
   /** NG6: routes of pages with no item of their own that are reached from this item, and mark it. */
   also?: string[];
+  /**
+   * "The current item": routes that mark this item for one role only, which has no item of their own for them
+   * (adviser-portal-compliance-officer-accounts CO7).
+   */
+  alsoFor?: (role: string | null | undefined) => string[];
 };
 
 export type NavGroup = {
@@ -98,7 +104,15 @@ export const navGroups: NavGroup[] = [
     id: "customers",
     label: "Customers and accounts",
     items: [
-      { to: "/customers", label: "Customers", icon: UsersIcon, visible: canAccessCustomers, count: "dueDiligence" },
+      {
+        to: "/customers",
+        label: "Customers",
+        icon: UsersIcon,
+        visible: canAccessCustomers,
+        count: "dueDiligence",
+        // adviser-portal-compliance-officer-accounts CO7: a ComplianceOfficer reaches these pages from a Customer.
+        alsoFor: (role) => (isComplianceOfficer(role) ? ["/accounts", "/transactions", "/withdrawals", "/transfers"] : []),
+      },
       { to: "/accounts", label: "Accounts", icon: WalletIcon, visible: canAccessAccounts },
       { to: "/portfolios", label: "Portfolios", icon: BriefcaseIcon, visible: canAccessPortfolios },
     ],
@@ -218,8 +232,10 @@ export function visibleNavGroups(role: string | null | undefined, compliancePerm
 }
 
 /** NG6: an item is current when the path is its route, or one of the routes that mark it, or a path under one. */
-export function isCurrentNavItem(item: NavItem, pathname: string): boolean {
-  return [item.to, ...(item.also ?? [])].some((route) => pathname === route || pathname.startsWith(`${route}/`));
+export function isCurrentNavItem(item: NavItem, pathname: string, role?: string | null): boolean {
+  return [item.to, ...(item.also ?? []), ...(item.alsoFor?.(role) ?? [])].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
 }
 
 /** NG4: where the browser keeps the ids of the folded groups, as a JSON list. Not a token, so `localStorage` is allowed. */

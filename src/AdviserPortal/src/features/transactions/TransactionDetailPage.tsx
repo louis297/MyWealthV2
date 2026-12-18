@@ -1,12 +1,12 @@
 import { Link, useParams } from "react-router";
 import { shortDay } from "@/features/orders/orderLabels";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, RecordId, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, MaybeLink, Muted, Page, PageHeading, RecordId, recordLinkClass, Section } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useAppSelector } from "@/app/hooks";
-import { roles } from "@/features/session/roles";
+import { canAccessFees, canAccessOrders, isComplianceOfficer, roles } from "@/features/session/roles";
 import { TradeDocumentsList } from "@/features/reports/TradeDocuments";
 import {
   adjustmentReasonLabel,
@@ -70,6 +70,9 @@ export function TransactionDetailPage() {
   const { id } = useParams();
   const { data, error } = useGetTransactionQuery(id ?? "", { skip: !id });
   const role = useAppSelector((state) => state.session.currentUser?.role);
+  // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer reads the Transaction with no Reverse and no
+  // trade documents, which are reports; a link to a page the role cannot open is text (CR2).
+  const officer = isComplianceOfficer(role);
   // adviser-portal-period-close CL15: the page reads the Tenant item again when it opens.
   const { closedThrough } = useClosedThrough(true);
   const currencies = useGetCurrenciesQuery();
@@ -176,16 +179,16 @@ export function TransactionDetailPage() {
                     // trade-settlement D77.
                     <DetailItem label="Broken">{`Cancelled by the broker ${shortDay(data.execution.brokenAt)}`}</DetailItem>
                   ) : null}
-                  {data.execution.documents?.confirmation || data.execution.documents?.cancellation ? (
+                  {!officer && (data.execution.documents?.confirmation || data.execution.documents?.cancellation) ? (
                     // adviser-portal-reports D127.
                     <DetailItem label="Documents">
                       <TradeDocumentsList documents={data.execution.documents} tenantAdmin={role === roles.tenantAdmin} />
                     </DetailItem>
                   ) : null}
                 </DetailGrid>
-                <Link to={`/orders/${data.execution.orderId}`} className={recordLinkClass}>
+                <MaybeLink to={`/orders/${data.execution.orderId}`} may={canAccessOrders(role)}>
                   View the order
-                </Link>
+                </MaybeLink>
               </Section>
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
@@ -203,7 +206,7 @@ export function TransactionDetailPage() {
               // backdated-entries D115.
               <p className="text-muted-foreground text-sm">{laterSalesSentence(data, data.ledgerReplay.restatedLegs)}</p>
             ) : null}
-            {canReverse(data) ? (
+            {!officer && canReverse(data) ? (
               isBookedInClosedPeriod(data.bookedAt, closedThrough) ? (
                 // adviser-portal-period-close CL13.
                 <div className="flex flex-col items-start gap-1">
@@ -258,9 +261,9 @@ export function TransactionDetailPage() {
                             {leg.fee.scheduleId ? (
                               <>
                                 {" "}
-                                <Link to={`/fees/trade/${leg.fee.scheduleId}`} className={recordLinkClass}>
+                                <MaybeLink to={`/fees/trade/${leg.fee.scheduleId}`} may={canAccessFees(role)}>
                                   View schedule
-                                </Link>
+                                </MaybeLink>
                               </>
                             ) : null}
                           </p>

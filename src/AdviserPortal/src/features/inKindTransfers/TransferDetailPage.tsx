@@ -23,7 +23,7 @@ import {
   useActOnInKindTransferMutation,
   useGetInKindTransferQuery,
 } from "@/features/inKindTransfers/inKindTransfersApi";
-import { roles } from "@/features/session/roles";
+import { isComplianceOfficer, roles } from "@/features/session/roles";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages, problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatMoney } from "@/shared/format/money";
@@ -55,7 +55,8 @@ export function TransferDetailPage() {
   const attempts = item.send?.attempts ?? 0;
   const requested = item.status === "Requested";
   // R31: cancel until the custodian has been asked; R33: set aside once it has.
-  const cancellable = requested || (item.status === "Approved" && attempts === 0);
+  // adviser-portal-compliance-officer-accounts CO5: a ComplianceOfficer reads the transfer with no action (CR2).
+  const cancellable = !isComplianceOfficer(me?.role) && (requested || (item.status === "Approved" && attempts === 0));
   const asked = item.status === "Sent" || (item.status === "Approved" && attempts > 0);
   const optionalNote = note.trim() === "" ? null : note.trim();
 
