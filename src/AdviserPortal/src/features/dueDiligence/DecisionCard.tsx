@@ -14,6 +14,7 @@ import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { useGetReviewQuery } from "@/features/review/reviewApi";
 import { reasonKindLabel } from "@/features/review/reviewLabels";
+import { relianceDecisionLine } from "@/features/dueDiligence/RelianceLines";
 import { holdsCompliancePermissions } from "@/features/session/roles";
 
 const fieldNames = ["RiskRating", "RiskRatingReason", "Note", "Level"];
@@ -100,6 +101,14 @@ export function DecisionCard({
             .map((party) => (
               <p key={party.id} className="text-sm text-status-attention-foreground">
                 {`${partyName(party)}: a link of an electronic verification is open. The person is not yet bound to the identity that was verified. An approval is not held by it.`}
+              </p>
+            ))}
+          {/* adviser-portal-due-diligence-reliance RL11: a party that rests on another firm is said, in no tone of attention. */}
+          {record.parties
+            .filter((party) => party.reliedOn)
+            .map((party) => (
+              <p key={`${party.id}-reliance`} className="text-sm">
+                {relianceDecisionLine(partyName(party), party)}
               </p>
             ))}
           {record.approved ? <ReviewSentences customerId={customerId} number={submission.number} /> : null}

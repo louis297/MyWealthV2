@@ -23,6 +23,7 @@ import { NoUpdateDialog } from "@/features/review/NoUpdateDialog";
 import { NoteDialog } from "@/features/screening/NoteDialog";
 import { holdsCompliancePermissions, isComplianceOfficer } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
+import { RelianceEndedLinks } from "@/features/review/RelianceEndedLinks";
 import { formatInstant } from "@/shared/time/instant";
 
 /** DB5: the reads are read again each time the page is opened. */
@@ -167,6 +168,8 @@ function ReasonLinks({ customerId, reason }: { customerId: string; reason: Revie
       );
     case "MonitoringAlert":
       return <AlertReasonLink reason={reason} />;
+    case "RelianceEnded":
+      return <RelianceEndedLinks customerId={customerId} reason={reason} />;
     default:
       return null;
   }

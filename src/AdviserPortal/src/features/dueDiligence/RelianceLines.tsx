@@ -1,12 +1,13 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import { recordLinkClass, TextField } from "@/components/portal";
+import { recordLinkClass, StatusBadge, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   useGetEvidenceQuery,
   useRequestRelianceRecordsMutation,
   type IdentityDocument,
+  type Party,
   type Verification,
   type VerificationReliance,
 } from "@/features/dueDiligence/dueDiligenceApi";
@@ -153,4 +154,26 @@ export function RelianceLines({
       {requesting ? <RequestDialog customerId={customerId} verificationId={verification.id} onClose={() => setRequesting(false)} /> : null}
     </div>
   );
+}
+
+/**
+ * adviser-portal-due-diligence-reliance "A party that rests on another firm": beside a party, from `reliedOn` and
+ * `relianceRecordsAwaited` of the staff read. Neither mark has the tone of attention: nothing waits for the copies (R20).
+ */
+export function RelianceMarks({ party }: { party: Pick<Party, "reliedOn" | "relianceRecordsAwaited"> }) {
+  if (!party.reliedOn) {
+    return null;
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <StatusBadge status="Rests on another firm's due diligence" tone="neutral" />
+      {party.relianceRecordsAwaited ? <StatusBadge status="Verification records awaited" tone="neutral" /> : null}
+    </span>
+  );
+}
+
+/** The decision card, for each party with `reliedOn` (R16, R20); it disables nothing. */
+export function relianceDecisionLine(name: string, party: Pick<Party, "relianceRecordsAwaited">): string {
+  const line = `${name}: a person of your firm recorded that another firm verified this party. Your firm decides and rates this customer itself.`;
+  return party.relianceRecordsAwaited ? `${line} Its verification records were requested and have not come.` : line;
 }
