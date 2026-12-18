@@ -59,6 +59,7 @@ import { SuspicionRecordForm } from "@/features/monitoring/SuspicionRecordForm";
 import { SuspicionRecordPage } from "@/features/monitoring/SuspicionRecordPage";
 import { SuspicionRecordsPage } from "@/features/monitoring/SuspicionRecordsPage";
 import { ComplianceGate } from "@/features/session/ComplianceGate";
+import { RelianceArrangementForm } from "@/features/reliance/RelianceArrangementForm";
 import { RelianceArrangementPage } from "@/features/reliance/RelianceArrangementPage";
 import { RelianceArrangementsPage } from "@/features/reliance/RelianceArrangementsPage";
 import { RoleGate } from "@/features/session/RoleGate";
@@ -407,7 +408,9 @@ export const appRoutes: RouteObject[] = [
             element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
               { index: true, element: <RelianceArrangementsPage /> },
+              { path: "new", element: <RelianceArrangementForm /> },
               { path: ":id", element: <RelianceArrangementPage /> },
+              { path: ":id/edit", element: <RelianceArrangementForm /> },
             ],
           },
           {
