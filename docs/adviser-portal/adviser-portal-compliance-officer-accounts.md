@@ -31,7 +31,7 @@ The role holds five reads of accounts and of what moves on them, "so that the su
 
 **No server change.** No route, prefix, table, permission or problem code. The role holds what it holds.
 
-**Status is `accepted`** (2026-12-18). It is a build contract. The seven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages exist, and the cut takes things off them for one role.
+**Status is `accepted`** (2026-12-18), and it landed on 2026-12-18. The seven points of "Points confirmed" were confirmed as recommended on 2026-12-18, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages exist, and the cut takes things off them for one role.
 
 This cut draws no new block. It opens five pages that exist to a third role, read only, and takes off each page what the role cannot read or do.
 
@@ -199,6 +199,31 @@ Each point states the recommendation, which the sections above are written by, a
 - **The page of a withdrawal and of a transfer reads the account for its name**, which the role may read.
 - **The role cannot open the Bank account checks page**, where a TenantAdmin verifies a nominated bank account. It reads the accounts on the tab of the Customer.
 
+### Found while building
+
+- **The pages draw their cancel buttons as "Cancel withdrawal" and "Cancel transfer"**, so the constant of the pages (CR4) names them so.
+- **The tabs Advisory fee and Settings are gated inside the account page.** For an account the role reads they show `/forbidden`; for an id the role cannot read the page says "Not found" first, as for every other tab.
+- **What stands in the place of Reverse is not drawn either**: "Closed period" in the Activity table, and on the page of a Transaction the sentence of a period that is closed with its link. Both are about a correction the role cannot make.
+- **On the page of a Transaction the trade documents are not drawn** (the item "Documents"), and four links are text for the role: "View the order", "Corporate action" of an entitlement and of a dividend, "View schedule" of a trade fee, and "View the charge" of an advisory fee collection. Each asks whether the role may open that page, by the role predicate of its route. The component that draws a link or its words moved from the page of an alert to the portal components (`MaybeLink`).
+- **For the role the account page reads no Customer**, which a TenantAdmin reads to know whether "Reopen" stands, and **no withdrawal of a closure**, which only its notice names.
+- **The nav item names its extra routes per role** (`alsoFor`), so the pages of this cut mark Customers for the role and keep marking Accounts, Transactions, Withdrawals and Transfers for the other roles.
+- **The test of the calls (CO8) names the counts the shell reads for the role** (`/screening-hits`, `/review-reasons`, `/monitoring-alerts` and the Customers list, each with `pageSize=1`) as the shell's and not the page's. It passed from its first run, after the three cuts before it; its last case drives a TenantAdmin's page of a Custodial account over the same handler to show that a read of the portfolio would be caught.
+- **In the browser**, at 1400 and 420 px in both themes, signed in as a ComplianceOfficer with the calls answered from fixtures and not by the backend, every call outside the list of CR1 answered 403 and none was asked. Nothing changed.
+
+---
+
+## Where the code and its tests are
+
+The paths are under `src/AdviserPortal/src/`. The fixtures are `test/complianceOfficer.tsx`: one Customer with a Custodial, an External and a closed account and what moved on them, answered for every role so that a test can tell what the role sees from what a TenantAdmin sees.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The constant of the pages (CR4), the role predicate, a link or its words | `features/session/complianceOfficerPages.ts`, `features/session/roles.ts`, `components/portal.tsx` | `features/session/ComplianceOfficerReads.test.tsx` |
+| The customer page (CO1, CO2) | `features/customers/CustomerDetailPage.tsx`, `customerPageRoutes.tsx`; `features/nominatedBankAccounts/CustomerBankAccountsSection.tsx` | `features/customers/CustomerDetailPage.test.tsx`, `app/complianceOfficer.test.tsx` |
+| The account page (CO3, CO4) | `app/router.tsx`; `features/accounts/AccountDetailPage.tsx`, `AccountInProgressSection.tsx` | `features/accounts/AccountPageTabs.test.tsx` |
+| A Transaction, a withdrawal, a transfer (CO5) | `app/router.tsx`; `features/transactions/TransactionDetailPage.tsx`, `features/withdrawals/WithdrawalDetailPage.tsx`, `features/inKindTransfers/TransferDetailPage.tsx`, `features/corporateActions/CorporateActionPostingBlock.tsx`, `DividendPostingBlock.tsx`, `features/advisoryFees/AdvisoryFeeCollectionBlock.tsx`; the subject of an alert in `features/monitoring/AlertPage.tsx` | `features/transactions/TransactionDetailPage.test.tsx`, `features/withdrawals/Withdrawals.test.tsx`, `features/inKindTransfers/InKindTransfers.test.tsx`, `features/monitoring/AlertPage.test.tsx` |
+| The gates, the current item, the calls (CO6 to CO9) | `app/router.tsx`; `layouts/navGroups.ts`, `ShellLayout.tsx` | `app/complianceOfficer.test.tsx`, `features/session/ComplianceOfficerReads.test.tsx` |
+
 ---
 
 ## Still open
@@ -235,3 +260,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-18 | Landed as written, in four cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |

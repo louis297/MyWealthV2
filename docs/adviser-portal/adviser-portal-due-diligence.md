@@ -806,3 +806,4 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-18 | [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) | DD6, DD11, DD20: a clause each that points to the rows RL; DD11 no longer prints "Reliance" by its name. "Still open": the pages of reliance leave it. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) | The clauses of DD6, DD11 and DD20 landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | DD1: the customer page of a ComplianceOfficer has three tabs. "Still open": the pages of an account for the role leave it. Accepted, not landed |
+| 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The clause of DD1 landed as written. No rule changed |
