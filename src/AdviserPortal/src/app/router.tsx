@@ -217,10 +217,12 @@ export const appRoutes: RouteObject[] = [
             children: [{ index: true, element: <ProfilePage /> }],
           },
           {
+            // adviser-portal-compliance-officer-accounts CO3: a ComplianceOfficer opens the page of an account with the
+            // tabs Overview, Holdings, Activity and Valuation, read only; the list, the forms and the tabs Advisory fee
+            // and Settings are the TenantAdmin's and the Adviser's.
             path: "/accounts",
-            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
             children: [
-              { index: true, element: <AccountsListPage /> },
               {
                 path: ":id",
                 element: <AccountDetailPage />,
@@ -229,22 +231,33 @@ export const appRoutes: RouteObject[] = [
                   { path: "holdings", element: <AccountHoldingsTab /> },
                   { path: "activity", element: <AccountActivityTab /> },
                   { path: "valuation", element: <AccountValuationPage /> },
-                  { path: "advisory-fee", element: <AccountAdvisoryFeePage /> },
-                  { path: "settings", element: <AccountSettingsTab /> },
+                  {
+                    element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                    children: [
+                      { path: "advisory-fee", element: <AccountAdvisoryFeePage /> },
+                      { path: "settings", element: <AccountSettingsTab /> },
+                    ],
+                  },
                 ],
               },
-              { path: ":id/transactions/new", element: <CreateTransactionPage /> },
-              { path: ":id/transfer", element: <CreateInternalTransferPage /> },
-              { path: ":id/convert", element: <CreateFxConversionPage /> },
-              { path: ":id/withdraw", element: <WithdrawPage /> },
-              { path: ":id/transfer-securities", element: <TransferSecuritiesPage /> },
-              { path: ":id/order", element: <PlaceOrderPage /> },
-              { path: ":id/close", element: <CloseAccountPage /> },
-              // adviser-portal-advisory-fees FA23–FA25: one charge, a page under the tab Advisory fee (page structure PS14).
-              { path: ":id/advisory-fee/charges/:chargeId", element: <AdvisoryFeeChargePage /> },
               {
-                element: <RoleGate allow={[roles.tenantAdmin]} />,
-                children: [{ path: ":id/adjust", element: <CreateAdjustmentPage /> }],
+                element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
+                children: [
+                  { index: true, element: <AccountsListPage /> },
+                  { path: ":id/transactions/new", element: <CreateTransactionPage /> },
+                  { path: ":id/transfer", element: <CreateInternalTransferPage /> },
+                  { path: ":id/convert", element: <CreateFxConversionPage /> },
+                  { path: ":id/withdraw", element: <WithdrawPage /> },
+                  { path: ":id/transfer-securities", element: <TransferSecuritiesPage /> },
+                  { path: ":id/order", element: <PlaceOrderPage /> },
+                  { path: ":id/close", element: <CloseAccountPage /> },
+                  // adviser-portal-advisory-fees FA23–FA25: one charge, a page under the tab Advisory fee (page structure PS14).
+                  { path: ":id/advisory-fee/charges/:chargeId", element: <AdvisoryFeeChargePage /> },
+                  {
+                    element: <RoleGate allow={[roles.tenantAdmin]} />,
+                    children: [{ path: ":id/adjust", element: <CreateAdjustmentPage /> }],
+                  },
+                ],
               },
             ],
           },
