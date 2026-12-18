@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { FormActions, Messages, Muted, recordLinkClass, Section, TextField } from "@/components/portal";
+import { useAppSelector } from "@/app/hooks";
+import { FormActions, Messages, Muted, recordLinkClass, Section, SelectField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useGetDueDiligenceQuery,
@@ -17,10 +19,13 @@ import { documentTypeLabel, legalName, linkMechanisms, partyName } from "@/featu
 import { addressText, dueDiligenceRoute, partyRoute } from "@/features/dueDiligence/dueDiligenceParts";
 import { documentLine, resultLine } from "@/features/dueDiligence/IdentityChecks";
 import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
+import { useGetRelianceArrangementsQuery } from "@/features/reliance/relianceApi";
+import { basisLabel } from "@/features/reliance/relianceLabels";
+import { holdsCompliancePermissions } from "@/features/session/roles";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
-const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note", "IdentityChecks", "Link"];
+const fieldNames = ["Verifies", "Method", "Documents", "VerifiedOn", "Source", "SourceReference", "Note", "IdentityChecks", "Link", "RelianceArrangement"];
 
 /** due-diligence-identity-checks R23: at most five checks rest on a verification. */
 const maxChecks = 5;
@@ -39,7 +44,16 @@ const methods = [
     sentence: "An electronic source or an identity service answered. Tick the identity checks, or name the source of a check made outside the platform.",
   },
   { value: "Other", label: "Other", sentence: "Anything else your firm's programme allows. Say in the note what was done." },
+  // adviser-portal-due-diligence-reliance "The form of a verification": the fifth method (point 2).
+  {
+    value: "Reliance",
+    label: "Another firm verified",
+    sentence: "Another firm did the due diligence, and your firm relies on it. Choose the arrangement. No document is needed: the other firm holds the evidence.",
+  },
 ];
+
+/** adviser-portal-due-diligence-reliance "The form of a verification": under the statement of a verification by reliance (R16). */
+export const staysResponsible = "Your firm stays responsible. A second person of your firm still decides on this record and rates the customer.";
 
 /** At most five documents rest on a verification. */
 const maxDocuments = 5;
@@ -108,6 +122,7 @@ export function VerificationForm() {
   const record = useGetDueDiligenceQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const evidence = useGetEvidenceQuery(id, { skip: !id, refetchOnMountOrArgChange: true });
   const [recordVerification, saving] = useRecordVerificationMutation();
+  const holder = useAppSelector((state) => holdsCompliancePermissions(state.session.currentUser));
   const [verifies, setVerifies] = useState<string[]>([]);
   const [method, setMethod] = useState("");
   const [documents, setDocuments] = useState<string[]>([]);
@@ -120,8 +135,12 @@ export function VerificationForm() {
   const [source, setSource] = useState("");
   const [sourceReference, setSourceReference] = useState("");
   const [note, setNote] = useState("");
+  const [arrangement, setArrangement] = useState("");
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [stale, setStale] = useState(false);
+  const reliance = method === "Reliance";
+  // adviser-portal-due-diligence-reliance "Calls": the inward arrangements in force, read once the method is chosen.
+  const arrangements = useGetRelianceArrangementsQuery({ direction: "Inward", status: "InForce", pageSize: 100 }, { skip: !reliance });
 
   const tab = dueDiligenceRoute(id);
   if (record.isError || evidence.isError) {
@@ -208,6 +227,9 @@ export function VerificationForm() {
     ...evidenceParty.documents.filter((document) => document.group === "Supporting"),
   ];
   const electronic = method === "Electronic";
+  const inward = arrangements.data?.items ?? [];
+  const noArrangement = reliance && arrangements.data !== undefined && inward.length === 0;
+  const firmName = inward.find((item) => item.id === arrangement)?.firmName;
   const rowVersion = record.data.rowVersion;
   // adviser-portal-due-diligence-identity-checks IC8: the answered checks of the particulars, while the name or the date
   // of birth is ticked, for every method.
@@ -233,7 +255,8 @@ export function VerificationForm() {
           documents,
           verifiedOn,
           source: electronic ? source.trim() || null : null,
-          sourceReference: electronic ? sourceReference.trim() || null : null,
+          sourceReference: electronic || reliance ? sourceReference.trim() || null : null,
+          ...(reliance ? { relianceArrangement: arrangement || null } : {}),
           note: note.trim() || null,
           rowVersion,
           ...(ticked.length > 0 ? { identityChecks: ticked } : {}),
@@ -253,7 +276,12 @@ export function VerificationForm() {
         setStale(true);
         void record.refetch();
       } else {
-        setProblems(problemsOf(error, fieldNames));
+        const found = problemsOf(error, fieldNames);
+        setProblems(found);
+        // The arrangement may have ended while the form was open: the list is read again.
+        if (reliance && found.fields.RelianceArrangement) {
+          void arrangements.refetch();
+        }
       }
     }
   }
@@ -308,6 +336,33 @@ export function VerificationForm() {
               ))}
               <FieldMessages messages={fields.Method} />
             </fieldset>
+            {reliance ? (
+              <div className="flex flex-col gap-1">
+                {noArrangement ? (
+                  <>
+                    <p className="text-sm">Your firm has no arrangement in force under which it relies on another firm.</p>
+                    {holder ? (
+                      <p className="text-sm">
+                        <Link to="/reliance-arrangements/new" className={recordLinkClass}>
+                          Record one
+                        </Link>
+                      </p>
+                    ) : (
+                      <p className="text-sm">A person of your firm who decides records one.</p>
+                    )}
+                  </>
+                ) : (
+                  <SelectField id="dd-reliance-arrangement" label="Arrangement" width="long" value={arrangement} onChange={(event) => setArrangement(event.target.value)}>
+                    {inward.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {`${item.firmName}, ${basisLabel(item.basis)}`}
+                      </SelectItem>
+                    ))}
+                  </SelectField>
+                )}
+                <FieldMessages messages={fields.RelianceArrangement} />
+              </div>
+            ) : null}
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">Documents</legend>
               {evidenceParty.documents.length === 0 ? <Muted>No document recorded.</Muted> : null}
@@ -361,7 +416,14 @@ export function VerificationForm() {
                 <FieldMessages messages={fields.IdentityChecks} />
               </fieldset>
             ) : null}
-            <TextField id="dd-verified-on" width="short" type="date" label="Verified on" value={verifiedOn} onChange={(event) => setVerifiedOn(event.target.value)} />
+            <TextField
+              id="dd-verified-on"
+              width="short"
+              type="date"
+              label={reliance ? "Information received on" : "Verified on"}
+              value={verifiedOn}
+              onChange={(event) => setVerifiedOn(event.target.value)}
+            />
             <FieldMessages messages={fields.VerifiedOn} />
             {electronic ? (
               <>
@@ -377,6 +439,13 @@ export function VerificationForm() {
                 ) : null}
                 <FieldMessages messages={fields.Source} />
                 <TextField id="dd-source-reference" label="Source reference" value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} />
+                <FieldMessages messages={fields.SourceReference} />
+              </>
+            ) : null}
+            {reliance ? (
+              <>
+                <TextField id="dd-source-reference" label="Source reference" value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} />
+                <p className="text-xs text-muted-foreground">The reference the other firm uses for this customer or for its check.</p>
                 <FieldMessages messages={fields.SourceReference} />
               </>
             ) : null}
@@ -429,14 +498,20 @@ export function VerificationForm() {
               ) : null}
               <FieldMessages messages={fields.Note} />
             </Field>
-            {statement.length > 0 ? (
+            {statement.length > 0 && !reliance ? (
               <p className="text-sm font-medium">You are stating that you verified: {statement.join("; ")}.</p>
             ) : null}
+            {statement.length > 0 && reliance ? (
+              <p className="text-sm font-medium">
+                {`You are stating that your firm received the identity information of ${partyName(party)} from ${firmName ?? "the other firm"} and relies on that firm for the verification of: ${statement.join("; ")}.`}
+              </p>
+            ) : null}
+            {reliance ? <p className="text-sm">{staysResponsible}</p> : null}
             <p className="text-xs text-muted-foreground">
               The platform records your statement. It does not check whether this is enough under your firm's programme.
             </p>
             <FormActions>
-              <Button type="submit" disabled={saving.isLoading}>
+              <Button type="submit" disabled={saving.isLoading || noArrangement}>
                 Save
               </Button>
               <Link to={back} className={cn(buttonVariants({ variant: "outline" }))}>

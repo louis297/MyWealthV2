@@ -409,6 +409,8 @@ export type RecordVerificationBody = {
   identityChecks?: string[];
   /** due-diligence-identity-checks R27: for an electronic check only, `null` when none is stated. */
   link?: { mechanism: string; note: string | null; completedOn: string | null } | null;
+  /** due-diligence-reliance R13: the inward arrangement in force of a verification by reliance; for that method only. */
+  relianceArrangement?: string | null;
 };
 
 /** due-diligence-identity-checks §8.1: asking for a check of a person. */

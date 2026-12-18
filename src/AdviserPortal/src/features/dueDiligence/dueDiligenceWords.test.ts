@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 // "passed" or "cleared" anything. "verified" is said only with who and when ("verified by"), as what a person states
 // ("you verified", "they verified"), as "Not verified", as what is still to do ("has to be verified again", "has to
 // be stated above and verified"), or as the column Verified; the rest are comments and the names of fields and ids.
+// adviser-portal-due-diligence-reliance point 2: "Another firm verified" is the method a person records, and RL14
+// checks that it is said with who stated it.
 
 const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}"], {
   query: "?raw",
@@ -15,7 +17,7 @@ function allowed(text: string, index: number, word: string) {
   const before = text.slice(Math.max(0, index - 12), index);
   const after = text.slice(index + word.length, index + word.length + 14);
   return (
-    /(?:not |you |they |who |be |above and |\.|"|-)$/i.test(before) ||
+    /(?:not |you |they |who |be |above and |other firm |\.|"|-)$/i.test(before) ||
     /^(?: by|On|By|\.|:|\?|,| \?\?|-)/.test(after) ||
     (before.endsWith("<TableHead>") && after.startsWith("</TableHead>"))
   );
