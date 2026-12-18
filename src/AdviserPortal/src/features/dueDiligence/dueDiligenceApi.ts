@@ -185,6 +185,23 @@ export type IdentityDocument = {
   recordedAt: string;
 };
 
+/** due-diligence-reliance §8.1: the verification records of a verification by reliance. */
+export type RelianceRecords = {
+  state: string;
+  requestedOn: string | null;
+  requestedBy: PersonRef | null;
+  receivedOn: string | null;
+  receivedBy: PersonRef | null;
+  note: string | null;
+  documents: string[];
+};
+
+/** due-diligence-reliance R32: what a verification by reliance gains; `ended` is the day its arrangement ended. */
+export type VerificationReliance = {
+  arrangement: { id: string; firmName: string; basis: string; ended: string | null };
+  records: RelianceRecords;
+};
+
 export type Verification = {
   id: string;
   method: string;
@@ -221,6 +238,8 @@ export type Verification = {
   identityChecks?: string[];
   /** due-diligence-identity-checks R27, R28: what binds the person to the identity, `null` for none. */
   link?: VerificationLink | null;
+  /** due-diligence-reliance R32: the arrangement and the verification records of a verification by reliance. */
+  reliance?: VerificationReliance | null;
 };
 
 /** due-diligence-identity-checks §8.1: a receipt a completed link by first payment kept. */

@@ -1,5 +1,6 @@
+import type { RelianceRecords, Verification } from "@/features/dueDiligence/dueDiligenceApi";
 import type { RelianceArrangement } from "@/features/reliance/relianceApi";
-import { taylor } from "@/test/dueDiligence";
+import { alex, passportId, taylor, verification } from "@/test/dueDiligence";
 
 // adviser-portal-due-diligence-reliance "Tests": the bodies of due-diligence-reliance §8.1. No seed holds an
 // arrangement (due-diligence-reliance §9.1), so every page is answered from these.
@@ -78,4 +79,40 @@ export function endedOnboarding(overrides: Partial<RelianceArrangement> = {}): R
     rowVersion: "AAAAAAAAB9G=",
     ...overrides,
   };
+}
+
+export const relianceVerificationId = "7e700000-0000-0000-0000-000000000040";
+
+/** The records of a verification by reliance in the state `state`, due-diligence-reliance §8.1. */
+export function relianceRecords(state: "NotRequested" | "Requested" | "Received", overrides: Partial<RelianceRecords> = {}): RelianceRecords {
+  return {
+    state,
+    requestedOn: state === "NotRequested" ? null : "2027-03-10",
+    requestedBy: state === "NotRequested" ? null : alex,
+    receivedOn: state === "Received" ? "2027-03-12" : null,
+    receivedBy: state === "Received" ? alex : null,
+    note: state === "Received" ? "The report and a copy of the passport came by secure email." : null,
+    documents: state === "Received" ? [passportId] : [],
+    ...overrides,
+  };
+}
+
+/** A verification by reliance on Kauri Wealth Limited, with no document, whose records are in `state`. */
+export function relianceVerification(
+  state: "NotRequested" | "Requested" | "Received" = "NotRequested",
+  overrides: Partial<Verification> = {},
+  ended: string | null = null,
+): Verification {
+  return verification({
+    id: relianceVerificationId,
+    method: "Reliance",
+    documents: state === "Received" ? [passportId] : [],
+    verifiedOn: "2027-03-08",
+    sourceReference: "KW-004417",
+    reliance: {
+      arrangement: { id: kauriId, firmName: "Kauri Wealth Limited", basis: "ReportingEntity", ended },
+      records: relianceRecords(state),
+    },
+    ...overrides,
+  });
 }
