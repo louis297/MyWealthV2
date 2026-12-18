@@ -39,6 +39,8 @@ import {
   trustStructure,
 } from "@/test/dueDiligence";
 import { json, problem, requestsTo, stubBrowser } from "@/test/fees";
+import { admin, renderDueDiligence as renderAs } from "@/test/dueDiligence";
+import { endedOnboarding, harbour, kauri, kauriId } from "@/test/reliance";
 
 vi.mock("@/features/session/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/session/session")>();
@@ -574,5 +576,138 @@ describe("the identity checks a verification rests on (adviser-portal-due-dilige
 
     expect(await within(checksList()).findByText("Choose answered checks of these particulars.")).toBeInTheDocument();
     expect(screen.getByText("Name the source, or tick an identity check.")).toBeInTheDocument();
+  });
+});
+
+describe("a verification by reliance (adviser-portal-due-diligence-reliance RL6 to RL8)", () => {
+  const inForce = [kauri(), harbour(), endedOnboarding()];
+  const responsible = "Your firm stays responsible. A second person of your firm still decides on this record and rates the customer.";
+
+  it("offers the method Another firm verified with its sentence, and the select of the inward arrangements in force", async () => {
+    const { requests } = renderAt(formPath, world({ arrangements: inForce }));
+
+    fireEvent.click(await screen.findByLabelText("Another firm verified"));
+    expect(
+      screen.getByText("Another firm did the due diligence, and your firm relies on it. Choose the arrangement. No document is needed: the other firm holds the evidence."),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByLabelText("Arrangement"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["Kauri Wealth Limited, Reporting entity"]);
+    const read = requests.find((request) => new URL(request.url).pathname === "/api/reliance-arrangements")!;
+    const params = new URL(read.url).searchParams;
+    expect(params.get("direction")).toBe("Inward");
+    expect(params.get("status")).toBe("InForce");
+    expect(params.get("pageSize")).toBe("100");
+  });
+
+  it("reads no arrangement until the method is chosen", async () => {
+    const { requests } = renderAt(formPath, world({ arrangements: inForce }));
+
+    fireEvent.click(await screen.findByLabelText("In person"));
+    expect(requests.filter((request) => new URL(request.url).pathname === "/api/reliance-arrangements")).toEqual([]);
+  });
+
+  it("shows Source reference and no Source, no link, the documents with none required, and the date as Information received on", async () => {
+    renderAt(formPath, world({ arrangements: inForce, evidence: evidence([passport()], []) }));
+
+    fireEvent.click(await screen.findByLabelText("Another firm verified"));
+    expect(await screen.findByLabelText("Source reference")).toBeInTheDocument();
+    expect(screen.getByText("The reference the other firm uses for this customer or for its check.")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Source( \(required\))?$/)).not.toBeInTheDocument();
+    expect(screen.queryByText("What binds the person to the identity")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Passport, New Zealand, *****4567")).toBeInTheDocument();
+    expect(screen.getByLabelText("Information received on")).toHaveValue(today());
+    expect(screen.queryByLabelText("Verified on")).not.toBeInTheDocument();
+  });
+
+  it("states the party, the firm and what is ticked, says the firm stays responsible, and sends Reliance with the arrangement", async () => {
+    const { requests, router } = renderAt(formPath, world({ arrangements: inForce }), (request) =>
+      request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000aa" }, 201) : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Date of birth"));
+    fireEvent.click(screen.getByLabelText("Another firm verified"));
+    fireEvent.click(await screen.findByLabelText("Arrangement"));
+    const option = await screen.findByRole("option", { name: "Kauri Wealth Limited, Reporting entity" });
+    fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
+    fireEvent.click(option);
+    expect(
+      await screen.findByText(
+        "You are stating that your firm received the identity information of Jordan Mere Lee from Kauri Wealth Limited and relies on that firm for the verification of: the name Jordan Mere Lee; the date of birth 1984-03-17.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(responsible)).toBeInTheDocument();
+    expect(screen.queryByText(/^You are stating that you verified/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Information received on"), { target: { value: "2027-03-08" } });
+    fireEvent.change(screen.getByLabelText("Source reference"), { target: { value: "KW-004417" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", postPath)).toHaveLength(1));
+    expect(JSON.parse(await requestsTo(requests, "POST", postPath)[0].clone().text())).toEqual({
+      verifies: ["Name", "DateOfBirth"],
+      method: "Reliance",
+      relianceArrangement: kauriId,
+      documents: [],
+      verifiedOn: "2027-03-08",
+      source: null,
+      sourceReference: "KW-004417",
+      note: null,
+      rowVersion: "AAAAAAAAB9E=",
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe(tabPath));
+  });
+
+  it("sends no relianceArrangement with another method", async () => {
+    const { requests } = renderAt(formPath, world({ arrangements: inForce }), (request) =>
+      request.method === "POST" ? json({ id: "7e700000-0000-0000-0000-0000000000aa" }, 201) : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Other"));
+    fireEvent.change(screen.getByLabelText("Note (required)"), { target: { value: "Sample data." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(requestsTo(requests, "POST", postPath)).toHaveLength(1));
+    expect(JSON.parse(await requestsTo(requests, "POST", postPath)[0].clone().text())).not.toHaveProperty("relianceArrangement");
+  });
+
+  it("replaces the select for an Adviser with no inward arrangement in force by the sentence, and disables Save (RL7)", async () => {
+    renderAt(formPath, world({ arrangements: [harbour(), endedOnboarding()] }));
+
+    fireEvent.click(await screen.findByLabelText("Another firm verified"));
+    expect(await screen.findByText("Your firm has no arrangement in force under which it relies on another firm.")).toBeInTheDocument();
+    expect(screen.getByText("A person of your firm who decides records one.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record one" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Arrangement")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("offers a holder of the compliance permissions Record one (RL7)", async () => {
+    stubBrowser(formPath);
+    renderAs(admin(), formPath, world({ arrangements: [] }));
+
+    fireEvent.click(await screen.findByLabelText("Another firm verified"));
+    expect(await screen.findByText("Your firm has no arrangement in force under which it relies on another firm.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Record one" })).toHaveAttribute("href", "/reliance-arrangements/new");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows errors.RelianceArrangement at the select and reads the arrangements again", async () => {
+    const { requests } = renderAt(formPath, world({ arrangements: inForce }), (request) =>
+      request.method === "POST"
+        ? problem(400, { title: "Bad Request", errors: { RelianceArrangement: ["Choose an inward arrangement in force."] } })
+        : undefined,
+    );
+
+    fireEvent.click(await screen.findByLabelText("Name"));
+    fireEvent.click(screen.getByLabelText("Another firm verified"));
+    await screen.findByLabelText("Arrangement");
+    const reads = () => requests.filter((request) => new URL(request.url).pathname === "/api/reliance-arrangements").length;
+    const before = reads();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Choose an inward arrangement in force.")).toBeInTheDocument();
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
 });

@@ -19,6 +19,7 @@ import type {
   SubmissionItem,
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
+import type { RelianceArrangement } from "@/features/reliance/relianceApi";
 import type { NoUpdateDecision, ReviewRead, ReviewReason } from "@/features/review/reviewApi";
 import type { ScreeningHit, ScreeningItem, ScreeningParty, ScreeningRead } from "@/features/screening/screeningApi";
 import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
@@ -1014,6 +1015,8 @@ export type World = {
   decisions: NoUpdateDecision[];
   /** The list of the firm's reasons, `GET /review-reasons`. */
   firmReasons: ReviewReason[];
+  /** The arrangements of the firm, `GET /reliance-arrangements`, filtered by `direction` and `status` as the server does. */
+  arrangements: RelianceArrangement[];
 };
 
 export function world(overrides: Partial<World> = {}): World {
@@ -1031,6 +1034,7 @@ export function world(overrides: Partial<World> = {}): World {
     reasons: [],
     decisions: [],
     firmReasons: [],
+    arrangements: [],
     ...overrides,
   };
 }
@@ -1075,6 +1079,12 @@ export function readsOf(w: World): Handler {
     }
     if (path === "/api/screening-hits") {
       return page(w.firmHits);
+    }
+    if (path === "/api/reliance-arrangements") {
+      const params = new URL(request.url).searchParams;
+      const direction = params.get("direction");
+      const status = params.get("status");
+      return page(w.arrangements.filter((item) => (!direction || item.direction === direction) && (!status || item.status === status)));
     }
     if (path === `${base}/due-diligence/review`) {
       return json(w.review);
