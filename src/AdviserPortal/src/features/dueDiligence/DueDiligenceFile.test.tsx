@@ -449,3 +449,31 @@ describe("Make a file for another firm (adviser-portal-due-diligence-reliance RL
     expect(screen.queryByText(/A file for another firm/)).not.toBeInTheDocument();
   });
 });
+
+describe("what stays in the browser of a reliance file (adviser-portal-due-diligence-reliance RL15)", () => {
+  it("keeps no reason or bytes of the file in storage, the address, a cookie, the title or the cache of reads", async () => {
+    const title = document.title;
+    const reason = "Sample data: a reason of a reliance file that must not stay.";
+    const { router, store } = renderReliance(admin(), approvedWithOutward());
+    const dialog = await openRelianceDialog();
+    fireEvent.click(within(dialog).getByLabelText("For"));
+    const option = await screen.findByRole("option", { name: "Harbour Trustees Limited" });
+    fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
+    fireEvent.click(option);
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: reason } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Done" }));
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(store.getState()),
+      document.title,
+    ].join("\n");
+    expect(kept).not.toContain(reason);
+    expect(kept).not.toContain("%PDF");
+    expect(document.title).toBe(title);
+  });
+});
