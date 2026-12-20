@@ -1,3 +1,4 @@
+using Aspire.Hosting.Dotnet;
 using MyWealthV2.Shared;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -22,7 +23,7 @@ Directory.CreateDirectory(reportsPath);
 var identityDocumentsPath = Path.Combine(solutionRoot, "artifacts", "due-diligence-documents");
 Directory.CreateDirectory(identityDocumentsPath);
 
-var web = builder.AddProject<Projects.Web>(Services.WebApi)
+var web = builder.AddDotnetProject(Services.WebApi, "../Web/Web.csproj")
     .WithReference(databaseServer)
     .WaitFor(databaseServer)
     .WithExternalHttpEndpoints()
@@ -55,7 +56,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Smoke:AdviserPassword"])
         .WithEnvironment("Smoke__CustomerPassword", smokeCustomerPassword);
 }
 
-var identity = builder.AddProject<Projects.IdentityHost>(Services.Identity)
+var identity = builder.AddDotnetProject(Services.Identity, "../IdentityHost/IdentityHost.csproj")
     .WithReference(databaseServer)
     .WaitFor(web)
     .WithExternalHttpEndpoints()
@@ -68,7 +69,7 @@ var adviserPortalClientSecret = builder.AddParameter("adviser-portal-client-secr
 
 identity.WithEnvironment("Identity__AdviserPortalClientSecret", adviserPortalClientSecret);
 
-var bff = builder.AddProject<Projects.BffAdviserPortal>(Services.BffAdviserPortal)
+var bff = builder.AddDotnetProject(Services.BffAdviserPortal, "../BffAdviserPortal/BffAdviserPortal.csproj")
     .WithReference(web)
     .WithReference(identity)
     .WaitFor(web)
@@ -110,7 +111,7 @@ var customerPortalClientSecret = builder.AddParameter("customer-portal-client-se
 
 identity.WithEnvironment("Identity__CustomerPortalClientSecret", customerPortalClientSecret);
 
-var customerBff = builder.AddProject<Projects.BffCustomerPortal>(Services.BffCustomerPortal)
+var customerBff = builder.AddDotnetProject(Services.BffCustomerPortal, "../BffCustomerPortal/BffCustomerPortal.csproj")
     .WithReference(web)
     .WithReference(identity)
     .WaitFor(web)
@@ -152,7 +153,7 @@ var backOfficeClientSecret = builder.AddParameter("back-office-client-secret", s
 
 identity.WithEnvironment("Identity__BackOfficeClientSecret", backOfficeClientSecret);
 
-var backOffice = builder.AddProject<Projects.BackOffice>(Services.BackOffice)
+var backOffice = builder.AddDotnetProject(Services.BackOffice, "../BackOffice/BackOffice.csproj")
     .WithReference(web)
     .WithReference(identity)
     .WaitFor(web)
@@ -181,7 +182,7 @@ identity.WithEnvironment("Identity__SimulatorClientSecret", simulatorClientSecre
 // receives the party key: it reads the simulator bank through bank connection "simulator" (deposit-matching §9.1).
 var simulatorPartyApiKey = builder.AddParameter("simulator-party-api-key", secret: true);
 
-var simulator = builder.AddProject<Projects.Simulator>(Services.Simulator)
+var simulator = builder.AddDotnetProject(Services.Simulator, "../Simulator/Simulator.csproj")
     .WithReference(simulatorDatabase)
     .WithReference(identity)
     .WaitFor(simulatorDatabase)
@@ -207,7 +208,7 @@ var simulator = builder.AddProject<Projects.Simulator>(Services.Simulator)
 // Rich-demo-seed R1–R3, §8.1: the simulator side of the rich seed. The simulator with --seed-rich, the same database
 // and settings, started only by hand (dashboard or `aspire resource simulator-seed-rich start`) before seed-rich; it
 // never listens and exits when done.
-var simulatorSeedRich = builder.AddProject<Projects.Simulator>("simulator-seed-rich", launchProfileName: null)
+var simulatorSeedRich = builder.AddDotnetProject("simulator-seed-rich", "../Simulator/Simulator.csproj", o => o.ExcludeLaunchProfile = true)
     .WithArgs("--seed-rich")
     .WithReference(simulatorDatabase)
     .WithReference(identity)
@@ -220,7 +221,7 @@ var simulatorSeedRich = builder.AddProject<Projects.Simulator>("simulator-seed-r
     .WithExplicitStart();
 
 // Both simulator hosts read the same standing accounts and instruments.
-IResourceBuilder<ProjectResource>[] simulatorHosts = [simulator, simulatorSeedRich];
+IResourceBuilder<DotnetProjectResource>[] simulatorHosts = [simulator, simulatorSeedRich];
 
 // Deposit matching R39, §9.1: the simulator bank opens the trust accounts TestSeed gives its client money accounts.
 string[][] standingAccounts =
@@ -386,7 +387,7 @@ web.WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
 // Rich-demo-seed R1–R3, §8.1: the platform side of the rich seed. webapi with --seed-rich, the same database and
 // connections, started only by hand (dashboard or `aspire resource seed-rich start`); it never listens and exits when
 // done. It waits for webapi, which has applied the schema scripts and the Development seed by then.
-var seedRich = builder.AddProject<Projects.Web>("seed-rich", launchProfileName: null)
+var seedRich = builder.AddDotnetProject("seed-rich", "../Web/Web.csproj", o => o.ExcludeLaunchProfile = true)
     .WithArgs("--seed-rich")
     .WithReference(databaseServer)
     .WithReference(identity)
@@ -410,7 +411,7 @@ foreach (var account in brokerBankAccounts)
 }
 
 // The database, connections and settings of worker; the running worker and the market data sync command share them.
-IResourceBuilder<ProjectResource> WithWorkerSettings(IResourceBuilder<ProjectResource> resource)
+IResourceBuilder<DotnetProjectResource> WithWorkerSettings(IResourceBuilder<DotnetProjectResource> resource)
 {
     resource
         .WithReference(databaseServer)
@@ -452,7 +453,7 @@ IResourceBuilder<ProjectResource> WithWorkerSettings(IResourceBuilder<ProjectRes
     return resource;
 }
 
-WithWorkerSettings(builder.AddProject<Projects.Worker>(Services.Worker))
+WithWorkerSettings(builder.AddDotnetProject(Services.Worker, "../Worker/Worker.csproj"))
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health", endpointName: "http")
     //.WithVolume("reports", "/data/reports", env: "Reports__StorageRoot")
@@ -465,7 +466,7 @@ WithWorkerSettings(builder.AddProject<Projects.Worker>(Services.Worker))
 // Market-data-on-demand R14, §8.1: the market data sync command. worker with --sync-market-data and the settings of the
 // running worker, started only by hand (dashboard or `aspire resource sync-market-data start`); it never listens and
 // exits when done.
-WithWorkerSettings(builder.AddProject<Projects.Worker>("sync-market-data", launchProfileName: null))
+WithWorkerSettings(builder.AddDotnetProject("sync-market-data", "../Worker/Worker.csproj", o => o.ExcludeLaunchProfile = true))
     .WithArgs("--sync-market-data")
     .WithExplicitStart();
 
