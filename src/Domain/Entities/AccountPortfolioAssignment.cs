@@ -84,6 +84,9 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
         }
 
         Status = AssignmentStatus.Removed;
+        RemovalKind = kind;
+        RemovedBy = removedBy.Trim();
+        RemovedAt = removedAt;
         AddDomainEvent(new PortfolioUnassigned(this));
     }
 }
