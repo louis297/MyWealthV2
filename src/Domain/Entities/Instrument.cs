@@ -5,6 +5,7 @@ namespace MyWealthV2.Domain.Entities;
 public class Instrument : BaseAuditableEntity
 {
     private readonly List<InstrumentFifTreatment> _fifTreatments = [];
+    private readonly List<InstrumentAssetCategory> _assetCategories = [];
 
     private Instrument()
     {
@@ -29,6 +30,12 @@ public class Instrument : BaseAuditableEntity
 
     /// <summary>Instrument-tax-attributes R9: the FIF treatment rows, at most one per tax year.</summary>
     public IReadOnlyList<InstrumentFifTreatment> FifTreatments => _fifTreatments;
+
+    /// <summary>Portfolio-purpose R4: the asset categories, at most one row per category. No row means not categorised.</summary>
+    public IReadOnlyList<InstrumentAssetCategory> AssetCategories => _assetCategories;
+
+    /// <summary>Portfolio-purpose R6: where the asset categories come from, or what the asset is.</summary>
+    public string? AssetCategoryNote { get; private set; }
 
     public static Instrument Create(
         int tenantId,
@@ -200,13 +207,75 @@ public class Instrument : BaseAuditableEntity
         return refusals;
     }
 
+    /// <summary>
+    /// Portfolio-purpose R5, R6, R8: replaces every asset category row and the note with what the caller states. Raises no
+    /// event (R35).
+    /// </summary>
+    public void SetAssetCategories(IReadOnlyList<AssetCategoryInput> rows, string? note)
+    {
+        if (AssetCategoryRefusals(rows, note) is [var first, ..])
+        {
+            throw new DomainException(first.Message);
+        }
+
+        _assetCategories.RemoveAll(existing => rows.All(row => row.Category != existing.Category));
+        foreach (var row in rows)
+        {
+            if (_assetCategories.Find(existing => existing.Category == row.Category) is { } existing)
+            {
+                existing.Set((int)row.Percent);
+            }
+            else
+            {
+                _assetCategories.Add(InstrumentAssetCategory.Create(TenantId, row.Category, (int)row.Percent));
+            }
+        }
+
+        _assetCategories.Sort((left, right) => left.Category.CompareTo(right.Category));
+        AssetCategoryNote = NormaliseNote(note);
+    }
+
+    /// <summary>Portfolio-purpose R5, R6: every reason the asset categories cannot be stored, keyed by field; empty when they
+    /// can.</summary>
+    public static IReadOnlyList<AssetCategoryRefusal> AssetCategoryRefusals(IReadOnlyList<AssetCategoryInput> rows, string? note)
+    {
+        var refusals = new List<AssetCategoryRefusal>();
+        if (rows.Count > 0
+            && (rows.Any(row => !Enum.IsDefined(row.Category)
+                                || row.Percent is < 1m or > 100m
+                                || row.Percent != decimal.Truncate(row.Percent))
+                || rows.DistinctBy(row => row.Category).Count() != rows.Count
+                || rows.Sum(row => row.Percent) != 100m))
+        {
+            refusals.Add(new(nameof(AssetCategories), AssetCategoriesMessage));
+        }
+
+        var normalised = NormaliseNote(note);
+        if (normalised is { Length: > MaxNoteLength } || (normalised is not null && rows.Count == 0))
+        {
+            refusals.Add(new(nameof(AssetCategoryNote),
+                $"AssetCategoryNote must be at most {MaxNoteLength} characters, and is taken only with at least one category."));
+        }
+        else if (normalised is null && rows.Any(row => row.Category == AssetCategory.Other))
+        {
+            refusals.Add(new(nameof(AssetCategoryNote),
+                "AssetCategoryNote is required when a category is Other: say what the asset is."));
+        }
+
+        return refusals;
+    }
+
+    /// <summary>Portfolio-purpose R5: the message of every refusal of the rows.</summary>
+    public const string AssetCategoriesMessage =
+        "AssetCategories must list each asset category at most once, each with a whole percentage from 1 to 100, and the percentages must add up to 100.";
+
     /// <summary>R9: the first tax year a row may be for, a guard against typing errors.</summary>
     public const int FirstTaxYear = 2008;
 
     /// <summary>R9: the most rows an Instrument may have.</summary>
     public const int MaxFifTreatments = 50;
 
-    /// <summary>R9: the longest note of a row.</summary>
+    /// <summary>R9, and portfolio-purpose R6: the longest note of a FIF treatment row and of the asset categories.</summary>
     public const int MaxNoteLength = 500;
 
     /// <summary>R12: the treatments the issuer country allows.</summary>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -33,6 +34,15 @@ public class UpdatePortfolioCommand : IRequest<RebalanceAcceptedDto?>
     public decimal? MinimumTrade { get; init; }
 
     public decimal? CashResidualPercent { get; init; }
+
+    /// <summary>Portfolio-purpose R18: the purpose has its own route. Undefined when the body does not name it.</summary>
+    public JsonElement Description { get; init; }
+
+    /// <summary>Portfolio-purpose R18: the purpose has its own route. Undefined when the body does not name it.</summary>
+    public JsonElement Objective { get; init; }
+
+    /// <summary>Portfolio-purpose R18: the purpose has its own route. Undefined when the body does not name it.</summary>
+    public JsonElement SuitedProfiles { get; init; }
 }
 
 public class UpdatePortfolioCommandValidator : AbstractValidator<UpdatePortfolioCommand>
@@ -44,7 +54,14 @@ public class UpdatePortfolioCommandValidator : AbstractValidator<UpdatePortfolio
             .Must(name => !string.IsNullOrWhiteSpace(name) && name.Trim().Length is >= 1 and <= 200)
             .WithMessage("Name must be 1 to 200 characters.");
         RuleFor(command => command.Lines).NotEmpty();
+        RuleFor(command => command.Description).Must(NotSent).WithMessage(PurposeMessage(nameof(UpdatePortfolioCommand.Description)));
+        RuleFor(command => command.Objective).Must(NotSent).WithMessage(PurposeMessage(nameof(UpdatePortfolioCommand.Objective)));
+        RuleFor(command => command.SuitedProfiles).Must(NotSent).WithMessage(PurposeMessage(nameof(UpdatePortfolioCommand.SuitedProfiles)));
     }
+
+    private static bool NotSent(JsonElement value) => value.ValueKind == JsonValueKind.Undefined;
+
+    private static string PurposeMessage(string field) => $"{field} is set with PUT /portfolios/{{id}}/purpose.";
 }
 
 public class UpdatePortfolioCommandHandler(

@@ -41,7 +41,7 @@ function user(): CurrentUser {
   };
 }
 
-function renderCreate() {
+function renderCreate(options?: { refused?: unknown }) {
   const store = configureStore({
     reducer: {
       session: sessionSlice.reducer,
@@ -60,6 +60,15 @@ function renderCreate() {
     }
     if (url.includes("/instruments") && method === "GET") {
       return new Response(JSON.stringify(instruments), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.endsWith("/tenants/22222222-2222-2222-2222-222222222222/risk-questionnaire") && method === "GET") {
+      return new Response(
+        JSON.stringify({ profiles: [{ name: "Balanced", description: null }, { name: "Growth", description: "Growth first." }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (url.includes("/portfolios") && method === "POST" && options?.refused) {
+      return new Response(JSON.stringify(options.refused), { status: 400, headers: { "Content-Type": "application/json" } });
     }
     if (url.includes("/portfolios") && method === "POST") {
       return new Response(JSON.stringify({ id: portfolioId }), {
@@ -123,6 +132,8 @@ describe("CreatePortfolioPage", () => {
       "Drift absolute": "short",
       "Drift relative": "short",
       "Cash residual": "short",
+      Description: "full",
+      "Investment objective": "full",
     });
     expect(fieldRows(form)).toEqual([["Instrument", "Weight"], ["Instrument", "Weight", "Remove line"]]);
     expect(formActions(form)).toEqual([["Create portfolio"]]);
@@ -210,6 +221,42 @@ describe("CreatePortfolioPage", () => {
         { instrumentId: fph, targetWeight: 40 },
       ],
     });
+  });
+
+  it("sends what the portfolio is for when the user states it (adviser-portal-portfolios P25)", async () => {
+    const { fetchMock } = renderCreate();
+    await nameAndCurrency();
+    await chooseOption("Instrument", "VTI");
+    fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: " One fund of shares. " } });
+    fireEvent.change(screen.getByLabelText("Investment objective"), { target: { value: "Growth over ten years." } });
+    fireEvent.click(await screen.findByLabelText("Growth"));
+    fireEvent.click(screen.getByLabelText("Balanced"));
+    fireEvent.click(screen.getByRole("button", { name: "Create portfolio" }));
+
+    expect(await screen.findByText("portfolio detail")).toBeInTheDocument();
+    expect(JSON.parse(await postRequest(fetchMock)!.clone().text())).toEqual({
+      name: "Balanced Growth",
+      baseCurrency: "NZD",
+      lines: [{ instrumentId: vti, targetWeight: 100 }],
+      description: "One fund of shares.",
+      objective: "Growth over ten years.",
+      suitedProfiles: ["Balanced", "Growth"],
+    });
+  });
+
+  it("shows a refused description at its field and any other refusal above the form", async () => {
+    renderCreate({
+      refused: { errors: { Description: ["Description must be at most 1000 characters."], Name: ["Name must be 1 to 200 characters."] } },
+    });
+    await nameAndCurrency();
+    await chooseOption("Instrument", "VTI");
+    fireEvent.change(screen.getByLabelText("Weight"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create portfolio" }));
+
+    const atField = await screen.findByText("Description must be at most 1000 characters.");
+    expect(atField.closest("[data-slot=field]")).toBe(screen.getByLabelText("Description").closest("[data-slot=field]"));
+    expect(screen.getByText("Name must be 1 to 200 characters.").closest("form")).toBeNull();
   });
 
   it("sends a setting only when the user fills it", async () => {

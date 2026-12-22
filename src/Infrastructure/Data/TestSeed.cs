@@ -217,7 +217,8 @@ public static class TestSeed
         string? IssuerCountry = null,
         FifTreatment Treatment = FifTreatment.NotClassified,
         string? Note = null,
-        string? FirstYearNote = null);
+        string? FirstYearNote = null,
+        AssetCategory? Category = null);
 
     private const string SimulatedSuffix = ".SIM";
     private const string SimulatorSource = "Simulator";
@@ -226,15 +227,16 @@ public static class TestSeed
     [
         .. DemoCatalog.Instruments.Select(item => new SeedInstrument(
             item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment, item.Note,
-            item.FirstYearNote)),
-        // Instrument-tax-attributes R25: the disabled row stays not classified.
+            item.FirstYearNote, item.Category)),
+        // Instrument-tax-attributes R25: the disabled row stays not classified, and not categorised (portfolio-purpose R31).
         new("NZD-CASH", "Demo disabled cash proxy", "NZD", false, null),
 
         // Simulated instruments §9.1: the simulator's standing instruments, so a host without the simulator still
         // has a price. A market data connection with suffix .SIM prices them from then on.
         // Instrument-tax-attributes R25: fixtures, so a Custodial account holds a classified Instrument of each kind.
         .. SeedBase.SimulatedInstruments.Select(item => new SeedInstrument(
-            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment))
+            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment,
+            Category: item.Category))
     ];
 
     private static async Task SeedFirmAsync(
@@ -532,6 +534,11 @@ public static class TestSeed
                 await db.SaveChangesAsync(cancellationToken);
             }
 
+            if (item.Category is { } category && DemoCatalog.Categorise(instrument, category, CreatedBy))
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             if (item.Price is not decimal price)
             {
                 continue;
@@ -603,8 +610,8 @@ public static class TestSeed
         bool enabled,
         CancellationToken cancellationToken)
     {
-        var existing = await db.Instruments.Include(row => row.FifTreatments).SingleOrDefaultAsync(
-            row => row.TenantId == tenantId && row.Symbol == symbol, cancellationToken);
+        var existing = await db.Instruments.Include(row => row.FifTreatments).Include(row => row.AssetCategories)
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Symbol == symbol, cancellationToken);
         if (existing is not null)
         {
             return existing;
@@ -932,13 +939,35 @@ public static class TestSeed
         db.Accounts.SingleOrDefaultAsync(
             row => row.CustomerId == customerId && row.Name == DemoCustodialName, cancellationToken);
 
+    /// <summary>Portfolio-purpose R32: states the purpose of a portfolio of this seed that has none stated.</summary>
+    private static async Task EnsurePurposeAsync(
+        ApplicationDbContext db, Portfolio portfolio, DemoPortfolioPurpose purpose, CancellationToken cancellationToken)
+    {
+        if (portfolio.HasPurpose)
+        {
+            return;
+        }
+
+        portfolio.StatePurpose(
+            purpose.Description,
+            purpose.Objective,
+            await purpose.SuitedProfilesOfAsync(db, portfolio.TenantId, cancellationToken),
+            TimeProvider.System.GetUtcNow());
+        foreach (var row in portfolio.SuitedProfiles)
+        {
+            row.CreatedBy ??= CreatedBy;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private static async Task EnsureDemoPortfolioAsync(
         ApplicationDbContext db,
         int tenantId,
         int customerId,
         CancellationToken cancellationToken)
     {
-        var portfolio = await db.Portfolios.SingleOrDefaultAsync(
+        var portfolio = await db.Portfolios.Include(row => row.SuitedProfiles).SingleOrDefaultAsync(
             row => row.TenantId == tenantId && row.Name == "Demo Growth", cancellationToken);
         if (portfolio is null)
         {
@@ -960,6 +989,8 @@ public static class TestSeed
             db.Portfolios.Add(portfolio);
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        await EnsurePurposeAsync(db, portfolio, DemoPortfolioPurpose.DemoGrowth, cancellationToken);
 
         var account = await DemoCustodialAsync(db, customerId, cancellationToken);
         if (account is null)

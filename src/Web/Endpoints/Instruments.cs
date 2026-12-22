@@ -4,6 +4,7 @@ using MyWealthV2.Application.Instruments;
 using MyWealthV2.Application.Instruments.Commands.CreateInstrument;
 using MyWealthV2.Application.Instruments.Commands.DisableInstrument;
 using MyWealthV2.Application.Instruments.Commands.EnableInstrument;
+using MyWealthV2.Application.Instruments.Commands.SetInstrumentAssetCategories;
 using MyWealthV2.Application.Instruments.Commands.SetInstrumentTaxAttributes;
 using MyWealthV2.Application.Instruments.Commands.UpdateInstrument;
 using MyWealthV2.Application.Instruments.Queries.GetInstrumentById;
@@ -27,6 +28,7 @@ public class Instruments : IEndpointGroup
         groupBuilder.MapPost(DisableInstrument, "{id}/disable").RequireAuthorization(Policies.InstrumentsManage);
         groupBuilder.MapPost(EnableInstrument, "{id}/enable").RequireAuthorization(Policies.InstrumentsManage);
         groupBuilder.MapPut(SetInstrumentTaxAttributes, "{id}/tax-attributes").RequireAuthorization(Policies.InstrumentsManage);
+        groupBuilder.MapPut(SetInstrumentAssetCategories, "{id}/asset-categories").RequireAuthorization(Policies.InstrumentsManage);
     }
 
     [EndpointSummary("List instruments")]
@@ -105,6 +107,18 @@ public class Instruments : IEndpointGroup
         ISender sender,
         Guid id,
         SetInstrumentTaxAttributesCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Set the asset categories of an instrument")]
+    [EndpointDescription("Replaces every asset category row and the note of an instrument. Both are required; assetCategories may be empty and assetCategoryNote may be null. The percentages add up to 100.")]
+    public static async Task<NoContent> SetInstrumentAssetCategories(
+        ISender sender,
+        Guid id,
+        SetInstrumentAssetCategoriesCommand command)
     {
         command.Id = id;
         await sender.Send(command);

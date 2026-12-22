@@ -4,6 +4,7 @@ using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Portfolios.Commands.CreatePortfolio;
 using MyWealthV2.Application.Portfolios.Commands.RebalancePortfolio;
 using MyWealthV2.Application.Portfolios.Commands.DisablePortfolio;
+using MyWealthV2.Application.Portfolios.Commands.SetPortfolioPurpose;
 using MyWealthV2.Application.Portfolios.Commands.UpdatePortfolio;
 using MyWealthV2.Application.Portfolios.Queries.GetPortfolioById;
 using MyWealthV2.Application.Portfolios.Queries.GetPortfolios;
@@ -21,6 +22,7 @@ public class Portfolios : IEndpointGroup
         groupBuilder.MapGet(GetPortfolio, "{id}").RequireAuthorization(Policies.PortfoliosRead);
         groupBuilder.MapPost(CreatePortfolio).RequireAuthorization(Policies.PortfoliosManage);
         groupBuilder.MapPut(UpdatePortfolio, "{id}").RequireAuthorization(Policies.PortfoliosManage);
+        groupBuilder.MapPut(SetPortfolioPurpose, "{id}/purpose").RequireAuthorization(Policies.PortfoliosManage);
         groupBuilder.MapPost(DisablePortfolio, "{id}/disable").RequireAuthorization(Policies.PortfoliosManage);
         groupBuilder.MapPost(RebalancePortfolio, "{id}/rebalance").RequireAuthorization(Policies.TransactionsCreate);
     }
@@ -67,6 +69,15 @@ public class Portfolios : IEndpointGroup
         return accepted is null
             ? TypedResults.NoContent()
             : TypedResults.Accepted($"/portfolios/{id}/rebalance", accepted);
+    }
+
+    [EndpointSummary("Set the purpose of a portfolio")]
+    [EndpointDescription("Replaces the description, the investment objective and the suited profiles of a portfolio. All three are required; the texts may be null and suitedProfiles may be empty. Each suited profile is a risk profile of the firm's current risk questionnaire. No rebalance is proposed.")]
+    public static async Task<NoContent> SetPortfolioPurpose(ISender sender, Guid id, SetPortfolioPurposeCommand command)
+    {
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 
     [EndpointSummary("Disable a portfolio")]

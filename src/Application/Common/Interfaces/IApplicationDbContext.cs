@@ -148,6 +148,8 @@ public interface IApplicationDbContext
 
     DbSet<InstrumentFifTreatment> InstrumentFifTreatments { get; }
 
+    DbSet<InstrumentAssetCategory> InstrumentAssetCategories { get; }
+
     DbSet<Account> Accounts { get; }
 
     DbSet<Transaction> Transactions { get; }
@@ -161,6 +163,8 @@ public interface IApplicationDbContext
     DbSet<Portfolio> Portfolios { get; }
 
     DbSet<PortfolioLine> PortfolioLines { get; }
+
+    DbSet<PortfolioSuitedProfile> PortfolioSuitedProfiles { get; }
 
     DbSet<AccountPortfolioAssignment> AccountPortfolioAssignments { get; }
 

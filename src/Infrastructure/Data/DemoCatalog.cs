@@ -1,3 +1,4 @@
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Instruments;
@@ -89,24 +90,24 @@ public static class DemoCatalog
 
     public static IReadOnlyList<DemoInstrument> Instruments { get; } =
     [
-        new("VTI", "Vanguard Total Stock Market ETF", "USD", "US", FifTreatment.Attributing, 250.00m),
-        new("AAPL", "Apple Inc.", "USD", "US", FifTreatment.Attributing, 180.00m),
-        new("MSFT", "Microsoft Corporation", "USD", "US", FifTreatment.Attributing, 400.00m),
-        new("AIA", "Auckland International Airport", "NZD", "NZ", FifTreatment.NotForeign, 8.50m),
-        new("FPH", "Fisher & Paykel Healthcare", "NZD", "NZ", FifTreatment.NotForeign, 30.00m),
-        new("MEL", "Meridian Energy", "NZD", "NZ", FifTreatment.NotForeign, 5.50m),
-        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 45.00m, AsxNote, AsxCheckedNote),
-        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, 130.00m, AsxNote, AsxCheckedNote),
-        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 35.00m, AsxNote, AsxCheckedNote),
-        new("SAP", "SAP SE", "EUR", "DE", FifTreatment.Attributing, 180.00m),
-        new("AIR", "Airbus SE", "EUR", "NL", FifTreatment.Attributing, 150.00m),
-        new("OR", "L'Oréal", "EUR", "FR", FifTreatment.Attributing, 400.00m),
-        new("SHEL", "Shell plc", "GBP", "GB", FifTreatment.Attributing, 28.00m),
-        new("HSBA", "HSBC Holdings", "GBP", "GB", FifTreatment.Attributing, 7.00m),
-        new("ULVR", "Unilever", "GBP", "GB", FifTreatment.Attributing, 45.00m),
-        new("7203", "Toyota Motor", "JPY", "JP", FifTreatment.Attributing, 3000m),
-        new("6758", "Sony Group", "JPY", "JP", FifTreatment.Attributing, 13000m),
-        new("9984", "SoftBank Group", "JPY", "JP", FifTreatment.Attributing, 8000m)
+        new("VTI", "Vanguard Total Stock Market ETF", "USD", "US", FifTreatment.Attributing, AssetCategory.InternationalEquities, 250.00m),
+        new("AAPL", "Apple Inc.", "USD", "US", FifTreatment.Attributing, AssetCategory.InternationalEquities, 180.00m),
+        new("MSFT", "Microsoft Corporation", "USD", "US", FifTreatment.Attributing, AssetCategory.InternationalEquities, 400.00m),
+        new("AIA", "Auckland International Airport", "NZD", "NZ", FifTreatment.NotForeign, AssetCategory.AustralasianEquities, 8.50m),
+        new("FPH", "Fisher & Paykel Healthcare", "NZD", "NZ", FifTreatment.NotForeign, AssetCategory.AustralasianEquities, 30.00m),
+        new("MEL", "Meridian Energy", "NZD", "NZ", FifTreatment.NotForeign, AssetCategory.AustralasianEquities, 5.50m),
+        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, AssetCategory.AustralasianEquities, 45.00m, AsxNote, AsxCheckedNote),
+        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, AssetCategory.AustralasianEquities, 130.00m, AsxNote, AsxCheckedNote),
+        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, AssetCategory.AustralasianEquities, 35.00m, AsxNote, AsxCheckedNote),
+        new("SAP", "SAP SE", "EUR", "DE", FifTreatment.Attributing, AssetCategory.InternationalEquities, 180.00m),
+        new("AIR", "Airbus SE", "EUR", "NL", FifTreatment.Attributing, AssetCategory.InternationalEquities, 150.00m),
+        new("OR", "L'Oréal", "EUR", "FR", FifTreatment.Attributing, AssetCategory.InternationalEquities, 400.00m),
+        new("SHEL", "Shell plc", "GBP", "GB", FifTreatment.Attributing, AssetCategory.InternationalEquities, 28.00m),
+        new("HSBA", "HSBC Holdings", "GBP", "GB", FifTreatment.Attributing, AssetCategory.InternationalEquities, 7.00m),
+        new("ULVR", "Unilever", "GBP", "GB", FifTreatment.Attributing, AssetCategory.InternationalEquities, 45.00m),
+        new("7203", "Toyota Motor", "JPY", "JP", FifTreatment.Attributing, AssetCategory.InternationalEquities, 3000m),
+        new("6758", "Sony Group", "JPY", "JP", FifTreatment.Attributing, AssetCategory.InternationalEquities, 13000m),
+        new("9984", "SoftBank Group", "JPY", "JP", FifTreatment.Attributing, AssetCategory.InternationalEquities, 8000m)
     ];
 
     /// <summary>
@@ -142,6 +143,26 @@ public static class DemoCatalog
         }
 
         return DemoClassification.AlreadyClassified;
+    }
+
+    /// <summary>
+    /// Portfolio-purpose R31: gives an instrument of a seed's own list one row of 100 in <paramref name="category"/> when it is
+    /// not categorised, and says whether it did. An instrument that has a row is left unchanged.
+    /// </summary>
+    public static bool Categorise(Instrument instrument, AssetCategory category, string createdBy)
+    {
+        if (instrument.AssetCategories.Count > 0)
+        {
+            return false;
+        }
+
+        instrument.SetAssetCategories([new AssetCategoryInput(category, 100m)], null);
+        foreach (var row in instrument.AssetCategories)
+        {
+            row.CreatedBy ??= createdBy;
+        }
+
+        return true;
     }
 
     private static void Write(
@@ -180,7 +201,7 @@ public enum DemoClassification
 /// <summary>
 /// One instrument of the demo catalog with its tax attributes for <see cref="DemoCatalog.FirstTaxYear"/> and
 /// <see cref="DemoCatalog.TaxYear"/> (<paramref name="FirstYearNote"/> and <paramref name="Note"/> are the notes of the two
-/// rows) and its opening
+/// rows), its one asset category (portfolio-purpose R31, §5.1) and its opening
 /// price (rich-seed-outside-development R11, §5.1): the value TestSeed writes on 2026-01-01, and the rich seed's opening
 /// value of a series that is not live. Not a market price of any day.
 /// </summary>
@@ -190,6 +211,38 @@ public sealed record DemoInstrument(
     string QuoteCurrency,
     string IssuerCountry,
     FifTreatment Treatment,
+    AssetCategory Category,
     decimal OpeningPrice,
     string? Note = null,
     string? FirstYearNote = null);
+
+/// <summary>
+/// Portfolio-purpose R32, §5.1: what a seed states that one of its portfolios is for. The texts are invented. The suited
+/// profiles are names of the starting risk questionnaire.
+/// </summary>
+public sealed record DemoPortfolioPurpose(string Description, string Objective, IReadOnlyList<string> SuitedProfiles)
+{
+    private const string LongTermGrowth = "Growth over ten years or more. The value can fall a long way in a bad year.";
+
+    /// <summary>"Demo Growth" of <see cref="TestSeed"/>.</summary>
+    public static DemoPortfolioPurpose DemoGrowth { get; } =
+        new("One fund of United States shares.", LongTermGrowth, ["Growth", "Aggressive"]);
+
+    /// <summary>"Global equities" of the rich seed.</summary>
+    public static DemoPortfolioPurpose GlobalEquities { get; } = new(
+        "A fund of United States shares and two large United States companies.", LongTermGrowth, ["Growth", "Aggressive"]);
+
+    /// <summary>"NZ income" of the rich seed.</summary>
+    public static DemoPortfolioPurpose NzIncome { get; } = new(
+        "Three New Zealand companies that pay regular dividends.",
+        "Dividend income in New Zealand dollars, with some growth. All of it is in shares, so the value can fall a long way.",
+        ["Growth"]);
+
+    /// <summary>The suited profiles that are on the Tenant's current list; a seed leaves the others out.</summary>
+    public async Task<IReadOnlyList<string>> SuitedProfilesOfAsync(
+        ApplicationDbContext db, int tenantId, CancellationToken cancellationToken)
+    {
+        var list = await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken);
+        return list.Where(name => SuitedProfiles.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList();
+    }
+}

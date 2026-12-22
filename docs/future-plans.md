@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-22
+updated: 2026-12-23
 related:
   - README.md
   - function-plan.md
@@ -192,7 +192,7 @@ Record what a firm advises a Customer to do, and why the advice suits the Custom
 
 Today: an Adviser assigns a model portfolio to a Custodial account, and nothing says why it suits the Customer ([features/portfolios.md](features/portfolios.md)). The due diligence record holds the purpose of the relationship, the source of funds and the activity the firm expects, for the anti-money laundering law. It holds no goal, no risk tolerance and no financial situation, and the KYC roadmap leaves suitability to a direction of its own ([kyc-roadmap.md](roadmaps/kyc-roadmap.md) §7). No advice document exists ([function-plan.md](function-plan.md) §7).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. Its first item, AD1, the fact find, was accepted and landed on 2026-12-22 ([features/fact-finds.md](features/fact-finds.md)). Its second, AD2, the risk profile, was accepted and landed on 2026-12-22 ([features/risk-profiles.md](features/risk-profiles.md)). No other item has a spec.
+Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. Its first item, AD1, the fact find, was accepted and landed on 2026-12-22 ([features/fact-finds.md](features/fact-finds.md)). Its second, AD2, the risk profile, was accepted and landed on 2026-12-22 ([features/risk-profiles.md](features/risk-profiles.md)). Its third, AD3, what a portfolio is for, was accepted and landed on 2026-12-23 ([features/portfolio-purpose.md](features/portfolio-purpose.md)). No other item has a spec.
 
 The plan owns the items, the questions and the sources. The Financial Markets Conduct Act 2013, which the first version could not read, was read on 2026-12-22; what it adds to the answers is in its §8.1.
 

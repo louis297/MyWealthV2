@@ -153,6 +153,39 @@ public class AdviserBookPortfolioTests : TestBase
         AdviserBookWorld.EnqueuedSince(before).ShouldBe([world.AccountA, world.AccountB], ignoreOrder: true);
     }
 
+    /// <summary>Portfolio-purpose R17 (PB9): the purpose is the fourth write an Adviser may not make on a Shared portfolio.</summary>
+    [Test]
+    public async Task Purpose_SharedPortfolio_AdviserReturns409WhateverTheRowVersion_AndTenantAdminReturns204()
+    {
+        var world = await AdviserBookWorld.CreateAsync("book-purpose");
+        await world.ShareAsync();
+        var rowVersion = await world.RowVersionAsync();
+
+        foreach (var sent in new[] { rowVersion, Convert.ToBase64String([1, 2, 3, 4, 5, 6, 7, 8]) })
+        {
+            var refused = await PutPurposeAsync(world, world.AdviserA, sent);
+
+            refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            (await ProblemResponse.ReadAsync(refused)).Code.ShouldBe("portfolio_shared");
+        }
+
+        var stored = await world.GetPortfolioAsync();
+        stored.GetProperty("rowVersion").GetString().ShouldBe(rowVersion);
+        stored.GetProperty("description").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+
+        (await PutPurposeAsync(world, world.TenantAdmin, rowVersion)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await world.GetPortfolioAsync()).GetProperty("description").GetString().ShouldBe("A model of the firm.");
+    }
+
+    private static Task<HttpResponseMessage> PutPurposeAsync(AdviserBookWorld world, TokenResponse tokens, string rowVersion) =>
+        PortfolioHttp.Send(HttpMethod.Put, $"/portfolios/{world.PortfolioId}/purpose", tokens.AccessToken, new
+        {
+            description = "A model of the firm.",
+            objective = (string?)null,
+            suitedProfiles = new[] { "Balanced" },
+            rowVersion
+        });
+
     [Test]
     public async Task Disable_SharedPortfolio_Adviser_Returns409AndKeepsEveryAssignment()
     {

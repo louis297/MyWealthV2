@@ -582,6 +582,18 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             JsonSerializer.Serialize(new { issuerCountry, fifTreatments, rowVersion }, Json),
             cancellationToken);
 
+    public Task SetInstrumentAssetCategoriesAsync(
+        Guid id,
+        IReadOnlyList<AssetCategoryItem> assetCategories,
+        string? assetCategoryNote,
+        string rowVersion,
+        CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Put,
+            $"/instruments/{id}/asset-categories",
+            JsonSerializer.Serialize(new { assetCategories, assetCategoryNote, rowVersion }, Json),
+            cancellationToken);
+
     public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
         ReadAsync<LedgerCheckItem>(
             HttpMethod.Get,

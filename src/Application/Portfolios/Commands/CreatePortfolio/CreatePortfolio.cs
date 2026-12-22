@@ -29,6 +29,13 @@ public class CreatePortfolioCommand : IRequest<Guid>
 
     public decimal? CashResidualPercent { get; init; }
 
+    /// <summary>Portfolio-purpose R18: the purpose. Each part may be left out.</summary>
+    public string? Description { get; init; }
+
+    public string? Objective { get; init; }
+
+    public List<string?>? SuitedProfiles { get; init; }
+
     public sealed class PortfolioLineInput
     {
         public Guid InstrumentId { get; init; }
@@ -48,6 +55,13 @@ public class CreatePortfolioCommandValidator : AbstractValidator<CreatePortfolio
         RuleFor(command => command.Lines)
             .NotEmpty()
             .WithMessage("A portfolio needs at least one line.");
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            foreach (var refusal in Portfolio.PurposeRefusals(command.Description, command.Objective, command.SuitedProfiles ?? []))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        });
 
         When(_ => currentUser.Role == UserRole.SystemAdmin, () =>
         {
@@ -67,7 +81,8 @@ public class CreatePortfolioCommandValidator : AbstractValidator<CreatePortfolio
 public class CreatePortfolioCommandHandler(
     IApplicationDbContext db,
     ICurrencyCatalog catalog,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    TimeProvider time)
     : IRequestHandler<CreatePortfolioCommand, Guid>
 {
     public async Task<Guid> Handle(CreatePortfolioCommand request, CancellationToken cancellationToken)
@@ -92,10 +107,13 @@ public class CreatePortfolioCommandHandler(
         }
 
         var lines = await ResolveLinesAsync(request.Lines!, tenant.Id, cancellationToken);
+        var suitedProfiles = await PortfolioPurposeProfiles.OfTheListAsync(
+            db, tenant.Id, request.SuitedProfiles ?? [], cancellationToken);
+        var purpose = new PortfolioPurpose(request.Description, request.Objective, suitedProfiles, time.GetUtcNow());
         Portfolio portfolio;
         try
         {
-            portfolio = Portfolio.Create(tenant.Id, request.Name!, currency, lines);
+            portfolio = Portfolio.Create(tenant.Id, request.Name!, currency, lines, purpose: purpose);
             if (request.DriftAbsolute is not null || request.DriftRelative is not null
                 || request.MinimumTrade is not null || request.CashResidualPercent is not null)
             {

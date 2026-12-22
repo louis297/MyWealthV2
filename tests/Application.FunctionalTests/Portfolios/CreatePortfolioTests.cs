@@ -67,6 +67,98 @@ public class CreatePortfolioTests : TestBase
         item.RootElement.GetProperty("lines")[1].GetProperty("targetWeight").GetDecimal().ShouldBe(40m);
     }
 
+    /// <summary>Portfolio-purpose R18, R20: create takes the purpose with the rules of the purpose route.</summary>
+    [Test]
+    public async Task WithAPurpose_StoresItAsTheFirmsListSpellsIt()
+    {
+        var (_, tokens) = await Instruments.InstrumentHttp.SignInAdviser("Purpose Firm", "purpose-firm");
+        var before = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+        var response = await CreateWithAsync(tokens.AccessToken, new()
+        {
+            ["description"] = " A mix of shares and bonds. ",
+            ["objective"] = "Moderate growth over ten years or more.",
+            ["suitedProfiles"] = new[] { "growth", "Balanced" }
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        using var item = await ReadCreatedAsync(tokens.AccessToken, response);
+        item.RootElement.GetProperty("description").GetString().ShouldBe("A mix of shares and bonds.");
+        item.RootElement.GetProperty("objective").GetString().ShouldBe("Moderate growth over ten years or more.");
+        item.RootElement.GetProperty("suitedProfiles").EnumerateArray().Select(row => row.GetProperty("name").GetString())
+            .ShouldBe(["Balanced", "Growth"]);
+        item.RootElement.GetProperty("purposeStatedAt").GetDateTimeOffset()
+            .ShouldBeInRange(before, DateTimeOffset.UtcNow.AddMinutes(1));
+    }
+
+    [Test]
+    public async Task WithNoPurpose_OrOneThatStatesNothing_HasNoPurposeStated()
+    {
+        var (_, tokens) = await Instruments.InstrumentHttp.SignInAdviser("Purpose Firm", "purpose-firm");
+
+        var response = await CreateWithAsync(tokens.AccessToken, new()
+        {
+            ["description"] = "  ",
+            ["objective"] = null,
+            ["suitedProfiles"] = Array.Empty<string>()
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        using var item = await ReadCreatedAsync(tokens.AccessToken, response);
+        item.RootElement.GetProperty("description").ValueKind.ShouldBe(JsonValueKind.Null);
+        item.RootElement.GetProperty("suitedProfiles").GetArrayLength().ShouldBe(0);
+        item.RootElement.GetProperty("purposeStatedAt").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task WithAPurposeThatCannotBeStored_Returns400AtTheField_AndCreatesNothing()
+    {
+        var (_, tokens) = await Instruments.InstrumentHttp.SignInAdviser("Purpose Firm", "purpose-firm");
+
+        var texts = await CreateWithAsync(tokens.AccessToken, new()
+        {
+            ["description"] = new string('d', 1001),
+            ["objective"] = new string('o', 1001),
+            ["suitedProfiles"] = new[] { "Balanced", "balanced" }
+        });
+        var offTheList = await CreateWithAsync(tokens.AccessToken, new() { ["suitedProfiles"] = new[] { "Steady" } });
+
+        texts.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ErrorFieldsAsync(texts)).ShouldBe(["Description", "Objective", "SuitedProfiles"], ignoreOrder: true);
+        offTheList.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ErrorFieldsAsync(offTheList)).ShouldBe(["SuitedProfiles"]);
+        var list = await PortfolioHttp.Send(HttpMethod.Get, "/portfolios", tokens.AccessToken);
+        using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("totalCount").GetInt32().ShouldBe(0);
+    }
+
+    /// <summary>Creates a portfolio of one new Instrument with the fields of <paramref name="purpose"/>.</summary>
+    private static async Task<HttpResponseMessage> CreateWithAsync(string accessToken, Dictionary<string, object?> purpose)
+    {
+        purpose["name"] = "Balanced model";
+        purpose["baseCurrency"] = "NZD";
+        purpose["lines"] = new[]
+        {
+            new { instrumentId = await CreateInstrumentAsync(accessToken, "S" + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()), targetWeight = 100m }
+        };
+        return await PortfolioHttp.Send(HttpMethod.Post, "/portfolios", accessToken, purpose);
+    }
+
+    private static async Task<JsonDocument> ReadCreatedAsync(string accessToken, HttpResponseMessage created)
+    {
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var get = await PortfolioHttp.Send(
+            HttpMethod.Get, $"/portfolios/{json.RootElement.GetProperty("id").GetGuid()}", accessToken);
+        get.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return JsonDocument.Parse(await get.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<List<string>> ErrorFieldsAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("errors").EnumerateObject().Select(property => property.Name).ToList();
+    }
+
     [Test]
     public async Task WeightsThatDoNotSumTo100_Return400()
     {

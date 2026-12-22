@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-18
+updated: 2026-12-23
 related:
   - README.md
   - ../function-plan.md
@@ -54,7 +54,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Pages for ComplianceOfficer manage (list / create / rename / disable / enable), and reserved compliance on the tenant detail ([compliance-role.md](../features/compliance-role.md) R25, R26; accepted 2026-12-17, landed 2026-12-17)
 - Tenant configuration: report grants for active catalog rows only (enable / disable a report for a tenant). A platform-inactive report is not shown
 - Report catalog page `/reports`: platform IsActive (disable cascades revoke of every tenant grant for that report) and AllowedTriggers (removing `"scheduled"` disables existing schedules for that report). List is `GET /reports/catalog`
-- Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
+- Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, the tax attributes of an instrument, and its asset categories ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted and landed 2026-12-23). Contract: [back-office-instruments.md](back-office-instruments.md)
 - The ledger check of a Tenant with the Repair action, the ledger replay records, and the close date on the Tenant page, read only. Contract: [back-office-ledger.md](back-office-ledger.md)
 - The advisory fee runs of a Tenant on the tenant configuration page: the currencies the firm has a schedule in, the newest runs and a "Run through a date" form. Contract: [back-office-advisory-fees.md](back-office-advisory-fees.md)
 - The due diligence settings of a Tenant on a page of their own, `/tenants/{id}/due-diligence`, with six groups each with its own Save, and the page "Due diligence providers" with the screening connections and the identity check connections. Contract: [back-office-due-diligence.md](back-office-due-diligence.md) (accepted and landed 2026-12-18)
@@ -104,7 +104,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/reports` | SystemAdmin | Platform catalog. `GET /reports/catalog`. Set IsActive and AllowedTriggers |
 | `/instruments` | SystemAdmin | Tenant instrument catalog. Requires tenant selection. See [back-office-instruments.md](back-office-instruments.md) |
 | `/instruments/new` | SystemAdmin | Create instrument for the chosen tenant |
-| `/instruments/{id}` | SystemAdmin | Detail + rename / disable / enable, and the tax attributes section |
+| `/instruments/{id}` | SystemAdmin | Detail + rename / disable / enable, the tax attributes section, and the asset categories section (accepted and landed 2026-12-23) |
 | `/market-data` | SystemAdmin | Market data connections and the state of each price feed. `GET /market-data-connections`. See "Simulated instruments" below (BO22, BO23); the corporate action feed and the newest announcements are in "Corporate actions" (BO24, BO25) |
 | `/broker` | SystemAdmin | Broker connections, the state of each execution report feed and the newest execution reports. `GET /broker-connections`, `GET /execution-reports`. See "Orders and settlement" below (BO26–BO28) |
 | `/tenants/{id}/ledger-check` | SystemAdmin | The ledger check of the Tenant and the Repair action. Optional query `accountId`. See [back-office-ledger.md](back-office-ledger.md) |
@@ -452,3 +452,5 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | Compliance officers (BO37, BO38) and Reserved compliance (BO39, BO40) landed as written. The refusal of the last officer is shown with the server's sentence through `ComplianceOfficerText.Refusal`. No behaviour changed |
 | 2026-12-18 | [back-office-due-diligence](back-office-due-diligence.md) | Current slice, Routes, Due diligence settings (BO-D1 to BO-D20), Later slices. Accepted, not landed |
 | 2026-12-18 | [back-office-due-diligence](back-office-due-diligence.md) | Due diligence settings (BO-D1 to BO-D20) landed as written. No behaviour changed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Current slice, Routes: the asset categories section of the instrument page (BO-I13 to BO-I16 of [back-office-instruments.md](back-office-instruments.md)). Accepted, not landed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |

@@ -294,6 +294,66 @@ public class TestSeedAccountsTests
             .ShouldBeFalse();
     }
 
+    // Portfolio-purpose R32, §5.1: "Demo Growth" gets its purpose when the seed creates it, and when it exists with none
+    // stated. A purpose a person stated stays, and a name that is not on the firm's list is left out.
+    [Test]
+    public async Task Seed_StatesThePurposeOfDemoGrowth_AndKeepsWhatAPersonStated()
+    {
+        await using var db = OpenDb();
+        var tenant = await EnsureDemoTenantAsync(db);
+        var adviser = await EnsurePersonAsync(
+            db, tenant, UserRole.Adviser, "Demo Adviser", DevelopmentIdentitySeeder.AdviserEmail);
+        await EnsurePersonAsync(
+            db, tenant, UserRole.Customer, "Demo Customer", "customer@localhost", adviser.Id);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+        const string stated =
+            "One fund of United States shares.|Growth over ten years or more. The value can fall a long way in a bad year.|Aggressive,Growth";
+        (await PurposeOfDemoGrowthAsync(tenant.Id)).ShouldBe(stated);
+
+        await using (var cleared = OpenDb())
+        {
+            var growth = await DemoGrowth(cleared, tenant.Id).SingleAsync();
+            await cleared.PortfolioSuitedProfiles.Where(row => row.PortfolioId == growth.Id).ExecuteDeleteAsync();
+            await cleared.Portfolios.Where(row => row.Id == growth.Id).ExecuteUpdateAsync(set => set
+                .SetProperty(row => row.Description, (string?)null)
+                .SetProperty(row => row.Objective, (string?)null)
+                .SetProperty(row => row.PurposeStatedAt, (DateTimeOffset?)null));
+        }
+
+        await using (var again = OpenDb())
+        {
+            await TestSeed.SeedAsync(again, CancellationToken.None);
+        }
+
+        (await PurposeOfDemoGrowthAsync(tenant.Id)).ShouldBe(stated);
+
+        await using (var changed = OpenDb())
+        {
+            var growth = await DemoGrowth(changed, tenant.Id).SingleAsync();
+            growth.StatePurpose(null, "By hand.", [], TimeProvider.System.GetUtcNow());
+            await changed.SaveChangesAsync();
+        }
+
+        await using (var last = OpenDb())
+        {
+            await TestSeed.SeedAsync(last, CancellationToken.None);
+        }
+
+        (await PurposeOfDemoGrowthAsync(tenant.Id)).ShouldBe("|By hand.|");
+    }
+
+    private static IQueryable<Portfolio> DemoGrowth(ApplicationDbContext db, int tenantId) => db.Portfolios
+        .Include(row => row.SuitedProfiles)
+        .Where(row => row.TenantId == tenantId && row.Name == "Demo Growth");
+
+    private static async Task<string> PurposeOfDemoGrowthAsync(int tenantId)
+    {
+        await using var db = OpenDb();
+        var growth = await DemoGrowth(db, tenantId).AsNoTracking().SingleAsync();
+        growth.PurposeStatedAt.HasValue.ShouldBe(growth.HasPurpose);
+        return $"{growth.Description}|{growth.Objective}|" + string.Join(",", growth.SuitedProfiles.Select(row => row.Name).Order());
+    }
+
     private static async Task<List<Transaction>> LoadCustomerTransactionsAsync(ApplicationDbContext db, int customerId)
     {
         var accountIds = await db.Accounts.Where(row => row.CustomerId == customerId).Select(row => row.Id).ToListAsync();

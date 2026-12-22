@@ -112,7 +112,7 @@ public class DemoTenantSeedTests
         attributes.ShouldContain("MSFT||2026 AttributingNoFdr by hand|someone");
         attributes.Count(row => row.EndsWith("|system", StringComparison.Ordinal)).ShouldBe(16);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message.Contains("instruments 15 created, 3 existing; instruments classified 16, tax year 2026 added 0, already classified 2;"));
+            && entry.Message.Contains("instruments 15 created, 3 existing; instruments classified 16, tax year 2026 added 0, already classified 2; instruments categorised 18, already categorised 0;"));
     }
 
     // Demo-catalog-tax-years R5, R6, R11: a demo tenant classified by the seed of before the slice gets the row of tax
@@ -159,7 +159,7 @@ public class DemoTenantSeedTests
         (await RowsOf2027Async()).ShouldBe(rowsOf2027);
         (await TaxAttributesAsync(provider, "other")).ShouldBe(["VTI|US|2027 Attributing |someone"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 12 existing; firm details kept");
+            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; instruments categorised 0, already categorised 18; reports 0 granted, 12 existing; firm details kept");
     }
 
     // Demo-catalog-tax-years R5, R7, R11: the whole demo tenant as the earlier seed wrote it, then a second run.
@@ -186,9 +186,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(3);
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 12 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; instruments categorised 0, already categorised 18; reports 0 granted, 12 existing; firm details kept");
         summaries[2].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 12 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 12 existing; firm details kept");
     }
 
     // Orders §9.1: the demo tenant this run creates gets the broker connection `simulator` when the host has it.
@@ -393,6 +393,51 @@ public class DemoTenantSeedTests
             entry.Level == LogLevel.Warning && entry.Message.Contains("adviser-balances"));
     }
 
+    // Portfolio-purpose R31, §5.1: one row of 100 for each instrument of the demo catalog.
+    [Test]
+    public async Task EmptyDatabase_CategorisesTheCatalog_AndASecondRunChangesNothing()
+    {
+        await using var provider = BuildProvider();
+
+        await RunAsync(provider);
+
+        var rows = await CategoriesAsync("demo");
+        rows.ShouldBe(ExpectedCatalog.Select(row => row.Symbol).Order(StringComparer.Ordinal)
+            .Select(symbol => $"{symbol}|{(Australasian.Contains(symbol) ? 4 : 5)} 100|system"));
+        await RunAsync(provider);
+        (await CategoriesAsync("demo")).ShouldBe(rows);
+    }
+
+    // Portfolio-purpose R31: an existing demo instrument that is not categorised gets its row, one that a person
+    // categorised is left unchanged, and another tenant's instrument of the same symbol is not touched.
+    [Test]
+    public async Task ExistingDemoInstruments_NotCategorised_GetTheirRow_AndAPersonsStatementIsLeftUnchanged()
+    {
+        await using var provider = BuildProvider();
+        await RunAsync(provider);
+        await _database.ExecuteAsync("""
+            DELETE FROM [InstrumentAssetCategories];
+            INSERT INTO [InstrumentAssetCategories] ([TenantId], [InstrumentId], [Category], [Percent], [Created], [CreatedBy])
+            SELECT [TenantId], [Id], 9, 100, SYSDATETIMEOFFSET(), N'someone' FROM [Instruments] WHERE [Symbol] = N'VTI';
+            UPDATE [Instruments] SET [AssetCategoryNote] = N'by hand' WHERE [Symbol] = N'VTI';
+            INSERT INTO [Tenants] ([PublicId], [Name], [Code], [Created], [LastModified], [ReportingCurrency], [IsActive], [AllowsExternalAccounts], [AllowsCustodialAccounts])
+            VALUES (NEWID(), N'Other', N'other', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), 'USD', 1, 1, 1);
+            INSERT INTO [Instruments] ([PublicId], [TenantId], [Symbol], [Name], [QuoteCurrency], [IsActive], [Created], [CreatedBy], [LastModified])
+            VALUES (NEWID(), SCOPE_IDENTITY(), N'AAPL', N'Apple Inc.', 'USD', 1, SYSDATETIMEOFFSET(), N'someone', SYSDATETIMEOFFSET());
+            """);
+
+        await RunAsync(provider);
+
+        var rows = await CategoriesAsync("demo");
+        rows.Count.ShouldBe(18);
+        rows.ShouldContain("VTI|9 100|someone");
+        rows.ShouldContain("AIA|4 100|system");
+        rows.ShouldContain("AAPL|5 100|system");
+        (await CategoriesAsync("other")).ShouldBe(["AAPL||"]);
+        _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
+            && entry.Message.Contains("; instruments categorised 17, already categorised 1;"));
+    }
+
     [Test]
     public async Task OtherTenant_IsUntouchedAndNothingElseIsWritten()
     {
@@ -448,9 +493,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(2);
         summaries[0].ShouldBe(
-            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 12 granted, 0 existing; firm details set");
+            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; instruments categorised 18, already categorised 0; reports 12 granted, 0 existing; firm details set");
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 12 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; instruments categorised 0, already categorised 18; reports 0 granted, 12 existing; firm details kept");
     }
 
     /// <summary>Customer-statement R37: the firm details the demo seed sets.</summary>
@@ -526,6 +571,24 @@ public class DemoTenantSeedTests
                            + string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => $"{fif.TaxYear} {fif.Treatment} {fif.Note}"))
                            + "|" + string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => fif.CreatedBy).Distinct()))
             .ToList();
+    }
+
+    /// <summary>Portfolio-purpose §5.1: the instruments of the demo catalog that are Australasian equities. The others are
+    /// international equities.</summary>
+    private static readonly string[] Australasian = ["AIA", "FPH", "MEL", "BHP", "CBA", "WOW"];
+
+    /// <summary>One line per instrument of the tenant: symbol, its asset category rows and who wrote them.</summary>
+    private async Task<List<string>> CategoriesAsync(string tenantCode)
+    {
+        var rows = await _database.ReadAsync($"""
+            SELECT i.[Symbol] + N'|' + ISNULL(CONVERT(nvarchar(3), c.[Category]) + N' ' + CONVERT(nvarchar(3), c.[Percent]), N'')
+                   + N'|' + ISNULL(c.[CreatedBy], N'')
+            FROM [Instruments] i
+            JOIN [Tenants] t ON t.[Id] = i.[TenantId]
+            LEFT JOIN [InstrumentAssetCategories] c ON c.[InstrumentId] = i.[Id]
+            WHERE t.[Code] = N'{tenantCode}';
+            """);
+        return rows.Select(row => (string)row[0]!).Order(StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Each row of tax year 2027 of the demo tenant: its id, instrument, treatment, note and last change.</summary>

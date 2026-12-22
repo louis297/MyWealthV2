@@ -120,6 +120,27 @@ public class UpdateInstrumentTests : TestBase
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [TestCase("assetCategories", "[{\"category\":\"InternationalEquities\",\"percent\":100}]", "AssetCategories")]
+    [TestCase("assetCategories", "null", "AssetCategories")]
+    [TestCase("assetCategoryNote", "\"A note.\"", "AssetCategoryNote")]
+    [TestCase("assetCategoryNote", "null", "AssetCategoryNote")]
+    public async Task PutWithAnAssetCategoryField_Returns400AtTheField(string field, string value, string key)
+    {
+        var (_, tokens) = await InstrumentHttp.SignInTenantAdmin();
+        var id = await CreateAsync(tokens.AccessToken);
+
+        var response = await InstrumentHttp.Send(HttpMethod.Put, $"/instruments/{id}", tokens.AccessToken, new Dictionary<string, object?>
+        {
+            ["name"] = "Renamed",
+            [field] = JsonDocument.Parse(value).RootElement,
+            ["rowVersion"] = await ReadRowVersion(id, tokens.AccessToken)
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("errors").EnumerateObject().Select(error => error.Name).ShouldBe([key]);
+    }
+
     [Test]
     public async Task PutWithIssuerCountry_Returns400()
     {

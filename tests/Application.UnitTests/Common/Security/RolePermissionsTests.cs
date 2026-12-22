@@ -442,4 +442,20 @@ public class RolePermissionsTests
             .Where(role => policies.Any(policy => RolePermissions.Has(role, policy, complianceReserved)))
             .ToList();
     }
+
+    /// <summary>Portfolio-purpose R1: the roles that state the asset categories of an Instrument and the purpose of a portfolio,
+    /// and those that read them.</summary>
+    [Test]
+    public void ThePortfolioPurposeRoutes_AreOpenToTheRolesTheSpecNames([Values] bool complianceReserved)
+    {
+        Holders(Policies.InstrumentsManage).ShouldBe([UserRole.SystemAdmin, UserRole.TenantAdmin], ignoreOrder: true);
+        foreach (var policy in new[] { Policies.PortfoliosManage, Policies.InstrumentsRead, Policies.PortfoliosRead })
+        {
+            Holders(policy).ShouldBe([UserRole.SystemAdmin, UserRole.TenantAdmin, UserRole.Adviser], ignoreOrder: true);
+        }
+
+        List<UserRole> Holders(string policy) => Enum.GetValues<UserRole>()
+            .Where(role => RolePermissions.Has(role, policy, complianceReserved))
+            .ToList();
+    }
 }

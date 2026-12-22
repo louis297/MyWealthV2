@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -25,8 +26,16 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
                         ?? throw new NotFoundException("Portfolio", request.Id);
         var tenant = await db.Tenants.SingleAsync(row => row.Id == portfolio.TenantId, cancellationToken);
         var instruments = await LineInstrumentsAsync(db, portfolio.Lines.Select(line => line.InstrumentId), cancellationToken);
-        return PortfolioDto.From(portfolio, tenant, instruments);
+        await LoadSuitedProfilesAsync(db, [portfolio.Id], cancellationToken);
+        var riskProfiles = await CurrentRiskProfiles.NamesAsync(db, portfolio.TenantId, cancellationToken);
+        return PortfolioDto.From(portfolio, tenant, instruments, riskProfiles);
     }
+
+    /// <summary>Portfolio-purpose R26: completes the tracked portfolios with their suited profiles. A query of its own: one with
+    /// the lines would return every line once per name.</summary>
+    internal static Task LoadSuitedProfilesAsync(
+        IApplicationDbContext db, IReadOnlyList<int> portfolioIds, CancellationToken cancellationToken) =>
+        db.PortfolioSuitedProfiles.Where(row => portfolioIds.Contains(row.PortfolioId)).LoadAsync(cancellationToken);
 
     /// <summary>The Instruments of the lines, disabled ones too (names-not-ids S2).</summary>
     internal static async Task<Dictionary<int, PortfolioLineInstrument>> LineInstrumentsAsync(
@@ -36,10 +45,12 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
     {
         var ids = instrumentIds.Distinct().ToList();
         return await db.Instruments.AsNoTracking()
+            .Include(instrument => instrument.AssetCategories)
             .Where(instrument => ids.Contains(instrument.Id))
             .ToDictionaryAsync(
                 instrument => instrument.Id,
-                instrument => new PortfolioLineInstrument(instrument.PublicId, instrument.Symbol, instrument.Name),
+                instrument => new PortfolioLineInstrument(
+                    instrument.PublicId, instrument.Symbol, instrument.Name, instrument.AssetCategories),
                 cancellationToken);
     }
 }

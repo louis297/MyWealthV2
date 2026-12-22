@@ -28,9 +28,14 @@ const portfolio = {
   cashResidualPercent: 1,
   rowVersion: "AAAA",
   lines: [
-    { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0 },
-    { instrumentId: fph, symbol: "FPH", name: "Fisher", targetWeight: 40, sortOrder: 1 },
+    { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0, assetCategories: [{ category: "InternationalEquities", percent: 100 }] },
+    { instrumentId: fph, symbol: "FPH", name: "Fisher", targetWeight: 40, sortOrder: 1, assetCategories: [] },
   ],
+  description: null,
+  objective: null,
+  suitedProfiles: [],
+  purposeStatedAt: null,
+  assetMix: { categories: [{ category: "InternationalEquities", share: 60 }], notCategorised: 40, growthShare: null },
 };
 
 const instruments = {
@@ -217,7 +222,7 @@ describe("the page of a portfolio is read, with its form at /edit (adviser-porta
 
     expect(await screen.findByRole("heading", { level: 1, name: "Balanced Growth" })).toBeInTheDocument();
     const lines = await screen.findByRole("table", { name: "Target lines" });
-    expect(within(lines).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Instrument", "Weight"]);
+    expect(within(lines).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Instrument", "Weight", "Asset category"]);
     await waitFor(() =>
       expect(
         within(lines)
@@ -225,8 +230,8 @@ describe("the page of a portfolio is read, with its form at /edit (adviser-porta
           .slice(1)
           .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent)),
       ).toEqual([
-        ["VTI", "60"],
-        ["FPH", "40"],
+        ["VTI", "60", "International equities"],
+        ["FPH", "40", "Not categorised"],
       ]),
     );
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", editPath);
@@ -539,8 +544,8 @@ describe("the lines of a portfolio name their instrument from the line (names-no
     const retired = "abababab-abab-abab-abab-abababababab";
     const { fetchMock } = renderDetail({
       lines: [
-        { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0 },
-        { instrumentId: retired, symbol: "OLD", name: "Old Fund", targetWeight: 40, sortOrder: 1 },
+        { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0, assetCategories: [] },
+        { instrumentId: retired, symbol: "OLD", name: "Old Fund", targetWeight: 40, sortOrder: 1, assetCategories: [] },
       ],
     });
 
@@ -552,8 +557,8 @@ describe("the lines of a portfolio name their instrument from the line (names-no
           .slice(1)
           .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent)),
       ).toEqual([
-        ["VTI", "60"],
-        ["OLD", "40"],
+        ["VTI", "60", "Not categorised"],
+        ["OLD", "40", "Not categorised"],
       ]),
     );
     const paths = fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname);

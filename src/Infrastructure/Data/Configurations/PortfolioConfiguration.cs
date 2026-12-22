@@ -18,6 +18,8 @@ public class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         builder.Property(portfolio => portfolio.CashResidualPercent).HasColumnType("decimal(9,4)").IsRequired();
         builder.Property(portfolio => portfolio.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(portfolio => portfolio.RowVersion).IsRowVersion();
+        builder.Property(portfolio => portfolio.Description).HasMaxLength(Portfolio.PurposeTextMaxLength);
+        builder.Property(portfolio => portfolio.Objective).HasMaxLength(Portfolio.PurposeTextMaxLength);
         builder.HasIndex(portfolio => portfolio.PublicId).IsUnique();
         builder.HasIndex(portfolio => new { portfolio.TenantId, portfolio.IsActive });
         builder.HasOne<Tenant>()
@@ -34,6 +36,14 @@ public class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(portfolio => portfolio.Lines)
             .HasField("_lines")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        // Portfolio-purpose R17: a name the write leaves out is deleted with the portfolio's save.
+        builder.HasMany(portfolio => portfolio.SuitedProfiles)
+            .WithOne()
+            .HasForeignKey(row => row.PortfolioId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(portfolio => portfolio.SuitedProfiles)
+            .HasField("_suitedProfiles")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

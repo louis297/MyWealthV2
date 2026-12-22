@@ -3,7 +3,7 @@ title: Adviser Portal — Page structure
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-17
+updated: 2026-12-23
 related:
   - adviser-portal-due-diligence.md
   - README.md
@@ -231,6 +231,7 @@ No route is removed, and every address of today opens what it opened. A route in
 | `/custodian-reconciliations`, `/custodian-reconciliations/history` | as today | Two tabs |
 | `/portfolios/:id` | as today | The page that is read |
 | **`/portfolios/:id/edit`** | as the form of today | The form of the name and the target lines |
+| **`/portfolios/:id/purpose`** | TenantAdmin, Adviser | The form of what the portfolio is for ([adviser-portal-portfolios.md](adviser-portal-portfolios.md) P23; accepted and landed 2026-12-23) |
 
 ---
 
@@ -371,7 +372,7 @@ Tests, written first, in `Application.FunctionalTests`, folder `Reports/`, with 
 
 | ID | Rule |
 | --- | --- |
-| PS31 | `/portfolios/:id` is read: the base currency and the status, the target lines as a table (Instrument, Weight), and "Assigned accounts" with its two actions as today. "Edit" in the heading opens `/portfolios/:id/edit`, the form of today, which returns to the page. "Disable" stays in the heading. The page has two sections and no tabs. |
+| PS31 | `/portfolios/:id` is read: the base currency and the status, the target lines as a table (Instrument, Weight), and "Assigned accounts" with its two actions as today. "Edit" in the heading opens `/portfolios/:id/edit`, the form of today, which returns to the page. "Disable" stays in the heading. The page has two sections and no tabs. With [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P21 to P23 (accepted and landed 2026-12-23) the first section has two more blocks above the target lines, "What it is for" and "Asset mix", and "Edit what it is for" opens a second form at `/portfolios/:id/purpose`, which returns to the page. |
 
 ---
 
@@ -557,3 +558,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md) | The five routes landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | Routes: `/customers/:id/accounts`. PS9, PS16: the tabs of an account and of a Customer for a ComplianceOfficer. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The route and the clauses of PS9 and PS16 landed as written. No rule changed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Routes: `/portfolios/:id/purpose`. PS31: the two blocks and the second form of the page of a portfolio. Accepted, not landed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |

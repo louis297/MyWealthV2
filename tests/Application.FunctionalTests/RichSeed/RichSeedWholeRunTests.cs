@@ -91,6 +91,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRequestsChecks.Run_LeavesInKindTransfersInEachStatus();
 
         await RichSeedTradingChecks.Run_AssignsTheCustodialAccountsToTwoPortfolios();
+        await RichSeedTradingChecks.Run_StatesThePurposeOfTheTwoPortfolios();
         await RichSeedTradingChecks.Run_LeavesARebalanceProposed_OneCancelled_AndOneConfirmed();
         await RichSeedTradingChecks.Run_PlacesAnOrderByHand_AndCancelsAnother();
 

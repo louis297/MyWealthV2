@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-22
+updated: 2026-12-23
 related:
   - README.md
   - glossary.md
@@ -302,7 +302,7 @@ Invariants:
 - `QuoteCurrency` set on create from an enabled `ICurrencyCatalog` code, then immutable.
 - Cost currency = quote currency. No second currency field.
 - `IsActive` only. Not a `UserStatus` machine. HTTP disable / enable flip the bit.
-- No ISIN / Exchange / Kind / price on the aggregate. Price is `IMarketData.TryGetPrice`. FX is `IFxRate.GetRate` (same currency = 1; missing cross pair → `FxRateNotFoundException`).
+- No ISIN / Exchange / Kind / price on the aggregate. The asset categories of §8.44 are not such a kind: they change nothing that an Instrument does. Price is `IMarketData.TryGetPrice`. FX is `IFxRate.GetRate` (same currency = 1; missing cross pair → `FxRateNotFoundException`).
 
 Field rules: [features/instruments.md](features/instruments.md). Landed in repo 2026-09-20 `9ea2f2a`.
 
@@ -324,6 +324,8 @@ Invariants of the tax attributes:
 - An issuer country `NZ` has only `NotForeign` rows; no other Instrument has a `NotForeign` row.
 - An `ExemptAsxListed` row needs issuer country `AU`. An `ExemptOther` row has a note.
 - A row belongs to the Tenant of its Instrument.
+
+Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §5; accepted and landed 2026-12-23): `Instrument.AssetCategories`, `AssetCategoryNote` and `SetAssetCategories`, with the child `InstrumentAssetCategory` and the enum `AssetCategory`. They are in §8.44.
 
 Where an instrument's price comes from is a fact about its symbol and the configuration, not a field on the aggregate ([features/simulated-instruments.md](features/simulated-instruments.md) §5):
 
@@ -1091,6 +1093,25 @@ Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fa
 
 Invariants: a version belongs to one Tenant, its number is used once there and the numbers have no gap; it has 2 to 10 profiles with names used once and 1 to 40 questions, at least one of them a tolerance question, each with 2 to 6 answers; a tolerance answer has a score and no ceiling, and a capacity answer has no score and a ceiling that is a profile of its own version or none; among the profiles that have a `ScoreFrom` the first has 0 and the values rise with the position; a version that exists is never changed. An assessment and its Customer are of one Tenant, and its version is of that Tenant; it has exactly one answer for each question of its version; its outcome is what `Outcome` gives for its answers; it has a reason exactly when its profile is not its worked-out profile; it is withdrawn at most once, with a person, a time and a note. `Outcome`, `Departure()` and `AboveCeiling()` read the version and the assessment and nothing else. Which assessment of a Customer is the current one is worked out at a read and is not stored. No domain event.
 
+### 8.44 Portfolio purpose and asset categories (accepted and landed 2026-12-23 — portfolio-purpose slice)
+
+[features/portfolio-purpose.md](features/portfolio-purpose.md) §5. What kind of asset an Instrument is, what a firm says a model portfolio is for, and the sum of the two. It adds members to the `Instrument` of §8.4 and to the `Portfolio` of [features/portfolios.md](features/portfolios.md) §5. It reads the list of risk profiles of the current `RiskQuestionnaireVersion` (§8.43) and changes nothing there. No assignment, rebalance or order reads it.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AssetCategory` | Enum | `CashAndCashEquivalents = 1`, `NewZealandFixedInterest = 2`, `InternationalFixedInterest = 3`, `AustralasianEquities = 4`, `InternationalEquities = 5`, `ListedProperty = 6`, `UnlistedProperty = 7`, `Commodities = 8`, `Other = 9`. `IsGrowth` for 4 to 7. No value for "not categorised": that is an Instrument with no row |
+| `InstrumentAssetCategory` | Entity, child of `Instrument` | `TenantId`, `InstrumentId`, `Category`, `Percent`. Built only by `Instrument`, which passes its `TenantId` down |
+| `Instrument.AssetCategories`, `Instrument.AssetCategoryNote` | Members | The rows and one note |
+| `Instrument.SetAssetCategories(rows, note)` | Method | Replaces every row and the note. Raises no event |
+| `PortfolioSuitedProfile` | Entity, child of `Portfolio` | `TenantId`, `PortfolioId`, `Name`: a risk profile of the firm's list, kept as a name |
+| `Portfolio.Description`, `Objective`, `SuitedProfiles`, `PurposeStatedAt` | Members | The purpose, and the time of its last write |
+| `Portfolio.StatePurpose(description, objective, names, at)` | Method | Replaces the three. Raises no event. `Create` takes a purpose too |
+| `Portfolio.MatchFor(profileName, currentList)` | Method | → `SuitedProfileMatch`: `NotStated` when no suited profile is on the current list, `Named` when the profile is among them, `NotNamed` otherwise. Nothing calls it before the advice record |
+| `SuitedProfileMatch` | Enum | `NotStated`, `Named`, `NotNamed` |
+| `AssetMix` | Value object | `Shares` (category and share), `NotCategorised`, `GrowthShare` (`decimal?`). `AssetMix.Of(lines)` takes each target weight with the rows of its Instrument |
+
+Invariants: an Instrument has at most one row per category, each percentage is a whole number from 1 to 100, and with at least one row they add up to 100; an Instrument with an `Other` row has a note, and one with no row has none; a row belongs to the Tenant of its Instrument and a suited profile to the Tenant of its portfolio; a portfolio has at most 10 suited profiles and no name twice without regard to case; `PurposeStatedAt` is set once a purpose was written and is never cleared; the shares of an asset mix and its `NotCategorised` add up to 100, and `GrowthShare` is `null` exactly when `NotCategorised` is above 0; `AssetMix.Of` and `MatchFor` read no clock and no store. That each suited profile is on the firm's list when it is written is held by Application; afterwards the list may change without the portfolio. No domain event.
+
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1241,3 +1262,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-22 | The fact find landed (§8.42; [features/fact-finds.md](features/fact-finds.md)) as written. What a write carries is `FactFindContent`, whose `Refusals()` holds the shape of the four parts; `FactFind.GoalIdRefusal` refuses an id that is no goal of the fact find. A new order of the goals takes positions no stored row has |
 | 2026-12-22 | Risk profile (§8.43): `RiskQuestionnaireVersion` with `RiskQuestionnaireProfile`, `RiskQuestionnaireQuestion` and `RiskQuestionnaireAnswer`; `RiskQuestionnaireContent`, `RiskOutcome`; `RiskProfileAssessment`; `RiskQuestionKind`, `RiskProfileDeparture`. Accepted, not landed. No event ([features/risk-profiles.md](features/risk-profiles.md)) |
 | 2026-12-22 | The risk profile landed (§8.43; [features/risk-profiles.md](features/risk-profiles.md)) as written. `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` say what cannot be recorded, each with its field and its message (`RiskProfileRefusal`); `Record` throws on the same refusals |
+| 2026-12-23 | Portfolio purpose and asset categories (§8.44, with pointers in §8.4): `AssetCategory`, `InstrumentAssetCategory` and `Instrument.SetAssetCategories`; `PortfolioSuitedProfile`, `Portfolio.StatePurpose` and `MatchFor`, `SuitedProfileMatch`; `AssetMix`. Accepted, not landed. No event ([features/portfolio-purpose.md](features/portfolio-purpose.md)) |
+| 2026-12-23 | The portfolio purpose and the asset categories landed (§8.44; [features/portfolio-purpose.md](features/portfolio-purpose.md)) as written. `Instrument.AssetCategoryRefusals` and `Portfolio.PurposeRefusals` say what cannot be stated, each with its field and its message; the two methods throw on the same refusals |

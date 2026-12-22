@@ -58,7 +58,7 @@ public static class DemoTenantSeed
         }, cancellationToken);
 
         logger.LogInformation(
-            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, tax year 2026 added {InstrumentsTaxYear2026Added}, already classified {InstrumentsAlreadyClassified}; reports {ReportsGranted} granted, {ReportsExisting} existing; firm details {FirmDetailsOutcome}",
+            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, tax year 2026 added {InstrumentsTaxYear2026Added}, already classified {InstrumentsAlreadyClassified}; instruments categorised {InstrumentsCategorised}, already categorised {InstrumentsAlreadyCategorised}; reports {ReportsGranted} granted, {ReportsExisting} existing; firm details {FirmDetailsOutcome}",
             DemoCatalog.TenantCode,
             summary.TenantCreated ? "created" : "existing",
             summary.InstrumentsCreated,
@@ -66,6 +66,8 @@ public static class DemoTenantSeed
             summary.InstrumentsClassified,
             summary.InstrumentsTaxYear2026Added,
             summary.InstrumentsAlreadyClassified,
+            summary.InstrumentsCategorised,
+            DemoCatalog.Instruments.Count - summary.InstrumentsCategorised,
             summary.ReportsGranted,
             summary.ReportsExisting,
             summary.FirmDetailsSet ? "set" : "kept");
@@ -116,12 +118,14 @@ public static class DemoTenantSeed
 
         var existing = (await db.Instruments
                 .Include(row => row.FifTreatments)
+                .Include(row => row.AssetCategories)
                 .Where(row => row.TenantId == tenant.Id)
                 .ToListAsync(cancellationToken))
             .ToDictionary(row => row.Symbol, StringComparer.OrdinalIgnoreCase);
         var instrumentsCreated = 0;
         var instrumentsClassified = 0;
         var instrumentsTaxYear2026Added = 0;
+        var instrumentsCategorised = 0;
         foreach (var item in DemoCatalog.Instruments)
         {
             if (!existing.TryGetValue(item.Symbol, out var instrument))
@@ -142,6 +146,12 @@ public static class DemoTenantSeed
                 case DemoClassification.TaxYear2026Added:
                     instrumentsTaxYear2026Added++;
                     break;
+            }
+
+            // Portfolio-purpose R31.
+            if (DemoCatalog.Categorise(instrument, item.Category, CreatedBy))
+            {
+                instrumentsCategorised++;
             }
         }
 
@@ -187,6 +197,7 @@ public static class DemoTenantSeed
             instrumentsClassified,
             instrumentsTaxYear2026Added,
             DemoCatalog.Instruments.Count - instrumentsClassified - instrumentsTaxYear2026Added,
+            instrumentsCategorised,
             reportsGranted,
             reportsExisting,
             firmDetailsSet);
@@ -203,6 +214,7 @@ public static class DemoTenantSeed
         int InstrumentsClassified,
         int InstrumentsTaxYear2026Added,
         int InstrumentsAlreadyClassified,
+        int InstrumentsCategorised,
         int ReportsGranted,
         int ReportsExisting,
         bool FirmDetailsSet);

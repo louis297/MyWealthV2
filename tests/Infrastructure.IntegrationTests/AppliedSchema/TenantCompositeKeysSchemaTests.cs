@@ -833,6 +833,14 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [InstrumentFifTreatments] ([TenantId], [InstrumentId], [TaxYear], [Treatment], [Note], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_instrument, 2027, 4, NULL, SYSDATETIMEOFFSET(), N'test');
             """),
+        ("FK_InstrumentAssetCategories_Instruments_TenantId_InstrumentId", "Instruments", """
+            INSERT INTO [InstrumentAssetCategories] ([TenantId], [InstrumentId], [Category], [Percent], [Created], [CreatedBy])
+            VALUES (@a_tenant, @{p}_instrument, 5, 100, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_PortfolioSuitedProfiles_Portfolios_TenantId_PortfolioId", "Portfolios", """
+            INSERT INTO [PortfolioSuitedProfiles] ([TenantId], [PortfolioId], [Name], [Created], [CreatedBy])
+            VALUES (@a_tenant, @{p}_portfolio, N'Balanced', SYSDATETIMEOFFSET(), N'test');
+            """),
         ("FK_LedgerReplays_Accounts_TenantId_AccountId", "Accounts", LedgerReplayRow(account: "@{p}_brokerage")),
         ("FK_LedgerReplays_Instruments_TenantId_InstrumentId", "Instruments", LedgerReplayRow(instrument: "@{p}_instrument")),
         ("FK_LedgerReplayLegs_LedgerReplays_TenantId_LedgerReplayId", "LedgerReplays",

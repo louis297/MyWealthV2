@@ -60,9 +60,9 @@ public static class RichSeedTrading
         // Two portfolios, one per client money currency.
         var portfolios = new Dictionary<string, Guid>(StringComparer.Ordinal)
         {
-            ["USD"] = await CreatePortfolioAsync(actor, services, tenantAdmin, PortfolioNames[0], "USD",
+            ["USD"] = await CreatePortfolioAsync(actor, services, tenantAdmin, PortfolioNames[0], "USD", DemoPortfolioPurpose.GlobalEquities,
                 [("VTI", 50m), ("AAPL", 25m), ("MSFT", 25m)], cancellationToken),
-            ["NZD"] = await CreatePortfolioAsync(actor, services, tenantAdmin, PortfolioNames[1], "NZD",
+            ["NZD"] = await CreatePortfolioAsync(actor, services, tenantAdmin, PortfolioNames[1], "NZD", DemoPortfolioPurpose.NzIncome,
                 [("AIA", 40m), ("FPH", 30m), ("MEL", 30m)], cancellationToken)
         };
 
@@ -101,6 +101,7 @@ public static class RichSeedTrading
         Guid tenantAdmin,
         string name,
         string currency,
+        DemoPortfolioPurpose purpose,
         (string Symbol, decimal Weight)[] lines,
         CancellationToken cancellationToken)
     {
@@ -118,8 +119,23 @@ public static class RichSeedTrading
         {
             Name = name,
             BaseCurrency = currency,
-            Lines = inputs
+            Lines = inputs,
+            Description = purpose.Description,
+            Objective = purpose.Objective,
+            SuitedProfiles = [.. await SuitedProfilesAsync(services, purpose, cancellationToken)]
         }, cancellationToken);
+    }
+
+    /// <summary>Portfolio-purpose R32: a name that is not on the firm's current list is left out.</summary>
+    private static async Task<IReadOnlyList<string>> SuitedProfilesAsync(
+        IServiceProvider services, DemoPortfolioPurpose purpose, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantId = await db.Tenants.Where(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode)
+            .Select(row => row.Id)
+            .SingleAsync(cancellationToken);
+        return await purpose.SuitedProfilesOfAsync(db, tenantId, cancellationToken);
     }
 
     private static Task<string> RebalanceVersionAsync(IServiceProvider services, Guid id, CancellationToken cancellationToken) =>
