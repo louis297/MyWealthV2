@@ -1,0 +1,87 @@
+using MyWealthV2.Domain.RiskProfiles;
+
+namespace MyWealthV2.Domain.Entities;
+
+/// <summary>
+/// Risk-profiles R6: one version of the risk questionnaire of a Tenant, a whole document with the firm's list of risk profiles
+/// and its questions. Never changed once created: a change is a new version. No domain event (R36).
+/// </summary>
+public class RiskQuestionnaireVersion : BaseAuditableEntity
+{
+    /// <summary>R7: the number of the starting questionnaire. A version that a SystemAdmin writes has a higher one.</summary>
+    public const int StartingNumber = 1;
+
+    private readonly List<RiskQuestionnaireProfile> _profiles = [];
+    private readonly List<RiskQuestionnaireQuestion> _questions = [];
+
+    private RiskQuestionnaireVersion()
+    {
+    }
+
+    public int TenantId { get; private set; }
+
+    public int Number { get; private set; }
+
+    public string Name { get; private set; } = null!;
+
+    /// <summary>The stored rows, in no order; a read takes <see cref="ProfilesInOrder"/>.</summary>
+    public IReadOnlyList<RiskQuestionnaireProfile> Profiles => _profiles;
+
+    /// <summary>The stored rows, in no order; a read takes <see cref="QuestionsInOrder"/>.</summary>
+    public IReadOnlyList<RiskQuestionnaireQuestion> Questions => _questions;
+
+    /// <summary>R7: whether this is the platform's example.</summary>
+    public bool IsStarting => Number == StartingNumber;
+
+    /// <summary>R7: version 1 of a Tenant, the starting questionnaire.</summary>
+    public static RiskQuestionnaireVersion Starting(int tenantId) =>
+        Create(tenantId, StartingNumber, RiskQuestionnaireContent.Starting);
+
+    /// <summary>R6, R12: a version a person wrote. Content that cannot be stored throws a <see cref="DomainException"/>.</summary>
+    public static RiskQuestionnaireVersion Write(int tenantId, int number, RiskQuestionnaireContent content)
+    {
+        if (number <= StartingNumber)
+        {
+            throw new DomainException("Version 1 is the starting questionnaire; a written version has a higher number.");
+        }
+
+        return Create(tenantId, number, content);
+    }
+
+    /// <summary>R5: the profiles from the least risk to the most.</summary>
+    public IReadOnlyList<RiskQuestionnaireProfile> ProfilesInOrder() => _profiles.OrderBy(profile => profile.Position).ToList();
+
+    /// <summary>R10: the questions in the order they were sent.</summary>
+    public IReadOnlyList<RiskQuestionnaireQuestion> QuestionsInOrder() => _questions.OrderBy(question => question.Number).ToList();
+
+    /// <summary>R10, R23: the profile of this version with <paramref name="name"/>, trimmed and without regard to case, or
+    /// null.</summary>
+    public RiskQuestionnaireProfile? ProfileNamed(string? name) =>
+        RiskQuestionnaireContent.Normalise(name) is { } trimmed
+            ? _profiles.SingleOrDefault(profile => string.Equals(profile.Name, trimmed, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    /// <summary>R14: the lowest sum a set of answers can have.</summary>
+    public int LowestScore() => 0;
+
+    /// <summary>R14: the highest sum a set of answers can have.</summary>
+    public int HighestScore() => 0;
+
+    private static RiskQuestionnaireVersion Create(int tenantId, int number, RiskQuestionnaireContent content)
+    {
+        if (content.Refusals().FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        var version = new RiskQuestionnaireVersion
+        {
+            TenantId = tenantId, Number = number, Name = RiskQuestionnaireContent.Normalise(content.Name) ?? string.Empty
+        };
+        version._profiles.AddRange(content.Profiles.Select((entry, position) =>
+            RiskQuestionnaireProfile.Create(tenantId, position, entry)));
+        version._questions.AddRange(content.Questions.Select((entry, index) =>
+            RiskQuestionnaireQuestion.Create(tenantId, index + 1, entry, version.ProfileNamed)));
+        return version;
+    }
+}
