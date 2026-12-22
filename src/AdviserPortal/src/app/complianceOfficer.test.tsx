@@ -262,6 +262,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     expect(items).toEqual([
       "/reports",
       "/customers",
+      "/advice-records",
       "/screening-hits",
       "/review-reasons",
       "/monitoring-alerts",
