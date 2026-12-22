@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-18
-last_updated: 2026-12-07
+last_updated: 2026-12-23
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -18,6 +18,7 @@ related:
   - ../adr/0013-roles-authorization-single-user-table.md
   - currencies.md
   - instrument-tax-attributes.md
+  - portfolio-purpose.md
 ---
 
 # Instruments
@@ -27,6 +28,8 @@ Tenant instrument catalog on `webapi`: list / get / create / rename / disable / 
 Holdings, accounts, and posting are out. This slice does not persist a price. Later slices store `InstrumentId` only.
 
 An Instrument also has tax attributes: an issuer country and a FIF treatment per tax year. They are owned by [instrument-tax-attributes.md](instrument-tax-attributes.md) (accepted 2026-11-27), which this file points to.
+
+An Instrument also has asset categories: what kind of asset it is, by nine fixed categories, in rows with a percentage. They are owned by [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed), which this file points to.
 
 **Status is `accepted`.** Implementation follows this file.
 
@@ -40,7 +43,7 @@ Landed in GitHub `louis297/MyWealthV2` master 2026-09-20, last slice commit `9ea
 
 A TenantAdmin or Adviser creates an instrument in the **current** tenant (`symbol` = instrument code, `name` = display name, `quoteCurrency`). SystemAdmin does the same for a chosen tenant (`tenantId` on create and on the list query). `QuoteCurrency` must be an enabled platform currency and is immutable after create. Cost currency equals quote currency (no extra column). An Adviser may create and read. Update / disable / enable are TenantAdmin or SystemAdmin. Disabled instruments stay in the catalog; they cannot be chosen as a **new** holding when that slice exists. Existing holdings (later) keep the id, same rule as a later-disabled `ReportingCurrency`.
 
-The catalog is firm-wide, not per-Adviser. Its tax attributes (issuer country, FIF treatment per tax year) are set by `instruments.manage` through their own route ([instrument-tax-attributes.md](instrument-tax-attributes.md)). Customer receives 403. TenantAdmin / Adviser crossing tenants → 404. SystemAdmin may read and write any tenant’s row (Scalar or Back Office; page contract [../backoffice/back-office-instruments.md](../backoffice/back-office-instruments.md)). Adviser Portal has no SystemAdmin instruments screen.
+The catalog is firm-wide, not per-Adviser. Its tax attributes (issuer country, FIF treatment per tax year) are set by `instruments.manage` through their own route ([instrument-tax-attributes.md](instrument-tax-attributes.md)). Its asset categories are set by `instruments.manage` through a route of their own too ([portfolio-purpose.md](portfolio-purpose.md); accepted 2026-12-23, not landed). Customer receives 403. TenantAdmin / Adviser crossing tenants → 404. SystemAdmin may read and write any tenant’s row (Scalar or Back Office; page contract [../backoffice/back-office-instruments.md](../backoffice/back-office-instruments.md)). Adviser Portal has no SystemAdmin instruments screen.
 
 ---
 
@@ -128,6 +131,8 @@ Added by later specs:
 | R25 | **Prices.** `GET /instruments/{id}/prices` lists the stored prices ([instrument-prices.md](instrument-prices.md) R12). The item itself carries no price. |
 | R26 | **Tax attributes on the item.** The item of `GET /instruments` and `GET /instruments/{id}` carries `issuerCountry` (an ISO 3166-1 alpha-2 code or `null`) and `fifTreatments` (every row as `{ taxYear, treatment, note }`, sorted by `taxYear`, an empty list when there is none). Every caller who can read the instrument sees them ([instrument-tax-attributes.md](instrument-tax-attributes.md) R21). |
 | R27 | **Tax attributes are written on their own route.** `PUT /instruments/{id}/tax-attributes` (`instruments.manage`) replaces the issuer country and every FIF treatment row ([instrument-tax-attributes.md](instrument-tax-attributes.md) R16). `POST /instruments` takes no tax attribute, and `PUT /instruments/{id}` refuses one with 400 under R14. Renaming, disabling or enabling does not change them. |
+| R28 | **Asset categories on the item** (accepted 2026-12-23, not landed). The item of `GET /instruments` and `GET /instruments/{id}` carries `assetCategories`, 0 to 9 rows `{ category, percent }` in the order of the nine categories, an empty list when there is none, and `assetCategoryNote`. An Instrument with no row is not categorised. Every caller who can read the instrument sees them. No filter and no sort ([portfolio-purpose.md](portfolio-purpose.md) R4, R10). |
+| R29 | **Asset categories are written on their own route** (accepted 2026-12-23, not landed). `PUT /instruments/{id}/asset-categories` (`instruments.manage`) replaces every row and the note, under the Instrument's `rowVersion` ([portfolio-purpose.md](portfolio-purpose.md) R5, R6, R8). A person states them; the platform works out none and checks none against the issuer country, the quote currency or the symbol. `POST /instruments` takes no asset category, and `PUT /instruments/{id}` refuses `assetCategories` and `assetCategoryNote` with 400 under R14. Renaming, disabling or enabling does not change them, and `PUT /instruments/{id}/tax-attributes` does not either. A disabled Instrument can be categorised. |
 
 ---
 
@@ -139,6 +144,8 @@ Added by later specs:
 | `InstrumentCreated` / `InstrumentDisabled` / `InstrumentEnabled` | Event | Raise even with no subscriber yet. Rename raises nothing in this slice. |
 | `Instrument.IssuerCountry`, `Instrument.FifTreatments`, `SetTaxAttributes`, `FifTreatmentFor`, `FifTreatmentRowFor` | Members | Owned by [instrument-tax-attributes.md](instrument-tax-attributes.md) §5. `SetTaxAttributes` raises no event |
 | `InstrumentFifTreatment` | Entity, child of `Instrument` | One FIF treatment of one tax year. Built only by `Instrument`, which passes its `TenantId` down |
+| `Instrument.AssetCategories`, `Instrument.AssetCategoryNote`, `SetAssetCategories` | Members | Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 (accepted 2026-12-23, not landed). `SetAssetCategories` raises no event |
+| `InstrumentAssetCategory`, `AssetCategory` | Entity, child of `Instrument`; enum | One asset category with its percentage; the nine categories. Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 |
 | `IMarketData` | Port | Application. Reads `InstrumentPrices`. |
 | `IFxRate` | Port | Application. Reads `FxRates`. |
 
@@ -201,8 +208,9 @@ Phase 1 ends at `0009`. Do not back-fill. Do not add EF migrations.
 | LastModifiedBy | nvarchar(450) | yes | |
 | RowVersion | rowversion | no | |
 | IssuerCountry | char(2) | yes | ISO 3166-1 alpha-2, upper case. Added by `0061_instrument_tax_attributes.sql` ([instrument-tax-attributes.md](instrument-tax-attributes.md) §6) |
+| AssetCategoryNote | nvarchar(500) | yes | Where the asset categories come from, or what an `Other` asset is. Added by a script that is not written yet ([portfolio-purpose.md](portfolio-purpose.md) §6; accepted 2026-12-23, not landed) |
 
-No `Isin`, `Exchange`, `InstrumentKind`, `CostCurrency`, price, or quantity columns. The issuer country and the FIF treatment rows (table `InstrumentFifTreatments`) are tax attributes, not an ISIN, an exchange or a kind; those stay out.
+No `Isin`, `Exchange`, `InstrumentKind`, `CostCurrency`, price, or quantity columns. The issuer country and the FIF treatment rows (table `InstrumentFifTreatments`) are tax attributes, not an ISIN, an exchange or a kind; those stay out. The asset category rows (table `InstrumentAssetCategories`, [portfolio-purpose.md](portfolio-purpose.md) §6; accepted 2026-12-23, not landed) say what kind of asset an Instrument is, for advice and for reports. They change nothing that an Instrument does, so they are not the `InstrumentKind` that stays out.
 
 Keep [database-design.md](../database-design.md) in the same change.
 
@@ -250,6 +258,7 @@ This slice does not have to call the ports from a handler. It **registers** them
 | POST | `/instruments/{id}/disable` | `instruments.manage` | 204 | 401 / 403 / 400 / 404 / 409 |
 | POST | `/instruments/{id}/enable` | `instruments.manage` | 204 | 401 / 403 / 400 / 404 / 409 |
 | PUT | `/instruments/{id}/tax-attributes` | `instruments.manage` | 204 | 401 / 403 / 400 / 404 / 409. Owned by [instrument-tax-attributes.md](instrument-tax-attributes.md) §8 |
+| PUT | `/instruments/{id}/asset-categories` | `instruments.manage` | 204 | 401 / 403 / 400 / 404 / 409. Owned by [portfolio-purpose.md](portfolio-purpose.md) §8 (accepted 2026-12-23, not landed) |
 
 List envelope: `{ items, page, pageSize, totalCount }`.
 
@@ -313,7 +322,7 @@ List / get item:
 }
 ```
 
-GET list does not include a price. `issuerCountry` and `fifTreatments` are R26.
+GET list does not include a price. `issuerCountry` and `fifTreatments` are R26. Since [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed) the item also carries `assetCategories`, for example `[ { "category": "InternationalEquities", "percent": 100 } ]`, and `assetCategoryNote` (R28).
 
 `GET /instruments` for SystemAdmin requires `?tenantId=`. TenantAdmin / Adviser must omit it.
 
@@ -335,7 +344,7 @@ None in the original instruments slice.
 
 Adviser Portal has no Instruments page. The catalog is consumed only as a picker on Buy / Sell / StockIn / StockOut / Split forms (`GET /instruments?enabledOnly=true`). Create / rename / disable stay on Scalar or the Back Office.
 
-Back Office page contract (accepted 2026-11-09): [../backoffice/back-office-instruments.md](../backoffice/back-office-instruments.md). SystemAdmin list / create / rename / disable / enable for a chosen tenant. QuoteCurrency immutable. No price. No physical delete.
+Back Office page contract (accepted 2026-11-09): [../backoffice/back-office-instruments.md](../backoffice/back-office-instruments.md). SystemAdmin list / create / rename / disable / enable for a chosen tenant. QuoteCurrency immutable. No price. No physical delete. The detail page also has a section for the asset categories, and the list a column ([portfolio-purpose.md](portfolio-purpose.md) §9.1, BO-I13 to BO-I16; accepted 2026-12-23, not landed).
 
 Development seed prices are not a UI.
 
@@ -356,6 +365,8 @@ Target: the existing Development demo tenant (Phase 1 people seed). CreatedBy = 
 Also seed table prices for VTI and AIA (not for the disabled row). Missing price on NZD-CASH is the empty-price case. Later expanded by [instrument-prices.md](instrument-prices.md).
 
 `TestSeed` also writes the tax attributes of the demo catalog ([demo-tenant-seed.md](demo-tenant-seed.md) §5.1), and `ACME.SIM` gets `US` with `2026 Attributing` and `2027 Attributing`, `KIWI.SIM` gets `NZ` with `2026 NotForeign` and `2027 NotForeign`, and `NZD-CASH` gets none ([instrument-tax-attributes.md](instrument-tax-attributes.md) R25, [demo-catalog-tax-years.md](demo-catalog-tax-years.md) §5.1).
+
+`TestSeed` also writes the asset category of each instrument of the demo catalog, and `ACME.SIM` gets international equities, `KIWI.SIM` Australasian equities and `NZD-CASH` none ([portfolio-purpose.md](portfolio-purpose.md) R31, §5.1; accepted 2026-12-23, not landed).
 
 Functional tests do **not** rely on these rows for isolation; they create their own instruments. One smoke test may assert the three symbols exist after TestAppHost start.
 
@@ -395,13 +406,14 @@ Locked:
 | Portal | Adviser Portal has no Instruments management page. Back Office page contract: [../backoffice/back-office-instruments.md](../backoffice/back-office-instruments.md) (accepted 2026-11-09). SystemAdmin also uses Scalar |
 | TestSeed | VTI, AIA, NZD-CASH on the Development demo tenant. Later expanded, with table prices, by [instrument-prices.md](instrument-prices.md) |
 | Tax attributes | Issuer country and FIF treatment per tax year, on their own route; owned by [instrument-tax-attributes.md](instrument-tax-attributes.md) |
+| Asset categories | Rows of one of nine fixed categories with a percentage, on their own route, stated by a person; owned by [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed) |
 
 Still open, not this slice:
 
 - Account / holding / posting / Opening / net-worth / Dashboard
 - Whether close of an account forces liquidation
 - Live market data
-- InstrumentKind (Property remains a reserved **account** type, not an instrument type in Phase 2)
+- InstrumentKind (Property remains a reserved **account** type, not an instrument type in Phase 2). An asset category is not one: it changes no behaviour
 - Whether ISIN / Exchange are added in a later ALTER
 
 ---
@@ -418,3 +430,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [instrument-tax-attributes.md](instrument-tax-attributes.md) | Intro, §1, R26, R27, §5, §6.1, §8, §9.1, §11: the tax attributes of an Instrument |
 | 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: `ACME.SIM` and `KIWI.SIM` are classified for tax years 2026 and 2027 |
+| 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | Intro, §1, R28, R29, §5, §6.1, §8, §9, §9.1, §11: the asset categories of an Instrument. Accepted, not landed |

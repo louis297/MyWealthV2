@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-22
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 related:
   - ../roadmaps/advice-roadmap.md
   - ../roadmaps/kyc-roadmap.md
@@ -21,6 +21,7 @@ related:
   - due-diligence-entities.md
   - advisory-fee-accrual.md
   - portfolios.md
+  - portfolio-purpose.md
   - rich-demo-seed.md
   - bff-adviser-portal.md
   - bff-customer-portal.md
@@ -180,7 +181,7 @@ What the example shows:
 
 **Out**
 
-- A comparison of a profile with a portfolio, and what a portfolio suits (AD3, AD4). No read of this spec names a portfolio.
+- A comparison of a profile with a portfolio (AD4), and what a portfolio suits, which has its own spec: [portfolio-purpose.md](portfolio-purpose.md) (AD3; accepted 2026-12-23, not landed). No read of this spec names a portfolio.
 - The return a goal needs, which the guide of the CFA Institute calls the need for risk (AD9, AD4).
 - A profile for one goal or for one account. This slice has one risk profile per Customer, as the roadmap's AD4 compares it with each recommended portfolio (point 14).
 - When a profile is too old, and a review reason for a profile that changed (AD10). This slice keeps the day of each assessment and works nothing out from it.
@@ -243,7 +244,7 @@ What the example shows:
 | R10 | **Questions and answers.** `questions` is a list of 1 to 40 entries, each `{ kind, text, answers }`. `kind` is `Tolerance` or `Capacity`, and at least one question is a `Tolerance` question. `text`: the question as it is asked; trimmed, 1 to 300 characters. `answers` is a list of 2 to 6 entries, each `{ text, score, ceiling }`, with a `text` of 1 to 200 characters after trimming. An answer of a **tolerance question** has a `score`, a whole number from 0 to 100, and no `ceiling`. An answer of a **capacity question** has no `score`, and a `ceiling` that is `null` or the name of a profile of the same document, matched after trimming and without regard to case: the highest profile that this answer allows. A capacity question whose answers all have `null` is taken: the firm records the fact and caps nothing with it. The questions and the answers are stored and returned in the order sent, and each has a `number` from 1 in that order. Anything else → 400 `errors.Questions`, `Questions must list 1 to 40 questions, at least one of the kind Tolerance, each with a text of 1 to 300 characters and 2 to 6 answers. An answer of a Tolerance question has a score from 0 to 100 and no ceiling. An answer of a Capacity question has no score, and a ceiling that is null or a profile of this document.` |
 | R11 | **What the platform does not check.** It does not check that every `scoreFrom` can be reached by some set of answers, that a higher answer has a higher score, that the questions ask about investing, or that a ceiling is sensible. The preview (R19) lets a person try a set of answers. |
 | R12 | **The write.** `PUT /tenants/{tenantId}/risk-questionnaire` → 204. The body is the whole document: `name`, `profiles`, `questions` and `replaces`. It becomes a new version with the next number, and is the current version at once. `replaces` is required: the number of the current version as the caller read it, which is 1 while no version was written. Not the current number → 409 `stale_row_version`, as a stale row version is answered. Two writes with the same `replaces` store one version, and the other answers 409. A document equal to the current one is taken, and is a new version. A body with `version`, `starting`, `tenantId` or any field this spec does not name → 400. `replaces` not in the body → 400 `errors.Replaces`. |
-| R13 | **What a new version changes.** From that moment the preview and a new assessment take the new version and no other (R19, R21). Every assessment that exists stays as it was recorded: in force, with the questions, the answers and the profile names of its own version, and the current assessment of its Customer is still the current one (R27). The name of a profile that left the list stays on the assessments that used it (roadmap Q7); the reads say whether it is still a profile of the Tenant (R28). Nothing else of the platform reads the questionnaire in this slice, and the tenant item gains no field. |
+| R13 | **What a new version changes.** From that moment the preview and a new assessment take the new version and no other (R19, R21). Every assessment that exists stays as it was recorded: in force, with the questions, the answers and the profile names of its own version, and the current assessment of its Customer is still the current one (R27). The name of a profile that left the list stays on the assessments that used it (roadmap Q7); the reads say whether it is still a profile of the Tenant (R28). Since [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed) the writes and the reads of a portfolio read the list of profiles of the current version: a suited profile of a portfolio is a name of that list, a new version changes no portfolio, and a name that left the list stays on the portfolio and is marked (portfolio-purpose R14, R15). Nothing else of the platform reads the questionnaire, and the tenant item gains no field. |
 | R14 | **The reads.** `GET /tenants/{tenantId}/risk-questionnaire` → 200 with the current version. `GET /tenants/{tenantId}/risk-questionnaire/versions/{number}` → 200 with that version; a number that is not a version of the Tenant → 404. The item of §8.1: `version`; `starting`, which is `true` for version 1 and for no other; `name`; `createdAt`, the time a written version was written and `null` for version 1; `profiles`; `questions`, each with its `number` and each answer with its `number`; `lowestScore` and `highestScore`, the lowest and the highest sum a set of answers can have. Every caller who may read it reads all of it, the scores and the ceilings too. A Customer reads no questionnaire (R31). |
 
 ### 4.3 The starting questionnaire
@@ -716,7 +717,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Risk profile**,
 
 Still open, not this slice:
 
-- What a portfolio suits, and the mark of a mismatch (AD3, AD4)
+- The mark of a mismatch between a profile and a portfolio (AD4). What a portfolio suits has its spec: [portfolio-purpose.md](portfolio-purpose.md) (AD3; accepted 2026-12-23, not landed)
 - An assessment that an advice record rests on, and what a withdrawal of it then means (AD4)
 - The pages, with the questionnaire in the Back Office (AD6)
 - When a profile is too old or has changed (AD10)
@@ -784,3 +785,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-22 | Written, for review. Twenty-two points wait for confirmation |
 | 2026-12-22 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed |
 | 2026-12-22 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
+| 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md): R13, §2 "Out" and "Still open". The portfolio writes and reads read the current list of profiles; a new version changes no portfolio. No rule of an assessment or of a questionnaire changed. Accepted, not landed |

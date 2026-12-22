@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-22
+updated: 2026-12-23
 related:
   - README.md
   - glossary.md
@@ -429,6 +429,7 @@ Beyond PK / unique constraints already listed:
 0093_due_diligence_reliance.sql             -- RelianceArrangements; Method 0-4, the arrangement and the verification records on DueDiligenceVerifications; WithRecords on DueDiligenceVerificationDocuments; review reason Kind 0-8 with RelianceArrangementId; Form and the arrangement on DueDiligenceFileExports
 0094_fact_finds.sql                         -- FactFinds, FactFindVersions, FactFindLines, FactFindGoals, FactFindVersionGoals
 0095_risk_profiles.sql                      -- RiskQuestionnaireVersions, RiskQuestionnaireProfiles, RiskQuestionnaireQuestions, RiskQuestionnaireAnswers, RiskProfileAssessments, RiskProfileAssessmentAnswers
+0096_portfolio_purpose.sql                  -- not written yet (accepted 2026-12-23): Instruments.AssetCategoryNote, InstrumentAssetCategories; Portfolios.Description, Objective, PurposeStatedAt, PortfolioSuitedProfiles
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -461,6 +462,8 @@ Tax attributes (`0061_instrument_tax_attributes.sql`, [features/instrument-tax-a
 
 - `Instruments.IssuerCountry char(2) NULL`. `CK_Instruments_IssuerCountry`: `NULL` or two upper-case letters `A`–`Z` (a binary collation, so `nz` is refused). No back-fill.
 - `InstrumentFifTreatments` — `Id` (internal PK, no `PublicId`), `TenantId`, `InstrumentId`, `TaxYear smallint` (CHECK 2008–2199), `Treatment tinyint` (CHECK 1–5: `NotClassified` is never stored), `Note nvarchar(500) NULL` (CHECK not `NULL` when `Treatment = 3`), audit. No `RowVersion`: the Instrument's guards the write. Unique `(InstrumentId, TaxYear)`. Tenant composite FK `(TenantId, InstrumentId)` → `Instruments (TenantId, Id)` RESTRICT; FK `TenantId` → `Tenants` RESTRICT. The agreement of the rows with the issuer country spans two tables and is held by `Instrument.SetTaxAttributes`.
+
+Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted 2026-12-23, not landed): `Instruments.AssetCategoryNote` and the table `InstrumentAssetCategories`, in §11.40.
 
 ### 11.2 Naming amendment `IsEnabled` → `IsActive` + Users derived bit
 
@@ -562,6 +565,8 @@ Script `0023_portfolios.sql`:
 - `Portfolios` — TenantId, Name, BaseCurrency (immutable), IsActive, drift / minimum-trade / cash-residual settings, PublicId, audit, RowVersion
 - `PortfolioLines` — PortfolioId, InstrumentId, TargetWeight (decimal 2 places), SortOrder. `TenantId` (copied from the Portfolio) since `0027_child_tenant_ids.sql`, [fixes/tenant-composite-keys.md](fixes/tenant-composite-keys.md).
 - `AccountPortfolioAssignments` — TenantId, AccountId, PortfolioId, Status (Active/Removed), AssignedAt, AssignedBy; filtered unique on AccountId where Status = Active; `UQ_AccountPortfolioAssignments_TenantId_Id` on `(TenantId, Id)` for the tenant composite FK from `Rebalances` (`0053`). The outcome of a rebalance is on its `Rebalances` row (§11.18): `0053` dropped `LastRebalanceAt`, `LastRebalanceStatus` and `LastRebalanceMessage` with no back-fill ([features/rebalances.md](features/rebalances.md) §6).
+
+The purpose of a portfolio ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted 2026-12-23, not landed): `Portfolios.Description`, `Objective` and `PurposeStatedAt`, and the table `PortfolioSuitedProfiles`, in §11.40.
 
 No seed in the script. Development / TestAppHost `TestSeed` adds one demo portfolio and one assignment, on the Custodial demo account, and posts no rebalance trades.
 
@@ -1019,6 +1024,17 @@ Feature spec: [features/risk-profiles.md](features/risk-profiles.md) §6. Script
 
 All FKs RESTRICT, and each FK column that no key leads with has an index. No back-fill: a Tenant without a row has the starting questionnaire, which is stored for it the first time an assessment or a write of a version needs the row, and a Customer without a row has no assessment. The rows of a version are never updated; an assessment names its profiles by those rows and reads their names from them. These are held by the domain, since the rows are in other tables: a tolerance answer has a score and a capacity answer has none; the ceiling of an answer is a profile of the answer's own version; an assessment answers every question of its version once, with an answer of that question; the four profiles of an assessment are profiles of its version. The content is plain columns; nothing encrypts it in the application.
 
+### 11.40 Portfolio purpose and asset categories (accepted 2026-12-23, not landed)
+
+Feature spec: [features/portfolio-purpose.md](features/portfolio-purpose.md) §6. Script `0096_portfolio_purpose.sql`, not written yet; the number is the next free one when it is built. It adds four columns and two tables:
+
+- `Instruments.AssetCategoryNote nvarchar(500) NULL`.
+- `InstrumentAssetCategories` — `Id` (internal PK, no `PublicId`), `TenantId`, `InstrumentId`, `Category tinyint` (CHECK 1 to 9), `Percent tinyint` (CHECK 1 to 100), audit. No `RowVersion`: the Instrument's guards the write. Unique `(InstrumentId, Category)`. Tenant composite FK `(TenantId, InstrumentId)` → `Instruments (TenantId, Id)`; FK `TenantId` → `Tenants`.
+- `Portfolios.Description nvarchar(1000) NULL`, `Portfolios.Objective nvarchar(1000) NULL`, `Portfolios.PurposeStatedAt datetimeoffset NULL`.
+- `PortfolioSuitedProfiles` — `Id` (internal PK, no `PublicId`), `TenantId`, `PortfolioId`, `Name nvarchar(50)`, audit. No `RowVersion`. Unique `(PortfolioId, Name)`. Tenant composite FK `(TenantId, PortfolioId)` → `Portfolios (TenantId, Id)`; FK `TenantId` → `Tenants`.
+
+All FKs RESTRICT. No back-fill: an Instrument without a row is not categorised, and a portfolio without one has no suited profile; the seeds categorise the demo catalog. A suited profile is a name and not a key to `RiskQuestionnaireProfiles`: the rows of a questionnaire belong to one version, and a new version has new rows. These are held by the domain, since they span rows: the percentages of an Instrument add up to 100, and a note goes with an `Other` row and with no empty list. The asset mix of a portfolio is worked out at each read and has no column.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1100,6 +1116,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-22 | `0094` | Fact finds (§11.38) landed: the script is written as §11.38 says. The CHECKs are `CK_FactFindVersions_Number`, `_SavingsPerYear` (both or neither), `_SavingsPerYearAmount`, `_Situation`, `_Needs` and `_Experience`; `CK_FactFindLines_Position`, `_Kind` and `_Amount`; `CK_FactFindVersionGoals_Position`, `_AmountCurrency` (both or neither), `_Amount` and `_Importance`. The index is `IX_FactFindVersionGoals_GoalId` |
 | 2026-12-22 | `0095`, not written yet | Risk profiles (§11.39): tables `RiskQuestionnaireVersions`, `RiskQuestionnaireProfiles`, `RiskQuestionnaireQuestions`, `RiskQuestionnaireAnswers`, `RiskProfileAssessments` and `RiskProfileAssessmentAnswers`. Accepted, not landed; the number is the next free one when it is built ([features/risk-profiles.md](features/risk-profiles.md) §6) |
 | 2026-12-22 | `0095` | Risk profiles (§11.39) landed: the script is written as §11.39 says. The CHECKs are `CK_RiskQuestionnaireVersions_Number`; `CK_RiskQuestionnaireProfiles_Position` and `_ScoreFrom`; `CK_RiskQuestionnaireQuestions_Number` and `_Kind`; `CK_RiskQuestionnaireAnswers_Number`, `_Score` and `_ScoreOrCeiling` (not both); `CK_RiskProfileAssessments_Score`, `_Reason` (set exactly when the profile set is not the worked-out one) and `_Withdrawal` (all three or none). The index of the reads is `IX_RiskProfileAssessments_CustomerId_StatedOn` |
+| 2026-12-23 | `0096`, not written yet | Portfolio purpose and asset categories (§11.40): `Instruments.AssetCategoryNote` and the table `InstrumentAssetCategories`; `Portfolios.Description`, `Objective` and `PurposeStatedAt` and the table `PortfolioSuitedProfiles`. Accepted, not landed; the number is the next free one when it is built ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6) |
 
 ---
 

@@ -3,13 +3,14 @@ title: "ADR 0010: Instrument is an in-database catalog"
 status: accepted
 language: en
 date: 2026-08-31
-updated: 2026-11-27
+updated: 2026-12-23
 related:
   - 0009-currencies-catalog.md
   - 0011-ledger-cash-holdings-reversal.md
   - 0013-roles-authorization-single-user-table.md
   - ../function-plan.md
   - ../features/instrument-tax-attributes.md
+  - ../features/portfolio-purpose.md
   - ../domain-model.md
   - ../features/instruments.md
 ---
@@ -52,3 +53,7 @@ Instruments come before accounts and holdings. Later slices must not store a fre
 ## Amendment 2026-11-27: tax attributes on the catalog
 
 [features/instrument-tax-attributes.md](../features/instrument-tax-attributes.md) adds two tax attributes to the catalog: `Instruments.IssuerCountry` (an ISO 3166-1 alpha-2 code, optional) and the table `InstrumentFifTreatments` (one FIF treatment per Instrument and tax year), in script `0061_instrument_tax_attributes.sql`. They stay the Tenant's: each Tenant classifies its own rows by hand, and nothing is shared between Tenants. ISIN, exchange and kind stay out, as decided above.
+
+## Amendment 2026-12-23: asset categories on the catalog
+
+[features/portfolio-purpose.md](../features/portfolio-purpose.md) (accepted 2026-12-23, not landed) adds asset categories to the catalog: the table `InstrumentAssetCategories`, rows of one of nine fixed categories with a percentage, and `Instruments.AssetCategoryNote`, in a script that is not written yet. They say what kind of asset an Instrument is, for advice and for reports. They stay the Tenant's: each Tenant states its own rows by hand, and nothing is shared between Tenants. They change nothing that an Instrument does: no posting, valuation, order or price reads them. So they are not the `InstrumentKind` that this ADR keeps out, which was a type of product with behaviour of its own. ISIN, exchange and such a kind stay out, as decided above.

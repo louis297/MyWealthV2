@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-04
+last_updated: 2026-12-23
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -36,6 +36,8 @@ related:
   - rebalances.md
   - in-kind-transfers.md
   - dividends.md
+  - portfolio-purpose.md
+  - risk-profiles.md
 ---
 
 # Portfolios
@@ -43,6 +45,8 @@ related:
 Model portfolios (target-weight investment schemes) on `webapi`. An Adviser or TenantAdmin defines a portfolio of instruments with target weights and a mandatory base currency, and assigns one portfolio to an Open Custodial account. Assignment and any later weight change propose a **Full Rebalance**: sell every holding not in the target, then sell overweight target lines before buying underweight ones. A person confirms the proposal, and the platform trades it through orders at the broker. Customer cannot assign or rebalance. No new `Account.Type`.
 
 This spec owns the portfolio, the assignment, the trade lock of an assigned account, and what a Full Rebalance aims at. The run itself — the proposal, the confirmation, the waves of orders — is owned by [rebalances.md](rebalances.md).
+
+A portfolio also has a purpose, which is what the firm says it is for, and an asset mix. They are owned by [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed), which this file points to.
 
 This file states the rules as they are today. §12 lists what changed here, by date.
 
@@ -53,6 +57,8 @@ This file states the rules as they are today. §12 lists what changed here, by d
 ## 1. Summary
 
 A TenantAdmin or Adviser creates a **Portfolio** (name, base currency, lines of instrument + target weight) in the current tenant. SystemAdmin does the same for a chosen tenant. An Adviser assigns at most one Active portfolio to an Open Custodial account of an assigned / same-tenant Customer. Assign proposes a Full Rebalance for that one account, synchronously. A weight change, and `POST /portfolios/{id}/rebalance`, enqueue a job that proposes one for every Active assignment. Nothing trades until a person confirms the proposal; then the rebalance places orders, and its trades are order fills. A missing or stale price, a missing FX pair, an inactive instrument or insufficient cash fails the whole plan for that account. While an account has an Active assignment only its rebalance places orders: a person cannot place an order on it or request an in-kind transfer. Cash moves, adjustments and the platform's own postings remain allowed. A later rebalance invests remaining cash (after the configured residual). Customer receives 403 on every write.
+
+A person with `portfolios.manage` may also state the purpose of a portfolio: a description, an investment objective and the risk profiles of the firm that it suits. The read of a portfolio gives its asset mix, the share of the target weights in each asset category, with the growth share. A purpose changes no weight, proposes no rebalance and stops nothing (R26–R28; [portfolio-purpose.md](portfolio-purpose.md), accepted 2026-12-23, not landed).
 
 ---
 
@@ -78,6 +84,7 @@ A TenantAdmin or Adviser creates a **Portfolio** (name, base currency, lines of 
 - Which accounts may be assigned by custody mode: [custody-modes.md](custody-modes.md) R14, R15
 - The fee estimate in a plan: [trade-fees.md](trade-fees.md) R25–R29
 - Portal pages: [../adviser-portal/adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md)
+- The purpose of a portfolio, its asset mix, and the asset categories of an Instrument: [portfolio-purpose.md](portfolio-purpose.md)
 
 **Out — not built**
 
@@ -134,6 +141,9 @@ A TenantAdmin or Adviser creates a **Portfolio** (name, base currency, lines of 
 | R23 | Weight-change and bulk rebalance are always asynchronous (Hangfire). The HTTP call returns **202 Accepted** with both a job id and a per-account handle for every targeted assignment; the handle is the id of the rebalance the job proposes. Unchanged lines, or a weight change with no Active assignment, return **204**. Assign and single-account manual rebalance are synchronous and return the proposal directly. |
 | R24 | A plan that finds the account already aligned (after residual and minimum-trade filters) is stored as a `NoChange` rebalance. No idempotency key is required on the rebalance command itself. |
 | R25 | Nothing trades without a confirmation: `POST /rebalances/{id}/confirm` is required before any order (rebalances R13). Assign and weight change need no confirm flag of their own. |
+| R26 | **Portfolio purpose** (accepted 2026-12-23, not landed). A portfolio may state a description, an investment objective and its suited profiles, which are risk profiles of the firm's current list (risk-profiles R5). Each is optional. `PUT /portfolios/{id}/purpose` (`portfolios.manage`) takes `{ description, objective, suitedProfiles, rowVersion }`, replaces the three and answers 204, never 202: it proposes no rebalance, enqueues no job and changes no assignment, also on a portfolio with Active assignments. It raises no domain event. A suited profile is kept as a name, and a name that later leaves the firm's list stays on the portfolio. No assign, rebalance or order reads a purpose ([portfolio-purpose.md](portfolio-purpose.md) R3, R12–R21). |
+| R27 | **The purpose at create and at update** (accepted 2026-12-23, not landed). `POST /portfolios` takes `description`, `objective` and `suitedProfiles` beside what it takes today, each optional. `PUT /portfolios/{id}` does not take them: a body that names one of the three → 400 at that field. A body without them leaves the purpose as it is, and a weight change does not change it ([portfolio-purpose.md](portfolio-purpose.md) R18, R19). |
+| R28 | **The purpose and the asset mix on the item** (accepted 2026-12-23, not landed). The item of `GET /portfolios` and `GET /portfolios/{id}` carries `description`, `objective`, `suitedProfiles` (each `{ name, onList }`), `purposeStatedAt` and `assetMix`: the share of the target weights in each asset category, the share that is not categorised, and the growth share, which is `null` while a part is not categorised. Each line carries the `assetCategories` of its Instrument. The mix is worked out at each read and stored nowhere. The platform compares it with nothing. `GET /accounts/{id}/portfolio` does not change ([portfolio-purpose.md](portfolio-purpose.md) R22–R27). |
 
 ### 4.1 The Adviser's Book on portfolio-wide commands
 
@@ -151,6 +161,7 @@ An account is in the caller's **Book** when `AccountScope.ManagedAccounts` retur
 | PB6 | **Order of checks.** Validation (400), then the portfolio lookup (404), then `portfolio_shared` (409), then the `rowVersion` check (409 `stale_row_version`), then the other rules. An Adviser who sends a stale `rowVersion` to a Shared portfolio gets `portfolio_shared`, because a reload would not help. |
 | PB7 | **Error shape.** `portfolio_shared` is a problem code ([../api-design.md](../api-design.md) §4.2): a `ProblemException` subclass with `Kind = Conflict`, title `Portfolio is shared`, and detail `This portfolio is assigned to accounts outside your book. Ask a TenantAdmin to change or disable it.` The detail does not name, count or link the other accounts or Advisers (§4.2 C5). Clients tell it apart from `stale_row_version` by `code` (§4.2 C2, C8). |
 | PB8 | **Enqueue after a weight change is Book-filtered too.** When an Adviser's `PUT` passes PB3 and lines change, the list of accounts to enqueue is read after the save with the PB2 filter. In the normal case this is every Active assignment, because PB3 passed. It only differs when another Adviser assigned the portfolio between the check and the save (see "Left open"). |
+| PB9 | **The purpose** (accepted 2026-12-23, not landed). `PUT /portfolios/{id}/purpose` is refused on a Shared portfolio as an update is: for an Adviser → 409 `portfolio_shared`, and nothing is saved. PB5, PB6 and PB7 hold for it as for `PUT /portfolios/{id}`. It enqueues nothing, so PB2 and PB8 have nothing to filter ([portfolio-purpose.md](portfolio-purpose.md) R17). |
 
 **Why refuse, not filter, on update and disable.** New lines and settings are stored on the portfolio. Every assigned account trades on them at its next rebalance, whether or not this call enqueues it. Disable removes assignments. Filtering would still change other Advisers' accounts. Bulk rebalance stores nothing, so filtering it is enough.
 
@@ -181,6 +192,9 @@ Where it lives: `PortfolioBook` (`src/Application/Portfolios`), used by `Rebalan
 | `Portfolio` | Aggregate | Tenant-scoped. Name, BaseCurrency (immutable), IsActive, drift/min-trade/residual settings. |
 | `PortfolioLine` | Entity | InstrumentId + TargetWeight. Owned by Portfolio. |
 | `AccountPortfolioAssignment` | Entity | AccountId, PortfolioId, Status (Active / Removed), AssignedAt, AssignedBy. The outcome of a rebalance is on the `Rebalance`, not here. |
+| `Portfolio.Description`, `Objective`, `SuitedProfiles`, `PurposeStatedAt`; `StatePurpose`, `MatchFor` | Members | Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 (accepted 2026-12-23, not landed). `StatePurpose` raises no event |
+| `PortfolioSuitedProfile` | Entity, child of `Portfolio` | One suited profile, as a name. Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 |
+| `AssetMix`, `SuitedProfileMatch` | Value object, enum | What the target lines hold by asset category; the three answers of `MatchFor`. Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 |
 | `PortfolioCreated` / `PortfolioAssigned` / `PortfolioUnassigned` / `PortfolioWeightsChanged` | Event | Raised on the corresponding commands. Weight change is the trigger for the job. |
 
 Invariants:
@@ -202,6 +216,8 @@ Keep [domain-model.md](../domain-model.md) in the same change as this file.
 | `PortfolioLines` | One row per target line. `SortOrder` is the request order; the last line absorbs rounding. `TenantId` copied from the Portfolio (`0027`) | PK, FK PortfolioId, FK InstrumentId, unique (PortfolioId, InstrumentId) |
 | `AccountPortfolioAssignments` | TenantId, AccountId, PortfolioId, Status, AssignedAt, AssignedBy | PK, FK AccountId, FK PortfolioId, filtered unique index on AccountId where Status = Active; unique `(TenantId, Id)` (`0053`) |
 
+A later script, not written yet ([portfolio-purpose.md](portfolio-purpose.md) §6; accepted 2026-12-23, not landed), adds `Description`, `Objective` and `PurposeStatedAt` to `Portfolios` and the table `PortfolioSuitedProfiles` (TenantId, PortfolioId, Name; unique `(PortfolioId, Name)`; tenant composite FK to `Portfolios`).
+
 Script: `database/schema/0023_portfolios.sql`. Later scripts: `0032` removed the Active assignments on External accounts (custody-modes R16); `0053` dropped the three `LastRebalance…` columns of `AccountPortfolioAssignments` ([rebalances.md](rebalances.md) §6). Do not add EF migrations. The current columns are in [database-design.md](../database-design.md) §11.6.
 
 ---
@@ -213,6 +229,7 @@ Script: `database/schema/0023_portfolios.sql`. Later scripts: `0032` removed the
 | Command | `CreatePortfolio` | Portfolio id | Role, tenant, base currency enabled, weights sum 100, instruments active |
 | Command | `UpdatePortfolio` | 204, or 202 when Active assignments exist and lines changed | Same; PB3, PB6; enqueues the job when lines change (PB8) |
 | Command | `DisablePortfolio` | — | PB4. Marks inactive, unassigns every Active assignment and cancels their open rebalances. No trades. |
+| Command | `SetPortfolioPurpose` (accepted 2026-12-23, not landed) | — | R26, PB9. Replaces the description, the objective and the suited profiles. No rebalance. Owned by [portfolio-purpose.md](portfolio-purpose.md) §7 |
 | Command | `AssignPortfolio` | `{ status, rebalanceId }` | R4, R5, then a synchronous proposal. Same portfolio again → 409. |
 | Command | `UnassignPortfolio` | — | Marks Removed and cancels the open rebalance; no trades |
 | Command | A rebalance of one account (`POST /accounts/{id}/rebalance`) | `{ status, rebalanceId }` | Manual; a synchronous proposal (rebalances R10) |
@@ -231,6 +248,7 @@ Script: `database/schema/0023_portfolios.sql`. Later scripts: `0032` removed the
 | GET | `/portfolios/{id}` | `portfolios.read` | 200 | 404 |
 | PUT | `/portfolios/{id}` | `portfolios.manage` | 204 when lines are unchanged or no Active assignment; 202 when lines change and an Active assignment exists | 400 / 409 `stale_row_version` / 409 `portfolio_shared` |
 | POST | `/portfolios/{id}/disable` | `portfolios.manage` | 204 | 404 / 409 `portfolio_shared` |
+| PUT | `/portfolios/{id}/purpose` | `portfolios.manage` | 204 | 400 / 404 / 409 `stale_row_version` / 409 `portfolio_shared`. Owned by [portfolio-purpose.md](portfolio-purpose.md) §8 (accepted 2026-12-23, not landed) |
 | POST | `/accounts/{id}/portfolio` | `transactions.create` + visibility | 200 `{ "status", "rebalanceId" }` | 400 eligibility (nothing written); 400 with the plan's code (the assignment stays Active and the `Failed` rebalance is stored); 409 `portfolio_already_assigned` |
 | DELETE | `/accounts/{id}/portfolio` | same | 204 | 404 |
 | POST | `/accounts/{id}/rebalance` | same | 200 `{ "status", "rebalanceId" }` | 400 |
@@ -291,6 +309,22 @@ Assign:
 }
 ```
 
+The purpose (accepted 2026-12-23, not landed; [portfolio-purpose.md](portfolio-purpose.md) §8.1). Create also takes `description`, `objective` and `suitedProfiles`, each optional, and update refuses them (R27). The response carries them with `purposeStatedAt` and `assetMix`, and each line carries `assetCategories` (R28):
+
+```json
+{
+  "description": "A mix of shares and bonds through four holdings.",
+  "objective": "Moderate growth over ten years or more.",
+  "suitedProfiles": [ { "name": "Balanced", "onList": true } ],
+  "purposeStatedAt": "2026-12-23T02:10:00Z",
+  "assetMix": {
+    "categories": [ { "category": "AustralasianEquities", "share": 22.5 } ],
+    "notCategorised": 0,
+    "growthShare": 59.5
+  }
+}
+```
+
 ### 8.2 Errors
 
 Ordinary validation in `errors`.  
@@ -301,7 +335,7 @@ A plan that fails → 400 with a stable `code` and a human message. No order is 
 
 ## 9. UI
 
-Adviser Portal contract: [../adviser-portal/adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md). Covers list / create / edit / disable, assign / unassign, manual and bulk rebalance, the trade lock, and the rebalance of an account.
+Adviser Portal contract: [../adviser-portal/adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md). Covers list / create / edit / disable, assign / unassign, manual and bulk rebalance, the trade lock, and the rebalance of an account. Since [portfolio-purpose.md](portfolio-purpose.md) (accepted 2026-12-23, not landed) it also covers the purpose and the asset mix on the page of a portfolio, a form for the purpose, and the purpose on the create form (P21 to P26).
 
 ---
 
@@ -314,6 +348,8 @@ The tests are the executable form of §4. Where they live:
 | Domain.UnitTests | Weight sum, immutable base currency, single Active assignment |
 | Application.FunctionalTests | Folder `Portfolios/`: `CreatePortfolioTests`, `UpdatePortfolioTests`, `AssignPortfolioTests`, `GetAccountPortfolioTests`, `RebalanceEnqueueTests`, `TradeLockTests`, `InternalTransferPortfolioTests`, `FxConversionPortfolioTests`; `AdviserBookPortfolioTests` (fixture `AdviserBookWorld`) for §4.1. Folder `Custody/CustodialPortfolioTests` for R4. Folder `Rebalances/` for the run |
 | Infrastructure.IntegrationTests | Other-tenant id → 404 |
+
+The tests of the purpose and of the asset mix are named in [portfolio-purpose.md](portfolio-purpose.md) §10 (accepted 2026-12-23, not landed): `Portfolios/SetPortfolioPurposeTests`, `Portfolios/GetPortfolioAssetMixTests`, and cases in `CreatePortfolioTests`, `UpdatePortfolioTests` and `AdviserBookPortfolioTests`.
 
 ---
 
@@ -339,6 +375,7 @@ No new ADR (reuses existing Money, Instrument, Transaction, FX, and price ports)
 | Async 202 body | `jobId` + per-account `handle` array |
 | Cash residual base | 1% of total investable value in BaseCurrency (cash + holdings MV) |
 | Shared portfolio | An Adviser cannot change or disable it; bulk rebalance is filtered to the Book (§4.1) |
+| Purpose and asset mix | A description, an investment objective and suited profiles on a route of their own; the asset mix and the growth share on the item; nothing is compared and nothing is traded for them ([portfolio-purpose.md](portfolio-purpose.md); accepted 2026-12-23, not landed) |
 
 ### Failure reasons of a plan
 
@@ -381,3 +418,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The amendments above were folded into §1–§11. No rule changed |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R8, R11: `V` and the plan's cash start from available cash less the unpaid advisory fee. R18: a `Fee` Transaction is outside the trade lock |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `symbol` and `name` on a line of the response |
+| 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | Intro, §1, §2, R26–R28, PB9, §5–§11: the purpose of a portfolio and its route, the asset mix on the item. Accepted, not landed |

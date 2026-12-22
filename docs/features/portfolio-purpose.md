@@ -1,10 +1,10 @@
 ---
 title: "What a portfolio is for"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-22
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 related:
   - ../roadmaps/advice-roadmap.md
   - ../roadmaps/reports-roadmap.md
@@ -53,7 +53,7 @@ It compares no portfolio with a Customer (AD4), it changes no assignment and no 
 
 New: the tables `InstrumentAssetCategories` and `PortfolioSuitedProfiles`, a column on `Instruments` and three on `Portfolios` (one script); two routes (§8); fields on the instrument item and the portfolio item; a section of the Back Office instrument page and of the Adviser Portal portfolio pages; the demo catalog categorised; five glossary terms. No permission, problem code, domain event, outbox event, port, job or AppHost resource. No change to a BFF allow-list, a report, the Customer Portal or the simulator.
 
-**Status is `review` (2026-12-22).** It is not a build contract. The twenty points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec claims that a portfolio is suitable for anyone, that an asset category is right, or that a growth share measures risk (roadmap P1, P6). The asset categories and the suited profiles are statements of people of the firm. The platform adds up.
 
@@ -538,11 +538,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-Two page contracts gain a section when this spec is accepted. Neither page says that a portfolio is suitable for a Customer (R34).
+Two page contracts gained a section with the acceptance. Neither page says that a portfolio is suitable for a Customer (R34).
 
 ### 9.1 Back Office
 
-Page contract: [back-office-instruments.md](../backoffice/back-office-instruments.md), which gains the section "Asset categories" and BO-I13 to BO-I16.
+Page contract: [back-office-instruments.md](../backoffice/back-office-instruments.md), which holds the section "Asset categories" with BO-I13 to BO-I16.
 
 | ID | Behaviour |
 | --- | --- |
@@ -553,7 +553,7 @@ Page contract: [back-office-instruments.md](../backoffice/back-office-instrument
 
 ### 9.2 Adviser Portal
 
-Page contract: [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), which gains the section "What a portfolio is for" and P21 to P26. Calls: `GET /portfolios/{id}`, `PUT /portfolios/{id}/purpose`, `POST /portfolios`, and `GET /tenants/{tenantId}/risk-questionnaire` for the Tenant of the signed-in person. The BFF proxies all of them.
+Page contract: [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), which holds the section "What a portfolio is for" with P21 to P26. Calls: `GET /portfolios/{id}`, `PUT /portfolios/{id}/purpose`, `POST /portfolios`, and `GET /tenants/{tenantId}/risk-questionnaire` for the Tenant of the signed-in person. The BFF proxies all of them.
 
 | ID | Behaviour |
 | --- | --- |
@@ -598,7 +598,7 @@ The partitions are `Instruments` and `Portfolios`, with `BackOffice` for the pag
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0010](../adr/0010-instrument-catalog.md) gets a dated amendment that names the new table and column when this spec is accepted. The ADR keeps `InstrumentKind` out. An asset category says what kind of asset an Instrument is, for advice and for reports, and it changes nothing that an Instrument does. A kind with behaviour of its own stays out.
+No new ADR. [ADR 0010](../adr/0010-instrument-catalog.md) has a dated amendment (2026-12-23) that names the new table and column. The ADR keeps `InstrumentKind` out. An asset category says what kind of asset an Instrument is, for advice and for reports, and it changes nothing that an Instrument does. A kind with behaviour of its own stays out.
 
 | Item | Lock |
 | --- | --- |
@@ -644,11 +644,11 @@ Not read:
 
 Nothing read says that a model portfolio must state which risk profiles it suits, or what a growth asset is. The Regulations give the nine categories and ask for a described strategy with a target mix. The suited profiles and the growth share are choices of this spec.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. All twenty wait for confirmation.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-23, with the acceptance.
 
-1. **The pages are in this slice** (§9; the item's "Changes" names "the portfolio form" and "the Back Office instrument page", and AD6 names "what a portfolio is for on its form" again). Recommended: here. Both pages exist, the additions are small, and without them the only way to categorise an Instrument is the API. The tax attributes of an Instrument came with their Back Office section in one slice. AD6 then loses that part. Alternative: the API only, as AD1 and AD2, and the pages in AD6.
+1. **The pages are in this slice** (§9; the item's "Changes" names "the portfolio form" and "the Back Office instrument page", and AD6 names "what a portfolio is for on its form" again). Recommended: here. Both pages exist, the additions are small, and without them the only way to categorise an Instrument is the API. The tax attributes of an Instrument came with their Back Office section in one slice. AD6 loses that part. Alternative: the API only, as AD1 and AD2, and the pages in AD6.
 2. **An Instrument is split over categories, in whole percentages that add up to 100** (R4, R5; the item says "an asset category"). Recommended: rows. A model portfolio is often made of funds that hold shares and bonds. With one category such a fund can only be "other", and the growth share of a portfolio of them is wrong. The Regulations expect the case twice (§11: clause 27(4) and the example of clause 28(2)). A share is still one row of 100, and a list in the API is costly to add later. Alternative A: one category per Instrument, as the item says. Alternative B: one category, with a tenth value "diversified fund", which gives a slice of the pie graph that the Regulations do not have.
 3. **The nine categories of Schedule 21 clause 1(2), fixed in code** (R4; the item's recommendation). Recommended: the investment proposal (AD12) and the yearly report (reports-roadmap F5) need exactly these. Alternative: a list per Tenant, which no report could read; or a tenth category "unknown", as Schedule 4 has, in place of the share that is not categorised.
 4. **A person states the category, and the platform checks it against nothing** (R7; the item's "Also decide"). Recommended. Clause 1(3) decides the country by the market of the listing, and the platform holds no market for an Instrument. The issuer country it holds is the tax residence, which is another thing. And a fund's category follows what the fund holds. Alternative A: work out "Australasian" or "international" from the issuer country, which is wrong for a fund of United States shares that is listed in New Zealand. Alternative B: a 400 when the two disagree, as the tax attributes have for `NZ` and `NotForeign`; that agreement follows from a definition, and this one does not.
@@ -673,20 +673,26 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Asset category*
 
 ### Found while writing
 
-- **The roadmap names the portfolio form twice.** AD3 lists it under "Changes", and AD6 lists "what a portfolio is for on its form". Point 1 settles it; AD6 loses the words at acceptance.
+- **The roadmap names the portfolio form twice.** AD3 lists it under "Changes", and AD6 lists "what a portfolio is for on its form". Point 1 settles it; AD6 lost the words with the acceptance.
 - **The Regulations name no growth asset.** The roadmap's "growth share" had no source. Two pages of Sorted were found and saved for it (`laws/INDEX.md`). They are a publisher's words for KiwiSaver funds, not a rule.
 - **"Derivatives" are growth assets for Sorted and have no category in the Regulations.** A derivative would be `Other`, which this spec does not count as growth. The platform holds no derivative.
-- **ADR 0010 keeps `InstrumentKind` out, and an asset category is a kind of asset.** The ADR meant a type of product that the ledger treats differently. An asset category is read by a sum and by reports, and by nothing that posts. The ADR gets a dated amendment that says so.
+- **ADR 0010 keeps `InstrumentKind` out, and an asset category is a kind of asset.** The ADR meant a type of product that the ledger treats differently. An asset category is read by a sum and by reports, and by nothing that posts. The ADR has a dated amendment that says so.
 - **The issuer country of an Instrument is not the country of the asset.** The first is the tax residence (instrument-tax-attributes R4). The second is the country of the market of the listing (Schedule 21 clause 1(3)). The investment proposal of AD12 lists the country of each of the 10 largest assets, and the platform holds no such field. AD12 decides it.
 - **Every instrument of the demo catalog is a share or a fund of shares.** So every seeded portfolio has a growth share of 100, and the showcase cannot show a portfolio for a Conservative Customer. A bond fund and a cash fund in the demo catalog need prices and a market data source, which is a change of its own.
 - **"NZ income" of the rich seed holds three New Zealand shares.** Its name says income and its growth share is 100. The seed states "Growth" for it, and the page shows both. It is a small example of why the platform compares nothing.
 - **`PUT /portfolios/{id}` ignores a field it does not know.** The command is not marked to refuse unknown fields, as the newer commands are. This spec makes it refuse the three names of the purpose and leaves the rest as it is.
 - **The person who stated a purpose is on no read.** A SystemAdmin has no Tenant, so a key to the person cannot be a tenant composite key, as risk-profiles found for a questionnaire. The time is kept and shown.
-- **risk-profiles R13 says that nothing else reads the questionnaire.** From this slice the portfolio writes and reads read its current list of profiles. R13 and its point 18 change with the acceptance.
+- **risk-profiles R13 says that nothing else reads the questionnaire.** From this slice the portfolio writes and reads read its current list of profiles. R13 changed with the acceptance. Its point 18 stays as decided: the tenant item gains no field.
 - **The glossary says of a risk profile that the platform "holds no asset mix and no figure for it".** That stays true. A portfolio names profiles and has an asset mix; a profile has neither.
 - **Any Adviser can make a portfolio Shared by assigning it** (portfolios §4.1, "Consequences"). The Adviser who stated its purpose can then no longer change it, and a TenantAdmin can.
 - **A portfolio item is the same on the list and by id.** The list returns the lines today, so the mix is on both, and the list reads the rows of every Instrument it names.
 - **A purpose can name a profile for a portfolio whose lines cannot be traded.** A line that is quoted in another currency than an account fails the plan of a rebalance (rebalances R8). Nothing of this slice looks at it.
+
+### Found at acceptance
+
+- **The rich seed has a top-up run, and this slice adds nothing to it.** On a database where the rich seed has run, a later run writes prices and some due diligence and nothing else (rich-demo-seed R4). So such a database keeps its two portfolios with no purpose stated, as R32 says. The seed base, which holds `ACME.SIM` and `KIWI.SIM`, runs only on a full run (rich-seed-outside-development R7), so there the two simulated instruments stay not categorised until a person states their category in the Back Office. The 18 instruments of the demo catalog are categorised when the operator runs `webapi --seed-demo` again, which changes nothing else.
+- **Two docs got a section of their own in place of the edits §13 planned.** [domain-model.md](../domain-model.md) has no section for a portfolio, so the types of this spec are in a new §8.44, with a pointer in §8.4. [database-design.md](../database-design.md) has them in a new §11.40, with pointers in §11.1 and §11.6.
+- **portfolios §4.1 speaks of "the three portfolio-wide commands".** The purpose is a fourth write on a portfolio that an Adviser may not make on a Shared one. It is a new rule there, PB9, and the three stay three.
 
 Still open, not this slice:
 
@@ -727,33 +733,34 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-23). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 3: accepted. AD3: its spec and what it decided, with the four points of "Also decide" answered. AD6: "what a portfolio is for on its form" goes (point 1). §2: a row for Schedule 21 clauses 1, 27 and 28 as this spec read them. §11: the two pages of Sorted as a source. With the code: §1.1 and §3, what the platform holds |
-| [portfolios.md](portfolios.md) | Intro and §1: a portfolio has a purpose, owned by this spec. New rules R26 (the purpose and its route), R27 (create takes it, update refuses it) and R28 (the asset mix on the item). §4.1: PB3, PB6 and PB7 also hold for `PUT /portfolios/{id}/purpose`. §5: the new members and child. §6: the columns and the table. §7, §8, §8.1: the route, the fields of the item and of a line. §9: the pages. §11: a lock row. History row |
-| [instruments.md](instruments.md) | Intro and §1: an Instrument has asset categories, owned by this spec. "Added by later specs": R28 (the two fields on the item) and R29 (the route, and that create and rename take none). §5: the member and the child. §6.1: `AssetCategoryNote`; the sentence under the table says that an asset category is not a kind. §8: the route and the item. §9.1: the `TestSeed` rows. §11: a lock row. History row |
+| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 3: accepted. AD3: its spec and what it decided, with the four points of "Also decide" answered. AD6: "what a portfolio is for on its form" is gone (point 1). §2: a row for Schedule 21 clauses 1, 27 and 28 as this spec read them, and one for a growth asset. §10: the docs AD3 touches. §11: what S2 read for it, and the two pages of Sorted as S17. With the code: §1.1 and §3, what the platform holds |
+| [portfolios.md](portfolios.md) | Intro, §1 and §2: a portfolio has a purpose and an asset mix, owned by this spec. New rules R26 (the purpose and its route), R27 (create takes it, update refuses it) and R28 (the asset mix on the item). §4.1: a new rule PB9, by which PB3, PB5, PB6 and PB7 hold for `PUT /portfolios/{id}/purpose`. §5: the new members and child. §6: the columns and the table. §7, §8, §8.1: the route, the fields of the item and of a line. §9: the pages. §10: where the tests will be. §11: a lock row. History row |
+| [instruments.md](instruments.md) | Intro and §1: an Instrument has asset categories, owned by this spec. "Added by later specs": R28 (the two fields on the item) and R29 (the route, and that create and rename take none). §5: the member and the child. §6.1: `AssetCategoryNote`; the sentence under the table says that an asset category is not a kind. §8: the route and the item. §9, §9.1: the Back Office section and the `TestSeed` rows. §11: a lock row. History row |
 | [instrument-tax-attributes.md](instrument-tax-attributes.md) | R4: the issuer country is not the country that an asset category rests on. No rule changes. History row |
-| [risk-profiles.md](risk-profiles.md) | R13: the writes and the reads of a portfolio read the current list of profiles, and a new version changes no portfolio. "Still open": what a portfolio suits has its spec. Point 18 stays as decided: the tenant item gains no field. History row |
-| [rebalances.md](rebalances.md) | None. Checked at acceptance: a change of the purpose is no trigger of a proposal (its R10, R12) |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R6: the seed writes the asset category of §5.1 on an instrument it creates and on one that is not categorised. R12: the log line. R13: the `TestSeed` extras. §5.1: the category of each row. §10: the tests. History row |
-| [rich-demo-seed.md](rich-demo-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | The two portfolios are created with the purpose of §5.1 here; a database where the seed has run keeps them without. The two simulated instruments of the seed base get their category. History rows |
+| [risk-profiles.md](risk-profiles.md) | R13: the writes and the reads of a portfolio read the current list of profiles, and a new version changes no portfolio. §2 "Out" and "Still open": what a portfolio suits has its spec. Point 18 stays as decided: the tenant item gains no field. History row |
+| [rebalances.md](rebalances.md) | None. Checked at acceptance: its R10 and R12 name the routes that propose, and the purpose route is not one of them |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R6: the seed writes the asset category of §5.1 on an instrument it creates and on one that is not categorised. R12: the log line. R13: the `TestSeed` extras and its portfolio. §5.1: the category of each row. §10: the tests. §11: the lock row "Catalog". History row |
+| [rich-demo-seed.md](rich-demo-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | rich-demo-seed R4 and §9: the two portfolios are created with the purpose of §5.1 here, and the top-up run states none, so a database where the seed has run keeps them without. rich-seed-outside-development R7: the two simulated instruments of the seed base get their category on a full run. History rows |
 | [back-office-instruments.md](../backoffice/back-office-instruments.md) | Backend prerequisites: the route. "Current slice" In: the asset categories. List and Detail: the column and the section. A section "Asset categories" with BO-I13 to BO-I16. History row |
 | [back-office.md](../backoffice/back-office.md) | The Instruments summary names the asset categories section |
-| [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md) | Backend prerequisites: the route and the read of the questionnaire. "Current slice" In: the purpose and the asset mix. Routes: `/portfolios/:id/purpose`. A section "What a portfolio is for" with P21 to P26. History row |
-| [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | PS31: the page of a portfolio has the two blocks above the target lines, and a second form. History row |
+| [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md) | Backend prerequisites: the route and the read of the questionnaire. "Current slice" In: the purpose and the asset mix. Routes: `/portfolios/:id/purpose`. A section "What a portfolio is for" with P21 to P26. Tests. History row |
+| [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | Routes: `/portfolios/:id/purpose`. PS31: the page of a portfolio has the two blocks above the target lines, and a second form. History row |
 | [bff-adviser-portal.md](bff-adviser-portal.md) | The route tables: the two new routes under prefixes that exist, and the read of the questionnaire, which a page now calls |
-| [api-design.md](../api-design.md) | §6: the Portfolios row and the Instruments row each gain the route. §7.5: the instrument route and the two fields. The portfolio notes: the purpose route, the fields of the item. §3.1: no row changes; the owner notes of `instruments.manage` and `portfolios.manage` name the routes. Change log |
-| [domain-model.md](../domain-model.md) | §8.4: `AssetCategory`, `InstrumentAssetCategory` and the member of `Instrument`. The portfolio section: `PortfolioSuitedProfile`, the members of `Portfolio`, `SuitedProfileMatch` and `AssetMix`, with the invariants of §5. Change log |
-| [database-design.md](../database-design.md) | §9: the script. §11.1 and §11.6: the columns and the two tables; the composite FK list. Change log |
+| [api-design.md](../api-design.md) | §6: the Portfolios row and the Instruments row each gain the route. §7.5: the instrument route and the two fields. §7.6: a note for the purpose route and the fields of the portfolio item. §3.1: no row changes; the owner notes of `instruments.manage` and `portfolios.manage` name the routes. Change log |
+| [domain-model.md](../domain-model.md) | A new section §8.44: `AssetCategory`, `InstrumentAssetCategory` and the members of `Instrument`; `PortfolioSuitedProfile`, the members of `Portfolio`, `SuitedProfileMatch` and `AssetMix`, with the invariants of §5. §8.4: a pointer, and that an asset category is not the kind it keeps out. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.40 for the two tables and the four columns. §11.1 and §11.6: a pointer each. Change log |
 | [ADR 0010](../adr/0010-instrument-catalog.md) | A dated amendment at the end: the asset categories are on the catalog, as a statement that changes no behaviour; ISIN, exchange and a kind with behaviour of its own stay out |
-| [glossary.md](../glossary.md) | The five terms: accepted, not landed. "Portfolio": has a purpose and an asset mix. "Instrument": has asset categories. "Risk profile": a portfolio may name it as a suited profile. "Issuer country": not the country of an asset category |
+| [glossary.md](../glossary.md) | The five terms: accepted, not landed. "Portfolio": has a purpose and an asset mix. "Instrument": has asset categories. "Risk profile": a portfolio may name it as a suited profile. "Issuer country": not the country an asset category rests on. "Demo catalog": its asset categories |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | F5: the asset category of an Instrument and the objective of a portfolio have a spec |
 | `laws/INDEX.md` (not in the repository) | Changed with this spec, on 2026-12-22: what was read for it, and the two pages of Sorted under "Have" |
 | [function-plan.md](../function-plan.md) §7 | The row "Advice documents / SoA": the spec of AD3 is accepted and not built. History row. With the code: §3, what is built |
 | [future-plans.md](../future-plans.md) §14 | AD3 has a spec and its state |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD3 accepted, not landed. "Current work" of the README names this spec as open |
+| [compliance-role.md](compliance-role.md), [customer-portal.md](../customer-portal/customer-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | None. Checked at acceptance: a ComplianceOfficer and a Customer hold no instrument or portfolio permission, and no page of the Customer Portal reads a portfolio (R27) |
 
 ---
 
@@ -762,3 +769,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-22 | Written, for review. Twenty points wait for confirmation |
+| 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |

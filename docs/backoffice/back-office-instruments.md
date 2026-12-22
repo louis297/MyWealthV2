@@ -3,13 +3,14 @@ title: Back Office — Instruments
 status: accepted
 language: en
 created: 2026-11-09
-updated: 2026-11-27
+updated: 2026-12-23
 related:
   - README.md
   - back-office.md
   - ../features/instruments.md
   - ../features/currencies.md
   - ../features/instrument-tax-attributes.md
+  - ../features/portfolio-purpose.md
   - ../adr/0010-instrument-catalog.md
   - ../adr/0013-roles-authorization-single-user-table.md
 ---
@@ -28,6 +29,7 @@ Backend prerequisites (landed):
 - `QuoteCurrency` immutable after create. Symbol unique per tenant (including disabled). No physical delete. `rowVersion` on PUT / disable / enable.
 - Adviser Portal has no Instruments management page. Catalog management is Scalar or this host.
 - Tax attributes ([instrument-tax-attributes.md](../features/instrument-tax-attributes.md)): `PUT /instruments/{id}/tax-attributes` (`instruments.manage`) and `GET /countries` (any authenticated caller). The instrument item carries `issuerCountry` and `fifTreatments`.
+- Asset categories ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted 2026-12-23, not landed): `PUT /instruments/{id}/asset-categories` (`instruments.manage`). The instrument item carries `assetCategories` and `assetCategoryNote`. Not built yet.
 
 Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No new policy.
 
@@ -44,6 +46,7 @@ Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No 
 - Search and `enabledOnly` on the list.
 - Display of `isActive`, `quoteCurrency`, `tenantId`.
 - Tax attributes of an instrument: the issuer country and the FIF treatment per tax year, on the detail page, and two list columns ("Tax attributes" below).
+- Asset categories of an instrument: the rows of a category and a percentage, with a note, on the detail page, and one list column ("Asset categories" below; accepted 2026-12-23, not landed).
 
 **Out**
 
@@ -81,7 +84,7 @@ Consumes existing endpoints. Field rules and validation live in `features/instru
 - Tenant picker (required). Source: existing `GET /tenants` (or a local cache of tenants already loaded).
 - List: `GET /instruments?tenantId={tenantPublicId}` (envelope).
 - Query: `enabledOnly` (default all; `true` = active only), optional `search` (Symbol / Name contains CI or PublicId exact), `page` / `pageSize` (default 1 / 20, max 100).
-- Columns: Symbol, Name, QuoteCurrency, IsActive, Country, FIF treatment, actions (open). The two tax columns are BO-I12.
+- Columns: Symbol, Name, QuoteCurrency, IsActive, Country, FIF treatment, Asset category, actions (open). The two tax columns are BO-I12, and the asset category column is BO-I16.
 - Sort is server-side (symbol then name). The page does not re-sort.
 - Create button navigates to `/instruments/new` with the selected tenant pre-filled.
 - Empty state: “No instruments” when the tenant has none (distinct from “choose a tenant”).
@@ -106,6 +109,7 @@ Consumes existing endpoints. Field rules and validation live in `features/instru
 - Already-disabled + disable, or already-enabled + enable, is 204 (idempotent). The UI may hide the irrelevant action.
 - Conflict: 409 on stale `rowVersion` → reload the item and show a short conflict message.
 - Tax attributes: the section of BO-I9 to BO-I11, under the rename form.
+- Asset categories: the section of BO-I13 to BO-I15, under the tax attributes.
 - No price column. No “view holdings” action in this slice (ledger inspection is separate).
 
 QuoteCurrency is never editable. Physical delete is never offered. Disable is the only removal path.
@@ -155,6 +159,19 @@ Field rules: [instrument-tax-attributes.md](../features/instrument-tax-attribute
 
 ---
 
+## Asset categories
+
+Accepted 2026-12-23, not landed. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.2, §8. Rules R4 to R10 there.
+
+| ID | Behaviour |
+| --- | --- |
+| BO-I13 | The detail page `/instruments/{id}` has a section "Asset categories" under "Tax attributes". It shows a table with one line per row of `assetCategories`: Category and Percent. "Add category" adds a line; each line can be removed. Under the table is the field "Note". The page says: "A share or a bond has one category at 100. A fund that holds more than one kind of asset gets a line for each kind. The percentages add up to 100." With no line it says "Not categorised". |
+| BO-I14 | The Category options read "Cash and cash equivalents", "New Zealand fixed interest", "International fixed interest", "Australasian equities", "International equities", "Listed property", "Unlisted property", "Commodities" and "Other (say what it is in the note)". The page fills in no category from the issuer country, the quote currency or the symbol, and it does not complete a percentage. |
+| BO-I15 | "Save asset categories" sends `PUT /instruments/{id}/asset-categories` with every line, the note and the `rowVersion` of the loaded item, then reloads the item, so that the tax attributes form has the new `rowVersion` too. `errors.AssetCategories` is shown under the table and `errors.AssetCategoryNote` at the note. A 409 reloads the item and shows the short conflict message of BO-I5. The rename form, the tax attributes form and the disable and enable actions do not send an asset category. |
+| BO-I16 | The list `/instruments` gains the column "Asset category": the label of the one category; "Several (n)" for an Instrument with n rows; "Not categorised" with no row. The create page `/instruments/new` does not change. |
+
+---
+
 ## Market data connection
 
 Field rules: [simulated-instruments.md](../features/simulated-instruments.md). Rule R6 there; [back-office.md](back-office.md) BO22.
@@ -174,3 +191,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-22 | [simulated-instruments.md](../features/simulated-instruments.md) | Market data connection |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-11-27 | [instrument-tax-attributes.md](../features/instrument-tax-attributes.md) | Backend prerequisites, Current slice, List, Detail, Tax attributes (BO-I9 to BO-I12) |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, List, Detail, Asset categories (BO-I13 to BO-I16). Accepted, not landed |

@@ -3,7 +3,7 @@ title: Adviser Portal — Portfolios
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-12-04
+updated: 2026-12-23
 related:
   - README.md
   - frontend-conventions.md
@@ -17,6 +17,8 @@ related:
   - ../features/custody-modes.md
   - ../features/rebalances.md
   - adviser-portal-page-structure.md
+  - ../features/portfolio-purpose.md
+  - ../features/risk-profiles.md
 ---
 
 # Adviser Portal — Portfolios
@@ -35,6 +37,8 @@ Backend prerequisites (landed):
 - Policies: `portfolios.read` / `portfolios.manage`; assignment and rebalance reuse `transactions.create` + account visibility.
 - Script `0023_portfolios.sql`. Full Rebalance semantics. Assigned-account trade lock (R18).
 
+Backend prerequisites that are not built yet ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted 2026-12-23, not landed): `PUT /portfolios/{id}/purpose`; the purpose on `POST /portfolios`; `description`, `objective`, `suitedProfiles`, `purposeStatedAt` and `assetMix` on the portfolio item, and `assetCategories` on each line. The form of a purpose also reads `GET /tenants/{tenantId}/risk-questionnaire` ([risk-profiles.md](../features/risk-profiles.md) R14), which is landed.
+
 Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies `/portfolios` and `/rebalances` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
 
 ---
@@ -52,6 +56,7 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 - Manual rebalance for a single account (`POST /accounts/{id}/rebalance`) and bulk rebalance from the portfolio detail (`POST /portfolios/{id}/rebalance`).
 - Display of last rebalance status and message on assigned accounts.
 - Assigned-account trade lock surfaced in the UI: manual security trade buttons disabled or blocked while an Active assignment exists.
+- What a portfolio is for and its asset mix on the page of a portfolio, a form for the purpose, the purpose on the create form, and a list column ("What a portfolio is for" below; accepted 2026-12-23, not landed).
 
 **Out**
 
@@ -75,6 +80,7 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 | `/portfolios/new` | TenantAdmin, Adviser | Create form. |
 | `/portfolios/:id` | TenantAdmin, Adviser | The page of a portfolio, which is read ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS31): the base currency, the status, the target lines as a table (Instrument, Weight), the Instrument cell being the `symbol` of the line ([names-not-ids](../fixes/names-not-ids.md) S2; the page does not read `GET /instruments` for it). Assigned accounts with last rebalance status. Bulk rebalance. Edit and Disable in the heading. |
 | `/portfolios/:id/edit` | TenantAdmin, Adviser | The form of the name and the target lines. It returns to `/portfolios/:id`. |
+| `/portfolios/:id/purpose` | TenantAdmin, Adviser | The form of what the portfolio is for (P23; accepted 2026-12-23, not landed). It returns to `/portfolios/:id`. |
 | Account detail (existing) | TenantAdmin, Adviser | Assign / Unassign / Manual rebalance. Current assignment summary. Trade lock indicator. |
 
 No new top-level routes beyond the portfolios list and detail. Assignment and single-account rebalance live on the existing account detail.
@@ -161,6 +167,23 @@ By [adviser-portal-page-structure.md](adviser-portal-page-structure.md) (PS12, P
 
 The status of a portfolio, "Active" or "Inactive", is a status badge on the portfolios list and the portfolio page, with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3). The status of a rebalance and of an order of its waves has the tone of that file too. The words do not change.
 
+---
+
+### What a portfolio is for
+
+Accepted 2026-12-23, not landed. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.3 to §4.5, §8. Calls: `GET /portfolios/{id}`, `PUT /portfolios/{id}/purpose`, `POST /portfolios`, and `GET /tenants/{tenantId}/risk-questionnaire` for the Tenant of the signed-in person. The BFF proxies all of them ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3). No page says that a portfolio is suitable for a Customer (portfolio-purpose R34).
+
+| ID | Behaviour |
+| --- | --- |
+| P21 | `/portfolios/:id` shows a block "What it is for" above the target lines: "Description", "Investment objective" and "Suits risk profiles", each with its value or "Not stated". The suited profiles are the names in the order of the item. A name with `onList` `false` is followed by "(no longer on the firm's list)". Under the block: "Stated <time>", or nothing while `purposeStatedAt` is `null`. |
+| P22 | `/portfolios/:id` shows a block "Asset mix": a table Category, Share, with one line for each category of `assetMix` under the labels of [back-office-instruments.md](../backoffice/back-office-instruments.md) BO-I14 ("Other" for the last), and a line "Not categorised" when that share is above 0. Under it "Growth assets: <share>%", or, while `growthShare` is `null`, "Growth assets: not known. Some instruments have no asset category." and under that "Growth assets are equities and property. The shares are of the target weights, not of what an account holds." The target lines table gains the column "Asset category", as BO-I16 words it. A share is shown with up to 2 decimals. |
+| P23 | "Edit what it is for" in the block of P21 opens the form `/portfolios/:id/purpose`: "Description" and "Investment objective" as text areas, and "Suits risk profiles" as one checkbox for each risk profile of the firm, in the order of the firm's list, with the description of the profile under its name. A name the portfolio holds that is off the list is shown as text with "(no longer on the firm's list; it is removed when you save)" and is not sent. "Save" sends `PUT /portfolios/{id}/purpose` with the `rowVersion` of the loaded item and returns to `/portfolios/:id`. There is no confirmation dialog: nothing is traded. Under the checkboxes: "This is your firm's statement about the portfolio. It changes no account and proposes no rebalance." |
+| P24 | A 409 of the save is handled as P12 says: `stale_row_version` shows the conflict notice and refetches; `portfolio_shared`, or any other code, shows the server `detail` and keeps what was typed. A 400 is shown at its field. |
+| P25 | The create form `/portfolios/new` gains the three fields of P23, all optional, and sends them with `POST /portfolios`. The form `/portfolios/:id/edit` does not change and sends none of them. |
+| P26 | The list `/portfolios` gains the column "Suits": the names that are on the list, joined by commas, or "Not stated". The Assign control of the account page does not change. |
+
+**Tests.** The two blocks with their "Not stated" and "not known" states; a name off the list; the form sends `PUT …/purpose` and no name that is off the list; the two 409s; the create form sends the three fields and the edit form none; the list column.
+
 ## Tests
 
 Portal tests assert routes, role visibility, that create/edit/assign/unassign/rebalance call the correct endpoints, and that the trade lock is enforced in the UI. Do not re-prove Full Rebalance math or isolation rules here.
@@ -214,3 +237,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page pass: the status of a portfolio is a status badge with its tone |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, P3, P5, P7, P12, Page structure: the portfolio page is read, with its form at `/portfolios/:id/edit`; the Portfolio block of the account page is on the tab Settings |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Routes: the Instrument cell of `/portfolios/:id` is the line's symbol. Layout, current vs target: a target line not held is named from the line |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, Routes, What a portfolio is for (P21 to P26). Accepted, not landed |
