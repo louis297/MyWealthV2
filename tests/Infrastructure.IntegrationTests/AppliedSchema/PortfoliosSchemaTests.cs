@@ -26,7 +26,8 @@ public class PortfoliosSchemaTests
         (await Columns(db, "AccountPortfolioAssignments")).ShouldBe([
             "Id", "PublicId", "TenantId", "AccountId", "PortfolioId", "Status",
             "AssignedAt", "AssignedBy",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion",
+            "RemovedAt", "RemovedBy", "RemovalKind"
         ]);
 
         (await ForeignKeyTargets(db, "Portfolios")).ShouldBe(["Currencies", "Tenants"], ignoreOrder: true);
