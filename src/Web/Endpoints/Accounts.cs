@@ -274,7 +274,7 @@ public class Accounts : IEndpointGroup
     }
 
     [EndpointSummary("Assign a portfolio")]
-    [EndpointDescription("Assigns one portfolio to an open Custodial account and proposes a rebalance of it (rebalances R10). It may name the recommendation of an advice record it follows, or a note (advice-assignments R8).")]
+    [EndpointDescription("Assigns one portfolio to an open Custodial account and proposes a rebalance of it (rebalances R10). It may name the recommendation of an advice record it follows, or a note; a firm may ask for one (advice-assignments R8, R13).")]
     public static async Task<Ok<RebalanceProposalDto>> AssignPortfolio(
         ISender sender,
         Guid id,

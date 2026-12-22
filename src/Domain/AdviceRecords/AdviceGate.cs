@@ -17,6 +17,30 @@ public static class AdviceGate
     /// <summary>Null when the assignment is taken, else the first part that fails. <paramref name="recommendation"/> is one that
     /// R6 and R7 allow, or null when none was named.</summary>
     public static AdviceGateFailure? Check(
-        AdviceSettings settings, RecommendationState? recommendation, int portfolioId, DateOnly today) =>
-        (AdviceGateFailure)255;
+        AdviceSettings settings, RecommendationState? recommendation, int portfolioId, DateOnly today)
+    {
+        if (!settings.AssignmentNeedsAdvice)
+        {
+            return null;
+        }
+
+        if (recommendation is null)
+        {
+            return AdviceGateFailure.NoRecommendation;
+        }
+
+        if (!recommendation.Names(portfolioId))
+        {
+            return AdviceGateFailure.AnotherPortfolio;
+        }
+
+        if (recommendation.GivenOn < today.AddMonths(-settings.AdviceMonths))
+        {
+            return AdviceGateFailure.TooOld;
+        }
+
+        return recommendation.Decision is AdviceOutcome.Accepted or AdviceOutcome.AcceptedInPart
+            ? null
+            : AdviceGateFailure.NotAccepted;
+    }
 }

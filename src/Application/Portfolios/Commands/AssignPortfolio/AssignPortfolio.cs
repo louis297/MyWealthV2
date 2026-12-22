@@ -121,7 +121,7 @@ public class AssignPortfolioCommandHandler(
         {
             await db.LockAccountAsync(account.Id, token);
             var now = time.GetUtcNow();
-            var advice = await AdviceAsync(request, account, token);
+            var advice = await AdviceAsync(request, account, portfolio, now, token);
             // R23: a proposal of the assignment it replaces is cancelled, as unassign does (R22).
             if (await proposals.OpenAsync(account.Id, token) is { } open)
             {
@@ -149,16 +149,25 @@ public class AssignPortfolioCommandHandler(
         return RebalanceProposals.Answer(rebalance!);
     }
 
-    /// <summary>Advice-assignments R6 to R8: the line the assignment starts with, or null for none. A recommendation that
-    /// cannot be named is 400.</summary>
+    /// <summary>Advice-assignments R6 to R8, R13: the line the assignment starts with, or null for none. A recommendation that
+    /// cannot be named is 400, and so is an assignment the gate of the Tenant refuses.</summary>
     private async Task<AdviceLinkEntry?> AdviceAsync(
-        AssignPortfolioCommand request, Account account, CancellationToken cancellationToken)
+        AssignPortfolioCommand request, Account account, Portfolio portfolio, DateTimeOffset now, CancellationToken cancellationToken)
     {
         AdviceLinkReader.Linked? named = null;
         if (request.RecommendationId is { } recommendationId)
         {
             await db.LockTenantAsync(account.TenantId, cancellationToken);
             named = await AdviceLinkReader.NamedAsync(db, account, recommendationId, cancellationToken);
+        }
+
+        var settings = await db.Tenants
+            .Where(row => row.Id == account.TenantId)
+            .Select(row => AdviceSettings.Create(row.AssignmentNeedsAdvice, row.AdviceMonths))
+            .SingleAsync(cancellationToken);
+        if (AdviceGate.Check(settings, named?.State, portfolio.Id, DateOnly.FromDateTime(now.UtcDateTime)) is { } failure)
+        {
+            throw new AdviceRequiredException(failure, settings.AdviceMonths);
         }
 
         return named is null && AssignmentAdviceLink.Normalise(request.AdviceNote) is null
