@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Portfolios.Queries.GetPortfolioById;
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -62,10 +63,13 @@ public class GetPortfoliosQueryHandler(IApplicationDbContext db, ICurrentUser cu
             db,
             portfolios.SelectMany(portfolio => portfolio.Lines.Select(line => line.InstrumentId)),
             cancellationToken);
+        await GetPortfolioByIdQueryHandler.LoadSuitedProfilesAsync(
+            db, portfolios.Select(portfolio => portfolio.Id).ToList(), cancellationToken);
+        var riskProfiles = await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken);
 
         return new PagedList<PortfolioDto>
         {
-            Items = portfolios.Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instruments)).ToList(),
+            Items = portfolios.Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instruments, riskProfiles)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

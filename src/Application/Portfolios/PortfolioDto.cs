@@ -19,6 +19,10 @@ public sealed class PortfolioLineDto
 /// at the read.</summary>
 public sealed record PortfolioLineInstrument(Guid PublicId, string Symbol, string Name);
 
+/// <summary>Portfolio-purpose R15, R26: a risk profile the firm says the portfolio suits, and whether it is on the firm's
+/// current list.</summary>
+public sealed record SuitedProfileDto(string Name, bool OnList);
+
 public sealed class PortfolioDto
 {
     public required Guid Id { get; init; }
@@ -43,10 +47,24 @@ public sealed class PortfolioDto
 
     public required IReadOnlyList<PortfolioLineDto> Lines { get; init; }
 
+    /// <summary>Portfolio-purpose R13: what the portfolio is, or <c>null</c>.</summary>
+    public required string? Description { get; init; }
+
+    /// <summary>Portfolio-purpose R13: what the portfolio aims at, or <c>null</c>.</summary>
+    public required string? Objective { get; init; }
+
+    /// <summary>Portfolio-purpose R26: those on the firm's list in its order, then the others by name.</summary>
+    public required IReadOnlyList<SuitedProfileDto> SuitedProfiles { get; init; }
+
+    /// <summary>Portfolio-purpose R20: the last write of the purpose, or <c>null</c>.</summary>
+    public required DateTimeOffset? PurposeStatedAt { get; init; }
+
+    /// <param name="riskProfiles">The current list of risk profiles of the portfolio's Tenant, in its order.</param>
     public static PortfolioDto From(
         Portfolio portfolio,
         Tenant tenant,
-        IReadOnlyDictionary<int, PortfolioLineInstrument> instruments) => new()
+        IReadOnlyDictionary<int, PortfolioLineInstrument> instruments,
+        IReadOnlyList<string> riskProfiles) => new()
     {
         Id = portfolio.PublicId,
         TenantId = tenant.PublicId,
@@ -68,6 +86,22 @@ public sealed class PortfolioDto
                 TargetWeight = line.TargetWeight,
                 SortOrder = line.SortOrder
             })
-            .ToList()
+            .ToList(),
+        Description = portfolio.Description,
+        Objective = portfolio.Objective,
+        SuitedProfiles = Suited(portfolio, riskProfiles),
+        PurposeStatedAt = portfolio.PurposeStatedAt
     };
+
+    private static List<SuitedProfileDto> Suited(Portfolio portfolio, IReadOnlyList<string> riskProfiles)
+    {
+        var places = riskProfiles
+            .Select((name, place) => (name, place))
+            .ToDictionary(entry => entry.name, entry => entry.place, StringComparer.OrdinalIgnoreCase);
+        return portfolio.SuitedProfiles
+            .OrderBy(row => places.GetValueOrDefault(row.Name, int.MaxValue))
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(row => new SuitedProfileDto(row.Name, places.ContainsKey(row.Name)))
+            .ToList();
+    }
 }
