@@ -74,12 +74,43 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
 
     /// <summary>R21: the refusal of a set of answers, or null: exactly one for each question, each an answer of that
     /// question.</summary>
-    public RiskProfileRefusal? AnswersRefusal(IReadOnlyList<RiskAnswerChoice> answers) => null;
+    public RiskProfileRefusal? AnswersRefusal(IReadOnlyList<RiskAnswerChoice> answers) =>
+        answers.Count == _questions.Count
+        && _questions.All(question => answers.Count(choice => choice.Question == question.Number) == 1)
+        && answers.All(choice => AnswerOf(choice) is not null)
+            ? null
+            : new RiskProfileRefusal("Answers", AnswersMessage);
 
     /// <summary>R15 to R18: what <paramref name="answers"/> give. A pure function of the version and the answers. A set that
     /// is not one answer to each question throws a <see cref="DomainException"/>.</summary>
-    public RiskOutcome Outcome(IReadOnlyList<RiskAnswerChoice> answers) =>
-        new(0, ProfilesInOrder()[0], null, [], ProfilesInOrder()[0]);
+    public RiskOutcome Outcome(IReadOnlyList<RiskAnswerChoice> answers)
+    {
+        if (AnswersRefusal(answers) is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        var chosen = answers.Select(choice => (choice.Question, Answer: AnswerOf(choice)!)).ToList();
+        var score = chosen.Sum(choice => choice.Answer.Score ?? 0);
+
+        // R16: there is always one, since the first ScoreFrom is 0 and no score is below 0.
+        var scoreProfile = _profiles.Where(profile => profile.ScoreFrom <= score).MaxBy(profile => profile.ScoreFrom)!;
+        var ceiling = chosen.Select(choice => choice.Answer.Ceiling).OfType<RiskQuestionnaireProfile>()
+            .MinBy(profile => profile.Position);
+        var ceilingFrom = chosen
+            .Where(choice => ceiling is not null && choice.Answer.Ceiling == ceiling)
+            .Select(choice => choice.Question)
+            .Order()
+            .ToList();
+        return new RiskOutcome(
+            score, scoreProfile, ceiling, ceilingFrom,
+            ceiling is not null && ceiling.Position < scoreProfile.Position ? ceiling : scoreProfile);
+    }
+
+    /// <summary>The answer <paramref name="choice"/> names, or null when this version has none.</summary>
+    internal RiskQuestionnaireAnswer? AnswerOf(RiskAnswerChoice choice) =>
+        _questions.SingleOrDefault(question => question.Number == choice.Question)?
+            .Answers.SingleOrDefault(answer => answer.Number == choice.Answer);
 
     private static RiskQuestionnaireVersion Create(int tenantId, int number, RiskQuestionnaireContent content)
     {
