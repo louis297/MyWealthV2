@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Advice tab: fact find and risk profile
-status: review
+status: accepted
 language: en
 created: 2026-12-23
 updated: 2026-12-23
@@ -36,7 +36,7 @@ This cut adds a tab **Advice** to the customer page, with two sections, and the 
 
 It needs **one server change**, in "Server part": the rich seed gives some of its Customers a fact find and an assessment. No route, table, permission or problem code.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The eleven points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. It can be built before [advice-records.md](../features/advice-records.md) lands: every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It can be built before [advice-records.md](../features/advice-records.md) lands: every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that a fact find is enough for advice, that a questionnaire measures anything, or that a profile suits a Customer (fact-finds R33; risk-profiles R37; roadmap P6). A page says what the Customer told the firm, what the answers add up to by the firm's own table, and what a person of the firm set.
 
@@ -140,7 +140,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## The tab Advice
 
-`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted 2026-12-23, not landed) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
 
 ### Fact find
 
@@ -299,9 +299,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All eleven were confirmed on 2026-12-23, as recommended.
 
 1. **A seventh tab on the customer page, and PS7 allows seven.** Recommended: the roadmap asks for "a tab Advice on the customer page". The customer page has six tabs, which PS7 calls the most a page has. Advice is a job of its own beside due diligence, and the row scrolls sideways at a narrow window already. Alternative: Tax details and Bank accounts become one tab "Tax and bank", which keeps six and moves two routes.
 2. **Advice is third, after Due diligence.** Recommended: the two records about who the Customer is stand together, before what the Customer holds earns. Alternative: last, since it is the newest.
@@ -338,7 +338,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made when this file is accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -363,3 +363,5 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Eleven points wait for confirmation |
+| 2026-12-23 | Accepted. The eleven points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the tab has a third section, and the section Fact find says "kept" and links the earlier versions. No row of this file changed. Accepted, not landed |

@@ -653,11 +653,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are AD6: in the Adviser Portal the advice records on the tab Advice of the customer page, the form of a record, the give, the decision and the list of the firm's advice records; in the Customer Portal the page where a Customer reads their advice. Until they land an advice record is written, given and read over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23, not landed: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second adds the prefix `/advice-records` to the Adviser Portal BFF. Until they land an advice record is written, given and read over the API only.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an advice record in this slice (point 24).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an advice record in this slice (point 24). The rich seed gives some of its Customers advice records with the pages (rich-demo-seed R40; accepted 2026-12-23, not landed).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. It creates four empty tables and adds one column, `NULL` on every row.
 - The two permissions are code (`RolePermissions`; [ADR 0013](../adr/0013-roles-authorization-single-user-table.md)). They are not in a token, so a person who is signed in when this lands holds them at the next request.
 - No setting, no AppHost resource, no secret, no job. The simulator does not change.
@@ -810,7 +810,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Advice record**
 Still open, not this slice:
 
 - An assignment that names a recommendation, and whether it may follow advice the Customer has not accepted, have their spec: [advice-assignments.md](advice-assignments.md) (AD5; accepted 2026-12-23, not landed)
-- The pages, the list in the nav, and the BFF prefix (AD6)
+- The pages, the list in the nav, and the BFF prefix have their portal specs (AD6; §9)
 - Disclosure, and the Customer's acknowledgement of it (AD7)
 - The advice document and the event of a give (AD8)
 - The projection of a goal on an advice record (AD9)
@@ -885,3 +885,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | 2026-12-23 | Written, for review. Twenty-six points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-six points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | [advice-assignments.md](advice-assignments.md): R43 and "Still open" name the spec of an assignment that follows advice. No rule changed. Accepted, not landed |
+| 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed. Accepted, not landed |

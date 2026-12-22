@@ -1,6 +1,6 @@
 ---
 title: Back Office — Advice settings and the risk questionnaire
-status: review
+status: accepted
 language: en
 created: 2026-12-23
 updated: 2026-12-23
@@ -29,7 +29,7 @@ This cut adds a page **Advice** of a Tenant, `/tenants/{id}/advice`, with the qu
 
 It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists or comes with [features/advice-assignments.md](../features/advice-assignments.md).
 
-**Status is `review` (2026-12-23).** It is not a build contract. The nine points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. The questionnaire can be built now; the group "Assignments" is built after [features/advice-assignments.md](../features/advice-assignments.md) has landed ("Suggested cuts").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. The questionnaire can be built now; the group "Assignments" is built after [features/advice-assignments.md](../features/advice-assignments.md) has landed ("Suggested cuts").
 
 Nothing on a page of this cut says that a questionnaire is valid, that a score is right, or that a firm which turns the setting on meets a rule (risk-profiles R37; advice-assignments R26). The page checks the shape of what is typed and says what the platform does with it.
 
@@ -190,9 +190,9 @@ Do not re-prove here what the server decides: the shape of a version, what a set
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All nine were confirmed on 2026-12-23, as recommended.
 
 1. **One page "Advice" of a Tenant, beside "Due diligence".** Recommended: the roadmap asks for "the settings of a Tenant for advice", and the later items add groups to it (AD7, AD9, AD10). Alternative: the two settings as a seventh group of the due diligence page, which mixes two laws on one page (roadmap P3).
 2. **The questionnaire is read on the page and written on a form of its own.** Recommended: it is a large document that becomes a version when it is saved, so it has no Save per part. Alternative: an editor on the page itself.
@@ -225,7 +225,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made when this file is accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -248,3 +248,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
+| 2026-12-23 | Accepted. The nine points confirmed, as recommended; "Changes to other docs" made. Not landed |

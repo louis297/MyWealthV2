@@ -3,7 +3,7 @@ title: Adviser Portal — Page pass
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-14
+updated: 2026-12-23
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -270,6 +270,8 @@ Four statuses are in a column or on a line labelled "Status" and are not a `Stat
 ### Statuses that stay text
 
 A status that is written as a sentence, or with a reason beside it, is not a badge. A badge holds a word or two.
+
+The tab Advice of the customer page stays text throughout ([adviser-portal-advice.md](adviser-portal-advice.md), "Words"; [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "Words"; both accepted 2026-12-23, not landed): the parts of a fact find, the marks of a risk profile assessment, the status of an advice record, a profile match, a decision of the Customer and the status of an advice link have no tone. One thing there has one: the list "Before this record can be given" on an advice record in preparation is `attention`, since it waits for a person of the firm.
 
 - The Status cell of the ledger check: "Cost differs", or a fault with its sentence.
 - The Status cell of a fill: "Booked" with its link, "Waiting: Not enough cash", a broken fill with its outcome (D72, D77).

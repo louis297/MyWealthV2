@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Advice
-status: review
+status: accepted
 language: en
 created: 2026-12-23
 updated: 2026-12-23
@@ -32,7 +32,7 @@ This cut adds a nav item **Advice** with one page of three sections, and three p
 
 It needs **no server change of its own**. Every call is under the prefixes `/users` and `/accounts`, which the BFF of this portal proxies. What a Customer reads on the portfolio of an account is a rule of [features/advice-assignments.md](../features/advice-assignments.md), its R20, which was changed for this cut.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The nine points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. The sections of the fact find and the risk profile can be built now; the advice records and the page of a version are built after [features/advice-records.md](../features/advice-records.md) has landed, and the line on the page of an account after [features/advice-assignments.md](../features/advice-assignments.md) ("Suggested cuts"). No mockup was drawn for it: the pages are looked at in a browser before the cut lands.
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, eight as recommended and point 9 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. The sections of the fact find and the risk profile can be built now; the advice records and the page of a version are built after [features/advice-records.md](../features/advice-records.md) has landed, and the line on the page of an account after [features/advice-assignments.md](../features/advice-assignments.md) ("Suggested cuts"). No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut tells a Customer that advice is suitable for them, that a portfolio fits them, or that a questionnaire measured anything (roadmap P6). A page shows what the firm recorded, in the firm's words, and says whom to tell when it is wrong.
 
@@ -238,9 +238,9 @@ Do not re-prove here what the server decides: what a Customer may read, which re
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All nine were confirmed on 2026-12-23, eight as recommended and point 9 as it now reads.
 
 1. **A nav item "Advice" with one page of three sections.** Recommended: the roadmap asks for "a page where the Customer reads their fact find, their answers, their profile and their advice", and it is a subject of its own beside Accounts and Reports. Alternative: sections on the Profile page, under "Your details", which is about who the Customer is.
 2. **Read only, with a sentence that says whom to tell.** Recommended: the Customer Portal writes nothing (custodial-roadmap D6), and the Code asks that a client can check the assumptions about them. Alternative: wait for AD11.
@@ -274,7 +274,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made when this file is accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -298,3 +298,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
 | 2026-12-23 | Point 9 decided: one line on the page of an account, only while its portfolio follows advice (C124), with advice-assignments R20 changed for it |
+| 2026-12-23 | Accepted. The nine points confirmed, eight as recommended and point 9 as it now reads; "Changes to other docs" made. Not landed |

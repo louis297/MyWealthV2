@@ -186,6 +186,19 @@ Accepted and landed 2026-12-23. Field rules: [portfolio-purpose.md](../features/
 
 **Tests.** The two blocks with their "Not stated" and "not known" states; a name off the list; the form sends `PUT …/purpose` and no name that is off the list; the two 409s; the create form sends the three fields and the edit form none; the list column.
 
+### The advice of an assignment
+
+By [adviser-portal-advice-records.md](adviser-portal-advice-records.md) ("The advice of an assignment", AR17 to AR20; accepted 2026-12-23, not landed). Field rules: [advice-assignments.md](../features/advice-assignments.md).
+
+| ID | Behaviour |
+| --- | --- |
+| P27 | The Assign control (P5, P13) has, under the portfolio select, the field "Advice it follows": the recommendations of the Customer's given advice records in force that are for this account or for a new account, and "No advice" with an optional reason. With nothing chosen the assign sends `portfolioId` alone, as before. |
+| P28 | While the Tenant's `advice.assignmentNeedsAdvice` is `true`, the control says what the firm asks for, does not offer "No advice", and disables Assign until a recommendation is chosen. A 400 `advice_required` shows the server's detail. |
+| P29 | An assigned account shows the advice link of its assignment in words, with the advice record as a link, the Customer's decision, the note and who named it. "Link advice" names a recommendation or a note for the Active assignment and trades nothing. |
+| P30 | "Earlier assignments", folded shut, lists every assignment the account had: the portfolio, who assigned it and when, how it ended, and its advice link. |
+
+The form of a purpose (P23) gains one sentence under the description: "A customer reads the description and the objective when this portfolio is recommended to them." ([customer-portal-advice.md](../customer-portal/customer-portal-advice.md); accepted 2026-12-23, not landed).
+
 ## Tests
 
 Portal tests assert routes, role visibility, that create/edit/assign/unassign/rebalance call the correct endpoints, and that the trade lock is enforced in the UI. Do not re-prove Full Rebalance math or isolation rules here.
@@ -242,3 +255,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, Routes, What a portfolio is for (P21 to P26). Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-23 | [advice-assignments.md](../features/advice-assignments.md) | Backend prerequisites: the assign takes two optional fields and may answer `advice_required`. No page rule changed. Accepted, not landed |
+| 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) | The advice of an assignment (P27 to P30): the choice of advice in the Assign control, the Tenant's setting, the advice link, "Link advice" and the earlier assignments. P23: a sentence that a Customer reads the description. Accepted, not landed |

@@ -705,7 +705,7 @@ Still open, not this slice:
 - A filter of the portfolios by a suited profile (point 20)
 - A ComplianceOfficer who reads portfolios
 - Asset categories by day, and a history of purposes (point 17)
-- The Back Office page of a questionnaire, which could say how many portfolios name a profile that a new version drops (AD6)
+- The Back Office page of a questionnaire names the portfolios whose suited profile a new version drops, before it saves: [back-office-advice.md](../backoffice/back-office-advice.md) (BO-A12; accepted 2026-12-23, not landed)
 
 ---
 
@@ -768,3 +768,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-23 | [advice-records.md](advice-records.md): R27, R28, R29. The advice record calls `Portfolio.MatchFor` and keeps the portfolio item as it was given; a Customer and a ComplianceOfficer read a portfolio through an advice record. "Still open": the comparison has a spec. No rule of a category, a purpose or an asset mix changed. Accepted, not landed |
+| 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): "Still open", the page that names the portfolios whose suited profile a new version of the questionnaire drops. [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): a Customer reads the description and the objective of a portfolio through an advice record. No rule changed. Accepted, not landed |

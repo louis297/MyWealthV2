@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Advice records and the advice of an assignment
-status: review
+status: accepted
 language: en
 created: 2026-12-23
 updated: 2026-12-23
@@ -41,7 +41,7 @@ It adds a third section, **Advice records**, to the tab Advice of [adviser-porta
 
 It needs **two server changes**, in "Server part": the prefix `/advice-records` on the allow-list of this portal's BFF, and advice records in the rich seed. No route, table, permission or problem code.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The fourteen points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. It is built after [adviser-portal-advice.md](adviser-portal-advice.md) and after both Feature Specs have landed. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The fourteen points of "Points confirmed" were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-advice.md](adviser-portal-advice.md) and after both Feature Specs have landed. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that advice is suitable, that a portfolio fits a Customer, or that an assignment is in order (advice-records R48; advice-assignments R26; roadmap P1, P6). A page says what a person wrote, what the firm stated about a portfolio, and what a person named. The portal proposes no portfolio and no recommendation.
 
@@ -357,9 +357,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All fourteen were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads.
 
 1. **The advice records are a third section of the tab Advice, with a page per record.** Recommended: a record is read with the fact find and the risk profile it rests on, and its page holds what a person does with it (PS8). Alternative: a tab "Advice records" of its own, an eighth.
 2. **A page that reads and a form that writes.** Recommended: the form saves, and the page shows what the server worked out: the profile matches and what is still missing. The portal works neither out. Alternative: the form shows the match as the person chooses a portfolio, from the portfolios' suited profiles and the Customer's profile, which is a second copy of a rule of the server.
@@ -400,7 +400,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made when this file is accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -430,3 +430,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-23 | Written, for review. Fourteen points wait for confirmation |
 | 2026-12-23 | Point 12 decided: a ComplianceOfficer reads the assignments of an account and their advice links in a read-only block on the tab Holdings (AR26). "Still open" loses the point |
+| 2026-12-23 | Accepted. The fourteen points confirmed, thirteen as recommended and point 12 as it now reads; "Changes to other docs" made. Not landed |

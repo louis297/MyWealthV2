@@ -600,11 +600,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are AD6: in the Adviser Portal the risk profile and its form on the tab Advice of the customer page; in the Customer Portal the page where a Customer reads their own; in the Back Office the questionnaire of a Tenant. Until they land a questionnaire is written, and an assessment is recorded and read, over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23, not landed: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). Until they land a questionnaire is written, and an assessment is recorded and read, over the API only.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an assessment and no seeded Tenant gets a written questionnaire in this slice (point 20). Every seeded Tenant has the starting questionnaire, as every Tenant has (R7).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an assessment and no seeded Tenant gets a written questionnaire in this slice (point 20). Every seeded Tenant has the starting questionnaire, as every Tenant has (R7). The rich seed gives its Customers assessments with the pages (rich-demo-seed R39; accepted 2026-12-23, not landed).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. It creates six empty tables.
 - No setting, no AppHost resource, no secret. The simulator does not change.
 - The showcase holds no assessment after this slice. Nothing stops a person who is signed in there from recording the answers of a real person, as nothing stops them from typing real income into a fact find (fact-finds §9.1).
@@ -721,7 +721,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Risk profile**,
 Still open, not this slice:
 
 - The mark of a mismatch between a profile and a portfolio, an assessment that an advice record rests on, and what a withdrawal of it then means, have their spec: [advice-records.md](advice-records.md) R22, R23, R29 (AD4; accepted 2026-12-23, not landed). What a portfolio suits has its spec too: [portfolio-purpose.md](portfolio-purpose.md) (AD3; accepted and landed 2026-12-23)
-- The pages, with the questionnaire in the Back Office (AD6)
+- The pages, with the questionnaire in the Back Office, have their portal specs (AD6; §9)
 - When a profile is too old or has changed (AD10)
 - A profile per goal (point 14)
 - A draft of a questionnaire, and a TenantAdmin who writes it (points 2, 3)
@@ -790,3 +790,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md): R13, §2 "Out" and "Still open". The portfolio writes and reads read the current list of profiles; a new version changes no portfolio. No rule of an assessment or of a questionnaire changed. Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md): the row above landed as written. No rule changed |
 | 2026-12-23 | [advice-records.md](advice-records.md): R1, R2 and §8, the routes take `advice.read` and `advice.manage`, with `tenants.manage` where it was. R26: an assessment that a given advice record rests on is withdrawn as any other. R34: an advice record names an assessment and returns its day and its profile. "Still open": the mismatch, the withdrawal and the permissions have a spec. No rule of a questionnaire or of an outcome changed. Accepted, not landed |
+| 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md), [back-office-advice.md](../backoffice/back-office-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed. Accepted, not landed |
