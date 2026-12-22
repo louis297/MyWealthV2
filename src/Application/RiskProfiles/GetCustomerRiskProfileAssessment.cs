@@ -7,7 +7,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 
 /// <summary>Risk-profiles R2, R28, R30: <c>GET /users/customers/{customerId}/risk-profile/assessments/{assessmentId}</c>. A
 /// withdrawn assessment is read as any other.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
+[Authorize(Policy = Policies.AdviceRead)]
 public record GetCustomerRiskProfileAssessmentQuery(Guid CustomerId, Guid AssessmentId) : IRequest<RiskProfileAssessmentDto>;
 
 public class GetCustomerRiskProfileAssessmentQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)

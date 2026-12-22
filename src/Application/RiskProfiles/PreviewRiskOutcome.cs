@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 /// names no Customer and stores nothing. A class, not a record, with a <see cref="ToString"/> that names the request only, so
 /// the request log prints none of the answers (R35).
 /// </summary>
-[Authorize(Policy = Policies.TenantsManage + "," + Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.TenantsManage + "," + Policies.AdviceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class PreviewRiskOutcomeQuery : IRequest<RiskOutcomeDto>
 {

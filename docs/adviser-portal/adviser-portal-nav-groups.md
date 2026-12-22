@@ -3,7 +3,7 @@ title: Adviser Portal — Nav groups
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-17
+updated: 2026-12-23
 related:
   - adviser-portal-due-diligence.md
   - README.md
@@ -86,6 +86,7 @@ The nav is the first level of navigation of the portal. The second level is the 
 | Customers and accounts | `customers` | Customers | `/customers` | TenantAdmin, Adviser, ComplianceOfficer | Due diligence records waiting for a decision, for a TenantAdmin (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
 | | | Accounts | `/accounts` | TenantAdmin, Adviser | |
 | | | Portfolios | `/portfolios` | TenantAdmin, Adviser | |
+| | | Advice records | `/advice-records` | TenantAdmin, Adviser, ComplianceOfficer | None ([adviser-portal-advice-records.md](adviser-portal-advice-records.md); accepted 2026-12-23, not landed) |
 | Compliance | `compliance` | Screening hits | `/screening-hits` | A holder of the compliance permissions: a ComplianceOfficer, and a TenantAdmin of a Tenant that does not reserve compliance | The hits not decided, `Open` or `NotAMatchProposed`, for the same callers ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17) |
 | | | Review reasons | `/review-reasons` | TenantAdmin, Adviser, ComplianceOfficer | The open review reasons the caller may read, for the same roles ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17) |
 | | | Alerts | `/monitoring-alerts` | A holder of the compliance permissions | The open alerts of account monitoring, for the same callers ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18) |
@@ -114,6 +115,7 @@ The nav is the first level of navigation of the portal. The second level is the 
 Rules:
 
 - The "Who" column is what the portal does today, written down. It is not changed here, and the page contract of each item stays its owner.
+- The numbers of this rule and of NG2 are those before the item Advice records, which adds one item for a TenantAdmin, an Adviser and a ComplianceOfficer when its cut lands ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR16; accepted 2026-12-23, not landed): 30 and 27 for a TenantAdmin, 16 for an Adviser, and eight for a ComplianceOfficer, whose group Customers and accounts then has two items.
 - A group with no item the user sees is not shown. A TenantAdmin sees eight groups and 29 items; one of a Tenant that reserves compliance sees eight groups and 26 items, and in "Compliance" only Review reasons and Reliance arrangements ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17; [adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17; [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18). An Adviser sees seven groups and 15 items, "Compliance" with Review reasons and Reliance arrangements only; "Ledger" is not shown. A ComplianceOfficer sees three groups and seven items, Reports, Customers, Screening hits, Review reasons, Alerts, Suspicion records and Reliance arrangements ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18; [adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18), and lands on `/customers` after sign-in ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17).
 - The label "Navigate" is gone. The mark and the name "Adviser Portal" at the head of the nav stay.
 - Profile is not a nav item ("The user menu").
@@ -311,3 +313,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-18 | [adviser-portal-due-diligence-reliance](adviser-portal-due-diligence-reliance.md) | The item Reliance arrangements, with no count, landed as written. No rule changed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts](adviser-portal-compliance-officer-accounts.md) | The current item: Customers on the pages of an account, a Transaction, a withdrawal and a transfer, for a ComplianceOfficer. No item, group or count. Accepted, not landed |
 | 2026-12-18 | [adviser-portal-compliance-officer-accounts](adviser-portal-compliance-officer-accounts.md) | The current item of the role landed as written. No rule changed |
+| 2026-12-23 | [adviser-portal-advice-records](adviser-portal-advice-records.md) | "Groups": the item Advice records in Customers and accounts, with no count; the numbers of items of each role. Accepted, not landed |

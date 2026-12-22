@@ -3,7 +3,7 @@ title: Adviser Portal — Account pages for a compliance officer
 status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-23
 related:
   - README.md
   - frontend-conventions.md
@@ -79,7 +79,7 @@ Routes in **bold** are new. Every other row is a route that exists and that the 
 | `/withdrawals/:id` | ComplianceOfficer | One withdrawal |
 | `/transfers/:id` | ComplianceOfficer | One transfer of securities |
 
-- For the role the customer page has three tabs, in this order: **Due diligence**, **Accounts**, **Bank accounts**. `/customers/:id` still opens Due diligence for the role (compliance-role R23).
+- For the role the customer page has three tabs, in this order: **Due diligence**, **Accounts**, **Bank accounts**. With [adviser-portal-advice.md](adviser-portal-advice.md) (accepted 2026-12-23, not landed) it has four: **Advice** is the second, read only. `/customers/:id` still opens Due diligence for the role (compliance-role R23).
 - Every other route of the account page (`/accounts/:id/advisory-fee`, the Settings tab, the forms under an account) and every list shows `/forbidden` for the role, as today.
 - On the pages of an account, of a Transaction, of a withdrawal and of a transfer the nav item Customers is current for the role: it has no item Accounts, and it came from a Customer.
 - An id of another Tenant shows "Not found", as for every role.
@@ -114,7 +114,7 @@ The header shows the name, the Customer as a link, the type, the custody tag, th
 | Tab | Shown | Left out |
 | --- | --- | --- |
 | Overview | The cash figures; the section "Value and return" of a Custodial account, or the chart of an External one; in "In progress", the open transfers and the open withdrawals | The open orders and the adjustments that wait, with their calls. With neither of the two tables that are left: "Nothing in progress." |
-| Holdings | The table of holdings | The Target column and the line about a portfolio, with their calls |
+| Holdings | The table of holdings. Under it the read-only block Portfolio and advice, the assignments the account had with the advice link of each, from `GET /accounts/{id}/portfolio/assignments` ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR26; accepted 2026-12-23, not landed) | The Target column and the line about a portfolio, with their calls |
 | Activity | Every Transaction of the account, with the pager; the Type as a link to the Transaction | "Reverse" |
 | Valuation | "Value on a day" | Nothing |
 
@@ -261,3 +261,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-18 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | Landed as written, in four cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser at 1400 and 420 px in both themes, with the calls answered from fixtures and not by the backend |
+| 2026-12-23 | [adviser-portal-advice.md](adviser-portal-advice.md), [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the customer page of the role has a fourth tab, Advice, read only, and the tab Holdings of an account shows the block Portfolio and advice. CO1 to CO8 are as they were until those cuts land. Accepted, not landed |

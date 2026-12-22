@@ -3,7 +3,7 @@ title: Back Office — Due diligence settings
 status: accepted
 language: en
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-23
 related:
   - README.md
   - back-office.md
@@ -284,7 +284,7 @@ The page shows no URL, key or timeout; the server returns none. It has no action
 
 ### The tenant pages
 
-- `/tenants/{id}`: a button "Due diligence" beside "Compliance officers", which opens `/tenants/{id}/due-diligence`. The form of the page and its PUT do not change: it sends none of the six groups, so a save there leaves them as they are.
+- `/tenants/{id}`: a button "Due diligence" beside "Compliance officers", which opens `/tenants/{id}/due-diligence`. A button "Advice" comes beside it with [back-office-advice.md](back-office-advice.md) (accepted 2026-12-23, not landed). The form of the page and its PUT do not change: it sends none of the six groups, so a save there leaves them as they are.
 - `/tenants/new`: under the form, "A new tenant starts with no screening provider and no identity check provider, and with the starting values of the other due diligence settings. Set them under Due diligence once the tenant is made." The POST does not change.
 
 ---
@@ -440,3 +440,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-18 | Accepted. The twelve points confirmed as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-18 | Landed as written, in five cuts. "Found while building" and "Where the code and its tests are" added. The pages were looked at in a browser on the AppHost, signed in as the SystemAdmin of the seed |
+| 2026-12-23 | "The tenant pages": the button "Advice" of [back-office-advice.md](back-office-advice.md) is beside "Due diligence". No rule changed. Accepted, not landed |

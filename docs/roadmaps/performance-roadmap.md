@@ -3,7 +3,7 @@ title: Performance report roadmap
 status: note
 language: en
 created: 2026-12-05
-updated: 2026-12-22
+updated: 2026-12-23
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -287,7 +287,7 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 | --- | --- |
 | The return of an External account | Later. Its stored days are the closed days of its Tenant only (closed-day-valuations), and its flows are numbers a caller typed. A later item can report its closed days (Q1) |
 | The return of an Adviser's book or of the firm, a composite, the GIPS presentation rules and a claim of compliance | Not planned. The platform keeps no history of assignments (valuation-history R4), and a composite needs rules for which accounts belong to it |
-| The return of a model portfolio, and of the accounts that follow one | Later, with a history of portfolio assignments. Item AD5 of [advice-roadmap.md](advice-roadmap.md) plans that history (2026-12-22); the return itself is future-plans §16 |
+| The return of a model portfolio, and of the accounts that follow one | Later, with a history of portfolio assignments. Item AD5 of [advice-roadmap.md](advice-roadmap.md) has the spec of that history: an assignment keeps when and how it was removed, and a read gives the assignments an account had ([advice-assignments.md](../features/advice-assignments.md) R16, R19; accepted 2026-12-23, not landed). An assignment removed before it lands has no end day. The return itself is future-plans §16 |
 | A benchmark beside a return | Later. The instrument catalog has no index, and an index needs a price history of its own |
 | The return of one holding, and what each holding or currency added to the total (contribution, attribution) | Later. The stored lines hold the value of each holding per day, so the data is there |
 | A return after the Customer's own tax | Not planned. It needs the Customer's tax position; the FIF report and the income summary are what the platform says about tax |

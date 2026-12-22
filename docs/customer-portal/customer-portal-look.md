@@ -3,7 +3,7 @@ title: Customer Portal — Look
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-14
+updated: 2026-12-23
 related:
   - customer-portal-due-diligence.md
   - README.md
@@ -225,7 +225,7 @@ These measures are B's: its table text, its cell padding, its card radius, its p
 ## The shell
 
 - **The nav** has the ground of the page and a 1 px line of `sidebar-border` at its right. The content is not an inset panel on a second ground. In the dark set the nav is dark, as the page is.
-- **The items** are the four of C2, in the same order, with the same icons: Dashboard, Accounts, Reports, Profile. An item is 14 px.
+- **The items** are the four of C2, in the same order, with the same icons: Dashboard, Accounts, Reports, Profile. An item is 14 px. With the Advice pages there are five, Advice between Accounts and Reports, drawn as the others ([customer-portal-advice.md](customer-portal-advice.md) C108; accepted 2026-12-23, not landed).
 - **The current item** has the fill `sidebar-primary` and its text colour. A hovered item has the fill `sidebar-accent`. Which item is current is decided as today.
 - **The group label "Navigate" is not shown.** Four items need no heading. The nav keeps an accessible name, "Main".
 - **The nav header** shows the mark and the words "Customer Portal", in the heading face, 18 px, weight 500.

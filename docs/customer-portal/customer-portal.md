@@ -3,7 +3,7 @@ title: Customer Portal
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-12-14
+updated: 2026-12-23
 related:
   - customer-portal-due-diligence.md
   - ../features/trade-confirmation.md
@@ -90,6 +90,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Advisory fee on the page of an account held on the platform: the fee owed in the cash figures, the rates now and later, the fee so far, the charges, the activity row of a fee and the fee an account closure took. See [Advisory fees](#advisory-fees).
 - Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
+- Advice: a nav item and a read-only page with what the Customer told the firm, their risk profile and the advice they were given, with the pages of one assessment, one advice record and one version of the fact find; and on the page of an account one line that names the portfolio and the advice it follows ([customer-portal-advice.md](customer-portal-advice.md); accepted 2026-12-23, not landed). See [Advice](#advice).
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
 - The look of the portal: theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. See [Look](#look).
 
@@ -121,6 +122,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
 | `/profile` | Customer | Name + password; the read-only sections "Your details" ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, landed 2026-12-14), "Bank accounts" (C22) and "Tax details" (C28). |
+| `/advice`, `/advice/risk-profile/:assessmentId`, `/advice/records/:recordId`, `/advice/fact-find/:number` | Customer | Read only: what the Customer told the firm, their risk profile and the advice they were given, and one assessment, one advice record and one version of the fact find ([customer-portal-advice.md](customer-portal-advice.md) C108–C124; accepted 2026-12-23, not landed). |
 | `/forbidden` | leftover wrong-role | Second line only. Non-Customer must not obtain a cookie. |
 | `/login` | — | Must not be a password page. |
 
@@ -162,6 +164,8 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `PUT /users/me` | Profile name | |
 | `PUT /users/me/password` | Profile password | Then clear session and re-authorize. |
 | `GET /users/me/due-diligence` | Profile page; the Dashboard of a Customer with no account | Own record: the particulars, what is missing and unverified, the type and the time of each document, and `Approved` or `InProgress` ([customer-portal-due-diligence.md](customer-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
+| `GET /users/me/fact-find`, `GET /users/me/risk-profile`, `GET /users/me/advice-records`, and one assessment, one advice record and one version of the fact find by their ids | The Advice pages | Own records only. The given advice records, without the firm's notes ([customer-portal-advice.md](customer-portal-advice.md); accepted 2026-12-23, not landed) |
+| `GET /accounts/{id}/portfolio` | Account detail, an account held on the platform | Own account or 404. Its short `advice`: the name of the portfolio and the advice record it follows, while it follows one (C124; accepted 2026-12-23, not landed) |
 | `GET /accounts?page=1&pageSize=1` | Dashboard | Only its `totalCount`: whether the Customer has an account (C106; accepted 2026-12-14, landed 2026-12-14) |
 | `GET /net-worth` or `GET /users/customers/{id}/net-worth` | Dashboard | Self only. Prefer the customer route with the id from `/users/me`. |
 | `GET /users/customers/{id}/performance?from=` | Dashboard, the card "Held on platform over time" | Self only, `id` from `/users/me`. The chart and "Your return" (C92, C93). No `to`; no `from` for "Since the first day". |
@@ -233,7 +237,7 @@ Requires the BFF and the backend prerequisites above. Do not re-test Adviser Por
 | Id | Given | When | Then |
 | --- | --- | --- | --- |
 | C1 | Customer, no session | Open `/dashboard` | Authorize → hosted login → BFF callback → land on `/dashboard`. No React password page. |
-| C2 | Same session as C1 | Shell | Nav: Dashboard, Accounts, Reports, Profile, with no group label (C73). Name from `/users/me`. |
+| C2 | Same session as C1 | Shell | Nav: Dashboard, Accounts, Reports, Profile, with no group label (C73). Name from `/users/me`. With the Advice pages the nav has five items, Advice between Accounts and Reports (C108; accepted 2026-12-23, not landed). |
 | C3 | TenantAdmin / Adviser / SystemAdmin + correct password | Hosted login for this client | No authorization code. Portal never stores that session. |
 | C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns, as the tables By currency, Top holdings and By account type of C79–C81. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11), with that value in the column "In NZD" (C80). |
 | C5 | Customer | Accounts list | Only own accounts. Click through to detail shows cash, holdings, activity. |
@@ -543,6 +547,10 @@ Page scope, field bindings, the Customer's words and the acceptance (C89–C98):
 
 Page scope, field bindings, the Customer's words and the acceptance (C101–C107): [customer-portal-due-diligence.md](customer-portal-due-diligence.md) (KYC roadmap KY4), accepted 2026-12-14 and landed 2026-12-14. Field rules: [due-diligence-records](../features/due-diligence-records.md) R24, [due-diligence-evidence](../features/due-diligence-evidence.md) R35 and [due-diligence-decision](../features/due-diligence-decision.md) R43. A section "Your details" on the Profile page, and one line on the Dashboard of a Customer with no account. Read only. The BFF does not change: the read is under `/users`.
 
+### Advice
+
+Page scope, field bindings, the Customer's words and the acceptance (C108–C124): [customer-portal-advice.md](customer-portal-advice.md) (advice roadmap AD6), accepted 2026-12-23, not landed. Field rules: [fact-finds](../features/fact-finds.md) R27, [risk-profiles](../features/risk-profiles.md) R31, [advice-records](../features/advice-records.md) R40 and R41, and [advice-assignments](../features/advice-assignments.md) R20.
+
 ### Look
 
 The look of the portal, the Dashboard and the pass over the other pages, and the acceptance (C68–C87): [customer-portal-look](customer-portal-look.md) (interface roadmap UI9). It owns the theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. No call is added and the BFF does not change. It changes C2, C4, C13–C16, C22–C24, C32, C33, C39, C45, C46, C55 and C56 in place. The rows are not repeated here.
@@ -604,3 +612,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-09 | [trade-confirmation](../features/trade-confirmation.md) | Trade documents (C100). C7, C34, C36: the links on a fill and on its Reversal; a report made by an event is not on the Reports page. Accepted, not landed |
 | 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Current slice, Routes: the section "Your details" on Profile and the line of the Dashboard. API calls used by the portal: the due diligence read, and one account read on the Dashboard. Due diligence (C101–C107). Accepted, not landed |
 | 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Landed: the section "Your details" on Profile, the line of the Dashboard and the two reads, C101–C107, as built. No rule changed |
+| 2026-12-23 | [customer-portal-advice.md](customer-portal-advice.md) | Current slice, Routes: the four routes of Advice and the line on the page of an account. API calls used by the portal: the seven reads. C2: five nav items. Acceptance: the section Advice (C108–C124). Accepted, not landed |

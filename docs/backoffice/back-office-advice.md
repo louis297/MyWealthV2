@@ -1,0 +1,251 @@
+---
+title: Back Office — Advice settings and the risk questionnaire
+status: accepted
+language: en
+created: 2026-12-23
+updated: 2026-12-23
+related:
+  - README.md
+  - back-office.md
+  - back-office-due-diligence.md
+  - ../roadmaps/advice-roadmap.md
+  - ../features/risk-profiles.md
+  - ../features/advice-assignments.md
+  - ../features/advice-records.md
+  - ../features/portfolio-purpose.md
+  - ../features/tenants.md
+  - ../adviser-portal/adviser-portal-advice.md
+  - ../adviser-portal/adviser-portal-advice-records.md
+  - ../glossary.md
+---
+
+# Back Office — Advice settings and the risk questionnaire
+
+Back Office cut for what a SystemAdmin writes with a firm for its advice: the firm's risk questionnaire with its list of risk profiles, and the two advice settings of a Tenant. It is the fourth of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes [features/risk-profiles.md](../features/risk-profiles.md), accepted and landed (2026-12-22), and [features/advice-assignments.md](../features/advice-assignments.md), accepted on 2026-12-23 and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `BO-A` in the Back Office.
+
+Since AD2 a firm's questionnaire is written over the API only, so every Tenant still has the starting example. The setting of AD5 that makes advice a condition of an assign has no form either.
+
+This cut adds a page **Advice** of a Tenant, `/tenants/{id}/advice`, with the questionnaire as it is and the group "Assignments"; a form that writes a new version of the questionnaire, with a try-out of answers; and a page of an earlier version.
+
+It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists or comes with [features/advice-assignments.md](../features/advice-assignments.md).
+
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. The questionnaire can be built now; the group "Assignments" is built after [features/advice-assignments.md](../features/advice-assignments.md) has landed ("Suggested cuts").
+
+Nothing on a page of this cut says that a questionnaire is valid, that a score is right, or that a firm which turns the setting on meets a rule (risk-profiles R37; advice-assignments R26). The page checks the shape of what is typed and says what the platform does with it.
+
+Backend prerequisites:
+
+- Landed: `GET /tenants/{tenantId}/risk-questionnaire`, `GET …/risk-questionnaire/versions/{number}`, `PUT …/risk-questionnaire` with `replaces`, and `POST …/risk-questionnaire/preview` (risk-profiles R12, R14, R19). `GET /portfolios?tenantId=`, with the suited profiles of each portfolio (portfolio-purpose R26).
+- Accepted, not landed: `advice` on `GET /tenants/{id}` and on `PUT /tenants/{id}` (advice-assignments R12).
+
+---
+
+## Current slice
+
+**In**
+
+- A page **Advice** of a Tenant, `/tenants/{id}/advice`: the group "Assignments" with its Save, and the current version of the risk questionnaire, read only, with a list of its versions.
+- A form that writes a new version, `/tenants/{id}/advice/risk-questionnaire/new`, filled in from the current version: the name, the profiles and the questions with their answers; a try-out of answers; and a step that says which portfolios name a profile that the new version drops.
+- A page of one version, `/tenants/{id}/advice/risk-questionnaire/versions/{number}`.
+- A button "Advice" on the tenant detail, and one sentence on the new tenant form.
+
+**Out**
+
+- A draft of a questionnaire, a copy from another Tenant, an import from a file (risk-profiles §2).
+- A TenantAdmin who writes the questionnaire or the setting (roadmap Q6). The Adviser Portal reads both.
+- The assumptions of a projection (AD9), the disclosure texts (AD7) and the review interval of advice (AD10), which will be groups of this page when their specs exist.
+- The advice records and the assignments of a Tenant. A SystemAdmin holds no advice permission (advice-records R2).
+- Any check of whether a questionnaire is a good one (risk-profiles R11).
+
+---
+
+## Routes
+
+Routes in **bold** are new.
+
+| Path | Who | Notes |
+| --- | --- | --- |
+| **`/tenants/{id}/advice`** | SystemAdmin | The advice settings and the questionnaire of the Tenant. Reached from the tenant detail page |
+| **`/tenants/{id}/advice/risk-questionnaire/new`** | SystemAdmin | The form of a new version |
+| **`/tenants/{id}/advice/risk-questionnaire/versions/{number}`** | SystemAdmin | One version, read only |
+| `/tenants/{id}` | SystemAdmin | Gains the button "Advice" beside "Due diligence" |
+| `/tenants/new` | SystemAdmin | Gains one sentence under the form |
+
+Another role that reaches a new page is shown `/forbidden`, as for every Back Office page (BO3).
+
+---
+
+## The page Advice
+
+It opens with `GET /tenants/{id}` and `GET /tenants/{id}/risk-questionnaire`. The heading is "Advice" with the name of the Tenant as a link to `/tenants/{id}`. A Tenant that is not found shows the failure, as the tenant detail page does.
+
+### Assignments
+
+The rules S2 to S5 of [back-office-due-diligence.md](back-office-due-diligence.md) hold for this group: its Save sends `PUT /tenants/{id}` with `name`, `rowVersion` and `advice`, whole, and no other setting of the Tenant; after a 204 the page reads the item again and says "Saved."; a 400 `errors.Advice` is shown at the group, and a 409 above it.
+
+| Field | Member | Notes |
+| --- | --- | --- |
+| "Assign a portfolio only on advice" (a checkbox) | `assignmentNeedsAdvice` | Under it: "While this is on, a portfolio is assigned to an account only when the assignment names a recommendation for that account and that portfolio, from advice that is in force, was given within the months below, and was accepted by the customer. Assignments that exist are not touched, and no rebalance is stopped." |
+| "Advice may be this many months old" | `adviceMonths` | A whole number from 1 to 120. Shown always, and read by the platform only while the checkbox is on |
+
+Turning the checkbox on and pressing Save first asks: "Turn this on for <tenant>? From then the people of the firm can assign a portfolio only with advice. Check with the firm that it records its advice on the platform." Turning it off asks nothing.
+
+### Risk questionnaire
+
+Read only on this page.
+
+- "Version <n>: <name>", with "written <instant>" or, for version 1, "the example that comes with the platform". For version 1 a notice: "This firm still has the example questionnaire. It shows the shape. Nobody has tested whether it measures anything, and the firm should have its own."
+- "Risk profiles, from the least risk to the most": a table of Name, Description, "From a score of" (`scoreFrom`, or "Set by a person only").
+- "Questions": each with its number, its kind in words ("Counts towards the score", "Can lower the profile"), its text, and its answers as a table of Answer, Score, Ceiling.
+- "The lowest possible score is <a> and the highest is <b>."
+- "Earlier versions": a link per number below the current one, to its page. With none the line is left out.
+- The button "Write a new version".
+
+### The page of a version
+
+The questionnaire block of the page Advice, read from `GET …/versions/{number}`, with the heading "Version <n> of the risk questionnaire of <tenant>" and, when it is not the current one, "This version is no longer the current one. The assessments that answered it still read by it." No action.
+
+---
+
+## The form of a new version
+
+`/tenants/{id}/advice/risk-questionnaire/new`. It reads the current version and starts with its content, so a small change is a small edit. It holds one document and sends it whole (risk-profiles R12).
+
+| Part | Fields | Notes |
+| --- | --- | --- |
+| Name | "Name of this version" | Required, at most 100 characters. It starts empty: the name of the example is not carried over |
+| Profiles | Rows of Name, Description and "From a score of", with "Add a profile", a remove button and up and down buttons on each | 2 to 10 rows, in the order from the least risk to the most. "From a score of" may be empty: "Set by a person only" |
+| Questions | Cards, each with its kind (two choices), its text, and its answers as rows; "Add a question", a remove button and up and down buttons on each card | 1 to 40 cards |
+| Answers of a question | Rows of the text and, for a question that counts towards the score, "Score" (0 to 100), or, for one that can lower the profile, "Ceiling" (a select of the profiles of the form, and "None") | 2 to 6 rows |
+
+- Renaming a profile renames it in every ceiling select of the form. Removing a profile that an answer names as its ceiling sets that answer to "None" and says so at the answer.
+- Under the profiles: "The first profile that has a score starts at 0, and the scores rise down the list." Under the questions: "The platform adds up the scores of the answers. An answer with a ceiling can only lower the profile; it never adds to the score."
+- The page checks what it can before it sends, each with a sentence at its part: a name; 2 to 10 profiles with names used once; a first score of 0 and rising scores; at least one question that counts towards the score; 2 to 6 answers on each question; a text on every row. Every other check is the server's, and a 400 at `errors.Name`, `errors.Profiles` or `errors.Questions` is shown at its part with the server's sentence.
+
+**Try answers.** A panel beside the questions: one select per question with its answers, and the outcome under them. It sends nothing while the form differs from a stored version: the outcome is worked out by the page for the document in the form, and the panel says "Worked out here, for the questions as you have them now. The platform works it out again when an adviser records an assessment." (point 4).
+
+**Save.** It first reads `GET /portfolios?tenantId=<id>` and compares the profile names of the form with the suited profiles of the firm's portfolios. When a name that a portfolio states is not in the form, a step lists each such portfolio with the names it would lose: "These portfolios name a risk profile that this version does not have. The name stays on the portfolio and is marked as no longer on the firm's list, until a person of the firm states its purpose again." with "Save anyway" and "Back to the form". Then it sends `PUT …/risk-questionnaire` with `replaces`, the number of the version the form was read from.
+
+- After a 204 the page opens `/tenants/{id}/advice` and says "Version <n> is now the firm's questionnaire. The assessments that exist are not changed."
+- A 409 says "Someone wrote a new version while this form was open. Open the new version and make your change again." with a link to the page Advice. What was typed stays on the screen until the person leaves.
+
+---
+
+## The tenant pages
+
+- `/tenants/{id}` gains the button "Advice" beside "Due diligence", which opens `/tenants/{id}/advice`.
+- `/tenants/new` gains one sentence under the form: "A new tenant starts with the example risk questionnaire and with assignments that need no advice. Both are changed on its Advice page."
+
+---
+
+## Acceptance (BO-A)
+
+| ID | Behaviour |
+| --- | --- |
+| BO-A1 | `/tenants/{id}/advice` opens with `GET /tenants/{id}` and `GET /tenants/{id}/risk-questionnaire`, and shows "Advice" with the name of the Tenant as a link to its page. A Tenant that is not found shows the failure. |
+| BO-A2 | The group Assignments shows the checkbox and the months from `advice`. Its Save sends `PUT /tenants/{id}` with `name`, `rowVersion` and `advice`, and with every other setting of the Tenant left out or `null`. After the 204 the page reads the item again and says "Saved.". |
+| BO-A3 | Turning the checkbox on asks its question before the Save is sent, and turning it off asks nothing. The months field takes a whole number from 1 to 120, and the Save is disabled while it is empty. |
+| BO-A4 | A 400 `errors.Advice` is shown at the group with the server's sentence, and a 409 above it as "This tenant changed. Reload the page.". |
+| BO-A5 | The questionnaire block shows the version with its name and when it was written, the profiles in their order with "Set by a person only" for one with no score, each question with its kind in words and its answers with a score or a ceiling, and the lowest and the highest score. |
+| BO-A6 | For version 1 the block says that it is the platform's example, with its notice. For a written version there is no notice. |
+| BO-A7 | "Earlier versions" links every number below the current one. The page of a version shows that version read only, and says that it is no longer current when it is not. |
+| BO-A8 | The form opens with the content of the current version and an empty name. Profiles and questions can be added, removed and moved, within their limits. |
+| BO-A9 | Renaming a profile renames it in every ceiling select. Removing a profile sets the answers that named it to "None" and says so. The kind of a question decides whether its answers show a score or a ceiling. |
+| BO-A10 | The page shows its own sentences for the checks it makes and does not send while one fails. A 400 of the server is shown at the part of its key. |
+| BO-A11 | "Try answers" shows the score, the profile of the score, the ceiling with its questions and the worked-out profile for the document in the form, with its sentence, and sends no call. Its outcome equals what the server's preview gives for the same document once it is stored. |
+| BO-A12 | Save reads the portfolios of the Tenant. With a portfolio whose suited profile is not in the form it shows the step with each portfolio and name; without one it sends at once. |
+| BO-A13 | Save sends the whole document with `replaces`. After the 204 the page Advice shows the new version and its sentence. A 409 shows its sentence and the link. |
+| BO-A14 | The tenant detail shows the button "Advice", and the new tenant form its sentence. |
+| BO-A15 | A caller who is not a SystemAdmin is shown `/forbidden` on the three routes. |
+| BO-A16 | No page of this cut holds the words "valid", "validated", "suitable" or "compliant". |
+
+---
+
+## Tests
+
+The Back Office tests of `tests/Application.FunctionalTests/BackOffice` will be the executable form of the rows, as for [back-office-due-diligence.md](back-office-due-diligence.md): what a page does over the interactive circuit is tested in plain classes.
+
+| Rows | Where |
+| --- | --- |
+| BO-A2, BO-A13 | `BackOfficeApiTests.cs`: the PUT of the group with what it leaves out; the PUT of a questionnaire with `replaces`; the read of a version |
+| BO-A8 to BO-A10, BO-A12 | A test class for the form model of a questionnaire: its start from a version, the moves and the limits, a rename and a removal of a profile, the checks with their sentences, the document it sends, and the portfolios that would lose a name |
+| BO-A11 | A test class for the try-out, which gives the same outcome as `RiskQuestionnaireVersion.Outcome` for the starting questionnaire and for a written one |
+| BO-A3 | A test class for the form model of the group |
+| BO-A1, BO-A5 to BO-A7, BO-A14 | `BackOfficePageTests`, a partial file for this cut: the prerendered pages over the stub, for a Tenant on the starting values and for one with a written version |
+| BO-A4 | `BackOfficeValidationErrorsTests.cs` |
+| BO-A15 | `BackOfficeForbiddenTests.cs` |
+| BO-A16 | A test that reads the sources of the pages for the words |
+
+Do not re-prove here what the server decides: the shape of a version, what a set of answers gives, the stale `replaces`, the gate of the setting.
+
+### Suggested cuts
+
+| Cut | What | Rows | Needs |
+| --- | --- | --- | --- |
+| 1 | The page Advice with the questionnaire block, the page of a version, the button and the sentence | BO-A1, BO-A5 to BO-A7, BO-A14, BO-A15 | Landed |
+| 2 | The form of a new version, its checks and its save | BO-A8 to BO-A10, BO-A13 | Landed |
+| 3 | The try-out, and the step of the portfolios | BO-A11, BO-A12 | Landed |
+| 4 | The group Assignments | BO-A2 to BO-A4 | advice-assignments landed |
+| 5 | The words | BO-A16 | |
+
+---
+
+## Points confirmed
+
+Each point states the recommendation, which the sections above are written by, and the alternative. All nine were confirmed on 2026-12-23, as recommended.
+
+1. **One page "Advice" of a Tenant, beside "Due diligence".** Recommended: the roadmap asks for "the settings of a Tenant for advice", and the later items add groups to it (AD7, AD9, AD10). Alternative: the two settings as a seventh group of the due diligence page, which mixes two laws on one page (roadmap P3).
+2. **The questionnaire is read on the page and written on a form of its own.** Recommended: it is a large document that becomes a version when it is saved, so it has no Save per part. Alternative: an editor on the page itself.
+3. **The form starts from the current version, with an empty name.** Recommended: most changes are small, and a version named "Starting example" that a firm changed would mislead. Alternative: an empty form.
+4. **The try-out is worked out by the page.** Recommended: the server's preview takes answers to the stored current version only (risk-profiles R19), and the person wants to try the questions they are writing. The Back Office does not reference the Domain assembly, so the page repeats the four rules of an outcome (risk-profiles R15 to R18) in a plain class of its own, and a test in the functional test project, which references both, holds it equal to `RiskQuestionnaireVersion.Outcome`. Alternative A: a server change, so that the preview takes a document that is not stored. Alternative B: no try-out until the version is saved, then the server's preview on the page Advice.
+5. **The page says which portfolios name a profile that the new version drops, and saves anyway.** Recommended: a new version changes no portfolio (risk-profiles R13), and the name stays and is marked. The firm should hear it before, and the write is not refused. This is the open point of the portfolio purpose spec. Alternative: no step.
+6. **The page checks the shape it can check, and the server the rest.** Recommended: a sentence at the part is better than a round trip for a missing name. Alternative: the server only.
+7. **Turning the setting on asks once.** Recommended: it is the one setting of advice that stops something, and with it on a firm that names no advice cannot assign. Alternative: no question, as the other settings of a Tenant have none.
+8. **A SystemAdmin reads no advice record here.** Recommended: the role holds no advice permission. Alternative: a count of the firm's assignments with no advice beside the setting, which needs a read that does not exist.
+9. **No seed.** Recommended: every seeded Tenant keeps the starting questionnaire and the setting off, so that the portals show the first day of a firm. Alternative: the rich seed writes a version 2 for the demo Tenant.
+
+### Found while writing
+
+- **The Back Office host does not reference the Domain assembly.** It references `Shared` and `ServiceDefaults` only, and calls `webapi` for everything else. So the try-out is a second copy of four small rules, held equal to the first by a test (point 4).
+- **A ceiling is the name of a profile of the same document.** The form keeps it as a reference to a row, so that a rename follows; the document it sends holds the name (risk-profiles R10).
+- **The name of version 1 is "Starting example".** The form does not carry it over (point 3).
+- **`adviceMonths` is stored while the setting is off.** The page shows it always, so that turning the setting on does not surprise with a value nobody saw.
+- **A SystemAdmin reads the portfolios of a Tenant with `tenantId`** (portfolios R17), which is what the step of point 5 uses.
+
+---
+
+## Still open
+
+- A TenantAdmin who writes the questionnaire (roadmap Q6).
+- A draft, and a try-out of a version by an Adviser before it is in force.
+- How many assessments answered each version, on the page of a version.
+- The later groups of this page: disclosure (AD7), the assumptions of a projection (AD9), the review of advice (AD10).
+
+---
+
+## Changes to other docs
+
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+
+| Doc | Change |
+| --- | --- |
+| [back-office.md](back-office.md) | Routes: the three routes. The tenant detail has the button "Advice" |
+| [README.md](README.md) | The row of this file |
+| [back-office-due-diligence.md](back-office-due-diligence.md) | "The tenant pages": the button "Advice" is beside "Due diligence". No rule changes |
+| [features/risk-profiles.md](../features/risk-profiles.md) | §9: the Back Office page of a questionnaire is this file. "Still open": the draft stays open. History row |
+| [features/portfolio-purpose.md](../features/portfolio-purpose.md) | "Still open": the page that says how many portfolios name a dropped profile is this file. History row |
+| [features/advice-assignments.md](../features/advice-assignments.md) | §9: the form of the setting is this file. History row |
+| [features/tenants.md](../features/tenants.md) | R32, R33: the pages that write them |
+| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 step 6 and its list of portal specs: accepted |
+| [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-23 | Written, for review. Nine points wait for confirmation |
+| 2026-12-23 | Accepted. The nine points confirmed, as recommended; "Changes to other docs" made. Not landed |

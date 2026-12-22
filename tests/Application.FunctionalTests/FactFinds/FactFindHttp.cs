@@ -20,6 +20,11 @@ internal static class FactFindHttp
 
     public static string Path(Guid customerId) => $"/users/customers/{customerId}/fact-find";
 
+    /// <summary>Advice-records R41: the staff read of one version.</summary>
+    public static string VersionPath(Guid customerId, int number) => $"{Path(customerId)}/versions/{number}";
+
+    public static string MyVersionPath(int number) => $"{MePath}/versions/{number}";
+
     public static Task<HttpResponseMessage> Send(HttpMethod method, string path, string? accessToken, object? body = null) =>
         AccountHttp.Send(method, path, accessToken, body);
 
@@ -120,6 +125,14 @@ internal static class FactFindHttp
                 row.GetProperty("debts").GetDecimal()))
             .ToArray();
 
+    /// <summary>Advice-records R41: the versions of the fact find, as the read orders them.</summary>
+    public static (int Number, DateTimeOffset? KeptAt)[] Versions(JsonElement item) =>
+        item.GetProperty("versions").EnumerateArray()
+            .Select(row => (
+                row.GetProperty("number").GetInt32(),
+                row.GetProperty("keptAt").ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : row.GetProperty("keptAt").GetDateTimeOffset()))
+            .ToArray();
+
     /// <summary>R24: what the reads of a Customer with no fact find share.</summary>
     public static void ShouldHoldNothing(JsonElement item)
     {
@@ -130,6 +143,8 @@ internal static class FactFindHttp
 
         Missing(item).ShouldBe(AllMissing);
         item.GetProperty("totals").GetArrayLength().ShouldBe(0);
+        item.GetProperty("kept").GetBoolean().ShouldBeFalse();
+        Versions(item).ShouldBeEmpty();
     }
 
     /// <summary>R24: the staff item of a Customer with no fact find.</summary>

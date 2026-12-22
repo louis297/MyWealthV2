@@ -14,7 +14,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 /// A field the spec does not name is refused. A class, not a record, with a <see cref="ToString"/> that names the Customer
 /// only, so the request log prints none of its values (R35).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.AdviceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class RecordRiskProfileAssessmentCommand : IRequest<Guid>
 {

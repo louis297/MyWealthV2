@@ -38,7 +38,7 @@ public class GetMyFactFindTests : TestBase
 
         var mine = await GetMineAsync(world.CustomerToken.AccessToken);
 
-        foreach (var field in new[] { "version", "situation", "needs", "experience", "goals", "missing", "totals", "updatedAt" })
+        foreach (var field in new[] { "version", "situation", "needs", "experience", "goals", "missing", "totals", "updatedAt", "kept", "versions" })
         {
             mine.GetProperty(field).GetRawText().ShouldBe(staff.GetProperty(field).GetRawText(), field);
         }

@@ -48,19 +48,21 @@ public class RolePermissionsComplianceTests
     }
 
     [Test]
-    public void AComplianceOfficer_HoldsTheSeventeen_AndNoOther([Values] bool reserved)
+    public void AComplianceOfficer_HoldsTheEighteen_AndNoOther([Values] bool reserved)
     {
-        string[] seventeen =
+        string[] eighteen =
         [
             .. TheNine, Policies.DueDiligenceManage, Policies.TenantsRead, Policies.UsersMe,
             Policies.AccountsRead, Policies.TransactionsRead, Policies.WithdrawalsRead,
-            Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead
+            Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead,
+            // Advice-records R2: the eighteenth.
+            Policies.AdviceRead
         ];
 
         var held = AllPolicies().Where(policy => RolePermissions.Has(UserRole.ComplianceOfficer, policy, reserved));
 
         held.OrderBy(name => name, StringComparer.Ordinal)
-            .ShouldBe(seventeen.OrderBy(name => name, StringComparer.Ordinal));
+            .ShouldBe(eighteen.OrderBy(name => name, StringComparer.Ordinal));
     }
 
     [Test]

@@ -1065,7 +1065,7 @@ Invariants: an arrangement, the verifications and the files that name it are of 
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `FactFind` | Aggregate, at most one per Customer | Tenant, Customer, its versions and its goals, `RowVersion`. `Open(tenant, customer, by, at)` creates it with version 1. `Record(content, by, at)` replaces the content of the working version. `Missing()` lists the parts that hold nothing; `Totals()` sums the lines per currency and kind |
-| `FactFindVersion` | Entity, child | `Number`; four parts, each with the day the Customer said it: the situation (its lines, `SavingsPerYear` as `Money?`, a note), the needs, the experience, and what the version says of each goal; who last wrote it and when. No state in this slice |
+| `FactFindVersion` | Entity, child | `Number`; four parts, each with the day the Customer said it: the situation (its lines, `SavingsPerYear` as `Money?`, a note), the needs, the experience, and what the version says of each goal; who last wrote it and when. `KeptAt`, set once when given advice first rests on it (§8.45) |
 | `FactFindLine` | Entity, child of a version | `Position`, `Kind`, `Name`, `Amount` as `Money` |
 | `FactFindGoal` | Entity, child of the fact find | `PublicId`. The goal as a thing that stays across versions |
 | `FactFindGoalStatement` | Entity, child of a version | The goal, `Position`, `Name`, `Amount` as `Money?`, `TargetDate`, `Importance` |
@@ -1111,6 +1111,42 @@ Invariants: a version belongs to one Tenant, its number is used once there and t
 | `AssetMix` | Value object | `Shares` (category and share), `NotCategorised`, `GrowthShare` (`decimal?`). `AssetMix.Of(lines)` takes each target weight with the rows of its Instrument |
 
 Invariants: an Instrument has at most one row per category, each percentage is a whole number from 1 to 100, and with at least one row they add up to 100; an Instrument with an `Other` row has a note, and one with no row has none; a row belongs to the Tenant of its Instrument and a suited profile to the Tenant of its portfolio; a portfolio has at most 10 suited profiles and no name twice without regard to case; `PurposeStatedAt` is set once a purpose was written and is never cleared; the shares of an asset mix and its `NotCategorised` add up to 100, and `GrowthShare` is `null` exactly when `NotCategorised` is above 0; `AssetMix.Of` and `MatchFor` read no clock and no store. That each suited profile is on the firm's list when it is written is held by Application; afterwards the list may change without the portfolio. No domain event.
+
+### 8.45 Advice record (accepted and landed 2026-12-23 — advice-records slice)
+
+[features/advice-records.md](features/advice-records.md) §5. One piece of advice that a person of the firm gave to a Customer, and what it rested on. It is beside the `User`, the fact find of §8.42, the risk profile of §8.43 and the due diligence record of §8.31. It reads the fact find, the current assessment, the portfolios of §8.44 and the accounts when it is given, and it changes one thing outside itself: it marks a version of the fact find as kept.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AdviceRecord` | Aggregate, none, one or many per Customer | Tenant, Customer, `Status`, `Title`, the scope (a text, the limits, the day they were explained), `Replaces`, `ChangeFromEarlier`, its recommendations, `OtherAdvice`, the firm's part (`Conflicts`, `ExtraCare`), who last wrote and when, what a give keeps, its decisions, the withdrawal, `RowVersion`. `Open(…)` creates it in preparation; `Write(content, references, by, at)` replaces the content; `Needs(basis)` says what it still needs, and `GiveRefusals(basis, givenOn)` why it cannot be given; `Give(basis, givenOn, channel, by, adviser, at)` fixes it; `Decide(…)` adds a decision; `Withdraw(by, at, note)` |
+| `AdviceRecordContent` | Value | What a write carries. `Refusals()` holds the shape with every message |
+| `AdviceRecommendation` | Entity, child | `PublicId`, `Position`, the account or none (a new account), `Action`, the portfolio or none, the goals it serves, six texts (reasons, benefits, risks, alternatives, what changes, the reason for a departure); after the give `ProfileMatch`, the portfolio as it was, and the portfolio the account followed |
+| `AdviceDecision` | Entity, child | `Outcome`, `DecidedOn`, `Channel`, `Understanding`, `Note`, who recorded it with the name, when. Never changed |
+| `AdviceBasis` | Value | What the give is handed, read by Application in its transaction: the working version of the fact find or none, the current assessment with its profile or none, the net worth, and for each recommendation the account's status and Active assignment, the portfolio as its read gives it and the answer of `Portfolio.MatchFor` |
+| `AdviceRecordStatus` | Enum | `InPreparation`, `Given`, `Withdrawn` |
+| `AdviceAction` | Enum | `Assign`, `Keep`, `Change`, `Remove` |
+| `ProfileMatch` | Enum | `Named`, `NotNamed`, `NotStated`, `NoProfile`. `ProfileMatches.Of(match, hasProfile)` maps a `SuitedProfileMatch` |
+| `AdviceChannel` | Enum | `InPerson`, `Phone`, `VideoCall`, `Email`, `Post`, `Other` |
+| `AdviceOutcome` | Enum | `Accepted`, `Declined`, `AcceptedInPart` |
+| `AdviceGap` | Enum | What a record still needs before it is given, on the record and on a recommendation |
+| `FactFind`, `FactFindVersion` | Aggregate, entity (§8.42) | `FactFindVersion.KeptAt`. `FactFind.Keep(at)` marks the working version; `FactFind.Record` starts a new version with the same content when the working version is kept |
+
+Invariants: an advice record and its Customer are of one Tenant. A record in preparation keeps nothing of a give and has no decision and no withdrawal. A record that is `Given` or `Withdrawn` has a given day, a channel, a time, a person and an Adviser with their names, a scope with a text and a day that is not after the given day, and a recommendation or other advice; each of its recommendations has reasons and risks, a `Change` and a `Remove` say what changes, a recommendation with the match `NotNamed` has a departure reason, and a recommendation with a portfolio has a profile match and the portfolio as it was. An `Assign` and a `Change` have a portfolio and a `Remove` has none; a recommendation for a new account is an `Assign`; a record names an account at most once. The content of a record that is not in preparation never changes, and its decisions only grow. A record is withdrawn at most once, from `Given`. A record replaces at most one record, of the same Customer. A kept version of a fact find never changes, and a fact find has at most one version that is not kept. `Needs` and `ProfileMatches.Of` read what they are given and nothing else. Whether a given record is replaced is worked out at a read and is not stored. That a named account is the Customer's, that a portfolio is the Tenant's and that a replaced record is in force are held by Application. No domain event.
+
+
+An assignment that follows advice (accepted 2026-12-23, not landed; [features/advice-assignments.md](features/advice-assignments.md) §5) adds to this section, to the `AccountPortfolioAssignment` of the portfolios slice, to the order of §8.16 and to the Tenant:
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AccountPortfolioAssignment` | Entity (existing) | `RemovedAt`, `RemovedBy`, `RemovalKind`, and its advice lines. `Assign(…, link)` starts with a line when one is given; `Remove(kind, by, at)`; `LinkAdvice(recommendation, note, by, at)` adds a line to an Active assignment; `AdviceStatus(recordState)` gives the status of the link |
+| `AssignmentAdviceLink` | Entity, child of an assignment | The recommendation or none, `Note`, who added it with the name, when. Never changed |
+| `AssignmentRemovalKind` | Enum | `Unassigned`, `Replaced`, `PortfolioDisabled` |
+| `AdviceLinkStatus` | Enum | `NoAdvice`, `Follows`, `Differs`, `NotInForce` |
+| `AdviceSettings` | Value object, on `Tenant` | `AssignmentNeedsAdvice`, `AdviceMonths` (1 to 120). `Tenant.Advice`, `SetAdvice`; `Create` gives `false` and 12 |
+| `AdviceGate` | Static | `Check(settings, recommendation, portfolio, givenOn, decision, today)`: nothing, or which condition of the gate failed. A pure function |
+| `Order.AdviceRecordId` | Member | The advice record an order names, set at the placement and never changed |
+
+Invariants: a line belongs to one assignment and its Tenant, holds a recommendation, a note or both, is added only to an Active assignment and is never changed or removed; an assignment removed after that spec lands has a time and a kind, and an Active one has neither; `AdviceStatus` and `AdviceGate.Check` read what they are given and nothing else. That a recommendation is of the account's Customer, that its record is in force and that a recommendation for a new account serves one account are held by Application. No domain event is added.
 
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
@@ -1264,3 +1300,6 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-22 | The risk profile landed (§8.43; [features/risk-profiles.md](features/risk-profiles.md)) as written. `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` say what cannot be recorded, each with its field and its message (`RiskProfileRefusal`); `Record` throws on the same refusals |
 | 2026-12-23 | Portfolio purpose and asset categories (§8.44, with pointers in §8.4): `AssetCategory`, `InstrumentAssetCategory` and `Instrument.SetAssetCategories`; `PortfolioSuitedProfile`, `Portfolio.StatePurpose` and `MatchFor`, `SuitedProfileMatch`; `AssetMix`. Accepted, not landed. No event ([features/portfolio-purpose.md](features/portfolio-purpose.md)) |
 | 2026-12-23 | The portfolio purpose and the asset categories landed (§8.44; [features/portfolio-purpose.md](features/portfolio-purpose.md)) as written. `Instrument.AssetCategoryRefusals` and `Portfolio.PurposeRefusals` say what cannot be stated, each with its field and its message; the two methods throw on the same refusals |
+| 2026-12-23 | Advice record (§8.45, with `KeptAt` in §8.42): `AdviceRecord` with `AdviceRecommendation` and `AdviceDecision`; `AdviceRecordContent`, `AdviceBasis`; `AdviceRecordStatus`, `AdviceAction`, `ProfileMatch`, `AdviceChannel`, `AdviceOutcome`, `AdviceGap`; `FactFind.Keep` and a fact find with more than one version. Accepted, not landed. No event ([features/advice-records.md](features/advice-records.md)) |
+| 2026-12-23 | An assignment that follows advice (§8.45): the advice lines of `AccountPortfolioAssignment` with `AssignmentAdviceLink`, its removal with `AssignmentRemovalKind`, `AdviceLinkStatus`, `AdviceSettings` on `Tenant`, `AdviceGate`, `Order.AdviceRecordId`. Accepted, not landed. No event ([features/advice-assignments.md](features/advice-assignments.md)) |
+| 2026-12-23 | The advice record landed (§8.45; [features/advice-records.md](features/advice-records.md)) as written. What a record still needs is a list of `AdviceNeed`, each an `AdviceGap` with the field and the message that a give answers; `Needs` is on the record and on a recommendation. `FactFind.Record` takes the goals that advice in preparation names, and keeps their rows |

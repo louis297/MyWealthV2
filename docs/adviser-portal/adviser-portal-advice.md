@@ -1,0 +1,367 @@
+---
+title: Adviser Portal — Advice tab: fact find and risk profile
+status: accepted
+language: en
+created: 2026-12-23
+updated: 2026-12-23
+related:
+  - README.md
+  - frontend-conventions.md
+  - adviser-portal.md
+  - adviser-portal-page-structure.md
+  - adviser-portal-page-pass.md
+  - adviser-portal-due-diligence.md
+  - adviser-portal-advice-records.md
+  - ../roadmaps/advice-roadmap.md
+  - ../features/fact-finds.md
+  - ../features/risk-profiles.md
+  - ../features/advice-records.md
+  - ../features/net-worth.md
+  - ../features/compliance-role.md
+  - ../features/customers.md
+  - ../features/rich-demo-seed.md
+  - ../features/bff-adviser-portal.md
+  - ../customer-portal/customer-portal-advice.md
+  - ../backoffice/back-office-advice.md
+  - ../glossary.md
+---
+
+# Adviser Portal — Advice tab: fact find and risk profile
+
+Portal cut for what advice rests on: the fact find of a Customer and the risk profile. It is the first of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), "pages for the first five items", and it draws the items **AD1** and **AD2**. It consumes [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22). Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `AV` in the Adviser Portal.
+
+Since AD1 and AD2 a firm can write a fact find and record a risk profile assessment over the API only. No page shows either.
+
+This cut adds a tab **Advice** to the customer page, with two sections, and the pages under it: the form of the fact find, the form that records an assessment, and the page of one assessment. The advice records are a third section of the same tab, drawn by [adviser-portal-advice-records.md](adviser-portal-advice-records.md).
+
+It needs **one server change**, in "Server part": the rich seed gives some of its Customers a fact find and an assessment. No route, table, permission or problem code.
+
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. Every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+
+Nothing on a page of this cut says that a fact find is enough for advice, that a questionnaire measures anything, or that a profile suits a Customer (fact-finds R33; risk-profiles R37; roadmap P6). A page says what the Customer told the firm, what the answers add up to by the firm's own table, and what a person of the firm set.
+
+Backend prerequisites (landed):
+
+- `GET` and `PUT /users/customers/{customerId}/fact-find` (fact-finds R23 to R26).
+- `GET /users/customers/{customerId}/risk-profile`, `GET …/risk-profile/assessments/{assessmentId}`, `POST …/risk-profile/assessments` and `POST …/assessments/{assessmentId}/withdraw` (risk-profiles R21, R26, R29, R30).
+- `GET /tenants/{tenantId}/risk-questionnaire` and `POST …/risk-questionnaire/preview` (risk-profiles R14, R19).
+- `GET /currencies` for the currency of a line.
+
+Session stays the BFF cookie. All calls go through `/api`.
+
+---
+
+## Current slice
+
+**In**
+
+- On the customer page, the tab **Advice** (`/customers/:id/advice`), third in the row.
+- Its section **Fact find**: the four parts with the day of each, what is missing, the sums of the lines, and the net worth the platform holds beside them.
+- The form of the fact find (`/customers/:id/advice/fact-find/edit`).
+- Its section **Risk profile**: the risk profile of the Customer with the assessment it comes from, and every assessment the Customer has.
+- The form that records an assessment (`/customers/:id/advice/risk-profile/new`), with the preview of what the answers give.
+- The page of one assessment (`/customers/:id/advice/risk-profile/assessments/:assessmentId`), with its withdrawal.
+- The server part.
+
+**Out**
+
+- The advice records, their forms and their list: [adviser-portal-advice-records.md](adviser-portal-advice-records.md). The page of one version of a fact find is there too, since a kept version comes with the advice record.
+- The risk questionnaire as a page that a SystemAdmin writes: [back-office-advice.md](../backoffice/back-office-advice.md). This portal reads it.
+- What the Customer reads: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md).
+- A mark on the Customers list for a Customer with no fact find or no risk profile, and a filter (fact-finds R28; risk-profiles R32).
+- A fold of the lines of a fact find into one currency (fact-finds point 6).
+- A comparison of a part of the fact find with an answer of an assessment (risk-profiles R34).
+- A projection of a goal (AD9), and a notice that a fact find or a profile is old (AD10).
+- A draft of an assessment that is saved before it is recorded. The form keeps what was chosen while it is open and nowhere else.
+
+---
+
+## Routes
+
+Routes in **bold** are new.
+
+| Path | Who | Notes |
+| --- | --- | --- |
+| **`/customers/:id/advice`** | TenantAdmin, Adviser, ComplianceOfficer | The tab Advice |
+| **`/customers/:id/advice/fact-find/edit`** | TenantAdmin, Adviser | The form of the fact find |
+| **`/customers/:id/advice/risk-profile/new`** | TenantAdmin, Adviser | The form that records an assessment |
+| **`/customers/:id/advice/risk-profile/assessments/:assessmentId`** | as the tab | The page of one assessment |
+| `/customers/:id` and its other tabs | as today | The tab row gains Advice |
+
+- The customer page has the tabs **Accounts**, **Due diligence**, **Advice**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order: seven. For a ComplianceOfficer: **Due diligence**, **Advice**, **Accounts** and **Bank accounts**, read only. The limit of [adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS7 becomes seven (point 1).
+- Every page of this cut shows the header of the Customer and the tabs with Advice current, and the nav item Customers is current (PS34). The forms are pages of their own and return to the tab (PS8).
+- A person **may write** when their role is TenantAdmin or Adviser. A ComplianceOfficer reads: the tab shows no action for the role, the two form routes show the sentence "Your role reads this and does not change it.", and the page sends no write.
+- A Customer the caller cannot see is the "Not found" of the customer page, as today.
+
+---
+
+## Session
+
+Unchanged. A ComplianceOfficer opens the tab and the page of an assessment; they join the routes of compliance-role R23.
+
+---
+
+## Calls
+
+`C` stands for `/users/customers/{customerId}`. `T` stands for `/tenants/{tenantId}` with the Tenant of the signed-in person.
+
+| Call | When | Notes |
+| --- | --- | --- |
+| `GET C/fact-find` | The tab; the form | The whole item, with `missing`, `totals` and `netWorth` |
+| `PUT C/fact-find` | "Save" of the form | The whole document, with the `rowVersion` of the read |
+| `GET C/risk-profile` | The tab | `current`, `assessments`, `currentQuestionnaireVersion` |
+| `GET C/risk-profile/assessments/{assessmentId}` | The page of an assessment | |
+| `GET T/risk-questionnaire` | The form of an assessment | The current version |
+| `POST T/risk-questionnaire/preview` | "Work out" on that form | `{ version, answers }`; stores nothing |
+| `POST C/risk-profile/assessments` | "Record" | Returns `{ id }` |
+| `POST C/risk-profile/assessments/{assessmentId}/withdraw` | "Withdraw", with a note | |
+| `GET /currencies?enabledOnly=true` | The form of the fact find | The currency of a line |
+
+All of them are under the prefixes `/users`, `/tenants` and `/currencies`, which the BFF proxies. The tab sends the two reads of its sections and no other (PS5). They are read again each time the tab is opened (DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md)).
+
+---
+
+## Words
+
+| Value | Shown as |
+| --- | --- |
+| `missing`: `FinancialSituation`, `Needs`, `Goals` | "Financial situation", "Needs", "Goals" |
+| Kind of a line: `Income`, `Spending`, `Asset`, `Debt` | "Income (a year)", "Spending (a year)", "Asset", "Debt" |
+| Importance of a goal: `Essential`, `Important`, `NiceToHave` | "Essential", "Important", "Nice to have" |
+| Kind of a question: `Tolerance`, `Capacity` | "Counts towards the score", "Can lower the profile" |
+| `departure`: `None`, `Lower`, `Higher` | nothing; "Set lower than the answers give"; "Set higher than the answers give" |
+| `aboveCeiling` `true` | "Above the ceiling that the answers set" |
+| `profileOnList` `false` | "This profile is no longer on the firm's list." |
+| An assessment that is current, in force and not current, withdrawn | "Current", "Earlier", "Withdrawn" |
+
+No word of this cut has a tone of attention or of success. A departure, a profile above the ceiling and a missing part are plain text: each says what the record holds, and none says that something is wrong (risk-profiles R28; fact-finds R20). The words "suitable", "appropriate", "valid" and "risk rating" are on no page of this cut (AV17).
+
+---
+
+## The tab Advice
+
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted 2026-12-23, not landed) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
+
+### Fact find
+
+| Shows | From | Notes |
+| --- | --- | --- |
+| "No fact find yet." and, for a person who may write, the button "Start the fact find" | `version` `null` | Nothing else of the section |
+| "Still missing: <names>." or "Every part holds something." | `missing` | Under it, always: "This says which parts hold something. It does not say that the facts are enough for a piece of advice." |
+| **Financial situation**: "Said on <day>", or "Not asked yet." | `situation` | |
+| A table of the lines: What, Kind, Amount | `situation.lines` | In the order of the read. The amount with its currency |
+| "Can put aside in a year: <amount>" | `situation.savingsPerYear` | Left out when `null` |
+| The note | `situation.note` | As paragraphs |
+| "Sums of the lines", one row per currency: Income, Spending, Assets, Debts | `totals` | Left out when empty. Nothing is subtracted and nothing is folded |
+| **Needs** and **Investment experience**: "Said on <day>" and the text, or "Not asked yet." | `needs`, `experience` | |
+| **Goals**: "Said on <day>" and a table: Goal, Importance, Amount in today's money, By | `goals.items` | An empty amount and an empty day are "—" |
+| **On the platform**: the folded total with its currency and time, and a link "Net worth" to the tab Accounts | `netWorth.folded`, `netWorth.asOf` | Under it: "What the customer holds in accounts with your firm and in accounts recorded here. Debts are not counted in it, so do not add it to the sums above." |
+| "Last changed <instant> by <name>" | `updatedAt`, `updatedBy` | |
+| "Edit the fact find" | | For a person who may write. Opens the form |
+
+### The form of the fact find
+
+`/customers/:id/advice/fact-find/edit`. It reads the fact find and sends the whole document, built from the read by one function, so that a part the form does not show is never cleared (fact-finds R25).
+
+| Field | Sends | Notes |
+| --- | --- | --- |
+| For each of the four parts, a checkbox "Asked" and a date "The customer said this on" | `null` for a part that is not ticked; `statedOn` | A part that is ticked for the first time gets today's date; the date of a part that exists is never changed by the form itself. Unticking a part that holds something asks: "This removes what is written in this part." |
+| Lines: rows of Kind, What, Amount, Currency, with "Add a line" and a remove button per row | `situation.lines` | The currency starts as the reporting currency of the Tenant. At most 50 rows; the 50th hides "Add a line" |
+| "Can put aside in a year": an amount and a currency | `situation.savingsPerYear` | Both empty sends `null` |
+| "Anything else about their situation" | `situation.note` | |
+| "What the customer needs" | `needs.text` | |
+| "What the customer has invested in before" | `experience.text` | The hint: "If they have never invested, say so." |
+| Goals: rows of Goal, Importance, Amount in today's money with a currency, By (a date), with "Add a goal" and a remove button | `goals.items` | A goal that was read keeps its `id`; a new row has none. At most 20 |
+
+- Under the lines: "Lines are for what is not an account here: a salary, a home, a mortgage. Accounts with your firm and accounts recorded here are counted from the platform." (fact-finds R10).
+- "Save" sends `PUT C/fact-find` and returns to the tab. A 400 is shown at its part by its key (`errors.Lines` under the lines, `errors.Goals` under the goals, and so on). A 409 shows the conflict notice of the portal and reads the fact find again; what was typed stays in the form.
+- "Cancel" returns to the tab and sends nothing.
+
+### Risk profile
+
+| Shows | From | Notes |
+| --- | --- | --- |
+| "No risk profile yet." and, for a person who may write, "Record an assessment" | `current` `null` | With earlier assessments that are all withdrawn, the table below is still shown |
+| "Risk profile: <profile>" with its description under it | `current.profile`, `current.profileDescription` | |
+| "From the answers the customer gave on <day>, to version <n> of your firm's questionnaire (<name>)." | `current.statedOn`, `questionnaireVersion`, `questionnaireName` | With a link "The answers" to the page of the assessment |
+| "The answers add up to <score>, which your firm's table reads as <profile>." | `score`, `scoreProfile` | |
+| "Answers <numbers> set a ceiling of <profile>." | `ceiling`, `ceilingFrom` | Left out with no ceiling |
+| The words of `departure`, `aboveCeiling` and `profileOnList`, and the reason | `reason` | Each only when it applies |
+| "Your firm's questionnaire is now version <n>. This assessment answers version <m>." | `currentQuestionnaireVersion` | Only when the two differ. It asks for nothing |
+| A table "Assessments": Said on, Profile, Compared with the answers, Recorded, Status | `assessments` | In the order of the read. A row opens the page of the assessment |
+| "Record an assessment" | | For a person who may write |
+
+### The form that records an assessment
+
+`/customers/:id/advice/risk-profile/new`. It reads the current questionnaire.
+
+- When `starting` is `true`, a notice at the top: "This is the example questionnaire that comes with the platform. Nobody has tested whether it measures anything. Your firm can have its own written." (risk-profiles R7, R37).
+- "The customer gave these answers on": a date, today to start.
+- Each question in the order of the version, with its text and one radio button per answer. The score and the ceiling of an answer are not shown beside it while the person asks the questions; a switch "Show what each answer counts for" shows them.
+- "Work out" is enabled when every question has an answer. It sends the preview and shows the outcome with the sentences of the section Risk profile. Changing an answer hides the outcome until "Work out" is pressed again.
+- After an outcome: "The profile you set" as a select of the profiles of the version, in the firm's order, starting at the worked-out profile. While it is the worked-out profile no reason is asked and `profile` is sent as `null`. With another, "Why you set another profile" is required. Under the select: "The platform works out a profile from your firm's own table. You set the profile, and you may set another with a reason."
+- "Anything else that was said": the note, with the hint "For a company or a trust, say who answered." (risk-profiles R4, R24).
+- "Record" is enabled once there is an outcome for the answers shown. It sends `POST C/risk-profile/assessments` and opens the page of the new assessment. A 400 `errors.QuestionnaireVersion` shows "Your firm's questionnaire changed while this form was open. Start again with the new questions." with a button that reads the questionnaire again and clears the answers. Any other 400 is shown at its field.
+- Nothing of the answers is kept when the form is left (AV16).
+
+### The page of one assessment
+
+`/customers/:id/advice/risk-profile/assessments/:assessmentId`.
+
+| Shows | From |
+| --- | --- |
+| "Assessment of <day>", with "Current", "Earlier" or "Withdrawn" | `statedOn`, `current`, `withdrawn` |
+| The sentences of the section Risk profile | the same fields |
+| A table of the answers: the question, the answer chosen, its score or its ceiling | `answers` |
+| The reason and the note | `reason`, `note` |
+| "Recorded <instant> by <name>" | `recordedAt`, `recordedBy` |
+| "Withdrawn <instant> by <name>: <note>" | `withdrawn` |
+| "Withdraw", for a person who may write and an assessment that is not withdrawn | |
+
+"Withdraw" opens a dialog with a required note and the sentences "Withdraw an assessment that was recorded by mistake: for the wrong customer, with a wrong answer, or twice. It stays on the file as withdrawn, and the customer no longer reads it. A withdrawal cannot be taken back." It sends the withdrawal, then reads the assessment again. A 400 `errors.Status` shows the server's sentence.
+
+---
+
+## Server part
+
+One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+
+### S1. The rich seed
+
+[rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule: as a step of the platform side on a full run, the Customers of the Custodial accounts of its R19 get a fact find and a risk profile assessment, written by their Adviser through the commands of the two features, from invented facts (roadmap P10; fact-finds point 19; risk-profiles point 20).
+
+- Every such Customer but two has a complete fact find with three to six lines in NZD, savings per year and one to three goals. One has a fact find with the goals missing, and one has none.
+- Every such Customer but two has one assessment on the starting questionnaire with the worked-out profile set. One has two assessments, the later one set lower with a reason. One has an assessment that sets a profile above its ceiling with a reason, and one of the Customers has an assessment that is withdrawn and no other.
+- A top-up run writes none of it (rich-demo-seed R4), as it writes no purpose of a portfolio. `TestSeed` and the demo seed do not change.
+
+Tests, written first: in `RichSeed/RichSeedWholeRunTests`, that a whole run leaves a Customer in each of the states above, and that a second run changes nothing.
+
+---
+
+## Acceptance (AV)
+
+| ID | Behaviour |
+| --- | --- |
+| AV1 | The customer page shows the tab Advice third for a TenantAdmin and an Adviser, and second of four for a ComplianceOfficer. The tab reads the fact find and the risk profile and no other tab's read. |
+| AV2 | A Customer with no fact find shows "No fact find yet.", and "Start the fact find" only to a person who may write. |
+| AV3 | The section Fact find shows each part with its day or "Not asked yet.", the lines in the order of the read, savings per year, the note, the texts and the goals, with "—" for an empty amount and day. |
+| AV4 | The missing parts are named in the words of "Words", with the sentence that says what that does not mean. The sums are one row per currency and are left out with no line. Nothing is subtracted on the page. |
+| AV5 | "On the platform" shows the folded total of `netWorth` with its sentence about debts and the link to the tab Accounts. |
+| AV6 | The form sends the whole document built from the read: a part that is not ticked as `null`, a goal that was read with its `id`, and the `rowVersion` of the read. A part ticked for the first time gets today's date, and the date of a part that exists is not changed by the form. |
+| AV7 | A 400 of the save is shown at its part; a 409 shows the conflict notice, reads again and keeps what was typed. "Cancel" sends nothing. |
+| AV8 | The section Risk profile shows the profile with its description, the day, the version, the score with its profile, the ceiling with its questions when there is one, and the words of a departure, of a profile above the ceiling and of a profile off the list only when they apply. |
+| AV9 | The table of assessments lists every assessment with its status in words, and a row opens its page. A Customer with no assessment in force shows "No risk profile yet.". |
+| AV10 | The form of an assessment shows the notice of the starting questionnaire only when `starting` is `true`, and shows no score or ceiling of an answer until the switch is turned on. |
+| AV11 | "Work out" is enabled when every question is answered, sends the preview and shows its outcome. A changed answer hides the outcome. "Record" is enabled only with an outcome for the answers shown. |
+| AV12 | With the worked-out profile selected the form sends `profile` `null` and no reason. With another profile the reason is required and both are sent. |
+| AV13 | "Record" sends the assessment and opens its page. A 400 `errors.QuestionnaireVersion` shows its sentence and the button that starts again. |
+| AV14 | The page of an assessment shows the answers with what each counts for, who recorded it, and the withdrawal when there is one. "Withdraw" opens the dialog with a required note and its sentences, sends the withdrawal and reads again. |
+| AV15 | A ComplianceOfficer sees the two sections and the page of an assessment with no action, and the two form routes show the sentence for the role and send no call. |
+| AV16 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for a fact find, the answers of an assessment, a reason and a note: nothing of them is in storage, in an address, in the console or in the title of the browser tab. |
+| AV17 | No page of this cut holds the words "suitable", "appropriate", "valid" or "risk rating", and no part, departure or mark is drawn in a tone of attention. |
+| AV18 | The server part: the rich seed (S1), by its test. |
+
+---
+
+## Tests
+
+The portal tests of `src/AdviserPortal` will be the executable form of the rows. Suggested places:
+
+| Rows | Where |
+| --- | --- |
+| AV1, AV15 | `features/customers/CustomerPage.test.tsx`; `app/complianceOfficer.test.tsx` |
+| AV2–AV5 | `features/advice/FactFindSection.test.tsx`, with the items of fact-finds §1.1 and §8.1 |
+| AV6, AV7 | `features/advice/FactFindFormPage.test.tsx` |
+| AV8, AV9 | `features/advice/RiskProfileSection.test.tsx`, with the items of risk-profiles §8.1 |
+| AV10–AV13 | `features/advice/AssessmentFormPage.test.tsx`, with the starting questionnaire and with a written one |
+| AV14 | `features/advice/AssessmentPage.test.tsx` |
+| AV16 | `features/advice/AdviceBrowser.test.tsx` |
+| AV17 | A test that reads the sources of `features/advice` for the words and the tones |
+| AV18 | Functional test: "Server part" |
+
+Do not re-prove here what the server decides: the shape of a fact find, what a set of answers gives, which assessment is current, who may read a Customer.
+
+The pages are looked at in a browser before the cut lands, at a wide and a narrow window, in both themes: the tab for a Customer with nothing, with a complete fact find and a profile, with a departure and with a profile above the ceiling; the two forms; the page of a withdrawn assessment; the tab as a ComplianceOfficer.
+
+### Suggested cuts
+
+Each a failing-tests commit and then its code. Each depends only on those before it.
+
+| Cut | What | Rows |
+| --- | --- | --- |
+| 1 | The server part | AV18 |
+| 2 | The tab and the section Fact find, read only | AV1–AV5 |
+| 3 | The form of the fact find | AV6, AV7 |
+| 4 | The section Risk profile and the page of an assessment, read only | AV8, AV9, AV14 (the read) |
+| 5 | The form of an assessment with the preview | AV10–AV13 |
+| 6 | The withdrawal | AV14 |
+| 7 | The ComplianceOfficer, the words, what stays in the browser | AV15–AV17 |
+
+---
+
+## Points confirmed
+
+Each point states the recommendation, which the sections above are written by, and the alternative. All eleven were confirmed on 2026-12-23, as recommended.
+
+1. **A seventh tab on the customer page, and PS7 allows seven.** Recommended: the roadmap asks for "a tab Advice on the customer page". The customer page has six tabs, which PS7 calls the most a page has. Advice is a job of its own beside due diligence, and the row scrolls sideways at a narrow window already. Alternative: Tax details and Bank accounts become one tab "Tax and bank", which keeps six and moves two routes.
+2. **Advice is third, after Due diligence.** Recommended: the two records about who the Customer is stand together, before what the Customer holds earns. Alternative: last, since it is the newest.
+3. **One tab with sections, and the forms as pages.** Recommended: the fact find and the risk profile are read together, as what advice rests on, and a tab holds no tabs (PS7, PS8). Alternative: two tabs, "Fact find" and "Risk profile", which makes eight with the advice records.
+4. **The form of the fact find is one page for the four parts.** Recommended: the write is one document with one row version (fact-finds R25), and an Adviser fills in what they learned in one meeting. Alternative: a form per part, each of which would still send the whole document.
+5. **A part has a checkbox "Asked", and the form never changes a day by itself.** Recommended: `null` means "not asked yet" (fact-finds R6), and the day is what the person states (R7). Alternative: the day of a part moves to today whenever the part is changed, which is wrong for the correction of a typing error.
+6. **The score of an answer is hidden while the questions are asked.** Recommended: a person who reads the questions to a Customer should not see which answer scores high; the guide the risk profile spec read lists a hint of the right answer among poor practice. The switch shows it. Alternative: always shown.
+7. **The preview comes before the record, and the form sends `profile` `null` for the worked-out profile.** Recommended: the person sees what the answers give before they set a profile (risk-profiles point 10). Alternative: record at once and show the outcome on the page of the assessment.
+8. **A newer version of the questionnaire is said and asks for nothing.** Recommended: an assessment stays in force (risk-profiles R13); when a profile is too old is AD10's. Alternative: say nothing.
+9. **The net worth is one figure with a link.** Recommended: the folded total, with the sentence about debts. The tab Accounts has the rest. Alternative: the per-currency table of the net worth read on this tab too.
+10. **No mark on the Customers list.** Recommended: the server gives the list no field for it (fact-finds R28), and what is due for a look is AD10's list. Alternative: a server change for a mark "No fact find".
+11. **The rich seed gets fact finds and assessments in this cut.** Recommended: the pages are looked at on seeded data, and the next cut seeds advice records that rest on them. Alternative: fixtures only, as the pages of the KYC roadmap were looked at.
+
+### Found while writing
+
+- **PS7 says "at most six", and PS16 says "six, the most a page has".** Both change with point 1.
+- **The portal knows a role and one flag, `compliancePermissions`.** There is no list of permissions on `GET /users/me`. So "may write" is the role TenantAdmin or Adviser, which are the holders of `advice.manage` (advice-records R2) and of the Customer permissions that the two routes take today.
+- **The net worth holds no debt.** The fact find spec warns that a page must not add the net worth and the debts of the lines (fact-finds §11, "Found while writing"). The sentence under "On the platform" is for that.
+- **The Customer reads the note of an assessment and of a situation.** The first sentence of the tab says that the Customer reads what is written here.
+- **A fact find may have been written in another currency than the Tenant reports in.** The sums stay per currency, so a page shows two rows and no total.
+
+---
+
+## Still open
+
+- The advice records on the tab: [adviser-portal-advice-records.md](adviser-portal-advice-records.md).
+- A mark and a filter on the Customers list (point 10).
+- A fold of the sums (fact-finds point 6).
+- A profile that is too old, and a fact find that changed after advice (AD10).
+- The projection of a goal beside the goals (AD9).
+- An answer form that a Customer fills in (AD11).
+
+---
+
+## Changes to other docs
+
+Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+
+| Doc | Change |
+| --- | --- |
+| [adviser-portal-page-structure.md](adviser-portal-page-structure.md) | Routes: the four routes. PS7: at most seven tabs. PS16: the tab Advice, third of seven, and second of four for a ComplianceOfficer. History row |
+| [adviser-portal.md](adviser-portal.md) | Routes: the four routes |
+| [adviser-portal-page-pass.md](adviser-portal-page-pass.md) | "Tones": no word of the Advice tab has a tone |
+| [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The tabs of the customer page for the role: four |
+| [README.md](README.md) | The row of this file |
+| [features/fact-finds.md](../features/fact-finds.md), [features/risk-profiles.md](../features/risk-profiles.md) | §9: the pages are this file. §9.1: the rich seed. History rows |
+| [features/rich-demo-seed.md](../features/rich-demo-seed.md) | A new rule for the fact finds and the assessments (S1), and its row in §9. History row |
+| [features/compliance-role.md](../features/compliance-role.md) | R23: the tab Advice and the page of an assessment for the role. History row |
+| [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the pages of this file call the routes of the fact find and the risk profile, and the read and the preview of the questionnaire |
+| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 step 6 and its list of portal specs: accepted. With the code: §1.1, a page shows the fact find and the risk profile |
+| [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
+
+---
+
+## History
+
+What changed in this file after it was written. The text of each change is in git.
+
+| Date | Change |
+| --- | --- |
+| 2026-12-23 | Written, for review. Eleven points wait for confirmation |
+| 2026-12-23 | Accepted. The eleven points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the tab has a third section, and the section Fact find says "kept" and links the earlier versions. No row of this file changed. Accepted, not landed |

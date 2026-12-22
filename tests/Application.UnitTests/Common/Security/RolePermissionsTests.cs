@@ -408,39 +408,41 @@ public class RolePermissionsTests
         RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
 
-    /// <summary>Fact-finds R22: both reads of a fact find carry the Customer's net worth, so every role that may call one holds
-    /// the permission of the net worth read.</summary>
-    [Test]
-    public void EveryRoleThatReadsAFactFind_HoldsAccountsRead([Values] bool complianceReserved)
+    [TestCase(UserRole.SystemAdmin, false, false)]
+    [TestCase(UserRole.TenantAdmin, true, true)]
+    [TestCase(UserRole.Adviser, true, true)]
+    [TestCase(UserRole.ComplianceOfficer, true, false)]
+    [TestCase(UserRole.Customer, false, false)]
+    [TestCase(UserRole.SimulatorOperator, false, false)]
+    public void Advice_MatchTheAdviceGrants(UserRole role, bool reads, bool manages)
     {
-        var readers = Enum.GetValues<UserRole>()
-            .Where(role => role == UserRole.Customer
-                           || new[] { Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage }
-                               .Any(policy => RolePermissions.Has(role, policy, complianceReserved)))
-            .ToList();
-
-        readers.ShouldBe(
-            [UserRole.TenantAdmin, UserRole.Adviser, UserRole.Customer, UserRole.ComplianceOfficer], ignoreOrder: true);
-        readers.ShouldAllBe(role => RolePermissions.Has(role, Policies.AccountsRead, complianceReserved));
+        Policies.AdviceRead.ShouldBe("advice.read");
+        Policies.AdviceManage.ShouldBe("advice.manage");
+        foreach (var reserved in new[] { false, true })
+        {
+            RolePermissions.Has(role, Policies.AdviceRead, reserved).ShouldBe(reads);
+            RolePermissions.Has(role, Policies.AdviceManage, reserved).ShouldBe(manages);
+        }
     }
 
-    /// <summary>Risk-profiles R1, R2: the roles that hold a permission the routes of a questionnaire and of an assessment
-    /// name.</summary>
+    /// <summary>Advice-records R2: the scope of an advice read is the scope of the Customer routes, and the fact find carries
+    /// the net worth (fact-finds R22), so a holder of <c>advice.read</c> holds one of the three Customer names and
+    /// <c>accounts.read</c>.</summary>
     [Test]
-    public void TheRiskProfileRoutes_AreOpenToTheRolesTheSpecNames([Values] bool complianceReserved)
+    public void EveryRoleThatReadsAdvice_HoldsAccountsRead_AndOneOfTheCustomerNames([Values] bool complianceReserved)
     {
-        string[] record = [Policies.CustomersManage, Policies.CustomersManageOwn];
-
-        Holders(Policies.TenantsManage).ShouldBe([UserRole.SystemAdmin]);
-        Holders(record).ShouldBe([UserRole.TenantAdmin, UserRole.Adviser], ignoreOrder: true);
-        Holders([Policies.TenantsManage, .. record]).ShouldBe(
-            [UserRole.SystemAdmin, UserRole.TenantAdmin, UserRole.Adviser], ignoreOrder: true);
-        Holders([Policies.DueDiligenceManage, .. record]).ShouldBe(
-            [UserRole.TenantAdmin, UserRole.Adviser, UserRole.ComplianceOfficer], ignoreOrder: true);
-
-        List<UserRole> Holders(params string[] policies) => Enum.GetValues<UserRole>()
-            .Where(role => policies.Any(policy => RolePermissions.Has(role, policy, complianceReserved)))
+        var readers = Enum.GetValues<UserRole>()
+            .Where(role => RolePermissions.Has(role, Policies.AdviceRead, complianceReserved))
             .ToList();
+
+        readers.ShouldBe([UserRole.TenantAdmin, UserRole.Adviser, UserRole.ComplianceOfficer], ignoreOrder: true);
+        readers.ShouldAllBe(role => RolePermissions.Has(role, Policies.AccountsRead, complianceReserved));
+        readers.ShouldAllBe(role =>
+            RolePermissions.Has(role, Policies.CustomersManage, complianceReserved)
+            || RolePermissions.Has(role, Policies.CustomersManageOwn, complianceReserved)
+            || RolePermissions.Has(role, Policies.DueDiligenceManage, complianceReserved));
+        // Fact-finds R27: a Customer reads their own, with the net worth.
+        RolePermissions.Has(UserRole.Customer, Policies.AccountsRead, complianceReserved).ShouldBeTrue();
     }
 
     /// <summary>Portfolio-purpose R1: the roles that state the asset categories of an Instrument and the purpose of a portfolio,

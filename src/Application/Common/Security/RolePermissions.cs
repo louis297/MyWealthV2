@@ -56,6 +56,7 @@ public static class RolePermissions
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
             Policies.ReportsBookRead, Policies.ReportsBookCreate,
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
+            Policies.AdviceRead, Policies.AdviceManage,
             .. Compliance
         ],
         [UserRole.Adviser] =
@@ -75,7 +76,8 @@ public static class RolePermissions
             Policies.RebalancesRead, Policies.RebalancesConfirm,
             Policies.InKindTransfersRead, Policies.InKindTransfersRequest,
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
-            Policies.ReportsBookRead, Policies.ReportsBookCreate
+            Policies.ReportsBookRead, Policies.ReportsBookCreate,
+            Policies.AdviceRead, Policies.AdviceManage
         ],
         // Compliance-role R9: the compliance permissions, the Customers of the whole Tenant with their records, and five
         // reads of accounts and of what moves on them. No write of a Customer, an Account or the money.
@@ -85,7 +87,9 @@ public static class RolePermissions
             Policies.DueDiligenceManage,
             Policies.TenantsRead, Policies.UsersMe,
             Policies.AccountsRead, Policies.TransactionsRead, Policies.WithdrawalsRead,
-            Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead
+            Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead,
+            // Advice-records R2: it reads the advice of a Customer and writes none.
+            Policies.AdviceRead
         ],
         [UserRole.Customer] =
         [

@@ -3,7 +3,7 @@ title: Adviser Portal — Place order page
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-23
 related:
   - README.md
   - adviser-portal-dashboard.md
@@ -138,6 +138,7 @@ With Sell on an account that has no holding, the list is replaced by "This accou
 
 - Quantity is the field of today. Under it, when an instrument is chosen: "You hold 100 ACME.SIM in this account.", from `quantity` of the holding, or "You hold no ACME.SIM in this account." when the account has no holding of it.
 - Memo is the field of today, at most 200 characters.
+- Under the memo, an optional select "Advice it comes from": the given advice records of the Customer, and "None", which is the start. It is read when it is opened, sent as `adviceRecordId` only when a record is chosen, and never sent by the preview ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR21; accepted 2026-12-23, not landed).
 - A 400 at `errors.Quantity` or `errors.Memo` is shown under its field, as before.
 
 ### The preview
@@ -377,3 +378,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | The form: the widths of its fields |
+| 2026-12-23 | [adviser-portal-advice-records](adviser-portal-advice-records.md) | "Quantity and Memo": the optional select "Advice it comes from". Accepted, not landed |

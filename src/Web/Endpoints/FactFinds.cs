@@ -1,28 +1,27 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
 
 namespace MyWealthV2.Web.Endpoints;
 
-/// <summary>Fact-finds §8: the fact find of a Customer, a sub-resource of <c>/users/customers/{customerId}</c>.</summary>
+/// <summary>Fact-finds §8: the fact find of a Customer, a sub-resource of <c>/users/customers/{customerId}</c>.
+/// Advice-records R2: a ComplianceOfficer reads and does not write.</summary>
 public class FactFinds : IEndpointGroup
 {
     public static string RoutePrefix => "/users/customers";
 
-    /// <summary>R1: a ComplianceOfficer reads and does not write.</summary>
-    private static readonly AuthorizationPolicy Read =
-        AnyOf(Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage);
-
-    /// <summary>R1, R2: the Customer's Adviser or a TenantAdmin.</summary>
-    private static readonly AuthorizationPolicy Write = AnyOf(Policies.CustomersManage, Policies.CustomersManageOwn);
-
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetCustomerFactFind, "{customerId:guid}/fact-find").RequireAuthorization(Read);
-        groupBuilder.MapPut(SaveCustomerFactFind, "{customerId:guid}/fact-find").RequireAuthorization(Write);
+        groupBuilder.MapGet(GetCustomerFactFind, "{customerId:guid}/fact-find").RequireAuthorization(Policies.AdviceRead);
+        groupBuilder.MapPut(SaveCustomerFactFind, "{customerId:guid}/fact-find").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapGet(GetCustomerFactFindVersion, "{customerId:guid}/fact-find/versions/{number:int}")
+            .RequireAuthorization(Policies.AdviceRead);
     }
+
+    [EndpointSummary("Get a version of a customer's fact find")]
+    [EndpointDescription("One version by its number, with its own missing parts and sums. Without the net worth, which is on the advice record that rests on the version, and without a row version. A number that is not a version of the fact find is a 404.")]
+    public static async Task<Ok<FactFindVersionDto>> GetCustomerFactFindVersion(ISender sender, Guid customerId, int number) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerFactFindVersionQuery(customerId, number)));
 
     [EndpointSummary("Get a customer's fact find")]
     [EndpointDescription("What the firm learned about the Customer for its advice, each part with the day the Customer said it, which parts are missing and the sums of the lines. A Customer with no fact find reads as an empty item.")]
@@ -37,10 +36,4 @@ public class FactFinds : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
-
-    private static AuthorizationPolicy AnyOf(params string[] permissions) => new AuthorizationPolicyBuilder()
-        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
-        .RequireAuthenticatedUser()
-        .AddRequirements(new AnyPermissionRequirement(permissions))
-        .Build();
 }

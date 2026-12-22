@@ -108,4 +108,12 @@ public static class Policies
     /// <summary>Due-diligence-reliance R1, R2: create, change and end the reliance arrangements of the Tenant. The ninth
     /// compliance permission.</summary>
     public const string RelianceArrangementsManage = "reliance-arrangements.manage";
+
+    /// <summary>Advice-records R2: read the fact find, the risk profile and the advice records of a Customer, and the firm's
+    /// risk questionnaire. Held by the TenantAdmin, the Adviser and the ComplianceOfficer.</summary>
+    public const string AdviceRead = "advice.read";
+
+    /// <summary>Advice-records R2: write a fact find, record and withdraw a risk profile assessment, preview a set of
+    /// answers, and write, give, decide on and withdraw an advice record. Held by the TenantAdmin and the Adviser.</summary>
+    public const string AdviceManage = "advice.manage";
 }

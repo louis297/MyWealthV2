@@ -4,8 +4,8 @@ namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// Fact-finds R4, R5: what a firm learned about a Customer for its advice, as the Customer said it. At most one per Customer,
-/// created by the first write, never deleted. It has versions and goals; in this slice one version, the working version, whose
-/// content every write replaces. A record of its own beside the due diligence record (R8). No domain event (R31).
+/// created by the first write, never deleted. It has versions and goals. Every write replaces the content of the working version,
+/// or starts the next one when advice rests on it (advice-records R28). A record of its own beside the due diligence record (R8). No domain event (R31).
 /// </summary>
 public class FactFind : BaseAuditableEntity
 {
@@ -45,53 +45,48 @@ public class FactFind : BaseAuditableEntity
             ? new FactFindRefusal(nameof(FactFindContent.Goals), FactFindContent.GoalIdMessage)
             : null;
 
-    /// <summary>R5, R17, R25: replaces the content of the working version. A goal sent with its id stays the same goal, one
-    /// sent without is new, and one that no version names any more is gone. A refusal throws a
+    /// <summary>Advice-records R28: marks the working version as kept, because given advice rests on it, and returns it. It
+    /// stays the working version until the next write. A version that is kept already keeps its first time.</summary>
+    public FactFindVersion Keep(DateTimeOffset keptAt)
+    {
+        var version = WorkingVersion;
+        version.Keep(keptAt);
+        return version;
+    }
+
+    /// <summary>R5, R17, R25: replaces the content of the working version, or starts the next version when that one is kept:
+    /// a write carries the whole document, so the next version holds what it carries. A goal sent with its id stays the same goal, one
+    /// sent without is new, and one that no version names any more is gone, unless <paramref name="namedByAdvice"/> holds its
+    /// internal id: an advice record in preparation still names it (advice-records R13). A refusal throws a
     /// <see cref="DomainException"/>.</summary>
-    public void Record(FactFindContent content, int updatedByUserId, DateTimeOffset updatedAt)
+    public void Record(
+        FactFindContent content, int updatedByUserId, DateTimeOffset updatedAt, IReadOnlyCollection<int>? namedByAdvice = null)
     {
         if ((content.Refusals().FirstOrDefault() ?? GoalIdRefusal(content)) is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }
 
+        if (WorkingVersion.KeptAt is not null)
+        {
+            _versions.Add(FactFindVersion.Create(TenantId, WorkingVersion.Number + 1, updatedByUserId, updatedAt));
+        }
+
         WorkingVersion.Replace(content, GoalOf, updatedByUserId, updatedAt);
-        _goals.RemoveAll(goal => _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
+        _goals.RemoveAll(goal =>
+            namedByAdvice?.Contains(goal.Id) != true
+            && _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
     }
 
     /// <summary>R19 for a Customer with no fact find: all three.</summary>
     public static IReadOnlyList<FactFindPart> MissingWithoutFactFind { get; } =
         [FactFindPart.FinancialSituation, FactFindPart.Needs, FactFindPart.Goals];
 
-    /// <summary>R19: the parts of the working version that hold nothing, in the order of <see cref="FactFindPart"/>. The
-    /// investment experience is never among them. It says which parts hold something and nothing more (R20, R33).</summary>
-    public IReadOnlyList<FactFindPart> Missing()
-    {
-        var version = WorkingVersion;
-        return MissingWithoutFactFind.Where(part => part switch
-        {
-            FactFindPart.FinancialSituation => version.SituationStatedOn is null,
-            FactFindPart.Needs => version.NeedsStatedOn is null,
-            _ => version.GoalsStatedOn is null
-        }).ToList();
-    }
+    /// <summary>R19 of the working version.</summary>
+    public IReadOnlyList<FactFindPart> Missing() => WorkingVersion.Missing();
 
-    /// <summary>R21: the sums of the lines of the working version, one entry per currency, sorted by code. The savings per year
-    /// are in no sum.</summary>
-    public IReadOnlyList<FactFindTotal> Totals() =>
-        WorkingVersion.Lines
-            .GroupBy(line => line.Amount.Currency)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => new FactFindTotal(
-                group.Key,
-                SumOf(group, FactFindLineKind.Income),
-                SumOf(group, FactFindLineKind.Spending),
-                SumOf(group, FactFindLineKind.Asset),
-                SumOf(group, FactFindLineKind.Debt)))
-            .ToList();
-
-    private static decimal SumOf(IEnumerable<FactFindLine> lines, FactFindLineKind kind) =>
-        lines.Where(line => line.Kind == kind).Sum(line => line.AmountValue);
+    /// <summary>R21 of the working version.</summary>
+    public IReadOnlyList<FactFindTotal> Totals() => WorkingVersion.Totals();
 
     private FactFindGoal GoalOf(FactFindGoalEntry entry)
     {

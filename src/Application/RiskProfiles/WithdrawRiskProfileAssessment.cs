@@ -14,7 +14,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 /// mistake. A class, not a record, with a <see cref="ToString"/> that names the Customer only, so the request log does not
 /// print the note (R35).
 /// </summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[Authorize(Policy = Policies.AdviceManage)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class WithdrawRiskProfileAssessmentCommand : IRequest
 {

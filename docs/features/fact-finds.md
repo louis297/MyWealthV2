@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-22
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 related:
   - ../roadmaps/advice-roadmap.md
   - ../roadmaps/kyc-roadmap.md
@@ -15,6 +15,7 @@ related:
   - compliance-role.md
   - net-worth.md
   - risk-profiles.md
+  - advice-records.md
   - valuation-history.md
   - custody-mode-grouping.md
   - currencies.md
@@ -227,7 +228,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** No new permission. `GET /users/customers/{customerId}/fact-find` takes `customers.manage` (TenantAdmin), `customers.manage-own` (Adviser) or `due-diligence.manage` (ComplianceOfficer). `PUT` on the same path takes `customers.manage` or `customers.manage-own`. Both have the scope of every `/users/customers` route (customers R17; compliance-role R11): a TenantAdmin and a ComplianceOfficer the Customers of the Tenant, an Adviser the Customers assigned to them. `GET /users/me/fact-find` takes `users.me`. Missing or dead Bearer → 401, never 302. A SystemAdmin and a Customer on the two staff routes → 403; a ComplianceOfficer on the `PUT` → 403. A disabled current Tenant → 403 on all three (identity-auth §4.5). `{customerId}` and every JSON id are PublicId. A Customer of another Tenant, a Customer who is not assigned to the calling Adviser, an id that is not a Customer, and an unknown id → 404, not 403. This is the roadmap's Q4. |
+| R1 | **Access.** `GET /users/customers/{customerId}/fact-find` takes `advice.read`, which a TenantAdmin, an Adviser and a ComplianceOfficer hold. `PUT` on the same path takes `advice.manage`, which a TenantAdmin and an Adviser hold. The two permissions are those of [advice-records.md](advice-records.md) R2 (accepted and landed 2026-12-23). Before it the read took `customers.manage`, `customers.manage-own` or `due-diligence.manage`, and the write the first two; the roles are the same. Both have the scope of every `/users/customers` route (customers R17; compliance-role R11): a TenantAdmin and a ComplianceOfficer the Customers of the Tenant, an Adviser the Customers assigned to them. `GET /users/me/fact-find` takes `users.me`. Missing or dead Bearer → 401, never 302. A SystemAdmin and a Customer on the two staff routes → 403; a ComplianceOfficer on the `PUT` → 403. A disabled current Tenant → 403 on all three (identity-auth §4.5). `{customerId}` and every JSON id are PublicId. A Customer of another Tenant, a Customer who is not assigned to the calling Adviser, an id that is not a Customer, and an unknown id → 404, not 403. This is the roadmap's Q4. |
 | R2 | **Who writes.** The Adviser of the Customer or a TenantAdmin. One person is enough: a write to a fact find is not advice and not a decision. A ComplianceOfficer reads and does not write. A Customer writes nothing (roadmap P9; custodial-roadmap D6). |
 | R3 | **Any Customer.** The fact find of a Disabled Customer, of a restricted Customer and of a Customer whose business relationship has ended is read and written as any other. The fact find does not read or change `UserStatus`, a restriction or the end of a relationship. |
 
@@ -236,7 +237,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R4 | **Fact find.** What a firm learned about a Customer for its advice: the financial situation, the needs, the investment experience and the goals, as the Customer said them. A Customer has at most one. It is created by the first write (R25); creating a Customer creates none. A Customer with no fact find is not an error: the reads return the empty item of R24. A fact find is never deleted. It is there for every Customer, whatever accounts they have and whatever kind of holder the due diligence record says they are: a company or a trust has the same four parts, and the lines and the texts hold what applies to it (roadmap Q16). |
-| R5 | **Version.** One whole set of the four parts. A fact find has one or more, numbered from 1. In this slice it has exactly one, number 1, and it is the **working version**: every write replaces its content (R25). AD4 adds the rest: a version that an advice record rests on is kept as it was, and the next write starts a new working version beside it, with the next number and the same content (roadmap P2). The tables are built for that now, so that AD4 adds columns and moves none. This slice stores no state of a version. |
+| R5 | **Version.** One whole set of the four parts. A fact find has one or more, numbered from 1. The version with the highest number is the **working version**: a write replaces its content (R25). A version that a given advice record rests on is **kept**: it is marked with the time and never changed again, and the next write starts a new working version beside it, with the next number and the same content, and then applies what it carries (roadmap P2; [advice-records.md](advice-records.md) R28; accepted and landed 2026-12-23). So a fact find that no advice rests on has exactly one version, number 1. The mark is a column that the advice record spec added. |
 | R6 | **Parts.** A version has four parts: `situation` (§4.3), `needs` and `experience` (§4.4) and `goals` (§4.5). Each is `null`, which means "not asked yet", or an object with a stated day (R7) and its content. A part that is not `null` always has content: R12, R14, R15 and R16 say the least each must hold. |
 | R7 | **Stated day.** `statedOn` on a part: the day the Customer said what the part holds, as the person who writes it types it. A day as `yyyy-MM-dd`, from 1900-01-01 to the day after the current UTC day. It is required on every part that is not `null`, else 400 at the key of the part (`errors.Situation`, `errors.Needs`, `errors.Experience`, `errors.Goals`), `<Part>.StatedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.` The platform sets none and changes none: a write that changes a part and leaves its day as it was is taken, since the person may be correcting a typing error. |
 | R8 | **Not the due diligence record.** A fact find is a record of its own (roadmap P3, Q10). Nothing is copied from a due diligence record to a fact find or back: no name, date of birth, address, purpose, source of funds or expected deposits. No read of this spec returns anything of a due diligence record, a risk rating, a restriction, a hit, an alert or a review reason. No read of those specs returns anything of a fact find, and the due diligence file, the reliance file and the Due Diligence Register print nothing of it. Two records may say things that are alike, for example the purpose of the relationship and a goal, or the expected deposits and `savingsPerYear`; they are kept for two laws, the platform compares neither pair, and no monitoring rule reads a fact find. |
@@ -267,7 +268,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R16 | **Goal.** `items` is a list of 1 to 20 entries, `{ id, name, amount, targetDate, importance }`. `name`: what the Customer wants, in words; trimmed, 1 to 100 characters, required. `importance`: how much the goal matters to the Customer, `Essential`, `Important` or `NiceToHave`; required. `amount` is `null` or `{ amount, currency }`, with an amount of more than 0, at most 4 decimal places, below 1,000,000,000,000, and an enabled currency of the catalog. `targetDate` is `null` or a day as `yyyy-MM-dd` from 1900-01-01 to 2200-12-31: the day the Customer wants to have reached the goal. A day in the past is taken, since a goal stays on the fact find after its day. The goals are stored and returned in the order sent; the order means nothing. Anything wrong with a goal, no goal or a 21st → 400 `errors.Goals`, with a message that names the field and the rule and no value. |
-| R17 | **The id of a goal.** A goal has a PublicId, returned as `id`. A write may carry the `id` the read returned: that goal stays the same goal with what the write says of it. An entry without an `id` is a new goal. An `id` that is not a goal of this fact find, and the same `id` twice → 400 `errors.Goals`. A goal that a write leaves out leaves the working version; when no version names it any more its row is removed, which in this slice is at once. The id is there for the items that follow: a projection is of a goal (AD9), and a recommendation may say which goal it serves (AD4). |
+| R17 | **The id of a goal.** A goal has a PublicId, returned as `id`. A write may carry the `id` the read returned: that goal stays the same goal with what the write says of it. An entry without an `id` is a new goal. An `id` that is not a goal of this fact find, and the same `id` twice → 400 `errors.Goals`. A goal that a write leaves out leaves the working version; when no version names it any more its row is removed. While the fact find has one version that is at once; a kept version may still name the goal, and then its row stays (advice-records R28). The row also stays while a recommendation of an advice record in preparation names the goal, which that record then says it lacks (advice-records R26), and goes with the first write after that. The id is there for the items that follow: a projection is of a goal (AD9), and a recommendation may say which goal it serves (AD4). |
 | R18 | **What the amount of a goal means.** The amount is in the money of the stated day: what the goal would cost if it were bought then, as the Customer thinks of it. It is not a sum in the money of the target day. The platform works nothing out from it in this slice and compares it with nothing. AD9 reads it against a projection that is also in today's money (roadmap P7). |
 
 ### 4.6 What the reads work out
@@ -285,12 +286,13 @@ Each is worked out at the read from the working version and is not stored.
 
 | ID | Rule |
 | --- | --- |
-| R23 | **The staff read.** `GET /users/customers/{customerId}/fact-find` → 200 with the item of §8.1: `version` (the number of the working version); the four parts; `missing`; `totals`; `netWorth`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. |
+| R23 | **The staff read.** `GET /users/customers/{customerId}/fact-find` → 200 with the item of §8.1: `version` (the number of the working version); the four parts; `missing`; `totals`; `netWorth`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. It also gives `kept`, `true` when the working version is kept and the next write will start a new one, and `versions`, the numbers of the fact find with `keptAt` for each, the latest first (advice-records R41; accepted and landed 2026-12-23). |
 | R24 | **No fact find.** For a Customer with no fact find the staff read returns 200 with `version` `null`, the four parts `null`, all three names in `missing`, `totals` empty, `netWorth` as R22, and `null` for `updatedBy`, `updatedAt` and `rowVersion`. It is not a 404: 404 means that the caller cannot see the Customer (R1). |
-| R25 | **The write.** `PUT /users/customers/{customerId}/fact-find` → 204. The body is the whole document: `situation`, `needs`, `experience`, `goals` and `rowVersion`. A part that is left out is read as `null`, so a write replaces everything: what the body does not carry is cleared. The first write creates the fact find and its version 1; a later write replaces the content of the working version. A body whose four parts are all `null` is taken. A body with `tenantId`, `customerId`, `version`, `missing`, `totals`, `netWorth` or any field this spec does not name → 400. |
+| R25 | **The write.** `PUT /users/customers/{customerId}/fact-find` → 204. The body is the whole document: `situation`, `needs`, `experience`, `goals` and `rowVersion`. A part that is left out is read as `null`, so a write replaces everything: what the body does not carry is cleared. The first write creates the fact find and its version 1; a later write replaces the content of the working version, or starts a new working version when that one is kept (R5). A body whose four parts are all `null` is taken. A body with `tenantId`, `customerId`, `version`, `missing`, `totals`, `netWorth` or any field this spec does not name → 400. |
 | R26 | **Row version.** `rowVersion` is required on the write: the value the read returned, and `null` while the Customer has no fact find. A stale value, `null` when a fact find exists, and a value when none exists → 409 `stale_row_version`. The token is that of the fact find: every write of this spec changes it, whichever table the change falls in. |
-| R27 | **The Customer's own read.** `GET /users/me/fact-find` → 200 for a caller who is a Customer: `version`, the four parts with the ids of the goals, `missing`, `totals`, `netWorth` and `updatedAt`. It has no `updatedBy` and no `rowVersion`. Everything else is there: the fact find is what the Customer said, and the Customer checks that the firm wrote it down right (roadmap P4, Q11). This spec adds no internal note of an Adviser. A Customer with no fact find gets the empty form of R24 with the same two fields left out. A caller of any other role → 404, as on `GET /users/me/tax-profile` (interest-run R5). |
+| R27 | **The Customer's own read.** `GET /users/me/fact-find` → 200 for a caller who is a Customer: `version`, the four parts with the ids of the goals, `missing`, `totals`, `netWorth` and `updatedAt`, and `kept` and `versions` as R23 gives them. It has no `updatedBy` and no `rowVersion`. Everything else is there: the fact find is what the Customer said, and the Customer checks that the firm wrote it down right (roadmap P4, Q11). This spec adds no internal note of an Adviser. A Customer with no fact find gets the empty form of R24 with the same two fields left out. A caller of any other role → 404, as on `GET /users/me/tax-profile` (interest-run R5). |
 | R28 | **No list, and nothing on the Customer.** No route lists fact finds. The Customer item and the Customer list gain no field and no filter in this slice. |
+| R34 | **A version by its number** (accepted and landed 2026-12-23; advice-records R41). `GET /users/customers/{customerId}/fact-find/versions/{number}` (`advice.read`) → 200 with that version as the item of R23, without `netWorth` and without `rowVersion`: the net worth of that moment is on the advice record that rests on the version, and a kept version takes no write. `GET /users/me/fact-find/versions/{number}` (`users.me`) → the same as the item of R27. `missing` and `totals` are worked out from that version. A number that is not a version of that fact find → 404. The scope and the other answers are those of R1. |
 
 ### 4.8 What stays, and what never leaves
 
@@ -311,7 +313,7 @@ Policies: none added.
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `FactFind` | aggregate (new), at most one per Customer | Tenant, Customer, its versions and its goals, `RowVersion`. `Open(tenant, customer, by, at)` creates it with version 1. `Record(content, by, at)` replaces the content of the working version and refreshes the fact find (R25, R26). `Missing()` is R19; `Totals()` is R21 |
-| `FactFindVersion` | entity (new), child | `Number`; the situation (`SituationStatedOn`, the lines, `SavingsPerYear` as `Money?`, `SituationNote`); `NeedsStatedOn`, `Needs`; `ExperienceStatedOn`, `Experience`; `GoalsStatedOn` and what the version says of each goal; `UpdatedByUserId`, `UpdatedAt`. No state in this slice |
+| `FactFindVersion` | entity (new), child | `Number`; the situation (`SituationStatedOn`, the lines, `SavingsPerYear` as `Money?`, `SituationNote`); `NeedsStatedOn`, `Needs`; `ExperienceStatedOn`, `Experience`; `GoalsStatedOn` and what the version says of each goal; `UpdatedByUserId`, `UpdatedAt`. `KeptAt`, with `FactFind.Keep(at)`, came with the advice record spec, and `FactFind.Record` starts a new version when the working version is kept (advice-records §5; accepted and landed 2026-12-23) |
 | `FactFindLine` | entity (new), child of a version | `Position`, `Kind`, `Name`, `Amount` as `Money`. Holds R9 |
 | `FactFindGoal` | entity (new), child of the fact find | `PublicId`. The goal as a thing that stays across versions (R17) |
 | `FactFindGoalStatement` | entity (new), child of a version | The goal, `Position`, `Name`, `Amount` as `Money?`, `TargetDate` (`DateOnly?`), `Importance`. Holds R16 |
@@ -323,7 +325,7 @@ Policies: none added.
 Invariants:
 
 - A Customer has at most one fact find. The fact find and its Customer are of one Tenant, and the `User` it names has the role Customer.
-- A fact find has at least one version, and in this slice exactly one.
+- A fact find has at least one version, and exactly one while no advice record rests on it. A kept version never changes, and at most one version is not kept (advice-records §5).
 - A part that holds content has a stated day, and a part with no stated day holds nothing.
 - A situation with a stated day holds a line, savings per year or a note.
 - A goals part with a stated day holds 1 to 20 goals. A version names a goal at most once.
@@ -353,7 +355,7 @@ Every FK is RESTRICT. No back-fill: a Customer without a row has no fact find (R
 
 That a version names only goals of its own fact find is held by the domain. The script gives the FK of `FactFindVersionGoals.GoalId` an index.
 
-Script: `database/schema/0094_fact_finds.sql`.
+Script: `database/schema/0094_fact_finds.sql`. The script of the advice record spec, `0097_advice_records.sql`, added `FactFindVersions.KeptAt datetimeoffset NULL`, `NULL` on every row that exists (advice-records §6; accepted and landed 2026-12-23).
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -387,9 +389,13 @@ Where each rule lives:
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| GET | `/users/customers/{customerId}/fact-find` | `customers.manage`, `customers.manage-own` or `due-diligence.manage` | 200 item (R23, R24) | 401 / 403 / 404 |
-| PUT | `/users/customers/{customerId}/fact-find` | `customers.manage` or `customers.manage-own` | 204 (R25) | 400 / 401 / 403 / 404 / 409 |
+| GET | `/users/customers/{customerId}/fact-find` | `advice.read` | 200 item (R23, R24) | 401 / 403 / 404 |
+| PUT | `/users/customers/{customerId}/fact-find` | `advice.manage` | 204 (R25) | 400 / 401 / 403 / 404 / 409 |
 | GET | `/users/me/fact-find` | `users.me` | 200 item (R27) | 401 / 403 / 404 |
+| GET | `/users/customers/{customerId}/fact-find/versions/{number}` | `advice.read` | 200 item (R34) | 401 / 403 / 404 |
+| GET | `/users/me/fact-find/versions/{number}` | `users.me` | 200 item (R34) | 401 / 403 / 404 |
+
+The two permissions and the last two rows are those of [advice-records.md](advice-records.md) (accepted and landed 2026-12-23).
 
 Both BFFs proxy the prefix `/users` already (bff-adviser-portal R20, bff-customer-portal R20). No allow-list changes, and no portal calls the routes in this slice.
 
@@ -500,11 +506,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The tab Advice of the customer page in the Adviser Portal, with the fact find and its form, and the page where a Customer reads their own, are AD6, with a spec in `adviser-portal/` and one in `customer-portal/`. Until it lands a fact find is written and read over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23, not landed: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). Until they land a fact find is written and read over the API only.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets a fact find in this slice (point 19).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets a fact find in this slice (point 19). The rich seed gives its Customers fact finds with the pages (rich-demo-seed R39; accepted 2026-12-23, not landed).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. Every Customer that exists has no fact find.
 - No setting, no AppHost resource, no secret. The simulator does not change.
 - The showcase holds no fact find after this slice. Nothing stops a person who is signed in there from typing the income of a real person into one, as nothing stops them from typing real particulars into a due diligence record (due-diligence-records §9.1).
@@ -526,6 +532,7 @@ No new ADR.
 | The fact find | At most one per Customer, created by the first write, never deleted; the same for a person, a company and a trust |
 | Its shape | A fact find has versions; a version has four parts, each with a stated day; a goal is a thing of the fact find with an id, and a version says what it is |
 | In this slice | One version, the working version; every write replaces it |
+| Kept by use | A version that a given advice record rests on is kept, and the next write starts a new one (advice-records R28; accepted and landed 2026-12-23) |
 | Financial situation | Lines of four kinds with a name, an amount and a currency; savings per year; a note |
 | Needs, experience | A text each |
 | Goals | 1 to 20, each with a name and an importance, and an amount and a target date when given |
@@ -620,10 +627,10 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Fact find**, **
 Still open, not this slice:
 
 - The risk profile (AD2) has its spec, [risk-profiles.md](risk-profiles.md) (accepted and landed 2026-12-22): time horizon and capacity for loss are capacity questions of the questionnaire
-- What a portfolio is for (AD3), the advice record that keeps a version (AD4), the pages (AD6), the projection of a goal (AD9), the review of advice (AD10)
+- The pages (AD6), the projection of a goal (AD9), the review of advice (AD10). What a portfolio is for (AD3) and the advice record that keeps a version (AD4) have their specs: [portfolio-purpose.md](portfolio-purpose.md), and [advice-records.md](advice-records.md) (accepted and landed 2026-12-23)
 - Reading the Act, before the spec of AD4 at the latest (point 1)
 - A fold of the totals into the reporting currency (point 6)
-- Permissions of the advice direction (point 14; AD4)
+- Permissions of the advice direction (point 14): decided by [advice-records.md](advice-records.md) R2, `advice.read` and `advice.manage` (accepted and landed 2026-12-23)
 - A list or a mark of the Customers without a fact find
 - A fact find for two people
 - A write by the Customer (AD11)
@@ -679,4 +686,7 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-22 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed |
 | 2026-12-22 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-22 | [risk-profiles.md](risk-profiles.md): §2 "Out" and "Still open" name the spec of the risk profile, which answers whether time horizon and capacity for loss are facts or questions. R19 and every other rule are as they were. Accepted, not landed |
-| 2026-12-22 | [risk-profiles.md](risk-profiles.md) | The row above landed as written. No rule changed |
+| 2026-12-22 | [risk-profiles.md](risk-profiles.md) | Landed as written. No rule changed |
+| 2026-12-23 | [advice-records.md](advice-records.md): R1 and §8, the routes take `advice.read` and `advice.manage`. R5, R17, R25, §5, §6: a version that a given advice record rests on is kept, and the next write starts a new one. R23, R27: `kept` and `versions`. A new rule R34 and two routes for a version by its number. §11: a lock row, and two points of "Still open" have a spec. Accepted, not landed |
+| 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): §9 names the portal specs of the pages, and §9.1 the rich seed. No rule changed. Accepted, not landed |
+| 2026-12-23 | [advice-records.md](advice-records.md): landed. R17 says more than it did: the row of a goal that advice in preparation names stays too |

@@ -1,3 +1,5 @@
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.FactFinds;
@@ -23,6 +25,9 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyTaxProfile, "me/tax-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyDueDiligence, "me/due-diligence").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyFactFind, "me/fact-find").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyFactFindVersion, "me/fact-find/versions/{number:int}").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyAdviceRecords, "me/advice-records").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyAdviceRecord, "me/advice-records/{adviceRecordId:guid}").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfile, "me/risk-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
             .RequireAuthorization(Policies.UsersMe);
@@ -42,6 +47,21 @@ public class Users : IEndpointGroup
     [EndpointDescription("What the firm wrote down about the signed-in Customer for its advice, as the Customer said it. Not who wrote it or the row version. Any other role gets 404.")]
     public static async Task<Ok<MyFactFindDto>> GetMyFactFind(ISender sender) =>
         TypedResults.Ok(await sender.Send(new GetMyFactFindQuery()));
+
+    [EndpointSummary("Get a version of my fact find")]
+    [EndpointDescription("One version of the signed-in Customer's fact find by its number, which given advice may rest on. Not who wrote it. A number that is not a version is a 404. Any other role gets 404.")]
+    public static async Task<Ok<MyFactFindVersionDto>> GetMyFactFindVersion(ISender sender, int number) =>
+        TypedResults.Ok(await sender.Send(new GetMyFactFindVersionQuery(number)));
+
+    [EndpointSummary("List the advice I was given")]
+    [EndpointDescription("The given advice records of the signed-in Customer, the one given last at the top, all on one page. Not a record in preparation and not a withdrawn one. Any other role gets 404.")]
+    public static async Task<Ok<PagedList<AdviceRecordLineDto>>> GetMyAdviceRecords(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyAdviceRecordsQuery()));
+
+    [EndpointSummary("Get advice I was given")]
+    [EndpointDescription("One given advice record of the signed-in Customer as it was given, with each portfolio as it was recommended. Not the firm's notes about its own conduct, and no id of a person. A record in preparation or withdrawn is a 404. Any other role gets 404.")]
+    public static async Task<Ok<MyAdviceRecordDto>> GetMyAdviceRecord(ISender sender, Guid adviceRecordId) =>
+        TypedResults.Ok(await sender.Send(new GetMyAdviceRecordQuery(adviceRecordId)));
 
     [EndpointSummary("Get my due diligence particulars")]
     [EndpointDescription("The signed-in Customer's own particulars as the firm holds them, and what is still missing. Not the relationship, who wrote it or the row version. Any other role gets 404.")]
