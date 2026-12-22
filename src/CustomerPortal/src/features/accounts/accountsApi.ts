@@ -262,6 +262,11 @@ export type ActivityBankReceipt = {
   payerAccount: string | null;
 };
 
+/** advice-assignments R20: `advice` only while the portfolio follows advice that is in force, else `null`. */
+export type AccountPortfolio = {
+  advice: { portfolio: { name: string }; adviceRecord: { id: string; title: string; givenOn: string } } | null;
+};
+
 export const accountsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     /** One custody group of the caller's accounts (customer-portal C16). */
@@ -327,6 +332,11 @@ export const accountsApi = api.injectEndpoints({
       query: (accountId) => `/orders?accountId=${encodeURIComponent(accountId)}&page=1&pageSize=100`,
       providesTags: ["Order"],
     }),
+    /** customer-portal-advice C124: the portfolio of an own account, with the advice it follows. */
+    getAccountPortfolio: builder.query<AccountPortfolio, string>({
+      query: (accountId) => `/accounts/${encodeURIComponent(accountId)}/portfolio`,
+      providesTags: ["Account"],
+    }),
     /** C24: the Customer's withdrawals from one account. */
     getAccountWithdrawals: builder.query<PagedList<CustomerWithdrawal>, string>({
       query: (accountId) => `/withdrawals?accountId=${encodeURIComponent(accountId)}&page=1&pageSize=100`,
@@ -352,6 +362,7 @@ export const accountsApi = api.injectEndpoints({
 
 export const {
   useGetAccountOrdersQuery,
+  useGetAccountPortfolioQuery,
   useGetAccountWithdrawalsQuery,
   useGetAccountInKindTransfersQuery,
   useGetAccountsQuery,
