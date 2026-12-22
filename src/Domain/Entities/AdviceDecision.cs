@@ -43,7 +43,20 @@ public class AdviceDecision : BaseAuditableEntity
     /// <summary>R32: the refusals of the two texts, each at its key.</summary>
     public static IReadOnlyList<AdviceRefusal> TextRefusals(AdviceOutcome? outcome, string? understanding, string? note)
     {
-        return [];
+        var refusals = new List<AdviceRefusal>();
+        if (AdviceRecordContent.Normalise(understanding) is not { Length: <= AdviceRecordContent.TextMaxLength })
+        {
+            refusals.Add(new AdviceRefusal(nameof(Understanding), UnderstandingMessage));
+        }
+
+        if (AdviceRecordContent.Normalise(note) is { } text
+                ? text.Length > AdviceRecordContent.TextMaxLength
+                : outcome == AdviceOutcome.AcceptedInPart)
+        {
+            refusals.Add(new AdviceRefusal(nameof(Note), NoteMessage));
+        }
+
+        return refusals;
     }
 
     internal static AdviceDecision Create(

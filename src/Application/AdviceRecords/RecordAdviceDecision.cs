@@ -29,12 +29,47 @@ public class RecordAdviceDecisionCommandValidator : AdviceRecordCommandValidator
 {
     public RecordAdviceDecisionCommandValidator(TimeProvider time)
     {
-        _ = time;
+        RuleFor(command => command.Outcome)
+            .Must(outcome => AdviceRecordDocuments.Name<AdviceOutcome>(outcome) is not null)
+            .WithMessage(AdviceDecision.OutcomeMessage);
+        RuleFor(command => command.DecidedOn)
+            .Must(sent => AdviceRecordDocuments.Day(sent) <= AdviceRecordDocuments.LatestDay(time))
+            .WithMessage(AdviceDecision.DecidedOnMessage);
+        RuleFor(command => command.Channel)
+            .Must(channel => AdviceRecordDocuments.Name<AdviceChannel>(channel) is not null)
+            .WithMessage(AdviceRecord.ChannelMessage);
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            foreach (var refusal in AdviceDecision.TextRefusals(
+                         AdviceRecordDocuments.Name<AdviceOutcome>(command.Outcome), command.Understanding, command.Note))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        });
     }
 }
 
-public class RecordAdviceDecisionCommandHandler
+public class RecordAdviceDecisionCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<RecordAdviceDecisionCommand>
 {
-    public Task Handle(RecordAdviceDecisionCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(RecordAdviceDecisionCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, cancellationToken);
+        var decidedOn = AdviceRecordDocuments.Day(request.DecidedOn)!.Value;
+        AdviceRecordWrites.ThrowIfAny(record.DecisionRefusal(decidedOn));
+
+        var by = currentUser.Person!;
+        record.Decide(
+            AdviceRecordDocuments.Name<AdviceOutcome>(request.Outcome)!.Value,
+            decidedOn,
+            AdviceRecordDocuments.Name<AdviceChannel>(request.Channel)!.Value,
+            request.Understanding,
+            request.Note,
+            new AdvicePerson(by.Id, by.Name),
+            time.GetUtcNow());
+
+        // R19: the token is the record's, and a line of its own table moves it.
+        db.MarkModified(record);
+        await AdviceRecordWrites.SaveAsync(db, cancellationToken);
+    }
 }

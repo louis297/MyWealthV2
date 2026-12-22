@@ -185,7 +185,9 @@ public class AdviceRecord : BaseAuditableEntity
     }
 
     /// <summary>R19, R32: why no decision of <paramref name="decidedOn"/> can be recorded, or null.</summary>
-    public AdviceRefusal? DecisionRefusal(DateOnly decidedOn) => null;
+    public AdviceRefusal? DecisionRefusal(DateOnly decidedOn) =>
+        StatusRefusal(AdviceRecordStatus.Given, "decided on")
+        ?? (decidedOn < GivenOn ? new AdviceRefusal(nameof(AdviceDecision.DecidedOn), AdviceDecision.DecidedOnMessage) : null);
 
     /// <summary>R32, R33: adds what the Customer decided. A refusal throws a <see cref="DomainException"/>.</summary>
     public void Decide(
@@ -197,6 +199,12 @@ public class AdviceRecord : BaseAuditableEntity
         AdvicePerson by,
         DateTimeOffset recordedAt)
     {
+        if ((DecisionRefusal(decidedOn) ?? AdviceDecision.TextRefusals(outcome, understanding, note).FirstOrDefault()) is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        _decisions.Add(AdviceDecision.Create(TenantId, outcome, decidedOn, channel, understanding, note, by, recordedAt));
     }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
