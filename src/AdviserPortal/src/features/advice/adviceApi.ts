@@ -167,9 +167,15 @@ export const adviceApi = api.injectEndpoints({
       query: (customerId) => `${customerPath(customerId)}/fact-find`,
       providesTags: (_result, _error, customerId) => [{ type: "FactFind", id: customerId }],
     }),
+    saveFactFind: builder.mutation<void, { customerId: string; body: SaveFactFindBody }>({
+      query: ({ customerId, body }) => ({ url: `${customerPath(customerId)}/fact-find`, method: "PUT", body }),
+      // A stale row version reads the fact find again too, so that the next save sends the one of now.
+      invalidatesTags: (_result, _error, args) => [{ type: "FactFind", id: args.customerId }],
+    }),
   }),
 });
 
 export const {
   useGetFactFindQuery,
+  useSaveFactFindMutation,
 } = adviceApi;
