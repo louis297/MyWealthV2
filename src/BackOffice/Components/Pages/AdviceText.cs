@@ -25,7 +25,17 @@ public static class AdviceText
 
     public const string CeilingTakenOff = "The profile that was the ceiling of this answer was removed. The ceiling is None now.";
 
+    public const string TryOutNote =
+        "Worked out here, for the questions as you have them now. The platform works it out again when an adviser records an assessment.";
+
+    public const string TryOutUnanswered = "Answer every question to see what the answers give.";
+
+    public const string TryOutNotYet = "The profiles or the scores above need a change before the answers give anything.";
+
     public const string NotReady = "A part of the form needs a change before this can be saved. Each part says what.";
+
+    public const string DroppedNames =
+        "These portfolios name a risk profile that this version does not have. The name stays on the portfolio and is marked as no longer on the firm's list, until a person of the firm states its purpose again.";
 
     public const string Stale =
         "Someone wrote a new version while this form was open. Open the new version and make your change again.";
@@ -54,5 +64,10 @@ public static class AdviceText
     public static string Scores(int lowest, int highest) => $"The lowest possible score is {lowest} and the highest is {highest}.";
 
     /// <summary>"question 8", or "questions 8, 9 and 10".</summary>
-    public static string Questions(IReadOnlyList<int> numbers) => "";
+    public static string Questions(IReadOnlyList<int> numbers) => numbers.Count switch
+    {
+        0 => "",
+        1 => $"question {numbers[0]}",
+        _ => $"questions {string.Join(", ", numbers.Take(numbers.Count - 1))} and {numbers[^1]}"
+    };
 }

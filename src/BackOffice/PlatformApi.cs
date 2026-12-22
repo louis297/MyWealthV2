@@ -99,8 +99,21 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Put, $"/tenants/{tenantId}/risk-questionnaire", JsonSerializer.Serialize(questionnaire, Json), cancellationToken);
 
-    public Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<PortfolioItem>>([]);
+    public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var portfolios = new List<PortfolioItem>();
+        PortfolioPage page;
+        var number = 0;
+        do
+        {
+            page = await ReadAsync<PortfolioPage>(
+                HttpMethod.Get, $"/portfolios?tenantId={tenantId}&page={++number}&pageSize=100", json: null, cancellationToken);
+            portfolios.AddRange(page.Items);
+        }
+        while (page.Items.Count > 0 && portfolios.Count < page.TotalCount);
+
+        return portfolios;
+    }
 
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {

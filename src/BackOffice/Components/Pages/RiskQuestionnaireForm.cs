@@ -78,9 +78,9 @@ public sealed class RiskQuestionCard
 
     public void RemoveAnswer(RiskAnswerRow answer)
     {
-        if (CanRemoveAnswer)
+        if (CanRemoveAnswer && _answers.Remove(answer) && Tried == answer)
         {
-            _answers.Remove(answer);
+            Tried = null;
         }
     }
 }
@@ -270,7 +270,15 @@ public sealed class RiskQuestionnaireForm
     /// <summary>BO-A12: each portfolio that names a risk profile the form does not have, with those names, in the order of
     /// the list. Names are compared as the platform compares them: trimmed, and without regard to case.</summary>
     public IReadOnlyList<PortfolioWithDroppedNames> PortfoliosWithDroppedNames(IEnumerable<PortfolioItem> portfolios) =>
-        [];
+        portfolios
+            .Select(portfolio => new PortfolioWithDroppedNames(
+                portfolio.Name,
+                (portfolio.SuitedProfiles ?? [])
+                    .Select(suited => suited.Name)
+                    .Where(name => !_profiles.Exists(profile => IsSame(profile.Name, name)))
+                    .ToList()))
+            .Where(portfolio => portfolio.Names.Count > 0)
+            .ToList();
 
     /// <summary>BO-A13: the whole document. An answer carries the value of the kind of its question only.</summary>
     public RiskQuestionnaireInput ToBody() => new(
