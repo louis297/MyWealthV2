@@ -7,18 +7,21 @@ import {
   lacksSomething,
   useDiscardAdviceRecordMutation,
   useGiveAdviceRecordMutation,
+  useRecordAdviceDecisionMutation,
+  useWithdrawAdviceRecordMutation,
 } from "@/features/advice/adviceRecordsApi";
-import { GiveDialog, giveFields } from "@/features/advice/AdviceRecordDialogs";
+import { DecisionDialog, decisionFields, GiveDialog, giveFields } from "@/features/advice/AdviceRecordDialogs";
 import { adviceRoute, recordRoute } from "@/features/advice/adviceParts";
 import { isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
+import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { cn } from "cn";
 
-type Step = "give";
+type Step = "give" | "decision" | "withdraw";
 
 const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
 /**
- * adviser-portal-advice-records "Actions" (AR7, AR8), for a person who may write. Every action sends the row version of
+ * adviser-portal-advice-records "Actions" (AR7 to AR11), for a person who may write. Every action sends the row version of
  * the read, and a refusal reads the record again: what it needs may have changed.
  */
 export function AdviceRecordActions({ customerId, record }: { customerId: string; record: AdviceRecord }) {
@@ -28,6 +31,8 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
   const [conflict, setConflict] = useState(false);
   const [discard, discarding] = useDiscardAdviceRecordMutation();
   const [give, giving] = useGiveAdviceRecordMutation();
+  const [decide, deciding] = useRecordAdviceDecisionMutation();
+  const [withdraw, withdrawing] = useWithdrawAdviceRecordMutation();
   const args = { customerId, recordId: record.id };
   const { rowVersion } = record;
 
@@ -66,6 +71,7 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
   }
 
   const inPreparation = record.status === "InPreparation";
+  const given = record.status === "Given";
   const lacking = lacksSomething(record);
   return (
     <div className="flex flex-col gap-3">
@@ -86,12 +92,53 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
             {lacking ? <Muted>See what is still missing above.</Muted> : null}
           </>
         ) : null}
+        {given ? (
+          <>
+            <Button type="button" size="sm" onClick={() => open("decision")}>
+              {"Record the customer's decision"}
+            </Button>
+            {record.replacedBy ? null : (
+              <Link to={`${adviceRoute(customerId, "/records/new")}?replaces=${record.id}`} className={link}>
+                Replace with new advice
+              </Link>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={() => open("withdraw")}>
+              Withdraw
+            </Button>
+          </>
+        ) : null}
       </div>
       {step === "give" ? (
         <GiveDialog
           busy={giving.isLoading}
           problems={problems}
           onConfirm={(body) => void send(() => give({ ...args, body: { ...body, rowVersion } }).unwrap(), giveFields)}
+          onClose={() => open(null)}
+        />
+      ) : null}
+      {step === "decision" ? (
+        <DecisionDialog
+          busy={deciding.isLoading}
+          problems={problems}
+          onConfirm={(body) => void send(() => decide({ ...args, body: { ...body, rowVersion } }).unwrap(), decisionFields)}
+          onClose={() => open(null)}
+        />
+      ) : null}
+      {step === "withdraw" ? (
+        <TextDialog
+          open
+          title="Withdraw this record"
+          label="Note"
+          sentence="Withdraw a record that was given by mistake: under the wrong customer, twice, or before it was finished. Advice that was really given is replaced by new advice, not withdrawn. The record stays on the file, and the customer no longer reads it. A withdrawal cannot be taken back."
+          confirmLabel="Withdraw"
+          busy={withdrawing.isLoading}
+          onConfirm={(note) =>
+            void send(() => withdraw({ ...args, body: { note, rowVersion } }).unwrap(), []).then((done) => {
+              if (!done) {
+                setStep(null);
+              }
+            })
+          }
           onClose={() => open(null)}
         />
       ) : null}

@@ -206,6 +206,10 @@ export const adviceRecordsApi = api.injectEndpoints({
       invalidatesTags: (_result, error) => (error ? ["AdviceRecord"] : []),
     }),
     giveAdviceRecord: builder.mutation<void, RecordArgs & { body: GiveBody }>(step<GiveBody>("give")),
+    recordAdviceDecision: builder.mutation<void, RecordArgs & { body: DecisionBody }>(step<DecisionBody>("decisions")),
+    withdrawAdviceRecord: builder.mutation<void, RecordArgs & { body: { note: string; rowVersion: string } }>(
+      step<{ note: string; rowVersion: string }>("withdraw"),
+    ),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -221,5 +225,7 @@ export const {
   useSaveAdviceRecordMutation,
   useDiscardAdviceRecordMutation,
   useGiveAdviceRecordMutation,
+  useRecordAdviceDecisionMutation,
+  useWithdrawAdviceRecordMutation,
   useGetFactFindVersionQuery,
 } = adviceRecordsApi;

@@ -3,14 +3,15 @@ import { SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectItem } from "@/components/ui/select";
-import { type Choice, channels } from "@/features/advice/adviceRecordLabels";
-import type { GiveBody } from "@/features/advice/adviceRecordsApi";
+import { type Choice, channels, outcomes } from "@/features/advice/adviceRecordLabels";
+import type { DecisionBody, GiveBody } from "@/features/advice/adviceRecordsApi";
 import { today } from "@/features/advice/adviceParts";
-import { text } from "@/features/dueDiligence/formFields";
+import { text, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, type Problems } from "@/features/dueDiligence/problems";
 
-/** The keys of `errors` the dialog has a field for (advice-records §8.2). */
+/** The keys of `errors` each dialog has a field for (advice-records §8.2). */
 export const giveFields = ["GivenOn", "Channel"];
+export const decisionFields = ["Outcome", "DecidedOn", "Channel", "Understanding", "Note"];
 
 function ChoiceSelect({
   id,
@@ -126,6 +127,100 @@ export function GiveDialog({
         choices={channels}
         messages={problems.fields.Channel}
         onChange={setChannel}
+      />
+    </StepDialog>
+  );
+}
+
+/**
+ * adviser-portal-advice-records "Record the customer's decision" (AR9): what a person of the firm heard. What was typed is
+ * held here and nowhere else (AR23).
+ */
+export function DecisionDialog({
+  busy,
+  problems,
+  onConfirm,
+  onClose,
+}: {
+  busy: boolean;
+  problems: Problems;
+  onConfirm: (body: Omit<DecisionBody, "rowVersion">) => void;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState({ outcome: "", decidedOn: today(), channel: "", understanding: "", note: "" });
+  const [asked, setAsked] = useState(false);
+  const inPart = draft.outcome === "AcceptedInPart";
+  const missing = {
+    understanding: asked && text(draft.understanding) === null ? ["Say what you did to check."] : undefined,
+    note: asked && inPart && text(draft.note) === null ? ["Say which part."] : undefined,
+  };
+
+  function confirm() {
+    setAsked(true);
+    if (text(draft.understanding) === null || (inPart && text(draft.note) === null)) {
+      return;
+    }
+    onConfirm({
+      outcome: text(draft.outcome),
+      decidedOn: text(draft.decidedOn),
+      channel: text(draft.channel),
+      understanding: text(draft.understanding),
+      note: text(draft.note),
+    });
+  }
+
+  return (
+    <StepDialog
+      title="Record the customer's decision"
+      confirmLabel="Record"
+      busy={busy}
+      general={problems.general}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      <ChoiceSelect
+        id={`${id}-outcome`}
+        label="The decision"
+        value={draft.outcome}
+        choices={outcomes}
+        messages={problems.fields.Outcome}
+        onChange={(outcome) => setDraft({ ...draft, outcome })}
+      />
+      <TextField
+        id={`${id}-on`}
+        type="date"
+        width="short"
+        label="They told us on"
+        value={draft.decidedOn}
+        onChange={(event) => setDraft({ ...draft, decidedOn: event.target.value })}
+      />
+      <FieldMessages messages={problems.fields.DecidedOn} />
+      <ChoiceSelect
+        id={`${id}-channel`}
+        label="How"
+        value={draft.channel}
+        choices={channels}
+        messages={problems.fields.Channel}
+        onChange={(channel) => setDraft({ ...draft, channel })}
+      />
+      <TextAreaField
+        id={`${id}-understanding`}
+        label="What you did to check that they understood"
+        hint="The customer does not read what you did to check."
+        maxLength={2000}
+        value={draft.understanding}
+        messages={missing.understanding ?? problems.fields.Understanding}
+        onChange={(understanding) => setDraft({ ...draft, understanding })}
+      />
+      <TextAreaField
+        id={`${id}-note`}
+        label="Note"
+        hint={inPart ? "Say which part." : undefined}
+        maxLength={2000}
+        value={draft.note}
+        messages={missing.note ?? problems.fields.Note}
+        onChange={(note) => setDraft({ ...draft, note })}
       />
     </StepDialog>
   );
