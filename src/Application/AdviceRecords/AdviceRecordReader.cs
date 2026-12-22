@@ -61,7 +61,7 @@ internal static class AdviceRecordReader
             record.RecommendationsInOrder().Select(Recommendation).ToList(),
             record.OtherAdvice,
             record is { Conflicts: null, ExtraCare: null } ? null : new AdviceConductDto(record.Conflicts, record.ExtraCare),
-            [],
+            Names(record.Needs(basis)),
             null,
             null,
             [],
@@ -83,9 +83,11 @@ internal static class AdviceRecordReader
             row.Alternatives,
             row.WhatChanges,
             row.DepartureReason,
-            null,
-            []);
+            row.MatchIn(basis)?.ToString(),
+            Names(row.Needs(basis)));
     }
+
+    private static List<string> Names(IEnumerable<AdviceNeed> needs) => needs.Select(need => need.Gap.ToString()).ToList();
 
     /// <summary>R38: the name and the currency of an account are those of the moment, also on a given record.</summary>
     private static async Task<Dictionary<int, AdviceAccountDto>> AccountsAsync(

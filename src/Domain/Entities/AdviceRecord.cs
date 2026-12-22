@@ -69,6 +69,10 @@ public class AdviceRecord : BaseAuditableEntity
     /// <summary>R11: the recommendations in the order they were sent.</summary>
     public IReadOnlyList<AdviceRecommendation> RecommendationsInOrder() => _recommendations.OrderBy(row => row.Position).ToList();
 
+    /// <summary>R21: what the record itself still needs, in the order of <see cref="AdviceGap"/>. What a recommendation needs is
+    /// <see cref="AdviceRecommendation.Needs"/>.</summary>
+    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis) => [];
+
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
     public static AdviceRecord Open(
         int tenantId,

@@ -46,4 +46,32 @@ internal static class AdviceContents
 
     public static AdviceRecord Open(AdviceRecordContent content) =>
         AdviceRecord.Open(TenantId, CustomerId, content, References, AdviserId, At);
+
+    /// <summary>What the record rests on: a Customer with a profile, both goals named, <see cref="PortfolioId"/> with
+    /// <paramref name="match"/> and <see cref="OtherPortfolioId"/> Named, and both accounts where <paramref name="held"/>
+    /// says.</summary>
+    public static AdviceBasis Basis(
+        int? held = null,
+        SuitedProfileMatch match = SuitedProfileMatch.Named,
+        bool hasProfile = true,
+        bool open = true,
+        bool active = true,
+        bool replacedStands = true,
+        int[]? goals = null) => new()
+    {
+        FactFindVersionId = 501,
+        Goals = goals ?? [GoalId, OtherGoalId],
+        Profile = hasProfile ? new AdviceProfile(601, "Growth", "Accepts large falls.") : null,
+        Accounts = new Dictionary<int, AdviceAccount>
+        {
+            [AccountId] = new(open, held),
+            [OtherAccountId] = new(open, held)
+        },
+        Portfolios = new Dictionary<int, AdvicePortfolio>
+        {
+            [PortfolioId] = new("Growth 80/20", active, match),
+            [OtherPortfolioId] = new("Balanced model", true, SuitedProfileMatch.Named)
+        },
+        ReplacedStands = replacedStands
+    };
 }

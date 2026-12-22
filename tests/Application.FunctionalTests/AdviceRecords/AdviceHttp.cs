@@ -110,6 +110,24 @@ internal static class AdviceHttp
 
     public static string? TextOf(JsonElement item, string field) => item.GetProperty(field).GetString();
 
+    /// <summary>R21: the names of what a record or a recommendation still needs.</summary>
+    public static string[] Missing(JsonElement item) =>
+        item.GetProperty("missing").EnumerateArray().Select(entry => entry.GetString()!).ToArray();
+
+    /// <summary>States which risk profiles the portfolio suits.</summary>
+    public static async Task StatePurposeAsync(string accessToken, Guid portfolioId, params string[] suitedProfiles)
+    {
+        var item = await ReadAsync(await Send(HttpMethod.Get, $"/portfolios/{portfolioId}", accessToken));
+        var response = await Send(HttpMethod.Put, $"/portfolios/{portfolioId}/purpose", accessToken, new
+        {
+            description = "A mix of shares and bonds.",
+            objective = "Growth over ten years or more.",
+            suitedProfiles,
+            rowVersion = RowVersionOf(item)
+        });
+        response.IsSuccessStatusCode.ShouldBeTrue(await response.Content.ReadAsStringAsync());
+    }
+
     public static string[] Names(JsonElement item) => item.EnumerateObject().Select(property => property.Name).ToArray();
 
     public static async Task ShouldBeRefusedAsync(HttpResponseMessage response, string key, string message)

@@ -56,6 +56,13 @@ public class AdviceRecommendation : BaseAuditableEntity
     /// a Remove, and for a Keep on an account that follows none.</summary>
     public int? PortfolioIn(AdviceBasis basis) => Action == AdviceAction.Keep ? HeldPortfolioIn(basis) : PortfolioId;
 
+    /// <summary>R22: the profile match of the portfolio, or null for a recommendation of none.</summary>
+    public ProfileMatch? MatchIn(AdviceBasis basis) => ProfileMatches.Of(
+        PortfolioIn(basis) is { } portfolio ? basis.Portfolios[portfolio].Match : null, basis.Profile is not null);
+
+    /// <summary>R21, R23, R26: what the recommendation still needs, in the order of <see cref="AdviceGap"/>.</summary>
+    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis) => [];
+
     internal static AdviceRecommendation Create(
         int tenantId, int position, AdviceRecommendationEntry entry, AdviceReferences references)
     {
