@@ -19,11 +19,22 @@ public class WithdrawAdviceRecordCommandValidator : AdviceRecordCommandValidator
 {
     public WithdrawAdviceRecordCommandValidator()
     {
+        RuleFor(command => command.Note)
+            .Must(note => AdviceRecordContent.Normalise(note) is { Length: <= AdviceRecord.WithdrawalNoteMaxLength })
+            .WithMessage(AdviceRecord.WithdrawalNoteMessage);
     }
 }
 
-public class WithdrawAdviceRecordCommandHandler
+public class WithdrawAdviceRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<WithdrawAdviceRecordCommand>
 {
-    public Task Handle(WithdrawAdviceRecordCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(WithdrawAdviceRecordCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, cancellationToken);
+        AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(Domain.Enums.AdviceRecordStatus.Given, "withdrawn"));
+
+        var by = currentUser.Person!;
+        record.Withdraw(new AdvicePerson(by.Id, by.Name), time.GetUtcNow(), request.Note);
+        await AdviceRecordWrites.SaveAsync(db, cancellationToken);
+    }
 }

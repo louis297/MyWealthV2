@@ -53,7 +53,7 @@ internal static class AdviceRecordReader
                 ? null
                 : new AdviceScopeDto(record.ScopeText, record.ScopeLimits, record.ScopeExplainedOn),
             await ReplacesAsync(db, record, cancellationToken),
-            null,
+            await ReplacedByAsync(db, record, cancellationToken),
             record.ChangeFromEarlier,
             rests.FactFind,
             rests.RiskProfile,
@@ -247,4 +247,15 @@ internal static class AdviceRecordReader
             .Where(row => row.Id == record.ReplacesAdviceRecordId)
             .Select(row => new AdviceRecordRefDto(row.PublicId, row.Title, row.GivenOn))
             .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>R34: the given record that names this one, while this one is given. Nothing stores it, so a withdrawal of the
+    /// later one puts this one in force again.</summary>
+    private static async Task<AdviceRecordRefDto?> ReplacedByAsync(
+        IApplicationDbContext db, AdviceRecord record, CancellationToken cancellationToken) =>
+        record.Status != AdviceRecordStatus.Given
+            ? null
+            : await db.AdviceRecords.AsNoTracking()
+                .Where(row => row.ReplacesAdviceRecordId == record.Id && row.Status == AdviceRecordStatus.Given)
+                .Select(row => new AdviceRecordRefDto(row.PublicId, row.Title, row.GivenOn))
+                .SingleOrDefaultAsync(cancellationToken);
 }

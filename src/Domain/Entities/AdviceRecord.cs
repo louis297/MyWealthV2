@@ -225,6 +225,21 @@ public class AdviceRecord : BaseAuditableEntity
     /// <see cref="DomainException"/>.</summary>
     public void Withdraw(AdvicePerson by, DateTimeOffset at, string? note)
     {
+        if (StatusRefusal(AdviceRecordStatus.Given, "withdrawn") is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if (AdviceRecordContent.Normalise(note) is not { Length: <= WithdrawalNoteMaxLength } trimmed)
+        {
+            throw new DomainException(WithdrawalNoteMessage);
+        }
+
+        Status = AdviceRecordStatus.Withdrawn;
+        WithdrawnByUserId = by.Id;
+        WithdrawnByName = by.Name;
+        WithdrawnAt = at;
+        WithdrawalNote = trimmed;
     }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
