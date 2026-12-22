@@ -37,7 +37,7 @@ related:
 
 # Advice roadmap
 
-This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Nothing of it is built.
+This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first item, the fact find (AD1), is built; nothing else of it is.
 
 Today an Adviser assigns a model portfolio to a Custodial account, and the platform trades the account towards it. Nothing says what the Customer wants the money for, how much risk the Customer can bear, why this portfolio and not another, or what the Customer was told. A firm that gives financial advice must be able to show all of that later, for each Customer. This plan adds the record of what the firm learned about a Customer for its advice, the risk profile, the advice itself with its reasons, what the Customer was given, and the look at the advice again while the Customer stays.
 
@@ -67,6 +67,7 @@ How to use this document:
 | "Assigning a portfolio is the mandate": the service is discretionary, and no consent of the Customer is recorded per rebalance | rebalances §11 point 3 | An accepted decision. No record that a Customer gave the mandate, of its limits, or of what the Customer was told before. A non-discretionary assignment "can be added later" (custodial-roadmap O3) |
 | An order with an optional memo that a Customer does not read | orders R6, R15 | An internal note. Nothing marks an order as advised or as the Customer's own instruction |
 | The advisory fee: one schedule per Tenant and currency, shown to the Customer on the account page | advisory-fee-accrual R2, R4; customer-portal-advisory-fees | The fee of the service. No record that a Customer was told the fee before the advice, and no document says it |
+| A fact find, since 2026-12-22 (AD1): the financial situation, the needs, the investment experience and the goals, each part with the day the Customer said it | fact-finds R4 to R17 | What advice rests on, as the Customer said it. One working version; no advice keeps one yet (AD4). It holds no risk tolerance (AD2) and has no page (AD6) |
 | The lines a document prints about the firm | glossary "Firm details" | A name, an address, a contact and one free line. Nothing about a licence, a dispute resolution scheme or a complaints process |
 
 ### 1.2 Is the project ready
@@ -98,7 +99,7 @@ How to use this document:
 
 **Tables, yes. A run, one.**
 
-- Tables: the fact find of a Customer and its goals, the questionnaires of a Tenant and the answers of a Customer, the advice records with their recommendations, what was disclosed and when, the review reasons. Each is locked in the spec of its item, not here.
+- Tables: the fact find of a Customer and its goals, the questionnaires of a Tenant and the answers of a Customer, the advice records with their recommendations, what was disclosed and when, the review reasons. Each is locked in the spec of its item, not here. The tables of the fact find exist (AD1, script `0094`).
 - A run: a daily look for a reason to review advice (AD10), on the `worker`.
 - No port and no outside party.
 
@@ -216,7 +217,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 - **Depends on:** nothing.
 - **Also decide:** Q10 (its own record, not a part of the due diligence record); how a change is kept (recommended: versions, each kept once an advice record used it, P2); which facts are fields and which are text (recommended: few fields, since the nature and scope of advice differs, §2); whether a company or a trust has one (Q16); which currency a line is in, and whether the lines are folded as net worth is.
 - **Amends:** customers, api-design, domain-model, database-design, glossary; function-plan §7.
-- **Spec:** [fact-finds.md](../features/fact-finds.md) (`accepted`, 2026-12-22; not landed). What it decides: one fact find per Customer with four parts, the financial situation (lines of the kind `Income`, `Spending`, `Asset` or `Debt` with a name, an amount and a currency, what the Customer can put aside in a year, and a note), the needs and the investment experience as texts, and 1 to 20 goals with a name, an importance and, when given, an amount in today's money and a target date; each part with the day the Customer said it. A fact find has versions: one working version in this slice, which every write replaces, and AD4 keeps the version an advice record rests on. A goal has an id that stays. The reads work out which parts are missing, the sums of the lines per currency, not folded, and show the net worth of the Customer beside it. The Customer's Adviser and a TenantAdmin write with the Customer permissions of today, a ComplianceOfficer reads with `due-diligence.manage`, and the Customer reads all of their own. Nothing is copied from or to the due diligence record. Three routes, one script with five tables; no permission, event, job, page or seed. Its twenty points were confirmed as recommended on 2026-12-22. **It was written without the Act** (§11.1): its point 1, confirmed with the rest, accepts it on what the Code and the regulator's guidance say, since no rule of it rests on a section of the Act. It answers the item's "Also decide": versions kept by use (its R5), few fields (R9 to R15), the same fact find for a company or a trust (R4), a line in any enabled currency and no fold (R9, R21).
+- **Spec:** [fact-finds.md](../features/fact-finds.md) (`accepted`, 2026-12-22; landed 2026-12-22). What it decides: one fact find per Customer with four parts, the financial situation (lines of the kind `Income`, `Spending`, `Asset` or `Debt` with a name, an amount and a currency, what the Customer can put aside in a year, and a note), the needs and the investment experience as texts, and 1 to 20 goals with a name, an importance and, when given, an amount in today's money and a target date; each part with the day the Customer said it. A fact find has versions: one working version in this slice, which every write replaces, and AD4 keeps the version an advice record rests on. A goal has an id that stays. The reads work out which parts are missing, the sums of the lines per currency, not folded, and show the net worth of the Customer beside it. The Customer's Adviser and a TenantAdmin write with the Customer permissions of today, a ComplianceOfficer reads with `due-diligence.manage`, and the Customer reads all of their own. Nothing is copied from or to the due diligence record. Three routes, one script with five tables; no permission, event, job, page or seed. Its twenty points were confirmed as recommended on 2026-12-22. **It was written without the Act** (§11.1): its point 1, confirmed with the rest, accepts it on what the Code and the regulator's guidance say, since no rule of it rests on a section of the Act. It answers the item's "Also decide": versions kept by use (its R5), few fields (R9 to R15), the same fact find for a company or a trust (R4), a line in any enabled currency and no fold (R9, R21).
 
 ### AD2. The risk profile
 
@@ -376,7 +377,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | accepted (2026-12-22); not landed. Its twenty points confirmed as recommended. Accepted without the Act (its point 1), which was read later the same day and changes no rule of it |
+| 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty points confirmed as recommended. Accepted without the Act (its point 1), which was read later the same day and changes no rule of it |
 | 2 | AD2 the risk profile | — | — | not started |
 | 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | — | not started |
 | 4 | AD4 the advice record | "Advice documents / SoA" of function-plan §7, as a record | — | not started |
@@ -389,7 +390,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and not landed, [features/fact-finds.md](../features/fact-finds.md); it is the one item that may be built, and no other item has a spec. This plan asked that the Act is read before that spec. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). No other item has a spec, so nothing else may be built. This plan asked that the Act is read before that spec. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
 
 ---
 

@@ -46,7 +46,7 @@ It is a form and a store, as the due diligence record was in its first slice. It
 
 New: the tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals` and `FactFindVersionGoals` (one script); the routes `GET` and `PUT /users/customers/{customerId}/fact-find` and `GET /users/me/fact-find`; four glossary terms. No permission, problem code, domain event, outbox event, setting, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-22), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
+**Status is `accepted` (2026-12-22), landed 2026-12-22.** It is a build contract. Where the code and its tests are: §12. The twenty points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 **The Financial Markets Conduct Act 2013 was not read for this spec.** It was obtained and read later on the day of the acceptance, and no rule of this spec changes (§11, "Read after the acceptance"). What follows is how it stood at the acceptance. The roadmap asks that it is read before this spec (its §9 and §11.1). The platform holds no copy, and the legislation site refuses a fetch. This spec was written without it, and says so here because that departs from the plan. No rule of this spec rests on a section of the Act: what a fact find holds comes from the code of conduct and the regulator's guidance, which were read again for it (§11, "What was read for this spec"). Point 1 of §11 was confirmed on 2026-12-22: the spec is accepted on that ground, and the Act is read before the spec of AD4 at the latest.
 
@@ -512,22 +512,7 @@ None in this slice. The tab Advice of the customer page in the Adviser Portal, w
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `FactFinds`.
-
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `FactFinds/FactFindTests` | R4 to R6: `Open` makes version 1 with four empty parts; `Record` replaces the content and keeps the number. R17: a goal sent with its id keeps the id; one sent without gets a new one; one left out is gone; a foreign id and a repeated id are refused. R19: `Missing()` for nothing, each part alone, all three, and `experience`, which never counts. R21: `Totals()` for no line, one currency, two currencies sorted by code, a kind with no line as 0, savings per year in no sum |
-| Domain.UnitTests | `FactFinds/FactFindVersionTests` | R9, R11, R12, R14 to R16: trimming, an empty string as `null`; a name of 100 and of 101 characters; a text of 2,000 and of 2,001; an amount of 0, negative, with 5 decimal places; 50 and 51 lines; 20 and 21 goals; no goal; each kind and each importance; a situation with nothing in it; a part with content and no day |
-| Application.UnitTests | `FactFinds/SaveCustomerFactFindValidatorTests` | R7, R25: each 400 of §8.2 at its key with its message; a stated day of today, of the day after the current UTC day, of two days after, of 1899-12-31; a target date in the past, taken; a body with all four parts `null`, taken |
-| Application.UnitTests | `Common/Security/RolePermissionsTests` (it exists) | R22: every role that holds `customers.manage`, `customers.manage-own` or `due-diligence.manage`, and the role Customer, holds `accounts.read` |
-| Application.FunctionalTests | `FactFinds/GetCustomerFactFindTests` | R1, R23, R24: the empty item for a Customer with no fact find; the item after a write, with `totals` and `updatedBy`; a TenantAdmin, the assigned Adviser and a ComplianceOfficer → 200; another Adviser → 404; a SystemAdmin and a Customer → 403; no Bearer → 401 not 302; the two-tenant fixture: another Tenant's Customer id → 404 |
-| Application.FunctionalTests | `FactFinds/SaveCustomerFactFindTests` | R2, R3, R25, R26: the first write creates the fact find and the read returns it; a partial write, then a full one; a part left out is cleared; the id of a goal stays across writes; a Disabled Customer and a restricted Customer are written; each 409 of R26; the 400s over HTTP for one case per key; a currency that is not enabled → 400; a ComplianceOfficer → 403 and nothing stored; another Adviser → 404 and nothing stored; the two-tenant fixture: a write to another Tenant's Customer → 404 and nothing stored |
-| Application.FunctionalTests | `FactFinds/GetMyFactFindTests` | R27: a Customer reads their own four parts, `missing`, `totals` and `netWorth`; the item has no `updatedBy` and no `rowVersion`; with no fact find the empty form; a TenantAdmin, an Adviser, a ComplianceOfficer and a SystemAdmin → 404; a Customer cannot reach another Customer's fact find by any route |
-| Application.FunctionalTests | `FactFinds/FactFindNetWorthTests` | R10, R22: for a Customer with a Custodial account and an External account, `netWorth` on both reads equals the same fields of `GET /users/customers/{id}/net-worth`; a line changes none of them, and an account changes no entry of `totals` |
-| Application.FunctionalTests | `FactFinds/FactFindPrivacyTests` | R8, R28 to R30: after a write that succeeds and one that fails validation, no captured log line holds a name of a line, an amount, a text or the name of a goal; no outbox row was written; `GET /users/customers`, `GET /users/customers/{id}`, the due diligence read and the due diligence file hold none of them; the fact find reads hold no field of the due diligence record |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/FactFindsSchemaTests` | The five tables with their keys and CHECKs; the tenant composite keys; one fact find per Customer; one position per line and per goal in a version; a goal once per version; an amount without a currency refused; a needs text without a day refused; savings without a stated day of the situation refused |
-
-No Simulator.Tests: the simulator does not change. No portal test: no page changes. The new functional fixtures are `[Parallelizable]`.
+The tests are the executable form of §4; §12 says where each part is tested. The feature partition is `FactFinds`. The functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -620,6 +605,17 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Fact find**, **
 - **A day typed as "today" in New Zealand is tomorrow in UTC for half the day.** The stated day takes the day after the current UTC day, as the typed days of the due diligence specs do.
 - **The licence condition asks that retail clients consent to the regulator reading the records.** The platform records no such consent. It is the firm's arrangement, and it is named in §2 "Out".
 
+### Found while building
+
+- **Lines have no id, so a write reuses their rows.** The first line of a write takes the first stored row, and so on; extra lines are new rows, and rows that are left over are deleted. Nothing outside a version names a line.
+- **The positions of the goals move.** A goal keeps its row across writes (R17), so a new order would break the unique key on the version and the position in the middle of a save. A write gives the goals a run of positions that no stored row has: from 0 when it is free, else after the highest one. The order is what counts; no read returns a position.
+- **The order of the checks of a write.** The shape of the body, the Customer (404), the row version (409), then the ids of the goals (400). A caller with a stale read hears that, and not that a goal is unknown. Two first writes at once store one fact find, and the other answers 409.
+- **The rules are asked in one place.** `FactFindContent.Refusals()` holds the shape of the four parts with every message. The validator reports what it returns and adds what needs the clock or the catalog: a stated day that is too late, a currency that is not enabled, and a target date that is no day. `FactFind.Record` throws on the same refusals.
+- **The messages the rules leave to the builder** are the constants of `FactFindContent`, and `RowVersion is required; send null while the customer has no fact find.` Each names the field and the rule. A message stands once at its key, however many lines or goals break the rule, and does not say which.
+- **A value of the wrong JSON type**, for example a word as an amount, is refused by the binding: 400 with no `errors`, and with nothing of the value in the answer or the log.
+- **The read loads the lines in a query of their own.** One query for the lines and the goals would return each line once per goal, with the texts of the version on every row.
+- **Tests that passed from the start:** the privacy tests of R8 and R28 to R30, as the command was a class with its own `ToString` from its first commit. They were seen to fail with a text put into that `ToString`, which was then taken out. The role table test of R22 passed too: it holds an assumption and adds no rule.
+
 Still open, not this slice:
 
 - The risk profile (AD2), and whether time horizon and capacity for loss are facts or questions
@@ -635,25 +631,24 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-The repository should build after each commit. Agents split each line into red then green.
-
-1. The domain: `FactFind`, its version, its lines and its goals; the shape of each part (R4 to R6, R9, R11, R12, R14 to R17).
-2. What is missing and the totals (R19 to R21).
-3. The script `0094_fact_finds.sql`, the mapping and the schema tests (§6).
-4. The staff read, with the empty item and the 404s (R1, R23, R24).
-5. The write, with the stated day, the row version and the id of a goal (R2, R3, R7, R25, R26).
-6. The Customer's own read (R27).
-7. Net worth beside it (R22).
-8. Nothing in a log, an event or another item (R8, R28 to R30).
-9. The docs that change with the code (§13).
+| Part | Code | Tests |
+| --- | --- | --- |
+| The fact find, its version, its parts and the ids of its goals (R4 to R6, R9, R11, R12, R14 to R17) | `src/Domain/Entities/FactFind.cs`, `FactFindVersion.cs`, `FactFindLine.cs`, `FactFindGoal.cs`, `FactFindGoalStatement.cs`; `src/Domain/FactFinds/FactFindContent.cs`, `FactFindRefusal.cs`; `src/Domain/Enums/FactFindLineKind.cs`, `GoalImportance.cs`, `FactFindPart.cs` | unit `FactFinds/FactFindTests.cs`, `FactFindVersionTests.cs` |
+| What is missing, and the totals (R19 to R21) | `FactFind.Missing()`, `FactFind.Totals()`; `src/Domain/FactFinds/FactFindTotal.cs` | unit `FactFinds/FactFindMissingAndTotalsTests.cs` |
+| The script (§6) | `database/schema/0094_fact_finds.sql`; `src/Infrastructure/Data/Configurations/FactFindConfiguration.cs` | integration `AppliedSchema/FactFindsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The staff read (R1, R23, R24) | `src/Application/FactFinds/GetCustomerFactFind.cs`, `FactFindReader.cs`, `FactFindDto.cs`; `src/Web/Endpoints/FactFinds.cs` | functional `FactFinds/GetCustomerFactFindTests.cs` |
+| The write (R2, R3, R7, R25, R26) | `src/Application/FactFinds/SaveCustomerFactFind.cs`; `src/Web/Endpoints/FactFinds.cs` | unit `FactFinds/SaveCustomerFactFindValidatorTests.cs`; functional `FactFinds/SaveCustomerFactFindTests.cs` |
+| The Customer's own read (R27) | `src/Application/FactFinds/GetMyFactFind.cs`; `src/Web/Endpoints/Users.cs` | functional `FactFinds/GetMyFactFindTests.cs` |
+| Net worth beside it (R10, R22) | the two queries, with `NetWorthReader` | unit `Common/Security/RolePermissionsTests.cs`; functional `FactFinds/FactFindNetWorthTests.cs` |
+| Privacy (R8, R28 to R30) | the `ToString()` of `SaveCustomerFactFindCommand` | functional `FactFinds/FactFindPrivacyTests.cs` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-22), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-22), and the rows marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -673,3 +668,12 @@ Each doc was changed in place when this spec was accepted (2026-12-22), except t
 | [future-plans.md](../future-plans.md) §14 | AD1 has a spec and its state |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD1 accepted, not landed. "Current work" of the README names this spec as open |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | The command of this spec among those that print no value |
+
+---
+
+## 14. History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-22 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed |
+| 2026-12-22 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
