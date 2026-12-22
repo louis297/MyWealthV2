@@ -27,6 +27,8 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
         builder.Property(record => record.AdviserName).HasMaxLength(200);
         builder.Property(record => record.ProfileName).HasMaxLength(RiskQuestionnaireContent.ProfileNameMaxLength);
         builder.Property(record => record.ProfileDescription).HasMaxLength(RiskQuestionnaireContent.DescriptionMaxLength);
+        builder.Property(record => record.WithdrawnByName).HasMaxLength(200);
+        builder.Property(record => record.WithdrawalNote).HasMaxLength(AdviceRecord.WithdrawalNoteMaxLength);
         builder.Property(record => record.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(record => record.RowVersion).IsRowVersion();
         builder.HasIndex(record => record.PublicId).IsUnique();
@@ -51,6 +53,11 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
             .HasForeignKey(record => record.AdviserUserId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceRecords_Users_TenantId_AdviserUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(record => record.WithdrawnByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecords_Users_TenantId_WithdrawnByUserId");
         builder.HasOne<FactFindVersion>()
             .WithMany()
             .HasForeignKey(record => record.FactFindVersionId)

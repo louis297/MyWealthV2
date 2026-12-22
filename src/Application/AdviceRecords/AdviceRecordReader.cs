@@ -65,7 +65,9 @@ internal static class AdviceRecordReader
             Given(record, people),
             decisions.FirstOrDefault(),
             decisions,
-            null,
+            record is { WithdrawnByUserId: { } by, WithdrawnByName: { } byName, WithdrawnAt: { } at, WithdrawalNote: { } note }
+                ? new AdviceWithdrawalDto(new PersonRefDto(people[by].Id, byName), at, note)
+                : null,
             people.GetValueOrDefault(record.UpdatedByUserId),
             record.UpdatedAt,
             Convert.ToBase64String(record.RowVersion));
@@ -193,7 +195,7 @@ internal static class AdviceRecordReader
     {
         int?[] ids =
         [
-            record.UpdatedByUserId, record.GivenByUserId, record.AdviserUserId,
+            record.UpdatedByUserId, record.GivenByUserId, record.AdviserUserId, record.WithdrawnByUserId,
             .. record.Decisions.Select(line => (int?)line.RecordedByUserId)
         ];
         return await db.Users.AsNoTracking().IgnoreQueryFilters()

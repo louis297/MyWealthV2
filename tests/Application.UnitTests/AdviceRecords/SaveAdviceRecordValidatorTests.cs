@@ -99,6 +99,20 @@ public class SaveAdviceRecordValidatorTests
         DecisionErrors("accepted", "2026-12-28", "Phone", "Said it back.", null).Select(error => error.Item1).ShouldBe(["Outcome"]);
     }
 
+    [Test]
+    public void AWithdrawal_NeedsANoteOf1000CharactersAtMost()
+    {
+        foreach (var note in new[] { null, " ", new string('x', 1001) })
+        {
+            WithdrawalErrors(note).ShouldBe([("Note", "Note is required and must be at most 1000 characters.")]);
+        }
+
+        WithdrawalErrors(new string('x', 1000)).ShouldBeEmpty();
+
+        static (string, string)[] WithdrawalErrors(string? note) => Errors(
+            new WithdrawAdviceRecordCommandValidator(), new WithdrawAdviceRecordCommand { Note = note, RowVersion = "AAAAAAAAAAE=" });
+    }
+
     private const string DecidedOnMessage =
         "DecidedOn is required and must be a date from the day the advice was given to the day after the current UTC day.";
 

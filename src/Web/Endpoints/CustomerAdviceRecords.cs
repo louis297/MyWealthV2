@@ -18,6 +18,7 @@ public class CustomerAdviceRecords : IEndpointGroup
         groupBuilder.MapPost(DiscardAdviceRecord, "{adviceRecordId:guid}/discard").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(GiveAdviceRecord, "{adviceRecordId:guid}/give").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(RecordAdviceDecision, "{adviceRecordId:guid}/decisions").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(WithdrawAdviceRecord, "{adviceRecordId:guid}/withdraw").RequireAuthorization(Policies.AdviceManage);
     }
 
     [EndpointSummary("Open an advice record of a customer")]
@@ -65,6 +66,15 @@ public class CustomerAdviceRecords : IEndpointGroup
     [EndpointDescription("What the Customer decided about given advice, as a person of the firm heard it, and what that person did to check that the Customer understood. A line is added and never changed; the one recorded last is the decision. Nothing is assigned, opened or proposed by it.")]
     public static async Task<NoContent> RecordAdviceDecision(
         ISender sender, Guid customerId, Guid adviceRecordId, RecordAdviceDecisionCommand command)
+    {
+        await sender.Send(command.For(customerId, adviceRecordId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw an advice record of a customer")]
+    [EndpointDescription("For a record that was given by mistake: under the wrong Customer, twice, or before it was finished. It stays on the file with who withdrew it, when and the note, and the Customer does not read it. Advice that the firm has changed its mind about is replaced by a later record instead.")]
+    public static async Task<NoContent> WithdrawAdviceRecord(
+        ISender sender, Guid customerId, Guid adviceRecordId, WithdrawAdviceRecordCommand command)
     {
         await sender.Send(command.For(customerId, adviceRecordId));
         return TypedResults.NoContent();

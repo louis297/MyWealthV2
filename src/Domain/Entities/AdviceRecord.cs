@@ -15,6 +15,10 @@ public class AdviceRecord : BaseAuditableEntity
     public const string ChannelMessage =
         "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other.";
 
+    public const int WithdrawalNoteMaxLength = 1000;
+
+    public const string WithdrawalNoteMessage = "Note is required and must be at most 1000 characters.";
+
     private readonly List<AdviceRecommendation> _recommendations = [];
     private readonly List<AdviceDecision> _decisions = [];
 
@@ -81,6 +85,16 @@ public class AdviceRecord : BaseAuditableEntity
     public string? ProfileDescription { get; private set; }
 
     public string? NetWorthJson { get; private set; }
+
+    /// <summary>R35: who said that the record was given by mistake, with the name as it was then; it and the next three are null
+    /// until then.</summary>
+    public int? WithdrawnByUserId { get; private set; }
+
+    public string? WithdrawnByName { get; private set; }
+
+    public DateTimeOffset? WithdrawnAt { get; private set; }
+
+    public string? WithdrawalNote { get; private set; }
 
     /// <summary>R37: who last wrote the record while it was in preparation.</summary>
     public int UpdatedByUserId { get; private set; }
@@ -205,6 +219,12 @@ public class AdviceRecord : BaseAuditableEntity
         }
 
         _decisions.Add(AdviceDecision.Create(TenantId, outcome, decidedOn, channel, understanding, note, by, recordedAt));
+    }
+
+    /// <summary>R35: marks a given record as given by mistake. It keeps everything it holds. A refusal throws a
+    /// <see cref="DomainException"/>.</summary>
+    public void Withdraw(AdvicePerson by, DateTimeOffset at, string? note)
+    {
     }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>

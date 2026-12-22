@@ -172,6 +172,42 @@ public class AdviceRecordTests
                 .Decide(AdviceOutcome.Accepted, Day, AdviceChannel.Phone, "Said it back.", null, Alex, At))
             .Message.ShouldBe("The advice record is in preparation and cannot be decided on.");
 
+    [Test]
+    public void AWithdrawal_KeepsEverything_AndIsNotTakenBack()
+    {
+        var record = Given();
+        record.Decide(AdviceOutcome.Declined, Day, AdviceChannel.Phone, "Said it back.", null, Alex, At);
+
+        record.Withdraw(Tess, At.AddDays(2), "  Given under the wrong customer. ");
+
+        record.Status.ShouldBe(AdviceRecordStatus.Withdrawn);
+        (record.WithdrawnByUserId, record.WithdrawnByName, record.WithdrawnAt, record.WithdrawalNote)
+            .ShouldBe((8, "Tess Admin", At.AddDays(2), "Given under the wrong customer."));
+        (record.GivenOn, record.NetWorthJson, record.Decisions.Count, record.Recommendations.Count).ShouldBe((Day, "{net}", 1, 1));
+        record.DomainEvents.ShouldBeEmpty();
+        Should.Throw<DomainException>(() => record.Withdraw(Tess, At, "Again."))
+            .Message.ShouldBe("The advice record is withdrawn and cannot be withdrawn.");
+        Should.Throw<DomainException>(() =>
+                record.Decide(AdviceOutcome.Accepted, Day, AdviceChannel.Phone, "Said it back.", null, Alex, At))
+            .Message.ShouldBe("The advice record is withdrawn and cannot be decided on.");
+        Should.Throw<DomainException>(() => record.Write(new AdviceRecordContent("Another"), References, 6, At));
+    }
+
+    [Test]
+    public void AWithdrawal_NeedsAGivenRecord_AndANote()
+    {
+        Should.Throw<DomainException>(() => Open(Of(Entry(portfolio: APortfolio))).Withdraw(Tess, At, "A mistake."))
+            .Message.ShouldBe("The advice record is in preparation and cannot be withdrawn.");
+        var record = Given();
+        foreach (var note in new[] { null, " ", new string('x', 1001) })
+        {
+            Should.Throw<DomainException>(() => record.Withdraw(Tess, At, note)).Message.ShouldBe(AdviceRecord.WithdrawalNoteMessage);
+        }
+
+        record.Status.ShouldBe(AdviceRecordStatus.Given);
+        record.WithdrawnAt.ShouldBeNull();
+    }
+
     private static AdviceRecord Given()
     {
         var record = Open(Of(Entry(portfolio: APortfolio)));
