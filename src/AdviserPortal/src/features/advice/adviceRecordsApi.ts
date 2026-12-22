@@ -175,6 +175,15 @@ export const adviceRecordsApi = api.injectEndpoints({
       query: recordPath,
       providesTags: ["AdviceRecord"],
     }),
+    createAdviceRecord: builder.mutation<{ id: string }, { customerId: string; body: AdviceRecordDocument }>({
+      query: ({ customerId, body }) => ({ url: recordsPath(customerId), method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["AdviceRecord"]),
+    }),
+    // A stale row version reads the record again too, so that the next save sends the one of now.
+    saveAdviceRecord: builder.mutation<void, RecordArgs & { body: AdviceRecordDocument & { rowVersion: string } }>({
+      query: ({ body, ...args }) => ({ url: recordPath(args), method: "PUT", body }),
+      invalidatesTags: ["AdviceRecord"],
+    }),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -186,5 +195,7 @@ export const adviceRecordsApi = api.injectEndpoints({
 export const {
   useGetCustomerAdviceRecordsQuery,
   useGetAdviceRecordQuery,
+  useCreateAdviceRecordMutation,
+  useSaveAdviceRecordMutation,
   useGetFactFindVersionQuery,
 } = adviceRecordsApi;

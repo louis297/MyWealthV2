@@ -1,3 +1,456 @@
+import { type FormEvent, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { ConflictNotice, FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { SelectItem } from "@/components/ui/select";
+import { type Account, useGetAccountsQuery } from "@/features/accounts/accountsApi";
+import { type FactFindGoal, useGetFactFindQuery, useGetRiskProfileQuery } from "@/features/advice/adviceApi";
+import { adviceRoute, recordRoute } from "@/features/advice/adviceParts";
+import { actions, newAccount } from "@/features/advice/adviceRecordLabels";
+import {
+  type AdviceRecord,
+  type AdviceRecordLine,
+  useCreateAdviceRecordMutation,
+  useGetAdviceRecordQuery,
+  useGetCustomerAdviceRecordsQuery,
+  useSaveAdviceRecordMutation,
+} from "@/features/advice/adviceRecordsApi";
+import {
+  changesPortfolio,
+  documentOf,
+  draftOfRecord,
+  emptyRecord,
+  maxRecommendations,
+  namesPortfolio,
+  newAccountValue,
+  newRecommendation,
+  type RecommendationDraft,
+  recordName,
+  type RecordDraft,
+} from "@/features/advice/recordWrite";
+import { ChoiceBox, Hint, TextAreaField, toggle } from "@/features/dueDiligence/formFields";
+import { FieldMessages, isConflict, isNotFound, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
+import { type Portfolio, useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
+
+/** The keys of `errors` the form has a place for (advice-records §8.2). */
+const fieldNames = ["Title", "Scope", "Replaces", "ChangeFromEarlier", "Recommendations", "OtherAdvice", "Conduct"];
+
+const titleMaxLength = 100;
+const textMaxLength = 2000;
+const otherAdviceMaxLength = 4000;
+
+/** What the form offers in its selects. */
+type Choices = {
+  accounts: Pick<Account, "id" | "name">[];
+  portfolios: Pick<Portfolio, "id" | "name" | "isActive" | "suitedProfiles">[];
+  goals: FactFindGoal[];
+  profile: string | null;
+  given: AdviceRecordLine[];
+};
+
+/** AR13: a portfolio by its name with what the firm states for it. It says nothing about the customer's own profile. */
+function portfolioText(portfolio: Choices["portfolios"][number]) {
+  const stated =
+    portfolio.suitedProfiles.length > 0
+      ? `States: ${portfolio.suitedProfiles.map((profile) => profile.name).join(", ")}`
+      : "States no risk profile";
+  return `${portfolio.name}${portfolio.isActive ? "" : " (not active)"}. ${stated}`;
+}
+
+function RecommendationFields({
+  number,
+  item,
+  read,
+  taken,
+  choices,
+  onChange,
+  onRemove,
+}: {
+  number: number;
+  item: RecommendationDraft;
+  /** The recommendation as it was read, for an account or a portfolio that is no longer offered. */
+  read: AdviceRecord["recommendations"][number] | undefined;
+  /** The accounts the other recommendations of the form name. */
+  taken: string[];
+  choices: Choices;
+  onChange: (change: Partial<RecommendationDraft>) => void;
+  onRemove: () => void;
+}) {
+  const id = `recommendation-${item.key}`;
+  const isNew = item.account === newAccountValue;
+  const accounts = [...choices.accounts];
+  if (read?.account && !accounts.some((account) => account.id === read.account?.id)) {
+    accounts.push(read.account);
+  }
+  const portfolios = choices.portfolios.filter((portfolio) => portfolio.isActive);
+  if (read?.portfolio && namesPortfolio(read.action) && !portfolios.some((portfolio) => portfolio.id === read.portfolio?.id)) {
+    portfolios.push({ ...read.portfolio, isActive: false });
+  }
+  const area = (name: "reasons" | "benefits" | "risks" | "alternatives" | "whatChanges" | "departureReason", label: string, hint?: string) => (
+    <TextAreaField
+      id={`${id}-${name}`}
+      label={label}
+      hint={hint}
+      maxLength={textMaxLength}
+      value={item[name]}
+      onChange={(value) => onChange({ [name]: value })}
+    />
+  );
+
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+      <legend className="px-1 text-sm font-medium">{`Recommendation ${number}`}</legend>
+      <FieldRow>
+        <SelectField
+          id={`${id}-account`}
+          label="Account"
+          value={item.account}
+          onChange={(event) =>
+            // AR13: a new account can only be assigned a portfolio.
+            onChange(event.target.value === newAccountValue ? { account: newAccountValue, action: "Assign" } : { account: event.target.value })
+          }
+        >
+          {accounts
+            .filter((account) => account.id === item.account || !taken.includes(account.id))
+            .map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.name}
+              </SelectItem>
+            ))}
+          <SelectItem value={newAccountValue}>{newAccount}</SelectItem>
+        </SelectField>
+        <SelectField id={`${id}-action`} label="What to do" value={item.action} onChange={(event) => onChange({ action: event.target.value })}>
+          {actions
+            .filter((action) => !isNew || action.value === "Assign")
+            .map((action) => (
+              <SelectItem key={action.value} value={action.value}>
+                {action.label}
+              </SelectItem>
+            ))}
+        </SelectField>
+        <Button type="button" variant="outline" onClick={onRemove} aria-label={`Remove recommendation ${number}`}>
+          Remove
+        </Button>
+      </FieldRow>
+      {namesPortfolio(item.action) ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            {choices.profile ? `The customer's risk profile: ${choices.profile}.` : "The customer has no risk profile."}
+          </p>
+          <SelectField
+            id={`${id}-portfolio`}
+            width="full"
+            label="Portfolio"
+            value={item.portfolioId}
+            onChange={(event) => onChange({ portfolioId: event.target.value })}
+          >
+            {portfolios.map((portfolio) => (
+              <SelectItem key={portfolio.id} value={portfolio.id}>
+                {portfolioText(portfolio)}
+              </SelectItem>
+            ))}
+          </SelectField>
+        </div>
+      ) : null}
+      {choices.goals.length > 0 ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">Serves the goals</legend>
+          {choices.goals.map((goal) => (
+            <ChoiceBox
+              key={goal.id}
+              id={`${id}-goal-${goal.id}`}
+              label={goal.name}
+              checked={item.goalIds.includes(goal.id)}
+              onChange={(on) => onChange({ goalIds: toggle(item.goalIds, goal.id, on) })}
+            />
+          ))}
+        </fieldset>
+      ) : null}
+      {area("reasons", "Why")}
+      {area("benefits", "What it may bring")}
+      {area("risks", "What can go wrong")}
+      {area("alternatives", "What else was considered")}
+      {changesPortfolio(item.action) ? area("whatChanges", "What the change means") : null}
+      {area(
+        "departureReason",
+        "The reason for the departure",
+        "Asked for when your firm does not state the portfolio for the customer's risk profile.",
+      )}
+    </fieldset>
+  );
+}
+
+function RecordForm({
+  customerId,
+  record,
+  replaces,
+  choices,
+}: {
+  customerId: string;
+  /** None for a new record. */
+  record: AdviceRecord | null;
+  replaces: string;
+  choices: Choices;
+}) {
+  const navigate = useNavigate();
+  const [create, creating] = useCreateAdviceRecordMutation();
+  const [save, saving] = useSaveAdviceRecordMutation();
+  const [draft, setDraft] = useState<RecordDraft>(() => (record ? draftOfRecord(record) : emptyRecord(replaces)));
+  const [problems, setProblems] = useState<Problems>(noProblems);
+  const [conflict, setConflict] = useState(false);
+
+  function change(patch: Partial<RecordDraft>) {
+    setDraft((previous) => ({ ...previous, ...patch }));
+  }
+
+  function changeRecommendation(key: number, patch: Partial<RecommendationDraft>) {
+    setDraft((previous) => ({
+      ...previous,
+      recommendations: previous.recommendations.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+    }));
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setConflict(false);
+    setProblems(noProblems);
+    const body = documentOf(
+      draft,
+      choices.goals.map((goal) => goal.id),
+    );
+    try {
+      if (record) {
+        await save({ customerId, recordId: record.id, body: { ...body, rowVersion: record.rowVersion } }).unwrap();
+        void navigate(recordRoute(customerId, record.id));
+      } else {
+        const created = await create({ customerId, body }).unwrap();
+        void navigate(recordRoute(customerId, created.id));
+      }
+    } catch (error: unknown) {
+      if (isConflict(error)) {
+        setConflict(true);
+      } else {
+        setProblems(problemsOf(error, fieldNames));
+      }
+    }
+  }
+
+  // The earlier record this one names stays in the select when it is no longer in force; the page of the record says so.
+  const earlier: { id: string; title: string; givenOn: string | null }[] = choices.given.filter((line) => !line.replaced);
+  if (record?.replaces && !earlier.some((line) => line.id === record.replaces?.id)) {
+    earlier.push(record.replaces);
+  }
+  const errors = problems.fields;
+  return (
+    <>
+      {conflict ? <ConflictNotice /> : null}
+      <Messages messages={problems.general} />
+      <Card>
+        <CardContent>
+          <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
+            <div className="flex flex-col gap-1">
+              <TextField
+                id="record-title"
+                width="long"
+                label="Title"
+                required
+                maxLength={titleMaxLength}
+                value={draft.title}
+                onChange={(event) => change({ title: event.target.value })}
+              />
+              <Hint>The customer sees this.</Hint>
+              <FieldMessages messages={errors.Title} />
+            </div>
+            <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">Nature and scope</legend>
+              <TextAreaField
+                id="record-scope"
+                label="What the advice covers"
+                maxLength={textMaxLength}
+                value={draft.scopeText}
+                onChange={(scopeText) => change({ scopeText })}
+              />
+              <TextAreaField
+                id="record-limits"
+                label="What it does not cover, and what limits it"
+                hint="For example the products or providers you are confined to, or that it rests on little information."
+                maxLength={textMaxLength}
+                value={draft.scopeLimits}
+                onChange={(scopeLimits) => change({ scopeLimits })}
+              />
+              <TextField
+                id="record-explained-on"
+                width="short"
+                type="date"
+                label="Explained to the customer on"
+                value={draft.explainedOn}
+                onChange={(event) => change({ explainedOn: event.target.value })}
+              />
+              <FieldMessages messages={errors.Scope} />
+            </fieldset>
+            <div className="flex flex-col gap-3">
+              <SelectField
+                id="record-replaces"
+                width="full"
+                label="Replaces"
+                value={draft.replaces}
+                onChange={(event) => change({ replaces: event.target.value })}
+              >
+                <SelectItem value="">Nothing</SelectItem>
+                {earlier.map((line) => (
+                  <SelectItem key={line.id} value={line.id}>
+                    {recordName(line)}
+                  </SelectItem>
+                ))}
+              </SelectField>
+              <FieldMessages messages={errors.Replaces} />
+              {draft.replaces ? (
+                <TextAreaField
+                  id="record-change"
+                  label="What this changes of the earlier advice"
+                  maxLength={textMaxLength}
+                  value={draft.changeFromEarlier}
+                  messages={errors.ChangeFromEarlier}
+                  onChange={(changeFromEarlier) => change({ changeFromEarlier })}
+                />
+              ) : (
+                <FieldMessages messages={errors.ChangeFromEarlier} />
+              )}
+            </div>
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium">Recommendations</h3>
+              <FieldMessages messages={errors.Recommendations} />
+              {draft.recommendations.map((item, index) => (
+                <RecommendationFields
+                  key={item.key}
+                  number={index + 1}
+                  item={item}
+                  read={record?.recommendations.find((stored) => stored.id === item.id)}
+                  taken={draft.recommendations.filter((other) => other.key !== item.key).map((other) => other.account)}
+                  choices={choices}
+                  onChange={(patch) => changeRecommendation(item.key, patch)}
+                  onRemove={() => change({ recommendations: draft.recommendations.filter((other) => other.key !== item.key) })}
+                />
+              ))}
+              {draft.recommendations.length < maxRecommendations ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => change({ recommendations: [...draft.recommendations, newRecommendation()] })}
+                  >
+                    Add a recommendation
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            <TextAreaField
+              id="record-other"
+              label="Other advice"
+              hint="Advice the platform cannot act on, such as money held elsewhere."
+              maxLength={otherAdviceMaxLength}
+              value={draft.otherAdvice}
+              messages={errors.OtherAdvice}
+              onChange={(otherAdvice) => change({ otherAdvice })}
+            />
+            <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">{"Your firm's notes. The customer does not read these."}</legend>
+              <TextAreaField
+                id="record-conflicts"
+                label="Conflicts of interest, and how the customer's interests came first"
+                maxLength={textMaxLength}
+                value={draft.conflicts}
+                onChange={(conflicts) => change({ conflicts })}
+              />
+              <TextAreaField
+                id="record-extra-care"
+                label="Extra care taken"
+                maxLength={textMaxLength}
+                value={draft.extraCare}
+                onChange={(extraCare) => change({ extraCare })}
+              />
+              <FieldMessages messages={errors.Conduct} />
+            </fieldset>
+            <div className="flex flex-col gap-2">
+              <FormActions>
+                <Button type="submit" disabled={creating.isLoading || saving.isLoading}>
+                  Save
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void navigate(record ? recordRoute(customerId, record.id) : adviceRoute(customerId))}
+                >
+                  Cancel
+                </Button>
+              </FormActions>
+              <Muted>You can save an unfinished record and give it later.</Muted>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+/** Reads what the form offers, and for an edit the record, each once more than any page before it did. */
+function RecordFormReads({ customerId, recordId }: { customerId: string; recordId?: string }) {
+  const [params] = useSearchParams();
+  const fresh = { refetchOnMountOrArgChange: true };
+  const record = useGetAdviceRecordQuery({ customerId, recordId: recordId ?? "" }, { ...fresh, skip: !recordId });
+  const given = useGetCustomerAdviceRecordsQuery({ customerId, status: "Given" }, fresh);
+  const factFind = useGetFactFindQuery(customerId, fresh);
+  const riskProfile = useGetRiskProfileQuery(customerId, fresh);
+  const accounts = useGetAccountsQuery({ customerId, status: "Open", custodyMode: "Custodial", pageSize: 100 });
+  const portfolios = useGetPortfoliosQuery({ pageSize: 100 });
+  const [started, setStarted] = useState(false);
+
+  if (recordId && record.data && record.data.status !== "InPreparation") {
+    return <Muted>This record was given and cannot be changed.</Muted>;
+  }
+  if (recordId && !record.data && isNotFound(record.error)) {
+    return <Muted>Not found</Muted>;
+  }
+  const reads = [given, factFind, riskProfile, accounts, portfolios, ...(recordId ? [record] : [])];
+  if (reads.some((read) => read.isError && !read.data)) {
+    return <Muted>What the form needs could not be read.</Muted>;
+  }
+  // From the reads this form sent, never from those a page left behind. Once it is open, a read that runs again, after a
+  // conflict, does not take the form away.
+  const ready = started || reads.every((read) => !read.isFetching);
+  if (!ready || !given.data || !factFind.data || !riskProfile.data || !accounts.data || !portfolios.data || (recordId && !record.data)) {
+    return <Muted>Loading…</Muted>;
+  }
+  if (!started) {
+    setStarted(true);
+  }
+  return (
+    <RecordForm
+      customerId={customerId}
+      record={record.data ?? null}
+      replaces={params.get("replaces") ?? ""}
+      choices={{
+        accounts: accounts.data.items,
+        portfolios: portfolios.data.items,
+        goals: factFind.data.goals?.items ?? [],
+        profile: riskProfile.data.current?.profile ?? null,
+        given: given.data.items,
+      }}
+    />
+  );
+}
+
+/**
+ * adviser-portal-advice-records "The form of a record" (AR12 to AR15). It saves the whole document, and works out neither a
+ * profile match nor what is still missing: the page that opens next reads both from the server.
+ */
 export function AdviceRecordFormPage() {
-  return null;
+  const { id = "", recordId } = useParams();
+  return (
+    <Section title={recordId ? "Edit the advice record" : "New advice record"}>
+      <RecordFormReads key={recordId ?? "new"} customerId={id} recordId={recordId} />
+    </Section>
+  );
 }
