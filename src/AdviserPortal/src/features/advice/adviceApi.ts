@@ -196,6 +196,15 @@ export const adviceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, error, args) => (error ? [] : [{ type: "RiskProfile", id: args.customerId }]),
     }),
+    withdrawAssessment: builder.mutation<void, { customerId: string; assessmentId: string; note: string }>({
+      query: ({ customerId, assessmentId, note }) => ({
+        url: `${customerPath(customerId)}/risk-profile/assessments/${assessmentId}/withdraw`,
+        method: "POST",
+        body: { note },
+      }),
+      // A refusal means that it was withdrawn in between: the assessment is read again either way.
+      invalidatesTags: (_result, _error, args) => [{ type: "RiskProfile", id: args.customerId }],
+    }),
   }),
 });
 
@@ -206,4 +215,5 @@ export const {
   useGetAssessmentQuery,
   usePreviewRiskOutcomeMutation,
   useRecordAssessmentMutation,
+  useWithdrawAssessmentMutation,
 } = adviceApi;
