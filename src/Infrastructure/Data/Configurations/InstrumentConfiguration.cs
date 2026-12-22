@@ -17,6 +17,9 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
         builder.Property(instrument => instrument.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(instrument => instrument.RowVersion).IsRowVersion();
         builder.Property(instrument => instrument.IssuerCountry).HasColumnType("char(2)").IsFixedLength();
+        // Portfolio-purpose section 6: not mapped until script 0096.
+        builder.Ignore(instrument => instrument.AssetCategories);
+        builder.Ignore(instrument => instrument.AssetCategoryNote);
         builder.HasIndex(instrument => instrument.PublicId).IsUnique();
         builder.HasIndex(instrument => new { instrument.TenantId, instrument.Symbol }).IsUnique();
         builder.HasOne<Tenant>()

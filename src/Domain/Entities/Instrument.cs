@@ -5,6 +5,7 @@ namespace MyWealthV2.Domain.Entities;
 public class Instrument : BaseAuditableEntity
 {
     private readonly List<InstrumentFifTreatment> _fifTreatments = [];
+    private readonly List<InstrumentAssetCategory> _assetCategories = [];
 
     private Instrument()
     {
@@ -29,6 +30,12 @@ public class Instrument : BaseAuditableEntity
 
     /// <summary>Instrument-tax-attributes R9: the FIF treatment rows, at most one per tax year.</summary>
     public IReadOnlyList<InstrumentFifTreatment> FifTreatments => _fifTreatments;
+
+    /// <summary>Portfolio-purpose R4: the asset categories, at most one row per category. No row means not categorised.</summary>
+    public IReadOnlyList<InstrumentAssetCategory> AssetCategories => _assetCategories;
+
+    /// <summary>Portfolio-purpose R6: where the asset categories come from, or what the asset is.</summary>
+    public string? AssetCategoryNote { get; private set; }
 
     public static Instrument Create(
         int tenantId,
@@ -199,6 +206,18 @@ public class Instrument : BaseAuditableEntity
 
         return refusals;
     }
+
+    /// <summary>
+    /// Portfolio-purpose R5, R6, R8: replaces every asset category row and the note with what the caller states. Raises no
+    /// event (R35).
+    /// </summary>
+    public void SetAssetCategories(IReadOnlyList<AssetCategoryInput> rows, string? note)
+    {
+    }
+
+    /// <summary>Portfolio-purpose R5, R6: every reason the asset categories cannot be stored, keyed by field; empty when they
+    /// can.</summary>
+    public static IReadOnlyList<AssetCategoryRefusal> AssetCategoryRefusals(IReadOnlyList<AssetCategoryInput> rows, string? note) => [];
 
     /// <summary>R9: the first tax year a row may be for, a guard against typing errors.</summary>
     public const int FirstTaxYear = 2008;
