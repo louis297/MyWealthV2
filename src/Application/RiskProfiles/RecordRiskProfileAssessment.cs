@@ -43,6 +43,8 @@ public class RecordRiskProfileAssessmentCommand : IRequest<Guid>
         return this;
     }
 
+    public override string ToString() => $"{nameof(RecordRiskProfileAssessmentCommand)} {{ CustomerId = {CustomerId} }}";
+
     internal DateOnly? StatedDay() =>
         DateOnly.TryParseExact(StatedOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 }
@@ -59,16 +61,58 @@ public class RecordRiskProfileAssessmentCommandValidator : AbstractValidator<Rec
 
     public RecordRiskProfileAssessmentCommandValidator(TimeProvider time)
     {
-        _ = time;
+        // Every message names the field and the rule, never the value sent (R35).
+        RuleFor(command => command.QuestionnaireVersion).NotNull().WithMessage(QuestionnaireVersionMessage);
+        RuleFor(command => command.StatedOn)
+            .Must((command, _) => command.StatedDay() is { } day
+                                  && day >= EarliestDay
+                                  && day <= DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddDays(1))
+            .WithMessage(StatedOnMessage);
+        RuleFor(command => command.Note)
+            .Must(note => RiskQuestionnaireContent.Normalise(note) is null or { Length: <= RiskProfileAssessment.TextMaxLength })
+            .WithMessage(RiskProfileAssessment.NoteMessage);
     }
 }
 
-public class RecordRiskProfileAssessmentCommandHandler
+public class RecordRiskProfileAssessmentCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<RecordRiskProfileAssessmentCommand, Guid>
 {
     public async Task<Guid> Handle(RecordRiskProfileAssessmentCommand request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        return Guid.Empty;
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var tenantId = customer.TenantId!.Value;
+        var by = currentUser.Person!.Id;
+        var answers = RiskAnswerChoiceBody.Choices(request.Answers);
+        var id = Guid.Empty;
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.ClearTrackedChanges();
+
+            // R7, R13: under the lock the first assessment stores version 1 once, and the version stays the current one
+            // until this assessment is committed.
+            await db.LockTenantAsync(tenantId, token);
+            var version = await RiskQuestionnaireReader.CurrentForWriteAsync(db, tenantId, token);
+            if (version.Number != request.QuestionnaireVersion)
+            {
+                throw new Common.Exceptions.ValidationException([new ValidationFailure(
+                    nameof(request.QuestionnaireVersion),
+                    RecordRiskProfileAssessmentCommandValidator.QuestionnaireVersionMessage)]);
+            }
+
+            var refusals = RiskProfileAssessment.Refusals(version, answers, request.Profile, request.Reason);
+            if (refusals.Count > 0)
+            {
+                throw new Common.Exceptions.ValidationException(
+                    refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
+            }
+
+            var assessment = RiskProfileAssessment.Record(
+                version, customer.Id, answers, request.StatedDay()!.Value, request.Profile, request.Reason, request.Note, by,
+                time.GetUtcNow());
+            db.RiskProfileAssessments.Add(assessment);
+            await db.SaveChangesAsync(token);
+            id = assessment.PublicId;
+        }, cancellationToken);
+        return id;
     }
 }

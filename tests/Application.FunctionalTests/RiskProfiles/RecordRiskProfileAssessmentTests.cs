@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Application.FunctionalTests.BankFeed;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.DueDiligence;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.Users.ComplianceOfficers;
 using MyWealthV2.Domain.Entities;
@@ -127,13 +129,14 @@ public class RecordRiskProfileAssessmentTests : TestBase
     }
 
     [Test]
-    public async Task ADisabledCustomer_IsRecordedAsAnyOther()
+    public async Task ADisabledCustomer_AndARestrictedOne_AreRecordedAsAnyOther()
     {
         var world = await NominatedWorld.CreateAsync();
-        await Send(HttpMethod.Post, $"/users/customers/{world.Customer.PublicId}/disable", world.TenantAdmin.AccessToken, new { })
-            .ShouldBeAsync(HttpStatusCode.NoContent);
+        await BankFeedHttp.SetCustomerDisabledAsync(world.Customer.Id, true);
+        await RestrictionHttp.RestrictAsync(world.TenantAdmin.AccessToken, world.OtherCustomer.PublicId);
 
         await RecordAsync(world.AdviserToken.AccessToken, world.Customer.PublicId, AssessmentBody(Riley));
+        await RecordAsync(world.TenantAdmin.AccessToken, world.OtherCustomer.PublicId, AssessmentBody(Riley));
     }
 
     [Test]
