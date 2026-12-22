@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-17
+updated: 2026-12-22
 related:
   - README.md
   - glossary.md
@@ -1056,6 +1056,24 @@ Invariants: a Customer has at most one end that is in force; an end has a day, a
 Invariants: an arrangement, the verifications and the files that name it are of one Tenant; an `OverseasEquivalent` arrangement is `Inward` and has a country other than `NZ`; an ended arrangement has a day, who, when and a note, and one in force none of the four; a verification has an arrangement and a kept firm name exactly when its method is `Reliance`, and the arrangement is `Inward`; only such a verification has a request or a receipt, and a receipt is not before a request; a file made has an arrangement exactly when its form is `Reliance`, and the arrangement is `Outward`. A verification by reliance covers as any other: nothing reads the state of its records but the reads and the review check. No domain event.
 
 
+### 8.42 Fact find (accepted 2026-12-22, not landed — fact-finds slice)
+
+[features/fact-finds.md](features/fact-finds.md) §5. What a firm learned about a Customer for its advice, as the Customer said it. It is beside the `User` and the due diligence record of §8.31, and reads and changes neither.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `FactFind` | Aggregate, at most one per Customer | Tenant, Customer, its versions and its goals, `RowVersion`. `Open(tenant, customer, by, at)` creates it with version 1. `Record(content, by, at)` replaces the content of the working version. `Missing()` lists the parts that hold nothing; `Totals()` sums the lines per currency and kind |
+| `FactFindVersion` | Entity, child | `Number`; four parts, each with the day the Customer said it: the situation (its lines, `SavingsPerYear` as `Money?`, a note), the needs, the experience, and what the version says of each goal; who last wrote it and when. No state in this slice |
+| `FactFindLine` | Entity, child of a version | `Position`, `Kind`, `Name`, `Amount` as `Money` |
+| `FactFindGoal` | Entity, child of the fact find | `PublicId`. The goal as a thing that stays across versions |
+| `FactFindGoalStatement` | Entity, child of a version | The goal, `Position`, `Name`, `Amount` as `Money?`, `TargetDate`, `Importance` |
+| `FactFindLineKind` | Enum | `Income`, `Spending`, `Asset`, `Debt` |
+| `GoalImportance` | Enum | `Essential`, `Important`, `NiceToHave` |
+| `FactFindPart` | Enum | `FinancialSituation`, `Needs`, `Goals`: what `Missing()` names |
+
+Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fact find has at least one version, and in this slice exactly one; a part that holds content has a stated day, and a part with no stated day holds nothing; a situation with a stated day holds a line, savings per year or a note; a goals part with a stated day holds 1 to 20 goals, and a version names a goal at most once and only a goal of its own fact find; an amount has a currency. `Missing()` and `Totals()` read the working version and nothing else. The net worth that the reads show beside a fact find is not part of it. No domain event.
+
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1201,3 +1219,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-17 | The compliance role landed (§4.1, §4.2, §5; [features/compliance-role.md](features/compliance-role.md)): `UserRole.ComplianceOfficer = 5`; `User.DisableComplianceOfficer(lastActiveWhileReserved)` with its sentence `LastOfficerMessage`; `Tenant.ComplianceReserved` with `ReserveCompliance(hasActiveOfficer)` and `ReleaseCompliance()`. No new type, table or event |
 | 2026-12-17 | Due diligence done by someone else (§8.41): `RelianceArrangement` with `RelianceDirection` and `RelianceBasis`; `VerificationMethod.Reliance`, the arrangement and the verification records on `IdentityVerification`; `ReviewReasonKind.RelianceEnded`; the form of a `DueDiligenceFileExport`. No event ([features/due-diligence-reliance.md](features/due-diligence-reliance.md)). Accepted, not landed |
 | 2026-12-17 | Due diligence done by someone else landed (§8.41; [features/due-diligence-reliance.md](features/due-diligence-reliance.md)): `RelianceArrangement` (`Create`, `Change`, `End`, `RefusalsOf`, `ChangeRefusalsOf`, `EndRefusalsOf`; `InForce` and `Status`, worked out from the end, with `RelianceArrangementStatus`); `IdentityVerification` keeps `RelianceArrangementId` and `RelianceFirmName` and the request and receipt of its records (`RequestRecords`, `ReceiveRecords`, `RecordsState`); `IdentityVerificationDocument.WithRecords`; `DueDiligenceReviewReason.RaiseRelianceEnded`; `DueDiligenceFileExport.RecordReliance` with `Form`. No event |
+| 2026-12-22 | Fact find (§8.42): `FactFind` with `FactFindVersion`, `FactFindLine`, `FactFindGoal` and `FactFindGoalStatement`; `FactFindLineKind`, `GoalImportance`, `FactFindPart`. Accepted, not landed. No event ([features/fact-finds.md](features/fact-finds.md)) |

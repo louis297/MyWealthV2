@@ -14,12 +14,21 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-22 | [Fact finds](features/fact-finds.md) | review | features |
+| 2026-12-22 | [API design](api-design.md) | accepted | . |
+| 2026-12-22 | [Database design](database-design.md) | draft | . |
+| 2026-12-22 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-22 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-22 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-22 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-22 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-22 | [Fact finds](features/fact-finds.md) | accepted | features |
+| 2026-12-22 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-22 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-22 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-22 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-22 | [Future plans](future-plans.md) | note | . |
 | 2026-12-22 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-22 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-22 | [Documentation](README.md) | draft | . |
 | 2026-12-22 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-22 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
@@ -51,19 +60,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
-| 2026-12-17 | [API design](api-design.md) | accepted | . |
 | 2026-12-17 | [Architecture](architecture.md) | draft | . |
-| 2026-12-17 | [Database design](database-design.md) | draft | . |
 | 2026-12-17 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-17 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-17 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-17 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-17 | [Advisers](features/advisers.md) | accepted | features |
-| 2026-12-17 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
-| 2026-12-17 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
-| 2026-12-17 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-17 | [Custody modes](features/custody-modes.md) | accepted | features |
-| 2026-12-17 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-17 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
@@ -79,7 +81,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [TenantAdmins](features/tenant-admins.md) | accepted | features |
 | 2026-12-17 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-17 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
-| 2026-12-17 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-16 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
@@ -122,7 +123,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
-| 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |

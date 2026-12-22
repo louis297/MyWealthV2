@@ -1,6 +1,6 @@
 ---
 title: "Fact finds"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-22
@@ -46,9 +46,9 @@ It is a form and a store, as the due diligence record was in its first slice. It
 
 New: the tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals` and `FactFindVersionGoals` (one script); the routes `GET` and `PUT /users/customers/{customerId}/fact-find` and `GET /users/me/fact-find`; four glossary terms. No permission, problem code, domain event, outbox event, setting, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-22).** It is not a build contract. The twenty points of §11 wait for confirmation; each states a recommendation and the alternative. The changes to other docs in §13 are a plan, made when this spec is accepted.
+**Status is `accepted` (2026-12-22), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
-**The Financial Markets Conduct Act 2013 was not read.** The roadmap asks that it is read before this spec (its §9 and §11.1). The platform holds no copy, and the legislation site refuses a fetch. This spec was written without it, and says so here because that departs from the plan. No rule of this spec rests on a section of the Act: what a fact find holds comes from the code of conduct and the regulator's guidance, which were read again for it (§11, "What was read for this spec"). Point 1 of §11 asks whether the spec may be accepted on that ground.
+**The Financial Markets Conduct Act 2013 was not read.** The roadmap asks that it is read before this spec (its §9 and §11.1). The platform holds no copy, and the legislation site refuses a fetch. This spec was written without it, and says so here because that departs from the plan. No rule of this spec rests on a section of the Act: what a fact find holds comes from the code of conduct and the regulator's guidance, which were read again for it (§11, "What was read for this spec"). Point 1 of §11 was confirmed on 2026-12-22: the spec is accepted on that ground, and the Act is read before the spec of AD4 at the latest.
 
 Nothing in this spec claims that a firm which fills in a fact find knows its Customer well enough to advise, or that advice which rests on a complete fact find is suitable (roadmap P6).
 
@@ -576,9 +576,9 @@ Not read:
 
 Nothing read says what a fact find must hold, in fields. The parts of this spec are a reading of "financial situation, needs, goals", and the fields are a choice.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-22, with the acceptance.
 
 1. **This spec without the Act** (the header; roadmap §9, §11.1). Recommended: accept AD1 without it. No rule here rests on a section of the Act, and what was read says what a fact find is for. The Act is read before AD4, which is where advice is given, and before AD7. Alternative: this spec waits until a person has downloaded the Act into `laws/manual_download/` and it has been read, as the roadmap says; then nothing is accepted on a second-hand account, at the cost of a wait for a text that is unlikely to change a field.
 2. **A fact find has versions, kept by use** (R5; the item's "Also decide", roadmap P2). Recommended: five tables now, one working version in this slice, and AD4 keeps a version when an advice record rests on it. Alternative: one row per Customer with its lines, and AD4 copies the content into a snapshot of its own; it is smaller today and leaves two sets of the same columns later. Or a new version on every write, which is a history of typing errors with personal information in it, kept longer than it is needed.
@@ -618,7 +618,7 @@ Still open, not this slice:
 
 - The risk profile (AD2), and whether time horizon and capacity for loss are facts or questions
 - What a portfolio is for (AD3), the advice record that keeps a version (AD4), the pages (AD6), the projection of a goal (AD9), the review of advice (AD10)
-- Reading the Act (point 1)
+- Reading the Act, before the spec of AD4 at the latest (point 1)
 - A fold of the totals into the reporting currency (point 6)
 - Permissions of the advice direction (point 14; AD4)
 - A list or a mark of the Customers without a fact find
@@ -647,7 +647,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when the spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-22), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -662,7 +662,8 @@ A plan while this spec is in `review`. Each doc is changed in place when the spe
 | [domain-model.md](../domain-model.md) | A new section §8.42: `FactFind`, its version, its lines, its goals and the enums. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.38 for the five tables. Change log |
 | [glossary.md](../glossary.md) | The four terms: accepted, not landed. "Customer": has at most one fact find. "Tenant / Firm / Client": the "client" of the code of conduct is a Customer. "Net worth": also shown beside a fact find |
+| `laws/INDEX.md` (not in the repository) | "Missing": the Act was not read for AD1 and is needed before AD4 |
 | [function-plan.md](../function-plan.md) §7 | The row "Advice documents / SoA": the spec of the fact find is accepted and not built. With the code: §3, what is built |
 | [future-plans.md](../future-plans.md) §14 | AD1 has a spec and its state |
-| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD1 accepted. "Current work" of the README names this spec |
+| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD1 accepted, not landed. "Current work" of the README names this spec as open |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | The command of this spec among those that print no value |
