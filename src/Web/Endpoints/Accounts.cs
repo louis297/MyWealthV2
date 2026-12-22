@@ -24,6 +24,7 @@ using MyWealthV2.Application.Portfolios.Commands.LinkAssignmentAdvice;
 using MyWealthV2.Application.Portfolios.Commands.RebalanceAccount;
 using MyWealthV2.Application.Portfolios.Commands.UnassignPortfolio;
 using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolio;
+using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolioAssignments;
 using MyWealthV2.Web.Infrastructure;
 
 using MyWealthV2.Application.Rebalances;
@@ -63,12 +64,17 @@ public class Accounts : IEndpointGroup
             .RequireAuthorization(Policies.AdvisoryFeeChargesWaive);
         groupBuilder.MapPost(AssignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(LinkAssignmentAdvice, "{id:guid}/portfolio/advice").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapGet(GetAccountPortfolioAssignments, "{id:guid}/portfolio/assignments").RequireAuthorization(ReadAssignments);
         groupBuilder.MapDelete(UnassignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(RebalanceAccount, "{id}/rebalance").RequireAuthorization(Policies.TransactionsCreate);
     }
 
     private static readonly AuthorizationPolicy ReadPortfolio = new AuthorizationPolicyBuilder()
         .AddRequirements(new AnyPermissionRequirement(Policies.PortfoliosRead, Policies.AccountsRead))
+        .Build();
+
+    private static readonly AuthorizationPolicy ReadAssignments = new AuthorizationPolicyBuilder()
+        .AddRequirements(new AnyPermissionRequirement(Policies.PortfoliosRead, Policies.AdviceRead))
         .Build();
 
     [EndpointSummary("List accounts")]
@@ -292,6 +298,11 @@ public class Accounts : IEndpointGroup
         await sender.Send(command.For(id));
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List the portfolio assignments of an account")]
+    [EndpointDescription("Returns every assignment the account had, the active one first, with who assigned and removed it and the advice it follows (advice-assignments R19).")]
+    public static async Task<Ok<IReadOnlyList<PortfolioAssignmentDto>>> GetAccountPortfolioAssignments(ISender sender, Guid id) =>
+        TypedResults.Ok(await sender.Send(new GetAccountPortfolioAssignmentsQuery(id)));
 
     [EndpointSummary("Unassign a portfolio")]
     [EndpointDescription("Removes the active portfolio assignment and leaves holdings unchanged.")]
