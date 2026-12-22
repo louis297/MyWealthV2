@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-12-17
+last_updated: 2026-12-22
 related:
   - account-monitoring.md
   - ../function-plan.md
@@ -24,6 +24,7 @@ related:
   - due-diligence-file-and-register.md
   - compliance-role.md
   - due-diligence-reliance.md
+  - fact-finds.md
 ---
 
 # Customers
@@ -120,6 +121,7 @@ What belongs to a Customer besides the person. Creating, updating, disabling and
 - **Alerts and suspicion records** (accepted 2026-12-16, landed 2026-12-16; [account-monitoring.md](account-monitoring.md)): an alert puts something a Customer did on Custodial accounts in front of a person of the firm. The `worker` raises one when a monitoring rule finds a difference between a fact and what the firm holds, and an Adviser or a TenantAdmin raises one by hand. A TenantAdmin reads and closes alerts (`monitoring-alerts.manage`, new). A suspicion record is the firm's own note of a suspicion and of whether it reported it (`suspicion-records.manage`, new). Both belong to the Customer and not to the due diligence record. No field of a Customer changes: the item and the list carry nothing of them, an Adviser reads neither, and a Customer reads nothing. `GET /users/customers/{customerId}/account-activity` sums the Customer's deposits, payouts and transfers of 365 days for the staff who read the Customer.
 - **Restriction** (accepted 2026-12-14, landed 2026-12-14; [due-diligence-decision.md](due-diligence-decision.md) R30 to R38): a mark a TenantAdmin sets on a Customer with a reason and lifts with a note (`customers.restrict`, new): `POST /users/customers/{customerId}/restrictions`, `POST …/restrictions/{id}/lift` and `GET …/restrictions`. A Customer has at most one in force. For a restricted Customer no Custodial account is opened or reopened, no receipt is posted (it waits in suspense), and no buy order, rebalance, transfer in or migration entry is taken; withdrawals, sell orders, transfers out and an account closure go on. It is not `UserStatus`: the Customer signs in as before and is never told. The staff who read the Customer see the mark; only a holder of `customers.restrict` reads the reason. A restriction is also set by the platform, in the name of the person who decided, when a screening hit on a sanctions list is marked as a match ([due-diligence-screening.md](due-diligence-screening.md) R36; accepted 2026-12-14, landed 2026-12-15).
 - **End of the business relationship, and the files made** (accepted 2026-12-16, landed 2026-12-17; [due-diligence-file-and-register.md](due-diligence-file-and-register.md)): the statement of a TenantAdmin that a Customer stopped being a customer of the firm on a day, with a note (`customers.manage`): `POST /users/customers/{customerId}/relationship-ends`, `POST …/relationship-ends/{id}/withdraw` and `GET …/relationship-ends`. It needs every Account of the Customer closed, and a Customer has at most one in force. While it is in force no Account is opened or reopened for the Customer (400 `business_relationship_ended`), and the item carries `relationship`, `{ endedOn, keepUntil }`: the keep-until day is the end plus `retentionYears` of the Tenant, and nothing is removed on it. It is not `UserStatus`: the Customer signs in as before, and disabling or enabling a Customer does not touch it. A TenantAdmin also makes the **due diligence file** of a Customer (`due-diligence.file`, new): `POST /users/customers/{customerId}/due-diligence/file`, a PDF of everything the firm holds about the Customer for due diligence, or an archive with the copies; the platform keeps no file and keeps who made one (`GET …/due-diligence/file/exports`). An Adviser reads `relationship` and makes no file; a Customer reads nothing of either.
+- **Fact find** (accepted and landed 2026-12-22; [fact-finds.md](fact-finds.md)): what the firm learned about the Customer for its advice, as the Customer said it. A Customer has at most one, created by the first write. It has four parts, each with the day the Customer said it: the financial situation (lines of the kind `Income`, `Spending`, `Asset` or `Debt` with a name, an amount and a currency, for what is not an Account on the platform; what the Customer can put aside in a year; a note), the needs, the investment experience, and 1 to 20 goals. Sub-resource `GET` / `PUT /users/customers/{customerId}/fact-find`, with the scope of every `/users/customers` route: the read takes `customers.manage`, `customers.manage-own` or `due-diligence.manage`, and the write the first two (a Customer → 403); `PUT` takes the whole document and the row version of the fact find (`null` for the first write) and answers 204; stale → 409 `stale_row_version`. A write may leave parts empty, and both reads say which are `missing` (financial situation, needs, goals), give the sums of the lines per currency and show the net worth of the Customer beside it. `GET /users/me/fact-find` (`users.me`) is the caller's own fact find when the caller is a Customer, in full but for who wrote it; any other role → 404. A Customer with no fact find reads as an empty item, not as 404. It is a record of its own beside the due diligence record: nothing is copied between the two, and nothing of it is on the Customer item, in a list, in a log or in the due diligence file. A Disabled Customer's fact find may be changed. No domain event.
 
 ---
 
@@ -319,6 +321,8 @@ The due diligence record of a Customer is a sub-resource of another spec: `GET` 
 
 The automatic reports of a Customer are a sub-resource of another spec: `GET /users/customers/{id}/automatic-reports` and `PUT /users/customers/{id}/automatic-reports/{reportId}` ([report-batches.md](report-batches.md) R32; accepted 2026-12-08, landed 2026-12-09). They change no field of a Customer.
 
+The fact find of a Customer is a sub-resource of another spec: `GET` / `PUT /users/customers/{customerId}/fact-find` and `GET /users/me/fact-find` ([fact-finds.md](fact-finds.md) R23 to R27; accepted and landed 2026-12-22). They change no field of a Customer.
+
 ---
 
 ## 9. UI
@@ -414,3 +418,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1, R17: landed as written; `CustomerScope` gives the whole Tenant to a holder of `customers.manage` or `due-diligence.manage`. No rule changed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | "What belongs to a Customer besides the person": a verification by reliance and the reliance file under the due diligence record. No rule changed. Accepted, not landed |
 | 2026-12-17 | [due-diligence-reliance.md](due-diligence-reliance.md) | The row above landed as written. No rule changed |
+| 2026-12-22 | [fact-finds.md](fact-finds.md) | "What belongs to a Customer besides the person": the fact find, with its routes, who writes and what the Customer reads. §8: the sub-resource. No rule and no field of a Customer changed. Accepted, not landed |
+| 2026-12-22 | [fact-finds.md](fact-finds.md) | The row above landed as written. No rule changed |

@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-17
+updated: 2026-12-22
 related:
   - README.md
   - glossary.md
@@ -427,6 +427,7 @@ Beyond PK / unique constraints already listed:
 0091_due_diligence_file_and_register.sql    -- BusinessRelationshipEnds, DueDiligenceFileExports, TenantRecordKeepingSettings; the row due-diligence-register in Reports
 0092_compliance_role.sql                    -- CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
 0093_due_diligence_reliance.sql             -- RelianceArrangements; Method 0-4, the arrangement and the verification records on DueDiligenceVerifications; WithRecords on DueDiligenceVerificationDocuments; review reason Kind 0-8 with RelianceArrangementId; Form and the arrangement on DueDiligenceFileExports
+0094_fact_finds.sql                         -- FactFinds, FactFindVersions, FactFindLines, FactFindGoals, FactFindVersionGoals
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -992,6 +993,18 @@ Feature spec: [features/due-diligence-reliance.md](features/due-diligence-relian
 
 Every FK is RESTRICT and carries `TenantId`. Nothing is back-filled: every verification that exists has a method from 0 to 3, and every file made is `Whole`. The reliance file itself is in no table and in no store.
 
+### 11.38 Fact finds (accepted and landed 2026-12-22)
+
+Feature spec: [features/fact-finds.md](features/fact-finds.md) §6. Script `0094_fact_finds.sql`. It adds five tables:
+
+- `FactFinds` — `Id`, `TenantId`, `CustomerId` (unique; FK `(TenantId, CustomerId)` → `Users (TenantId, Id)`), audit, `RowVersion`. UQ `(TenantId, Id)`. No PublicId: a fact find is reached through its Customer.
+- `FactFindVersions` — `Id`, `TenantId`, `FactFindId` (tenant composite FK), `Number int` (CHECK `≥ 1`; UQ `(FactFindId, Number)`), `SituationStatedOn date NULL`, `SavingsPerYearAmount decimal(18,4) NULL` (CHECK `≥ 0`) and `SavingsPerYearCurrency char(3) NULL` (FK `Currencies`; both set or both null), `SituationNote nvarchar(2000) NULL` (savings and note only when `SituationStatedOn` is set), `NeedsStatedOn date NULL` and `Needs nvarchar(2000) NULL` (both set or both null), `ExperienceStatedOn date NULL` and `Experience nvarchar(2000) NULL` (the same), `GoalsStatedOn date NULL`, `UpdatedByUserId` (FK `(TenantId, UpdatedByUserId)` → `Users`), `UpdatedAt`, audit. UQ `(TenantId, Id)`.
+- `FactFindLines` — `Id`, `TenantId`, `VersionId` (tenant composite FK), `Position int` (CHECK `≥ 0`; UQ `(VersionId, Position)`), `Kind int` (0 `Income`, 1 `Spending`, 2 `Asset`, 3 `Debt`), `Name nvarchar(100)`, `Amount decimal(18,4)` (CHECK `> 0`), `Currency char(3)` (FK `Currencies`).
+- `FactFindGoals` — `Id`, `PublicId` (unique), `TenantId`, `FactFindId` (tenant composite FK), audit. UQ `(TenantId, Id)`. The goal as a thing that stays across versions.
+- `FactFindVersionGoals` — PK `(VersionId, GoalId)`, `TenantId`, tenant composite FKs to the version and the goal, `Position int` (CHECK `≥ 0`; UQ `(VersionId, Position)`), `Name nvarchar(100)`, `Amount decimal(18,4) NULL` (CHECK `> 0`) and `Currency char(3) NULL` (FK `Currencies`; both set or both null), `TargetDate date NULL`, `Importance int` (0 `Essential`, 1 `Important`, 2 `NiceToHave`). An index for the FK to the goal.
+
+All FKs RESTRICT. No back-fill: a Customer without a row has no fact find. That a line or a goal is in a version whose part has a stated day, and that a version names only goals of its own fact find, are held by the domain: the rows are in other tables. The content is plain columns; nothing encrypts it in the application.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1069,6 +1082,8 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-17 | `0092` | The compliance role (§11.36) landed: the script is written as §11.36 says, with `CK_Users_RoleShape` dropped and added again in one transaction and the default constraint `DF_Tenants_ComplianceReserved` |
 | 2026-12-17 | `0093`, not written yet | Reliance (§11.37): the table `RelianceArrangements`; the method 4, the arrangement and the verification records on `DueDiligenceVerifications`; `WithRecords` on `DueDiligenceVerificationDocuments`; the kind 8 and `RelianceArrangementId` on `DueDiligenceReviewReasons`; `Form` and the arrangement on `DueDiligenceFileExports`. [features/due-diligence-reliance.md](features/due-diligence-reliance.md). Accepted, not landed |
 | 2026-12-17 | `0093` | Reliance (§11.37) landed: the script is written as §11.37 says, in one transaction, with the statements that name a new column run through `EXEC`. The CHECKs are `CK_RelianceArrangements_Direction`, `_Basis`, `_OverseasEquivalent`, `_Note`, `_End` and `_EndedOn`; on `DueDiligenceVerifications` `CK_…_Method` (0 to 4) and `CK_…_SourceReference` (2 or 4) dropped and added again, with `CK_…_Reliance`, `_RecordsRequest`, `_RecordsReceipt`, `_Records`, `_RecordsNote` and `_RecordsOrder`; `CK_DueDiligenceReviewReasons_Kind` (0 to 8) and `_Detail` dropped and added again; `CK_DueDiligenceFileExports_Form`, `_Reliance` and `_RequestedOn`; defaults `DF_DueDiligenceVerificationDocuments_WithRecords` and `DF_DueDiligenceFileExports_Form`. No FK to `Tenants`: the composite FKs to `Users` hold the Tenant |
+| 2026-12-22 | `0094`, not written yet | Fact finds (§11.38): tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals` and `FactFindVersionGoals`. Accepted, not landed; the number is the next free one when it is built ([features/fact-finds.md](features/fact-finds.md) §6) |
+| 2026-12-22 | `0094` | Fact finds (§11.38) landed: the script is written as §11.38 says. The CHECKs are `CK_FactFindVersions_Number`, `_SavingsPerYear` (both or neither), `_SavingsPerYearAmount`, `_Situation`, `_Needs` and `_Experience`; `CK_FactFindLines_Position`, `_Kind` and `_Amount`; `CK_FactFindVersionGoals_Position`, `_AmountCurrency` (both or neither), `_Amount` and `_Importance`. The index is `IX_FactFindVersionGoals_GoalId` |
 
 ---
 

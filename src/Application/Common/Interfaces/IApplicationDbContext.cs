@@ -30,6 +30,8 @@ public interface IApplicationDbContext
 
     DbSet<CustomerTaxProfile> CustomerTaxProfiles { get; }
 
+    DbSet<FactFind> FactFinds { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }

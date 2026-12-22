@@ -77,6 +77,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<CustomerTaxProfile> CustomerTaxProfiles => Set<CustomerTaxProfile>();
 
+    public DbSet<FactFind> FactFinds => Set<FactFind>();
+
     public DbSet<DueDiligenceRecord> DueDiligenceRecords => Set<DueDiligenceRecord>();
     public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
     public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();

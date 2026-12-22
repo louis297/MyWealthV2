@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-11
+updated: 2026-12-22
 related:
   - README.md
   - function-plan.md
@@ -13,6 +13,10 @@ related:
   - roadmaps/custodial-roadmap.md
   - roadmaps/ledger-replay-roadmap.md
   - roadmaps/reports-roadmap.md
+  - roadmaps/kyc-roadmap.md
+  - roadmaps/advice-roadmap.md
+  - roadmaps/performance-roadmap.md
+  - features/portfolios.md
   - features/advisory-fee-collection.md
   - features/rebalances.md
   - features/fx-conversions.md
@@ -149,7 +153,7 @@ Left open by the business domain roadmap ([function-plan.md](function-plan.md) �
 - **Other standalone fees**, such as a platform administration fee deducted from Customer cash (§8), or a transfer or withdrawal fee.
 - **Whether individuals can deduct advisory fees.** Not part of FIF income under either method ([fif-roadmap.md](roadmaps/fif-roadmap.md) §7).
 - **Brokerage under the comparative value method.** Transaction fees are part of the cost for the $50,000 threshold (read 2026-11-27); how the comparative value method treats them is still to be read from the Act ([fif-roadmap.md](roadmaps/fif-roadmap.md) Q10).
-- **Content-type reports:** what a client statement must contain, adviser conduct duties. The reports are planned in [reports-roadmap.md](roadmaps/reports-roadmap.md) (`note`), and every item of its order has landed (2026-12-11): a period in a report schedule, the Customer statement, the report batch, the trade confirmation, and three reports of the firm, funds under management, fee income and the custodian reconciliation. What is left of this direction: what the Customer statement still lacks for the regulations on a custodian's report, delivery among it (the roadmap's follow-ups F1 to F6, which it takes next); its candidates RP8 to RP12; and adviser conduct duties, which are not part of that plan. GST on fees and the fee sweep are items of their own above.
+- **Content-type reports:** what a client statement must contain, adviser conduct duties. The reports are planned in [reports-roadmap.md](roadmaps/reports-roadmap.md) (`note`), and every item of its order has landed (2026-12-11): a period in a report schedule, the Customer statement, the report batch, the trade confirmation, and three reports of the firm, funds under management, fee income and the custodian reconciliation. What is left of this direction: what the Customer statement still lacks for the regulations on a custodian's report, delivery among it (the roadmap's follow-ups F1 to F6, which it takes next); its candidates RP8 to RP12; and adviser conduct duties, which are not part of that plan and are now §14. GST on fees and the fee sweep are items of their own above.
 
 ---
 
@@ -179,6 +183,78 @@ Left open by the custodial roadmap and the ledger replay roadmap ([function-plan
 `Property` and `Credit` are reserved account types that cannot be opened ([function-plan.md](function-plan.md) §5.1).
 
 Question to settle when this opens: whether a valuation-only record for property and loans replaces the `Other`, `Property` and `Credit` account types.
+
+---
+
+## 14. Advice
+
+Record what a firm advises a Customer to do, and why the advice suits the Customer.
+
+Today: an Adviser assigns a model portfolio to a Custodial account, and nothing says why it suits the Customer ([features/portfolios.md](features/portfolios.md)). The due diligence record holds the purpose of the relationship, the source of funds and the activity the firm expects, for the anti-money laundering law. It holds no goal, no risk tolerance and no financial situation, and the KYC roadmap leaves suitability to a direction of its own ([kyc-roadmap.md](roadmaps/kyc-roadmap.md) §7). No advice document exists ([function-plan.md](function-plan.md) §7).
+
+Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. Its first item, AD1, the fact find, was accepted and landed on 2026-12-22 ([features/fact-finds.md](features/fact-finds.md)); no other item has a spec.
+
+The plan owns the items, the questions and the sources. The Financial Markets Conduct Act 2013, which the first version could not read, was read on 2026-12-22; what it adds to the answers is in its §8.1.
+
+This section stays until the direction lands.
+
+---
+
+## 15. A managed fund of the firm
+
+The firm runs a fund of its own: Customers hold units, and the platform works out the unit price.
+
+Today: the platform trades and holds the Instruments of the catalog for a Customer. The price of an Instrument comes from a market data connection; the platform works out no price. A fund that a Customer holds is an Instrument like any other, with a published unit price ([fif-roadmap.md](roadmaps/fif-roadmap.md) §2). The tax of a portfolio investment entity (PIE) is not built; listed PIE dividends are out of [features/dividends.md](features/dividends.md).
+
+Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §16, for the next large direction. §14 was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It needs a roadmap of its own.
+
+What it may hold:
+
+- A fund with its own assets on the platform, its units, and a register of who holds how many units.
+- Unit pricing: the net asset value of a unit for each valuation day, from the valuation of the fund's assets less what the fund owes and the fees accrued.
+- Applications and redemptions at the unit price of a day, with the cash that moves between a Customer's account and the fund.
+- A management fee accrued inside the unit price. The advisory fee is charged on a Customer's account and stays as it is.
+- The tax of the fund attributed to each investor at the investor's own rate, when the fund is a PIE.
+- The reports of a fund: its returns, its fees and its largest holdings.
+
+Rule sources: none read. To read first: the PIE rules of the Income Tax Act 2007 and Inland Revenue's guides for PIEs, and what the Financial Markets Conduct Regulations 2014 ask a managed fund to report.
+
+Questions to settle when this opens:
+
+- Whether a unit is a holding of an Instrument whose price the platform works out, so that the holdings, valuation and reports of a Customer stay as they are, or a new kind of holding.
+- Who the fund is in the model: which Account holds its assets, and who owns that Account.
+- Who may invest: the Customers of the fund's Tenant only, or others.
+- Pricing rules: the cut-off of an application, rounding, and what happens when a price is found wrong after units were bought at it. Ledger replay restates a cost in place (ADR 0022); a unit price that people traded at cannot be restated that way.
+- Whether the tax of a PIE is part of the first item, and which kind of PIE the fund is.
+- What the direction leaves out of the duties of a licensed manager and a supervisor.
+
+---
+
+## 16. Performance follow-ups
+
+A benchmark beside a return, what each holding added to a return, and risk figures.
+
+Today: the time-weighted and the money-weighted return of a Custodial account and of a Customer, after and before advisory fees, with the Performance Report and the pages ([performance-roadmap.md](roadmaps/performance-roadmap.md), all four items landed 2026-12-06). Its §7 lists what it left out; the rows marked "Later" are this section.
+
+Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §15, for the next direction. §14 was planned first; this one is not chosen. It is the smallest of the three: a few slices, which may be new items of the performance roadmap.
+
+What it may hold:
+
+- A benchmark beside a return: an index, or a blend of indexes, with a price history of its own, and the return above or below it.
+- The return of one holding, and contribution: what each holding or currency added to the total. The stored valuation lines hold the value of each holding per day.
+- Attribution against a benchmark: how much of the difference comes from the weights and how much from the choice of Instruments.
+- Risk figures: volatility, drawdown, a ratio.
+- The return of a model portfolio and of the accounts that follow one. This needs a history of portfolio assignments (performance-roadmap §7), which item AD5 of [advice-roadmap.md](roadmaps/advice-roadmap.md) plans.
+
+Rule sources: the GIPS standards for the methods, as in the performance roadmap. The presentation rules and a claim of compliance stay out.
+
+Questions to settle when this opens:
+
+- Where an index lives: an Instrument of a new kind, or a table of its own. Whether the market data connection has the indexes that are wanted; it has no NZX prices today ([known-issues/eodhd-nz-jp-coverage.md](known-issues/eodhd-nz-jp-coverage.md)).
+- Whether an index is a price index or a total return index, and how its currency is set against the currency of the account.
+- Whether a benchmark belongs to a model portfolio, an account or a Customer.
+- Which risk figures, over which period, and from daily or monthly returns.
+- Whether attribution waits for a benchmark with weights per day.
 
 ---
 
