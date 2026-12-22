@@ -231,7 +231,7 @@ One change, to the Feature Spec that owns the rule, made in place when this file
 [rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule: as a step of the platform side on a full run, the Customers of the Custodial accounts of its R19 get a fact find and a risk profile assessment, written by their Adviser through the commands of the two features, from invented facts (roadmap P10; fact-finds point 19; risk-profiles point 20).
 
 - Every such Customer but two has a complete fact find with three to six lines in NZD, savings per year and one to three goals. One has a fact find with the goals missing, and one has none.
-- Every such Customer but two has one assessment on the starting questionnaire with the worked-out profile set. One has two assessments, the later one set lower with a reason. One has an assessment that sets a profile above its ceiling with a reason, and one of the Customers has an assessment that is withdrawn and no other.
+- Every such Customer but three has one assessment on the starting questionnaire with the worked-out profile set. One has two assessments, the later one set lower with a reason. One has an assessment that sets a profile above its ceiling with a reason, and one of the Customers has an assessment that is withdrawn and no other.
 - A top-up run writes none of it (rich-demo-seed R4), as it writes no purpose of a portfolio. `TestSeed` and the demo seed do not change.
 
 Tests, written first: in `RichSeed/RichSeedWholeRunTests`, that a whole run leaves a Customer in each of the states above, and that a second run changes nothing.
