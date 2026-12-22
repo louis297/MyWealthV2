@@ -138,6 +138,13 @@ describe("CreatePortfolioPage", () => {
     expect(fieldRows(form)).toEqual([["Instrument", "Weight"], ["Instrument", "Weight", "Remove line"]]);
     expect(formActions(form)).toEqual([["Create portfolio"]]);
   });
+
+  it("says that a customer reads the description through advice (P23, P25)", async () => {
+    renderCreate();
+
+    expect(await screen.findByText("A customer reads the description and the objective when this portfolio is recommended to them.")).toBeInTheDocument();
+  });
+
   it("rejects weights that do not total 100.00", async () => {
     const { fetchMock } = renderCreate();
     await nameAndCurrency();

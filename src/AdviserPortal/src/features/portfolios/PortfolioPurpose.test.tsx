@@ -223,6 +223,8 @@ describe("the form of what a portfolio is for (P23, P24)", () => {
     expect(
       screen.getByText("This is your firm's statement about the portfolio. It changes no account and proposes no rebalance."),
     ).toBeInTheDocument();
+    // A firm wrote these for its own people until customer-portal-advice.
+    expect(screen.getByText("A customer reads the description and the objective when this portfolio is recommended to them.")).toBeInTheDocument();
     const form = screen.getByRole("button", { name: "Save" }).closest("form") as HTMLElement;
     expect(notStandard(form)).toEqual({ Description: "full", "Investment objective": "full" });
     expect(formActions(form)).toEqual([["Save"]]);
