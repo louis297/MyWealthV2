@@ -36,6 +36,10 @@ public interface IApplicationDbContext
 
     DbSet<RiskProfileAssessment> RiskProfileAssessments { get; }
 
+    DbSet<AdviceRecord> AdviceRecords { get; }
+
+    DbSet<AdviceRecommendationGoal> AdviceRecommendationGoals { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }

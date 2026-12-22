@@ -1,0 +1,77 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FluentValidation;
+using MyWealthV2.Application.AdviceRecords;
+using NUnit.Framework;
+using Shouldly;
+
+namespace MyWealthV2.Application.UnitTests.AdviceRecords;
+
+/// <summary>Advice-records R10, R18, R19: what the validators add to the shape: the day with the clock, and the row
+/// version.</summary>
+public class SaveAdviceRecordValidatorTests
+{
+    private const string ExplainedOnMessage = "Scope.ExplainedOn must be a date from 1900-01-01 to the day after the current UTC day.";
+
+    private static readonly FixedTime Time = new(new DateTimeOffset(2026, 12, 28, 23, 0, 0, TimeSpan.Zero));
+
+    [TestCase("1900-01-01")]
+    [TestCase("2026-12-28")]
+    [TestCase("2026-12-29")]
+    public void AnExplainedDay_UpToTheDayAfterTheCurrentUtcDay_IsTaken(string day)
+    {
+        Errors(Open(day)).ShouldBeEmpty();
+        Errors(Save(day)).ShouldBeEmpty();
+    }
+
+    [TestCase("2026-12-30")]
+    [TestCase("1899-12-31")]
+    [TestCase("28/12/2026")]
+    [TestCase("")]
+    public void AnotherDay_IsRefusedOnce(string day)
+    {
+        Errors(Open(day)).ShouldBe([("Scope", ExplainedOnMessage)]);
+        Errors(Save(day)).ShouldBe([("Scope", ExplainedOnMessage)]);
+    }
+
+    [Test]
+    public void AShapeThatIsRefused_IsReportedByBoth()
+    {
+        var body = new JsonObject { ["recommendations"] = new JsonArray(new JsonObject { ["action"] = "Buy" }, null) };
+        (string, string)[] expected =
+        [
+            ("Title", "Title is required and must be at most 100 characters."),
+            ("Recommendations", "Action of a recommendation is required and must be Assign, Keep, Change or Remove.")
+        ];
+
+        Errors(body.Deserialize<OpenAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected);
+        body["rowVersion"] = "AAAAAAAAAAE=";
+        Errors(body.Deserialize<SaveAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    public void ASaveAndADiscard_NeedARowVersion(string? rowVersion)
+    {
+        Errors(new SaveAdviceRecordCommand { Title = "T", RowVersion = rowVersion }).ShouldBe([("RowVersion", "RowVersion is required.")]);
+        new DiscardAdviceRecordCommandValidator().Validate(new DiscardAdviceRecordCommand { RowVersion = rowVersion })
+            .Errors.Select(error => (error.PropertyName, error.ErrorMessage)).ShouldBe([("RowVersion", "RowVersion is required.")]);
+    }
+
+    private static OpenAdviceRecordCommand Open(string day) => new() { Title = "T", Scope = new AdviceScopeBody { ExplainedOn = day } };
+
+    private static SaveAdviceRecordCommand Save(string day) =>
+        new() { Title = "T", RowVersion = "AAAAAAAAAAE=", Scope = new AdviceScopeBody { ExplainedOn = day } };
+
+    private static (string, string)[] Errors(OpenAdviceRecordCommand command) => Errors(new OpenAdviceRecordCommandValidator(Time), command);
+
+    private static (string, string)[] Errors(SaveAdviceRecordCommand command) => Errors(new SaveAdviceRecordCommandValidator(Time), command);
+
+    private static (string, string)[] Errors<T>(IValidator<T> validator, T command) =>
+        validator.Validate(command).Errors.Select(error => (error.PropertyName, error.ErrorMessage)).ToArray();
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

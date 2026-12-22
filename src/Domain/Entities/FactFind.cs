@@ -56,9 +56,11 @@ public class FactFind : BaseAuditableEntity
 
     /// <summary>R5, R17, R25: replaces the content of the working version, or starts the next version when that one is kept:
     /// a write carries the whole document, so the next version holds what it carries. A goal sent with its id stays the same goal, one
-    /// sent without is new, and one that no version names any more is gone. A refusal throws a
+    /// sent without is new, and one that no version names any more is gone, unless <paramref name="namedByAdvice"/> holds its
+    /// internal id: an advice record in preparation still names it (advice-records R13). A refusal throws a
     /// <see cref="DomainException"/>.</summary>
-    public void Record(FactFindContent content, int updatedByUserId, DateTimeOffset updatedAt)
+    public void Record(
+        FactFindContent content, int updatedByUserId, DateTimeOffset updatedAt, IReadOnlyCollection<int>? namedByAdvice = null)
     {
         if ((content.Refusals().FirstOrDefault() ?? GoalIdRefusal(content)) is { } refusal)
         {
@@ -71,7 +73,9 @@ public class FactFind : BaseAuditableEntity
         }
 
         WorkingVersion.Replace(content, GoalOf, updatedByUserId, updatedAt);
-        _goals.RemoveAll(goal => _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
+        _goals.RemoveAll(goal =>
+            namedByAdvice?.Contains(goal.Id) != true
+            && _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
     }
 
     /// <summary>R19 for a Customer with no fact find: all three.</summary>

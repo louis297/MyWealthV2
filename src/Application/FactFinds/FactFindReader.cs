@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FactFinds;
 internal static class FactFindReader
 {
     /// <summary>The fact find of <paramref name="customer"/> with its versions, lines and goals, or null. Tracked, so that the
-    /// second query completes the first: one query would return every line once per goal, with the texts on each row.</summary>
+    /// later queries complete the first: one query would return every line once per goal, with the texts on each row.</summary>
     public static async Task<FactFind?> StoredAsync(IApplicationDbContext db, User customer, CancellationToken cancellationToken)
     {
         var rows = db.FactFinds.Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId);
@@ -21,6 +21,9 @@ internal static class FactFindReader
         if (factFind is not null)
         {
             await rows.Include(row => row.Versions).ThenInclude(version => version.Lines).LoadAsync(cancellationToken);
+
+            // A goal that no version names any more is loaded too, while advice in preparation still names it.
+            await rows.Include(row => row.Goals).LoadAsync(cancellationToken);
         }
 
         return factFind;

@@ -47,6 +47,15 @@ public class AdviceRecommendation : BaseAuditableEntity
     /// <summary>R13: the goals it serves, in no order.</summary>
     public IReadOnlyList<AdviceRecommendationGoal> Goals => _goals;
 
+    /// <summary>R27: the portfolio the account follows at the moment of <paramref name="basis"/>, for an action that starts from
+    /// one; else null.</summary>
+    public int? HeldPortfolioIn(AdviceBasis basis) =>
+        Action != AdviceAction.Assign && AccountId is { } account ? basis.Accounts[account].HeldPortfolioId : null;
+
+    /// <summary>R22: the portfolio the recommendation is of, the one named, and for a Keep the one the account follows; null for
+    /// a Remove, and for a Keep on an account that follows none.</summary>
+    public int? PortfolioIn(AdviceBasis basis) => Action == AdviceAction.Keep ? HeldPortfolioIn(basis) : PortfolioId;
+
     internal static AdviceRecommendation Create(
         int tenantId, int position, AdviceRecommendationEntry entry, AdviceReferences references)
     {

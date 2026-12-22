@@ -1,4 +1,5 @@
 using System.Reflection;
+using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.RiskProfiles;
@@ -20,6 +21,10 @@ public class AdviceRequestAccessTests
         Case(typeof(GetCustomerFactFindQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerFactFindVersionQuery), [Policies.AdviceRead], Readers),
         Case(typeof(SaveCustomerFactFindCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(OpenAdviceRecordCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(SaveAdviceRecordCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(DiscardAdviceRecordCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetCustomerAdviceRecordQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileAssessmentQuery), [Policies.AdviceRead], Readers),
         Case(typeof(RecordRiskProfileAssessmentCommand), [Policies.AdviceManage], Writers),

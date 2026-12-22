@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Common.Security;
+
+namespace MyWealthV2.Web.Endpoints;
+
+/// <summary>Advice-records §8: the advice records of a Customer, a sub-resource of <c>/users/customers/{customerId}</c>.</summary>
+public class CustomerAdviceRecords : IEndpointGroup
+{
+    public static string RoutePrefix => "/users/customers/{customerId:guid}/advice-records";
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        groupBuilder.MapPost(OpenAdviceRecord).RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapGet(GetCustomerAdviceRecord, "{adviceRecordId:guid}").RequireAuthorization(Policies.AdviceRead);
+        groupBuilder.MapPut(SaveAdviceRecord, "{adviceRecordId:guid}").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(DiscardAdviceRecord, "{adviceRecordId:guid}/discard").RequireAuthorization(Policies.AdviceManage);
+    }
+
+    [EndpointSummary("Open an advice record of a customer")]
+    [EndpointDescription("A record in preparation: a working paper, and not advice yet. Only the title is required. The platform recommends nothing: a person names every portfolio and writes every text.")]
+    public static async Task<Created<CreatedIdDto>> OpenAdviceRecord(
+        ISender sender, Guid customerId, OpenAdviceRecordCommand command)
+    {
+        var id = await sender.Send(command.For(customerId));
+        return TypedResults.Created($"/users/customers/{customerId}/advice-records/{id}", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Get an advice record of a customer")]
+    [EndpointDescription("While it is in preparation, what it rests on is that of the moment, and missing names what it still needs before it is given. Once it is given it reads as it was given. missing says what the platform asks for, not that the advice is good.")]
+    public static async Task<Ok<AdviceRecordDto>> GetCustomerAdviceRecord(ISender sender, Guid customerId, Guid adviceRecordId) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerAdviceRecordQuery(customerId, adviceRecordId)));
+
+    [EndpointSummary("Save an advice record of a customer")]
+    [EndpointDescription("Replaces the whole document of a record in preparation; what the body leaves out is cleared. A recommendation sent with its id stays the same recommendation. A save never asks for what the record still needs.")]
+    public static async Task<NoContent> SaveAdviceRecord(
+        ISender sender, Guid customerId, Guid adviceRecordId, SaveAdviceRecordCommand command)
+    {
+        await sender.Send(command.For(customerId, adviceRecordId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Discard an advice record of a customer")]
+    [EndpointDescription("Removes a record in preparation with its recommendations. A record that was given is never removed.")]
+    public static async Task<NoContent> DiscardAdviceRecord(
+        ISender sender, Guid customerId, Guid adviceRecordId, DiscardAdviceRecordCommand command)
+    {
+        await sender.Send(command.For(customerId, adviceRecordId));
+        return TypedResults.NoContent();
+    }
+}

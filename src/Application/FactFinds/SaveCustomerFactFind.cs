@@ -257,7 +257,14 @@ public class SaveCustomerFactFindCommandHandler(IApplicationDbContext db, ICurre
             throw new Common.Exceptions.ValidationException([new ValidationFailure(refusal.Field, refusal.Message)]);
         }
 
-        factFind.Record(content, by, at);
+        // Advice-records R13: a goal that a recommendation names keeps its row, also when this write drops it.
+        var goals = factFind.Goals.Select(goal => goal.Id).ToList();
+        var namedByAdvice = await db.AdviceRecommendationGoals
+            .Where(row => goals.Contains(row.GoalId))
+            .Select(row => row.GoalId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        factFind.Record(content, by, at, namedByAdvice);
         if (stored is null)
         {
             db.FactFinds.Add(factFind);

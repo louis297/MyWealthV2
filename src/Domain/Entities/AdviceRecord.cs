@@ -53,6 +53,16 @@ public class AdviceRecord : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>R19: the refusal of <paramref name="action"/> on a record that is not <paramref name="needed"/>, or
+    /// null.</summary>
+    public AdviceRefusal? StatusRefusal(AdviceRecordStatus needed, string action) => Status == needed
+        ? null
+        : new AdviceRefusal(nameof(Status), $"The advice record is {Word(Status)} and cannot be {action}.");
+
+    /// <summary>The status in a message.</summary>
+    private static string Word(AdviceRecordStatus status) =>
+        status == AdviceRecordStatus.InPreparation ? "in preparation" : status.ToString().ToLowerInvariant();
+
     /// <summary>The stored rows, in no order; a read takes <see cref="RecommendationsInOrder"/>.</summary>
     public IReadOnlyList<AdviceRecommendation> Recommendations => _recommendations;
 
@@ -72,6 +82,12 @@ public class AdviceRecord : BaseAuditableEntity
         record.Write(content, references, updatedByUserId, updatedAt);
         return record;
     }
+
+    /// <summary>R17: the same for a record that is not stored yet, which has no recommendation to name.</summary>
+    public static AdviceRefusal? NewRecordIdRefusal(AdviceRecordContent content) =>
+        content.Recommendations.Any(entry => entry.Id is not null)
+            ? new AdviceRefusal(nameof(Recommendations), AdviceRecordContent.RecommendationIdMessage)
+            : null;
 
     /// <summary>R18: the refusal of the ids of the recommendations of <paramref name="content"/>, or null: each is a
     /// recommendation of this record.</summary>
