@@ -15,6 +15,7 @@ related:
   - instrument-tax-attributes.md
   - risk-profiles.md
   - fact-finds.md
+  - advice-records.md
   - rebalances.md
   - demo-tenant-seed.md
   - rich-demo-seed.md
@@ -300,7 +301,7 @@ Each rule here is a pure function of the target lines of a portfolio and of the 
 | ID | Rule |
 | --- | --- |
 | R26 | **The portfolio item.** The item of `GET /portfolios` and `GET /portfolios/{id}` gains: `description`; `objective`; `suitedProfiles`, each `{ name, onList }`, first those on the firm's current list in the order of that list, then the others by name; `purposeStatedAt`; and `assetMix`, `{ categories, notCategorised, growthShare }` with `categories` as a list of `{ category, share }`. Each line of the item gains `assetCategories`, the rows of its Instrument as on the instrument item (R10). `onList` is worked out from the questionnaire of the portfolio's Tenant, for a SystemAdmin too. There is no filter and no sort on any of them. |
-| R27 | **Other reads.** `GET /accounts/{id}/portfolio`, the reads of a rebalance and of an order, the holdings and every report are unchanged. A Customer and a ComplianceOfficer have no portfolio permission and no instrument permission, and read nothing of this slice. |
+| R27 | **Other reads.** `GET /accounts/{id}/portfolio`, the reads of a rebalance and of an order, the holdings and every report are unchanged. A Customer and a ComplianceOfficer have no portfolio permission and no instrument permission, and read nothing of this slice on a route of this slice. Both read a portfolio as a given advice record keeps it, with its purpose, its lines and its asset mix, and a ComplianceOfficer also as a record in preparation shows it; that is a read of the advice record, under its permission (advice-records R37, R40; accepted 2026-12-23, not landed). |
 
 ### 4.6 What the fields mean for later items
 
@@ -308,8 +309,8 @@ Not called by anything in this slice. Written here so that AD4, AD12 and the yea
 
 | ID | Rule |
 | --- | --- |
-| R28 | **One question.** A later item asks `Portfolio.MatchFor(profileName, currentList)` and nothing else about the suited profiles. It answers one of three: `NotStated`, when the portfolio has no suited profile that is on the current list; `Named`, when the profile is among them, without regard to case; `NotNamed` otherwise. `NotStated` is never read as "suits" or as "does not suit". The answer says what the firm stated. It does not say that a portfolio is suitable for a Customer (R34). |
-| R29 | **What an advice record keeps.** An advice record that recommends a portfolio keeps the description, the objective, the suited profiles, the target lines and the asset mix as they were when it was given (roadmap P2). This slice stores no history, so that copy is the only one. |
+| R28 | **One question.** A later item asks `Portfolio.MatchFor(profileName, currentList)` and nothing else about the suited profiles. It answers one of three: `NotStated`, when the portfolio has no suited profile that is on the current list; `Named`, when the profile is among them, without regard to case; `NotNamed` otherwise. `NotStated` is never read as "suits" or as "does not suit". The answer says what the firm stated. It does not say that a portfolio is suitable for a Customer (R34). The advice record asks it for each recommendation that has a portfolio, with the profile set in the Customer's current assessment, and adds an answer of its own, `NoProfile`, for a Customer who has none: the profile match (advice-records R22; accepted 2026-12-23, not landed). |
+| R29 | **What an advice record keeps.** An advice record that recommends a portfolio keeps the description, the objective, the suited profiles, the target lines and the asset mix as they were when it was given (roadmap P2). This slice stores no history, so that copy is the only one. The advice record stores it as the portfolio item of R26 at the moment it is given, written once (advice-records R27, §6; accepted 2026-12-23, not landed). |
 | R30 | **What a document of a discretionary service reads.** A pie graph by asset category is drawn from the asset mix of R22, or from the same rows applied to what an account holds. In a list of the largest assets, an Instrument with one row has that category as its type, and an Instrument with more than one row is "an interest in a diversified fund" (Schedule 21 clause 27(4)). A note of an `Other` row is the explanation that the Regulations ask for with that category. |
 
 ### 4.7 Seeds
@@ -692,7 +693,7 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Asset category*
 
 Still open, not this slice:
 
-- The comparison with a Customer's risk profile, the mark and the reason for a departure (AD4)
+- The comparison with a Customer's risk profile, the mark and the reason for a departure have their spec: [advice-records.md](advice-records.md) (AD4; accepted 2026-12-23, not landed)
 - An assignment that names advice, and whether one needs a portfolio with a purpose (AD5)
 - What a Customer reads about the portfolio of their account (AD4, AD6, AD8)
 - A review reason when the purpose or the weights change (AD10)
@@ -766,3 +767,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-22 | Written, for review. Twenty points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
+| 2026-12-23 | [advice-records.md](advice-records.md): R27, R28, R29. The advice record calls `Portfolio.MatchFor` and keeps the portfolio item as it was given; a Customer and a ComplianceOfficer read a portfolio through an advice record. "Still open": the comparison has a spec. No rule of a category, a purpose or an asset mix changed. Accepted, not landed |

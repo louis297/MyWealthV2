@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 related:
   - ../customer-portal/customer-portal-due-diligence.md
   - ../function-plan.md
@@ -221,6 +221,9 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/users/me/fact-find` | `/users/me/fact-find` ([fact-finds.md](fact-finds.md) R27: the Customer's own fact find; under the existing prefix; no page calls it yet; accepted and landed 2026-12-22) |
 | `/api/users/me/risk-profile` | `/users/me/risk-profile` ([risk-profiles.md](risk-profiles.md) R31: the Customer's own risk profile, the current assessment and a line for each earlier one; under the existing prefix; no page calls it yet; accepted and landed 2026-12-22) |
 | `/api/users/me/risk-profile/assessments/{assessmentId}` | `/users/me/risk-profile/assessments/{assessmentId}` ([risk-profiles.md](risk-profiles.md) R31: one assessment of the Customer's own; under the existing prefix; no page calls it yet; accepted and landed 2026-12-22) |
+| `/api/users/me/advice-records` | `/users/me/advice-records` ([advice-records.md](advice-records.md) R40: the Customer's own given advice records; under the existing prefix; no page calls it yet; accepted 2026-12-23, not landed) |
+| `/api/users/me/advice-records/{adviceRecordId}` | `/users/me/advice-records/{adviceRecordId}` ([advice-records.md](advice-records.md) R40: one given advice record of the Customer's own, without the firm's notes about its conduct; under the existing prefix; no page calls it yet; accepted 2026-12-23, not landed) |
+| `/api/users/me/fact-find/versions/{number}` | `/users/me/fact-find/versions/{number}` ([advice-records.md](advice-records.md) R41: one version of the Customer's own fact find; under the existing prefix; no page calls it yet; accepted 2026-12-23, not landed) |
 | `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix; the Dashboard card of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92) |
 | `/api/accounts/{id}/performance` | `/accounts/{id}/performance` ([account-performance.md](account-performance.md); under the existing prefix; the account page of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C89) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix; the portal no longer calls it since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md)) |
@@ -348,3 +351,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-22 | [fact-finds.md](fact-finds.md) | The row above landed as written. No rule changed |
 | 2026-12-22 | [risk-profiles.md](risk-profiles.md) | Route table: the Customer's own risk profile and one assessment of it, under the existing `/users` prefix; no page calls them yet. The staff routes of an assessment are under `/users/customers` and answer 403 to a Customer; the risk questionnaire is under `/tenants`, which this BFF does not forward. R20 does not change. Accepted, not landed |
 | 2026-12-22 | [risk-profiles.md](risk-profiles.md) | The row above landed as written. No rule changed |
+| 2026-12-23 | [advice-records.md](advice-records.md) | Route table: the Customer's own advice records, one of them, and a version of the Customer's own fact find, under the existing `/users` prefix; no page calls them yet. The staff routes of an advice record are under `/users/customers` and answer 403 to a Customer; `/advice-records` is not proxied. R20 does not change. Accepted, not landed |

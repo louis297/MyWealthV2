@@ -1,6 +1,6 @@
 ---
 title: "Advice records"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-23
@@ -65,7 +65,7 @@ It links no assignment to advice and refuses no assignment (AD5). It makes no do
 
 New: the tables `AdviceRecords`, `AdviceRecommendations`, `AdviceRecommendationGoals` and `AdviceDecisions`, and one column on `FactFindVersions` (one script); thirteen routes (§8); two permissions, `advice.read` and `advice.manage`; four glossary terms. No problem code, domain event, outbox event, setting, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The twenty-six points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty-six points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec claims that advice which is recorded here is suitable, that a firm which uses it meets the Financial Markets Conduct Act 2013 or the code of conduct, or that a profile match says anything about a Customer (roadmap P1, P6). A status says what a person of the firm did.
 
@@ -749,9 +749,9 @@ Not read:
 
 Nothing read says what a record of advice must hold, in fields, or that advice is a document. The record keeping sheet lists the kinds of information and says that the list is "not limited to" them. The parts of this spec are a reading of that list, and the fields are a choice.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-six were confirmed as recommended on 2026-12-23, with the acceptance.
 
 1. **Two permissions for advice, on the fact find and the risk profile too** (R2; fact-finds point 14 and risk-profiles point 16 left this to AD4). Recommended: `advice.read` and `advice.manage`, held by the roles that call the routes today, and the routes of the two earlier specs take them, twelve of thirteen: the write of a questionnaire stays with `tenants.manage` alone. Then `due-diligence.manage` opens no advice read, which is the roadmap's P3 from the side of the role table, and AD15 has a name to hang "who may advise" on. No role gains or loses a route. The cost: two landed specs change their policy names, and their access tests run again. Alternative A: no new permission; advice records take the three Customer names as the fact find does, and compliance-role R10 gains more reads that are not due diligence. Alternative B: the two permissions for advice records only, and the fact find and the risk profile stay as they are, which leaves advice under five names.
 2. **An advice record belongs to a Customer, and a recommendation names an account** (R6, R11; roadmap Q3). Recommended: as the roadmap. A Customer may have several records at once. Alternative: at most one record in preparation per Customer, which is simpler for a page and wrong for a Customer who gets advice on two things.
@@ -799,6 +799,13 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Advice record**
 - **A portfolio can be disabled after it was recommended.** The record keeps it, and `portfolio.id` then points at a disabled portfolio.
 - **The licence condition counts 7 years from the day a later record relies on an earlier one.** A replacement relies on the record it replaces, and a kept fact find version is relied on by every record that rests on it. KY16 will have to read `replaces` and the versions when it works a day out.
 
+### Found at acceptance
+
+- **The policy columns of two landed specs now give names the code does not take yet.** [fact-finds.md](fact-finds.md) §8 and [risk-profiles.md](risk-profiles.md) §8 say `advice.read` and `advice.manage`, with a sentence under each table that says which names the code takes until this spec lands. The roles are the same before and after.
+- **compliance-role R10 said "on these routes, and on no other" and then listed five reads of advice.** They go to `advice.read`, and the rule is about due diligence again. Its R9 counts eighteen permissions for the role.
+- **The two new sections have the next free numbers.** [domain-model.md](../domain-model.md) §8.45 and [database-design.md](../database-design.md) §11.41. The script is `0097` if no other script is written first; the number is the next free one when it is built.
+- **api-design §3.1 has no note of advice on the rows of `customers.manage` and `customers.manage-own`.** So §13's "lose the routes of advice" changes one row there, `due-diligence.manage`.
+
 Still open, not this slice:
 
 - An assignment that names a recommendation, and whether it may follow advice the Customer has not accepted (AD5)
@@ -841,7 +848,7 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-23). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -875,3 +882,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-six points wait for confirmation |
+| 2026-12-23 | Accepted. The twenty-six points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
