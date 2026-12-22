@@ -34,6 +34,22 @@ internal static class RiskQuestionnaireReader
             db, tenantId, await CurrentNumberAsync(db, tenantId, cancellationToken), cancellationToken)
         ?? RiskQuestionnaireVersion.Starting(tenantId);
 
+    /// <summary>R7: the current version as a row, for a command that needs one. A Tenant that has none gets the starting
+    /// questionnaire as version 1, stored by the caller's save. The caller holds the lock on the Tenant.</summary>
+    public static async Task<RiskQuestionnaireVersion> CurrentForWriteAsync(
+        IApplicationDbContext db, int tenantId, CancellationToken cancellationToken)
+    {
+        var number = await CurrentNumberAsync(db, tenantId, cancellationToken);
+        if (await StoredAsync(db, tenantId, number, cancellationToken) is { } stored)
+        {
+            return stored;
+        }
+
+        var starting = RiskQuestionnaireVersion.Starting(tenantId);
+        db.RiskQuestionnaireVersions.Add(starting);
+        return starting;
+    }
+
     /// <summary>The version with <paramref name="number"/>, or null when the Tenant has none.</summary>
     public static async Task<RiskQuestionnaireVersion?> VersionAsync(
         IApplicationDbContext db, int tenantId, int number, CancellationToken cancellationToken) =>

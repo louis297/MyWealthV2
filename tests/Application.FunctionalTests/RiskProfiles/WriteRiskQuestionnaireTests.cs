@@ -81,7 +81,8 @@ public class WriteRiskQuestionnaireTests : TestBase
         var cases = new (string[] Keys, Action<JsonObject> Change)[]
         {
             (["Name"], body => body.Remove("name")),
-            (["Profiles"], body => body.Remove("profiles")),
+            // R10: with no profiles, the ceiling of the capacity question is no profile of the document either.
+            (["Profiles", "Questions"], body => body.Remove("profiles")),
             (["Profiles"], body => body["profiles"]!.AsArray().Add(null)),
             (["Profiles"], body => body["profiles"]![1]!["scoreFrom"] = 0),
             // The database finds these two names equal; the comparison in the code does not.

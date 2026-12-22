@@ -19,6 +19,7 @@ public class RiskQuestionnaires : IEndpointGroup
     {
         groupBuilder.MapGet(GetRiskQuestionnaire).RequireAuthorization(Read);
         groupBuilder.MapGet(GetRiskQuestionnaireVersion, "versions/{number:int}").RequireAuthorization(Read);
+        groupBuilder.MapPut(WriteRiskQuestionnaire, string.Empty).RequireAuthorization(Policies.TenantsManage);
     }
 
     [EndpointSummary("Get the risk questionnaire of a tenant")]
@@ -30,6 +31,14 @@ public class RiskQuestionnaires : IEndpointGroup
     [EndpointDescription("One version by its number. A version never changes. A number that is not a version of the tenant is a 404.")]
     public static async Task<Ok<RiskQuestionnaireDto>> GetRiskQuestionnaireVersion(ISender sender, Guid tenantId, int number) =>
         TypedResults.Ok(await sender.Send(new GetRiskQuestionnaireQuery(tenantId, number)));
+
+    [EndpointSummary("Write the risk questionnaire of a tenant")]
+    [EndpointDescription("Takes the whole document and makes it a new version, the current one at once. replaces is the number of the current version as the caller read it; another number is a 409. No version and no assessment that exists changes. SystemAdmin only.")]
+    public static async Task<NoContent> WriteRiskQuestionnaire(ISender sender, Guid tenantId, WriteRiskQuestionnaireCommand command)
+    {
+        await sender.Send(command.For(tenantId));
+        return TypedResults.NoContent();
+    }
 
     private static AuthorizationPolicy AnyOf(params string[] permissions) => new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
