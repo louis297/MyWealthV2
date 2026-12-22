@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ValueObjects;
 
@@ -23,12 +24,15 @@ internal static class FactFindReader
         return factFind;
     }
 
-    public static async Task<FactFindDto> ReadAsync(IApplicationDbContext db, User customer, CancellationToken cancellationToken)
+    /// <summary>The item with <paramref name="netWorth"/>, what the net worth read says of the Customer now (R22).</summary>
+    public static async Task<FactFindDto> ReadAsync(
+        IApplicationDbContext db, User customer, NetWorthDto netWorth, CancellationToken cancellationToken)
     {
         if (await StoredAsync(db, customer, cancellationToken) is not { } factFind)
         {
             return new FactFindDto(
-                null, null, null, null, null, Names(FactFind.MissingWithoutFactFind), [], null, null, null);
+                null, null, null, null, null, Names(FactFind.MissingWithoutFactFind), [],
+                FactFindNetWorthDto.From(netWorth), null, null, null);
         }
 
         var version = factFind.WorkingVersion;
@@ -46,6 +50,7 @@ internal static class FactFindReader
             factFind.Totals()
                 .Select(total => new FactFindTotalDto(total.Currency, total.Income, total.Spending, total.Assets, total.Debts))
                 .ToList(),
+            FactFindNetWorthDto.From(netWorth),
             updatedBy,
             version.UpdatedAt,
             Convert.ToBase64String(factFind.RowVersion));

@@ -1,3 +1,5 @@
+using MyWealthV2.Application.NetWorth;
+
 namespace MyWealthV2.Application.FactFinds;
 
 /// <summary>Fact-finds R23, R24: the staff item. For a Customer with no fact find the version, the four parts and the last
@@ -10,6 +12,7 @@ public sealed record FactFindDto(
     FactFindGoalsDto? Goals,
     IReadOnlyList<string> Missing,
     IReadOnlyList<FactFindTotalDto> Totals,
+    FactFindNetWorthDto NetWorth,
     FactFindUpdatedByDto? UpdatedBy,
     DateTimeOffset? UpdatedAt,
     string? RowVersion);
@@ -23,6 +26,7 @@ public sealed record MyFactFindDto(
     FactFindGoalsDto? Goals,
     IReadOnlyList<string> Missing,
     IReadOnlyList<FactFindTotalDto> Totals,
+    FactFindNetWorthDto NetWorth,
     DateTimeOffset? UpdatedAt);
 
 /// <summary>Fact-finds §4.3: the financial situation.</summary>
@@ -48,3 +52,14 @@ public sealed record FactFindTotalDto(string Currency, decimal Income, decimal S
 
 /// <summary>Fact-finds R23: the person who last wrote.</summary>
 public sealed record FactFindUpdatedByDto(Guid Id, string Name);
+
+/// <summary>Fact-finds R22: four fields of the Customer's net worth read at that moment. Not stored.</summary>
+public sealed record FactFindNetWorthDto(
+    DateTimeOffset AsOf,
+    IReadOnlyList<NetWorthCurrencyDto> Currencies,
+    FoldedTotalDto Folded,
+    IReadOnlyList<NetWorthCustodyModeBreakdownDto> ByCustodyMode)
+{
+    internal static FactFindNetWorthDto From(NetWorthDto netWorth) =>
+        new(netWorth.AsOf, netWorth.Currencies, netWorth.Folded, netWorth.Breakdowns.ByCustodyMode);
+}

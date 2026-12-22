@@ -1,5 +1,7 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.FactFinds;
@@ -8,12 +10,20 @@ namespace MyWealthV2.Application.FactFinds;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
 public record GetCustomerFactFindQuery(Guid CustomerId) : IRequest<FactFindDto>;
 
-public class GetCustomerFactFindQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetCustomerFactFindQueryHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    IMarketData marketData,
+    IFxRate fxRates,
+    ICurrencyCatalog currencies,
+    TimeProvider time)
     : IRequestHandler<GetCustomerFactFindQuery, FactFindDto>
 {
     public async Task<FactFindDto> Handle(GetCustomerFactFindQuery request, CancellationToken cancellationToken)
     {
         var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
-        return await FactFindReader.ReadAsync(db, customer, cancellationToken);
+        var netWorth = await NetWorthReader.ReadAsync(
+            db, marketData, fxRates, currencies, time, customer.TenantId!.Value, customer.Id, assignedAdviserId: AccountScope.AssignedAdviserInternalId(currentUser), cancellationToken);
+        return await FactFindReader.ReadAsync(db, customer, netWorth, cancellationToken);
     }
 }
