@@ -15,11 +15,16 @@ public class RiskQuestionnaires : IEndpointGroup
     private static readonly AuthorizationPolicy Read = AnyOf(
         Policies.TenantsManage, Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage);
 
+    /// <summary>R1: a ComplianceOfficer reads the questionnaire and does not try answers.</summary>
+    private static readonly AuthorizationPolicy Preview =
+        AnyOf(Policies.TenantsManage, Policies.CustomersManage, Policies.CustomersManageOwn);
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder.MapGet(GetRiskQuestionnaire).RequireAuthorization(Read);
         groupBuilder.MapGet(GetRiskQuestionnaireVersion, "versions/{number:int}").RequireAuthorization(Read);
         groupBuilder.MapPut(WriteRiskQuestionnaire, string.Empty).RequireAuthorization(Policies.TenantsManage);
+        groupBuilder.MapPost(PreviewRiskOutcome, "preview").RequireAuthorization(Preview);
     }
 
     [EndpointSummary("Get the risk questionnaire of a tenant")]
@@ -39,6 +44,11 @@ public class RiskQuestionnaires : IEndpointGroup
         await sender.Send(command.For(tenantId));
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Preview what a set of answers gives")]
+    [EndpointDescription("The score, the profile the firm's own table gives for it, the ceiling and the worked-out profile, for one answer to each question of the current version. Stores nothing.")]
+    public static async Task<Ok<RiskOutcomeDto>> PreviewRiskOutcome(ISender sender, Guid tenantId, PreviewRiskOutcomeQuery query) =>
+        TypedResults.Ok(await sender.Send(query.For(tenantId)));
 
     private static AuthorizationPolicy AnyOf(params string[] permissions) => new AuthorizationPolicyBuilder()
         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
