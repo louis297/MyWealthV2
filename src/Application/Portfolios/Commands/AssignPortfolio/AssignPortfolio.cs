@@ -4,6 +4,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Rebalances;
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -18,6 +19,29 @@ public class AssignPortfolioCommand : IRequest<RebalanceProposalDto>
     public Guid AccountId { get; set; }
 
     public Guid PortfolioId { get; init; }
+
+    /// <summary>Advice-assignments R8: the recommendation of an advice record that the assignment follows, or none.</summary>
+    public Guid? RecommendationId { get; init; }
+
+    /// <summary>Advice-assignments R5, R8: why the assignment follows no advice or differs from it, or none.</summary>
+    public string? AdviceNote { get; init; }
+
+    /// <summary>Advice-assignments R1: naming advice takes <c>advice.manage</c> as well.</summary>
+    internal bool NamesAdvice => RecommendationId is not null || AdviceNote is not null;
+
+    /// <summary>Advice-assignments R24: the ids and no text, so the request log does not print the note.</summary>
+    public override string ToString() =>
+        $"{nameof(AssignPortfolioCommand)} {{ AccountId = {AccountId}, PortfolioId = {PortfolioId}, RecommendationId = {RecommendationId} }}";
+}
+
+public class AssignPortfolioCommandValidator : AbstractValidator<AssignPortfolioCommand>
+{
+    public AssignPortfolioCommandValidator()
+    {
+        RuleFor(command => command.AdviceNote)
+            .Must(AssignmentAdviceLink.IsNote)
+            .WithMessage(AssignmentAdviceLink.NoteMessage);
+    }
 }
 
 public class AssignPortfolioCommandHandler(
@@ -32,6 +56,11 @@ public class AssignPortfolioCommandHandler(
         var account = await AccountScope.ManagedAccounts(db, currentUser)
             .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
             ?? throw new NotFoundException("Account", request.AccountId);
+        if (request.NamesAdvice && !currentUser.Holds(Policies.AdviceManage))
+        {
+            throw new ForbiddenAccessException();
+        }
+
         // Custody modes R14: a Custodial account is always Brokerage (R3), so the custody mode replaces the type test.
         if (account.Status != AccountStatus.Open || account.CustodyMode != CustodyMode.Custodial)
         {
@@ -92,6 +121,7 @@ public class AssignPortfolioCommandHandler(
         {
             await db.LockAccountAsync(account.Id, token);
             var now = time.GetUtcNow();
+            var advice = await AdviceAsync(request, account, token);
             // R23: a proposal of the assignment it replaces is cancelled, as unassign does (R22).
             if (await proposals.OpenAsync(account.Id, token) is { } open)
             {
@@ -109,12 +139,31 @@ public class AssignPortfolioCommandHandler(
                 account.Id,
                 portfolio.Id,
                 PortfolioCaller.IdOf(currentUser),
-                now);
+                now,
+                advice: advice);
             db.AccountPortfolioAssignments.Add(assignment);
             await db.SaveChangesAsync(token);
             rebalance = await proposals.ProposeAsync(account, RebalanceTrigger.Assign, PortfolioCaller.ProposerOf(currentUser), publicId: null, token);
         }, cancellationToken);
 
         return RebalanceProposals.Answer(rebalance!);
+    }
+
+    /// <summary>Advice-assignments R6 to R8: the line the assignment starts with, or null for none. A recommendation that
+    /// cannot be named is 400.</summary>
+    private async Task<AdviceLinkEntry?> AdviceAsync(
+        AssignPortfolioCommand request, Account account, CancellationToken cancellationToken)
+    {
+        AdviceLinkReader.Linked? named = null;
+        if (request.RecommendationId is { } recommendationId)
+        {
+            await db.LockTenantAsync(account.TenantId, cancellationToken);
+            named = await AdviceLinkReader.NamedAsync(db, account, recommendationId, cancellationToken);
+        }
+
+        return named is null && AssignmentAdviceLink.Normalise(request.AdviceNote) is null
+            ? null
+            : new AdviceLinkEntry(
+                named?.Id, request.AdviceNote, new AdvicePerson(currentUser.Person!.Id, currentUser.Person.Name));
     }
 }
