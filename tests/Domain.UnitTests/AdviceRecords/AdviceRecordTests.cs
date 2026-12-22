@@ -8,8 +8,8 @@ using static MyWealthV2.Domain.UnitTests.AdviceRecords.AdviceContents;
 
 namespace MyWealthV2.Domain.UnitTests.AdviceRecords;
 
-/// <summary>Advice-records R7, R25, R27, R31: a record is given once, keeps what it rests on, and does not change after
-/// it.</summary>
+/// <summary>Advice-records R7, R25, R27, R31 to R35: a record is given once, keeps what it rests on, and does not change after
+/// it; the decisions and a withdrawal come beside it.</summary>
 public class AdviceRecordTests
 {
     private static readonly AdvicePerson Tess = new(8, "Tess Admin");
@@ -126,6 +126,57 @@ public class AdviceRecordTests
         record.StatusRefusal(AdviceRecordStatus.InPreparation, "discarded")
             .ShouldBe(new AdviceRefusal("Status", "The advice record is given and cannot be discarded."));
         record.Title.ShouldBe(Title);
+    }
+
+    [Test]
+    public void ADecision_IsALine_AndTheLastRecordedIsTheDecision()
+    {
+        var record = Given();
+
+        record.Decide(AdviceOutcome.AcceptedInPart, Day, AdviceChannel.Phone, " Riley described the fall. ", " The first only. ", Alex, At.AddDays(1));
+        record.Decide(AdviceOutcome.Accepted, Day.AddDays(3), AdviceChannel.InPerson, "Riley said it back.", " ", Tess, At.AddDays(4));
+
+        record.DecisionsLatestFirst().Select(line => (line.Outcome, line.DecidedOn, line.Channel, line.Understanding, line.Note,
+            line.RecordedByUserId, line.RecordedByName, line.RecordedAt, line.TenantId)).ShouldBe(
+        [
+            (AdviceOutcome.Accepted, Day.AddDays(3), AdviceChannel.InPerson, "Riley said it back.", null, 8, "Tess Admin", At.AddDays(4), TenantId),
+            (AdviceOutcome.AcceptedInPart, Day, AdviceChannel.Phone, "Riley described the fall.", "The first only.", AdviserId,
+                "Alex Adviser", At.AddDays(1), TenantId)
+        ]);
+        record.Status.ShouldBe(AdviceRecordStatus.Given);
+        record.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ADecision_IsRefused_BeforeTheGivenDay_AndWithoutItsTexts()
+    {
+        var record = Given();
+
+        record.DecisionRefusal(Day).ShouldBeNull();
+        record.DecisionRefusal(Day.AddDays(-1)).ShouldBe(new AdviceRefusal("DecidedOn", AdviceDecision.DecidedOnMessage));
+        Refused(AdviceOutcome.Accepted, null, null).ShouldBe(AdviceDecision.UnderstandingMessage);
+        Refused(AdviceOutcome.Accepted, new string('x', 2001), null).ShouldBe(AdviceDecision.UnderstandingMessage);
+        Refused(AdviceOutcome.AcceptedInPart, "Said it back.", " ").ShouldBe(AdviceDecision.NoteMessage);
+        Refused(AdviceOutcome.Declined, "Said it back.", new string('x', 2001)).ShouldBe(AdviceDecision.NoteMessage);
+        Refused(AdviceOutcome.Accepted, "Said it back.", null, Day.AddDays(-1)).ShouldBe(AdviceDecision.DecidedOnMessage);
+        record.Decisions.ShouldBeEmpty();
+
+        string Refused(AdviceOutcome outcome, string? understanding, string? note, DateOnly? day = null) =>
+            Should.Throw<DomainException>(() =>
+                record.Decide(outcome, day ?? Day, AdviceChannel.Phone, understanding, note, Alex, At)).Message;
+    }
+
+    [Test]
+    public void ARecordInPreparation_TakesNoDecision() =>
+        Should.Throw<DomainException>(() => Open(Of(Entry(portfolio: APortfolio)))
+                .Decide(AdviceOutcome.Accepted, Day, AdviceChannel.Phone, "Said it back.", null, Alex, At))
+            .Message.ShouldBe("The advice record is in preparation and cannot be decided on.");
+
+    private static AdviceRecord Given()
+    {
+        var record = Open(Of(Entry(portfolio: APortfolio)));
+        Give(record, Kept(null));
+        return record;
     }
 
     private static void Give(AdviceRecord record, AdviceBasis basis) => record.Give(basis, Day, AdviceChannel.InPerson, Alex, Alex, At);

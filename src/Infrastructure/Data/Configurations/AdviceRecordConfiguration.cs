@@ -74,6 +74,14 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
         builder.Navigation(record => record.Recommendations)
             .HasField("_recommendations")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(record => record.Decisions)
+            .WithOne()
+            .HasForeignKey(line => line.AdviceRecordId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceDecisions_AdviceRecords_TenantId_AdviceRecordId");
+        builder.Navigation(record => record.Decisions)
+            .HasField("_decisions")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -136,5 +144,26 @@ public class AdviceRecommendationGoalConfiguration : IEntityTypeConfiguration<Ad
             .HasForeignKey(goal => goal.GoalId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceRecommendationGoals_FactFindGoals_TenantId_GoalId");
+    }
+}
+
+/// <summary>Advice-records §6: the decisions on a given record, each a line that never changes.</summary>
+public class AdviceDecisionConfiguration : IEntityTypeConfiguration<AdviceDecision>
+{
+    public void Configure(EntityTypeBuilder<AdviceDecision> builder)
+    {
+        builder.ToTable("AdviceDecisions");
+        builder.Property(line => line.Outcome).HasConversion<byte>();
+        builder.Property(line => line.Channel).HasConversion<byte>();
+        builder.Property(line => line.Understanding).HasMaxLength(AdviceRecordContent.TextMaxLength).IsRequired();
+        builder.Property(line => line.Note).HasMaxLength(AdviceRecordContent.TextMaxLength);
+        builder.Property(line => line.RecordedByName).HasMaxLength(200).IsRequired();
+        builder.Property(line => line.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.HasIndex(line => new { line.AdviceRecordId, line.RecordedAt });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(line => line.RecordedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceDecisions_Users_TenantId_RecordedByUserId");
     }
 }

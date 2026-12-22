@@ -82,6 +82,35 @@ public class SaveAdviceRecordValidatorTests
         new GiveAdviceRecordCommandValidator(Time),
         new GiveAdviceRecordCommand { GivenOn = givenOn, Channel = channel, RowVersion = "AAAAAAAAAAE=" });
 
+    [Test]
+    public void ADecision_NamesEachFieldItLacks()
+    {
+        DecisionErrors(null, null, null, null, null).ShouldBe(
+        [
+            ("Outcome", "Outcome is required and must be Accepted, Declined or AcceptedInPart."),
+            ("DecidedOn", DecidedOnMessage),
+            ("Channel", "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other."),
+            ("Understanding", "Understanding is required and must be at most 2000 characters.")
+        ], ignoreOrder: true);
+        DecisionErrors("AcceptedInPart", "2026-12-28", "Phone", "Said it back.", null)
+            .ShouldBe([("Note", "Note is required for AcceptedInPart and must be at most 2000 characters.")]);
+        DecisionErrors("Accepted", "2026-12-29", "Phone", "Said it back.", null).ShouldBeEmpty();
+        DecisionErrors("Accepted", "2026-12-30", "Phone", "Said it back.", null).ShouldBe([("DecidedOn", DecidedOnMessage)]);
+        DecisionErrors("accepted", "2026-12-28", "Phone", "Said it back.", null).Select(error => error.Item1).ShouldBe(["Outcome"]);
+    }
+
+    private const string DecidedOnMessage =
+        "DecidedOn is required and must be a date from the day the advice was given to the day after the current UTC day.";
+
+    private static (string, string)[] DecisionErrors(
+        string? outcome, string? decidedOn, string? channel, string? understanding, string? note) => Errors(
+        new RecordAdviceDecisionCommandValidator(Time),
+        new RecordAdviceDecisionCommand
+        {
+            Outcome = outcome, DecidedOn = decidedOn, Channel = channel, Understanding = understanding, Note = note,
+            RowVersion = "AAAAAAAAAAE="
+        });
+
     private static OpenAdviceRecordCommand Open(string day) => new() { Title = "T", Scope = new AdviceScopeBody { ExplainedOn = day } };
 
     private static SaveAdviceRecordCommand Save(string day) =>

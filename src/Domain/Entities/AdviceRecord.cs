@@ -16,6 +16,7 @@ public class AdviceRecord : BaseAuditableEntity
         "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other.";
 
     private readonly List<AdviceRecommendation> _recommendations = [];
+    private readonly List<AdviceDecision> _decisions = [];
 
     private AdviceRecord()
     {
@@ -101,6 +102,13 @@ public class AdviceRecord : BaseAuditableEntity
     /// <summary>The stored rows, in no order; a read takes <see cref="RecommendationsInOrder"/>.</summary>
     public IReadOnlyList<AdviceRecommendation> Recommendations => _recommendations;
 
+    /// <summary>The stored lines, in no order; a read takes <see cref="DecisionsLatestFirst"/>.</summary>
+    public IReadOnlyList<AdviceDecision> Decisions => _decisions;
+
+    /// <summary>R33: the decisions with the one recorded last first, which is the decision of the record.</summary>
+    public IReadOnlyList<AdviceDecision> DecisionsLatestFirst() =>
+        _decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id).ToList();
+
     /// <summary>R11: the recommendations in the order they were sent.</summary>
     public IReadOnlyList<AdviceRecommendation> RecommendationsInOrder() => _recommendations.OrderBy(row => row.Position).ToList();
 
@@ -174,6 +182,21 @@ public class AdviceRecord : BaseAuditableEntity
         {
             recommendation.Keep(basis);
         }
+    }
+
+    /// <summary>R19, R32: why no decision of <paramref name="decidedOn"/> can be recorded, or null.</summary>
+    public AdviceRefusal? DecisionRefusal(DateOnly decidedOn) => null;
+
+    /// <summary>R32, R33: adds what the Customer decided. A refusal throws a <see cref="DomainException"/>.</summary>
+    public void Decide(
+        AdviceOutcome outcome,
+        DateOnly decidedOn,
+        AdviceChannel channel,
+        string? understanding,
+        string? note,
+        AdvicePerson by,
+        DateTimeOffset recordedAt)
+    {
     }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>

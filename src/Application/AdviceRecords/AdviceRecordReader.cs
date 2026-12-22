@@ -15,13 +15,23 @@ internal static class AdviceRecordReader
     public static IQueryable<AdviceRecord> Of(IApplicationDbContext db, User customer) =>
         db.AdviceRecords.Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId);
 
-    /// <summary>R1: the record of <paramref name="customer"/> with its recommendations, tracked; else 404.</summary>
+    /// <summary>R1: the record of <paramref name="customer"/> with its recommendations and its decisions, tracked; else 404. The
+    /// decisions are a query of their own: one query would return every recommendation once per decision.</summary>
     public static async Task<AdviceRecord> StoredAsync(
-        IApplicationDbContext db, User customer, Guid adviceRecordId, CancellationToken cancellationToken) =>
-        await Of(db, customer)
-            .Include(row => row.Recommendations).ThenInclude(row => row.Goals)
-            .SingleOrDefaultAsync(row => row.PublicId == adviceRecordId, cancellationToken)
-        ?? throw new NotFoundException("Advice record", adviceRecordId);
+        IApplicationDbContext db, User customer, Guid adviceRecordId, CancellationToken cancellationToken)
+    {
+        var rows = Of(db, customer).Where(row => row.PublicId == adviceRecordId);
+        var record = await rows
+                         .Include(row => row.Recommendations).ThenInclude(row => row.Goals)
+                         .SingleOrDefaultAsync(cancellationToken)
+                     ?? throw new NotFoundException("Advice record", adviceRecordId);
+        if (record.Status != AdviceRecordStatus.InPreparation)
+        {
+            await rows.Include(row => row.Decisions).LoadAsync(cancellationToken);
+        }
+
+        return record;
+    }
 
     /// <summary>R38: the staff item of <paramref name="record"/>, with what it rests on as it is now while it is in preparation,
     /// and as it was kept once it is given.</summary>
@@ -33,6 +43,7 @@ internal static class AdviceRecordReader
             : await KeptAsync(db, record, cancellationToken);
         var accounts = await AccountsAsync(db, record, cancellationToken);
         var people = await PeopleAsync(db, record, cancellationToken);
+        var decisions = record.DecisionsLatestFirst().Select(Decision).ToList();
 
         return new AdviceRecordDto(
             record.PublicId,
@@ -52,12 +63,21 @@ internal static class AdviceRecordReader
             record is { Conflicts: null, ExtraCare: null } ? null : new AdviceConductDto(record.Conflicts, record.ExtraCare),
             rests.Missing,
             Given(record, people),
-            null,
-            [],
+            decisions.FirstOrDefault(),
+            decisions,
             null,
             people.GetValueOrDefault(record.UpdatedByUserId),
             record.UpdatedAt,
             Convert.ToBase64String(record.RowVersion));
+
+        AdviceDecisionDto Decision(AdviceDecision line) => new(
+            line.Outcome.ToString(),
+            line.DecidedOn,
+            line.Channel.ToString(),
+            line.Understanding,
+            line.Note,
+            new PersonRefDto(people[line.RecordedByUserId].Id, line.RecordedByName),
+            line.RecordedAt);
 
         AdviceRecommendationDto Recommendation(AdviceRecommendation row)
         {
@@ -171,7 +191,11 @@ internal static class AdviceRecordReader
     private static async Task<Dictionary<int, PersonRefDto>> PeopleAsync(
         IApplicationDbContext db, AdviceRecord record, CancellationToken cancellationToken)
     {
-        int?[] ids = [record.UpdatedByUserId, record.GivenByUserId, record.AdviserUserId];
+        int?[] ids =
+        [
+            record.UpdatedByUserId, record.GivenByUserId, record.AdviserUserId,
+            .. record.Decisions.Select(line => (int?)line.RecordedByUserId)
+        ];
         return await db.Users.AsNoTracking().IgnoreQueryFilters()
             .Where(user => ids.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => new PersonRefDto(user.PublicId, user.Name), cancellationToken);

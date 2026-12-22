@@ -80,6 +80,15 @@ internal static class AdviceHttp
     public static JsonObject GiveBody(string? givenOn = "2026-12-22", string? channel = "Email") =>
         new() { ["givenOn"] = givenOn, ["channel"] = channel };
 
+    public static JsonObject DecisionBody(string? outcome = "Accepted", string? note = null, string? decidedOn = "2026-12-22") => new()
+    {
+        ["outcome"] = outcome,
+        ["decidedOn"] = decidedOn,
+        ["channel"] = "Phone",
+        ["understanding"] = "The customer described the fall of a third in their own words.",
+        ["note"] = note
+    };
+
     public static string RowVersionOf(JsonElement item) => item.GetProperty("rowVersion").GetString()!;
 
     public static JsonObject TitleOnly(string title = Title) => new() { ["title"] = title };

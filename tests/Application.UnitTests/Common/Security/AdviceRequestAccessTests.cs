@@ -25,6 +25,7 @@ public class AdviceRequestAccessTests
         Case(typeof(SaveAdviceRecordCommand), [Policies.AdviceManage], Writers),
         Case(typeof(DiscardAdviceRecordCommand), [Policies.AdviceManage], Writers),
         Case(typeof(GiveAdviceRecordCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(RecordAdviceDecisionCommand), [Policies.AdviceManage], Writers),
         Case(typeof(GetCustomerAdviceRecordQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileAssessmentQuery), [Policies.AdviceRead], Readers),
