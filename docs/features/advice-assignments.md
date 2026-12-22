@@ -157,7 +157,7 @@ What the example shows:
 
 **Out**
 
-- The assign dialog of the Adviser Portal with a choice of a recommendation, the history on the account page, the advice of an order on its form, and the Back Office form of the setting (AD6). Until they land the fields are sent over the API only, and the Assign control of today sends none of them.
+- The assign dialog of the Adviser Portal with a choice of a recommendation, the history on the account page, the advice of an order on its form, and the Back Office form of the setting (AD6; landed 2026-12-23).
 - A review reason for an assignment with no advice, with advice that is not in force any more, or whose portfolio changed since the advice (AD10). This slice gives the status that AD10 reads.
 - A list of the firm's assignments by the status of their advice link, and a count of them. AD10 gives the list of what is due.
 - A link on an unassign to a recommendation that says `Remove` (point 13).
@@ -454,7 +454,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) and [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) landed on that day. Not landed: [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). In short, AD6 has the pages: in the Adviser Portal the choice of a recommendation and the note in the Assign control of the account page, the advice link and the history in its Portfolio section, a "Link advice" action, and the advice record on the order form; in the Back Office the two settings on the form of a Tenant.
+None in this slice. The pages are four portal specs of AD6, all accepted and landed 2026-12-23: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). In short, AD6 has the pages: in the Adviser Portal the choice of a recommendation and the note in the Assign control of the account page, the advice link and the history in its Portfolio section, a "Link advice" action, and the advice record on the order form; in the Back Office the two settings on the form of a Tenant.
 
 Until they land:
 
@@ -649,3 +649,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | Landed. R19 says what a caller without `advice.read` gets. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md): the choice of advice in the Assign control, "Link advice", the earlier assignments and the advice of an order landed, with the rich seed of §9.1. No rule changed |
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): the line on the page of a Customer's account landed, which reads the short `advice` of R20. No rule changed |
+| 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): the form of the two settings landed. No rule changed |

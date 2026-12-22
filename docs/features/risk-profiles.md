@@ -600,7 +600,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) and [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) landed on that day. Not landed: [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm records and reads an assessment on the tab Advice, and the Customer reads their own on the page Advice of the Customer Portal; until the page of the Back Office lands a questionnaire is written over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted and landed 2026-12-23: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm records and reads an assessment on the tab Advice, and the Customer reads their own on the page Advice of the Customer Portal. A SystemAdmin writes a questionnaire on the page Advice of a Tenant in the Back Office, with a try-out that the page works out itself and a test holds equal to R15 to R18.
 
 ### 9.1 Seeds and hosting
 
@@ -794,3 +794,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [advice-records.md](advice-records.md): landed as written. No rule changed |
 | 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md): the tab Advice landed, and with it the rich seed of §9.1. No rule changed |
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): the Customer's page landed. No rule changed |
+| 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): the page of a questionnaire landed. No rule changed |
