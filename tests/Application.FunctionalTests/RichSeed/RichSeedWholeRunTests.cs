@@ -98,6 +98,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedTradingChecks.Run_LeavesARebalanceProposed_OneCancelled_AndOneConfirmed();
         await RichSeedTradingChecks.Run_PlacesAnOrderByHand_AndCancelsAnother();
 
+        await RichSeedAdviceRecordChecks.Run_LeavesAnAdviceRecordInEachState_GivenByTheAdviserOfItsCustomer();
+        await RichSeedAdviceRecordChecks.Run_LinksOneAssignmentToItsAdvice_AndLeavesOneWithANote_AndTheOthersWithNone();
+
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
         await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
         await RichSeedFirmWorkChecks.Run_RequestsThreeReports_AndSchedulesOne();
@@ -112,9 +115,11 @@ public class RichSeedWholeRunTests : TestBase
         // the full run wrote already ends on the run day, so it writes nothing.
         var before = await CountsAsync();
         var advice = await RichSeedAdviceChecks.CountsAsync();
+        var adviceRecords = await RichSeedAdviceRecordChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
+        (await RichSeedAdviceRecordChecks.CountsAsync()).ShouldBe(adviceRecords);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each

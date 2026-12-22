@@ -129,6 +129,11 @@ public static class RichSeed
             await RichSeedTrading.RunAsync(services, settings, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: portfolios, rebalances and orders done");
 
+            // Rich-demo-seed R40: after the assignments, which two of the advice links name.
+            step = "advice records";
+            await RichSeedAdviceRecords.RunAsync(services, window, custodial, directory, cancellationToken);
+            logger.LogInformation("Rich seed: advice records and advice links done");
+
             step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);
             logger.LogInformation("Rich seed: migration batches, corporate actions, reports, an account closure and reconciliations done");
