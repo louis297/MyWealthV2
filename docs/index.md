@@ -15,11 +15,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
+| 2026-12-23 | [Adviser Portal — Advice records and the advice of an assignment](adviser-portal/adviser-portal-advice-records.md) | review | adviser-portal |
+| 2026-12-23 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | review | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
 | 2026-12-23 | [API design](api-design.md) | accepted | . |
+| 2026-12-23 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | review | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
+| 2026-12-23 | [Customer Portal — Advice](customer-portal/customer-portal-advice.md) | review | customer-portal |
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
