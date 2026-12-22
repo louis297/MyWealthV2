@@ -40,11 +40,17 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
 
     /// <summary>Advice-assignments R4: the lines with the one added last first, which is the advice link of the
     /// assignment.</summary>
-    public IReadOnlyList<AssignmentAdviceLink> AdviceLinesLatestFirst() => [];
+    public IReadOnlyList<AssignmentAdviceLink> AdviceLinesLatestFirst() =>
+        _adviceLines.OrderByDescending(line => line.LinkedAt).ThenByDescending(line => line.Id).ToList();
 
     /// <summary>Advice-assignments R10: the status of the advice link. <paramref name="recommendation"/> is the recommendation its
     /// last line names as it is at the read, or null when the line names none.</summary>
-    public AdviceLinkStatus AdviceStatus(RecommendationState? recommendation) => (AdviceLinkStatus)255;
+    public AdviceLinkStatus AdviceStatus(RecommendationState? recommendation) => recommendation switch
+    {
+        null => AdviceLinkStatus.NoAdvice,
+        { InForce: false } => AdviceLinkStatus.NotInForce,
+        _ => recommendation.Names(PortfolioId) ? AdviceLinkStatus.Follows : AdviceLinkStatus.Differs
+    };
 
     public static AccountPortfolioAssignment Assign(
         AccountPortfolioAssignment? current,
@@ -98,6 +104,12 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
     /// <summary>Advice-assignments R9: adds a line to an Active assignment. It raises no event (R25).</summary>
     public void LinkAdvice(AdviceLinkEntry entry, DateTimeOffset at)
     {
+        if (Status != AssignmentStatus.Active)
+        {
+            throw new DomainException("Only an active assignment takes an advice link.");
+        }
+
+        _adviceLines.Add(AssignmentAdviceLink.Create(TenantId, entry, at));
     }
 
     /// <summary>Advice-assignments R16: ends the assignment and keeps how, by whom and when. A second removal changes

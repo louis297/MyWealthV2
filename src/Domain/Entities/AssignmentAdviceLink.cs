@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Exceptions;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -41,10 +42,29 @@ public class AssignmentAdviceLink : BaseAuditableEntity
     public static string? Normalise(string? note) => AdviceRecordContent.Normalise(note);
 
     /// <summary>R5: whether the note is within its length.</summary>
-    public static bool IsNote(string? note) => false;
+    public static bool IsNote(string? note) => Normalise(note) is null or { Length: <= NoteMaxLength };
 
     internal static AssignmentAdviceLink Create(int tenantId, AdviceLinkEntry entry, DateTimeOffset linkedAt)
     {
-        return new AssignmentAdviceLink();
+        var note = Normalise(entry.Note);
+        if (entry.RecommendationId is null && note is null)
+        {
+            throw new DomainException(EmptyMessage);
+        }
+
+        if (!IsNote(note))
+        {
+            throw new DomainException(NoteMessage);
+        }
+
+        return new AssignmentAdviceLink
+        {
+            TenantId = tenantId,
+            RecommendationId = entry.RecommendationId,
+            Note = note,
+            LinkedByUserId = entry.By.Id,
+            LinkedByName = entry.By.Name,
+            LinkedAt = linkedAt
+        };
     }
 }

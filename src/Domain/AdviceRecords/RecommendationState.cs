@@ -11,5 +11,5 @@ public sealed record RecommendationState(
     AdviceAction Action, int? PortfolioId, bool InForce, DateOnly GivenOn, AdviceOutcome? Decision)
 {
     /// <summary>R10, R13: whether it names the portfolio, as an Assign, a Change or a Keep.</summary>
-    public bool Names(int portfolioId) => false;
+    public bool Names(int portfolioId) => Action != AdviceAction.Remove && PortfolioId == portfolioId;
 }
