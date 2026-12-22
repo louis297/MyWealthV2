@@ -50,6 +50,7 @@ public class FactFind : BaseAuditableEntity
     public FactFindVersion Keep(DateTimeOffset keptAt)
     {
         var version = WorkingVersion;
+        version.Keep(keptAt);
         return version;
     }
 
@@ -62,6 +63,11 @@ public class FactFind : BaseAuditableEntity
         if ((content.Refusals().FirstOrDefault() ?? GoalIdRefusal(content)) is { } refusal)
         {
             throw new DomainException(refusal.Message);
+        }
+
+        if (WorkingVersion.KeptAt is not null)
+        {
+            _versions.Add(FactFindVersion.Create(TenantId, WorkingVersion.Number + 1, updatedByUserId, updatedAt));
         }
 
         WorkingVersion.Replace(content, GoalOf, updatedByUserId, updatedAt);

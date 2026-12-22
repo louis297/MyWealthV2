@@ -49,8 +49,10 @@ internal static class FactFindReader
     public static async Task<FactFindVersionDto> ReadVersionAsync(
         IApplicationDbContext db, User customer, int number, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        throw new NotFoundException("Fact find version", number);
+        var factFind = await StoredAsync(db, customer, cancellationToken);
+        return factFind?.Versions.SingleOrDefault(version => version.Number == number) is { } version
+            ? await ItemAsync(db, factFind, version, cancellationToken)
+            : throw new NotFoundException("Fact find version", number);
     }
 
     private static async Task<FactFindVersionDto> ItemAsync(
@@ -73,7 +75,10 @@ internal static class FactFindReader
             updatedBy,
             version.UpdatedAt,
             version.KeptAt is not null,
-            []);
+            factFind.Versions
+                .OrderByDescending(row => row.Number)
+                .Select(row => new FactFindVersionLineDto(row.Number, row.KeptAt))
+                .ToList());
     }
 
     private static List<string> Names<T>(IEnumerable<T> values) where T : struct, Enum =>

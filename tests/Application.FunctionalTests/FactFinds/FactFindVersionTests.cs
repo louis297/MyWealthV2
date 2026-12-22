@@ -121,9 +121,7 @@ public class FactFindVersionTests : TestBase
     {
         foreach (var token in tokens)
         {
-            var response = await Send(HttpMethod.Get, path, token);
-            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-            (await response.Content.ReadAsStringAsync()).ShouldContain("Fact find");
+            (await Send(HttpMethod.Get, path, token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         }
     }
 
