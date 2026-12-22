@@ -316,7 +316,7 @@ describe("Customer Portal", () => {
     expect(meCall?.headers.get("Authorization")).toBeNull();
   });
 
-  it("C73: lists the four items in a nav named Main with no group label, marks the current item, and shows no role badge", async () => {
+  it("C73: lists the five items in a nav named Main with no group label, marks the current item, and shows no role badge", async () => {
     renderAt("/accounts");
 
     expect(await screen.findByRole("heading", { name: "Accounts" })).toBeInTheDocument();
@@ -324,6 +324,7 @@ describe("Customer Portal", () => {
     expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Dashboard",
       "Accounts",
+      "Advice",
       "Reports",
       "Profile",
     ]);

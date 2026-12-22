@@ -26,13 +26,13 @@ related:
 
 Portal cut for what a Customer reads of advice: what they told the firm, their risk profile, and the advice they were given. It is the third of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes the Customer's own reads of [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22), and of [features/advice-records.md](../features/advice-records.md), accepted and landed on 2026-12-23. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows C108 to C124 in the Customer Portal.
 
-The roadmap's principle P4 says that the Customer reads their advice, and the three Feature Specs each give the Customer a read of their own. No page calls any of them.
+The roadmap's principle P4 says that the Customer reads their advice, and the three Feature Specs each give the Customer a read of their own. No page called any of them before this cut.
 
 This cut adds a nav item **Advice** with one page of three sections, and three pages under it: one assessment, one advice record, and one version of the fact find. On the page of an account it adds one line, which says which portfolio the account follows and which advice that follows. Everything is read only (custodial-roadmap D6; roadmap P9).
 
 It needs **no server change of its own**. Every call is under the prefixes `/users` and `/accounts`, which the BFF of this portal proxies. What a Customer reads on the portfolio of an account is a rule of [features/advice-assignments.md](../features/advice-assignments.md), its R20, which was changed for this cut.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, eight as recommended and point 9 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. [features/advice-records.md](../features/advice-records.md) and [features/advice-assignments.md](../features/advice-assignments.md) have landed, so all of it can be built ("Suggested cuts"). No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), and it landed on 2026-12-23. The nine points of "Points confirmed" were confirmed on 2026-12-23, eight as recommended and point 9 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut tells a Customer that advice is suitable for them, that a portfolio fits them, or that a questionnaire measured anything (roadmap P6). A page shows what the firm recorded, in the firm's words, and says whom to tell when it is wrong.
 
@@ -90,11 +90,11 @@ Unchanged.
 | --- | --- | --- |
 | `GET /users/me/fact-find` | `/advice` | The working version, `missing`, `totals`, `netWorth` |
 | `GET /users/me/risk-profile` | `/advice` | `current` and the lines of the earlier assessments |
-| `GET /users/me/advice-records` | `/advice`, once advice-records has landed | The given records |
+| `GET /users/me/advice-records` | `/advice` | The given records |
 | `GET /users/me/risk-profile/assessments/{assessmentId}` | The page of an assessment | |
 | `GET /users/me/advice-records/{recordId}` | The page of a record | |
 | `GET /users/me/fact-find/versions/{number}` | The page of a version | |
-| `GET /accounts/{id}/portfolio` | The page of an own account held on the platform, once advice-assignments has landed | Its short `advice`. A 404 means that the account follows no portfolio, and shows nothing |
+| `GET /accounts/{id}/portfolio` | The page of an own account held on the platform | Its short `advice`. A 404 means that the account follows no portfolio, and shows nothing |
 
 ---
 
@@ -222,19 +222,20 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 
 ## Tests
 
-The portal tests of `src/CustomerPortal` will be the executable form of the rows: `features/advice/AdvicePage.test.tsx` (C109 to C112, C114), `AssessmentPage.test.tsx` (C113), `AdviceRecordPage.test.tsx` (C115 to C118), `FactFindVersionPage.test.tsx` (C119), the shell test (C108), the test of the page of an account (C124), and one test that reads the sources of `features/advice` for writes and words (C121, C122) with a browser test for C123. The fixtures are the Customer's own items of the three Feature Specs.
+The portal tests of `src/CustomerPortal` are the executable form of the rows. Their fixtures, the Customer's own items of the Feature Specs, are in `src/test/advice.tsx`.
 
-Do not re-prove here what the server decides: what a Customer may read, which records are listed, what is left out of an item.
+| Rows | Where |
+| --- | --- |
+| C108 to C112, C114 | `features/advice/AdvicePage.test.tsx`; the five items of the nav also in `portal.test.tsx` |
+| C113 | `features/advice/AssessmentPage.test.tsx` |
+| C115 to C118 | `features/advice/AdviceRecordPage.test.tsx` |
+| C119, C120 | `features/advice/FactFindVersionPage.test.tsx` |
+| C121 to C123 | `features/advice/adviceReadOnly.test.tsx`, which reads the sources of `features/advice` for writes and words, and opens the four pages for what they call and what stays in the browser |
+| C124 | `features/accounts/AccountPortfolioLine.test.tsx` |
 
-### Suggested cuts
+What the server decides is not proved here: what a Customer may read, which records are listed, what is left out of an item.
 
-| Cut | What | Rows | Needs |
-| --- | --- | --- | --- |
-| 1 | The nav item, the page and the section "What you told us" | C108, C109, C110 | Landed |
-| 2 | "Your risk profile" and the page of an assessment | C111 to C113 | Landed |
-| 3 | "Advice you were given", the page of a record and the page of a version | C114 to C120 | advice-records landed |
-| 4 | The line on the page of an account | C124 | advice-assignments landed |
-| 5 | Read only, the words, what stays in the browser | C121 to C123 | |
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures and not from the rich seed.
 
 ---
 
@@ -254,12 +255,20 @@ Each point states the recommendation, which the sections above are written by, a
 
 ### Found while writing
 
-- **A Customer reads the description of a portfolio for the first time here.** The firm wrote it for its own people ([portfolio-purpose.md](../features/portfolio-purpose.md) R13). The form of a purpose in the Adviser Portal does not say that a Customer may read it through advice.
+- **A Customer reads the description of a portfolio for the first time here.** The firm wrote it for its own people ([portfolio-purpose.md](../features/portfolio-purpose.md) R13). The form of a purpose in the Adviser Portal said nothing of it; it does since this cut ([adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md) P23).
 - **The note of a risk profile assessment and of the financial situation are shown.** The server returns both to the Customer; the Adviser Portal says so on its tab.
 - **A decision line shows no "what was done to check understanding".** The server leaves it out, so an earlier entry and a later one may differ only in the day.
 - **The fact find section shows the working version, which may be newer than what any advice rests on.** The page of a record links to the version it rests on.
 - **The page of an account is where a Customer first reads that an account follows a portfolio.** The Customer Portal showed no portfolio before this cut. The name comes with the short `advice`, and with the link to the advice that explains it.
 - **A withdrawn assessment can be the one an advice record names.** The record still shows the profile and its description, and has no link to the assessment, which the server would answer 404 for.
+
+### Settled while building
+
+- **A limit that one question sets is said in the singular**: "Your answer to question 8 sets a limit of <profile>."
+- **A row of the asset mix with no category reads "No kind recorded".** The platform does not guess a category.
+- **A recommendation to take a portfolio off an account names the portfolio the account had**, as the record keeps it.
+- **A link in a sentence of these pages is underlined**, as "Value on a day" is: nothing else on the page says that it is one.
+- **The content beside the nav may be narrower than its widest table.** On a tablet the tables of these pages made the whole page scroll sideways; now a wide table scrolls in its own box, on every page of the portal.
 
 ---
 
@@ -274,7 +283,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing were made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -299,3 +308,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
 | 2026-12-23 | Point 9 decided: one line on the page of an account, only while its portfolio follows advice (C124), with advice-assignments R20 changed for it |
 | 2026-12-23 | Accepted. The nine points confirmed, eight as recommended and point 9 as it now reads; "Changes to other docs" made. Not landed |
+| 2026-12-23 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. No row changed |

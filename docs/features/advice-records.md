@@ -653,7 +653,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second added the prefix `/advice-records` to the Adviser Portal BFF. A Customer reads their own records over the API only until the third lands.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) and [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) landed on that day. Not landed: [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second added the prefix `/advice-records` to the Adviser Portal BFF. The Customer reads their own records on the page Advice of the Customer Portal.
 
 ### 9.1 Seeds and hosting
 
@@ -879,3 +879,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | Landed. R28, R38 and R40 say more than they did: a goal that a record in preparation names, the envelope of the Customer's own list, and `missing` on the Customer's item. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-23 | [advice-assignments.md](advice-assignments.md): an assignment that follows advice landed. No rule changed |
 | 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md): the pages of the firm landed, with the prefix `/advice-records` and the rich seed of §9.1. No rule changed |
+| 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): the Customer's pages landed. No rule changed |

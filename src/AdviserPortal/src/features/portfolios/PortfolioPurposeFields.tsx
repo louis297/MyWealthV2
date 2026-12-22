@@ -52,6 +52,7 @@ export function PortfolioPurposeFields({
         value={draft.description}
         maxLength={textMaxLength}
         messages={errors.Description}
+        hint="A customer reads the description and the objective when this portfolio is recommended to them."
         onChange={(description) => onChange({ ...draft, description })}
       />
       <TextAreaField

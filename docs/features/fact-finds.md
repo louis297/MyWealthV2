@@ -506,7 +506,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm writes and reads a fact find on the tab Advice; the Customer's own read has no page until the third lands.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) and [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) landed on that day. Not landed: [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm writes and reads a fact find on the tab Advice, and the Customer reads their own on the page Advice of the Customer Portal.
 
 ### 9.1 Seeds and hosting
 
@@ -691,3 +691,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): §9 names the portal specs of the pages, and §9.1 the rich seed. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-records.md](advice-records.md): landed. R17 says more than it did: the row of a goal that advice in preparation names stays too |
 | 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md): the tab Advice landed, and with it the rich seed of §9.1. No rule changed |
+| 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): the Customer's page landed. No rule changed |
