@@ -26,6 +26,9 @@ public interface IPlatformApi
     /// one.</summary>
     Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default);
 
+    /// <summary>Portfolios R17: every portfolio of the tenant, page after page.</summary>
+    Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     /// <summary>Due-diligence-screening R7: the configured screening connections, every entry on page 1.</summary>
     Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default);
 

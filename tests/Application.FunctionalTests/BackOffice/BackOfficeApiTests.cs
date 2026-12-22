@@ -297,6 +297,27 @@ public class BackOfficeApiTests
             """{"name":"Our questions","profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":3}],"questions":[{"kind":"Tolerance","text":"First?","answers":[{"text":"No","score":0,"ceiling":null},{"text":"Yes","score":4,"ceiling":null}]},{"kind":"Capacity","text":"Second?","answers":[{"text":"Soon","score":null,"ceiling":"Low"},{"text":"Later","score":null,"ceiling":null}]}],"replaces":4}""");
     }
 
+    /// <summary>Back-office-advice BO-A12: every portfolio of the tenant, page after page, with its suited
+    /// profiles.</summary>
+    [Test]
+    public async Task ListPortfolios_ReadsEveryPageOfTheTenant()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{PersonId}}","name":"Growth 80/20","suitedProfiles":[{"name":"Growth","onList":true},{"name":"Bold","onList":false}]}],"page":1,"pageSize":100,"totalCount":2}
+            """);
+        api.Enqueue(HttpStatusCode.OK, $$"""{"items":[{"id":"{{ReportId}}","name":"Income","suitedProfiles":[]}],"page":2,"pageSize":100,"totalCount":2}""");
+        var platform = Create(api);
+
+        var portfolios = await platform.ListPortfoliosAsync(TenantId);
+
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[0], "GET", $"/portfolios?tenantId={TenantId}&page=1&pageSize=100");
+        AssertRequest(api.Requests[1], "GET", $"/portfolios?tenantId={TenantId}&page=2&pageSize=100");
+        portfolios.Select(portfolio => portfolio.Name).ShouldBe(["Growth 80/20", "Income"]);
+        portfolios[0].SuitedProfiles.ShouldBe([new SuitedProfileItem("Growth", true), new SuitedProfileItem("Bold", false)]);
+    }
+
     /// <summary>Due-diligence-screening R7, due-diligence-identity-checks R7 (BO-D18): the two lists of providers.</summary>
     [Test]
     public async Task ProviderConnections_ReadTheTwoLists_WithTheirChecks()

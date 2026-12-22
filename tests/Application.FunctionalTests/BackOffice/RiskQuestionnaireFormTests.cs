@@ -5,7 +5,7 @@ using BackOfficeHost::MyWealthV2.BackOffice.Components.Pages;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
-/// <summary>Back-office-advice "The form of a new version" (BO-A8 to BO-A10, BO-A13).</summary>
+/// <summary>Back-office-advice "The form of a new version" (BO-A8 to BO-A10, BO-A12, BO-A13).</summary>
 public class RiskQuestionnaireFormTests
 {
     private static RiskQuestionnaireForm WrittenForm()
@@ -257,4 +257,25 @@ public class RiskQuestionnaireFormTests
         ]);
     }
 
+    /// <summary>BO-A12: each portfolio with the names it would lose; names are compared without regard to case.</summary>
+    [Test]
+    public void ThePortfoliosThatNameADroppedProfile_AreListed()
+    {
+        var form = NamedForm();
+        PortfolioItem[] portfolios =
+        [
+            new(Guid.NewGuid(), "Income", [new("STEADY", true)]),
+            new(Guid.NewGuid(), "Growth 80/20", [new("Middle", true), new("Bold", true), new("Gone before", false)]),
+            new(Guid.NewGuid(), "Not stated", [])
+        ];
+
+        form.PortfoliosWithDroppedNames(portfolios.Take(1)).ShouldBeEmpty();
+
+        form.Profiles[2].Name = "Centre";
+        form.RemoveProfile(form.Profiles[3]);
+        var dropped = form.PortfoliosWithDroppedNames(portfolios).ShouldHaveSingleItem();
+
+        dropped.Portfolio.ShouldBe("Growth 80/20");
+        dropped.Names.ShouldBe(["Middle", "Bold", "Gone before"]);
+    }
 }

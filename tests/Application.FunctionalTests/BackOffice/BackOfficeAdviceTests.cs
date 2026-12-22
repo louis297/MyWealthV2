@@ -170,6 +170,24 @@ public partial class BackOfficePageTests
         text.ShouldNotContain("Give this version a name.");
     }
 
+    /// <summary>BO-A11: the panel has a select per question and says what it is; with no answer it gives no outcome.</summary>
+    [Test]
+    public async Task NewRiskQuestionnaire_HasThePanelToTryAnswers()
+    {
+        var body = WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice/risk-questionnaire/new"));
+
+        body.ShouldContain("data-part=\"try-answers\"");
+        var panel = body[body.IndexOf("data-part=\"try-answers\"", StringComparison.Ordinal)..];
+        Regex.Matches(panel, "data-field=\"try-\\d+\"").Count.ShouldBe(4);
+        var text = Text(panel);
+        text.ShouldContain("Try answers");
+        foreach (var question in new[] { "1. When is the money needed?", "2. How do you feel about a fall?", "3. What did you do in the last one?", "4. Do you live on this money?" })
+            text.ShouldContain(question);
+        text.ShouldContain("Answer every question to see what the answers give.");
+        text.ShouldContain("Worked out here, for the questions as you have them now. The platform works it out again when an adviser records an assessment.");
+        text.ShouldNotContain("Worked-out profile");
+    }
+
     [Test]
     public async Task NewRiskQuestionnaire_OfATenantNotFound_ShowsTheFailure_AndNoForm()
     {
@@ -244,5 +262,8 @@ public partial class BackOfficePageTests
 
         public Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<PortfolioItem>>([]);
     }
 }

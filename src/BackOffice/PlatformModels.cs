@@ -107,6 +107,13 @@ public sealed record RiskQuestionInput(string Kind, string Text, IReadOnlyList<R
 
 public sealed record RiskAnswerInput(string Text, int? Score, string? Ceiling);
 
+/// <summary>Portfolio-purpose R26: a portfolio of a tenant, with the risk profiles the firm says it suits.</summary>
+public sealed record PortfolioItem(Guid Id, string Name, IReadOnlyList<SuitedProfileItem>? SuitedProfiles = null);
+
+public sealed record SuitedProfileItem(string Name, bool OnList);
+
+public sealed record PortfolioPage(IReadOnlyList<PortfolioItem> Items, int Page, int PageSize, int TotalCount);
+
 /// <summary>Due-diligence-screening R23, due-diligence-identity-checks R22: the state of the last send to a provider,
 /// null until the first one was tried.</summary>
 public sealed record ProviderChecksItem(DateTimeOffset? LastSucceededAt, DateTimeOffset? LastFailedAt, string? LastFailure);

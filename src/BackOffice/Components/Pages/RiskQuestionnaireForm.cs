@@ -41,7 +41,7 @@ public sealed class RiskAnswerRow
     }
 }
 
-/// <summary>A question of the form with its answers.</summary>
+/// <summary>A question of the form with its answers, and the answer chosen in the try-out.</summary>
 public sealed class RiskQuestionCard
 {
     public const int MinAnswers = 2;
@@ -60,6 +60,9 @@ public sealed class RiskQuestionCard
     public string Text { get; set; } = "";
 
     public IReadOnlyList<RiskAnswerRow> Answers => _answers;
+
+    /// <summary>The answer chosen under "Try answers", or null.</summary>
+    public RiskAnswerRow? Tried { get; set; }
 
     public bool CanAddAnswer => _answers.Count < MaxAnswers;
 
@@ -82,7 +85,10 @@ public sealed class RiskQuestionCard
     }
 }
 
-/// <summary>Back-office-advice "The form of a new version" (BO-A8 to BO-A10, BO-A13): the document, its moves and
+/// <summary>A portfolio with the risk profiles it names that a new version does not have.</summary>
+public sealed record PortfolioWithDroppedNames(string Portfolio, IReadOnlyList<string> Names);
+
+/// <summary>Back-office-advice "The form of a new version" (BO-A8 to BO-A10, BO-A12, BO-A13): the document, its moves and
 /// limits, the checks the page makes itself, and the body.</summary>
 public sealed class RiskQuestionnaireForm
 {
@@ -260,6 +266,11 @@ public sealed class RiskQuestionnaireForm
     public bool HasProblem =>
         NameProblem is not null || ProfileProblems().Count > 0 || QuestionsProblem is not null
         || _questions.Any(question => ProblemsOf(question).Count > 0);
+
+    /// <summary>BO-A12: each portfolio that names a risk profile the form does not have, with those names, in the order of
+    /// the list. Names are compared as the platform compares them: trimmed, and without regard to case.</summary>
+    public IReadOnlyList<PortfolioWithDroppedNames> PortfoliosWithDroppedNames(IEnumerable<PortfolioItem> portfolios) =>
+        [];
 
     /// <summary>BO-A13: the whole document. An answer carries the value of the kind of its question only.</summary>
     public RiskQuestionnaireInput ToBody() => new(

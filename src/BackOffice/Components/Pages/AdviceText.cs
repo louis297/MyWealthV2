@@ -52,4 +52,7 @@ public static class AdviceText
     public static string ScoreFrom(int? score) => score?.ToString(CultureInfo.InvariantCulture) ?? SetByAPerson;
 
     public static string Scores(int lowest, int highest) => $"The lowest possible score is {lowest} and the highest is {highest}.";
+
+    /// <summary>"question 8", or "questions 8, 9 and 10".</summary>
+    public static string Questions(IReadOnlyList<int> numbers) => "";
 }
