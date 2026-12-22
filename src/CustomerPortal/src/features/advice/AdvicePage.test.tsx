@@ -18,7 +18,7 @@ import {
 import { formatInstant } from "@/shared/time/instant";
 
 describe("the nav item Advice (customer-portal-advice C108)", () => {
-  it.each(["/advice"])(
+  it.each(["/advice", `/advice/risk-profile/${assessmentId}`, "/advice/fact-find/1"])(
     "is between Accounts and Reports and is current on %s",
     async (path) => {
       renderAdvice(path);
