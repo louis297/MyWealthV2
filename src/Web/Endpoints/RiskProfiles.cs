@@ -24,6 +24,7 @@ public class RiskProfiles : IEndpointGroup
         groupBuilder.MapGet(GetCustomerRiskProfile).RequireAuthorization(Read);
         groupBuilder.MapGet(GetCustomerRiskProfileAssessment, "assessments/{assessmentId:guid}").RequireAuthorization(Read);
         groupBuilder.MapPost(RecordRiskProfileAssessment, "assessments").RequireAuthorization(Write);
+        groupBuilder.MapPost(WithdrawRiskProfileAssessment, "assessments/{assessmentId:guid}/withdraw").RequireAuthorization(Write);
     }
 
     [EndpointSummary("Get a customer's risk profile")]
@@ -45,6 +46,15 @@ public class RiskProfiles : IEndpointGroup
         var id = await sender.Send(command.For(customerId));
         return TypedResults.Created(
             $"/users/customers/{customerId}/risk-profile/assessments/{id}", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Withdraw a risk profile assessment of a customer")]
+    [EndpointDescription("For an assessment that was recorded by mistake. It stays on the file with who withdrew it, when and the note, and is not current any more. A withdrawal is not taken back.")]
+    public static async Task<NoContent> WithdrawRiskProfileAssessment(
+        ISender sender, Guid customerId, Guid assessmentId, WithdrawRiskProfileAssessmentCommand command)
+    {
+        await sender.Send(command.For(customerId, assessmentId));
+        return TypedResults.NoContent();
     }
 
     private static AuthorizationPolicy AnyOf(params string[] permissions) => new AuthorizationPolicyBuilder()
