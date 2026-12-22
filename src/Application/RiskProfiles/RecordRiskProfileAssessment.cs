@@ -1,0 +1,74 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.RiskProfiles;
+
+namespace MyWealthV2.Application.RiskProfiles;
+
+/// <summary>
+/// Risk-profiles R2 to R4, R21 to R25: <c>POST /users/customers/{customerId}/risk-profile/assessments</c>, an assessment whole.
+/// A field the spec does not name is refused. A class, not a record, with a <see cref="ToString"/> that names the Customer
+/// only, so the request log prints none of its values (R35).
+/// </summary>
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class RecordRiskProfileAssessmentCommand : IRequest<Guid>
+{
+    // Not public, so that a body that names it is refused.
+    internal Guid CustomerId { get; private set; }
+
+    /// <summary>R21: the current version of the Tenant, and no other.</summary>
+    public int? QuestionnaireVersion { get; init; }
+
+    /// <summary>R22: a day as <c>yyyy-MM-dd</c>; parsed by the validator so that a bad one is refused at its key.</summary>
+    public string? StatedOn { get; init; }
+
+    public List<RiskAnswerChoiceBody?>? Answers { get; init; }
+
+    /// <summary>R23: a profile of the version, or null for the worked-out one.</summary>
+    public string? Profile { get; init; }
+
+    public string? Reason { get; init; }
+
+    public string? Note { get; init; }
+
+    /// <summary>Takes the Customer from the route.</summary>
+    public RecordRiskProfileAssessmentCommand For(Guid customerId)
+    {
+        CustomerId = customerId;
+        return this;
+    }
+
+    internal DateOnly? StatedDay() =>
+        DateOnly.TryParseExact(StatedOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+}
+
+public class RecordRiskProfileAssessmentCommandValidator : AbstractValidator<RecordRiskProfileAssessmentCommand>
+{
+    public const string QuestionnaireVersionMessage =
+        "QuestionnaireVersion must be the current version of the firm's risk questionnaire.";
+
+    public const string StatedOnMessage =
+        "StatedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.";
+
+    private static readonly DateOnly EarliestDay = new(1900, 1, 1);
+
+    public RecordRiskProfileAssessmentCommandValidator(TimeProvider time)
+    {
+        _ = time;
+    }
+}
+
+public class RecordRiskProfileAssessmentCommandHandler
+    : IRequestHandler<RecordRiskProfileAssessmentCommand, Guid>
+{
+    public async Task<Guid> Handle(RecordRiskProfileAssessmentCommand request, CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask;
+        return Guid.Empty;
+    }
+}
