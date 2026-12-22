@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Exceptions;
+
 namespace MyWealthV2.Domain.AdviceRecords;
 
 /// <summary>
@@ -26,5 +28,7 @@ public sealed record AdviceSettings
 
     /// <summary>R12: 1 to 120 months.</summary>
     public static AdviceSettings Create(bool assignmentNeedsAdvice, int adviceMonths) =>
-        new(assignmentNeedsAdvice, adviceMonths);
+        adviceMonths is < 1 or > MonthsMax
+            ? throw new DomainException(ShapeMessage)
+            : new AdviceSettings(assignmentNeedsAdvice, adviceMonths);
 }

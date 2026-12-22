@@ -301,6 +301,8 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Advice-assignments R12: both settings, replaced together.</summary>
     public void SetAdvice(AdviceSettings settings)
     {
+        AssignmentNeedsAdvice = settings.AssignmentNeedsAdvice;
+        AdviceMonths = settings.AdviceMonths;
     }
 
     /// <summary>
