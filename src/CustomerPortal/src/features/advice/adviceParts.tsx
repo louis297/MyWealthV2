@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Muted, Page } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MyAssessment, ToldParts } from "@/features/advice/adviceApi";
 import {
@@ -24,6 +25,21 @@ export function Part({ title, children }: { title: string; children: ReactNode }
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{title}</h3>
       {children}
+    </div>
+  );
+}
+
+/** Something long that a reader opens: a button, and what is under it only while it is open. */
+export function Fold({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {label}
+        </Button>
+      </div>
+      {open ? children : null}
     </div>
   );
 }
