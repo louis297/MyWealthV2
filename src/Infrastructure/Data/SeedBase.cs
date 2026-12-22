@@ -14,9 +14,10 @@ namespace MyWealthV2.Infrastructure.Data;
 /// <summary>One person of the seed base. A Customer names the Adviser they belong to.</summary>
 public sealed record SeedBasePerson(UserRole Role, string Name, string Email, string? AdviserEmail = null);
 
-/// <summary>One simulated instrument of the seed base, with its tax attributes and the price TestSeed writes for it.</summary>
+/// <summary>One simulated instrument of the seed base, with its tax attributes, its asset category and the price TestSeed writes for it.</summary>
 public sealed record SeedBaseInstrument(
-    string Symbol, string Name, string QuoteCurrency, string IssuerCountry, FifTreatment Treatment, decimal OpeningPrice);
+    string Symbol, string Name, string QuoteCurrency, string IssuerCountry, FifTreatment Treatment,
+    AssetCategory Category, decimal OpeningPrice);
 
 /// <summary>
 /// Rich-seed-outside-development R6–R9: the seed base, what the rich seed stands on in tenant <c>demo</c>. Its people
@@ -55,8 +56,8 @@ public static class SeedBase
     /// </summary>
     public static IReadOnlyList<SeedBaseInstrument> SimulatedInstruments { get; } =
     [
-        new("ACME.SIM", "Acme Simulated Holdings", "USD", "US", FifTreatment.Attributing, 100m),
-        new("KIWI.SIM", "Kiwi Simulated Fund", "NZD", "NZ", FifTreatment.NotForeign, 5m)
+        new("ACME.SIM", "Acme Simulated Holdings", "USD", "US", FifTreatment.Attributing, AssetCategory.InternationalEquities, 100m),
+        new("KIWI.SIM", "Kiwi Simulated Fund", "NZD", "NZ", FifTreatment.NotForeign, AssetCategory.AustralasianEquities, 5m)
     ];
 
     /// <summary>
@@ -106,15 +107,15 @@ public static class SeedBase
         }
     }
 
-    /// <summary>The simulated instruments with their tax attributes, where missing. TestSeed also writes their prices.</summary>
+    /// <summary>The simulated instruments with their tax attributes and asset categories, where missing. TestSeed also writes their prices.</summary>
     internal static async Task<IReadOnlyList<Instrument>> EnsureSimulatedInstrumentsAsync(
         ApplicationDbContext db, int tenantId, int latestTaxYear, CancellationToken cancellationToken)
     {
         var instruments = new List<Instrument>();
         foreach (var item in SimulatedInstruments)
         {
-            var instrument = await db.Instruments.Include(row => row.FifTreatments).SingleOrDefaultAsync(
-                row => row.TenantId == tenantId && row.Symbol == item.Symbol, cancellationToken);
+            var instrument = await db.Instruments.Include(row => row.FifTreatments).Include(row => row.AssetCategories)
+                .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Symbol == item.Symbol, cancellationToken);
             if (instrument is null)
             {
                 instrument = Instrument.Create(tenantId, item.Symbol, item.Name, Currency.Create(item.QuoteCurrency, item.QuoteCurrency, 2));
@@ -124,8 +125,9 @@ public static class SeedBase
                 await db.SaveChangesAsync(cancellationToken);
             }
 
-            if (DemoCatalog.Classify(instrument, item.IssuerCountry, item.Treatment, null, null, latestTaxYear, CreatedBy)
-                != DemoClassification.AlreadyClassified)
+            var classified = DemoCatalog.Classify(instrument, item.IssuerCountry, item.Treatment, null, null, latestTaxYear, CreatedBy)
+                             != DemoClassification.AlreadyClassified;
+            if (DemoCatalog.Categorise(instrument, item.Category, CreatedBy) || classified)
             {
                 await db.SaveChangesAsync(cancellationToken);
             }
