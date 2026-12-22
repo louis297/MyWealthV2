@@ -1,6 +1,8 @@
 import type { FactFind, FactFindParts } from "@/features/advice/adviceApi";
 import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
+import { api } from "@/shared/api/api";
+import type { PagedList } from "@/shared/types/page";
 
 /** advice-records R39: a line of a list. */
 export type AdviceRecordLine = {
@@ -101,6 +103,11 @@ export type AdviceRecord = {
   rowVersion: string;
 };
 
+/** adviser-portal-advice-records AR4: what a record in preparation still needs, of itself and of each recommendation. */
+export function lacksSomething(record: AdviceRecord) {
+  return record.missing.length > 0 || record.recommendations.some((recommendation) => recommendation.missing.length > 0);
+}
+
 /** advice-records R17, R18: the document of a create, and with `rowVersion` that of a save. */
 export type AdviceRecordDocument = {
   title: string | null;
@@ -137,3 +144,47 @@ export type FactFindVersion = FactFindParts & {
   kept: boolean;
   versions: { number: number; keptAt: string | null }[];
 };
+
+type RecordArgs = { customerId: string; recordId: string };
+
+/** The page size of the reads that take every record of one Customer, who has few. */
+const allOfOneCustomer = 100;
+
+function recordsPath(customerId: string) {
+  return `/users/customers/${customerId}/advice-records`;
+}
+
+function recordPath({ customerId, recordId }: RecordArgs) {
+  return `${recordsPath(customerId)}/${recordId}`;
+}
+
+export const adviceRecordsApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getCustomerAdviceRecords: builder.query<PagedList<AdviceRecordLine>, { customerId: string; status?: string }>({
+      query: ({ customerId, status }) => {
+        const params = new URLSearchParams();
+        if (status) {
+          params.set("status", status);
+        }
+        params.set("pageSize", String(allOfOneCustomer));
+        return `${recordsPath(customerId)}?${params.toString()}`;
+      },
+      providesTags: ["AdviceRecord"],
+    }),
+    getAdviceRecord: builder.query<AdviceRecord, RecordArgs>({
+      query: recordPath,
+      providesTags: ["AdviceRecord"],
+    }),
+    getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
+      query: ({ customerId, number }) =>
+        `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
+      providesTags: (_result, _error, args) => [{ type: "FactFind", id: args.customerId }],
+    }),
+  }),
+});
+
+export const {
+  useGetCustomerAdviceRecordsQuery,
+  useGetAdviceRecordQuery,
+  useGetFactFindVersionQuery,
+} = adviceRecordsApi;

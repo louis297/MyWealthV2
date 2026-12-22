@@ -1,5 +1,6 @@
 import { useParams } from "react-router";
 import { Muted } from "@/components/portal";
+import { AdviceRecordsSection } from "@/features/advice/AdviceRecordsSection";
 import { FactFindSection } from "@/features/advice/FactFindSection";
 import { RiskProfileSection } from "@/features/advice/RiskProfileSection";
 
@@ -16,6 +17,7 @@ export function CustomerAdviceTab() {
       </Muted>
       <FactFindSection customerId={id} />
       <RiskProfileSection customerId={id} />
+      <AdviceRecordsSection customerId={id} />
     </div>
   );
 }

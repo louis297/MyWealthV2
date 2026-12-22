@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { type FactFind, useGetFactFindQuery } from "@/features/advice/adviceApi";
 import { statedAmount } from "@/features/advice/adviceLabels";
-import { adviceRoute, Part, useMayWriteAdvice } from "@/features/advice/adviceParts";
+import { adviceRoute, factFindVersionRoute, Part, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { FactFindParts, MissingLines } from "@/features/advice/FactFindParts";
 import { isComplianceOfficer } from "@/features/session/roles";
 import { formatInstant } from "@/shared/time/instant";
@@ -28,6 +28,28 @@ function OnThePlatform({ customerId, netWorth }: { customerId: string; netWorth:
         not add it to the sums above.
       </Muted>
     </Part>
+  );
+}
+
+/** adviser-portal-advice-records AR2: whether advice rests on this version, and the earlier ones that advice rests on. */
+function Versions({ customerId, factFind }: { customerId: string; factFind: FactFind }) {
+  const earlier = factFind.versions.filter((version) => version.keptAt !== null && version.number !== factFind.version);
+  return (
+    <>
+      {factFind.kept && factFind.version !== null ? (
+        <p className="text-sm">{`Advice rests on this version. The next change starts version ${factFind.version + 1}.`}</p>
+      ) : null}
+      {earlier.length > 0 ? (
+        <p className="flex flex-wrap gap-x-3 text-sm">
+          Earlier versions:
+          {earlier.map((version) => (
+            <Link key={version.number} to={factFindVersionRoute(customerId, version.number)} className={recordLinkClass}>
+              {`Version ${version.number}`}
+            </Link>
+          ))}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -74,6 +96,7 @@ export function FactFindSection({ customerId }: { customerId: string }) {
     >
       <Card>
         <CardContent className="flex flex-col gap-6">
+          <Versions customerId={customerId} factFind={factFind} />
           <MissingLines missing={factFind.missing} />
           <FactFindParts factFind={factFind} />
           <OnThePlatform customerId={customerId} netWorth={factFind.netWorth} />

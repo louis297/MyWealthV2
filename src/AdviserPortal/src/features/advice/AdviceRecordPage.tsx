@@ -1,3 +1,239 @@
+import { Link, useParams } from "react-router";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
+import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
+import { channelLabel, gapLabel, outcomeLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
+import { type AdviceDecision, type AdviceRecord, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
+import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute } from "@/features/advice/adviceParts";
+import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
+import { recordName } from "@/features/advice/recordWrite";
+import { isNotFound } from "@/features/dueDiligence/problems";
+import { formatInstant } from "@/shared/time/instant";
+
+/** AR4: what the platform still asks for, the one thing of this cut with a tone: it waits for a person of the firm. */
+function StillNeeded({ record }: { record: AdviceRecord }) {
+  const words = [
+    ...record.missing.map(gapLabel),
+    ...record.recommendations.flatMap((recommendation, index) =>
+      recommendation.missing.map(
+        (gap) => `Recommendation ${index + 1}, ${recommendationName(recommendation)}: ${gapLabel(gap)}`,
+      ),
+    ),
+  ];
+  return (
+    <Part title="Before this record can be given">
+      {lacksSomething(record) ? (
+        <ul
+          data-tone="attention"
+          className="list-disc rounded-lg bg-status-attention py-2 pr-3 pl-7 text-sm text-status-attention-foreground"
+        >
+          {words.map((word) => (
+            <li key={word}>{word}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm">Nothing is missing. You can give this record.</p>
+      )}
+      <Muted>This is what the platform asks for. It does not say that the advice is good.</Muted>
+    </Part>
+  );
+}
+
+function RestsOn({ customerId, record }: { customerId: string; record: AdviceRecord }) {
+  const { factFind, riskProfile, netWorth, given } = record;
+  return (
+    <Part title="What it rests on">
+      {given ? null : <Muted>As it is now. It is fixed when the record is given.</Muted>}
+      {factFind ? (
+        <p className="text-sm">
+          <Link to={factFindVersionRoute(customerId, factFind.version)} className={recordLinkClass}>
+            {`Fact find: version ${factFind.version}`}
+          </Link>
+          {factFind.missing.length > 0 ? `. Not on it: ${factFind.missing.map(missingLabel).join(", ")}.` : null}
+        </p>
+      ) : (
+        <p className="text-sm">No fact find.</p>
+      )}
+      {riskProfile ? (
+        <p className="text-sm">
+          <Link to={assessmentRoute(customerId, riskProfile.assessmentId)} className={recordLinkClass}>
+            {`Risk profile: ${riskProfile.profile}, from the answers of ${riskProfile.statedOn}`}
+          </Link>
+          {riskProfile.withdrawn ? ". That assessment was withdrawn since." : null}
+        </p>
+      ) : (
+        <p className="text-sm">No risk profile.</p>
+      )}
+      {given && netWorth ? (
+        <p className="text-sm">
+          {`Net worth on the platform then: ${statedAmount(netWorth.folded.total, netWorth.folded.currency)}`}
+        </p>
+      ) : null}
+    </Part>
+  );
+}
+
+function DecisionLines({ decision }: { decision: AdviceDecision }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">{`${outcomeLabel(decision.outcome)} on ${decision.decidedOn}. ${channelLabel(decision.channel)}.`}</p>
+      <Labelled label="What was done to check that they understood">
+        <Prose>{decision.understanding}</Prose>
+      </Labelled>
+      {decision.note ? (
+        <Labelled label="Note">
+          <Prose>{decision.note}</Prose>
+        </Labelled>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        {`Recorded ${formatInstant(decision.recordedAt)} by ${decision.recordedBy.name}`}
+      </p>
+    </div>
+  );
+}
+
+/** AR9: the line recorded last is the decision; the others stay under it. */
+function CustomersDecision({ record }: { record: AdviceRecord }) {
+  const { decision, decisions } = record;
+  const earlier = decision ? decisions.filter((line) => line.recordedAt !== decision.recordedAt) : [];
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <Part title="The customer's decision">
+          {decision ? <DecisionLines decision={decision} /> : <Muted>No decision recorded.</Muted>}
+        </Part>
+        {earlier.length > 0 ? (
+          <Part title="Earlier entries">
+            {earlier.map((line) => (
+              <DecisionLines key={line.recordedAt} decision={line} />
+            ))}
+          </Part>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Conduct({ conduct }: { conduct: AdviceRecord["conduct"] }) {
+  const notes = [
+    { label: "Conflicts of interest, and how the customer's interests came first", text: conduct?.conflicts },
+    { label: "Extra care taken", text: conduct?.extraCare },
+  ];
+  return (
+    <Card>
+      <CardContent>
+        <Part title="Your firm's notes">
+          <Muted>The customer does not read these two.</Muted>
+          {notes.map(({ label, text }) => (
+            <Labelled key={label} label={label}>
+              {text ? <Prose>{text}</Prose> : <Muted>Nothing written.</Muted>}
+            </Labelled>
+          ))}
+        </Part>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Heading({ customerId, record }: { customerId: string; record: AdviceRecord }) {
+  const { given, replaces, replacedBy, withdrawn } = record;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm">{recordStatus({ status: record.status, replaced: replacedBy !== null })}</p>
+      {given ? (
+        <p className="text-sm">
+          {`Given on ${given.on} by ${given.by.name}, ${channelLabel(given.channel)}. Fixed ${formatInstant(given.at)}. Adviser of the customer then: ${given.adviser.name}.`}
+        </p>
+      ) : null}
+      {[
+        { words: "Replaced by", other: replacedBy },
+        { words: "Replaces", other: replaces },
+      ].map(({ words, other }) =>
+        other ? (
+          <p key={words} className="text-sm">
+            {`${words} `}
+            <Link to={recordRoute(customerId, other.id)} className={recordLinkClass}>
+              {recordName(other)}
+            </Link>
+            .
+          </p>
+        ) : null,
+      )}
+      {withdrawn ? (
+        <p className="max-w-prose text-sm break-words whitespace-pre-line">
+          {`Withdrawn ${formatInstant(withdrawn.at)} by ${withdrawn.by.name}: ${withdrawn.note}`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * adviser-portal-advice-records "The page of a record" (AR3 to AR6): what the server worked out, the profile matches and
+ * what is still missing. The page works out neither.
+ */
 export function AdviceRecordPage() {
-  return null;
+  const { id = "", recordId = "" } = useParams();
+  const read = useGetAdviceRecordQuery({ customerId: id, recordId }, { refetchOnMountOrArgChange: true });
+  const record = read.data;
+
+  if (!record || record.id !== recordId) {
+    return <Muted>{isNotFound(read.error) ? "Not found" : read.isError ? "The advice record could not be read." : "Loading…"}</Muted>;
+  }
+
+  const { scope, recommendations, given } = record;
+  return (
+    <Section title={record.title}>
+      <Heading customerId={id} record={record} />
+      {record.status === "InPreparation" ? <StillNeeded record={record} /> : null}
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <Part title="Nature and scope">
+            {scope?.text ? <Prose>{scope.text}</Prose> : <Muted>Nothing written.</Muted>}
+            {scope?.limits ? (
+              <Labelled label="What it does not cover">
+                <Prose>{scope.limits}</Prose>
+              </Labelled>
+            ) : null}
+            {scope?.explainedOn ? <p className="text-sm">{`Explained to the customer on ${scope.explainedOn}`}</p> : null}
+          </Part>
+          <RestsOn customerId={id} record={record} />
+        </CardContent>
+      </Card>
+      <Part title="Recommendations">
+        {recommendations.length === 0 ? <Muted>No recommendation.</Muted> : null}
+        {recommendations.map((recommendation) => (
+          <RecommendationCard
+            key={recommendation.id}
+            recommendation={recommendation}
+            profile={record.riskProfile?.profile ?? null}
+            given={given !== null}
+          />
+        ))}
+      </Part>
+      {record.otherAdvice || (record.replaces && record.changeFromEarlier) ? (
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            {record.otherAdvice ? (
+              <Part title="Other advice">
+                <Prose>{record.otherAdvice}</Prose>
+              </Part>
+            ) : null}
+            {record.replaces && record.changeFromEarlier ? (
+              <Part title="Change from the earlier advice">
+                <Prose>{record.changeFromEarlier}</Prose>
+              </Part>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+      <Conduct conduct={record.conduct} />
+      {given ? <CustomersDecision record={record} /> : null}
+      <p className="text-sm">
+        <Link to={adviceRoute(id)} className={recordLinkClass}>
+          Back to Advice
+        </Link>
+      </p>
+    </Section>
+  );
 }

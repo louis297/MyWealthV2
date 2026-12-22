@@ -15,6 +15,14 @@ export function assessmentRoute(customerId: string, assessmentId: string) {
   return adviceRoute(customerId, `/risk-profile/assessments/${assessmentId}`);
 }
 
+export function recordRoute(customerId: string, recordId: string) {
+  return adviceRoute(customerId, `/records/${recordId}`);
+}
+
+export function factFindVersionRoute(customerId: string, number: number) {
+  return adviceRoute(customerId, `/fact-find/versions/${number}`);
+}
+
 /** Today where the person sits, as a date field takes it. */
 export function today() {
   return localDay(new Date().toISOString());
