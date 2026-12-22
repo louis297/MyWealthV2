@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { today } from "@/features/advice/adviceParts";
 import { admin, advicePath, adviser, sentBody } from "@/test/advice";
 import {
+  accepted,
+  givenId,
+  givenRecord,
   lackingRecord,
   openId,
   openRecord,
@@ -11,6 +14,8 @@ import {
   recordWorld,
   renderRecords,
   reviewId,
+  withdrawnRecord,
+  withdrawnRecordId,
 } from "@/test/adviceRecords";
 import { chooseOption } from "@/test/chooseOption";
 import { problem, requestsTo, stubBrowser } from "@/test/fees";
@@ -29,7 +34,7 @@ async function openStep(name: string) {
 /** The reads of the record sent so far. */
 const reads = (requests: Request[], id: string) => requestsTo(requests, "GET", `${recordsPath}/${id}`);
 
-describe("the actions on an advice record (adviser-portal-advice-records AR7, AR8)", () => {
+describe("the actions on an advice record (adviser-portal-advice-records AR7 to AR11)", () => {
   beforeEach(() => stubBrowser(advicePath));
 
   describe("give (AR7)", () => {
@@ -122,5 +127,131 @@ describe("the actions on an advice record (adviser-portal-advice-records AR7, AR
       }
       expect(screen.queryByRole("link", { name: "Replace with new advice" })).not.toBeInTheDocument();
     });
+  });
+
+  describe("the customer's decision (AR9)", () => {
+    it("sends the five fields and the row version, and reads the record again", async () => {
+      const { requests } = renderRecords(adviser(), recordRoute(givenId), recordWorld(), post(givenId, "decisions", done));
+
+      const dialog = await openStep("Record the customer's decision");
+      expect(dialog.getByText("The customer does not read what you did to check.")).toBeInTheDocument();
+      expect(dialog.getByLabelText("They told us on")).toHaveValue(today());
+      await chooseOption("The decision", "Accepted", dialog);
+      await chooseOption("How", "Phone", dialog);
+      fireEvent.change(dialog.getByLabelText("What you did to check that they understood"), { target: { value: " They said it back. " } });
+      fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(await sentBody(requests, "POST", `${recordsPath}/${givenId}/decisions`)).toEqual({
+        outcome: "Accepted",
+        decidedOn: today(),
+        channel: "Phone",
+        understanding: "They said it back.",
+        note: null,
+        rowVersion: "AAAAAAAAC1E=",
+      });
+      await waitFor(() => expect(reads(requests, givenId)).toHaveLength(2));
+    });
+
+    it("asks for what was checked, and for a note only for a decision in part", async () => {
+      const { requests } = renderRecords(adviser(), recordRoute(givenId), recordWorld(), post(givenId, "decisions", done));
+
+      const dialog = await openStep("Record the customer's decision");
+      fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+      expect(await dialog.findByText("Say what you did to check.")).toBeInTheDocument();
+      expect(dialog.queryByText("Say which part.")).not.toBeInTheDocument();
+      fireEvent.change(dialog.getByLabelText("What you did to check that they understood"), { target: { value: "Asked them." } });
+      await chooseOption("The decision", "Accepted in part", dialog);
+      expect(dialog.getAllByText("Say which part.")).toHaveLength(2);
+      fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+      expect(requestsTo(requests, "POST", `${recordsPath}/${givenId}/decisions`)).toHaveLength(0);
+      fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "The travel account only." } });
+      fireEvent.click(dialog.getByRole("button", { name: "Record" }));
+
+      await waitFor(() => expect(requestsTo(requests, "POST", `${recordsPath}/${givenId}/decisions`)).toHaveLength(1));
+      expect(await sentBody(requests, "POST", `${recordsPath}/${givenId}/decisions`)).toMatchObject({
+        outcome: "AcceptedInPart",
+        note: "The travel account only.",
+      });
+    });
+
+    it("may record a second decision, on a replaced record too", async () => {
+      renderRecords(
+        adviser(),
+        recordRoute(givenId),
+        recordWorld([givenRecord({ decision: accepted, decisions: [accepted], replacedBy: { id: reviewId, title: "Later", givenOn: "2027-11-04" } })]),
+      );
+
+      expect(await screen.findByRole("button", { name: "Record the customer's decision" })).toBeEnabled();
+    });
+  });
+
+  describe("withdraw (AR10)", () => {
+    it("asks for a note with the sentences of what it does, sends it and reads the record again", async () => {
+      const { requests } = renderRecords(admin(), recordRoute(givenId), recordWorld(), post(givenId, "withdraw", done));
+
+      const dialog = await openStep("Withdraw");
+      expect(
+        dialog.getByText(
+          "Withdraw a record that was given by mistake: under the wrong customer, twice, or before it was finished. Advice that was really given is replaced by new advice, not withdrawn. The record stays on the file, and the customer no longer reads it. A withdrawal cannot be taken back.",
+        ),
+      ).toBeInTheDocument();
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+      expect(await dialog.findByText("Enter a note.")).toBeInTheDocument();
+      fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Given twice." } });
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(await sentBody(requests, "POST", `${recordsPath}/${givenId}/withdraw`)).toEqual({ note: "Given twice.", rowVersion: "AAAAAAAAC1E=" });
+      await waitFor(() => expect(reads(requests, givenId)).toHaveLength(2));
+    });
+
+    it("shows the server's sentence on the page when it is refused", async () => {
+      const refused = () => problem(400, { title: "Validation", errors: { Status: ["The advice record is Withdrawn."] } });
+      renderRecords(admin(), recordRoute(givenId), recordWorld(), post(givenId, "withdraw", refused));
+
+      const dialog = await openStep("Withdraw");
+      fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Given twice." } });
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+
+      expect(await screen.findByText("The advice record is Withdrawn.")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("shows nothing of a record in preparation for a given one", async () => {
+      renderRecords(admin(), recordRoute(givenId));
+
+      expect(await screen.findByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+      for (const name of ["Give", "Discard"]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      }
+      expect(screen.getAllByRole("link", { name: "Edit" })).toHaveLength(1);
+    });
+
+    it("leaves a withdrawn record with no action", async () => {
+      renderRecords(admin(), recordRoute(withdrawnRecordId), recordWorld([withdrawnRecord()]));
+
+      await screen.findByText(/^Withdrawn .* by Blair Adviser/);
+      for (const name of ["Give", "Discard", "Withdraw", "Record the customer's decision"]) {
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByRole("link", { name: "Replace with new advice" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("starts new advice that replaces a record in force, and not one that was replaced (AR11)", async () => {
+    const { router } = renderRecords(
+      admin(),
+      recordRoute(givenId),
+      recordWorld([givenRecord(), { ...givenRecord({ replacedBy: { id: givenId, title: "Later", givenOn: "2027-11-04" } }), id: reviewId }]),
+    );
+
+    fireEvent.click(await screen.findByRole("link", { name: "Replace with new advice" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${advicePath}/records/new`));
+    expect(router.state.location.search).toBe(`?replaces=${givenId}`);
+    expect(await screen.findByLabelText("Replaces")).toHaveTextContent("Investing your savings for retirement of 2026-12-29");
+    await router.navigate(recordRoute(reviewId));
+    expect(await screen.findByText("Given, replaced by later advice")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Replace with new advice" })).not.toBeInTheDocument();
   });
 });
