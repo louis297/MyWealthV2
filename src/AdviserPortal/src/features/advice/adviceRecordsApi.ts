@@ -158,6 +158,22 @@ function recordPath({ customerId, recordId }: RecordArgs) {
   return `${recordsPath(customerId)}/${recordId}`;
 }
 
+/** A write on a record reads the record, the lists and the fact find again: a give keeps the version it rests on. */
+const afterWrite = (_result: unknown, _error: unknown, args: { customerId: string }) => [
+  "AdviceRecord" as const,
+  { type: "FactFind" as const, id: args.customerId },
+];
+
+/** A step on a stored record: a POST with its row version. */
+const step = <B extends { rowVersion: string }>(name: string) => ({
+  query: ({ customerId, recordId, body }: RecordArgs & { body: B }) => ({
+    url: `${recordPath({ customerId, recordId })}/${name}`,
+    method: "POST",
+    body,
+  }),
+  invalidatesTags: afterWrite,
+});
+
 export const adviceRecordsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getCustomerAdviceRecords: builder.query<PagedList<AdviceRecordLine>, { customerId: string; status?: string }>({
@@ -184,6 +200,12 @@ export const adviceRecordsApi = api.injectEndpoints({
       query: ({ body, ...args }) => ({ url: recordPath(args), method: "PUT", body }),
       invalidatesTags: ["AdviceRecord"],
     }),
+    discardAdviceRecord: builder.mutation<void, RecordArgs & { body: { rowVersion: string } }>({
+      ...step("discard"),
+      // The record is gone: only the lists are read again, by the page that opens next.
+      invalidatesTags: (_result, error) => (error ? ["AdviceRecord"] : []),
+    }),
+    giveAdviceRecord: builder.mutation<void, RecordArgs & { body: GiveBody }>(step<GiveBody>("give")),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -197,5 +219,7 @@ export const {
   useGetAdviceRecordQuery,
   useCreateAdviceRecordMutation,
   useSaveAdviceRecordMutation,
+  useDiscardAdviceRecordMutation,
+  useGiveAdviceRecordMutation,
   useGetFactFindVersionQuery,
 } = adviceRecordsApi;

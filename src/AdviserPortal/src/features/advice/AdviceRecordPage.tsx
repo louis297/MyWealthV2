@@ -2,9 +2,10 @@ import { Link, useParams } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
+import { AdviceRecordActions } from "@/features/advice/AdviceRecordActions";
 import { channelLabel, gapLabel, outcomeLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
 import { type AdviceDecision, type AdviceRecord, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
-import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute } from "@/features/advice/adviceParts";
+import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
 import { recordName } from "@/features/advice/recordWrite";
 import { isNotFound } from "@/features/dueDiligence/problems";
@@ -169,11 +170,12 @@ function Heading({ customerId, record }: { customerId: string; record: AdviceRec
 }
 
 /**
- * adviser-portal-advice-records "The page of a record" (AR3 to AR6): what the server worked out, the profile matches and
- * what is still missing. The page works out neither.
+ * adviser-portal-advice-records "The page of a record" (AR3 to AR11): what the server worked out, the profile matches and
+ * what is still missing, and what a person does with the record. The page works out neither.
  */
 export function AdviceRecordPage() {
   const { id = "", recordId = "" } = useParams();
+  const mayWrite = useMayWriteAdvice();
   const read = useGetAdviceRecordQuery({ customerId: id, recordId }, { refetchOnMountOrArgChange: true });
   const record = read.data;
 
@@ -186,6 +188,7 @@ export function AdviceRecordPage() {
     <Section title={record.title}>
       <Heading customerId={id} record={record} />
       {record.status === "InPreparation" ? <StillNeeded record={record} /> : null}
+      {mayWrite ? <AdviceRecordActions customerId={id} record={record} /> : null}
       <Card>
         <CardContent className="flex flex-col gap-4">
           <Part title="Nature and scope">
