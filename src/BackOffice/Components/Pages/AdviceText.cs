@@ -6,6 +6,16 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 /// setting is a good one (BO-A16).</summary>
 public static class AdviceText
 {
+    /// <summary>The member of <c>errors</c> of the group Assignments (tenants R33).</summary>
+    public const string SettingsMember = "";
+
+    public const string NeedsAdvice = "Assign a portfolio only on advice";
+
+    public const string NeedsAdviceNote =
+        "While this is on, a portfolio is assigned to an account only when the assignment names a recommendation for that account and that portfolio, from advice that is in force, was given within the months below, and was accepted by the customer. Assignments that exist are not touched, and no rebalance is stopped.";
+
+    public const string Months = "Advice may be this many months old";
+
     /// <summary>BO-A14: under the new tenant form.</summary>
     public const string NewTenant =
         "A new tenant starts with the example risk questionnaire and with assignments that need no advice. Both are changed on its Advice page.";
@@ -39,6 +49,10 @@ public static class AdviceText
 
     public const string Stale =
         "Someone wrote a new version while this form was open. Open the new version and make your change again.";
+
+    /// <summary>BO-A3: asked before a Save that turns the setting on.</summary>
+    public static string TurnOnQuestion(string tenant) =>
+        tenant;
 
     public static string Written(int version) =>
         $"Version {version} is now the firm's questionnaire. The assessments that exist are not changed.";

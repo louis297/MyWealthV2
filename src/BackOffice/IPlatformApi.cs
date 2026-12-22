@@ -17,6 +17,10 @@ public interface IPlatformApi
     /// group of <paramref name="update"/>, and nothing else of the tenant.</summary>
     Task UpdateTenantDueDiligenceAsync(Guid id, string name, string rowVersion, TenantDueDiligenceUpdate update, CancellationToken cancellationToken = default);
 
+    /// <summary>Back-office-advice BO-A2: <c>PUT /tenants/{id}</c> with the name as read, the rowVersion and
+    /// <c>advice</c>, and nothing else of the tenant.</summary>
+    Task UpdateTenantAdviceAsync(Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default);
+
     /// <summary>Risk-profiles R14: the current version.</summary>
     Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

@@ -29,7 +29,7 @@ public partial class BackOfficePageTests
         _api.RiskQuestionnaireReads.Skip(questionnaires).ShouldContain((TenantId, null));
         body.ShouldContain(">Advice<");
         Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>North Advisory</a>").ShouldBeTrue();
-        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["risk-questionnaire"]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "risk-questionnaire"]);
         body.ShouldNotContain("is now the firm's questionnaire");
     }
 
@@ -40,6 +40,27 @@ public partial class BackOfficePageTests
 
         body.ShouldContain("Tenant not found.");
         body.ShouldNotContain("data-group=");
+    }
+
+    /// <summary>BO-A2, BO-A3: the checkbox and the months of the item, with what the setting does.</summary>
+    [Test]
+    public async Task TenantAdvice_Assignments_FollowTheItem()
+    {
+        var starting = Group(await GetAdviceAsync(TenantId), "assignments");
+        var own = Group(await GetAdviceAsync(OwnAdviceTenantId), "assignments");
+
+        Field(starting, "needs-advice").ShouldNotContain(" checked");
+        Field(starting, "advice-months").ShouldContain("value=\"12\"");
+        Field(starting, "advice-months").ShouldContain("min=\"1\"");
+        Field(starting, "advice-months").ShouldContain("max=\"120\"");
+        Field(own, "needs-advice").ShouldContain(" checked");
+        Field(own, "advice-months").ShouldContain("value=\"18\"");
+        var text = Text(starting);
+        text.ShouldContain("Assign a portfolio only on advice");
+        text.ShouldContain("While this is on, a portfolio is assigned to an account only when the assignment names a recommendation for that account and that portfolio, from advice that is in force, was given within the months below, and was accepted by the customer. Assignments that exist are not touched, and no rebalance is stopped.");
+        text.ShouldContain("Advice may be this many months old");
+        SaveButton(starting, "assignments").ShouldNotContain(" disabled");
+        starting.ShouldNotContain("assignments-confirm");
     }
 
     /// <summary>BO-A5, BO-A6: version 1 is the example, and says so.</summary>
@@ -238,6 +259,9 @@ public partial class BackOfficePageTests
             .ToList();
     }
 
+    private static TenantItem WithAdvice(TenantItem item) =>
+        item with { Advice = item.Id == OwnAdviceTenantId ? new AdviceSettingsItem(true, 18) : new AdviceSettingsItem(false, 12) };
+
     private sealed partial class StubApi
     {
         /// <summary>Each read of a questionnaire, with the number asked for or null for the current one.</summary>
@@ -265,5 +289,9 @@ public partial class BackOfficePageTests
 
         public Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PortfolioItem>>([]);
+
+        public Task UpdateTenantAdviceAsync(
+            Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

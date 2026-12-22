@@ -17,7 +17,8 @@ public sealed record TenantItem(
     IdentityChecksItem? IdentityChecks = null,
     ReviewSettingsItem? Review = null,
     MonitoringSettingsItem? Monitoring = null,
-    RecordKeepingItem? RecordKeeping = null);
+    RecordKeepingItem? RecordKeeping = null,
+    AdviceSettingsItem? Advice = null);
 
 /// <summary>Due-diligence-decision R23, due-diligence-enhanced R33, due-diligence-review R31: one risk rating of a
 /// tenant, in the order of the list. Also the body of a rating on <c>PUT /tenants/{id}</c>.</summary>
@@ -68,6 +69,9 @@ public sealed record TenantDueDiligenceUpdate(
     IdentityChecksInput? IdentityChecks = null,
     MonitoringSettingsItem? Monitoring = null,
     RecordKeepingItem? RecordKeeping = null);
+
+/// <summary>Advice-assignments R12: <c>advice</c> on the tenant item and on <c>PUT /tenants/{id}</c>.</summary>
+public sealed record AdviceSettingsItem(bool AssignmentNeedsAdvice, int AdviceMonths);
 
 /// <summary>Risk-profiles R14: one version of the risk questionnaire of a tenant. <c>CreatedAt</c> is null for the
 /// platform's example.</summary>

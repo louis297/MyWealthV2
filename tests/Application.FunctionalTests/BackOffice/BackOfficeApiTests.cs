@@ -241,6 +241,35 @@ public class BackOfficeApiTests
         recordKeeping.GetProperty("reviewOverdueDays").GetInt32().ShouldBe(45);
     }
 
+    /// <summary>Back-office-advice BO-A2: the advice settings are read from the item, and a Save sends the name as read, the
+    /// rowVersion and <c>advice</c>, and nothing else of the tenant.</summary>
+    [Test]
+    public async Task AdviceSettings_AreReadFromTheItem_AndSentAlone()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1",
+             "advice":{"assignmentNeedsAdvice":true,"adviceMonths":18}}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.UpdateTenantAdviceAsync(TenantId, "North", "rv1", new AdviceSettingsItem(false, 6));
+
+        item.Advice.ShouldBe(new AdviceSettingsItem(true, 18));
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[1], "PUT", $"/tenants/{TenantId}");
+        var body = Body(api.Requests[1]);
+        body.EnumerateObject().Select(member => member.Name).ShouldBe(["name", "rowVersion", "advice"], ignoreOrder: true);
+        body.GetProperty("name").GetString().ShouldBe("North");
+        body.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        body.GetProperty("advice").EnumerateObject().Select(member => member.Name)
+            .ShouldBe(["assignmentNeedsAdvice", "adviceMonths"], ignoreOrder: true);
+        body.GetProperty("advice").GetProperty("assignmentNeedsAdvice").GetBoolean().ShouldBeFalse();
+        body.GetProperty("advice").GetProperty("adviceMonths").GetInt32().ShouldBe(6);
+    }
+
     /// <summary>Back-office-advice BO-A5, BO-A7: the current version and one by its number.</summary>
     [Test]
     public async Task RiskQuestionnaire_IsRead_TheCurrentOneAndAVersion()
