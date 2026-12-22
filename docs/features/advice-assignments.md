@@ -454,7 +454,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23, not landed: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). In short, AD6 has the pages: in the Adviser Portal the choice of a recommendation and the note in the Assign control of the account page, the advice link and the history in its Portfolio section, a "Link advice" action, and the advice record on the order form; in the Back Office the two settings on the form of a Tenant.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). In short, AD6 has the pages: in the Adviser Portal the choice of a recommendation and the note in the Assign control of the account page, the advice link and the history in its Portfolio section, a "Link advice" action, and the advice record on the order form; in the Back Office the two settings on the form of a Tenant.
 
 Until they land:
 
@@ -464,7 +464,7 @@ Until they land:
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. Every seeded assignment has no advice link, and every seeded Tenant has the setting off (point 18). The rich seed links two of its assignments with the pages (rich-demo-seed R40; accepted 2026-12-23, not landed).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. Every seeded assignment has no advice link, and every seeded Tenant has the setting off (point 18). The rich seed links two of its assignments with the pages (rich-demo-seed R40; accepted and landed 2026-12-23).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. It adds six columns and one empty table.
 - No AppHost resource, no secret, no job. The simulator does not change.
 
@@ -647,3 +647,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): R18, R20, §7, §8.1, the tests and point 15. A Customer reads a short `advice` on the read of an own account's portfolio, the name of the portfolio and the advice record it follows, only while the link reads `Follows`; the first form gave a Customer none. No other rule changed. Still accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md), [back-office-advice.md](../backoffice/back-office-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed but R18 and R20, in the row above. Accepted, not landed |
 | 2026-12-23 | Landed. R19 says what a caller without `advice.read` gets. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
+| 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md): the choice of advice in the Assign control, "Link advice", the earlier assignments and the advice of an order landed, with the rich seed of §9.1. No rule changed |

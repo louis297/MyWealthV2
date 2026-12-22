@@ -506,11 +506,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) landed on that day. Not landed: [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm writes and reads a fact find on the tab Advice; the Customer's own read has no page until the third lands.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm writes and reads a fact find on the tab Advice; the Customer's own read has no page until the third lands.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets a fact find in this slice (point 19). The rich seed gives its Customers fact finds with the pages (rich-demo-seed R39; accepted 2026-12-23, not landed).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets a fact find in this slice (point 19). The rich seed gives its Customers fact finds with the pages (rich-demo-seed R39; accepted and landed 2026-12-23).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. Every Customer that exists has no fact find.
 - No setting, no AppHost resource, no secret. The simulator does not change.
 - The showcase holds no fact find after this slice. Nothing stops a person who is signed in there from typing the income of a real person into one, as nothing stops them from typing real particulars into a due diligence record (due-diligence-records §9.1).

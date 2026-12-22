@@ -41,7 +41,7 @@ It adds a third section, **Advice records**, to the tab Advice of [adviser-porta
 
 It needs **two server changes**, in "Server part": the prefix `/advice-records` on the allow-list of this portal's BFF, and advice records in the rich seed. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The fourteen points of "Points confirmed" were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-advice.md](adviser-portal-advice.md); both Feature Specs have landed. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), and it landed on 2026-12-23. The fourteen points of "Points confirmed" were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. It was built after [adviser-portal-advice.md](adviser-portal-advice.md). No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut says that advice is suitable, that a portfolio fits a Customer, or that an assignment is in order (advice-records R48; advice-assignments R26; roadmap P1, P6). A page says what a person wrote, what the firm stated about a portfolio, and what a person named. The portal proposes no portfolio and no recommendation.
 
@@ -258,13 +258,13 @@ On Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)):
 
 ## Server part
 
-Two changes, each to the Feature Spec that owns the rule, made in place when this file is accepted.
+Two changes, each to the Feature Spec that owns the rule.
 
 ### S1. The prefix `/advice-records`
 
 [bff-adviser-portal.md](../features/bff-adviser-portal.md) R20 and §8.3: the allow-list of the Adviser Portal BFF gains `/advice-records` (`GET`; `advice.read`; advice-records R39). The list calls it. advice-records §8 left the prefix to this cut. The Customer Portal BFF does not gain it.
 
-Test, written first, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /advice-records`.
+Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /advice-records`.
 
 ### S2. The rich seed
 
@@ -277,9 +277,11 @@ Test, written first, in `Bff/BffApiTests`: a signed-in session is proxied to `GE
 - One record that was given and withdrawn.
 - One assignment with a note and no recommendation. Every other seeded assignment has no advice link, and every seeded Tenant has the setting off.
 
-A top-up run writes none of it. `TestSeed` and the demo seed do not change.
+The step is `RichSeedAdviceRecords`, after the step that assigns the portfolios. A top-up run writes none of it. `TestSeed` and the demo seed do not change.
 
-Test, written first, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, and a second run changes nothing.
+The later assessment of the Customer with two is set to Balanced, so that the portfolio advised to that Customer is a departure.
+
+Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, and a second run changes nothing.
 
 ---
 
@@ -318,42 +320,33 @@ Test, written first, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves eac
 
 ## Tests
 
-The portal tests of `src/AdviserPortal` will be the executable form of the rows. Suggested places:
+The portal tests of `src/AdviserPortal` are the executable form of the rows.
 
 | Rows | Where |
 | --- | --- |
 | AR1, AR2 | `features/advice/AdviceRecordsSection.test.tsx`, `FactFindSection.test.tsx`, `FactFindVersionPage.test.tsx` |
-| AR3–AR6 | `features/advice/AdviceRecordPage.test.tsx`, with the items of advice-records §8.1: in preparation with every gap, with a departure, given, replaced, withdrawn |
+| AR3–AR6 | `features/advice/AdviceRecordPage.test.tsx` |
 | AR7–AR11 | `features/advice/AdviceRecordActions.test.tsx` |
 | AR12–AR15 | `features/advice/AdviceRecordFormPage.test.tsx` |
 | AR16 | `features/advice/AdviceRecordsPage.test.tsx`; `layouts/ShellLayout.test.tsx` |
-| AR17–AR20 | `features/portfolios/AssignAdvice.test.tsx`, with the tenant item of both values of the setting |
-| AR21 | `features/orders/PlaceOrderPage.test.tsx`, `OrderPage.test.tsx` |
+| AR17–AR20 | `features/portfolios/AssignAdvice.test.tsx`, with both values of the setting of the Tenant |
+| AR21 | `features/orders/PlaceOrderPage.test.tsx`, `Orders.test.tsx` |
 | AR22, AR26 | `app/complianceOfficer.test.tsx`; `features/accounts/HoldingsTab.test.tsx`, as a ComplianceOfficer and as an Adviser |
 | AR23 | `features/advice/AdviceBrowser.test.tsx` |
-| AR24 | A test that reads the sources of `features/advice` and of the Assign control for the words, and for a sort or a filter of portfolios |
+| AR24 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice` and of the Assign control for the words, and for a sort or a filter of portfolios |
 | AR25 | Functional tests: "Server part" |
 
-Do not re-prove here what the server decides: the profile match, what a record needs, what a give keeps, which recommendation may be named, the gate of the setting.
+What the server decides is not proved here: the profile match, what a record needs, what a give keeps, which recommendation may be named, the gate of the setting.
 
-The pages are looked at in a browser before the cut lands, at a wide and a narrow window, in both themes, on the rich seed of S2: the tab with records in each state; the page of each; the form with two recommendations; the three dialogs; the list as a TenantAdmin and as an Adviser; the section Portfolio of an account with each status of a link; Place order.
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures and not from the rich seed.
 
-### Suggested cuts
+### Settled while building
 
-Each a failing-tests commit and then its code. Each depends only on those before it.
-
-| Cut | What | Rows |
-| --- | --- | --- |
-| 1 | The server part | AR25 |
-| 2 | The section, the page of a record read only, the page of a version | AR1–AR6 |
-| 3 | The form | AR12–AR15 |
-| 4 | Give and discard | AR7, AR8 |
-| 5 | The decision, the withdrawal, the replacement | AR9–AR11 |
-| 6 | The list of the firm and the nav item | AR16 |
-| 7 | The advice of an assignment: the control, the link, the history | AR17–AR20 |
-| 8 | The advice of an order | AR21 |
-| 9 | The ComplianceOfficer: the pages read only, and the block Portfolio and advice on Holdings | AR22, AR26 |
-| 10 | The words, what stays in the browser | AR23, AR24 |
+- **Place order reads the list of the given records only**, and not each record.
+- **The choice of advice in the Assign control reads "Assign <portfolio>", "Keep <portfolio>" or "Change to <portfolio>"**, by the action of the recommendation.
+- **A new recommendation starts as "A new account" with "Assign this portfolio"**, and with no portfolio chosen (AR13).
+- **A text whose field is hidden is not sent**: what a change means, for an action that changes nothing; what changed from the earlier advice, for a record that replaces none; a goal that is no longer on the fact find.
+- **The section Portfolio on the tab Settings names the portfolio the account follows** in a line of its own, over the advice link.
 
 ---
 
@@ -400,7 +393,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing were made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -431,3 +424,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Written, for review. Fourteen points wait for confirmation |
 | 2026-12-23 | Point 12 decided: a ComplianceOfficer reads the assignments of an account and their advice links in a read-only block on the tab Holdings (AR26). "Still open" loses the point |
 | 2026-12-23 | Accepted. The fourteen points confirmed, thirteen as recommended and point 12 as it now reads; "Changes to other docs" made. Not landed |
+| 2026-12-23 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. No row changed |

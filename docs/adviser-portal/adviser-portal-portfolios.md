@@ -188,7 +188,7 @@ Accepted and landed 2026-12-23. Field rules: [portfolio-purpose.md](../features/
 
 ### The advice of an assignment
 
-By [adviser-portal-advice-records.md](adviser-portal-advice-records.md) ("The advice of an assignment", AR17 to AR20; accepted 2026-12-23, not landed). Field rules: [advice-assignments.md](../features/advice-assignments.md).
+By [adviser-portal-advice-records.md](adviser-portal-advice-records.md) ("The advice of an assignment", AR17 to AR20; accepted and landed 2026-12-23). Field rules: [advice-assignments.md](../features/advice-assignments.md).
 
 | ID | Behaviour |
 | --- | --- |
@@ -257,3 +257,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [advice-assignments.md](../features/advice-assignments.md) | Backend prerequisites: the assign takes two optional fields and may answer `advice_required`. No page rule changed. Accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) | The advice of an assignment (P27 to P30): the choice of advice in the Assign control, the Tenant's setting, the advice link, "Link advice" and the earlier assignments. P23: a sentence that a Customer reads the description. Accepted, not landed |
 | 2026-12-23 | [advice-assignments.md](../features/advice-assignments.md) | The backend of the row above landed. No page rule changed |
+| 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | P27 to P30 landed. The sentence of P23 waits for the cut of the Customer Portal |
