@@ -325,7 +325,7 @@ Invariants of the tax attributes:
 - An `ExemptAsxListed` row needs issuer country `AU`. An `ExemptOther` row has a note.
 - A row belongs to the Tenant of its Instrument.
 
-Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §5; accepted 2026-12-23, not landed): `Instrument.AssetCategories`, `AssetCategoryNote` and `SetAssetCategories`, with the child `InstrumentAssetCategory` and the enum `AssetCategory`. They are in §8.44.
+Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §5; accepted and landed 2026-12-23): `Instrument.AssetCategories`, `AssetCategoryNote` and `SetAssetCategories`, with the child `InstrumentAssetCategory` and the enum `AssetCategory`. They are in §8.44.
 
 Where an instrument's price comes from is a fact about its symbol and the configuration, not a field on the aggregate ([features/simulated-instruments.md](features/simulated-instruments.md) §5):
 
@@ -1093,7 +1093,7 @@ Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fa
 
 Invariants: a version belongs to one Tenant, its number is used once there and the numbers have no gap; it has 2 to 10 profiles with names used once and 1 to 40 questions, at least one of them a tolerance question, each with 2 to 6 answers; a tolerance answer has a score and no ceiling, and a capacity answer has no score and a ceiling that is a profile of its own version or none; among the profiles that have a `ScoreFrom` the first has 0 and the values rise with the position; a version that exists is never changed. An assessment and its Customer are of one Tenant, and its version is of that Tenant; it has exactly one answer for each question of its version; its outcome is what `Outcome` gives for its answers; it has a reason exactly when its profile is not its worked-out profile; it is withdrawn at most once, with a person, a time and a note. `Outcome`, `Departure()` and `AboveCeiling()` read the version and the assessment and nothing else. Which assessment of a Customer is the current one is worked out at a read and is not stored. No domain event.
 
-### 8.44 Portfolio purpose and asset categories (accepted 2026-12-23, not landed — portfolio-purpose slice)
+### 8.44 Portfolio purpose and asset categories (accepted and landed 2026-12-23 — portfolio-purpose slice)
 
 [features/portfolio-purpose.md](features/portfolio-purpose.md) §5. What kind of asset an Instrument is, what a firm says a model portfolio is for, and the sum of the two. It adds members to the `Instrument` of §8.4 and to the `Portfolio` of [features/portfolios.md](features/portfolios.md) §5. It reads the list of risk profiles of the current `RiskQuestionnaireVersion` (§8.43) and changes nothing there. No assignment, rebalance or order reads it.
 
@@ -1263,3 +1263,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-22 | Risk profile (§8.43): `RiskQuestionnaireVersion` with `RiskQuestionnaireProfile`, `RiskQuestionnaireQuestion` and `RiskQuestionnaireAnswer`; `RiskQuestionnaireContent`, `RiskOutcome`; `RiskProfileAssessment`; `RiskQuestionKind`, `RiskProfileDeparture`. Accepted, not landed. No event ([features/risk-profiles.md](features/risk-profiles.md)) |
 | 2026-12-22 | The risk profile landed (§8.43; [features/risk-profiles.md](features/risk-profiles.md)) as written. `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` say what cannot be recorded, each with its field and its message (`RiskProfileRefusal`); `Record` throws on the same refusals |
 | 2026-12-23 | Portfolio purpose and asset categories (§8.44, with pointers in §8.4): `AssetCategory`, `InstrumentAssetCategory` and `Instrument.SetAssetCategories`; `PortfolioSuitedProfile`, `Portfolio.StatePurpose` and `MatchFor`, `SuitedProfileMatch`; `AssetMix`. Accepted, not landed. No event ([features/portfolio-purpose.md](features/portfolio-purpose.md)) |
+| 2026-12-23 | The portfolio purpose and the asset categories landed (§8.44; [features/portfolio-purpose.md](features/portfolio-purpose.md)) as written. `Instrument.AssetCategoryRefusals` and `Portfolio.PurposeRefusals` say what cannot be stated, each with its field and its message; the two methods throw on the same refusals |

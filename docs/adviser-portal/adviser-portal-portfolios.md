@@ -37,7 +37,7 @@ Backend prerequisites (landed):
 - Policies: `portfolios.read` / `portfolios.manage`; assignment and rebalance reuse `transactions.create` + account visibility.
 - Script `0023_portfolios.sql`. Full Rebalance semantics. Assigned-account trade lock (R18).
 
-Backend prerequisites that are not built yet ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted 2026-12-23, not landed): `PUT /portfolios/{id}/purpose`; the purpose on `POST /portfolios`; `description`, `objective`, `suitedProfiles`, `purposeStatedAt` and `assetMix` on the portfolio item, and `assetCategories` on each line. The form of a purpose also reads `GET /tenants/{tenantId}/risk-questionnaire` ([risk-profiles.md](../features/risk-profiles.md) R14), which is landed.
+Backend prerequisites of what a portfolio is for ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted and landed 2026-12-23): `PUT /portfolios/{id}/purpose`; the purpose on `POST /portfolios`; `description`, `objective`, `suitedProfiles`, `purposeStatedAt` and `assetMix` on the portfolio item, and `assetCategories` on each line. The form of a purpose also reads `GET /tenants/{tenantId}/risk-questionnaire` ([risk-profiles.md](../features/risk-profiles.md) R14), which is landed.
 
 Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies `/portfolios` and `/rebalances` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
 
@@ -56,7 +56,7 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 - Manual rebalance for a single account (`POST /accounts/{id}/rebalance`) and bulk rebalance from the portfolio detail (`POST /portfolios/{id}/rebalance`).
 - Display of last rebalance status and message on assigned accounts.
 - Assigned-account trade lock surfaced in the UI: manual security trade buttons disabled or blocked while an Active assignment exists.
-- What a portfolio is for and its asset mix on the page of a portfolio, a form for the purpose, the purpose on the create form, and a list column ("What a portfolio is for" below; accepted 2026-12-23, not landed).
+- What a portfolio is for and its asset mix on the page of a portfolio, a form for the purpose, the purpose on the create form, and a list column ("What a portfolio is for" below; accepted and landed 2026-12-23).
 
 **Out**
 
@@ -80,7 +80,7 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 | `/portfolios/new` | TenantAdmin, Adviser | Create form. |
 | `/portfolios/:id` | TenantAdmin, Adviser | The page of a portfolio, which is read ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS31): the base currency, the status, the target lines as a table (Instrument, Weight), the Instrument cell being the `symbol` of the line ([names-not-ids](../fixes/names-not-ids.md) S2; the page does not read `GET /instruments` for it). Assigned accounts with last rebalance status. Bulk rebalance. Edit and Disable in the heading. |
 | `/portfolios/:id/edit` | TenantAdmin, Adviser | The form of the name and the target lines. It returns to `/portfolios/:id`. |
-| `/portfolios/:id/purpose` | TenantAdmin, Adviser | The form of what the portfolio is for (P23; accepted 2026-12-23, not landed). It returns to `/portfolios/:id`. |
+| `/portfolios/:id/purpose` | TenantAdmin, Adviser | The form of what the portfolio is for (P23; accepted and landed 2026-12-23). It returns to `/portfolios/:id`. |
 | Account detail (existing) | TenantAdmin, Adviser | Assign / Unassign / Manual rebalance. Current assignment summary. Trade lock indicator. |
 
 No new top-level routes beyond the portfolios list and detail. Assignment and single-account rebalance live on the existing account detail.
@@ -171,7 +171,7 @@ The status of a portfolio, "Active" or "Inactive", is a status badge on the port
 
 ### What a portfolio is for
 
-Accepted 2026-12-23, not landed. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.3 to §4.5, §8. Calls: `GET /portfolios/{id}`, `PUT /portfolios/{id}/purpose`, `POST /portfolios`, and `GET /tenants/{tenantId}/risk-questionnaire` for the Tenant of the signed-in person. The BFF proxies all of them ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3). No page says that a portfolio is suitable for a Customer (portfolio-purpose R34).
+Accepted and landed 2026-12-23. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.3 to §4.5, §8. Calls: `GET /portfolios/{id}`, `PUT /portfolios/{id}/purpose`, `POST /portfolios`, and `GET /tenants/{tenantId}/risk-questionnaire` for the Tenant of the signed-in person. The BFF proxies all of them ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3). No page says that a portfolio is suitable for a Customer (portfolio-purpose R34).
 
 | ID | Behaviour |
 | --- | --- |
@@ -238,3 +238,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, P3, P5, P7, P12, Page structure: the portfolio page is read, with its form at `/portfolios/:id/edit`; the Portfolio block of the account page is on the tab Settings |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Routes: the Instrument cell of `/portfolios/:id` is the line's symbol. Layout, current vs target: a target line not held is named from the line |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, Routes, What a portfolio is for (P21 to P26). Accepted, not landed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |

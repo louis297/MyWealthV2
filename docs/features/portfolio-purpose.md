@@ -53,7 +53,7 @@ It compares no portfolio with a Customer (AD4), it changes no assignment and no 
 
 New: the tables `InstrumentAssetCategories` and `PortfolioSuitedProfiles`, a column on `Instruments` and three on `Portfolios` (one script); two routes (§8); fields on the instrument item and the portfolio item; a section of the Back Office instrument page and of the Adviser Portal portfolio pages; the demo catalog categorised; five glossary terms. No permission, problem code, domain event, outbox event, port, job or AppHost resource. No change to a BFF allow-list, a report, the Customer Portal or the simulator.
 
-**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-23), landed 2026-12-23.** It is a build contract. Where the code and its tests are: §12. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance, and the parts marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a portfolio is suitable for anyone, that an asset category is right, or that a growth share measures risk (roadmap P1, P6). The asset categories and the suited profiles are statements of people of the firm. The platform adds up.
 
@@ -576,23 +576,7 @@ Customer Portal: no change.
 
 ## 10. Tests
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `Entities/InstrumentAssetCategoriesTests` | R5, R6: one row of 100; the six rows of §1.1; each refusal with its message: a category twice, a percentage of 0, of 101 and with decimals, a sum of 95 and of 105, a tenth row, `Other` with no note, a note with no row, a note of 501 characters. A second call replaces the rows. The rows come back in the order of R4. A row carries the Instrument's `TenantId`. No domain event |
-| Domain.UnitTests | `Portfolios/AssetMixTests` | R22 to R24: the mix of §1.1 gives the six shares and a growth share of 59.5; the shares and `NotCategorised` add up to 100; weights of 33.33, 33.33 and 33.34 on a fund of 35 and 65 give shares with 4 decimals and no rounding; a line with no row gives `NotCategorised` and a growth share of `null`; `Commodities` and `Other` are not growth; a portfolio of one category |
-| Domain.UnitTests | `Entities/PortfolioPurposeTests` | R13, R14, R20: the bounds of the two texts; an empty text is `null`; an 11th name and a name twice without regard to case are refused; `PurposeStatedAt` is set by a statement and by one that clears. R28: the three answers of `MatchFor`; a name that is off the current list counts for nothing, so a portfolio whose only name is off the list answers `NotStated`. `ReplaceLines` and `Rename` leave the purpose. No domain event |
-| Application.UnitTests | `Common/Security/RolePermissionsTests` | R1: the roles that hold `instruments.manage` and `portfolios.manage` are the ones this spec says |
-| Infrastructure.IntegrationTests | `AppliedSchema/PortfolioPurposeSchemaTests` | §6: the four columns are nullable; a second row for one `(InstrumentId, Category)` and for one `(PortfolioId, Name)` is refused, the second without regard to case; `Category` 0 and 10 and `Percent` 0 and 101 are refused; a row whose `TenantId` is not its parent's is refused; existing Instruments and portfolios have no row after the script. `TenantCompositeKeysSchemaTests` covers the two tables |
-| Infrastructure.IntegrationTests | The demo seed and `TestSeed` tests | R31, R32: a new demo tenant gets the 18 instruments with the categories of §5.1; an existing demo instrument that is not categorised gets its row, and one with a row is left unchanged; a second run changes nothing; `ACME.SIM` and `KIWI.SIM` as R31 and `NZD-CASH` not categorised; "Demo Growth" has the purpose of §5.1, and an existing one with no purpose gets it. No instrument or portfolio of another tenant is touched |
-| Application.FunctionalTests | `Instruments/SetInstrumentAssetCategoriesTests` | R1, R8 to R10: no Bearer → 401 not 302; an Adviser, a ComplianceOfficer and a Customer → 403; a TenantAdmin and a SystemAdmin → 204 and the item shows the rows in the order of R4 with the note; every 400 of §8.2; missing and stale `rowVersion`; the `rowVersion` moves when the body equals what is stored; a disabled Instrument is taken; the empty body clears everything; `POST /instruments` creates an Instrument that is not categorised; `PUT /instruments/{id}` with `assetCategories` → 400, and a rename keeps the rows; the tax attributes are untouched by the write. Two-tenant fixture: a TenantAdmin's PUT on another Tenant's Instrument → 404 and nothing changes; a SystemAdmin's PUT on it → 204 |
-| Application.FunctionalTests | `Portfolios/SetPortfolioPurposeTests` | R1, R13 to R15, R17, R19, R20: an Adviser and a TenantAdmin → 204 and the item shows the three with `onList` `true` and `purposeStatedAt`; a name in another case is stored as the list spells it; every 400 of §8.2; missing and stale `rowVersion`; a ComplianceOfficer and a Customer → 403; another Tenant's portfolio → 404; a disabled portfolio is taken; a portfolio with an Active assignment → 204, no rebalance is stored, no job is enqueued and the assignment is as before; after a new version of the questionnaire without a name, the item gives it with `onList` `false`, and a write that names it → 400; a Tenant with no written questionnaire takes the five starting names and stores no version |
-| Application.FunctionalTests | `Portfolios/AdviserBookPortfolioTests` (fixture `AdviserBookWorld`) | R17: an Adviser's purpose on a Shared portfolio → 409 `portfolio_shared` and nothing is saved; with a stale `rowVersion` too, still `portfolio_shared`; a TenantAdmin → 204 |
-| Application.FunctionalTests | `Portfolios/CreatePortfolioTests`, `UpdatePortfolioTests` | R18: create with the purpose, and with none; create with a name off the list → 400; `PUT /portfolios/{id}` with each of the three fields → 400 at the field; a weight change leaves the purpose |
-| Application.FunctionalTests | `Portfolios/GetPortfolioAssetMixTests` | R22 to R27: the item of §1.1 with its mix and its growth share, on the list and by id; a line with no row; a new statement about an Instrument changes the mix at the next read; each line carries the rows of its Instrument; `GET /accounts/{id}/portfolio` is unchanged; no outbox row is written by either write |
-| Application.FunctionalTests | `BackOffice/BackOfficePageTests`, `BackOfficeApiTests` | BO-I13 to BO-I16 |
-| Adviser Portal (vitest) | `features/portfolios` | P21 to P26: the two blocks with their "Not stated" and "not known" states; a name off the list; the form sends `PUT …/purpose` and no name that is off the list; the two 409s; the create form sends the three; the edit form sends none; the list column |
-
-The partitions are `Instruments` and `Portfolios`, with `BackOffice` for the page. All of `Infrastructure.IntegrationTests` runs for this slice, because it adds a script. The functional fixtures that are new are `[Parallelizable]`. There is no test of the simulator or of the Customer Portal: neither changes.
+The tests are the executable form of §4; §12 says where each part is tested. The partitions are `Instruments` and `Portfolios`, with `BackOffice` for the page of an Instrument. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of the Customer Portal: neither changes.
 
 ---
 
@@ -694,6 +678,18 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Asset category*
 - **Two docs got a section of their own in place of the edits §13 planned.** [domain-model.md](../domain-model.md) has no section for a portfolio, so the types of this spec are in a new §8.44, with a pointer in §8.4. [database-design.md](../database-design.md) has them in a new §11.40, with pointers in §11.1 and §11.6.
 - **portfolios §4.1 speaks of "the three portfolio-wide commands".** The purpose is a fourth write on a portfolio that an Adviser may not make on a Shared one. It is a new rule there, PB9, and the three stay three.
 
+### Found while building
+
+- **A field that is refused is refused with `null` too.** R9 and R18 say "a body that names" one of the fields, so `PUT /instruments/{id}` and `PUT /portfolios/{id}` refuse `"description": null` as they refuse a text. The tax attribute fields of the first let a `null` through, as before; that did not change.
+- **The order of the checks of a purpose.** The shape of the body (400), the portfolio (404), the Shared portfolio (409 `portfolio_shared`), the `rowVersion` (409), then the names against the firm's list (400). So an Adviser on a Shared portfolio hears that, with a stale `rowVersion` too, and a caller with a stale read does not hear that a name is unknown.
+- **For a SystemAdmin the list is that of the portfolio's Tenant**, which is not the Tenant of the caller.
+- **The `rowVersion` moves with every write**, also when only a name or a percentage changed and the row of the portfolio or of the Instrument did not. The two writes mark that row as changed.
+- **The names load in a query of their own.** One query for the lines and the names would return each line once per name.
+- **The rules are asked in one place.** `Instrument.AssetCategoryRefusals` and `Portfolio.PurposeRefusals` hold the rules with every message. The validators report what they return, and the domain throws on the same refusals.
+- **"No purpose stated" is R12 for the seed too.** `TestSeed` states the purpose of "Demo Growth" when the three parts are empty. So a purpose that a person cleared there is written again at the next start of Development.
+- **There is no form without the firm's list.** The form of P23 sends the names it can offer. While the list cannot be read a save would take every suited profile away, so the page says that the risk profiles could not be loaded and shows no form. The create form (P25) says it at the checkboxes and still creates.
+- **The pages of the portal were looked at in a browser**, in the light and the dark theme and at the width of a phone. The calls were answered from fixtures and not by the backend. The Back Office section is tested by its page tests and was not looked at in a browser.
+
 Still open, not this slice:
 
 - The comparison with a Customer's risk profile, the mark and the reason for a departure (AD4)
@@ -712,28 +708,27 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour: a red commit, then a green one.
-
-1. The asset categories of an Instrument in the domain: the rows, the note and their refusals (R5, R6)
-2. The asset mix and the growth share (R22 to R24)
-3. The purpose of a portfolio in the domain, and the question of R28 (R13, R14, R20, R28)
-4. The script for the two tables and the four columns (§6)
-5. `PUT /instruments/{id}/asset-categories`, the two fields on the instrument item, and create and rename unchanged (R1, R8 to R10)
-6. `PUT /portfolios/{id}/purpose`: the three fields, the names of the firm's list, a portfolio in use and a Shared portfolio (R1, R13 to R15, R17, R19, R20)
-7. The purpose at create, and the refusal on `PUT /portfolios/{id}` (R18)
-8. The purpose, the asset mix and the rows of each line on the portfolio item (R22 to R27)
-9. The seeds: the demo catalog categorised and the three portfolios with a purpose (R31, R32)
-10. Back Office: the section "Asset categories" and the list column (BO-I13 to BO-I16)
-11. Adviser Portal: the two blocks, the form, the create form and the list column (P21 to P26)
-12. Land the spec: the docs of §13
+| Part | Code | Tests |
+| --- | --- | --- |
+| The asset categories of an Instrument (R4 to R6) | `src/Domain/Enums/AssetCategory.cs`; `src/Domain/Instruments/AssetCategories.cs`; `src/Domain/Entities/InstrumentAssetCategory.cs`, `Instrument.cs` | unit `Entities/InstrumentAssetCategoriesTests.cs` |
+| The asset mix and the growth share (R22 to R24) | `src/Domain/ValueObjects/AssetMix.cs` | unit `Portfolios/AssetMixTests.cs` |
+| The purpose, and the question of R28 (R12 to R14, R20, R28) | `src/Domain/Entities/Portfolio.cs`, `PortfolioPurpose.cs`, `PortfolioSuitedProfile.cs`; `src/Domain/Enums/SuitedProfileMatch.cs` | unit `Entities/PortfolioPurposeTests.cs` |
+| The script (§6) | `database/schema/0096_portfolio_purpose.sql`; `src/Infrastructure/Data/Configurations/InstrumentAssetCategoryConfiguration.cs`, `PortfolioSuitedProfileConfiguration.cs`, `InstrumentConfiguration.cs`, `PortfolioConfiguration.cs` | integration `AppliedSchema/PortfolioPurposeSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The write of the asset categories and the instrument item (R1, R8 to R10) | `src/Application/Instruments/Commands/SetInstrumentAssetCategories/`, `Commands/UpdateInstrument/`, `AssetCategoryDto.cs`, `InstrumentDto.cs`; `src/Web/Endpoints/Instruments.cs` | unit `Common/Security/RolePermissionsTests.cs`; functional `Instruments/SetInstrumentAssetCategoriesTests.cs`, `UpdateInstrumentTests.cs` |
+| The write of the purpose (R1, R13 to R15, R17, R19, R20) | `src/Application/Portfolios/Commands/SetPortfolioPurpose/`, `PortfolioPurposeProfiles.cs`; `src/Application/RiskProfiles/CurrentRiskProfiles.cs`; `src/Web/Endpoints/Portfolios.cs` | functional `Portfolios/SetPortfolioPurposeTests.cs`, `AdviserBookPortfolioTests.cs` |
+| Create and update (R18) | `src/Application/Portfolios/Commands/CreatePortfolio/`, `UpdatePortfolio/` | functional `Portfolios/CreatePortfolioTests.cs`, `UpdatePortfolioTests.cs` |
+| The portfolio item (R22 to R27) | `src/Application/Portfolios/PortfolioDto.cs`, `Queries/GetPortfolioById/`, `Queries/GetPortfolios/` | functional `Portfolios/GetPortfolioAssetMixTests.cs` |
+| The seeds (R31, R32) | `src/Infrastructure/Data/DemoCatalog.cs`, `DemoTenantSeed.cs`, `SeedBase.cs`, `TestSeed.cs`, `RichSeeding/RichSeedTrading.cs` | integration `AppliedSchema/DemoTenantSeedTests.cs`, `TestSeedInstrumentsTests.cs`, `TestSeedAccountsTests.cs`; functional `RichSeed/SeedBaseTests.cs`, `RichSeedWholeRunTests.cs` |
+| Back Office (BO-I13 to BO-I16) | `src/BackOffice/AssetCategoryChoice.cs`, `Components/Pages/InstrumentDetail.razor`, `Components/Pages/Instruments.razor`, `PlatformApi.cs` | functional `BackOffice/AssetCategoryChoiceTests.cs`, `BackOfficePageTests.cs`, `BackOfficeApiTests.cs` |
+| Adviser Portal (P21 to P26) | `src/AdviserPortal/src/features/portfolios/PortfolioPurposeSections.tsx`, `PortfolioPurposePage.tsx`, `PortfolioPurposeFields.tsx`, `assetCategories.ts`, `CreatePortfolioPage.tsx`, `PortfoliosListPage.tsx` | vitest, the same folder: `PortfolioPurpose.test.tsx`, `CreatePortfolioPage.test.tsx`, `PortfolioDetailPage.test.tsx`, `PortfoliosListPage.test.tsx` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-23). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-23), and the parts marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -770,3 +765,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | --- | --- |
 | 2026-12-22 | Written, for review. Twenty points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
+| 2026-12-23 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |

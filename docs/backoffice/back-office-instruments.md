@@ -29,7 +29,7 @@ Backend prerequisites (landed):
 - `QuoteCurrency` immutable after create. Symbol unique per tenant (including disabled). No physical delete. `rowVersion` on PUT / disable / enable.
 - Adviser Portal has no Instruments management page. Catalog management is Scalar or this host.
 - Tax attributes ([instrument-tax-attributes.md](../features/instrument-tax-attributes.md)): `PUT /instruments/{id}/tax-attributes` (`instruments.manage`) and `GET /countries` (any authenticated caller). The instrument item carries `issuerCountry` and `fifTreatments`.
-- Asset categories ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted 2026-12-23, not landed): `PUT /instruments/{id}/asset-categories` (`instruments.manage`). The instrument item carries `assetCategories` and `assetCategoryNote`. Not built yet.
+- Asset categories ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted and landed 2026-12-23): `PUT /instruments/{id}/asset-categories` (`instruments.manage`). The instrument item carries `assetCategories` and `assetCategoryNote`.
 
 Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No new policy.
 
@@ -46,7 +46,7 @@ Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No 
 - Search and `enabledOnly` on the list.
 - Display of `isActive`, `quoteCurrency`, `tenantId`.
 - Tax attributes of an instrument: the issuer country and the FIF treatment per tax year, on the detail page, and two list columns ("Tax attributes" below).
-- Asset categories of an instrument: the rows of a category and a percentage, with a note, on the detail page, and one list column ("Asset categories" below; accepted 2026-12-23, not landed).
+- Asset categories of an instrument: the rows of a category and a percentage, with a note, on the detail page, and one list column ("Asset categories" below; accepted and landed 2026-12-23).
 
 **Out**
 
@@ -161,7 +161,7 @@ Field rules: [instrument-tax-attributes.md](../features/instrument-tax-attribute
 
 ## Asset categories
 
-Accepted 2026-12-23, not landed. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.2, §8. Rules R4 to R10 there.
+Accepted and landed 2026-12-23. Field rules: [portfolio-purpose.md](../features/portfolio-purpose.md) §4.2, §8. Rules R4 to R10 there.
 
 | ID | Behaviour |
 | --- | --- |
@@ -192,3 +192,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-11-27 | [instrument-tax-attributes.md](../features/instrument-tax-attributes.md) | Backend prerequisites, Current slice, List, Detail, Tax attributes (BO-I9 to BO-I12) |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, List, Detail, Asset categories (BO-I13 to BO-I16). Accepted, not landed |
+| 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
