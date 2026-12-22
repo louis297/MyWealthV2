@@ -14,6 +14,7 @@ related:
   - advisory-fee-roadmap.md
   - ../features/fact-finds.md
   - ../features/risk-profiles.md
+  - ../features/portfolio-purpose.md
   - ../features/portfolios.md
   - ../features/rebalances.md
   - ../features/orders.md
@@ -38,7 +39,7 @@ related:
 
 # Advice roadmap
 
-This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first two items, the fact find (AD1) and the risk profile (AD2), are built; nothing else of it is.
+This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first two items, the fact find (AD1) and the risk profile (AD2), are built; nothing else of it is. Its third, what a portfolio is for (AD3), has a spec in `review`.
 
 Today an Adviser assigns a model portfolio to a Custodial account, and the platform trades the account towards it. Nothing says what the Customer wants the money for, how much risk the Customer can bear, why this portfolio and not another, or what the Customer was told. A firm that gives financial advice must be able to show all of that later, for each Customer. This plan adds the record of what the firm learned about a Customer for its advice, the risk profile, the advice itself with its reasons, what the Customer was given, and the look at the advice again while the Customer stays.
 
@@ -239,6 +240,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 - **Depends on:** AD2 for the list of profiles.
 - **Also decide:** the list of asset categories (recommended: the nine of Schedule 21 clause 1(2) of the Regulations, which the investment proposal of AD12 needs anyway: cash and cash equivalents, New Zealand fixed interest, international fixed interest, Australasian equities, international equities, listed property, unlisted property, commodities, other); whether the category follows from the market of the listing, as clause 1(3) decides the country, or a person sets it; whether the platform works a level of risk out from the weights and the categories, or a person states what a portfolio suits (recommended: a person states it, P1; the growth share is shown beside it); whether a portfolio in use may change what it suits, and what that does to advice already given (recommended: it may, and AD10 raises a review reason).
 - **Amends:** portfolios, instruments, adviser-portal-portfolios, back-office-instruments.
+- **Spec:** [portfolio-purpose.md](../features/portfolio-purpose.md) (`review`, 2026-12-22; not a build contract). What it proposes: an Instrument gets asset categories, rows of one of the nine categories of Schedule 21 clause 1(2) of the Regulations with a whole percentage that add up to 100, one row for a share and several for a fund that holds more than one kind of asset, stated by a person with `instruments.manage` on a route of its own and worked out by nothing. A portfolio gets a purpose: a description, an investment objective and the suited profiles, which are names of the firm's current list of risk profiles and stay as names when the list changes. It is written on a route of its own, proposes no rebalance and changes no assignment, and an Adviser cannot state it for a Shared portfolio. The portfolio item gives the asset mix, the share of the target weights in each category with the share that is not categorised, and the growth share, the part in equities and property, which is not given while a part is not categorised. The platform compares the mix with nothing and works out no level of risk; AD4 asks one question with three answers. The Back Office instrument page and the Adviser Portal portfolio pages are in the slice, and the seeds categorise the demo catalog. Two routes, one script with two tables and four columns; no permission, event or job. It answers the item's "Also decide": the nine categories (its point 3); a person states the category, since clause 1(3) decides the country by the market of the listing, which the platform does not hold (its point 4); a person states what a portfolio suits and the growth share is shown beside it (its point 9); a portfolio in use may change what it suits (its point 12). It refines the item in two places: an Instrument is split over categories and does not have one (its point 2), and the pages are in the slice, so AD6 loses "what a portfolio is for on its form" (its point 1). The Regulations name no growth asset; two pages of Sorted were found and saved for the growth share. Its twenty points wait for confirmation.
 
 ### AD4. The advice record
 
@@ -382,7 +384,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty points confirmed as recommended. Accepted without the Act (its point 1), which was read later the same day and changes no rule of it |
 | 2 | AD2 the risk profile | — | [features/risk-profiles.md](../features/risk-profiles.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty-two points confirmed as recommended. It refines Q6 and Q7 (its points 1 and 2) |
-| 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | — | not started |
+| 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | [features/portfolio-purpose.md](../features/portfolio-purpose.md) | spec in review (2026-12-22). Its twenty points wait for confirmation |
 | 4 | AD4 the advice record | "Advice documents / SoA" of function-plan §7, as a record | — | not started |
 | 5 | AD5 an assignment that follows advice | The history of assignments that future-plans §16 waits for | — | not started |
 | 6 | AD6 pages for the first five items | — | — | not started |
@@ -393,7 +395,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). AD2 is accepted and landed, [features/risk-profiles.md](../features/risk-profiles.md). No other item has a spec, so nothing else may be built. This plan asked that the Act is read before the spec of AD1. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). AD2 is accepted and landed, [features/risk-profiles.md](../features/risk-profiles.md). AD3 has a spec in `review`, [features/portfolio-purpose.md](../features/portfolio-purpose.md), which is not a build contract. No other item has a spec, so nothing else may be built. This plan asked that the Act is read before the spec of AD1. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
 
 ---
 
