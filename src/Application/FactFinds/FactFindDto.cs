@@ -14,6 +14,17 @@ public sealed record FactFindDto(
     DateTimeOffset? UpdatedAt,
     string? RowVersion);
 
+/// <summary>Fact-finds R27: the Customer's own item, the staff item without who wrote it and without the row version.</summary>
+public sealed record MyFactFindDto(
+    int? Version,
+    FactFindSituationDto? Situation,
+    FactFindTextDto? Needs,
+    FactFindTextDto? Experience,
+    FactFindGoalsDto? Goals,
+    IReadOnlyList<string> Missing,
+    IReadOnlyList<FactFindTotalDto> Totals,
+    DateTimeOffset? UpdatedAt);
+
 /// <summary>Fact-finds §4.3: the financial situation.</summary>
 public sealed record FactFindSituationDto(
     DateOnly StatedOn, IReadOnlyList<FactFindLineDto> Lines, FactFindAmountDto? SavingsPerYear, string? Note);

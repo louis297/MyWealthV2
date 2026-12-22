@@ -26,6 +26,10 @@ internal static class FactFindHttp
     public static async Task<JsonElement> GetAsync(string accessToken, Guid customerId) =>
         await ReadAsync(await Send(HttpMethod.Get, Path(customerId), accessToken));
 
+    /// <summary>R27: the caller's own item.</summary>
+    public static async Task<JsonElement> GetMineAsync(string accessToken) =>
+        await ReadAsync(await Send(HttpMethod.Get, MePath, accessToken));
+
     /// <summary>The write of §8.1 with every part, for a Customer with no fact find.</summary>
     public static JsonObject FullBody(string? rowVersion = null) => new()
     {
