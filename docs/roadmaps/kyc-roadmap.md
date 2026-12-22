@@ -3,12 +3,13 @@ title: KYC roadmap
 status: note
 language: en
 created: 2026-12-11
-updated: 2026-12-18
+updated: 2026-12-22
 related:
   - ../function-plan.md
   - ../future-plans.md
   - custodial-roadmap.md
   - reports-roadmap.md
+  - advice-roadmap.md
   - ../features/due-diligence-records.md
   - ../features/due-diligence-evidence.md
   - ../features/due-diligence-decision.md
@@ -491,7 +492,7 @@ Not in the order of §9. Each needs its own discussion and its own Feature Spec 
 | Deciding that a Customer is a politically exposed person, is sanctioned, or is high risk | A person of the firm (P1) |
 | A real provider of screening or of identity checks | Behind the ports of KY6 and KY9, as real banks are (future-plans §12). Only the simulator is built |
 | Reading a document by machine, comparing a face with a photo, a liveness check | Not planned. A provider behind KY9 may do it; the platform stores the answer |
-| Advice-side knowledge of a client: goals, risk tolerance, a fact find, suitability, a statement of advice | Not this plan. It is "adviser conduct duties" of future-plans §10 and "Advice documents / SoA" of function-plan §7. §2 has two lines on it so that the two are not confused |
+| Advice-side knowledge of a client: goals, risk tolerance, a fact find, suitability, a statement of advice | Not this plan. It is "adviser conduct duties" of future-plans §10 and "Advice documents / SoA" of function-plan §7, planned since 2026-12-22 in [advice-roadmap.md](advice-roadmap.md) (`note`), which keeps the fact find beside the due diligence record and never shows a risk rating (its P3). §2 has two lines on it so that the two are not confused |
 | Due diligence on a firm before it becomes a Tenant, and on its Advisers | The platform operator's own duty, if it has one. Not planned |
 | A phone number of a Customer, and other ways to reach them | Wanted (2026-12-12). It is a contact detail, not a particular of a due diligence record: a new number must not wait for a second person's approval. It goes on the Customer beside the email address, in a change to [customers.md](../features/customers.md) that is a slice of its own. No spec yet |
 | Households and joint accounts | Not built (function-plan §7). KY8 names joint holders and leaves them out |

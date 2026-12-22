@@ -192,27 +192,11 @@ Record what a firm advises a Customer to do, and why the advice suits the Custom
 
 Today: an Adviser assigns a model portfolio to a Custodial account, and nothing says why it suits the Customer ([features/portfolios.md](features/portfolios.md)). The due diligence record holds the purpose of the relationship, the source of funds and the activity the firm expects, for the anti-money laundering law. It holds no goal, no risk tolerance and no financial situation, and the KYC roadmap leaves suitability to a direction of its own ([kyc-roadmap.md](roadmaps/kyc-roadmap.md) §7). No advice document exists ([function-plan.md](function-plan.md) §7).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap. None is chosen. This one is of the size of the KYC roadmap, and it has a plan: [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22), with ten items in an order, eight candidates and its own questions, none confirmed. The plan owns the detail; the lists below are the first sketch.
+Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. No item has a spec, and nothing is built.
 
-What it may hold:
+The plan owns the items, the questions and the sources. What it could not read is in its §11.1; the first is the Financial Markets Conduct Act 2013, which is not held.
 
-- A fact find: the financial situation, the needs and the goals of a Customer, with the day and the person who wrote it.
-- A risk tolerance questionnaire, its score and the risk profile the score gives.
-- A projection of a goal: what the savings of a Customer may be worth on a later day, from the contributions, an assumed return and inflation.
-- A recommendation: a model portfolio for an account, with the reason it suits the risk profile and the goals, and a mark when the two do not match.
-- An advice document, and what a firm must disclose with it.
-- A review of the advice after a time or after a change, as a due diligence record has.
-
-Rule sources: the Code of Professional Conduct for Financial Advice Services, standard 3 on suitability (kyc-roadmap S14, read for its introduction and standards 3 and 4 only). The roadmap read the code in full, the disclosure regulations and the regulator's guidance (its §11). Still to read: the Financial Markets Conduct Act 2013 itself, which is not held.
-
-Questions to settle when this opens:
-
-- Whether the platform records advice that a person gave, or also works a recommendation out (digital advice).
-- Who writes the fact find and answers the questionnaire: the Adviser, or the Customer in the Customer Portal. The second is a reversal of custodial-roadmap D6, as candidate KY12 of the KYC roadmap is.
-- Whether the questionnaire and its scoring belong to the Tenant, as the list of risk ratings does, or to the platform.
-- Whether an assignment or an order is refused without a recommendation, or only marked.
-- Which assumptions a projection uses, who sets them, and whether a published set exists that worked examples can be taken from.
-- Whether External accounts count in the financial situation. Net worth already holds them.
+This section stays until the direction lands.
 
 ---
 
@@ -222,7 +206,7 @@ The firm runs a fund of its own: Customers hold units, and the platform works ou
 
 Today: the platform trades and holds the Instruments of the catalog for a Customer. The price of an Instrument comes from a market data connection; the platform works out no price. A fund that a Customer holds is an Instrument like any other, with a published unit price ([fif-roadmap.md](roadmaps/fif-roadmap.md) §2). The tax of a portfolio investment entity (PIE) is not built; listed PIE dividends are out of [features/dividends.md](features/dividends.md).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §16, for the next large direction. None is chosen. It is the most algorithmic of the three, and it adds a second kind of product. It needs a roadmap of its own.
+Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §16, for the next large direction. §14 was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It needs a roadmap of its own.
 
 What it may hold:
 
@@ -252,7 +236,7 @@ A benchmark beside a return, what each holding added to a return, and risk figur
 
 Today: the time-weighted and the money-weighted return of a Custodial account and of a Customer, after and before advisory fees, with the Performance Report and the pages ([performance-roadmap.md](roadmaps/performance-roadmap.md), all four items landed 2026-12-06). Its §7 lists what it left out; the rows marked "Later" are this section.
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §15, for the next direction. None is chosen. It is the smallest of the three: a few slices, which may be new items of the performance roadmap.
+Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §15, for the next direction. §14 was planned first; this one is not chosen. It is the smallest of the three: a few slices, which may be new items of the performance roadmap.
 
 What it may hold:
 
@@ -260,7 +244,7 @@ What it may hold:
 - The return of one holding, and contribution: what each holding or currency added to the total. The stored valuation lines hold the value of each holding per day.
 - Attribution against a benchmark: how much of the difference comes from the weights and how much from the choice of Instruments.
 - Risk figures: volatility, drawdown, a ratio.
-- The return of a model portfolio and of the accounts that follow one. This needs a history of portfolio assignments (performance-roadmap §7).
+- The return of a model portfolio and of the accounts that follow one. This needs a history of portfolio assignments (performance-roadmap §7), which item AD5 of [advice-roadmap.md](roadmaps/advice-roadmap.md) plans.
 
 Rule sources: the GIPS standards for the methods, as in the performance roadmap. The presentation rules and a claim of compliance stay out.
 

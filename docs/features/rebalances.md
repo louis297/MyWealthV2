@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-14
+last_updated: 2026-12-22
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -517,7 +517,7 @@ Each point states the recommendation, written into the rules above, and the alte
 
 Still open, not this slice:
 
-- A non-discretionary service with recorded consent (point 3)
+- A non-discretionary service with recorded consent (point 3). Planned as candidate AD13 of [advice-roadmap.md](../roadmaps/advice-roadmap.md); a record of the mandate itself is its candidate AD12
 - A scheduled or drift-triggered rebalance, and telling anyone that a proposal waits
 - A second approver, and a bulk confirm route
 - Order aggregation and allocation (roadmap O4), which would also net sells and buys across accounts
@@ -544,3 +544,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R5: no rebalance starts for an unpaid advisory fee. R16: a buy wave at or below 0 places no buy |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R6: the Customer is not restricted, else `account_not_eligible`. Accepted, not landed |
+| 2026-12-22 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) (`note`) | §11 "Still open": the non-discretionary service points to the plan that holds it. No rule changed |

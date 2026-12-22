@@ -45,7 +45,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, permissions or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. Three need care. The law and the code of conduct say "client" for the person who is advised; that person is the platform's **Customer**, and the glossary uses "client" only in *client money account*, the firm's trust account, so this plan says Customer. A **risk rating** is already the anti-money laundering rating of a due diligence record, which a Customer is never told; the advice side says **risk profile**, and the two are never mixed (P3). "Statement of advice" is not a term of anything read for this plan (§2); this plan says **advice record** for what the platform stores and **advice document** for the PDF a Customer is given.
 - The rules in §2 are a summary for planning, read on 2026-12-22 from the sources in §11. **The Financial Markets Conduct Act 2013 was not read**: the platform holds no copy and the legislation site refuses a fetch (§11.1). Every section number of that Act in this file is taken from the code of conduct, the regulations or the regulator's guidance, and is marked so. Each spec reads its rules again from the primary source. This file settles no rule, and nothing built from this plan claims that a firm which uses it meets the law.
-- The answers in §8 are recommendations. **None is confirmed.**
+- The answers in §8 were **confirmed** on 2026-12-22, every one as recommended. They are what the items in §6 assume. The first spec that needs one writes it as a rule and may refine it. The smaller points under "Also decide" in §6 are not part of that confirmation; each spec settles its own.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -322,7 +322,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 
 ## 8. Questions and recommendations
 
-None is confirmed. The spec named in the last column writes its answer as a rule and may refine it.
+Every answer was **confirmed** on 2026-12-22 as recommended. The spec named in the last column writes it as a rule and may refine it. Two of them rest on rules that were read second hand, Q2 and Q14; if the Act says otherwise when it is read (§11.1), the spec that finds it says so and the row changes.
 
 | # | Question | Recommendation | Decided in |
 | --- | --- | --- | --- |
@@ -367,7 +367,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Before step 1: the answers of §8 are confirmed, and the Act is read (§11.1), since §2 rests on other people's account of it.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed, and no item has a spec. The plan is closed until the direction opens. It opens with the Feature Spec of AD1, and before that spec the Act is read (§11.1), since §2 rests on other people's account of it.
 
 ---
 
