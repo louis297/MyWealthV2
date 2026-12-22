@@ -881,6 +881,26 @@ public class TenantCompositeKeysSchemaTests
                 ([CashLegId], [TenantId], [TransactionId], [Kind], [TradeFeeScheduleId], [AdvisoryFeeChargeId], [BasisAmount], [FeeAmount], [Currency])
             VALUES (@a_feeleg, @a_tenant, @a_buy, 1, NULL, @acharge, 1000, 0.85, 'USD');
             """),
+        ("FK_FactFinds_Users_TenantId_CustomerId", "Users", """
+            INSERT INTO [FactFinds] ([TenantId], [CustomerId], [Created], [CreatedBy])
+            VALUES (@a_tenant, @{p}_customer, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_FactFindVersions_FactFinds_TenantId_FactFindId", "FactFinds",
+            FactFindRows() + FactFindVersionRow(factFind: "@{p}_factfind")),
+        ("FK_FactFindVersions_Users_TenantId_UpdatedByUserId", "Users",
+            FactFindRows() + FactFindVersionRow(updatedBy: "@{p}_adviser")),
+        ("FK_FactFindLines_FactFindVersions_TenantId_VersionId", "FactFindVersions", FactFindRows() + """
+            INSERT INTO [FactFindLines] ([TenantId], [VersionId], [Position], [Kind], [Name], [Amount], [Currency])
+            VALUES (@a_tenant, @{p}_ffversion, 0, 0, N'Salary', 95000, 'NZD');
+            """),
+        ("FK_FactFindGoals_FactFinds_TenantId_FactFindId", "FactFinds", FactFindRows() + """
+            INSERT INTO [FactFindGoals] ([PublicId], [TenantId], [FactFindId], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @{p}_factfind, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_FactFindVersionGoals_FactFindVersions_TenantId_VersionId", "FactFindVersions",
+            FactFindRows() + FactFindVersionGoalRow(version: "@{p}_ffversion")),
+        ("FK_FactFindVersionGoals_FactFindGoals_TenantId_GoalId", "FactFindGoals",
+            FactFindRows() + FactFindVersionGoalRow(goal: "@{p}_ffgoal")),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1460,6 +1480,36 @@ public class TenantCompositeKeysSchemaTests
         string document = "@a_dddocument", string file = "@a_ddfile", string readBy = "@a_adviser") => $"""
         INSERT INTO [DueDiligenceDocumentReads] ([TenantId], [DocumentId], [FileId], [Kind], [ReadByUserId], [ReadAt])
         VALUES (@a_tenant, {document}, {file}, 1, {readBy}, SYSDATETIMEOFFSET());
+
+        """;
+
+    /// <summary>A fact find (<c>@{prefix}_factfind</c>) with version 1 (<c>@{prefix}_ffversion</c>) and a goal
+    /// (<c>@{prefix}_ffgoal</c>) of the Customer of each tenant (script 0094).</summary>
+    private static string FactFindRows() =>
+        string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [FactFinds] ([TenantId], [CustomerId], [Created], [CreatedBy])
+            VALUES (@{prefix}_tenant, @{prefix}_customer, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_factfind int = SCOPE_IDENTITY();
+            INSERT INTO [FactFindVersions]
+                ([TenantId], [FactFindId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
+            VALUES (@{prefix}_tenant, @{prefix}_factfind, 1, @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ffversion int = SCOPE_IDENTITY();
+            INSERT INTO [FactFindGoals] ([PublicId], [TenantId], [FactFindId], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_factfind, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ffgoal int = SCOPE_IDENTITY();
+
+            """));
+
+    private static string FactFindVersionRow(string factFind = "@a_factfind", string updatedBy = "@a_adviser") => $"""
+        INSERT INTO [FactFindVersions]
+            ([TenantId], [FactFindId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
+        VALUES (@a_tenant, {factFind}, 2, {updatedBy}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    private static string FactFindVersionGoalRow(string version = "@a_ffversion", string goal = "@a_ffgoal") => $"""
+        INSERT INTO [FactFindVersionGoals] ([VersionId], [GoalId], [TenantId], [Position], [Name], [Importance])
+        VALUES ({version}, {goal}, @a_tenant, 0, N'Retire at 65', 0);
 
         """;
 
