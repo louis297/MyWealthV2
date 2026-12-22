@@ -720,3 +720,17 @@ describe("the account page for a ComplianceOfficer (adviser-portal-compliance-of
     expect(await screen.findByRole("button", { name: "Reverse" }, { timeout: 3000 })).toBeInTheDocument();
   });
 });
+
+describe("the tabs of an account behind a gate of the router", () => {
+  beforeEach(() => stubBrowser("/"));
+
+  it.each([
+    ["a TenantAdmin", feeUser()],
+    ["an Adviser", adviser()],
+  ])("gives the tab Settings the account of its page, for %s", async (_who, me) => {
+    renderPortal(me, appRoutes, `/accounts/${officerWorld.custodialId}/settings`, officerWorld.signedIn(me));
+
+    expect(await screen.findByRole("heading", { name: "Portfolio" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument();
+  });
+});
