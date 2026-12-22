@@ -41,6 +41,10 @@ export type FactFindParts = {
 /** fact-finds §8.1: the staff item. `version` is `null` for a Customer with no fact find. */
 export type FactFind = FactFindParts & {
   version: number | null;
+  /** advice-records R41: advice rests on this version, so the next write starts a new one. */
+  kept: boolean;
+  /** advice-records R41: every version, the latest first. */
+  versions: { number: number; keptAt: string | null }[];
   /** fact-finds R22: the net worth the platform holds, folded into the currency of the firm. */
   netWorth: { asOf: string; folded: FoldedTotal };
   updatedBy: PersonRef | null;

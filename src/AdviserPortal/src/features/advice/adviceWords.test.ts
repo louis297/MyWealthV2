@@ -32,7 +32,8 @@ describe("the words of the tab Advice (adviser-portal-advice AV17)", () => {
     expect(found(forbidden)).toEqual([]);
   });
 
-  it("draws nothing in a tone of attention or of success", () => {
-    expect(found(toned)).toEqual([]);
+  it("draws nothing in a tone of attention or of success but what a record still needs", () => {
+    expect(found(toned).filter((match) => !match.startsWith("./AdviceRecordPage.tsx: "))).toEqual([]);
+    expect(sources["./AdviceRecordPage.tsx"].match(/data-tone=/g)).toEqual(["data-tone="]);
   });
 });

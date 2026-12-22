@@ -30,6 +30,8 @@ const netWorth = {
 export function noFactFind(): FactFind {
   return {
     version: null,
+    kept: false,
+    versions: [],
     situation: null,
     needs: null,
     experience: null,
@@ -47,6 +49,8 @@ export function noFactFind(): FactFind {
 export function factFind(overrides: Partial<FactFind> = {}): FactFind {
   return {
     version: 1,
+    kept: false,
+    versions: [{ number: 1, keptAt: null }],
     situation: {
       statedOn: "2026-12-23",
       lines: [
@@ -259,7 +263,7 @@ export function adviceReads(w: AdviceWorld): Handler {
     if (path === `/tenants/${tenantId}/risk-questionnaire`) {
       return json(w.questionnaire);
     }
-    if (path === "/accounts") {
+    if (path === "/accounts" || path === `/users/customers/${customerId}/advice-records`) {
       return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
     }
     return undefined;

@@ -30,7 +30,7 @@ async function section() {
 describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
   beforeEach(() => stubBrowser(advicePath));
 
-  it("says who reads the tab, and reads the fact find and the risk profile and no other tab's read (AV1)", async () => {
+  it("says who reads the tab, and reads the fact find, the risk profile and the advice records and no other tab's read (AV1)", async () => {
     const { requests } = renderAdvice(admin());
 
     expect(
@@ -42,6 +42,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     await screen.findByText("Risk profile: Balanced");
     expect(sent(requests).sort()).toEqual([
       `GET /users/customers/${customerId}`,
+      `GET /users/customers/${customerId}/advice-records`,
       `GET ${factFindPath}`,
       `GET ${riskProfilePath}`,
     ]);
@@ -124,6 +125,31 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     expect(part.queryByText(/Can put aside/)).not.toBeInTheDocument();
     // AV4: with no line there are no sums.
     expect(part.queryByRole("heading", { name: "Sums of the lines" })).not.toBeInTheDocument();
+  });
+
+  it("says that advice rests on the version, and links the earlier versions that advice rests on (adviser-portal-advice-records AR2)", async () => {
+    const versions = [
+      { number: 4, keptAt: "2027-11-04T21:05:00Z" },
+      { number: 3, keptAt: "2027-06-01T21:05:00Z" },
+      { number: 2, keptAt: null },
+      { number: 1, keptAt: "2026-12-29T03:20:00Z" },
+    ];
+    renderAdvice(admin(), advicePath, adviceWorld({ factFind: factFind({ version: 4, kept: true, versions }) }));
+
+    const part = within(await section());
+    expect(await part.findByText("Advice rests on this version. The next change starts version 5.")).toBeInTheDocument();
+    expect(part.getAllByRole("link", { name: /^Version / }).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Version 3", `${advicePath}/fact-find/versions/3`],
+      ["Version 1", `${advicePath}/fact-find/versions/1`],
+    ]);
+  });
+
+  it("says nothing of versions while no advice rests on one (adviser-portal-advice-records AR2)", async () => {
+    renderAdvice(admin());
+
+    await screen.findByText("Every part holds something.");
+    expect(screen.queryByText(/Advice rests on this version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Earlier versions/)).not.toBeInTheDocument();
   });
 
   it("names the missing parts in words, and says what that does not mean (AV4)", async () => {
