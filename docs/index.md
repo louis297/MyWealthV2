@@ -16,6 +16,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | --- | --- | --- | --- |
 | 2026-12-22 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-22 | [Future plans](future-plans.md) | note | . |
+| 2026-12-22 | [Documentation](README.md) | draft | . |
+| 2026-12-22 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
@@ -74,7 +76,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-17 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-17 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
-| 2026-12-17 | [Documentation](README.md) | draft | . |
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-17 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |

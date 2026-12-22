@@ -14,6 +14,7 @@ related:
   - roadmaps/ledger-replay-roadmap.md
   - roadmaps/reports-roadmap.md
   - roadmaps/kyc-roadmap.md
+  - roadmaps/advice-roadmap.md
   - roadmaps/performance-roadmap.md
   - features/portfolios.md
   - features/advisory-fee-collection.md
@@ -191,7 +192,7 @@ Record what a firm advises a Customer to do, and why the advice suits the Custom
 
 Today: an Adviser assigns a model portfolio to a Custodial account, and nothing says why it suits the Customer ([features/portfolios.md](features/portfolios.md)). The due diligence record holds the purpose of the relationship, the source of funds and the activity the firm expects, for the anti-money laundering law. It holds no goal, no risk tolerance and no financial situation, and the KYC roadmap leaves suitability to a direction of its own ([kyc-roadmap.md](roadmaps/kyc-roadmap.md) §7). No advice document exists ([function-plan.md](function-plan.md) §7).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap. None is chosen. This one is of the size of the KYC roadmap and needs a roadmap of its own.
+Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap. None is chosen. This one is of the size of the KYC roadmap, and it has a plan: [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22), with ten items in an order, eight candidates and its own questions, none confirmed. The plan owns the detail; the lists below are the first sketch.
 
 What it may hold:
 
@@ -202,7 +203,7 @@ What it may hold:
 - An advice document, and what a firm must disclose with it.
 - A review of the advice after a time or after a change, as a due diligence record has.
 
-Rule sources: the Code of Professional Conduct for Financial Advice Services, standard 3 on suitability (kyc-roadmap S14, read for its introduction and standards 3 and 4 only). Still to read: the duties of the Financial Markets Conduct Act 2013 on financial advice, and the disclosure regulations under it.
+Rule sources: the Code of Professional Conduct for Financial Advice Services, standard 3 on suitability (kyc-roadmap S14, read for its introduction and standards 3 and 4 only). The roadmap read the code in full, the disclosure regulations and the regulator's guidance (its §11). Still to read: the Financial Markets Conduct Act 2013 itself, which is not held.
 
 Questions to settle when this opens:
 
