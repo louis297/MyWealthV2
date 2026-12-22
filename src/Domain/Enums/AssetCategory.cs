@@ -34,5 +34,9 @@ public enum AssetCategory
 public static class AssetCategoryExtensions
 {
     /// <summary>R24: a growth asset, which is equities or property.</summary>
-    public static bool IsGrowth(this AssetCategory category) => false;
+    public static bool IsGrowth(this AssetCategory category) =>
+        category is AssetCategory.AustralasianEquities
+            or AssetCategory.InternationalEquities
+            or AssetCategory.ListedProperty
+            or AssetCategory.UnlistedProperty;
 }

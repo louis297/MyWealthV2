@@ -23,8 +23,21 @@ public sealed class AssetMix
     public decimal? GrowthShare { get; }
 
     /// <summary>The mix of the lines of one portfolio, each a target weight with the rows of its Instrument.</summary>
-    public static AssetMix Of(IReadOnlyList<(decimal TargetWeight, IReadOnlyList<InstrumentAssetCategory> Rows)> lines) =>
-        new([], 0m, null);
+    public static AssetMix Of(IReadOnlyList<(decimal TargetWeight, IReadOnlyList<InstrumentAssetCategory> Rows)> lines)
+    {
+        // A weight has 2 decimals and a percentage none, so a share has at most 4 and the division is exact.
+        var shares = lines
+            .SelectMany(line => line.Rows.Select(row => (row.Category, Share: line.TargetWeight * row.Percent / 100m)))
+            .GroupBy(part => part.Category)
+            .OrderBy(group => group.Key)
+            .Select(group => new AssetShare(group.Key, group.Sum(part => part.Share)))
+            .ToList();
+        var notCategorised = lines.Where(line => line.Rows.Count == 0).Sum(line => line.TargetWeight);
+        return new AssetMix(
+            shares,
+            notCategorised,
+            notCategorised > 0m ? null : shares.Where(row => row.Category.IsGrowth()).Sum(row => row.Share));
+    }
 }
 
 /// <summary>The part of a portfolio in one asset category, in percent of its target weights. Exact: nothing is rounded.</summary>
