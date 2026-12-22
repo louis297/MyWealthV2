@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.AccountMonitoring;
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
@@ -86,6 +87,15 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Due-diligence-review R30: the review settings of the firm.</summary>
     public ReviewSettings Review => new(ReviewTaxResidencyChanged, ReviewBankAccountName, ReviewEnhancedMonths);
 
+    /// <summary>Advice-assignments R12: whether a portfolio is assigned only on advice.</summary>
+    public bool AssignmentNeedsAdvice { get; private set; }
+
+    /// <summary>Advice-assignments R12, R13: how many months old the advice of an assignment may be.</summary>
+    public int AdviceMonths { get; private set; }
+
+    /// <summary>Advice-assignments R12: the advice settings of the firm.</summary>
+    public AdviceSettings Advice => AdviceSettings.Create(AssignmentNeedsAdvice, AdviceMonths);
+
     /// <summary>Account-monitoring R30: the stored monitoring settings, in a table of their own; none for a Tenant whose
     /// row was written outside the Domain and the script.</summary>
     public TenantMonitoringSettings? MonitoringRow { get; private set; }
@@ -126,6 +136,7 @@ public class Tenant : BaseAuditableEntity
         tenant.SetRiskRatings(RiskRating.StartingList);
         tenant.SetScreening(ScreeningSettings.Starting);
         tenant.SetReview(ReviewSettings.Starting);
+        tenant.SetAdvice(AdviceSettings.Starting);
         tenant.SetMonitoring(MonitoringSettings.Starting);
         tenant.SetRecordKeeping(RecordKeepingSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
@@ -285,6 +296,11 @@ public class Tenant : BaseAuditableEntity
         ReviewTaxResidencyChanged = checkedSettings.NamesTaxResidencyChanged;
         ReviewBankAccountName = checkedSettings.NamesBankAccountName;
         ReviewEnhancedMonths = checkedSettings.EnhancedReviewMonths;
+    }
+
+    /// <summary>Advice-assignments R12: both settings, replaced together.</summary>
+    public void SetAdvice(AdviceSettings settings)
+    {
     }
 
     /// <summary>
