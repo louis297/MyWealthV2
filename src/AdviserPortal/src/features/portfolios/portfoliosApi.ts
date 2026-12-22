@@ -94,6 +94,8 @@ export type AccountPortfolio = {
   accountId: string;
   portfolioId: string;
   status: string;
+  /** Optional for fixtures written before it. */
+  advice?: AssignmentAdvice | null;
   rebalance: AssignmentRebalance | null;
 };
 
@@ -174,13 +176,25 @@ export const portfoliosApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }, "Portfolio", "Rebalance"],
     }),
-    assignPortfolio: builder.mutation<RebalanceProposal, { accountId: string; portfolioId: string }>({
-      query: ({ accountId, portfolioId }) => ({
+    assignPortfolio: builder.mutation<
+      RebalanceProposal,
+      { accountId: string; portfolioId: string; recommendationId?: string; adviceNote?: string }
+    >({
+      // advice-assignments R8: a field that names nothing is left out.
+      query: ({ accountId, ...body }) => ({
         url: `/accounts/${accountId}/portfolio`,
         method: "POST",
-        body: { portfolioId },
+        body,
       }),
       invalidatesTags: (_result, _error, arg) => [{ type: "Account", id: arg.accountId }, "Portfolio", "Rebalance"],
+    }),
+    linkAssignmentAdvice: builder.mutation<void, { accountId: string; recommendationId: string | null; adviceNote: string | null }>({
+      query: ({ accountId, ...body }) => ({ url: `/accounts/${accountId}/portfolio/advice`, method: "POST", body }),
+      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Account", id: arg.accountId }]),
+    }),
+    getPortfolioAssignments: builder.query<AssignmentLine[], string>({
+      query: (accountId) => `/accounts/${accountId}/portfolio/assignments`,
+      providesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }],
     }),
     getPortfolio: builder.query<Portfolio, string>({
       query: (id) => `/portfolios/${id}`,
@@ -272,6 +286,8 @@ export const {
   useCreatePortfolioMutation,
   useGetAccountPortfolioQuery,
   useAssignPortfolioMutation,
+  useLinkAssignmentAdviceMutation,
+  useGetPortfolioAssignmentsQuery,
   useUnassignPortfolioMutation,
   useRebalanceAccountMutation,
   useGetPortfolioQuery,

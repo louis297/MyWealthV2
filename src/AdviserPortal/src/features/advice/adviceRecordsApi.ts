@@ -3,6 +3,7 @@ import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
 /** advice-records R39: a line of a list. */
 export type AdviceRecordLine = {
@@ -207,6 +208,20 @@ export const adviceRecordsApi = api.injectEndpoints({
       query: recordPath,
       providesTags: ["AdviceRecord"],
     }),
+    /** The given records of a Customer that no later one replaces, whole: what an assignment may name (advice-assignments R7). */
+    getAdviceInForce: builder.query<AdviceRecord[], string>({
+      async queryFn(customerId, _api, _extra, baseQuery) {
+        const list = await baseQuery(`${recordsPath(customerId)}?status=Given&pageSize=${allOfOneCustomer}`);
+        if (list.error) {
+          return { error: list.error as FetchBaseQueryError };
+        }
+        const inForce = (list.data as PagedList<AdviceRecordLine>).items.filter((line) => !line.replaced);
+        const reads = await Promise.all(inForce.map((line) => baseQuery(recordPath({ customerId, recordId: line.id }))));
+        const failed = reads.find((read) => read.error);
+        return failed ? { error: failed.error as FetchBaseQueryError } : { data: reads.map((read) => read.data as AdviceRecord) };
+      },
+      providesTags: ["AdviceRecord"],
+    }),
     createAdviceRecord: builder.mutation<{ id: string }, { customerId: string; body: AdviceRecordDocument }>({
       query: ({ customerId, body }) => ({ url: recordsPath(customerId), method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["AdviceRecord"]),
@@ -238,6 +253,7 @@ export const {
   useGetCustomerAdviceRecordsQuery,
   useGetAdviceRecordsQuery,
   useGetAdviceRecordQuery,
+  useLazyGetAdviceInForceQuery,
   useCreateAdviceRecordMutation,
   useSaveAdviceRecordMutation,
   useDiscardAdviceRecordMutation,

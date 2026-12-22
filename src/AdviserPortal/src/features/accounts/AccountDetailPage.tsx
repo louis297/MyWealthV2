@@ -36,6 +36,14 @@ import {
   useRebalanceAccountMutation,
   useUnassignPortfolioMutation,
 } from "@/features/portfolios/portfoliosApi";
+import {
+  AdviceLinkLines,
+  AssignAdviceFields,
+  EarlierAssignments,
+  LinkAdviceButton,
+  NeedsAdviceSentence,
+  useAssignAdvice,
+} from "@/features/portfolios/AssignmentAdvice";
 import { shortDay } from "@/features/orders/orderLabels";
 import { rateLine } from "@/features/transactions/fxFormat";
 import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
@@ -651,6 +659,7 @@ export function AccountSettingsTab() {
   const [unassignPortfolio] = useUnassignPortfolioMutation();
   const [rebalanceAccount] = useRebalanceAccountMutation();
   const [portfolioId, setPortfolioId] = useState("");
+  const advice = useAssignAdvice(data.customerId, data.id);
   const [assignStatus, setAssignStatus] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
@@ -699,10 +708,12 @@ export function AccountSettingsTab() {
       return;
     }
     try {
-      const result = await assignPortfolio({ accountId: id, portfolioId }).unwrap();
+      const result = await assignPortfolio({ accountId: id, portfolioId, ...advice.body }).unwrap();
       setConflict(false);
+      advice.clear();
       onProposal(result);
     } catch (error: unknown) {
+      advice.onRefused(error);
       setAssignStatus(null);
       setConflict(false);
       setMessages(problemMessages(error));
@@ -710,6 +721,7 @@ export function AccountSettingsTab() {
   }
 
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
+  const followed = portfolioChoices.data?.items.find((item) => item.id === assignment.data?.portfolioId);
 
   if (!isCustodial(data)) {
     return <Navigate to={`/accounts/${data.id}`} replace />;
@@ -729,32 +741,50 @@ export function AccountSettingsTab() {
               <Button type="button" variant="outline" onClick={() => void onRebalance()}>
                 Rebalance
               </Button>
+              <LinkAdviceButton customerId={data.customerId} accountId={data.id} />
             </div>
           ) : (
-            <FieldRow>
-              <SelectField
-                id="account-portfolio"
-                width="long"
-                label="Portfolio"
-                value={portfolioId}
-                onChange={(event) => setPortfolioId(event.target.value)}
-              >
-                <SelectItem value="">Select a portfolio</SelectItem>
-                {(portfolioChoices.data?.items ?? [])
-                  .filter((item) => item.isActive)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-              </SelectField>
-              <Button type="button" onClick={() => void onAssign()} disabled={!portfolioId}>
-                Assign
-              </Button>
-            </FieldRow>
+            <div className="flex flex-col gap-3">
+              <NeedsAdviceSentence months={advice.months} />
+              <FieldRow>
+                <SelectField
+                  id="account-portfolio"
+                  width="long"
+                  label="Portfolio"
+                  value={portfolioId}
+                  onChange={(event) => setPortfolioId(event.target.value)}
+                >
+                  <SelectItem value="">Select a portfolio</SelectItem>
+                  {(portfolioChoices.data?.items ?? [])
+                    .filter((item) => item.isActive)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                </SelectField>
+                <Button type="button" onClick={() => void onAssign()} disabled={!portfolioId || !advice.ready}>
+                  Assign
+                </Button>
+              </FieldRow>
+              <AssignAdviceFields advice={advice} portfolioId={portfolioId} />
+            </div>
           )}
+          {locked && followed ? (
+            <p className="text-sm">
+              {"This account follows the portfolio "}
+              <Link to={`/portfolios/${followed.id}`} className={recordLinkClass}>
+                {followed.name}
+              </Link>
+              .
+            </p>
+          ) : null}
           {locked ? <AssignmentRebalanceLine rebalance={assignment.data?.rebalance ?? null} /> : null}
+          {locked && assignment.data?.advice ? (
+            <AdviceLinkLines customerId={data.customerId} advice={assignment.data.advice} />
+          ) : null}
           {assignStatus ? <p>{assignStatus}</p> : null}
+          <EarlierAssignments customerId={data.customerId} accountId={data.id} />
         </Section>
       ) : null}
       {isCustodial(data) ? (
