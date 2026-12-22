@@ -12,12 +12,10 @@ public class RiskQuestionnaires : IEndpointGroup
     public static string RoutePrefix => "/tenants/{tenantId:guid}/risk-questionnaire";
 
     /// <summary>R1: everyone of the firm but a Customer, and a SystemAdmin.</summary>
-    private static readonly AuthorizationPolicy Read = AnyOf(
-        Policies.TenantsManage, Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage);
+    private static readonly AuthorizationPolicy Read = AnyOf(Policies.TenantsManage, Policies.AdviceRead);
 
     /// <summary>R1: a ComplianceOfficer reads the questionnaire and does not try answers.</summary>
-    private static readonly AuthorizationPolicy Preview =
-        AnyOf(Policies.TenantsManage, Policies.CustomersManage, Policies.CustomersManageOwn);
+    private static readonly AuthorizationPolicy Preview = AnyOf(Policies.TenantsManage, Policies.AdviceManage);
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {

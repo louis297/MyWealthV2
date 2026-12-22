@@ -6,7 +6,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 
 /// <summary>Risk-profiles R1, R7, R14: <c>GET /tenants/{tenantId}/risk-questionnaire</c>, the current version, and
 /// <c>GET …/versions/{number}</c>, the version with <paramref name="Number"/>.</summary>
-[Authorize(Policy = Policies.TenantsManage + "," + Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
+[Authorize(Policy = Policies.TenantsManage + "," + Policies.AdviceRead)]
 public record GetRiskQuestionnaireQuery(Guid TenantId, int? Number = null) : IRequest<RiskQuestionnaireDto>;
 
 public class GetRiskQuestionnaireQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)

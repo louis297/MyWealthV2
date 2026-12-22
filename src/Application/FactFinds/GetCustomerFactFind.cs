@@ -7,7 +7,7 @@ using MyWealthV2.Application.Users;
 namespace MyWealthV2.Application.FactFinds;
 
 /// <summary>Fact-finds R1, R23, R24: <c>GET /users/customers/{customerId}/fact-find</c>.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
+[Authorize(Policy = Policies.AdviceRead)]
 public record GetCustomerFactFindQuery(Guid CustomerId) : IRequest<FactFindDto>;
 
 public class GetCustomerFactFindQueryHandler(

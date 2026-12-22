@@ -102,7 +102,9 @@ public static class DependencyInjection
                      Policies.ComplianceOfficersManage,
                      Policies.DueDiligenceManage,
                      Policies.DueDiligenceRegister,
-                     Policies.RelianceArrangementsManage
+                     Policies.RelianceArrangementsManage,
+                     Policies.AdviceRead,
+                     Policies.AdviceManage
                  })
         {
             var name = policy;

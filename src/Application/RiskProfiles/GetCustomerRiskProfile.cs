@@ -6,7 +6,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 
 /// <summary>Risk-profiles R2, R27 to R29: <c>GET /users/customers/{customerId}/risk-profile</c>. A Customer with no assessment
 /// reads as an empty list, not as a 404.</summary>
-[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn + "," + Policies.DueDiligenceManage)]
+[Authorize(Policy = Policies.AdviceRead)]
 public record GetCustomerRiskProfileQuery(Guid CustomerId) : IRequest<CustomerRiskProfileDto>;
 
 public class GetCustomerRiskProfileQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
