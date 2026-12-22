@@ -87,7 +87,25 @@ public class RiskProfileAssessment : BaseAuditableEntity
     /// <summary>R21, R23: why <paramref name="answers"/>, <paramref name="profile"/> and <paramref name="reason"/> cannot be
     /// recorded on <paramref name="version"/>; empty when they can.</summary>
     public static IReadOnlyList<RiskProfileRefusal> Refusals(
-        RiskQuestionnaireVersion version, IReadOnlyList<RiskAnswerChoice> answers, string? profile, string? reason) => [];
+        RiskQuestionnaireVersion version, IReadOnlyList<RiskAnswerChoice> answers, string? profile, string? reason)
+    {
+        if (version.AnswersRefusal(answers) is { } refusal)
+        {
+            return [refusal];
+        }
+
+        var workedOut = version.Outcome(answers).WorkedOutProfile;
+        var set = profile is null ? workedOut : version.ProfileNamed(profile);
+        if (set is null)
+        {
+            return [new RiskProfileRefusal(nameof(Profile), ProfileMessage)];
+        }
+
+        var reasonFits = set == workedOut
+            ? reason is null
+            : RiskQuestionnaireContent.Normalise(reason) is { Length: <= TextMaxLength };
+        return reasonFits ? [] : [new RiskProfileRefusal(nameof(Reason), ReasonMessage)];
+    }
 
     /// <summary>R21 to R25: the assessment whole. A null <paramref name="profile"/> sets the worked-out one. What cannot be
     /// recorded throws a <see cref="DomainException"/>.</summary>
@@ -102,24 +120,78 @@ public class RiskProfileAssessment : BaseAuditableEntity
         int recordedByUserId,
         DateTimeOffset recordedAt)
     {
-        var first = version.ProfilesInOrder()[0];
-        return new RiskProfileAssessment { Version = version, ScoreProfile = first, WorkedOutProfile = first, Profile = first };
+        if (Refusals(version, answers, profile, reason).FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        var trimmedNote = RiskQuestionnaireContent.Normalise(note);
+        if (trimmedNote is { Length: > TextMaxLength })
+        {
+            throw new DomainException(NoteMessage);
+        }
+
+        var outcome = version.Outcome(answers);
+        var assessment = new RiskProfileAssessment
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = version.TenantId,
+            CustomerId = customerId,
+            Version = version,
+            StatedOn = statedOn,
+            Score = outcome.Score,
+            ScoreProfile = outcome.ScoreProfile,
+            Ceiling = outcome.Ceiling,
+            WorkedOutProfile = outcome.WorkedOutProfile,
+            Profile = profile is null ? outcome.WorkedOutProfile : version.ProfileNamed(profile)!,
+            Reason = RiskQuestionnaireContent.Normalise(reason),
+            Note = trimmedNote,
+            RecordedByUserId = recordedByUserId,
+            RecordedAt = recordedAt
+        };
+        assessment._answers.AddRange(answers.Select(choice => RiskProfileAssessmentAnswer.Create(
+            version.TenantId, version.Questions.Single(question => question.Number == choice.Question), version.AnswerOf(choice)!)));
+        return assessment;
     }
 
     /// <summary>R26: marks the assessment as recorded by mistake. It keeps everything it holds.</summary>
     public void Withdraw(int withdrawnByUserId, DateTimeOffset withdrawnAt, string? note)
     {
+        if (IsWithdrawn)
+        {
+            throw new DomainException(WithdrawnMessage);
+        }
+
+        if (RiskQuestionnaireContent.Normalise(note) is not { Length: <= TextMaxLength } trimmed)
+        {
+            throw new DomainException(WithdrawalNoteMessage);
+        }
+
+        WithdrawnByUserId = withdrawnByUserId;
+        WithdrawnAt = withdrawnAt;
+        WithdrawalNote = trimmed;
     }
 
     /// <summary>R25: the answers in the order of the questions.</summary>
-    public IReadOnlyList<RiskProfileAssessmentAnswer> AnswersInOrder() => [];
+    public IReadOnlyList<RiskProfileAssessmentAnswer> AnswersInOrder() =>
+        _answers.OrderBy(answer => answer.Question.Number).ToList();
 
     /// <summary>R17: the numbers of the questions whose answer has the ceiling, rising; empty without one.</summary>
-    public IReadOnlyList<int> CeilingFrom() => [];
+    public IReadOnlyList<int> CeilingFrom() =>
+        Version.Outcome(_answers.Select(row => new RiskAnswerChoice(row.Question.Number, row.Answer.Number)).ToList()).CeilingFrom;
 
     /// <summary>R28: where the profile set lies against the worked-out one.</summary>
-    public RiskProfileDeparture Departure() => RiskProfileDeparture.None;
+    public RiskProfileDeparture Departure() => DepartureOf(Profile.Position, WorkedOutProfile.Position);
+
+    /// <summary>R28: the same from the places of the two profiles in the list of the version.</summary>
+    public static RiskProfileDeparture DepartureOf(int profilePosition, int workedOutPosition) =>
+        profilePosition.CompareTo(workedOutPosition) switch
+        {
+            < 0 => RiskProfileDeparture.Lower,
+            0 => RiskProfileDeparture.None,
+            _ => RiskProfileDeparture.Higher
+        };
 
     /// <summary>R28: whether the profile set is above the ceiling.</summary>
-    public bool AboveCeiling() => false;
+    public bool AboveCeiling() => Ceiling is not null && Profile.Position > Ceiling.Position;
 }
