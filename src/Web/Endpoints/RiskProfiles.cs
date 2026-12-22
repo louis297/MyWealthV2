@@ -12,13 +12,30 @@ public class RiskProfiles : IEndpointGroup
 {
     public static string RoutePrefix => "/users/customers/{customerId:guid}/risk-profile";
 
+    /// <summary>R2: a ComplianceOfficer reads and does not write.</summary>
+    private static readonly AuthorizationPolicy Read =
+        AnyOf(Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage);
+
     /// <summary>R2, R3: the Customer's Adviser or a TenantAdmin.</summary>
     private static readonly AuthorizationPolicy Write = AnyOf(Policies.CustomersManage, Policies.CustomersManageOwn);
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        groupBuilder.MapGet(GetCustomerRiskProfile).RequireAuthorization(Read);
+        groupBuilder.MapGet(GetCustomerRiskProfileAssessment, "assessments/{assessmentId:guid}").RequireAuthorization(Read);
         groupBuilder.MapPost(RecordRiskProfileAssessment, "assessments").RequireAuthorization(Write);
     }
+
+    [EndpointSummary("Get a customer's risk profile")]
+    [EndpointDescription("The current assessment, which is the one in force with the latest stated day, and one line for every assessment, withdrawn ones too. A Customer with no assessment reads as an empty list.")]
+    public static async Task<Ok<CustomerRiskProfileDto>> GetCustomerRiskProfile(ISender sender, Guid customerId) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerRiskProfileQuery(customerId)));
+
+    [EndpointSummary("Get a risk profile assessment of a customer")]
+    [EndpointDescription("One assessment with each question, the answer chosen, the score, the ceiling, the profile set and the reason. departure, aboveCeiling and profileOnList say what the record holds, not that it is right or wrong.")]
+    public static async Task<Ok<RiskProfileAssessmentDto>> GetCustomerRiskProfileAssessment(
+        ISender sender, Guid customerId, Guid assessmentId) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerRiskProfileAssessmentQuery(customerId, assessmentId)));
 
     [EndpointSummary("Record a risk profile assessment of a customer")]
     [EndpointDescription("One answer to each question of the firm's current questionnaire, with the day the Customer gave them. A null profile sets the one the answers give; another one needs a reason. An assessment is never changed: a change is a new one.")]
