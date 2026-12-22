@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
@@ -85,6 +86,14 @@ internal static class OrderReader
 
         // R15: a Customer reads neither the memo, the cancel note nor the send attempts.
         var customerView = currentUser.Role == UserRole.Customer;
+        // Advice-assignments R22: a Customer does not read a withdrawn record.
+        var adviceIds = rows.Select(row => row.AdviceRecordId).OfType<int>().Distinct().ToList();
+        var advice = adviceIds.Count == 0
+            ? []
+            : await db.AdviceRecords.AsNoTracking()
+                .Where(row => adviceIds.Contains(row.Id) && (!customerView || row.Status == AdviceRecordStatus.Given))
+                .ToDictionaryAsync(
+                    row => row.Id, row => new AdviceRecordRefDto(row.PublicId, row.Title, row.GivenOn), cancellationToken);
         return rows.Select(row =>
         {
             var orderFills = fills[row.Id].ToList();
@@ -122,6 +131,7 @@ internal static class OrderReader
                 RejectReason = row.RejectReason?.ToString(),
                 // Rebalances R27: every caller who reads the order sees its rebalance, the Customer included.
                 RebalanceId = row.RebalanceId is int rebalanceId ? rebalances[rebalanceId] : null,
+                AdviceRecord = row.AdviceRecordId is int adviceRecordId ? advice.GetValueOrDefault(adviceRecordId) : null,
                 CancelRequest = row.CancelRequestedAt is { } requestedAt
                     ? new OrderCancelRequestDto(
                         row.CancelRequestedByUserId is int by ? users[by] : null,

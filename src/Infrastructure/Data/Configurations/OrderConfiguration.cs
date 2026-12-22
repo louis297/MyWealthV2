@@ -78,6 +78,12 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(order => order.RebalanceId)
             .HasFilter("[RebalanceId] IS NOT NULL")
             .HasDatabaseName("IX_Orders_RebalanceId");
+        builder.HasOne<AdviceRecord>()
+            .WithMany()
+            .HasForeignKey(order => order.AdviceRecordId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Orders_AdviceRecords_TenantId_AdviceRecordId");
         builder.HasMany(order => order.Fills)
             .WithOne()
             .HasForeignKey(fill => fill.OrderId)

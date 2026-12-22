@@ -28,6 +28,9 @@ public sealed class PlaceOrderCommand : IRequest<IdempotentResult>
 
     public string? Memo { get; init; }
 
+    /// <summary>Advice-assignments R21: a given advice record of the Customer that the order comes from, or none.</summary>
+    public Guid? AdviceRecordId { get; init; }
+
     /// <summary>May be sent, and must then be <c>Market</c> (R6).</summary>
     public string? Type { get; init; }
 
@@ -133,14 +136,7 @@ public class PlaceOrderCommandHandler(
         var key = Guid.Parse(request.IdempotencyKey!);
         var method = request.RequestMethod ?? "POST";
         var path = request.RequestPath ?? DefaultPath;
-        var hash = TransactionRequestHash.Compute(method, path, new
-        {
-            accountId = request.AccountId,
-            instrumentId = request.InstrumentId,
-            side = request.Side?.Trim().ToLowerInvariant(),
-            quantity = request.Quantity,
-            memo = request.Memo
-        });
+        var hash = TransactionRequestHash.Compute(method, path, BusinessBody(request));
 
         IdempotentResult? result = null;
         try
@@ -163,6 +159,24 @@ public class PlaceOrderCommandHandler(
         }
 
         return result!;
+    }
+
+    /// <summary>What the Idempotency-Key covers. The advice record is in it only when it is sent, so the hash of an order that
+    /// names none is the one it was before the field existed.</summary>
+    private static object BusinessBody(PlaceOrderCommand request)
+    {
+        var side = request.Side?.Trim().ToLowerInvariant();
+        return request.AdviceRecordId is { } adviceRecordId
+            ? new
+            {
+                accountId = request.AccountId, instrumentId = request.InstrumentId, side, quantity = request.Quantity,
+                memo = request.Memo, adviceRecordId
+            }
+            : new
+            {
+                accountId = request.AccountId, instrumentId = request.InstrumentId, side, quantity = request.Quantity,
+                memo = request.Memo
+            };
     }
 
     private async Task<IdempotentResult> PlaceAsync(
@@ -194,18 +208,36 @@ public class PlaceOrderCommandHandler(
             new OrderCheckServices(db, currencies, connections, marketData, prices),
             accountId, request.InstrumentId!.Value, OrderBodyRules.Side(request.Side!), request.Quantity!.Value, now, cancellationToken);
 
+        var adviceRecordId = await AdviceRecordAsync(quote.Account, request.AdviceRecordId, cancellationToken);
         var order = Order.Place(
             tenantId, quote.Account.Id, quote.Instrument.Id, quote.Side, quote.Quantity, quote.Currency, quote.ReferencePrice,
             quote.ReferencePriceDate, quote.Fees, quote.Connection, request.Memo,
             currentUser.Person?.Id ?? throw new ForbiddenAccessException(), now,
             settlementAccount: await SettlementAccountAsync(tenantId, quote, cancellationToken),
-            safekeepingAccount: await Custodian.OrderSafekeeping.ActiveAsync(db, tenantId, quote.Currency, cancellationToken));
+            safekeepingAccount: await Custodian.OrderSafekeeping.ActiveAsync(db, tenantId, quote.Currency, cancellationToken),
+            adviceRecordId: adviceRecordId);
         db.Orders.Add(order);
         var body = JsonSerializer.Serialize(new { id = order.PublicId });
         db.IdempotencyRecords.Add(IdempotencyRecord.Create(tenantId, key, method, path, hash, 201, body, now));
         await db.SaveChangesAsync(cancellationToken);
         return new IdempotentResult(201, body);
     }
+
+    /// <summary>Advice-assignments R21: the record the order names, one of the account's Customer that is given now; else 400
+    /// with one message for every reason.</summary>
+    private async Task<int?> AdviceRecordAsync(Account account, Guid? adviceRecordId, CancellationToken cancellationToken) =>
+        adviceRecordId is null
+            ? null
+            : await db.AdviceRecords
+                  .Where(row => row.PublicId == adviceRecordId && row.TenantId == account.TenantId
+                                && row.CustomerId == account.CustomerId && row.Status == AdviceRecordStatus.Given)
+                  .Select(row => (int?)row.Id)
+                  .SingleOrDefaultAsync(cancellationToken)
+              ?? throw new ValidationException([
+                  new ValidationFailure(
+                      nameof(PlaceOrderCommand.AdviceRecordId),
+                      "AdviceRecordId must be a given advice record of the account's customer.")
+              ]);
 
     /// <summary>Trade-settlement R3: the Tenant's active client money account in the Account's currency, when the
     /// Instrument is quoted in that currency and the broker connection holds the broker's bank account for it.

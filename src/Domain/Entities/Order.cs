@@ -146,6 +146,10 @@ public class Order : BaseAuditableEntity
     /// <summary>Rebalances R15, R27: the rebalance that placed the order; null on a person's order.</summary>
     public int? RebalanceId { get; private set; }
 
+    /// <summary>Advice-assignments R21: the given advice record a person said the order comes from, or none. Set at the
+    /// placement and never changed.</summary>
+    public int? AdviceRecordId { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R14: <c>Placed</c>, <c>Working</c> or <c>PartlyFilled</c>.</summary>
@@ -185,7 +189,8 @@ public class Order : BaseAuditableEntity
         Guid? publicId = null,
         ClientMoneyAccount? settlementAccount = null,
         int? rebalanceId = null,
-        SafekeepingAccount? safekeepingAccount = null)
+        SafekeepingAccount? safekeepingAccount = null,
+        int? adviceRecordId = null)
     {
         if (quantity <= 0m || decimal.Round(quantity, QuantityDecimals) != quantity)
         {
@@ -233,7 +238,8 @@ public class Order : BaseAuditableEntity
             PlacedByUserId = placedByUserId,
             PlacedAt = placedAt.ToUniversalTime(),
             PublicId = publicId ?? Guid.NewGuid(),
-            RebalanceId = rebalanceId
+            RebalanceId = rebalanceId,
+            AdviceRecordId = adviceRecordId
         };
         if (settlementAccount is not null)
         {

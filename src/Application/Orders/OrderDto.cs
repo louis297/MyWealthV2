@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
@@ -72,6 +73,10 @@ public sealed class OrderDto
 
     /// <summary>Rebalances R27: the rebalance that placed the order; null on a person's order.</summary>
     public required Guid? RebalanceId { get; init; }
+
+    /// <summary>Advice-assignments R22: the advice record the order comes from, or null. Null for a Customer when the record
+    /// is withdrawn since.</summary>
+    public required AdviceRecordRefDto? AdviceRecord { get; init; }
 
     public required string RowVersion { get; init; }
 }
