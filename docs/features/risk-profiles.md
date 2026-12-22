@@ -1,6 +1,6 @@
 ---
 title: "Risk profiles"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-22
@@ -53,7 +53,7 @@ It compares a profile with no portfolio (AD3, AD4), it says nothing about when a
 
 New: the tables `RiskQuestionnaireVersions`, `RiskQuestionnaireProfiles`, `RiskQuestionnaireQuestions`, `RiskQuestionnaireAnswers`, `RiskProfileAssessments` and `RiskProfileAssessmentAnswers` (one script); ten routes (§8); four glossary terms. No permission, problem code, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-22).** It is not a build contract. The twenty-two points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-22), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec claims that a questionnaire measures what it asks about, that a score is right, or that a profile suits a Customer (roadmap P1, P6). The starting questionnaire of §4.3 was invented for this spec, and nobody has tested it.
 
@@ -678,9 +678,9 @@ Not read:
 
 Nothing read says how risk tolerance is asked or scored, which profiles a firm has, or that a questionnaire is needed at all. The guide of the CFA Institute says so of every market it looked at: regulators "have not historically prescribed validity, reliability, design, or interpretation guidelines related to risk-profiling tools". The shape of this spec is a choice.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-two were confirmed as recommended on 2026-12-22, with the acceptance.
 
 1. **The list of profiles is part of a version of the questionnaire** (R5, R6; the item says "two settings of a Tenant"). Recommended: one document, written in one request. The ranges and the ceilings of a questionnaire name profiles, so a list that is written by itself can leave the questionnaire naming a profile that is gone, and no assessment could be recorded until someone wrote the questionnaire again. In one document the two cannot disagree. AD3 and AD9 read the list from the current version. Alternative: `riskProfiles` on the tenant item, written with `PUT /tenants/{id}` as the risk ratings are, and a rule for a questionnaire that is out of step with it.
 2. **Every write is a new version, in effect at once** (R6, R12; roadmap Q6 says "dated versions that never change once used, as a fee schedule has"). Recommended: a number and the time of writing. A fee schedule takes effect on a later day so that no day is charged at a rate written after it; an assessment names its version, so nothing of the kind can happen here. Alternative: a version with an `effectiveFrom` after today, which a firm would have to wait a day for; or a draft that a SystemAdmin publishes, which is one more state and lets a questionnaire be tried before it is used.
@@ -758,12 +758,12 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-22). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 2: accepted. AD2: its spec and what it decided. §8: Q6 and Q7 are written as rules, with Q16 for a risk profile and Q4, Q11 and Q15 as far as they concern one, with the rule ids; Q6 and Q7 are refined by points 1 and 2. §5.1: the score of the example. With the code: §1.1 and §3, what the platform holds |
-| [tenants.md](tenants.md) | A new rule R32: the risk questionnaire as a sub-resource, `/tenants/{tenantId}/risk-questionnaire`, with who writes and who reads, and that the item of a Tenant gains no field. §8: the routes. History row |
+| [tenants.md](tenants.md) | A new rule R32: the risk questionnaire as a sub-resource, `/tenants/{tenantId}/risk-questionnaire`, with who writes and who reads, and that the item of a Tenant gains no field. §8: the sub-resource. History row |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a new entry, the risk profile, with its routes, who records and what the Customer reads. §8: the sub-resource. History row |
 | [compliance-role.md](compliance-role.md) | R10: `due-diligence.manage` is also a name on the two reads under `/users/customers/{customerId}/risk-profile` and on the two reads of a questionnaire, and on none of the writes or the preview. History row |
 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | None. R1 here follows its R3: a caller who is not a SystemAdmin reads the Tenant of their token, and another id is 404 |
@@ -771,12 +771,12 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | [due-diligence-decision.md](due-diligence-decision.md), [due-diligence-file-and-register.md](due-diligence-file-and-register.md), [due-diligence-reliance.md](due-diligence-reliance.md), [account-monitoring.md](account-monitoring.md) | None. Checked at acceptance: no read, file, register or rule of them takes anything of a questionnaire or an assessment (R33) |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefixes `/users` and `/tenants`, with "no page calls it yet" |
 | [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal.md](../adviser-portal/adviser-portal.md), [back-office.md](../backoffice/back-office.md) | None. Checked at acceptance: no page reads or writes a questionnaire or an assessment before AD6 |
-| [api-design.md](../api-design.md) | §6: the Tenants row and the Customers row each gain the sub-resource. §7: the ten routes, the items, the 400 and 409 cases. §3.1: no row changes; the owner notes of `tenants.manage` and `due-diligence.manage` name the routes. Change log |
+| [api-design.md](../api-design.md) | §6: the Tenants row and the Customers row each gain the sub-resource. §7.3 and §7.4: the ten routes, the items, the 400 and 409 cases. §3.1: no row changes; the owner notes of `tenants.manage` and `due-diligence.manage` name the routes. Change log |
 | [domain-model.md](../domain-model.md) | A new section §8.43: `RiskQuestionnaireVersion` with its profiles, questions and answers, `RiskOutcome`, `RiskProfileAssessment` and the two enums. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.39 for the six tables. Change log |
-| [glossary.md](../glossary.md) | The four terms: accepted, not landed. "Risk rating": not a risk profile. "Customer": has none, one or many risk profile assessments. "Fact find": the risk profile is a record beside it |
+| [glossary.md](../glossary.md) | The four terms: accepted, not landed. "Risk rating": not a risk profile. "Customer": has none, one or many risk profile assessments. "Fact find": the risk profile is a record of its own beside it |
 | `laws/INDEX.md` (not in the repository) | Changed with this spec, on 2026-12-22: what was read for it, and the FMA information sheet on customer vulnerability under "Missing" |
-| [function-plan.md](../function-plan.md) §7 | The row "Advice documents / SoA": the spec of the risk profile is accepted and not built. With the code: §3, what is built |
+| [function-plan.md](../function-plan.md) §7 | The row "Advice documents / SoA": the spec of the risk profile is accepted and not built. History row. With the code: §3, what is built |
 | [future-plans.md](../future-plans.md) §14 | AD2 has a spec and its state |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD2 accepted, not landed. "Current work" of the README names this spec as open |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | The three requests of this spec among those that print no value |
@@ -788,3 +788,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-22 | Written, for review. Twenty-two points wait for confirmation |
+| 2026-12-22 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed |

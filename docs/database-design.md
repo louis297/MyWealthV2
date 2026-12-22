@@ -428,6 +428,7 @@ Beyond PK / unique constraints already listed:
 0092_compliance_role.sql                    -- CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
 0093_due_diligence_reliance.sql             -- RelianceArrangements; Method 0-4, the arrangement and the verification records on DueDiligenceVerifications; WithRecords on DueDiligenceVerificationDocuments; review reason Kind 0-8 with RelianceArrangementId; Form and the arrangement on DueDiligenceFileExports
 0094_fact_finds.sql                         -- FactFinds, FactFindVersions, FactFindLines, FactFindGoals, FactFindVersionGoals
+0095_risk_profiles.sql                      -- not written yet (accepted 2026-12-22): RiskQuestionnaireVersions, RiskQuestionnaireProfiles, RiskQuestionnaireQuestions, RiskQuestionnaireAnswers, RiskProfileAssessments, RiskProfileAssessmentAnswers
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1005,6 +1006,19 @@ Feature spec: [features/fact-finds.md](features/fact-finds.md) §6. Script `0094
 
 All FKs RESTRICT. No back-fill: a Customer without a row has no fact find. That a line or a goal is in a version whose part has a stated day, and that a version names only goals of its own fact find, are held by the domain: the rows are in other tables. The content is plain columns; nothing encrypts it in the application.
 
+### 11.39 Risk profiles (accepted 2026-12-22, not landed)
+
+Feature spec: [features/risk-profiles.md](features/risk-profiles.md) §6. Script `0095_risk_profiles.sql`, not written yet; the number is the next free one when it is built. It adds six tables:
+
+- `RiskQuestionnaireVersions` — `Id`, `TenantId` (FK `Tenants`), `Number int` (CHECK `≥ 1`; UQ `(TenantId, Number)`), `Name nvarchar(100)`, audit. UQ `(TenantId, Id)`. No PublicId: a version is reached through its Tenant and its number.
+- `RiskQuestionnaireProfiles` — `Id`, `TenantId`, `VersionId` (tenant composite FK), `Position int` (0 to 9; UQ `(VersionId, Position)`), `Name nvarchar(50)` (UQ `(VersionId, Name)`), `Description nvarchar(500) NULL`, `ScoreFrom int NULL` (0 to 4000). UQ `(TenantId, Id)`.
+- `RiskQuestionnaireQuestions` — `Id`, `TenantId`, `VersionId` (tenant composite FK), `Number int` (1 to 40; UQ `(VersionId, Number)`), `Kind int` (0 `Tolerance`, 1 `Capacity`), `Text nvarchar(300)`. UQ `(TenantId, Id)`.
+- `RiskQuestionnaireAnswers` — `Id`, `TenantId`, `QuestionId` (tenant composite FK), `Number int` (1 to 6; UQ `(QuestionId, Number)`), `Text nvarchar(200)`, `Score int NULL` (0 to 100), `CeilingProfileId NULL` (tenant composite FK to `RiskQuestionnaireProfiles`). CHECK not both `Score` and `CeilingProfileId`. UQ `(TenantId, Id)`.
+- `RiskProfileAssessments` — `Id`, `PublicId` (unique), `TenantId`, `CustomerId` (FK `(TenantId, CustomerId)` → `Users (TenantId, Id)`), `VersionId` (tenant composite FK), `StatedOn date`, `Score int` (CHECK `≥ 0`), `ScoreProfileId`, `CeilingProfileId NULL`, `WorkedOutProfileId`, `ProfileId` (each a tenant composite FK to `RiskQuestionnaireProfiles`), `Reason nvarchar(1000) NULL` (CHECK set exactly when `ProfileId <> WorkedOutProfileId`), `Note nvarchar(1000) NULL`, `RecordedByUserId` and `RecordedAt`, `WithdrawnByUserId NULL`, `WithdrawnAt NULL` and `WithdrawalNote nvarchar(1000) NULL` (all three set or all null; both users by tenant composite FK), audit, `RowVersion`. UQ `(TenantId, Id)`. Index `(CustomerId, StatedOn)`.
+- `RiskProfileAssessmentAnswers` — PK `(AssessmentId, QuestionId)`, `AnswerId`, `TenantId`, tenant composite FKs to the assessment, the question and the answer.
+
+All FKs RESTRICT, and each FK column that no key leads with has an index. No back-fill: a Tenant without a row has the starting questionnaire, which is stored for it the first time an assessment or a write of a version needs the row, and a Customer without a row has no assessment. The rows of a version are never updated; an assessment names its profiles by those rows and reads their names from them. These are held by the domain, since the rows are in other tables: a tolerance answer has a score and a capacity answer has none; the ceiling of an answer is a profile of the answer's own version; an assessment answers every question of its version once, with an answer of that question; the four profiles of an assessment are profiles of its version. The content is plain columns; nothing encrypts it in the application.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1084,6 +1098,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-17 | `0093` | Reliance (§11.37) landed: the script is written as §11.37 says, in one transaction, with the statements that name a new column run through `EXEC`. The CHECKs are `CK_RelianceArrangements_Direction`, `_Basis`, `_OverseasEquivalent`, `_Note`, `_End` and `_EndedOn`; on `DueDiligenceVerifications` `CK_…_Method` (0 to 4) and `CK_…_SourceReference` (2 or 4) dropped and added again, with `CK_…_Reliance`, `_RecordsRequest`, `_RecordsReceipt`, `_Records`, `_RecordsNote` and `_RecordsOrder`; `CK_DueDiligenceReviewReasons_Kind` (0 to 8) and `_Detail` dropped and added again; `CK_DueDiligenceFileExports_Form`, `_Reliance` and `_RequestedOn`; defaults `DF_DueDiligenceVerificationDocuments_WithRecords` and `DF_DueDiligenceFileExports_Form`. No FK to `Tenants`: the composite FKs to `Users` hold the Tenant |
 | 2026-12-22 | `0094`, not written yet | Fact finds (§11.38): tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals` and `FactFindVersionGoals`. Accepted, not landed; the number is the next free one when it is built ([features/fact-finds.md](features/fact-finds.md) §6) |
 | 2026-12-22 | `0094` | Fact finds (§11.38) landed: the script is written as §11.38 says. The CHECKs are `CK_FactFindVersions_Number`, `_SavingsPerYear` (both or neither), `_SavingsPerYearAmount`, `_Situation`, `_Needs` and `_Experience`; `CK_FactFindLines_Position`, `_Kind` and `_Amount`; `CK_FactFindVersionGoals_Position`, `_AmountCurrency` (both or neither), `_Amount` and `_Importance`. The index is `IX_FactFindVersionGoals_GoalId` |
+| 2026-12-22 | `0095`, not written yet | Risk profiles (§11.39): tables `RiskQuestionnaireVersions`, `RiskQuestionnaireProfiles`, `RiskQuestionnaireQuestions`, `RiskQuestionnaireAnswers`, `RiskProfileAssessments` and `RiskProfileAssessmentAnswers`. Accepted, not landed; the number is the next free one when it is built ([features/risk-profiles.md](features/risk-profiles.md) §6) |
 
 ---
 

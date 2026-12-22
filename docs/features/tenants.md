@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-13
-last_updated: 2026-12-18
+last_updated: 2026-12-22
 related:
   - account-monitoring.md
   - ../function-plan.md
@@ -23,6 +23,7 @@ related:
   - period-close.md
   - due-diligence-file-and-register.md
   - compliance-role.md
+  - risk-profiles.md
 ---
 
 # Tenants
@@ -125,6 +126,7 @@ Settings and sub-resources added by later specs. Disable and enable touch none o
 | R29 | **Monitoring settings** (accepted 2026-12-16, landed 2026-12-16). The item carries `monitoring`: `{ rules, expectedDepositsPercent, inAndOutDays, inAndOutPercent, newPayeeDays }`: the monitoring rules the check works out, and their numbers for each band of risk rating. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a), and only by a caller who holds `tenants.manage` or `monitoring-alerts.manage`: for any other caller, an Adviser among them, the field is left out. `POST /tenants` and `PUT /tenants/{id}` take an optional `monitoring`: omitted or `null` gives the starting value on create and leaves the settings unchanged on update; when it is sent it replaces the settings, and all five members must be in it. A wrong shape → 400 `errors.Monitoring`. `Tenant.Monitoring` and `SetMonitoring`; `Tenant.Create` gives the starting value, and the script of that spec gives it to every Tenant that exists. A write of the settings changes no alert and starts no check. Field rules: [account-monitoring.md](account-monitoring.md) R30 to R33. |
 | R30 | **Record keeping settings** (accepted 2026-12-16, landed 2026-12-17). The item carries `recordKeeping`: `{ retentionYears, reviewOverdueDays }`: the years after the end of a business relationship for which the firm keeps its records (5 to 50), and the days after which a due diligence record that is due for review is overdue (1 to 365). It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a), by every caller who reads the item. `POST /tenants` and `PUT /tenants/{id}` take an optional `recordKeeping`: omitted or `null` gives the starting value on create, 5 and 30, and leaves the settings unchanged on update; when it is sent it replaces the settings, and both members must be in it. A wrong shape → 400 `errors.RecordKeeping`. `Tenant.RecordKeeping` and `SetRecordKeeping`; `Tenant.Create` gives the starting value, and the script of that spec gives it to every Tenant that exists. A write of the settings writes nothing else: the keep-until day and "overdue" are worked out at each read. Field rules: [due-diligence-file-and-register.md](due-diligence-file-and-register.md) R11 to R13. |
 | R31 | **Reserved compliance** (accepted 2026-12-17, landed 2026-12-17). The item carries `compliance`: `{ reserved }`, `true` or `false`: whether only a ComplianceOfficer of the Tenant holds the eight compliance permissions. While it is `false` a TenantAdmin holds them too; while it is `true` a TenantAdmin of the Tenant holds none of them and every other permission as before. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a), by every caller who reads the item. `POST /tenants` and `PUT /tenants/{id}` take an optional `compliance`: omitted or `null` gives `false` on create and leaves the setting unchanged on update; when it is sent it must hold `reserved` as a boolean and nothing else, else 400 `errors.Compliance`. `"reserved": true` is taken only for a Tenant with an `Active` ComplianceOfficer, else 400 `errors.Compliance`, so a Tenant is created with `false`. `Tenant.ComplianceReserved`, `ReserveCompliance(hasActiveOfficer)` and `ReleaseCompliance()`; `Tenant.Create` gives `false`, and the script of that spec gives it to every Tenant that exists. A write of the setting holds from the next request of every person, changes no row and raises no event. Field rules: [compliance-role.md](compliance-role.md) R14 to R18. |
+| R32 | **Risk questionnaire** (accepted 2026-12-22, not landed). Sub-resource `/tenants/{tenantId}/risk-questionnaire`: the firm's own questions about investment risk and its list of risk profiles, for its advice. `GET` returns the current version and `GET …/versions/{number}` one version; `PUT` takes the whole document with `replaces`, the number of the current version, and makes a new version that is the current one at once (a stale number → 409 `stale_row_version`); `POST …/preview` works out what a set of answers gives and stores nothing. The write takes `tenants.manage`. The reads take `tenants.manage`, `customers.manage`, `customers.manage-own` or `due-diligence.manage`, and the preview the first three: a SystemAdmin names any Tenant, and every other caller reads the Tenant of their token, the id of another Tenant → 404, as on the ledger check (R22). A Tenant for which no version was written has the starting questionnaire as version 1, whoever created the Tenant; no script and no command gives a Tenant rows for it. A version never changes, and a write changes no assessment of a Customer. The item of a Tenant gains no field, and `POST /tenants` and `PUT /tenants/{id}` take none. Field rules: [risk-profiles.md](risk-profiles.md) R1, R5 to R19. |
 
 ---
 
@@ -204,6 +206,8 @@ Root path. `{id}` = PublicId.
 | PUT | `/tenants/{id}` | `tenants.manage` | 204 | 400 / 401 / 403 / 404 / 409 |
 | POST | `/tenants/{id}/disable` | `tenants.manage` | 204 | 400 / 401 / 403 / 404 / 409 |
 | POST | `/tenants/{id}/enable` | `tenants.manage` | 204 | 400 / 401 / 403 / 404 / 409 |
+
+The risk questionnaire of a Tenant is a sub-resource of another spec: `GET` / `PUT /tenants/{tenantId}/risk-questionnaire`, `GET …/versions/{number}` and `POST …/preview` (R32; [risk-profiles.md](risk-profiles.md) §8; accepted 2026-12-22, not landed). They change no field of the item.
 
 ### 8.1 Item
 
@@ -414,3 +418,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R31: landed as written; `compliance` is read as a JSON value, so that every wrong shape is refused at `errors.Compliance`, and `Tenant.ReserveCompliance` and `ReleaseCompliance` write it. No rule changed |
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9: the Back Office writes R25 to R30 on the page of that file. No rule changed. Accepted, not landed |
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |
+| 2026-12-22 | [risk-profiles.md](risk-profiles.md) | A new rule, R32, for the risk questionnaire as a sub-resource, and a sentence in §8. The item of a Tenant does not change. Accepted, not landed |

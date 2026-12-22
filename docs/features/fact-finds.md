@@ -14,6 +14,7 @@ related:
   - customers.md
   - compliance-role.md
   - net-worth.md
+  - risk-profiles.md
   - valuation-history.md
   - custody-mode-grouping.md
   - currencies.md
@@ -183,7 +184,7 @@ What the example shows:
 
 **Out**
 
-- The risk profile: a questionnaire, a score and a profile (AD2). The fact find holds no risk tolerance, no time horizon and no capacity for loss; whether the last two are questions or facts is AD2's to decide.
+- The risk profile: a questionnaire, a score and a profile (AD2; [risk-profiles.md](risk-profiles.md), accepted 2026-12-22, not landed). The fact find holds no risk tolerance, no time horizon and no capacity for loss: the last two are capacity questions of the firm's risk questionnaire (risk-profiles R10), and the risk profile is a record of its own beside the fact find.
 - An advice record, and keeping a version as it was when advice rested on it (AD4). In this slice a fact find has one version, and every write replaces it.
 - A projection of a goal, and whether a goal is reached (AD9). A goal as an income, for example a weekly amount in retirement, is AD9 too.
 - A review reason when a fact find is old or has changed (AD10).
@@ -618,7 +619,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Fact find**, **
 
 Still open, not this slice:
 
-- The risk profile (AD2), and whether time horizon and capacity for loss are facts or questions
+- The risk profile (AD2) has its spec, [risk-profiles.md](risk-profiles.md) (accepted 2026-12-22, not landed): time horizon and capacity for loss are capacity questions of the questionnaire
 - What a portfolio is for (AD3), the advice record that keeps a version (AD4), the pages (AD6), the projection of a goal (AD9), the review of advice (AD10)
 - Reading the Act, before the spec of AD4 at the latest (point 1)
 - A fold of the totals into the reporting currency (point 6)
@@ -677,3 +678,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | --- | --- |
 | 2026-12-22 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed |
 | 2026-12-22 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
+| 2026-12-22 | [risk-profiles.md](risk-profiles.md): §2 "Out" and "Still open" name the spec of the risk profile, which answers whether time horizon and capacity for loss are facts or questions. R19 and every other rule are as they were. Accepted, not landed |
