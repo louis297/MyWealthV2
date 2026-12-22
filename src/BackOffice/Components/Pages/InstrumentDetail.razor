@@ -90,6 +90,45 @@
         </MudStack>
     </MudPaper>
 
+    <MudPaper Class="pa-4 mb-4" Outlined="true">
+        <MudText Typo="Typo.h6" Class="mb-2">Asset categories</MudText>
+        <MudStack Spacing="3">
+            <MudText Typo="Typo.caption">@AssetCategoryChoice.Explanation</MudText>
+            @if (assets.Lines.Count == 0)
+            {
+                <MudText Typo="Typo.body2">@AssetCategoryChoice.NotCategorised</MudText>
+            }
+            @for (var index = 0; index < assets.Lines.Count; index++)
+            {
+                var position = index;
+                var line = assets.Lines[position];
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap">
+                    <MudSelect T="string" @bind-Value="line.Category" Label="Category" Variant="Variant.Outlined" Style="min-width: 18rem;"
+                               ToStringFunc="AssetCategoryChoice.Label">
+                        @foreach (var value in AssetCategoryChoice.Values)
+                        {
+                            <MudSelectItem T="string" Value="@value">@AssetCategoryChoice.Label(value)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudNumericField T="decimal?" @bind-Value="line.Percent" Label="Percent" Variant="Variant.Outlined" HideSpinButtons="true"
+                                     Style="max-width: 9rem;" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="Remove category" title="Remove category"
+                                   OnClick="@(() => RemoveAssetLine(position))" />
+                </MudStack>
+            }
+            @if (AssetError("AssetCategories") is { } assetsError)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@assetsError</MudText>
+            }
+            <MudTextField T="string" @bind-Value="assets.Note" Label="Note" Variant="Variant.Outlined" Style="max-width: 40rem;" Lines="2"
+                          Error="@(AssetError("AssetCategoryNote") is not null)" ErrorText="@AssetError("AssetCategoryNote")" />
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Outlined" OnClick="AddAssetLine">Add category</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAssetCategories">Save asset categories</MudButton>
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+
     @if (item.IsActive)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="Disable">Disable</MudButton>
@@ -210,6 +249,10 @@
         {
             tax.Lines.Add(new TaxLine { TaxYear = row.TaxYear, Treatment = row.Treatment, Note = row.Note });
         }
+
+        assets.Note = item.AssetCategoryNote;
+        assets.Lines.Clear();
+        assets.Lines.AddRange((item.AssetCategories ?? []).Select(row => new AssetLine { Category = row.Category, Percent = row.Percent }));
     }
 
     private IReadOnlyList<CountryItem> countries = [];
@@ -268,6 +311,66 @@
 
             await ShowFailureAsync(exception);
         }
+    }
+
+    private readonly AssetForm assets = new();
+    private IReadOnlyDictionary<string, string> assetErrors = new Dictionary<string, string>();
+
+    private string? AssetError(string field) => assetErrors.GetValueOrDefault(field);
+
+    private void AddAssetLine() => assets.Lines.Add(new AssetLine());
+
+    private void RemoveAssetLine(int index)
+    {
+        if (index >= 0 && index < assets.Lines.Count)
+        {
+            assets.Lines.RemoveAt(index);
+        }
+    }
+
+    private async Task SaveAssetCategories()
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Api.SetInstrumentAssetCategoriesAsync(
+                Id,
+                assets.Lines.Select(line => new AssetCategoryItem(line.Category, line.Percent)).ToList(),
+                string.IsNullOrWhiteSpace(assets.Note) ? null : assets.Note,
+                item.RowVersion);
+            await Reload();
+            assetErrors = new Dictionary<string, string>();
+            error = null;
+        }
+        catch (PlatformApiException exception)
+        {
+            assetErrors = ValidationErrors.From(exception);
+            if (assetErrors.Count > 0 && exception.Status == 400)
+            {
+                error = null;
+                return;
+            }
+
+            await ShowFailureAsync(exception);
+        }
+    }
+
+    private sealed class AssetForm
+    {
+        public string? Note { get; set; }
+
+        public List<AssetLine> Lines { get; } = [];
+    }
+
+    private sealed class AssetLine
+    {
+        public string? Category { get; set; }
+
+        public decimal? Percent { get; set; }
     }
 
     private sealed class TaxForm

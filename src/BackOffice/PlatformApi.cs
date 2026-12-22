@@ -588,7 +588,11 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string? assetCategoryNote,
         string rowVersion,
         CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Put,
+            $"/instruments/{id}/asset-categories",
+            JsonSerializer.Serialize(new { assetCategories, assetCategoryNote, rowVersion }, Json),
+            cancellationToken);
 
     public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
         ReadAsync<LedgerCheckItem>(
