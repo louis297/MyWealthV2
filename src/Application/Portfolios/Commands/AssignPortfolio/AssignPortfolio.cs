@@ -112,7 +112,7 @@ public class AssignPortfolioCommandHandler(
                 now);
             db.AccountPortfolioAssignments.Add(assignment);
             await db.SaveChangesAsync(token);
-            rebalance = await proposals.ProposeAsync(account, RebalanceTrigger.Assign, currentUser.Person?.Id, publicId: null, token);
+            rebalance = await proposals.ProposeAsync(account, RebalanceTrigger.Assign, PortfolioCaller.ProposerOf(currentUser), publicId: null, token);
         }, cancellationToken);
 
         return RebalanceProposals.Answer(rebalance!);

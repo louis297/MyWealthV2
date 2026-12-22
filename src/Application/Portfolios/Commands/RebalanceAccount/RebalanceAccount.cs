@@ -29,7 +29,7 @@ public class RebalanceAccountCommandHandler(IApplicationDbContext db, ICurrentUs
         {
             await db.LockAccountAsync(account.Id, token);
             rebalance = await proposals.ProposeAsync(
-                account, RebalanceTrigger.Account, currentUser.Person?.Id, publicId: null, token);
+                account, RebalanceTrigger.Account, PortfolioCaller.ProposerOf(currentUser), publicId: null, token);
         }, cancellationToken);
 
         return RebalanceProposals.Answer(rebalance!);

@@ -404,7 +404,7 @@ Rebalance item, a proposal for an account with 10 000.00 USD and no holding, a p
 }
 ```
 
-A line the plan leaves alone has `side`, `tradeQuantity`, `referencePrice`, `referencePriceDate`, `estimatedGross` and `estimatedFee` `null`. `weight` is the holding's market value over `totalValue`, in percent with 2 decimals. `orders` is `{ id, wave, side, instrument: { id, symbol, name }, quantity, filledQuantity, status }` per order. `cancelRequest` is `{ by, at, note }`; `by` is `null` for the platform. `proposedBy` is `null` for the job and a follow-up.
+A line the plan leaves alone has `side`, `tradeQuantity`, `referencePrice`, `referencePriceDate`, `estimatedGross` and `estimatedFee` `null`. `weight` is the holding's market value over `totalValue`, in percent with 2 decimals. `orders` is `{ id, wave, side, instrument: { id, symbol, name }, quantity, filledQuantity, status }` per order. `cancelRequest` is `{ by, at, note }`; `by` is `null` for the platform. `proposedBy` is `null` for the job, for a follow-up and for a SystemAdmin, who is no person of the Tenant.
 
 In that example the first buy wave reserves at the price limit of 105 %, so it is scaled to about 95.7 % of the plan: about 56.86 ACME.SIM and 75.81 BETA.SIM. When those fills are posted, the top-up wave buys what is still missing above the minimum trade of 100.00, and the rebalance is `Completed`.
 
