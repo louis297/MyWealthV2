@@ -75,12 +75,38 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R18: the refusal of the ids of the recommendations of <paramref name="content"/>, or null: each is a
     /// recommendation of this record.</summary>
-    public AdviceRefusal? RecommendationIdRefusal(AdviceRecordContent content) => null;
+    public AdviceRefusal? RecommendationIdRefusal(AdviceRecordContent content) =>
+        content.Recommendations.Any(entry => entry.Id is { } id && _recommendations.All(row => row.PublicId != id))
+            ? new AdviceRefusal(nameof(Recommendations), AdviceRecordContent.RecommendationIdMessage)
+            : null;
 
     /// <summary>R18: replaces the whole content; what <paramref name="content"/> does not carry is cleared. A recommendation
     /// sent with its id keeps it. A refusal throws a <see cref="DomainException"/>.</summary>
     public void Write(AdviceRecordContent content, AdviceReferences references, int updatedByUserId, DateTimeOffset updatedAt)
     {
-        Title = content.Title!;
+        if ((content.Refusals().FirstOrDefault() ?? RecommendationIdRefusal(content)) is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        Title = AdviceRecordContent.Normalise(content.Title)!;
+        ScopeText = AdviceRecordContent.Normalise(content.Scope?.Text);
+        ScopeLimits = AdviceRecordContent.Normalise(content.Scope?.Limits);
+        ScopeExplainedOn = content.Scope?.ExplainedOn;
+        ReplacesAdviceRecordId = content.Replaces is null ? null : references.ReplacesId;
+        ChangeFromEarlier = AdviceRecordContent.Normalise(content.ChangeFromEarlier);
+        OtherAdvice = AdviceRecordContent.Normalise(content.OtherAdvice);
+        Conflicts = AdviceRecordContent.Normalise(content.Conduct?.Conflicts);
+        ExtraCare = AdviceRecordContent.Normalise(content.Conduct?.ExtraCare);
+        UpdatedByUserId = updatedByUserId;
+        UpdatedAt = updatedAt;
+
+        // New rows each time: a place and an account are unique in a record, and rows changed one at a time could pass
+        // through a state where two of them hold the same.
+        var rows = content.Recommendations
+            .Select((entry, position) => AdviceRecommendation.Create(TenantId, position, entry, references))
+            .ToList();
+        _recommendations.Clear();
+        _recommendations.AddRange(rows);
     }
 }

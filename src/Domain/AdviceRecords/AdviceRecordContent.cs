@@ -94,7 +94,56 @@ public sealed class AdviceRecordContent(
     /// it can. Whether a day is too late and whether an id is of this Customer or this Tenant is the caller's.</summary>
     public IReadOnlyList<AdviceRefusal> Refusals()
     {
-        return [];
+        var refusals = new List<AdviceRefusal>();
+        AddIf(Normalise(Title) is not { Length: <= TitleMaxLength }, nameof(Title), TitleMessage);
+        AddIf(IsTooLong(Scope?.Text), nameof(Scope), ScopeTextMessage);
+        AddIf(IsTooLong(Scope?.Limits), nameof(Scope), ScopeLimitsMessage);
+        AddIf(Scope?.ExplainedOn < EarliestDay, nameof(Scope), ScopeExplainedOnMessage);
+        AddIf(
+            IsTooLong(ChangeFromEarlier) || (Replaces is null && Normalise(ChangeFromEarlier) is not null),
+            nameof(ChangeFromEarlier),
+            ChangeFromEarlierMessage);
+        AddIf(IsTooLong(OtherAdvice, OtherAdviceMaxLength), nameof(OtherAdvice), OtherAdviceMessage);
+        AddIf(IsTooLong(Conduct?.Conflicts), nameof(Conduct), ConflictsMessage);
+        AddIf(IsTooLong(Conduct?.ExtraCare), nameof(Conduct), ExtraCareMessage);
+        AddRecommendationRefusals();
+        return refusals.Distinct().ToList();
+
+        void AddRecommendationRefusals()
+        {
+            AddIf(Recommendations.Count > MaxRecommendations, nameof(Recommendations), RecommendationsLimitMessage);
+            AddIf(HasTwice(Recommendations.Select(entry => entry.Id)), nameof(Recommendations), RecommendationIdMessage);
+            AddIf(HasTwice(Recommendations.Select(entry => entry.AccountId)), nameof(Recommendations), AccountTwiceMessage);
+            foreach (var entry in Recommendations)
+            {
+                AddIf(entry.Action is not { } known || !Enum.IsDefined(known), nameof(Recommendations), ActionMessage);
+                AddIf(entry is { AccountId: null, Action: not null and not AdviceAction.Assign }, nameof(Recommendations), NewAccountMessage);
+                AddIf(
+                    entry is { PortfolioId: null, Action: AdviceAction.Assign or AdviceAction.Change },
+                    nameof(Recommendations),
+                    PortfolioRequiredMessage);
+                AddIf(
+                    entry is { PortfolioId: not null, Action: AdviceAction.Keep or AdviceAction.Remove },
+                    nameof(Recommendations),
+                    PortfolioNotTakenMessage);
+                AddIf(
+                    entry.GoalIds.Count > MaxGoals || entry.GoalIds.Distinct().Count() != entry.GoalIds.Count,
+                    nameof(Recommendations),
+                    GoalsMessage);
+                foreach (var (field, text) in entry.Texts())
+                {
+                    AddIf(IsTooLong(text), nameof(Recommendations), RecommendationTextMessage(field));
+                }
+            }
+        }
+
+        void AddIf(bool refused, string field, string message)
+        {
+            if (refused)
+            {
+                refusals.Add(new AdviceRefusal(field, message));
+            }
+        }
     }
 
     private static bool HasTwice(IEnumerable<Guid?> ids) =>
