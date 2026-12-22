@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { useAppSelector } from "@/app/hooks";
+import { localDay } from "@/features/dueDiligence/dueDiligenceLabels";
 import { canWriteAdvice } from "@/features/session/roles";
 
 /** The routes under the tab Advice of a Customer. */
 export function adviceRoute(customerId: string, rest = "") {
   return `/customers/${customerId}/advice${rest}`;
+}
+
+/** Today where the person sits, as a date field takes it. */
+export function today() {
+  return localDay(new Date().toISOString());
 }
 
 /** adviser-portal-advice "Routes": a TenantAdmin and an Adviser may write; a ComplianceOfficer reads. */
