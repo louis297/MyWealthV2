@@ -72,6 +72,16 @@ public class Portfolio : BaseAuditableEntity
             CashResidualPercent = 1m
         };
         portfolio.ReplaceLineWeights(lines);
+
+        // Portfolio-purpose R20: a purpose that states nothing leaves no time.
+        if (purpose is not null
+            && (NormaliseText(purpose.Description) is not null
+                || NormaliseText(purpose.Objective) is not null
+                || purpose.SuitedProfiles.Count > 0))
+        {
+            portfolio.StatePurpose(purpose.Description, purpose.Objective, purpose.SuitedProfiles, purpose.StatedAt);
+        }
+
         portfolio.AddDomainEvent(new PortfolioCreated(portfolio));
         return portfolio;
     }
@@ -123,7 +133,7 @@ public class Portfolio : BaseAuditableEntity
         "SuitedProfiles must name risk profiles of the firm's current risk questionnaire, each once.";
 
     /// <summary>Portfolio-purpose R12: whether the firm states a description, an objective or a suited profile.</summary>
-    public bool HasPurpose => false;
+    public bool HasPurpose => Description is not null || Objective is not null || _suitedProfiles.Count > 0;
 
     /// <summary>
     /// Portfolio-purpose R13, R14, R17, R20: replaces the description, the objective and the suited profiles with what the
@@ -131,18 +141,77 @@ public class Portfolio : BaseAuditableEntity
     /// </summary>
     public void StatePurpose(string? description, string? objective, IReadOnlyList<string> suitedProfiles, DateTimeOffset at)
     {
+        if (PurposeRefusals(description, objective, suitedProfiles) is [var first, ..])
+        {
+            throw new DomainException(first.Message);
+        }
+
+        Description = NormaliseText(description);
+        Objective = NormaliseText(objective);
+        var names = suitedProfiles.Select(name => name.Trim()).ToList();
+        _suitedProfiles.RemoveAll(existing => names.All(name => !IsSameProfile(name, existing.Name)));
+        foreach (var name in names)
+        {
+            if (_suitedProfiles.Find(existing => IsSameProfile(name, existing.Name)) is { } existing)
+            {
+                existing.Respell(name);
+            }
+            else
+            {
+                _suitedProfiles.Add(PortfolioSuitedProfile.Create(TenantId, name));
+            }
+        }
+
+        PurposeStatedAt = at;
     }
 
     /// <summary>Portfolio-purpose R13, R14: every reason a purpose cannot be stored that needs no list of profiles, keyed by
     /// field; empty when there is none.</summary>
     public static IReadOnlyList<PortfolioPurposeRefusal> PurposeRefusals(
-        string? description, string? objective, IReadOnlyList<string?> suitedProfiles) => [];
+        string? description, string? objective, IReadOnlyList<string?> suitedProfiles)
+    {
+        var refusals = new List<PortfolioPurposeRefusal>();
+        if (NormaliseText(description) is { Length: > PurposeTextMaxLength })
+        {
+            refusals.Add(new(nameof(Description), $"Description must be at most {PurposeTextMaxLength} characters."));
+        }
+
+        if (NormaliseText(objective) is { Length: > PurposeTextMaxLength })
+        {
+            refusals.Add(new(nameof(Objective), $"Objective must be at most {PurposeTextMaxLength} characters."));
+        }
+
+        var names = suitedProfiles.Select(NormaliseText).ToList();
+        if (names.Count > MaxSuitedProfiles
+            || names.Any(name => name is not { Length: <= RiskQuestionnaireContent.ProfileNameMaxLength })
+            || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+        {
+            refusals.Add(new(nameof(SuitedProfiles), SuitedProfilesMessage));
+        }
+
+        return refusals;
+    }
 
     /// <summary>
     /// Portfolio-purpose R28: whether the firm named <paramref name="profileName"/> among the suited profiles.
     /// <paramref name="currentList"/> is the firm's current list of risk profiles; a name that is off it counts for nothing.
     /// </summary>
-    public SuitedProfileMatch MatchFor(string profileName, IReadOnlyCollection<string> currentList) => default;
+    public SuitedProfileMatch MatchFor(string profileName, IReadOnlyCollection<string> currentList)
+    {
+        var onList = _suitedProfiles.Where(row => currentList.Any(name => IsSameProfile(name, row.Name))).ToList();
+        if (onList.Count == 0)
+        {
+            return SuitedProfileMatch.NotStated;
+        }
+
+        return onList.Exists(row => IsSameProfile(profileName.Trim(), row.Name))
+            ? SuitedProfileMatch.Named
+            : SuitedProfileMatch.NotNamed;
+    }
+
+    private static bool IsSameProfile(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static string? NormaliseText(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static string NormaliseName(string name)
     {
