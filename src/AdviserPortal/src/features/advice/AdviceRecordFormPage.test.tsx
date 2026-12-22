@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { admin, advicePath, factFind, noFactFind, noRiskProfile, riskProfile, sentBody } from "@/test/advice";
+import { admin, advicePath, factFind, noFactFind, noRiskProfile, officer, riskProfile, sentBody } from "@/test/advice";
 import {
   balancedId,
   givenId,
@@ -25,6 +25,7 @@ import {
 } from "@/test/adviceRecords";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { json, problem, requestsTo, stubBrowser } from "@/test/fees";
+import { sent } from "@/test/dueDiligence";
 
 const newPath = `${advicePath}/records/new`;
 const editPath = recordRoute(openId, "/edit");
@@ -326,6 +327,14 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(advicePath));
     expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each([newPath, editPath])("says on %s to a ComplianceOfficer that the role reads, and sends no call of the form (AR22)", async (path) => {
+    const { requests } = renderRecords(officer(), path);
+
+    expect(await screen.findByText("Your role reads this and does not change it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(sent(requests).filter((call) => /advice-records|fact-find|risk-profile|portfolios/.test(call))).toEqual([]);
   });
 
   it("offers no twenty-first recommendation", async () => {

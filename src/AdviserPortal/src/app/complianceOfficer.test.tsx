@@ -4,6 +4,7 @@ import { appRoutes } from "@/app/router";
 import { advicePath, adviceReads, adviceWorld, assessmentId } from "@/test/advice";
 import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
 import { feeUser, json } from "@/test/fees";
+import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
@@ -283,5 +284,32 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     const link = await screen.findByRole("link", { name: item }, { timeout: 3000 });
     await waitFor(() => expect(link).toHaveAttribute("aria-current", "page"));
     expect(screen.getByRole("link", { name: /^Customers/ })).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("the pages of the advice records for a ComplianceOfficer (adviser-portal-advice-records AR22)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it.each([
+    [recordRoute(givenId), "Investing your savings for retirement"],
+    [recordRoute("x").replace("/records/x", "/fact-find/versions/1"), "Fact find"],
+    ["/advice-records", "Advice records"],
+  ])("opens %s through the router with no write on it", async (path, heading) => {
+    const me = officerWorld.officer();
+    const reads = recordReads(recordWorld());
+    const { requests } = renderPortal(me, appRoutes, path, async (request) => (await reads(request)) ?? officerWorld.signedIn(me)(request));
+
+    expect(await screen.findByRole("heading", { name: new RegExp(`^${heading}`) }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    const main = within(screen.getByRole("main"));
+    for (const name of ["Give", "Discard", "Withdraw", "Record the customer's decision", "Edit", "New advice record", "Replace with new advice"]) {
+      expect(main.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(main.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
   });
 });
