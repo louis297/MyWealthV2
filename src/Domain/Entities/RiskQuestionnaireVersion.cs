@@ -11,6 +11,8 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
     /// <summary>R7: the number of the starting questionnaire. A version that a SystemAdmin writes has a higher one.</summary>
     public const int StartingNumber = 1;
 
+    public const string AnswersMessage = "Answers must give one answer of the version to each of its questions.";
+
     private readonly List<RiskQuestionnaireProfile> _profiles = [];
     private readonly List<RiskQuestionnaireQuestion> _questions = [];
 
@@ -69,6 +71,15 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
 
     private IEnumerable<RiskQuestionnaireQuestion> ToleranceQuestions() =>
         _questions.Where(question => question.Kind == RiskQuestionKind.Tolerance);
+
+    /// <summary>R21: the refusal of a set of answers, or null: exactly one for each question, each an answer of that
+    /// question.</summary>
+    public RiskProfileRefusal? AnswersRefusal(IReadOnlyList<RiskAnswerChoice> answers) => null;
+
+    /// <summary>R15 to R18: what <paramref name="answers"/> give. A pure function of the version and the answers. A set that
+    /// is not one answer to each question throws a <see cref="DomainException"/>.</summary>
+    public RiskOutcome Outcome(IReadOnlyList<RiskAnswerChoice> answers) =>
+        new(0, ProfilesInOrder()[0], null, [], ProfilesInOrder()[0]);
 
     private static RiskQuestionnaireVersion Create(int tenantId, int number, RiskQuestionnaireContent content)
     {

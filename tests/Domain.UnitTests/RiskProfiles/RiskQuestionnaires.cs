@@ -6,6 +6,16 @@ namespace MyWealthV2.Domain.UnitTests.RiskProfiles;
 /// <summary>Small questionnaires for the tests, after the body of risk-profiles §8.1.</summary>
 internal static class RiskQuestionnaires
 {
+    /// <summary>The answers of risk-profiles §1.1 to the starting questionnaire: 19, Growth, no ceiling.</summary>
+    public static readonly int[] Riley = [4, 4, 4, 4, 2, 3, 2, 4, 3, 3];
+
+    /// <summary>§1.1: 21 and Growth; question 8 has the ceiling Conservative, the other two Balanced.</summary>
+    public static readonly int[] Kiri = [4, 4, 4, 4, 3, 3, 2, 2, 2, 2];
+
+    /// <summary>The answer to question 1, to question 2 and so on.</summary>
+    public static List<RiskAnswerChoice> Choices(params int[] answers) =>
+        answers.Select((answer, index) => new RiskAnswerChoice(index + 1, answer)).ToList();
+
     public static RiskQuestionnaireContent Of(
         string? name = "Risk questionnaire 2027",
         IReadOnlyList<RiskProfileEntry>? profiles = null,
