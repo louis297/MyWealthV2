@@ -11,6 +11,8 @@ public class AccountPortfolioAssignmentConfiguration : IEntityTypeConfiguration<
         builder.ToTable("AccountPortfolioAssignments");
         builder.Property(assignment => assignment.PublicId).IsRequired();
         builder.Property(assignment => assignment.AssignedBy).HasMaxLength(450).IsRequired();
+        builder.Property(assignment => assignment.RemovedBy).HasMaxLength(450);
+        builder.Property(assignment => assignment.RemovalKind).HasConversion<byte?>();
         builder.Property(assignment => assignment.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(assignment => assignment.RowVersion).IsRowVersion();
         builder.HasIndex(assignment => assignment.PublicId).IsUnique();

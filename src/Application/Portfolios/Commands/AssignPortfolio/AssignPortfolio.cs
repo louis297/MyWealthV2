@@ -108,7 +108,7 @@ public class AssignPortfolioCommandHandler(
                 account.TenantId,
                 account.Id,
                 portfolio.Id,
-                currentUser.PublicId?.ToString("D") ?? "system",
+                PortfolioCaller.IdOf(currentUser),
                 now);
             db.AccountPortfolioAssignments.Add(assignment);
             await db.SaveChangesAsync(token);

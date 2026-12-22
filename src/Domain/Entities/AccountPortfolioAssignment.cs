@@ -20,6 +20,15 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
 
     public string AssignedBy { get; private set; } = string.Empty;
 
+    /// <summary>Advice-assignments R16: when the assignment ended. Null while it is Active, and for one that was removed before
+    /// that was kept (R17), as the next two.</summary>
+    public DateTimeOffset? RemovedAt { get; private set; }
+
+    /// <summary>The caller who ended it, as <see cref="AssignedBy"/>.</summary>
+    public string? RemovedBy { get; private set; }
+
+    public AssignmentRemovalKind? RemovalKind { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public static AccountPortfolioAssignment Assign(
@@ -48,7 +57,7 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
 
         if (current is { Status: AssignmentStatus.Active })
         {
-            current.Remove();
+            current.Remove(AssignmentRemovalKind.Replaced, assignedBy, assignedAt);
         }
 
         var assignment = new AccountPortfolioAssignment
@@ -65,7 +74,9 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
         return assignment;
     }
 
-    public void Remove()
+    /// <summary>Advice-assignments R16: ends the assignment and keeps how, by whom and when. A second removal changes
+    /// nothing.</summary>
+    public void Remove(AssignmentRemovalKind kind, string removedBy, DateTimeOffset removedAt)
     {
         if (Status == AssignmentStatus.Removed)
         {

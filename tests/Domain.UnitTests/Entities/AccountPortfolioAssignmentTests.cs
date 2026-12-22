@@ -59,13 +59,13 @@ public class AccountPortfolioAssignmentTests
         var current = AccountPortfolioAssignment.Assign(null, 4, 8, 15, "adviser", At);
         current.ClearDomainEvents();
 
-        current.Remove();
+        current.Remove(AssignmentRemovalKind.Unassigned, "adviser", At.AddMinutes(1));
 
         current.Status.ShouldBe(AssignmentStatus.Removed);
         current.DomainEvents.OfType<PortfolioUnassigned>().ShouldHaveSingleItem();
 
         current.ClearDomainEvents();
-        current.Remove();
+        current.Remove(AssignmentRemovalKind.Unassigned, "adviser", At.AddMinutes(1));
 
         current.DomainEvents.ShouldBeEmpty();
     }
