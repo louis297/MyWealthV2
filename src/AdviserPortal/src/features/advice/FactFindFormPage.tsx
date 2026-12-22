@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { useGetFactFindQuery, useSaveFactFindMutation } from "@/features/advice/adviceApi";
 import { importances, lineKinds } from "@/features/advice/adviceLabels";
-import { adviceRoute, today } from "@/features/advice/adviceParts";
+import { adviceRoute, today, WritersOnly } from "@/features/advice/adviceParts";
 import {
   bodyOf,
   draftOf,
@@ -358,5 +358,9 @@ function FactFindForm({ customerId }: { customerId: string }) {
 /** adviser-portal-advice "The form of the fact find" (AV6, AV7): the whole document, one form for the four parts. */
 export function FactFindFormPage() {
   const { id = "" } = useParams();
-  return <FactFindForm customerId={id} />;
+  return (
+    <WritersOnly>
+      <FactFindForm customerId={id} />
+    </WritersOnly>
+  );
 }

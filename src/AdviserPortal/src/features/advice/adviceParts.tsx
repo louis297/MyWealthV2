@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useAppSelector } from "@/app/hooks";
+import { Muted } from "@/components/portal";
 import { aboveCeilingLabel, departureLabel, numbersInWords, offListLabel } from "@/features/advice/adviceLabels";
 import type { RiskOutcome } from "@/features/advice/adviceApi";
 import { localDay } from "@/features/dueDiligence/dueDiligenceLabels";
@@ -22,6 +23,11 @@ export function today() {
 /** adviser-portal-advice "Routes": a TenantAdmin and an Adviser may write; a ComplianceOfficer reads. */
 export function useMayWriteAdvice() {
   return canWriteAdvice(useAppSelector((state) => state.session.currentUser?.role));
+}
+
+/** A form of the tab: for a role that only reads, the sentence in its place, and no call. */
+export function WritersOnly({ children }: { children: ReactNode }) {
+  return useMayWriteAdvice() ? children : <Muted>Your role reads this and does not change it.</Muted>;
 }
 
 /** A text a person typed, with its line breaks. */

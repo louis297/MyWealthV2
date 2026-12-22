@@ -74,7 +74,8 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/parties/:partyId", element: <PartyPage /> },
   { path: "due-diligence/parties/:partyId/edit", element: <PartyForm /> },
   { path: "due-diligence/review", element: <ReviewPage /> },
-  // adviser-portal-advice "Routes": a ComplianceOfficer reads the tab and the page of an assessment.
+  // adviser-portal-advice "Routes": a ComplianceOfficer reads the tab and the page of an assessment; the two forms say
+  // so to the role and send no call.
   { path: "advice", element: <CustomerAdviceTab /> },
   { path: "advice/fact-find/edit", element: <FactFindFormPage /> },
   { path: "advice/risk-profile/new", element: <AssessmentFormPage /> },

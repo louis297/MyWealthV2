@@ -15,7 +15,7 @@ import {
   useRecordAssessmentMutation,
 } from "@/features/advice/adviceApi";
 import { countsFor, questionKindLabel } from "@/features/advice/adviceLabels";
-import { adviceRoute, assessmentRoute, OutcomeLines, today } from "@/features/advice/adviceParts";
+import { adviceRoute, assessmentRoute, OutcomeLines, today, WritersOnly } from "@/features/advice/adviceParts";
 import { text, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 import { useGetRiskQuestionnaireQuery } from "@/features/portfolios/portfoliosApi";
@@ -276,7 +276,9 @@ export function AssessmentFormPage() {
   const { id = "" } = useParams();
   return (
     <Section title="Record an assessment">
-      <CurrentQuestionnaire customerId={id} />
+      <WritersOnly>
+        <CurrentQuestionnaire customerId={id} />
+      </WritersOnly>
     </Section>
   );
 }
