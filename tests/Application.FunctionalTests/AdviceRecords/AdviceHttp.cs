@@ -35,6 +35,14 @@ internal static class AdviceHttp
     public static async Task<JsonElement> GetAsync(string accessToken, Guid customerId, Guid recordId) =>
         await ReadAsync(await Send(HttpMethod.Get, Path(customerId, recordId), accessToken));
 
+    /// <summary>The lines of a list, with its envelope checked.</summary>
+    public static async Task<JsonElement[]> LinesAsync(string accessToken, string path)
+    {
+        var list = await ReadAsync(await Send(HttpMethod.Get, path, accessToken));
+        Names(list).ShouldBe(["items", "page", "pageSize", "totalCount"]);
+        return list.GetProperty("items").EnumerateArray().ToArray();
+    }
+
     /// <summary>Opens a record and returns its id.</summary>
     public static async Task<Guid> OpenAsync(string accessToken, Guid customerId, JsonObject body)
     {
