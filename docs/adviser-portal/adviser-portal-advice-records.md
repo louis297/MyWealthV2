@@ -35,17 +35,17 @@ related:
 
 # Adviser Portal — Advice records and the advice of an assignment
 
-Portal cut for the advice itself: the advice records of a Customer, and the advice that an assignment and an order name. It is the second of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), and it draws the items **AD4** and **AD5**. It consumes [features/advice-records.md](../features/advice-records.md) and [features/advice-assignments.md](../features/advice-assignments.md), the first accepted and landed on 2026-12-23, the second accepted on that day and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `AR` in the Adviser Portal.
+Portal cut for the advice itself: the advice records of a Customer, and the advice that an assignment and an order name. It is the second of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), and it draws the items **AD4** and **AD5**. It consumes [features/advice-records.md](../features/advice-records.md) and [features/advice-assignments.md](../features/advice-assignments.md), both accepted and landed on 2026-12-23. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `AR` in the Adviser Portal.
 
 It adds a third section, **Advice records**, to the tab Advice of [adviser-portal-advice.md](adviser-portal-advice.md), with the page and the form of a record, the give, the decision and the withdrawal; the list of the firm's advice records in the nav; the page of a kept version of a fact find; the advice in the Assign control of an account with the history of its assignments; and the advice record on the order form.
 
 It needs **two server changes**, in "Server part": the prefix `/advice-records` on the allow-list of this portal's BFF, and advice records in the rich seed. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The fourteen points of "Points confirmed" were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-advice.md](adviser-portal-advice.md) and after both Feature Specs have landed. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The fourteen points of "Points confirmed" were confirmed on 2026-12-23, thirteen as recommended and point 12 as it now reads, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-advice.md](adviser-portal-advice.md); both Feature Specs have landed. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that advice is suitable, that a portfolio fits a Customer, or that an assignment is in order (advice-records R48; advice-assignments R26; roadmap P1, P6). A page says what a person wrote, what the firm stated about a portfolio, and what a person named. The portal proposes no portfolio and no recommendation.
 
-Backend prerequisites (accepted, not landed):
+Backend prerequisites (landed):
 
 - The eight routes under `/users/customers/{customerId}/advice-records` and `GET /advice-records` (advice-records R17 to R39).
 - `GET /users/customers/{customerId}/fact-find/versions/{number}`, and `kept` and `versions` on the read of a fact find (advice-records R41).

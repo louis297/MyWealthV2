@@ -21,7 +21,7 @@ related:
 
 # Back Office — Advice settings and the risk questionnaire
 
-Back Office cut for what a SystemAdmin writes with a firm for its advice: the firm's risk questionnaire with its list of risk profiles, and the two advice settings of a Tenant. It is the fourth of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes [features/risk-profiles.md](../features/risk-profiles.md), accepted and landed (2026-12-22), and [features/advice-assignments.md](../features/advice-assignments.md), accepted on 2026-12-23 and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `BO-A` in the Back Office.
+Back Office cut for what a SystemAdmin writes with a firm for its advice: the firm's risk questionnaire with its list of risk profiles, and the two advice settings of a Tenant. It is the fourth of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes [features/risk-profiles.md](../features/risk-profiles.md), accepted and landed (2026-12-22), and [features/advice-assignments.md](../features/advice-assignments.md), accepted and landed (2026-12-23). Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `BO-A` in the Back Office.
 
 Since AD2 a firm's questionnaire is written over the API only, so every Tenant still has the starting example. The setting of AD5 that makes advice a condition of an assign has no form either.
 
@@ -29,14 +29,14 @@ This cut adds a page **Advice** of a Tenant, `/tenants/{id}/advice`, with the qu
 
 It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists or comes with [features/advice-assignments.md](../features/advice-assignments.md).
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. The questionnaire can be built now; the group "Assignments" is built after [features/advice-assignments.md](../features/advice-assignments.md) has landed ("Suggested cuts").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. Both Feature Specs have landed, so all of it can be built ("Suggested cuts").
 
 Nothing on a page of this cut says that a questionnaire is valid, that a score is right, or that a firm which turns the setting on meets a rule (risk-profiles R37; advice-assignments R26). The page checks the shape of what is typed and says what the platform does with it.
 
 Backend prerequisites:
 
 - Landed: `GET /tenants/{tenantId}/risk-questionnaire`, `GET …/risk-questionnaire/versions/{number}`, `PUT …/risk-questionnaire` with `replaces`, and `POST …/risk-questionnaire/preview` (risk-profiles R12, R14, R19). `GET /portfolios?tenantId=`, with the suited profiles of each portfolio (portfolio-purpose R26).
-- Accepted, not landed: `advice` on `GET /tenants/{id}` and on `PUT /tenants/{id}` (advice-assignments R12).
+- Landed too: `advice` on `GET /tenants/{id}` and on `PUT /tenants/{id}` (advice-assignments R12).
 
 ---
 
