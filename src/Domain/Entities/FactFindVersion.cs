@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.FactFinds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -54,7 +55,74 @@ public class FactFindVersion : BaseAuditableEntity
         ? Money.Create(amount, currency)
         : null;
 
-    internal static FactFindVersion Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) => new();
+    internal static FactFindVersion Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
+        new() { TenantId = tenantId, Number = number, UpdatedByUserId = updatedByUserId, UpdatedAt = updatedAt };
+
+    /// <summary>R25: replaces the four parts with <paramref name="content"/>, once it was found to be storable.
+    /// <paramref name="goalOf"/> gives the goal an entry names, or a new one.</summary>
+    internal void Replace(
+        FactFindContent content, Func<FactFindGoalEntry, FactFindGoal> goalOf, int updatedByUserId, DateTimeOffset updatedAt)
+    {
+        var savings = content.Situation?.SavingsPerYear is { } sent ? Money.Create(sent.Amount!.Value, sent.Currency!) : null;
+        SituationStatedOn = content.Situation?.StatedOn;
+        SavingsPerYearAmount = savings?.Amount;
+        SavingsPerYearCurrency = savings?.Currency;
+        SituationNote = FactFindContent.Normalise(content.Situation?.Note);
+        ReplaceLines(content.Situation?.Lines ?? []);
+        NeedsStatedOn = content.Needs?.StatedOn;
+        Needs = FactFindContent.Normalise(content.Needs?.Text);
+        ExperienceStatedOn = content.Experience?.StatedOn;
+        Experience = FactFindContent.Normalise(content.Experience?.Text);
+        GoalsStatedOn = content.Goals?.StatedOn;
+        ReplaceGoals(content.Goals?.Items ?? [], goalOf);
+        UpdatedByUserId = updatedByUserId;
+        UpdatedAt = updatedAt;
+    }
+
+    /// <summary>A line has no id, so the row at each position takes the line sent there; what is left over goes.</summary>
+    private void ReplaceLines(IReadOnlyList<FactFindLineEntry> entries)
+    {
+        for (var position = 0; position < entries.Count; position++)
+        {
+            var line = _lines.SingleOrDefault(row => row.Position == position);
+            if (line is null)
+            {
+                line = FactFindLine.Create(TenantId, position);
+                _lines.Add(line);
+            }
+
+            line.Set(entries[position]);
+        }
+
+        _lines.RemoveAll(line => line.Position >= entries.Count);
+    }
+
+    /// <summary>A goal keeps its row, so a new order moves rows. The position is unique in a version and a save updates one row
+    /// at a time: the new positions are therefore a run that no stored row has, from 0 when that is free and after the last
+    /// one when it is not.</summary>
+    private void ReplaceGoals(
+        IReadOnlyList<FactFindGoalEntry> entries, Func<FactFindGoalEntry, FactFindGoal> goalOf)
+    {
+        var start = _goals.Count == 0 || _goals.Min(row => row.Position) >= entries.Count
+            ? 0
+            : _goals.Max(row => row.Position) + 1;
+        var kept = new List<FactFindGoalStatement>(entries.Count);
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var goal = goalOf(entries[index]);
+            var statement = _goals.SingleOrDefault(row => row.Goal == goal);
+            if (statement is null)
+            {
+                statement = FactFindGoalStatement.Create(TenantId, goal);
+                _goals.Add(statement);
+            }
+
+            statement.Set(entries[index], start + index);
+            kept.Add(statement);
+        }
+
+        _goals.RemoveAll(statement => !kept.Contains(statement));
+    }
 
     /// <summary>R9: the lines in the order they were sent.</summary>
     public IReadOnlyList<FactFindLine> LinesInOrder() => _lines.OrderBy(line => line.Position).ToList();

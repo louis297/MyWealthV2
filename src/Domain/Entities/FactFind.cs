@@ -31,17 +31,43 @@ public class FactFind : BaseAuditableEntity
     public FactFindVersion WorkingVersion => _versions.MaxBy(version => version.Number)!;
 
     /// <summary>R4, R5: a fact find with version 1 and four empty parts.</summary>
-    public static FactFind Open(int tenantId, int customerId, int updatedByUserId, DateTimeOffset updatedAt) =>
-        new() { _versions = { FactFindVersion.Create(0, 0, 0, default) } };
+    public static FactFind Open(int tenantId, int customerId, int updatedByUserId, DateTimeOffset updatedAt)
+    {
+        var factFind = new FactFind { TenantId = tenantId, CustomerId = customerId };
+        factFind._versions.Add(FactFindVersion.Create(tenantId, 1, updatedByUserId, updatedAt));
+        return factFind;
+    }
 
     /// <summary>R17: the refusal of the ids of the goals of <paramref name="content"/>, or null: each is a goal of this fact
     /// find.</summary>
-    public FactFindRefusal? GoalIdRefusal(FactFindContent content) => null;
+    public FactFindRefusal? GoalIdRefusal(FactFindContent content) =>
+        content.Goals?.Items.Any(entry => entry.Id is { } id && _goals.All(goal => goal.PublicId != id)) == true
+            ? new FactFindRefusal(nameof(FactFindContent.Goals), FactFindContent.GoalIdMessage)
+            : null;
 
     /// <summary>R5, R17, R25: replaces the content of the working version. A goal sent with its id stays the same goal, one
     /// sent without is new, and one that no version names any more is gone. A refusal throws a
     /// <see cref="DomainException"/>.</summary>
     public void Record(FactFindContent content, int updatedByUserId, DateTimeOffset updatedAt)
     {
+        if ((content.Refusals().FirstOrDefault() ?? GoalIdRefusal(content)) is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        WorkingVersion.Replace(content, GoalOf, updatedByUserId, updatedAt);
+        _goals.RemoveAll(goal => _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
+    }
+
+    private FactFindGoal GoalOf(FactFindGoalEntry entry)
+    {
+        if (entry.Id is { } id)
+        {
+            return _goals.Single(goal => goal.PublicId == id);
+        }
+
+        var goal = FactFindGoal.Create(TenantId);
+        _goals.Add(goal);
+        return goal;
     }
 }

@@ -88,7 +88,133 @@ public sealed class FactFindContent(
     /// <summary>R6, R7, R9, R11, R12, R14 to R17: everything about the shape of the parts that cannot be stored, each once
     /// at its key; empty when they can. Whether a stated day is too late and whether a currency is enabled is the
     /// caller's.</summary>
-    public IReadOnlyList<FactFindRefusal> Refusals() => [new FactFindRefusal(string.Empty, string.Empty)];
+    public IReadOnlyList<FactFindRefusal> Refusals()
+    {
+        var refusals = new List<FactFindRefusal>();
+        if (Situation is not null)
+        {
+            AddStatedOnRefusal(refusals, nameof(Situation), Situation.StatedOn);
+            AddSituationRefusals(refusals, Situation);
+        }
+
+        AddTextRefusals(refusals, nameof(Needs), Needs, NeedsTextMessage);
+        AddTextRefusals(refusals, nameof(Experience), Experience, ExperienceTextMessage);
+        if (Goals is not null)
+        {
+            AddStatedOnRefusal(refusals, nameof(Goals), Goals.StatedOn);
+            AddGoalRefusals(refusals, Goals.Items);
+        }
+
+        return refusals.Distinct().ToList();
+    }
+
+    /// <summary>A text trimmed, or <c>null</c> when nothing is left.</summary>
+    public static string? Normalise(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static void AddStatedOnRefusal(List<FactFindRefusal> refusals, string part, DateOnly? statedOn)
+    {
+        if (statedOn is not { } day || day < EarliestDay)
+        {
+            refusals.Add(new FactFindRefusal(part, StatedOnMessage(part)));
+        }
+    }
+
+    private static void AddTextRefusals(List<FactFindRefusal> refusals, string part, FactFindText? sent, string message)
+    {
+        if (sent is null)
+        {
+            return;
+        }
+
+        AddStatedOnRefusal(refusals, part, sent.StatedOn);
+        if (!HasLength(sent.Text, TextMaxLength))
+        {
+            refusals.Add(new FactFindRefusal(part, message));
+        }
+    }
+
+    private static void AddSituationRefusals(List<FactFindRefusal> refusals, FactFindSituation situation)
+    {
+        var note = Normalise(situation.Note);
+        if (situation.Lines.Count == 0 && situation.SavingsPerYear is null && note is null)
+        {
+            refusals.Add(new FactFindRefusal(nameof(Situation), SituationMessage));
+        }
+
+        if (situation.Lines.Count > MaxLines)
+        {
+            refusals.Add(new FactFindRefusal(nameof(situation.Lines), LinesLimitMessage));
+        }
+
+        foreach (var line in situation.Lines)
+        {
+            AddIf(line.Kind is not { } kind || !Enum.IsDefined(kind), LineKindMessage);
+            AddIf(!HasLength(line.Name, NameMaxLength), LineNameMessage);
+            AddIf(!IsAmount(line.Amount) || line.Amount == 0m, LineAmountMessage);
+            AddIf(Normalise(line.Currency) is null, LineCurrencyMessage);
+        }
+
+        if (situation.SavingsPerYear is { } savings)
+        {
+            if (!IsAmount(savings.Amount))
+            {
+                refusals.Add(new FactFindRefusal(nameof(situation.SavingsPerYear), SavingsAmountMessage));
+            }
+
+            if (Normalise(savings.Currency) is null)
+            {
+                refusals.Add(new FactFindRefusal(nameof(situation.SavingsPerYear), SavingsCurrencyMessage));
+            }
+        }
+
+        if (note is { Length: > TextMaxLength })
+        {
+            refusals.Add(new FactFindRefusal(nameof(situation.Note), NoteMessage));
+        }
+
+        void AddIf(bool refused, string message)
+        {
+            if (refused)
+            {
+                refusals.Add(new FactFindRefusal(nameof(situation.Lines), message));
+            }
+        }
+    }
+
+    private static void AddGoalRefusals(List<FactFindRefusal> refusals, IReadOnlyList<FactFindGoalEntry> goals)
+    {
+        AddIf(goals.Count is 0 or > MaxGoals, GoalsCountMessage);
+        foreach (var goal in goals)
+        {
+            AddIf(!HasLength(goal.Name, NameMaxLength), GoalNameMessage);
+            AddIf(goal.Importance is not { } importance || !Enum.IsDefined(importance), GoalImportanceMessage);
+            if (goal.Amount is { } amount)
+            {
+                AddIf(!IsAmount(amount.Amount) || amount.Amount == 0m, GoalAmountMessage);
+                AddIf(Normalise(amount.Currency) is null, GoalCurrencyMessage);
+            }
+
+            AddIf(goal.TargetDate is { } day && (day < EarliestDay || day > LatestTargetDate), GoalTargetDateMessage);
+        }
+
+        AddIf(
+            goals.Where(goal => goal.Id is not null).GroupBy(goal => goal.Id).Any(group => group.Count() > 1),
+            GoalIdMessage);
+
+        void AddIf(bool refused, string message)
+        {
+            if (refused)
+            {
+                refusals.Add(new FactFindRefusal(nameof(Goals), message));
+            }
+        }
+    }
+
+    private static bool HasLength(string? text, int longest) => Normalise(text) is { } value && value.Length <= longest;
+
+    /// <summary>0 or more, below the limit, with at most 4 decimal places.</summary>
+    private static bool IsAmount(decimal? sent) =>
+        sent is { } amount && amount >= 0m && amount < AmountLimit && amount == decimal.Round(amount, 4);
 }
 
 /// <summary>Fact-finds §4.3: the financial situation as sent.</summary>

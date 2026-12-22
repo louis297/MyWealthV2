@@ -72,6 +72,7 @@ public class FactFindVersionTests
 
         factFind.Record(Of(new FactFindSituation(Day, [Line()], null, "  ")), 5, DateTimeOffset.UnixEpoch);
 
+        factFind.WorkingVersion.Lines.Count.ShouldBe(1);
         factFind.WorkingVersion.SituationNote.ShouldBeNull();
     }
 
