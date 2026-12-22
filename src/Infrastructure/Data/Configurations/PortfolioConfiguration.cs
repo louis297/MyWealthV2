@@ -18,6 +18,11 @@ public class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         builder.Property(portfolio => portfolio.CashResidualPercent).HasColumnType("decimal(9,4)").IsRequired();
         builder.Property(portfolio => portfolio.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(portfolio => portfolio.RowVersion).IsRowVersion();
+        // Portfolio-purpose section 6: not mapped until script 0096.
+        builder.Ignore(portfolio => portfolio.Description);
+        builder.Ignore(portfolio => portfolio.Objective);
+        builder.Ignore(portfolio => portfolio.SuitedProfiles);
+        builder.Ignore(portfolio => portfolio.PurposeStatedAt);
         builder.HasIndex(portfolio => portfolio.PublicId).IsUnique();
         builder.HasIndex(portfolio => new { portfolio.TenantId, portfolio.IsActive });
         builder.HasOne<Tenant>()
