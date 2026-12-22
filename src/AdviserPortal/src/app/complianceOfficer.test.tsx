@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/router";
+import { advicePath, adviceReads, adviceWorld, assessmentId } from "@/test/advice";
 import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
 import { feeUser, json } from "@/test/fees";
 import * as officerWorld from "@/test/complianceOfficer";
@@ -125,6 +126,31 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disable" })).not.toBeInTheDocument();
   });
+
+  it("reads the tab Advice and the page of an assessment with no action (adviser-portal-advice AV15)", async () => {
+    const { router, requests } = renderPortal(officer(), appRoutes, advicePath, (request) => adviceReads(adviceWorld())(request) ?? handler(request));
+
+    expect(await screen.findByText("Every part holds something.", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("Risk profile: Balanced")).toBeInTheDocument();
+    for (const name of ["Start the fact find", "Edit the fact find", "Record an assessment"]) {
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    await router.navigate(`${advicePath}/risk-profile/assessments/${assessmentId}`);
+    expect(await screen.findByRole("heading", { name: "Assessment of 2026-12-23" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each(["/fact-find/edit", "/risk-profile/new"])(
+    "says on %s that the role reads and does not change, and sends no call of the form (adviser-portal-advice AV15)",
+    async (form) => {
+      const { requests } = renderPortal(officer(), appRoutes, `${advicePath}${form}`, handler);
+
+      expect(await screen.findByText("Your role reads this and does not change it.", undefined, { timeout: 3000 })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^(Save|Record|Work out)$/ })).not.toBeInTheDocument();
+      expect(sent(requests).filter((call) => /fact-find|risk-|currencies/.test(call))).toEqual([]);
+    },
+  );
 
   it("opens /reports with the tabs Reports, Schedules and History and lists the register", async () => {
     const { requests } = renderPortal(officer(), appRoutes, "/reports", handler);
