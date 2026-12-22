@@ -1,0 +1,131 @@
+import { api } from "@/shared/api/api";
+
+type Amount = { amount: number; currency: string };
+
+/** fact-finds R9, R14, R15: what the Customer told the firm, a part `null` while the firm has not recorded it. */
+export type ToldParts = {
+  situation: {
+    statedOn: string;
+    lines: { kind: string; name: string; amount: number; currency: string }[];
+    savingsPerYear: Amount | null;
+    note: string | null;
+  } | null;
+  needs: { statedOn: string; text: string } | null;
+  experience: { statedOn: string; text: string } | null;
+  goals: {
+    statedOn: string;
+    items: { id: string; name: string; amount: Amount | null; targetDate: string | null; importance: string }[];
+  } | null;
+};
+
+/** fact-finds R27: the Customer's own fact find. `version` is `null` while the firm has recorded none. */
+export type MyFactFind = ToldParts & { version: number | null; updatedAt: string | null };
+
+/** advice-records R41: one version of the Customer's own fact find. */
+export type MyFactFindVersion = ToldParts & { version: number };
+
+/** risk-profiles R31: one assessment of the Customer's own. */
+export type MyAssessment = {
+  id: string;
+  statedOn: string;
+  answers: { question: number; text: string; answerText: string }[];
+  score: number;
+  scoreProfile: string;
+  ceiling: string | null;
+  ceilingFrom: number[];
+  profile: string;
+  profileDescription: string | null;
+  reason: string | null;
+  note: string | null;
+  departure: string;
+  aboveCeiling: boolean;
+};
+
+export type MyRiskProfile = {
+  current: MyAssessment | null;
+  assessments: { id: string; statedOn: string; profile: string; current: boolean }[];
+};
+
+/** advice-records R40: a line of the list of the Customer's own records, which are given ones only. */
+export type MyAdviceLine = {
+  id: string;
+  title: string;
+  givenOn: string;
+  givenBy: string;
+  decision: string | null;
+  replaced: boolean;
+};
+
+export type RecordRef = { id: string; title: string; givenOn: string };
+
+/** The portfolio as it was on the day of the advice (advice-records R27). */
+export type AdvisedPortfolio = {
+  id: string;
+  name: string;
+  description: string | null;
+  objective: string | null;
+  lines: { instrumentId: string; symbol: string; name: string; targetWeight: number }[];
+  assetMix: { categories: { category: string; share: number }[]; notCategorised: number };
+};
+
+export type MyRecommendation = {
+  id: string;
+  account: { id: string; name: string } | null;
+  action: string;
+  portfolio: AdvisedPortfolio | null;
+  heldPortfolio: { id: string; name: string } | null;
+  goals: { id: string; name: string | null }[];
+  reasons: string | null;
+  benefits: string | null;
+  risks: string | null;
+  alternatives: string | null;
+  whatChanges: string | null;
+  departureReason: string | null;
+  profileMatch: string | null;
+};
+
+export type MyDecision = { outcome: string; decidedOn: string; channel: string; note: string | null; recordedAt: string };
+
+/** advice-records R40: a record as it was given. */
+export type MyAdviceRecord = {
+  id: string;
+  title: string;
+  scope: { text: string | null; limits: string | null; explainedOn: string | null } | null;
+  replaces: RecordRef | null;
+  replacedBy: RecordRef | null;
+  changeFromEarlier: string | null;
+  factFind: { version: number } | null;
+  riskProfile: { profile: string; profileDescription: string | null } | null;
+  recommendations: MyRecommendation[];
+  otherAdvice: string | null;
+  given: { on: string; channel: string; by: string; adviser: string } | null;
+  decision: MyDecision | null;
+  decisions: MyDecision[];
+};
+
+/** customer-portal-advice "API calls": the six reads of the pages of advice. There is no write (C121). */
+export const adviceApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getMyFactFind: builder.query<MyFactFind, void>({ query: () => "/users/me/fact-find" }),
+    getMyFactFindVersion: builder.query<MyFactFindVersion, string>({
+      query: (number) => `/users/me/fact-find/versions/${encodeURIComponent(number)}`,
+    }),
+    getMyRiskProfile: builder.query<MyRiskProfile, void>({ query: () => "/users/me/risk-profile" }),
+    getMyAssessment: builder.query<MyAssessment, string>({
+      query: (id) => `/users/me/risk-profile/assessments/${encodeURIComponent(id)}`,
+    }),
+    getMyAdviceRecords: builder.query<{ items: MyAdviceLine[] }, void>({ query: () => "/users/me/advice-records" }),
+    getMyAdviceRecord: builder.query<MyAdviceRecord, string>({
+      query: (id) => `/users/me/advice-records/${encodeURIComponent(id)}`,
+    }),
+  }),
+});
+
+export const {
+  useGetMyFactFindQuery,
+  useGetMyFactFindVersionQuery,
+  useGetMyRiskProfileQuery,
+  useGetMyAssessmentQuery,
+  useGetMyAdviceRecordsQuery,
+  useGetMyAdviceRecordQuery,
+} = adviceApi;

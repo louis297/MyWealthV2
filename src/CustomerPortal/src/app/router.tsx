@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from "react-router";
 import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { AccountValuationPage } from "@/features/accounts/AccountValuationPage";
+import { AdvicePage } from "@/features/advice/AdvicePage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ReportsPage } from "@/features/reports/ReportsPage";
@@ -35,6 +36,10 @@ export const appRoutes: RouteObject[] = [
             // C53, C54: the value of one day of an own account.
             path: "/accounts/:id/valuation",
             element: <RoleGate><AccountValuationPage /></RoleGate>,
+          },
+          {
+            path: "/advice",
+            element: <RoleGate><AdvicePage /></RoleGate>,
           },
           {
             path: "/reports",
