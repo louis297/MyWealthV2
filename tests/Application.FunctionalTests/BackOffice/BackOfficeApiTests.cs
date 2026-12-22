@@ -273,6 +273,30 @@ public class BackOfficeApiTests
         (first.Starting, first.CreatedAt).ShouldBe((true, (DateTimeOffset?)null));
     }
 
+    /// <summary>Back-office-advice BO-A13: the whole document with <c>replaces</c>, and no member the server does not
+    /// name.</summary>
+    [Test]
+    public async Task WriteRiskQuestionnaire_SendsTheWholeDocument_WithTheVersionItReplaces()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        await platform.WriteRiskQuestionnaireAsync(TenantId, new RiskQuestionnaireInput(
+            "Our questions",
+            [new RiskProfileItem("Low", null, 0), new RiskProfileItem("High", "More", 3)],
+            [
+                new RiskQuestionInput("Tolerance", "First?", [new RiskAnswerInput("No", 0, null), new RiskAnswerInput("Yes", 4, null)]),
+                new RiskQuestionInput("Capacity", "Second?", [new RiskAnswerInput("Soon", null, "Low"), new RiskAnswerInput("Later", null, null)])
+            ],
+            4));
+
+        api.Requests.Count.ShouldBe(1);
+        AssertRequest(api.Requests[0], "PUT", $"/tenants/{TenantId}/risk-questionnaire");
+        api.Requests[0].Body.ShouldBe(
+            """{"name":"Our questions","profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":3}],"questions":[{"kind":"Tolerance","text":"First?","answers":[{"text":"No","score":0,"ceiling":null},{"text":"Yes","score":4,"ceiling":null}]},{"kind":"Capacity","text":"Second?","answers":[{"text":"Soon","score":null,"ceiling":"Low"},{"text":"Later","score":null,"ceiling":null}]}],"replaces":4}""");
+    }
+
     /// <summary>Due-diligence-screening R7, due-diligence-identity-checks R7 (BO-D18): the two lists of providers.</summary>
     [Test]
     public async Task ProviderConnections_ReadTheTwoLists_WithTheirChecks()

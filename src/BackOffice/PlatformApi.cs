@@ -94,6 +94,10 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         ReadAsync<RiskQuestionnaireItem>(
             HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire/versions/{number}", json: null, cancellationToken);
 
+    public Task WriteRiskQuestionnaireAsync(
+        Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<ScreeningConnectionPage>(HttpMethod.Get, "/screening-connections", json: null, cancellationToken);

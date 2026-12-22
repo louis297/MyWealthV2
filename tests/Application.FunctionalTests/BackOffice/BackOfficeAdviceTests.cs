@@ -57,6 +57,8 @@ public partial class BackOfficePageTests
         Regex.Matches(group, "data-question=\"").Count.ShouldBe(10);
         text.ShouldContain("The lowest possible score is 0 and the highest is 28.");
         text.ShouldNotContain("Earlier versions");
+        Regex.IsMatch(group, $"<a[^>]*href=\"/tenants/{TenantId}/advice/risk-questionnaire/new\"").ShouldBeTrue();
+        text.ShouldContain("Write a new version");
     }
 
     /// <summary>BO-A5 to BO-A7: a written version with when it was written, its profiles, its questions with the kind in
@@ -85,6 +87,16 @@ public partial class BackOfficePageTests
         text.ShouldContain("The lowest possible score is 1 and the highest is 15.");
         text.ShouldContain("Earlier versions:");
         VersionLinks(group).ShouldBe(["2: Version 2", "1: Version 1"]);
+    }
+
+    /// <summary>BO-A13: the page a Save returns to says which version is the firm's now, and only of the current one.</summary>
+    [Test]
+    public async Task TenantAdvice_AfterAWrite_SaysWhichVersionIsTheFirmsNow()
+    {
+        const string sentence = "Version 3 is now the firm's questionnaire. The assessments that exist are not changed.";
+
+        WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice?written=3")).ShouldContain(sentence);
+        WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice?written=2")).ShouldNotContain("is now the firm's questionnaire");
     }
 
     /// <summary>BO-A7: an earlier version, read only, that says it is no longer current. The notice of the example is of a
@@ -127,6 +139,44 @@ public partial class BackOfficePageTests
 
         body.ShouldContain("Version not found.");
         body.ShouldNotContain("data-group=");
+    }
+
+    /// <summary>BO-A8: the form opens with the content of the current version and an empty name.</summary>
+    [Test]
+    public async Task NewRiskQuestionnaire_OpensWithTheCurrentVersion_AndAnEmptyName()
+    {
+        var body = WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice/risk-questionnaire/new"));
+
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{OwnAdviceTenantId}/advice\"[^>]*>North Advisory</a>").ShouldBeTrue();
+        Field(body, "name").ShouldNotContain("value=\"Our own questions\"");
+        Field(body, "name").ShouldContain("maxlength=\"100\"");
+        Field(body, "profile-name-0").ShouldContain("value=\"Cash only\"");
+        Field(body, "profile-name-3").ShouldContain("value=\"Bold\"");
+        Field(body, "profile-score-3").ShouldContain("value=\"11\"");
+        Action(body, "up-profile-0").ShouldContain(" disabled");
+        Action(body, "down-profile-3").ShouldContain(" disabled");
+        Action(body, "remove-profile-0").ShouldNotContain(" disabled");
+        Regex.Matches(body, "data-question=\"").Count.ShouldBe(4);
+        Field(body, "answer-score-1-2").ShouldContain("value=\"9\"");
+        Field(body, "answer-score-1-2").ShouldContain("max=\"100\"");
+        body.ShouldNotContain("answer-score-0-0");
+        body.ShouldContain("answer-ceiling-0-0");
+        body.ShouldNotContain("answer-ceiling-1-0");
+        var text = Text(body);
+        text.ShouldContain("The first profile that has a score starts at 0, and the scores rise down the list.");
+        text.ShouldContain("The platform adds up the scores of the answers. An answer with a ceiling can only lower the profile; it never adds to the score.");
+        text.ShouldContain("Set by a person only");
+        SaveButton(body, "version").ShouldNotContain(" disabled");
+        text.ShouldNotContain("Give this version a name.");
+    }
+
+    [Test]
+    public async Task NewRiskQuestionnaire_OfATenantNotFound_ShowsTheFailure_AndNoForm()
+    {
+        var body = await GetAsync($"/tenants/{UnknownDueDiligenceTenantId}/advice/risk-questionnaire/new");
+
+        body.ShouldContain("Tenant not found.");
+        body.ShouldNotContain("data-field=");
     }
 
     /// <summary>BO-A14: the button beside "Due diligence", and the sentence under the new tenant form.</summary>
@@ -191,5 +241,8 @@ public partial class BackOfficePageTests
                 _ => throw new PlatformApiException(404, "Version not found.")
             };
         }
+
+        public Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

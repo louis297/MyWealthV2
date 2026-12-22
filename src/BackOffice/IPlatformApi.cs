@@ -22,6 +22,10 @@ public interface IPlatformApi
 
     Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(Guid tenantId, int number, CancellationToken cancellationToken = default);
 
+    /// <summary>Risk-profiles R12: writes the document as the next version. A 409 when <c>Replaces</c> is not the current
+    /// one.</summary>
+    Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default);
+
     /// <summary>Due-diligence-screening R7: the configured screening connections, every entry on page 1.</summary>
     Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default);
 

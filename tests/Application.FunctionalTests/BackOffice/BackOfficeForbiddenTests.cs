@@ -49,6 +49,7 @@ public class BackOfficeForbiddenTests
     [TestCase("/tenants/11111111-1111-1111-1111-111111111111/due-diligence")]
     [TestCase("/due-diligence-providers")]
     [TestCase("/tenants/11111111-1111-1111-1111-111111111111/advice")]
+    [TestCase("/tenants/11111111-1111-1111-1111-111111111111/advice/risk-questionnaire/new")]
     [TestCase("/tenants/11111111-1111-1111-1111-111111111111/advice/risk-questionnaire/versions/1")]
     public async Task OtherRole_IsSentToForbidden(string path)
     {

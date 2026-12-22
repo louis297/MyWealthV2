@@ -81,7 +81,8 @@ public sealed record RiskQuestionnaireItem(
     int LowestScore,
     int HighestScore);
 
-/// <summary>Risk-profiles R9: a risk profile, in the order from the least risk to the most.</summary>
+/// <summary>Risk-profiles R9: a risk profile, in the order from the least risk to the most. Also its shape on the
+/// PUT.</summary>
 public sealed record RiskProfileItem(string Name, string? Description, int? ScoreFrom);
 
 /// <summary>Risk-profiles R10: a question with its answers.</summary>
@@ -96,6 +97,15 @@ public sealed record RiskQuestionItem(int Number, string Kind, string Text, IRea
 
 /// <summary>Risk-profiles R10: an answer, with the score of a Tolerance question or the ceiling of a Capacity one.</summary>
 public sealed record RiskAnswerItem(int Number, string Text, int? Score, string? Ceiling);
+
+/// <summary>Risk-profiles R12: the whole document of <c>PUT /tenants/{tenantId}/risk-questionnaire</c>, with the number
+/// of the version it was written from.</summary>
+public sealed record RiskQuestionnaireInput(
+    string Name, IReadOnlyList<RiskProfileItem> Profiles, IReadOnlyList<RiskQuestionInput> Questions, int Replaces);
+
+public sealed record RiskQuestionInput(string Kind, string Text, IReadOnlyList<RiskAnswerInput> Answers);
+
+public sealed record RiskAnswerInput(string Text, int? Score, string? Ceiling);
 
 /// <summary>Due-diligence-screening R23, due-diligence-identity-checks R22: the state of the last send to a provider,
 /// null until the first one was tried.</summary>
