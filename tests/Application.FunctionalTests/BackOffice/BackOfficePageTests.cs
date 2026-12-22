@@ -917,6 +917,45 @@ public partial class BackOfficePageTests
         body.ShouldContain("Not classified");
     }
 
+    // Portfolio-purpose BO-I13: the section under the tax attributes, for an instrument with no line.
+    [Test]
+    public async Task InstrumentDetail_ShowsTheAssetCategoriesSection_NotCategorised()
+    {
+        var body = await GetAsync($"/instruments/{InstrumentId}");
+
+        var sectionAt = body.IndexOf(">Asset categories<", StringComparison.Ordinal);
+        sectionAt.ShouldBeGreaterThan(body.IndexOf(">Save tax attributes<", StringComparison.Ordinal));
+        body.ShouldContain(">Not categorised<");
+        body.ShouldContain(">Add category<");
+        body.ShouldContain(">Save asset categories<");
+        body.ShouldContain("A share or a bond has one category at 100. A fund that holds more than one kind of asset gets a line for each kind. The percentages add up to 100.");
+    }
+
+    // Portfolio-purpose BO-I13, BO-I14: one line per row with its label and its percentage, and the note.
+    [Test]
+    public async Task InstrumentDetail_ShowsEachAssetCategoryAndTheNote()
+    {
+        var body = await GetAsync($"/instruments/{ClassifiedInstrumentId}");
+
+        body.ShouldContain("Australasian equities");
+        body.ShouldContain("Other (say what it is in the note)");
+        body.ShouldContain("Remove category");
+        body.ShouldContain("Holds a forestry partnership.");
+        body.ShouldNotContain(">Not categorised<");
+    }
+
+    // Portfolio-purpose BO-I16: the Asset category column.
+    [Test]
+    public async Task Instruments_ShowTheAssetCategoryColumn()
+    {
+        var body = await GetAsync($"/instruments?tenantId={TenantId}");
+
+        body.ShouldContain(">Asset category<");
+        body.ShouldContain(">International equities<");
+        body.ShouldContain(">Several (2)<");
+        body.ShouldContain(">Not categorised<");
+    }
+
     [Test]
     public async Task InstrumentDetail_ShowsEnableWhenInactive()
     {
@@ -1322,11 +1361,13 @@ public partial class BackOfficePageTests
             return Task.FromResult(new InstrumentPage(
                 [
                     new InstrumentItem(InstrumentId, tenantId, "ZZZ", "Zulu", "USD", false, "rv1",
-                        IssuerCountry: "US", FifTreatments: [new FifTreatmentItem(2027, "Attributing", null)]),
+                        IssuerCountry: "US", FifTreatments: [new FifTreatmentItem(2027, "Attributing", null)],
+                        AssetCategories: [new AssetCategoryItem("InternationalEquities", 100)]),
                     new InstrumentItem(SecondInstrumentId, tenantId, "VTI", "Vanguard", "NZD", true, "rv2"),
                     new InstrumentItem(ClassifiedInstrumentId, tenantId, "BHP", "BHP Group", "AUD", true, "rv3",
                         IssuerCountry: "AU",
-                        FifTreatments: [new FifTreatmentItem(2026, "ExemptAsxListed", null), new FifTreatmentItem(2027, "ExemptAsxListed", null)])
+                        FifTreatments: [new FifTreatmentItem(2026, "ExemptAsxListed", null), new FifTreatmentItem(2027, "ExemptAsxListed", null)],
+                        AssetCategories: [new AssetCategoryItem("AustralasianEquities", 90), new AssetCategoryItem("Other", 10)])
                 ],
                 page,
                 pageSize,
@@ -1370,7 +1411,9 @@ public partial class BackOfficePageTests
                     [
                         new FifTreatmentItem(2026, "Attributing", null),
                         new FifTreatmentItem(2027, "ExemptAsxListed", "Checked in the tool.")
-                    ]));
+                    ],
+                    AssetCategories: [new AssetCategoryItem("AustralasianEquities", 90), new AssetCategoryItem("Other", 10)],
+                    AssetCategoryNote: "Holds a forestry partnership."));
             }
 
             return Task.FromResult(new InstrumentItem(id, TenantId, "VTI", "Vanguard", "USD", true, "rv1"));
@@ -1403,6 +1446,14 @@ public partial class BackOfficePageTests
             Guid id,
             string? issuerCountry,
             IReadOnlyList<FifTreatmentItem> fifTreatments,
+            string rowVersion,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task SetInstrumentAssetCategoriesAsync(
+            Guid id,
+            IReadOnlyList<AssetCategoryItem> assetCategories,
+            string? assetCategoryNote,
             string rowVersion,
             CancellationToken cancellationToken = default) =>
             Task.CompletedTask;

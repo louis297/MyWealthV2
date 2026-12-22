@@ -155,10 +155,16 @@ public sealed record InstrumentItem(
     string RowVersion,
     string? MarketDataConnection = null,
     string? IssuerCountry = null,
-    IReadOnlyList<FifTreatmentItem>? FifTreatments = null);
+    IReadOnlyList<FifTreatmentItem>? FifTreatments = null,
+    IReadOnlyList<AssetCategoryItem>? AssetCategories = null,
+    string? AssetCategoryNote = null);
 
 /// <summary>One FIF treatment row of an instrument (instrument-tax-attributes §8.1).</summary>
 public sealed record FifTreatmentItem(int TaxYear, string Treatment, string? Note);
+
+/// <summary>One asset category row of an instrument (portfolio-purpose §8.1). On a write either may be missing or wrong as a
+/// person left it, and the API answers for it.</summary>
+public sealed record AssetCategoryItem(string? Category, decimal? Percent);
 
 /// <summary>One entry of <c>GET /countries</c>: an ISO 3166-1 alpha-2 code and its English short name.</summary>
 public sealed record CountryItem(string Code, string Name);

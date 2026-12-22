@@ -190,6 +190,14 @@ public interface IPlatformApi
         string rowVersion,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Portfolio-purpose R8, BO-I15: replaces every asset category row and the note.</summary>
+    Task SetInstrumentAssetCategoriesAsync(
+        Guid id,
+        IReadOnlyList<AssetCategoryItem> assetCategories,
+        string? assetCategoryNote,
+        string rowVersion,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Back-office-ledger BO-L3, BO-L8: the ledger check of the tenant, or of one Account.</summary>
     Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default);
 

@@ -669,6 +669,45 @@ public class BackOfficeApiTests
         item.FifTreatments.ShouldNotBeNull().ShouldBe([new FifTreatmentItem(2027, "ExemptAsxListed", "Checked.")]);
     }
 
+    // Portfolio-purpose BO-I13, BO-I15: the rows and the note are read, and sent with the rowVersion and nothing else.
+    [Test]
+    public async Task InstrumentCalls_ReadAndSetTheAssetCategories()
+    {
+        var instrumentId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"id":"{{instrumentId}}","tenantId":"{{TenantId}}","symbol":"BAL","name":"Balanced Fund","quoteCurrency":"NZD","isActive":true,"assetCategories":[{"category":"InternationalEquities","percent":60},{"category":"Other","percent":40}],"assetCategoryNote":"Forestry.","rowVersion":"rv1"}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetInstrumentAsync(instrumentId);
+        await platform.SetInstrumentAssetCategoriesAsync(instrumentId,
+            [new AssetCategoryItem("InternationalEquities", 60), new AssetCategoryItem(null, null)], "Forestry.", "rv1");
+        await platform.SetInstrumentAssetCategoriesAsync(instrumentId, [], null, "rv2");
+
+        item.AssetCategories.ShouldNotBeNull()
+            .ShouldBe([new AssetCategoryItem("InternationalEquities", 60), new AssetCategoryItem("Other", 40)]);
+        item.AssetCategoryNote.ShouldBe("Forestry.");
+        api.Requests.Count.ShouldBe(3);
+        AssertRequest(api.Requests[1], "PUT", $"/instruments/{instrumentId}/asset-categories");
+        var body = Body(api.Requests[1]);
+        body.EnumerateObject().Select(property => property.Name).ShouldBe(["assetCategories", "assetCategoryNote", "rowVersion"]);
+        body.GetProperty("assetCategoryNote").GetString().ShouldBe("Forestry.");
+        body.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        var rows = body.GetProperty("assetCategories").EnumerateArray().ToList();
+        rows.Count.ShouldBe(2);
+        rows[0].EnumerateObject().Select(property => property.Name).ShouldBe(["category", "percent"]);
+        rows[0].GetProperty("category").GetString().ShouldBe("InternationalEquities");
+        rows[0].GetProperty("percent").GetDecimal().ShouldBe(60m);
+        rows[1].GetProperty("percent").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        var cleared = Body(api.Requests[2]);
+        cleared.GetProperty("assetCategories").GetArrayLength().ShouldBe(0);
+        cleared.GetProperty("assetCategoryNote").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     // Instrument-tax-attributes BO-I11: the country, every line and the rowVersion, and nothing else.
     [Test]
     public async Task InstrumentCalls_SetTaxAttributesSendsTheCountryEveryLineAndTheRowVersion()
