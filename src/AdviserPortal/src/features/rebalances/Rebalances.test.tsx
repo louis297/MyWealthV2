@@ -407,7 +407,7 @@ describe("Confirm proposals on the portfolio page (rebalances P20)", () => {
     const { requests } = renderFees(me, [{ path: "/portfolios/:id", element: <PortfolioDetailPage /> }], `/portfolios/${portfolioId}`, (request) => {
       const url = new URL(request.url);
       if (url.pathname === `/api/portfolios/${portfolioId}`) {
-        return json({ id: portfolioId, tenantId: "t", name: "Demo Growth", baseCurrency: "USD", isActive: true, driftAbsolute: 1, driftRelative: 5, minimumTrade: 100, cashResidualPercent: 1, rowVersion: "AAAA", lines: [{ instrumentId: acme.id, targetWeight: 100, sortOrder: 0 }] });
+        return json({ id: portfolioId, tenantId: "t", name: "Demo Growth", baseCurrency: "USD", isActive: true, driftAbsolute: 1, driftRelative: 5, minimumTrade: 100, cashResidualPercent: 1, rowVersion: "AAAA", lines: [{ instrumentId: acme.id, targetWeight: 100, sortOrder: 0, assetCategories: [] }], description: null, objective: null, suitedProfiles: [], purposeStatedAt: null, assetMix: { categories: [], notCategorised: 100, growthShare: null } });
       }
       if (url.pathname === "/api/instruments") {
         return json({ items: [{ ...acme, quoteCurrency: "USD", isActive: true }], page: 1, pageSize: 100, totalCount: 1 });

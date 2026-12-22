@@ -21,6 +21,11 @@ const portfolio = {
   cashResidualPercent: 1,
   rowVersion: "AAAA",
   lines: [],
+  description: null,
+  objective: null,
+  suitedProfiles: [],
+  purposeStatedAt: null,
+  assetMix: { categories: [], notCategorised: 0, growthShare: null },
 };
 
 function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
@@ -114,6 +119,24 @@ describe("PortfoliosListPage", () => {
     expect(request.method).toBe("GET");
     expect(request.headers.get("Authorization")).toBeNull();
     expect(request.credentials).toBe("include");
+  });
+
+  it("shows the suited profiles that are on the firm's list, or Not stated (adviser-portal-portfolios P26)", async () => {
+    renderList([
+      {
+        ...portfolio,
+        suitedProfiles: [
+          { name: "Balanced", onList: true },
+          { name: "Growth", onList: true },
+          { name: "Steady", onList: false },
+        ],
+      },
+      { ...portfolio, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "Old Income", suitedProfiles: [{ name: "Steady", onList: false }] },
+    ]);
+
+    expect(await screen.findByRole("columnheader", { name: "Suits" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Balanced, Growth" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Not stated" })).toBeInTheDocument();
   });
 
   it("shows the status of each portfolio as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
