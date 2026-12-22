@@ -53,7 +53,7 @@ It compares a profile with no portfolio (AD3, AD4), it says nothing about when a
 
 New: the tables `RiskQuestionnaireVersions`, `RiskQuestionnaireProfiles`, `RiskQuestionnaireQuestions`, `RiskQuestionnaireAnswers`, `RiskProfileAssessments` and `RiskProfileAssessmentAnswers` (one script); ten routes (§8); four glossary terms. No permission, problem code, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-22), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-22), landed 2026-12-22.** It is a build contract. Where the code and its tests are: §12. The twenty-two points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a questionnaire measures what it asks about, that a score is right, or that a profile suits a Customer (roadmap P1, P6). The starting questionnaire of §4.3 was invented for this spec, and nobody has tested it.
 
@@ -385,7 +385,7 @@ An assessment names its profiles by the rows of its version, and reads their nam
 
 These are held by the domain, since the rows are in other tables: a tolerance answer has a score and a capacity answer has none; the ceiling of an answer is a profile of the answer's own version; an assessment answers every question of its version once, with an answer of that question; and the four profiles of an assessment are profiles of its version.
 
-Script: `database/schema/0095_risk_profiles.sql`. The number is the next free one when it is built.
+Script: `database/schema/0095_risk_profiles.sql`.
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -609,24 +609,7 @@ None in this slice. The pages are AD6: in the Adviser Portal the risk profile an
 
 ## 10. Tests
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `RiskProfiles/RiskQuestionnaireContentTests` | R8 to R10: each bound of the name, the profiles, the questions and the answers, with its message; a profile with no `scoreFrom`; a capacity question with no ceiling; a ceiling matched without regard to case. §4.3: the starting content has no refusal, its lowest sum is 0 and its highest is 28 |
-| Domain.UnitTests | `RiskProfiles/RiskOutcomeTests` | R15 to R18: the two sets of answers of §1.1 give 19 and Growth with no ceiling, and 21, Growth, the ceiling Conservative from question 8 and Conservative; a score on a `scoreFrom` and one below it; a ceiling above the profile of the score changes nothing; two answers with the same lowest ceiling are both in `ceilingFrom`; a version with no capacity question |
-| Domain.UnitTests | `RiskProfiles/RiskProfileAssessmentTests` | R21, R23, R25: `null` sets the worked-out profile; a departure needs a reason and no departure takes none; a profile with no `scoreFrom` and one above the ceiling are taken with a reason; a missing, doubled or foreign answer is refused. R26: withdraw once and twice. R28: the three values of `departure` and both of `aboveCeiling` |
-| Application.UnitTests | `RiskProfiles/RecordRiskProfileAssessmentValidatorTests` | R22: the bounds of the stated day with a fixed clock. R24: the note |
-| Application.UnitTests | `Common/Security/RolePermissionsTests` | R1, R2: the roles that hold each permission the routes name are the ones this spec says |
-| Infrastructure.IntegrationTests | `AppliedSchema/RiskProfilesSchemaTests` | §6: the six tables, their keys and each CHECK refuse what they should; `TenantCompositeKeysSchemaTests` covers the new tables |
-| Application.FunctionalTests | `RiskProfiles/GetRiskQuestionnaireTests` | R1, R7, R14: a Tenant with nothing written reads the starting questionnaire as version 1 with `starting` `true`, and no row is stored by the read; each role; another Tenant's id → 404 for a TenantAdmin and 200 for a SystemAdmin; a version by its number; an unknown number → 404; no Bearer → 401 not 302 |
-| Application.FunctionalTests | `RiskProfiles/WriteRiskQuestionnaireTests` | R12, R13: the first write stores version 1 and makes version 2; a stale `replaces` → 409; each wrong shape → 400 at its key; a role other than SystemAdmin → 403; an assessment recorded before the write reads as before, and `profileOnList` turns `false` when its name left the list |
-| Application.FunctionalTests | `RiskProfiles/PreviewRiskOutcomeTests` | R19: the outcomes of §1.1; nothing is stored; an old version → 400; a ComplianceOfficer → 403 |
-| Application.FunctionalTests | `RiskProfiles/RecordRiskProfileAssessmentTests` | R2 to R4, R21 to R25: the happy path on the starting questionnaire stores version 1; each validation case; another Adviser's Customer and another Tenant's Customer → 404; a ComplianceOfficer, a Customer and a SystemAdmin → 403; a Disabled Customer is taken; an old version → 400 |
-| Application.FunctionalTests | `RiskProfiles/GetCustomerRiskProfileTests` | R27 to R30: no assessment; the current one by stated day and then by time recorded; a withdrawn one is listed and is never current; the item with its answers, texts and marks; the cross-tenant 404 |
-| Application.FunctionalTests | `RiskProfiles/WithdrawRiskProfileAssessmentTests` | R26: a withdrawal, a second one → 400, the note, the roles, the current assessment after it |
-| Application.FunctionalTests | `RiskProfiles/GetMyRiskProfileTests` | R31: the Customer reads their own without `recordedBy`; a withdrawn one is in no list and answers 404; another role → 404; another Customer's assessment id → 404 |
-| Application.FunctionalTests | `RiskProfiles/RiskProfilePrivacyTests` | R33 to R36: no log line holds an answer, a score, a profile, a reason or a note after a record that succeeds, one that fails, a withdrawal and a preview; the due diligence reads, the fact find reads and the Customer item hold nothing of an assessment; no outbox row is written |
-
-The feature partition is `RiskProfiles`. The functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
+The tests are the executable form of §4; §12 says where each part is tested. The feature partition is `RiskProfiles`. The functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -719,6 +702,18 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Risk profile**,
 - **A day typed as "today" in New Zealand is tomorrow in UTC for half the day.** The stated day takes the day after the current UTC day, as the fact find does.
 - **The guide of the CFA Institute asks for evidence that a tool is valid and reliable.** The platform holds none for any questionnaire, and has none for the starting one. R37 and the header say so; a page and the advice document must not suggest otherwise (AD6, AD8).
 
+### Found while building
+
+- **A record and a write of a questionnaire take the exclusive lock on the Tenant row, in one transaction.** So version 1 is stored once when two first uses meet, two writes with one `replaces` give one 204 and one 409, and no assessment lands on a version that was replaced a moment before. The cost is a short wait for ledger entries of the same Tenant, which read that row.
+- **The order of the checks of a record.** The shape of the body, the Customer (404), the version, then the answers, the profile and the reason. A wrong version is reported alone, since the answers cannot be read without the right one. A write checks the shape, the Tenant (404), then `replaces` (409).
+- **`null` or left out means just that for a `reason` with no departure** (R23). An empty string is refused there. For a `note` of a record an empty string is stored as `null` (R24).
+- **The loser of two withdrawals at once gets the answer of a second withdrawal**, 400 `errors.Status`. Nothing else changes an assessment, so a stale row can mean only that.
+- **The Customer's own items keep `withdrawn`**, as `null` on an assessment and `false` on a line. R31 leaves out three things, and that field is not one of them.
+- **A route id in a body is refused, not ignored.** The commands hold `TenantId`, `CustomerId` and `AssessmentId` in properties that are not public, so the binding does not know the fields and answers 400.
+- **The database finds some names equal that the code does not**, for example a name with a full-width letter. The unique key on the version and the name refuses the write, and the answer is the 400 at `errors.Profiles`.
+- **The rules are asked in one place.** `RiskQuestionnaireContent.Refusals()`, `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` hold the rules with every message; the write and the record report what they return, and the domain throws on the same refusals.
+- **The messages the rules leave to the builder** are the constants of `RiskQuestionnaireContent`, `RiskProfileAssessment` and the validators, among them `Note is required and must be at most 1000 characters.` and `Replaces is required; send the number of the current version.` Each names the field and the rule, never the value.
+
 Still open, not this slice:
 
 - What a portfolio suits, and the mark of a mismatch (AD3, AD4)
@@ -736,29 +731,28 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour: a red commit, then a green one.
-
-1. The shape of a questionnaire version, and the starting questionnaire (R8 to R10, §4.3)
-2. What a set of answers gives (R15 to R18)
-3. The assessment in the domain: the profile set, the reason, the withdrawal and the marks (R21, R23, R25, R26, R28)
-4. The script for the six tables (§6)
-5. The reads of a questionnaire, with the starting one for a Tenant that has none (R1, R7, R14)
-6. The write of a questionnaire (R12, R13)
-7. The preview (R19)
-8. Record an assessment (R2 to R4, R21 to R25)
-9. The staff reads of the assessments (R27 to R30)
-10. Withdraw an assessment (R26)
-11. The Customer's own reads (R31)
-12. Tests that nothing of an assessment is in a log, an event or another item (R33 to R36)
-13. Land the spec: the docs of §13
+| Part | Code | Tests |
+| --- | --- | --- |
+| The shape of a questionnaire, and the starting one (R5 to R10, §4.3) | `src/Domain/RiskProfiles/RiskQuestionnaireContent.cs`, `RiskProfileRefusal.cs`; `src/Domain/Entities/RiskQuestionnaireVersion.cs`, `RiskQuestionnaireProfile.cs`, `RiskQuestionnaireQuestion.cs`, `RiskQuestionnaireAnswer.cs`; `src/Domain/Enums/RiskQuestionKind.cs` | unit `RiskProfiles/RiskQuestionnaireContentTests.cs` |
+| What a set of answers gives (R15 to R18) | `RiskQuestionnaireVersion.Outcome`; `src/Domain/RiskProfiles/RiskOutcome.cs` | unit `RiskProfiles/RiskOutcomeTests.cs` |
+| The assessment, its withdrawal and its marks (R20, R21, R23, R25, R26, R28) | `src/Domain/Entities/RiskProfileAssessment.cs`, `RiskProfileAssessmentAnswer.cs`; `src/Domain/Enums/RiskProfileDeparture.cs` | unit `RiskProfiles/RiskProfileAssessmentTests.cs` |
+| The script (§6) | `database/schema/0095_risk_profiles.sql`; `src/Infrastructure/Data/Configurations/RiskProfileConfiguration.cs` | integration `AppliedSchema/RiskProfilesSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The reads of a questionnaire (R1, R7, R14) | `src/Application/RiskProfiles/GetRiskQuestionnaire.cs`, `RiskQuestionnaireReader.cs`, `RiskQuestionnaireDto.cs`; `src/Web/Endpoints/RiskQuestionnaires.cs` | unit `Common/Security/RolePermissionsTests.cs`; functional `RiskProfiles/GetRiskQuestionnaireTests.cs` |
+| The write of a questionnaire (R1, R7 to R10, R12) | `src/Application/RiskProfiles/WriteRiskQuestionnaire.cs`; `src/Web/Endpoints/RiskQuestionnaires.cs` | functional `RiskProfiles/WriteRiskQuestionnaireTests.cs` |
+| The preview (R19) | `src/Application/RiskProfiles/PreviewRiskOutcome.cs`; `src/Web/Endpoints/RiskQuestionnaires.cs` | functional `RiskProfiles/PreviewRiskOutcomeTests.cs` |
+| Record an assessment (R2 to R4, R7, R21 to R25) | `src/Application/RiskProfiles/RecordRiskProfileAssessment.cs`; `src/Web/Endpoints/RiskProfiles.cs` | unit `RiskProfiles/RecordRiskProfileAssessmentValidatorTests.cs`; functional `RiskProfiles/RecordRiskProfileAssessmentTests.cs` |
+| The staff reads (R2, R13, R27 to R30) | `src/Application/RiskProfiles/GetCustomerRiskProfile.cs`, `GetCustomerRiskProfileAssessment.cs`, `RiskProfileReader.cs`, `RiskProfileAssessmentDto.cs`; `src/Web/Endpoints/RiskProfiles.cs` | functional `RiskProfiles/GetCustomerRiskProfileTests.cs` |
+| Withdraw (R26) | `src/Application/RiskProfiles/WithdrawRiskProfileAssessment.cs`; `src/Web/Endpoints/RiskProfiles.cs` | functional `RiskProfiles/WithdrawRiskProfileAssessmentTests.cs` |
+| The Customer's own reads (R31) | `src/Application/RiskProfiles/GetMyRiskProfile.cs`, `MyRiskProfileDto.cs`; `src/Web/Endpoints/Users.cs` | functional `RiskProfiles/GetMyRiskProfileTests.cs` |
+| Privacy (R33 to R36) | the `ToString()` of `RecordRiskProfileAssessmentCommand`, `WithdrawRiskProfileAssessmentCommand` and `PreviewRiskOutcomeQuery` | functional `RiskProfiles/RiskProfilePrivacyTests.cs` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-22). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-22), and the rows marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -789,3 +783,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22). The rows
 | --- | --- |
 | 2026-12-22 | Written, for review. Twenty-two points wait for confirmation |
 | 2026-12-22 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed |
+| 2026-12-22 | Landed as written. No rule changed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |

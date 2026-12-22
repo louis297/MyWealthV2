@@ -428,7 +428,7 @@ Beyond PK / unique constraints already listed:
 0092_compliance_role.sql                    -- CK_Users_RoleShape lets Role 5 (ComplianceOfficer) have a tenant and no adviser; Tenants.ComplianceReserved
 0093_due_diligence_reliance.sql             -- RelianceArrangements; Method 0-4, the arrangement and the verification records on DueDiligenceVerifications; WithRecords on DueDiligenceVerificationDocuments; review reason Kind 0-8 with RelianceArrangementId; Form and the arrangement on DueDiligenceFileExports
 0094_fact_finds.sql                         -- FactFinds, FactFindVersions, FactFindLines, FactFindGoals, FactFindVersionGoals
-0095_risk_profiles.sql                      -- not written yet (accepted 2026-12-22): RiskQuestionnaireVersions, RiskQuestionnaireProfiles, RiskQuestionnaireQuestions, RiskQuestionnaireAnswers, RiskProfileAssessments, RiskProfileAssessmentAnswers
+0095_risk_profiles.sql                      -- RiskQuestionnaireVersions, RiskQuestionnaireProfiles, RiskQuestionnaireQuestions, RiskQuestionnaireAnswers, RiskProfileAssessments, RiskProfileAssessmentAnswers
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1006,9 +1006,9 @@ Feature spec: [features/fact-finds.md](features/fact-finds.md) §6. Script `0094
 
 All FKs RESTRICT. No back-fill: a Customer without a row has no fact find. That a line or a goal is in a version whose part has a stated day, and that a version names only goals of its own fact find, are held by the domain: the rows are in other tables. The content is plain columns; nothing encrypts it in the application.
 
-### 11.39 Risk profiles (accepted 2026-12-22, not landed)
+### 11.39 Risk profiles (accepted and landed 2026-12-22)
 
-Feature spec: [features/risk-profiles.md](features/risk-profiles.md) §6. Script `0095_risk_profiles.sql`, not written yet; the number is the next free one when it is built. It adds six tables:
+Feature spec: [features/risk-profiles.md](features/risk-profiles.md) §6. Script `0095_risk_profiles.sql`. It adds six tables:
 
 - `RiskQuestionnaireVersions` — `Id`, `TenantId` (FK `Tenants`), `Number int` (CHECK `≥ 1`; UQ `(TenantId, Number)`), `Name nvarchar(100)`, audit. UQ `(TenantId, Id)`. No PublicId: a version is reached through its Tenant and its number.
 - `RiskQuestionnaireProfiles` — `Id`, `TenantId`, `VersionId` (tenant composite FK), `Position int` (0 to 9; UQ `(VersionId, Position)`), `Name nvarchar(50)` (UQ `(VersionId, Name)`), `Description nvarchar(500) NULL`, `ScoreFrom int NULL` (0 to 4000). UQ `(TenantId, Id)`.
@@ -1099,6 +1099,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-22 | `0094`, not written yet | Fact finds (§11.38): tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals` and `FactFindVersionGoals`. Accepted, not landed; the number is the next free one when it is built ([features/fact-finds.md](features/fact-finds.md) §6) |
 | 2026-12-22 | `0094` | Fact finds (§11.38) landed: the script is written as §11.38 says. The CHECKs are `CK_FactFindVersions_Number`, `_SavingsPerYear` (both or neither), `_SavingsPerYearAmount`, `_Situation`, `_Needs` and `_Experience`; `CK_FactFindLines_Position`, `_Kind` and `_Amount`; `CK_FactFindVersionGoals_Position`, `_AmountCurrency` (both or neither), `_Amount` and `_Importance`. The index is `IX_FactFindVersionGoals_GoalId` |
 | 2026-12-22 | `0095`, not written yet | Risk profiles (§11.39): tables `RiskQuestionnaireVersions`, `RiskQuestionnaireProfiles`, `RiskQuestionnaireQuestions`, `RiskQuestionnaireAnswers`, `RiskProfileAssessments` and `RiskProfileAssessmentAnswers`. Accepted, not landed; the number is the next free one when it is built ([features/risk-profiles.md](features/risk-profiles.md) §6) |
+| 2026-12-22 | `0095` | Risk profiles (§11.39) landed: the script is written as §11.39 says. The CHECKs are `CK_RiskQuestionnaireVersions_Number`; `CK_RiskQuestionnaireProfiles_Position` and `_ScoreFrom`; `CK_RiskQuestionnaireQuestions_Number` and `_Kind`; `CK_RiskQuestionnaireAnswers_Number`, `_Score` and `_ScoreOrCeiling` (not both); `CK_RiskProfileAssessments_Score`, `_Reason` (set exactly when the profile set is not the worked-out one) and `_Withdrawal` (all three or none). The index of the reads is `IX_RiskProfileAssessments_CustomerId_StatedOn` |
 
 ---
 

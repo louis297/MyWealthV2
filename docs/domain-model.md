@@ -1073,7 +1073,7 @@ Invariants: an arrangement, the verifications and the files that name it are of 
 
 Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fact find has at least one version, and in this slice exactly one; a part that holds content has a stated day, and a part with no stated day holds nothing; a situation with a stated day holds a line, savings per year or a note; a goals part with a stated day holds 1 to 20 goals, and a version names a goal at most once and only a goal of its own fact find; an amount has a currency. `Missing()` and `Totals()` read the working version and nothing else. The net worth that the reads show beside a fact find is not part of it. No domain event.
 
-### 8.43 Risk profile (accepted 2026-12-22, not landed — risk-profiles slice)
+### 8.43 Risk profile (accepted and landed 2026-12-22 — risk-profiles slice)
 
 [features/risk-profiles.md](features/risk-profiles.md) §5. The firm's risk questionnaire, and what a Customer answered to it. It is beside the `User`, the fact find of §8.42 and the due diligence record of §8.31, and reads and changes none of them. A risk profile is not the `RiskRating` of a due diligence decision.
 
@@ -1240,3 +1240,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-22 | Fact find (§8.42): `FactFind` with `FactFindVersion`, `FactFindLine`, `FactFindGoal` and `FactFindGoalStatement`; `FactFindLineKind`, `GoalImportance`, `FactFindPart`. Accepted, not landed. No event ([features/fact-finds.md](features/fact-finds.md)) |
 | 2026-12-22 | The fact find landed (§8.42; [features/fact-finds.md](features/fact-finds.md)) as written. What a write carries is `FactFindContent`, whose `Refusals()` holds the shape of the four parts; `FactFind.GoalIdRefusal` refuses an id that is no goal of the fact find. A new order of the goals takes positions no stored row has |
 | 2026-12-22 | Risk profile (§8.43): `RiskQuestionnaireVersion` with `RiskQuestionnaireProfile`, `RiskQuestionnaireQuestion` and `RiskQuestionnaireAnswer`; `RiskQuestionnaireContent`, `RiskOutcome`; `RiskProfileAssessment`; `RiskQuestionKind`, `RiskProfileDeparture`. Accepted, not landed. No event ([features/risk-profiles.md](features/risk-profiles.md)) |
+| 2026-12-22 | The risk profile landed (§8.43; [features/risk-profiles.md](features/risk-profiles.md)) as written. `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` say what cannot be recorded, each with its field and its message (`RiskProfileRefusal`); `Record` throws on the same refusals |
