@@ -407,4 +407,20 @@ public class RolePermissionsTests
         RolePermissions.Has(UserRole.SystemAdmin, policy, complianceReserved: false).ShouldBeFalse();
         RolePermissions.Has(UserRole.SimulatorOperator, policy, complianceReserved: false).ShouldBeFalse();
     }
+
+    /// <summary>Fact-finds R22: both reads of a fact find carry the Customer's net worth, so every role that may call one holds
+    /// the permission of the net worth read.</summary>
+    [Test]
+    public void EveryRoleThatReadsAFactFind_HoldsAccountsRead([Values] bool complianceReserved)
+    {
+        var readers = Enum.GetValues<UserRole>()
+            .Where(role => role == UserRole.Customer
+                           || new[] { Policies.CustomersManage, Policies.CustomersManageOwn, Policies.DueDiligenceManage }
+                               .Any(policy => RolePermissions.Has(role, policy, complianceReserved)))
+            .ToList();
+
+        readers.ShouldBe(
+            [UserRole.TenantAdmin, UserRole.Adviser, UserRole.Customer, UserRole.ComplianceOfficer], ignoreOrder: true);
+        readers.ShouldAllBe(role => RolePermissions.Has(role, Policies.AccountsRead, complianceReserved));
+    }
 }
