@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-18
+updated: 2026-12-22
 ---
 
 # Docs index
@@ -14,6 +14,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-22 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-22 | [Future plans](future-plans.md) | note | . |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
@@ -35,7 +37,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-18 | [Tenants](features/tenants.md) | accepted | features |
-| 2026-12-18 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-18 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-12-17 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
@@ -106,7 +107,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
