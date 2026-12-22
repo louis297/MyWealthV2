@@ -17,9 +17,7 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
         builder.Property(instrument => instrument.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(instrument => instrument.RowVersion).IsRowVersion();
         builder.Property(instrument => instrument.IssuerCountry).HasColumnType("char(2)").IsFixedLength();
-        // Portfolio-purpose section 6: not mapped until script 0096.
-        builder.Ignore(instrument => instrument.AssetCategories);
-        builder.Ignore(instrument => instrument.AssetCategoryNote);
+        builder.Property(instrument => instrument.AssetCategoryNote).HasMaxLength(Instrument.MaxNoteLength);
         builder.HasIndex(instrument => instrument.PublicId).IsUnique();
         builder.HasIndex(instrument => new { instrument.TenantId, instrument.Symbol }).IsUnique();
         builder.HasOne<Tenant>()
@@ -37,6 +35,14 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(instrument => instrument.FifTreatments)
             .HasField("_fifTreatments")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        // Portfolio-purpose R8: as above.
+        builder.HasMany(instrument => instrument.AssetCategories)
+            .WithOne()
+            .HasForeignKey(row => row.InstrumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(instrument => instrument.AssetCategories)
+            .HasField("_assetCategories")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

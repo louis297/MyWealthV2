@@ -187,6 +187,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<InstrumentFifTreatment> InstrumentFifTreatments => Set<InstrumentFifTreatment>();
 
+    public DbSet<InstrumentAssetCategory> InstrumentAssetCategories => Set<InstrumentAssetCategory>();
+
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<Transaction> Transactions => Set<Transaction>();
@@ -200,6 +202,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<Portfolio> Portfolios => Set<Portfolio>();
 
     public DbSet<PortfolioLine> PortfolioLines => Set<PortfolioLine>();
+
+    public DbSet<PortfolioSuitedProfile> PortfolioSuitedProfiles => Set<PortfolioSuitedProfile>();
 
     public DbSet<AccountPortfolioAssignment> AccountPortfolioAssignments => Set<AccountPortfolioAssignment>();
 
