@@ -4,6 +4,19 @@ import type { StatusTone } from "@/components/portal";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
+/** portfolio-purpose R10: one asset category row of an Instrument, the category by its API name. */
+export type AssetCategoryRow = { category: string; percent: number };
+
+/** portfolio-purpose R22 to R24: the asset mix. The growth share is null while a part is not categorised. */
+export type AssetMix = {
+  categories: { category: string; share: number }[];
+  notCategorised: number;
+  growthShare: number | null;
+};
+
+/** portfolio-purpose R15: a risk profile the firm says the portfolio suits, and whether it is on the firm's list now. */
+export type SuitedProfile = { name: string; onList: boolean };
+
 export type PortfolioLine = {
   instrumentId: string;
   /** names-not-ids S2: the symbol and the name of the Instrument as stored at the read, a disabled one too. */
@@ -11,6 +24,7 @@ export type PortfolioLine = {
   name: string;
   targetWeight: number;
   sortOrder: number;
+  assetCategories: AssetCategoryRow[];
 };
 
 export type Portfolio = {
@@ -25,6 +39,11 @@ export type Portfolio = {
   cashResidualPercent: number;
   rowVersion: string;
   lines: PortfolioLine[];
+  description: string | null;
+  objective: string | null;
+  suitedProfiles: SuitedProfile[];
+  purposeStatedAt: string | null;
+  assetMix: AssetMix;
 };
 
 export type PortfolioLineInput = {
@@ -75,7 +94,21 @@ export type CreatePortfolioBody = {
   driftRelative?: number;
   minimumTrade?: number;
   cashResidualPercent?: number;
+  description?: string;
+  objective?: string;
+  suitedProfiles?: string[];
 };
+
+/** portfolio-purpose R17: the whole purpose, each part stated. */
+export type PortfolioPurposeBody = {
+  description: string | null;
+  objective: string | null;
+  suitedProfiles: string[];
+  rowVersion: string;
+};
+
+/** risk-profiles R14: what a page of a portfolio reads of the firm's risk questionnaire. */
+export type RiskQuestionnaire = { profiles: { name: string; description: string | null }[] };
 
 export const portfoliosApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -190,6 +223,20 @@ export const portfoliosApi = api.injectEndpoints({
       // A refused update or disable changed nothing; stale_row_version reloads explicitly (P12).
       invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Portfolio", id: arg.id }, "Portfolio"]),
     }),
+    setPortfolioPurpose: builder.mutation<void, { id: string; body: PortfolioPurposeBody }>({
+      query: ({ id, body }) => ({
+        url: `/portfolios/${id}/purpose`,
+        method: "PUT",
+        body,
+      }),
+      // As updatePortfolio: a refused write changed nothing (P12, P24).
+      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Portfolio", id: arg.id }, "Portfolio"]),
+    }),
+    getRiskQuestionnaire: builder.query<RiskQuestionnaire, string>({
+      query: (tenantId) => `/tenants/${tenantId}/risk-questionnaire`,
+      // The firm's list changes outside this portal, and the form must offer the list of now (R14).
+      keepUnusedDataFor: 0,
+    }),
   }),
 });
 
@@ -205,6 +252,8 @@ export const {
   useUpdatePortfolioMutation,
   useDisablePortfolioMutation,
   useRebalancePortfolioMutation,
+  useSetPortfolioPurposeMutation,
+  useGetRiskQuestionnaireQuery,
 } = portfoliosApi;
 
 /** adviser-portal-page-pass "Tones": the tone of a portfolio's status. */

@@ -12,6 +12,8 @@ import {
   useGetPortfolioQuery,
   useRebalancePortfolioMutation,
 } from "@/features/portfolios/portfoliosApi";
+import { assetCategoryText } from "@/features/portfolios/assetCategories";
+import { AssetMixSection, PurposeSection } from "@/features/portfolios/PortfolioPurposeSections";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { useConfirmRebalanceMutation, useLazyGetRebalancesQuery } from "@/features/rebalances/rebalancesApi";
 import { cn } from "cn";
@@ -41,7 +43,7 @@ function problemMessages(error: unknown): string[] {
 
 /**
  * adviser-portal-page-structure PS31; adviser-portal-portfolios P3: the page of a portfolio, which is read: the base
- * currency and the status, the target lines and the assigned accounts with their two actions. Edit opens the form.
+ * currency and the status, what it is for and its asset mix (P21, P22), the target lines and the assigned accounts with their two actions. Edit opens the form.
  */
 export function PortfolioDetailPage() {
   const { id } = useParams();
@@ -162,6 +164,8 @@ export function PortfolioDetailPage() {
           </DetailGrid>
         </CardContent>
       </Card>
+      <PurposeSection portfolio={data} />
+      <AssetMixSection mix={data.assetMix} />
       <Section title="Target lines">
         <Card className="gap-0 py-0">
           <CardContent className="px-0">
@@ -170,6 +174,7 @@ export function PortfolioDetailPage() {
                 <TableRow>
                   <TableHead>Instrument</TableHead>
                   <TableHead numeric>Weight</TableHead>
+                  <TableHead>Asset category</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -177,6 +182,7 @@ export function PortfolioDetailPage() {
                   <TableRow key={line.instrumentId}>
                     <TableCell>{line.symbol}</TableCell>
                     <TableCell numeric>{String(line.targetWeight)}</TableCell>
+                    <TableCell>{assetCategoryText(line.assetCategories)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

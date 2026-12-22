@@ -3,9 +3,15 @@ import { Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/compon
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { portfolioStatusTone, useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
+import { portfolioStatusTone, useGetPortfoliosQuery, type Portfolio } from "@/features/portfolios/portfoliosApi";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
+
+/** adviser-portal-portfolios P26: the suited profiles that are on the firm's list. */
+function suitsText(portfolio: Portfolio) {
+  const names = portfolio.suitedProfiles.filter((profile) => profile.onList).map((profile) => profile.name);
+  return names.length === 0 ? "Not stated" : names.join(", ");
+}
 
 export function PortfoliosListPage() {
   const [params, setParams] = useSearchParams();
@@ -32,6 +38,7 @@ export function PortfoliosListPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Base currency</TableHead>
+                  <TableHead>Suits</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -44,6 +51,7 @@ export function PortfoliosListPage() {
                       </Link>
                     </TableCell>
                     <TableCell>{item.baseCurrency}</TableCell>
+                    <TableCell className="whitespace-normal">{suitsText(item)}</TableCell>
                     <TableCell>
                       <StatusBadge status={item.isActive ? "Active" : "Inactive"} tone={portfolioStatusTone(item.isActive)} />
                     </TableCell>

@@ -6,6 +6,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
+import { text } from "@/features/dueDiligence/formFields";
+import { noProblems, problemsOf } from "@/features/dueDiligence/problems";
+import {
+  namesOfTheList,
+  PortfolioPurposeFields,
+  purposeFields,
+  useFirmRiskProfiles,
+  type PurposeDraft,
+} from "@/features/portfolios/PortfolioPurposeFields";
 import { useCreatePortfolioMutation, type CreatePortfolioBody } from "@/features/portfolios/portfoliosApi";
 
 type DraftLine = {
@@ -13,20 +22,6 @@ type DraftLine = {
   instrumentId: string;
   weight: string;
 };
-
-function problemMessages(error: unknown): string[] {
-  if (typeof error !== "object" || error === null || !("data" in error)) {
-    return [];
-  }
-  const data = (error as { data?: { errors?: Record<string, string[]>; detail?: string } }).data;
-  if (data?.errors) {
-    return Object.values(data.errors).flat();
-  }
-  if (data?.detail) {
-    return [data.detail];
-  }
-  return [];
-}
 
 function optionalNumber(value: string): number | undefined {
   if (value.trim() === "") {
@@ -72,7 +67,9 @@ export function CreatePortfolioPage() {
   const [driftRelative, setDriftRelative] = useState("");
   const [minimumTrade, setMinimumTrade] = useState("");
   const [cashResidualPercent, setCashResidualPercent] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
+  const [purpose, setPurpose] = useState<PurposeDraft>({ description: "", objective: "", suitedProfiles: [] });
+  const [problems, setProblems] = useState(noProblems);
+  const { profiles } = useFirmRiskProfiles();
   const { data: currencies } = useGetCurrenciesQuery();
   const { data: instruments } = useGetInstrumentsQuery();
   const [createPortfolio] = useCreatePortfolioMutation();
@@ -84,9 +81,9 @@ export function CreatePortfolioPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const problems = lineMessages(lines, activeIds);
-    if (problems.length > 0) {
-      setMessages(problems);
+    const refused = lineMessages(lines, activeIds);
+    if (refused.length > 0) {
+      setProblems({ fields: {}, general: refused });
       return;
     }
 
@@ -114,19 +111,31 @@ export function CreatePortfolioPage() {
     if (residual !== undefined) {
       body.cashResidualPercent = residual;
     }
+    const description = text(purpose.description);
+    const objective = text(purpose.objective);
+    const suitedProfiles = namesOfTheList(profiles ?? [], purpose.suitedProfiles);
+    if (description !== null) {
+      body.description = description;
+    }
+    if (objective !== null) {
+      body.objective = objective;
+    }
+    if (suitedProfiles.length > 0) {
+      body.suitedProfiles = suitedProfiles;
+    }
 
     try {
       const created = await createPortfolio(body).unwrap();
       void navigate(`/portfolios/${created.id}`);
     } catch (error: unknown) {
-      setMessages(problemMessages(error));
+      setProblems(problemsOf(error, purposeFields));
     }
   }
 
   return (
     <Page className="max-w-lg">
       <PageHeading title="New portfolio" />
-      <Messages messages={messages} />
+      <Messages messages={problems.general} />
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
@@ -222,6 +231,7 @@ export function CreatePortfolioPage() {
               onChange={(event) => setCashResidualPercent(event.target.value)}
               inputMode="decimal"
             />
+            <PortfolioPurposeFields draft={purpose} onChange={setPurpose} errors={problems.fields} />
             <FormActions>
               <Button type="submit">Create portfolio</Button>
             </FormActions>
