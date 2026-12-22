@@ -180,6 +180,22 @@ export const adviceApi = api.injectEndpoints({
       query: ({ customerId, assessmentId }) => `${customerPath(customerId)}/risk-profile/assessments/${assessmentId}`,
       providesTags: (_result, _error, args) => [{ type: "RiskProfile", id: args.customerId }],
     }),
+    /** Stores nothing: what a set of answers gives (risk-profiles R19). */
+    previewRiskOutcome: builder.mutation<RiskOutcome, { tenantId: string; version: number; answers: AnswerChoice[] }>({
+      query: ({ tenantId, version, answers }) => ({
+        url: `/tenants/${tenantId}/risk-questionnaire/preview`,
+        method: "POST",
+        body: { version, answers },
+      }),
+    }),
+    recordAssessment: builder.mutation<{ id: string }, { customerId: string; body: RecordAssessmentBody }>({
+      query: ({ customerId, body }) => ({
+        url: `${customerPath(customerId)}/risk-profile/assessments`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, error, args) => (error ? [] : [{ type: "RiskProfile", id: args.customerId }]),
+    }),
   }),
 });
 
@@ -188,4 +204,6 @@ export const {
   useSaveFactFindMutation,
   useGetRiskProfileQuery,
   useGetAssessmentQuery,
+  usePreviewRiskOutcomeMutation,
+  useRecordAssessmentMutation,
 } = adviceApi;
