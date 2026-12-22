@@ -172,10 +172,20 @@ export const adviceApi = api.injectEndpoints({
       // A stale row version reads the fact find again too, so that the next save sends the one of now.
       invalidatesTags: (_result, _error, args) => [{ type: "FactFind", id: args.customerId }],
     }),
+    getRiskProfile: builder.query<RiskProfile, string>({
+      query: (customerId) => `${customerPath(customerId)}/risk-profile`,
+      providesTags: (_result, _error, customerId) => [{ type: "RiskProfile", id: customerId }],
+    }),
+    getAssessment: builder.query<Assessment, { customerId: string; assessmentId: string }>({
+      query: ({ customerId, assessmentId }) => `${customerPath(customerId)}/risk-profile/assessments/${assessmentId}`,
+      providesTags: (_result, _error, args) => [{ type: "RiskProfile", id: args.customerId }],
+    }),
   }),
 });
 
 export const {
   useGetFactFindQuery,
   useSaveFactFindMutation,
+  useGetRiskProfileQuery,
+  useGetAssessmentQuery,
 } = adviceApi;
