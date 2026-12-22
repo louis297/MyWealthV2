@@ -78,6 +78,24 @@ public class SeedBaseTests : TestBase
             .ShouldBe([("ACME.SIM", "2026 Attributing,2027 Attributing"), ("KIWI.SIM", "2026 NotForeign,2027 NotForeign")], ignoreOrder: true);
     }
 
+    // Portfolio-purpose R31: the asset category of each simulated instrument.
+    [Test]
+    public async Task TheSimulatedInstruments_AreCategorised()
+    {
+        await RunDemoSeedAsync();
+
+        await EnsureBaseAsync();
+        await EnsureBaseAsync();
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var simulated = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Instruments.AsNoTracking()
+            .Include(row => row.AssetCategories)
+            .Where(row => row.Symbol.EndsWith(".SIM"))
+            .ToListAsync();
+        simulated.Select(row => (row.Symbol, string.Join(",", row.AssetCategories.Select(rows => $"{rows.Category} {rows.Percent}"))))
+            .ShouldBe([("ACME.SIM", "InternationalEquities 100"), ("KIWI.SIM", "AustralasianEquities 100")], ignoreOrder: true);
+    }
+
     // Demo-catalog-tax-years R5, R10: the simulated instruments with only the row an earlier seed wrote get the row of
     // tax year 2026, and the row of 2027 stays as it was.
     [Test]

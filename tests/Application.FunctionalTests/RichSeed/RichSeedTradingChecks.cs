@@ -22,6 +22,24 @@ internal static class RichSeedTradingChecks
         assigned.Select(row => row.Portfolio).Distinct().Order().ShouldBe(RichSeedTrading.PortfolioNames.Order());
     }
 
+    // Portfolio-purpose R32, §5.1.
+    internal static async Task Run_StatesThePurposeOfTheTwoPortfolios()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var portfolios = await db.Portfolios.AsNoTracking().Include(row => row.SuitedProfiles)
+            .Where(row => RichSeedTrading.PortfolioNames.Contains(row.Name))
+            .ToListAsync();
+        portfolios.Select(row => (row.Name, row.Description, row.Objective, string.Join(",", row.SuitedProfiles.Select(suited => suited.Name).Order())))
+            .ShouldBe(
+            [
+                ("Global equities", "A fund of United States shares and two large United States companies.",
+                    "Growth over ten years or more. The value can fall a long way in a bad year.", "Aggressive,Growth"),
+                ("NZ income", "Three New Zealand companies that pay regular dividends.",
+                    "Dividend income in New Zealand dollars, with some growth. All of it is in shares, so the value can fall a long way.", "Growth")
+            ], ignoreOrder: true);
+    }
+
     internal static async Task Run_LeavesARebalanceProposed_OneCancelled_AndOneConfirmed()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();

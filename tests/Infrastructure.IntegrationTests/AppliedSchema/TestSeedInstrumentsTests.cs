@@ -154,6 +154,38 @@ public class TestSeedInstrumentsTests
         }
     }
 
+    // Portfolio-purpose R31, §5.1: the demo catalog, ACME.SIM and KIWI.SIM in demo and demo2; NZD-CASH not categorised.
+    [TestCase(DevelopmentIdentitySeeder.DemoTenantCode, DevelopmentIdentitySeeder.DemoTenantName)]
+    [TestCase(DevelopmentIdentitySeeder.SecondTenantCode, DevelopmentIdentitySeeder.SecondTenantName)]
+    public async Task Seed_CategorisesTheCatalogAndTheSimulatedInstruments(string code, string name)
+    {
+        await using var db = OpenDb();
+        await EnsureTenantAsync(db, code, name);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+        var first = await LoadCategoriesAsync(code);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+
+        (await LoadCategoriesAsync(code)).ShouldBe(first);
+        first.ShouldBe(Catalog.Select(row => row.Symbol).Order(StringComparer.Ordinal).Select(symbol => symbol == "NZD-CASH"
+            ? "NZD-CASH|"
+            : $"{symbol}|{(Australasian.Contains(symbol) ? "AustralasianEquities" : "InternationalEquities")} 100 system"));
+    }
+
+    private static readonly string[] Australasian = ["AIA", "FPH", "MEL", "BHP", "CBA", "WOW", "KIWI.SIM"];
+
+    private static async Task<List<string>> LoadCategoriesAsync(string code)
+    {
+        await using var db = OpenDb();
+        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
+        var instruments = await db.Instruments.AsNoTracking().Include(row => row.AssetCategories)
+            .Where(row => row.TenantId == tenant.Id)
+            .ToListAsync();
+        return instruments
+            .OrderBy(row => row.Symbol, StringComparer.Ordinal)
+            .Select(row => $"{row.Symbol}|" + string.Join(",", row.AssetCategories.Select(rows => $"{rows.Category} {rows.Percent} {rows.CreatedBy}")))
+            .ToList();
+    }
+
     private static async Task<List<int>> RowIdsAsync(ApplicationDbContext db, string code)
     {
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
