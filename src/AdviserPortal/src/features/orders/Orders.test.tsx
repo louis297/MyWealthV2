@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage";
@@ -289,6 +289,22 @@ describe("OrderDetailPage (orders D72, D73)", () => {
     expect(within(rows[0]).getByRole("link", { name: "Booked" })).toHaveAttribute("href", `/transactions/${transactionId}`);
     expect(within(rows[1]).getByText("Settled 25 Nov")).toBeInTheDocument();
     expect(screen.queryByText(/Correct the account with an adjustment/)).not.toBeInTheDocument();
+  });
+
+  it("shows the row Advice with a link to the record only when the order names one (adviser-portal-advice-records AR21)", async () => {
+    const adviceRecord = { id: "0d3b7a51-9c2e-4f80-8a16-5e4d2c7b9f03", title: "Investing your savings", givenOn: "2026-12-29" };
+    renderFees(me, routes, `/orders/${orderId}`, serve(() => order({ adviceRecord })));
+
+    expect(await screen.findByRole("link", { name: "Investing your savings of 2026-12-29" })).toHaveAttribute(
+      "href",
+      `/customers/${order().customerId}/advice/records/${adviceRecord.id}`,
+    );
+    expect(screen.getByText("Advice")).toBeInTheDocument();
+    cleanup();
+    renderFees(me, routes, `/orders/${orderId}`, serve(() => order({ adviceRecord: null })));
+
+    expect(await screen.findByRole("heading", { name: "Buy 10 ACME.SIM" })).toBeInTheDocument();
+    expect(screen.queryByText("Advice")).not.toBeInTheDocument();
   });
 
   it("has numeric cells in the quantity and the price of the fills (adviser-portal-page-pass PP4)", async () => {
