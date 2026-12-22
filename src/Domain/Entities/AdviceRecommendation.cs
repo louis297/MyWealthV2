@@ -44,6 +44,17 @@ public class AdviceRecommendation : BaseAuditableEntity
 
     public string? DepartureReason { get; private set; }
 
+    /// <summary>R24, R27: the profile match as it was at the give. It and the next three are null before the give.</summary>
+    public ProfileMatch? ProfileMatch { get; private set; }
+
+    /// <summary>R27: the portfolio as its read gave it at the give, as JSON.</summary>
+    public string? PortfolioJson { get; private set; }
+
+    /// <summary>R27: the portfolio the account followed at the give.</summary>
+    public int? HeldPortfolioId { get; private set; }
+
+    public string? HeldPortfolioName { get; private set; }
+
     /// <summary>R13: the goals it serves, in no order.</summary>
     public IReadOnlyList<AdviceRecommendationGoal> Goals => _goals;
 
@@ -71,7 +82,7 @@ public class AdviceRecommendation : BaseAuditableEntity
             AdviceGap.WhatChanges,
             AdviceNeed.WhatChangesMessage);
         AddIf(
-            MatchIn(basis) == ProfileMatch.NotNamed && DepartureReason is null,
+            MatchIn(basis) == Enums.ProfileMatch.NotNamed && DepartureReason is null,
             AdviceGap.DepartureReason,
             AdviceNeed.DepartureReasonMessage);
         if (AccountId is { } account && AccountRefusal(basis.Accounts[account]) is { } message)
@@ -93,6 +104,17 @@ public class AdviceRecommendation : BaseAuditableEntity
                 needs.Add(new AdviceNeed(gap, new AdviceRefusal(nameof(AdviceRecord.Recommendations), text)));
             }
         }
+    }
+
+    /// <summary>R27: keeps what <paramref name="basis"/> says at the give. A Keep then names the portfolio the account
+    /// follows.</summary>
+    internal void Keep(AdviceBasis basis)
+    {
+        ProfileMatch = MatchIn(basis);
+        HeldPortfolioId = HeldPortfolioIn(basis);
+        HeldPortfolioName = HeldPortfolioId is { } held ? basis.Portfolios[held].Name : null;
+        PortfolioId = PortfolioIn(basis);
+        PortfolioJson = PortfolioId is { } portfolio ? basis.Portfolios[portfolio].Json : null;
     }
 
     /// <summary>R26: why the action does not start from where the account is, or null.</summary>

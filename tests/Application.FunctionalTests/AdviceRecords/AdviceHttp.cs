@@ -67,6 +67,19 @@ internal static class AdviceHttp
         return await Send(HttpMethod.Post, $"{Path(customerId, recordId)}/{action}", accessToken, body);
     }
 
+    /// <summary>Gives the record and returns the item after it.</summary>
+    public static async Task<JsonElement> GiveAsync(
+        string accessToken, Guid customerId, Guid recordId, string givenOn = "2026-12-23", string channel = "Email")
+    {
+        await ActAsync(accessToken, customerId, recordId, "give", GiveBody(givenOn, channel)).ShouldBeAsync(HttpStatusCode.NoContent);
+        var item = await GetAsync(accessToken, customerId, recordId);
+        TextOf(item, "status").ShouldBe("Given");
+        return item;
+    }
+
+    public static JsonObject GiveBody(string? givenOn = "2026-12-23", string? channel = "Email") =>
+        new() { ["givenOn"] = givenOn, ["channel"] = channel };
+
     public static string RowVersionOf(JsonElement item) => item.GetProperty("rowVersion").GetString()!;
 
     public static JsonObject TitleOnly(string title = Title) => new() { ["title"] = title };

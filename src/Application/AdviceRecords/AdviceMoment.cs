@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Portfolios.Queries.GetPortfolioById;
 using MyWealthV2.Application.RiskProfiles;
@@ -110,7 +111,15 @@ internal sealed class AdviceMoment
     /// <summary>The current assessment of the Customer of <paramref name="record"/>, or null.</summary>
     public RiskProfileAssessment? AssessmentOf(AdviceRecord record) => _assessments.GetValueOrDefault(record.CustomerId);
 
-    public AdviceBasis BasisOf(AdviceRecord record)
+    public AdviceBasis BasisOf(AdviceRecord record) => BasisOf(record, null, null);
+
+    /// <summary>R27: the basis with the JSON that a give keeps: the net worth, and each portfolio as its read gives it.</summary>
+    public async Task<AdviceBasis> KeptBasisAsync(
+        AdviceRecord record, FactFindNetWorthDto netWorth, CancellationToken cancellationToken) =>
+        BasisOf(record, AdviceSnapshots.Write(netWorth), await PortfolioItemsAsync(cancellationToken));
+
+    private AdviceBasis BasisOf(
+        AdviceRecord record, string? netWorthJson, IReadOnlyDictionary<int, AdvicePortfolioDto>? items)
     {
         var version = FactFindOf(record)?.WorkingVersion;
         var assessment = AssessmentOf(record);
@@ -129,7 +138,9 @@ internal sealed class AdviceMoment
                     entry.Value.IsActive,
                     assessment is null
                         ? SuitedProfileMatch.NotStated
-                        : entry.Value.MatchFor(assessment.Profile.Name, _riskProfiles))),
+                        : entry.Value.MatchFor(assessment.Profile.Name, _riskProfiles),
+                    items is null ? null : AdviceSnapshots.Write(items[entry.Key]))),
+            NetWorthJson = netWorthJson,
             ReplacedStands = record.ReplacesAdviceRecordId is not { } replaced || _replacedThatStand.Contains(replaced)
         };
     }

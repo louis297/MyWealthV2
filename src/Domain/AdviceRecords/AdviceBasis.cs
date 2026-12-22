@@ -24,6 +24,9 @@ public sealed class AdviceBasis
 
     /// <summary>R16, R25: whether the record that this one replaces is still given and no other given record replaces it.</summary>
     public bool ReplacedStands { get; init; } = true;
+
+    /// <summary>R27: the net worth of the Customer as its read gives it, as JSON. Asked for by the give only.</summary>
+    public string? NetWorthJson { get; init; }
 }
 
 /// <summary>Risk-profiles R27: the current assessment with the name and the description of the profile set.</summary>
@@ -32,5 +35,9 @@ public sealed record AdviceProfile(int AssessmentId, string Name, string? Descri
 /// <summary>R26: whether the account is an Open Custodial one, and the portfolio of its Active assignment, or null.</summary>
 public sealed record AdviceAccount(bool IsOpenCustodial, int? HeldPortfolioId);
 
-/// <summary>R22, R26: a portfolio, and what <see cref="Portfolio.MatchFor"/> says of the Customer's risk profile.</summary>
-public sealed record AdvicePortfolio(string Name, bool IsActive, SuitedProfileMatch Match);
+/// <summary>R22, R26: a portfolio, and what <see cref="Portfolio.MatchFor"/> says of the Customer's risk profile.
+/// <see cref="Json"/> is the portfolio as its read gives it (R27), asked for by the give only.</summary>
+public sealed record AdvicePortfolio(string Name, bool IsActive, SuitedProfileMatch Match, string? Json = null);
+
+/// <summary>R27: a person with the name of the moment, which a record keeps.</summary>
+public sealed record AdvicePerson(int Id, string Name);

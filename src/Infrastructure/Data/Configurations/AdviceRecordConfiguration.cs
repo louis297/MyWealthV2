@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.RiskProfiles;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
@@ -21,6 +22,11 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
         builder.Property(record => record.OtherAdvice).HasMaxLength(AdviceRecordContent.OtherAdviceMaxLength);
         builder.Property(record => record.Conflicts).HasMaxLength(AdviceRecordContent.TextMaxLength);
         builder.Property(record => record.ExtraCare).HasMaxLength(AdviceRecordContent.TextMaxLength);
+        builder.Property(record => record.GivenChannel).HasConversion<byte?>();
+        builder.Property(record => record.GivenByName).HasMaxLength(200);
+        builder.Property(record => record.AdviserName).HasMaxLength(200);
+        builder.Property(record => record.ProfileName).HasMaxLength(RiskQuestionnaireContent.ProfileNameMaxLength);
+        builder.Property(record => record.ProfileDescription).HasMaxLength(RiskQuestionnaireContent.DescriptionMaxLength);
         builder.Property(record => record.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(record => record.RowVersion).IsRowVersion();
         builder.HasIndex(record => record.PublicId).IsUnique();
@@ -35,6 +41,26 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
             .HasForeignKey(record => record.UpdatedByUserId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceRecords_Users_TenantId_UpdatedByUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(record => record.GivenByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecords_Users_TenantId_GivenByUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(record => record.AdviserUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecords_Users_TenantId_AdviserUserId");
+        builder.HasOne<FactFindVersion>()
+            .WithMany()
+            .HasForeignKey(record => record.FactFindVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecords_FactFindVersions_TenantId_FactFindVersionId");
+        builder.HasOne<RiskProfileAssessment>()
+            .WithMany()
+            .HasForeignKey(record => record.AssessmentId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecords_RiskProfileAssessments_TenantId_AssessmentId");
         builder.HasOne<AdviceRecord>()
             .WithMany()
             .HasForeignKey(record => record.ReplacesAdviceRecordId)
@@ -66,6 +92,8 @@ public class AdviceRecommendationConfiguration : IEntityTypeConfiguration<Advice
         builder.Property(row => row.Alternatives).HasMaxLength(AdviceRecordContent.TextMaxLength);
         builder.Property(row => row.WhatChanges).HasMaxLength(AdviceRecordContent.TextMaxLength);
         builder.Property(row => row.DepartureReason).HasMaxLength(AdviceRecordContent.TextMaxLength);
+        builder.Property(row => row.ProfileMatch).HasConversion<byte?>();
+        builder.Property(row => row.HeldPortfolioName).HasMaxLength(200);
         builder.Property(row => row.CreatedBy).HasMaxLength(450).IsRequired();
         builder.HasIndex(row => row.PublicId).IsUnique();
         builder.HasIndex(row => new { row.AdviceRecordId, row.Position }).IsUnique();
@@ -80,6 +108,11 @@ public class AdviceRecommendationConfiguration : IEntityTypeConfiguration<Advice
             .HasForeignKey(row => row.PortfolioId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceRecommendations_Portfolios_TenantId_PortfolioId");
+        builder.HasOne<Portfolio>()
+            .WithMany()
+            .HasForeignKey(row => row.HeldPortfolioId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceRecommendations_Portfolios_TenantId_HeldPortfolioId");
         builder.HasMany(row => row.Goals)
             .WithOne()
             .HasForeignKey(goal => goal.RecommendationId)

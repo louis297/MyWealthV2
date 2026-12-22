@@ -9,6 +9,12 @@ namespace MyWealthV2.Domain.Entities;
 /// </summary>
 public class AdviceRecord : BaseAuditableEntity
 {
+    public const string GivenOnMessage =
+        "GivenOn is required and must be a date from the day the nature and scope was explained to the day after the current UTC day.";
+
+    public const string ChannelMessage =
+        "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other.";
+
     private readonly List<AdviceRecommendation> _recommendations = [];
 
     private AdviceRecord()
@@ -45,6 +51,35 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R15: the firm's note on what more it did for this Customer, which the Customer does not read.</summary>
     public string? ExtraCare { get; private set; }
+
+    /// <summary>R25: the day the advice was given, as the person typed it. It and what follows, to <see cref="NetWorthJson"/>,
+    /// are what a give keeps (R27): null before it and never changed after it (R31).</summary>
+    public DateOnly? GivenOn { get; private set; }
+
+    public AdviceChannel? GivenChannel { get; private set; }
+
+    public DateTimeOffset? GivenAt { get; private set; }
+
+    public int? GivenByUserId { get; private set; }
+
+    public string? GivenByName { get; private set; }
+
+    /// <summary>R27: the Adviser of the Customer at the give.</summary>
+    public int? AdviserUserId { get; private set; }
+
+    public string? AdviserName { get; private set; }
+
+    /// <summary>R28: the version of the fact find it rests on, or null when the Customer had none.</summary>
+    public int? FactFindVersionId { get; private set; }
+
+    /// <summary>R29: the assessment it rests on, or null when the Customer had no current one.</summary>
+    public int? AssessmentId { get; private set; }
+
+    public string? ProfileName { get; private set; }
+
+    public string? ProfileDescription { get; private set; }
+
+    public string? NetWorthJson { get; private set; }
 
     /// <summary>R37: who last wrote the record while it was in preparation.</summary>
     public int UpdatedByUserId { get; private set; }
@@ -95,6 +130,17 @@ public class AdviceRecord : BaseAuditableEntity
         }
     }
 
+    /// <summary>R19, R21, R25, R26: why the record cannot be given on <paramref name="givenOn"/>, each reason once; empty when it
+    /// can.</summary>
+    public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn) => [];
+
+    /// <summary>R25 to R27: gives the record: it keeps what it rests on as <paramref name="basis"/> holds it. What
+    /// <see cref="GiveRefusals"/> refuses throws a <see cref="DomainException"/> and changes nothing.</summary>
+    public void Give(
+        AdviceBasis basis, DateOnly givenOn, AdviceChannel channel, AdvicePerson by, AdvicePerson adviser, DateTimeOffset givenAt)
+    {
+    }
+
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
     public static AdviceRecord Open(
         int tenantId,
@@ -126,7 +172,8 @@ public class AdviceRecord : BaseAuditableEntity
     /// sent with its id keeps it. A refusal throws a <see cref="DomainException"/>.</summary>
     public void Write(AdviceRecordContent content, AdviceReferences references, int updatedByUserId, DateTimeOffset updatedAt)
     {
-        if ((content.Refusals().FirstOrDefault() ?? RecommendationIdRefusal(content)) is { } refusal)
+        if ((content.Refusals().FirstOrDefault()
+             ?? RecommendationIdRefusal(content)) is { } refusal)
         {
             throw new DomainException(refusal.Message);
         }

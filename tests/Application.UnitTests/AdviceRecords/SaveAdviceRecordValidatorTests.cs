@@ -58,6 +58,30 @@ public class SaveAdviceRecordValidatorTests
             .Errors.Select(error => (error.PropertyName, error.ErrorMessage)).ShouldBe([("RowVersion", "RowVersion is required.")]);
     }
 
+    [TestCase("1900-01-01")]
+    [TestCase("2026-12-29")]
+    public void AGivenDay_UpToTheDayAfterTheCurrentUtcDay_IsTaken(string day) => GiveErrors(day, "VideoCall").ShouldBeEmpty();
+
+    [TestCase(null)]
+    [TestCase("1899-12-31")]
+    [TestCase("2026-12-30")]
+    [TestCase("tomorrow")]
+    public void AnotherGivenDay_IsRefused(string? day) => GiveErrors(day, "Email").ShouldBe(
+    [
+        ("GivenOn", "GivenOn is required and must be a date from the day the nature and scope was explained to the day after the current UTC day.")
+    ]);
+
+    [TestCase(null)]
+    [TestCase("email")]
+    [TestCase("3")]
+    [TestCase("Pigeon")]
+    public void AChannel_IsOneOfTheSixNames(string? channel) => GiveErrors("2026-12-28", channel).ShouldBe(
+        [("Channel", "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other.")]);
+
+    private static (string, string)[] GiveErrors(string? givenOn, string? channel) => Errors(
+        new GiveAdviceRecordCommandValidator(Time),
+        new GiveAdviceRecordCommand { GivenOn = givenOn, Channel = channel, RowVersion = "AAAAAAAAAAE=" });
+
     private static OpenAdviceRecordCommand Open(string day) => new() { Title = "T", Scope = new AdviceScopeBody { ExplainedOn = day } };
 
     private static SaveAdviceRecordCommand Save(string day) =>

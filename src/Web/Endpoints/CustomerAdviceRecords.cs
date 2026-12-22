@@ -16,6 +16,7 @@ public class CustomerAdviceRecords : IEndpointGroup
         groupBuilder.MapGet(GetCustomerAdviceRecord, "{adviceRecordId:guid}").RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapPut(SaveAdviceRecord, "{adviceRecordId:guid}").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(DiscardAdviceRecord, "{adviceRecordId:guid}/discard").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(GiveAdviceRecord, "{adviceRecordId:guid}/give").RequireAuthorization(Policies.AdviceManage);
     }
 
     [EndpointSummary("Open an advice record of a customer")]
@@ -45,6 +46,15 @@ public class CustomerAdviceRecords : IEndpointGroup
     [EndpointDescription("Removes a record in preparation with its recommendations. A record that was given is never removed.")]
     public static async Task<NoContent> DiscardAdviceRecord(
         ISender sender, Guid customerId, Guid adviceRecordId, DiscardAdviceRecordCommand command)
+    {
+        await sender.Send(command.For(customerId, adviceRecordId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Give an advice record of a customer")]
+    [EndpointDescription("Says that the advice was given to the Customer on a day, and how. The record must need nothing more. It then keeps its content, the version of the fact find, the risk profile, the net worth and each portfolio as they are at this moment, and never changes again. No portfolio is assigned by it.")]
+    public static async Task<NoContent> GiveAdviceRecord(
+        ISender sender, Guid customerId, Guid adviceRecordId, GiveAdviceRecordCommand command)
     {
         await sender.Send(command.For(customerId, adviceRecordId));
         return TypedResults.NoContent();
