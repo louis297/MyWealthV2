@@ -4,6 +4,7 @@ import {
   LandmarkIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MessageSquareTextIcon,
   UserRoundIcon,
   WalletIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import { startEndSession } from "@/features/session/session";
 const links: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
   { to: "/accounts", label: "Accounts", icon: WalletIcon },
+  { to: "/advice", label: "Advice", icon: MessageSquareTextIcon },
   { to: "/reports", label: "Reports", icon: FileChartColumnIcon },
   { to: "/profile", label: "Profile", icon: UserRoundIcon },
 ];
