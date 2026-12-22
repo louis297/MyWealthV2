@@ -71,7 +71,29 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R21: what the record itself still needs, in the order of <see cref="AdviceGap"/>. What a recommendation needs is
     /// <see cref="AdviceRecommendation.Needs"/>.</summary>
-    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis) => [];
+    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis)
+    {
+        var needs = new List<AdviceNeed>();
+        AddIf(ScopeText is null, AdviceGap.Scope, "Scope", AdviceNeed.ScopeMessage);
+        AddIf(ScopeExplainedOn is null, AdviceGap.ScopeExplainedOn, "Scope", AdviceNeed.ScopeExplainedOnMessage);
+        AddIf(_recommendations.Count == 0 && OtherAdvice is null, AdviceGap.Content, "Content", AdviceNeed.ContentMessage);
+        AddIf(
+            ReplacesAdviceRecordId is not null && ChangeFromEarlier is null,
+            AdviceGap.ChangeFromEarlier,
+            nameof(ChangeFromEarlier),
+            AdviceNeed.ChangeFromEarlierMessage);
+        AddIf(
+            ReplacesAdviceRecordId is not null && !basis.ReplacedStands, AdviceGap.Replaces, "Replaces", AdviceNeed.ReplacesMessage);
+        return needs;
+
+        void AddIf(bool missing, AdviceGap gap, string field, string message)
+        {
+            if (missing)
+            {
+                needs.Add(new AdviceNeed(gap, new AdviceRefusal(field, message)));
+            }
+        }
+    }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
     public static AdviceRecord Open(

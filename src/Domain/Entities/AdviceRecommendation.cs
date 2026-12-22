@@ -61,7 +61,60 @@ public class AdviceRecommendation : BaseAuditableEntity
         PortfolioIn(basis) is { } portfolio ? basis.Portfolios[portfolio].Match : null, basis.Profile is not null);
 
     /// <summary>R21, R23, R26: what the recommendation still needs, in the order of <see cref="AdviceGap"/>.</summary>
-    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis) => [];
+    public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis)
+    {
+        var needs = new List<AdviceNeed>();
+        AddIf(Reasons is null, AdviceGap.Reasons, AdviceNeed.ReasonsMessage);
+        AddIf(Risks is null, AdviceGap.Risks, AdviceNeed.RisksMessage);
+        AddIf(
+            Action is AdviceAction.Change or AdviceAction.Remove && WhatChanges is null,
+            AdviceGap.WhatChanges,
+            AdviceNeed.WhatChangesMessage);
+        AddIf(
+            MatchIn(basis) == ProfileMatch.NotNamed && DepartureReason is null,
+            AdviceGap.DepartureReason,
+            AdviceNeed.DepartureReasonMessage);
+        if (AccountId is { } account && AccountRefusal(basis.Accounts[account]) is { } message)
+        {
+            AddIf(true, AdviceGap.Account, message);
+        }
+
+        AddIf(
+            PortfolioId is { } named && !basis.Portfolios[named].IsActive,
+            AdviceGap.Portfolio,
+            AdviceNeed.PortfolioMessage);
+        AddIf(_goals.Exists(goal => !basis.Goals.Contains(goal.GoalId)), AdviceGap.Goals, AdviceNeed.GoalsMessage);
+        return needs;
+
+        void AddIf(bool missing, AdviceGap gap, string text)
+        {
+            if (missing)
+            {
+                needs.Add(new AdviceNeed(gap, new AdviceRefusal(nameof(AdviceRecord.Recommendations), text)));
+            }
+        }
+    }
+
+    /// <summary>R26: why the action does not start from where the account is, or null.</summary>
+    private string? AccountRefusal(AdviceAccount account)
+    {
+        if (!account.IsOpenCustodial)
+        {
+            return AdviceRecordContent.AccountMessage;
+        }
+
+        if (Action == AdviceAction.Assign)
+        {
+            return account.HeldPortfolioId is null ? null : AdviceNeed.AssignMessage;
+        }
+
+        if (account.HeldPortfolioId is null)
+        {
+            return AdviceNeed.HeldMessage;
+        }
+
+        return Action == AdviceAction.Change && account.HeldPortfolioId == PortfolioId ? AdviceNeed.SamePortfolioMessage : null;
+    }
 
     internal static AdviceRecommendation Create(
         int tenantId, int position, AdviceRecommendationEntry entry, AdviceReferences references)
