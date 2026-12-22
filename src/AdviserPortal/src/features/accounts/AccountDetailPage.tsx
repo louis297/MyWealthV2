@@ -39,6 +39,7 @@ import {
 import {
   AdviceLinkLines,
   AssignAdviceFields,
+  Assignments,
   EarlierAssignments,
   LinkAdviceButton,
   NeedsAdviceSentence,
@@ -408,10 +409,29 @@ export function AccountOverviewTab() {
 }
 
 /**
- * adviser-portal-page-structure PS12: the tab Holdings of the account page: the table of holdings, with the Target
- * column when the account follows a portfolio, and a line that names the portfolio with a link to the Settings tab.
+ * adviser-portal-page-structure PS12: the tab Holdings of the account page. A ComplianceOfficer has no tab Settings, and
+ * reads the assignments of a Custodial account under the holdings (adviser-portal-advice-records AR26).
  */
 export function AccountHoldingsTab() {
+  const { account } = useAccountPage();
+  const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
+  return (
+    <div className="flex flex-col gap-4">
+      <HoldingsSection />
+      {officer && isCustodial(account) ? (
+        <Section title="Portfolio and advice">
+          <Assignments customerId={account.customerId} accountId={account.id} portfolioLinks={false} />
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The table of holdings, with the Target column when the account follows a portfolio, and a line that names the portfolio
+ * with a link to the Settings tab.
+ */
+function HoldingsSection() {
   const { account: data, closing } = useAccountPage();
   // adviser-portal-compliance-officer-accounts CO4: a ComplianceOfficer reads no portfolio, so it has no Target column
   // and no line about a portfolio (CR1), and no action (CR2).

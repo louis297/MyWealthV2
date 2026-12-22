@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { type Account, useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { type FactFindGoal, useGetFactFindQuery, useGetRiskProfileQuery } from "@/features/advice/adviceApi";
-import { adviceRoute, recordRoute } from "@/features/advice/adviceParts";
+import { adviceRoute, recordRoute, WritersOnly } from "@/features/advice/adviceParts";
 import { actions, newAccount } from "@/features/advice/adviceRecordLabels";
 import {
   type AdviceRecord,
@@ -450,7 +450,9 @@ export function AdviceRecordFormPage() {
   const { id = "", recordId } = useParams();
   return (
     <Section title={recordId ? "Edit the advice record" : "New advice record"}>
-      <RecordFormReads key={recordId ?? "new"} customerId={id} recordId={recordId} />
+      <WritersOnly>
+        <RecordFormReads key={recordId ?? "new"} customerId={id} recordId={recordId} />
+      </WritersOnly>
     </Section>
   );
 }
