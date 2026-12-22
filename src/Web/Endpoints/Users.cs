@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Interest.TaxProfiles;
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Application.Users.Commands.ChangeCurrentUserPassword;
 using MyWealthV2.Application.Users.Commands.UpdateCurrentUser;
@@ -22,7 +23,20 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyTaxProfile, "me/tax-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyDueDiligence, "me/due-diligence").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyFactFind, "me/fact-find").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyRiskProfile, "me/risk-profile").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
+            .RequireAuthorization(Policies.UsersMe);
     }
+
+    [EndpointSummary("Get my risk profile")]
+    [EndpointDescription("The signed-in Customer's current risk profile assessment and one line for each assessment in force. Not who recorded them, and not a withdrawn one. Any other role gets 404.")]
+    public static async Task<Ok<MyRiskProfileDto>> GetMyRiskProfile(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyRiskProfileQuery()));
+
+    [EndpointSummary("Get one of my risk profile assessments")]
+    [EndpointDescription("One assessment of the signed-in Customer: each question, the answer chosen, the score, the profile and the reason. A withdrawn one is a 404. Any other role gets 404.")]
+    public static async Task<Ok<MyRiskProfileAssessmentDto>> GetMyRiskProfileAssessment(ISender sender, Guid assessmentId) =>
+        TypedResults.Ok(await sender.Send(new GetMyRiskProfileAssessmentQuery(assessmentId)));
 
     [EndpointSummary("Get my fact find")]
     [EndpointDescription("What the firm wrote down about the signed-in Customer for its advice, as the Customer said it. Not who wrote it or the row version. Any other role gets 404.")]
