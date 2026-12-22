@@ -13,6 +13,7 @@ related:
   - performance-roadmap.md
   - advisory-fee-roadmap.md
   - ../features/fact-finds.md
+  - ../features/risk-profiles.md
   - ../features/portfolios.md
   - ../features/rebalances.md
   - ../features/orders.md
@@ -37,7 +38,7 @@ related:
 
 # Advice roadmap
 
-This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first item, the fact find (AD1), is built; nothing else of it is.
+This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first item, the fact find (AD1), is built; nothing else of it is. Its second, the risk profile (AD2), has a spec in `review`.
 
 Today an Adviser assigns a model portfolio to a Custodial account, and the platform trades the account towards it. Nothing says what the Customer wants the money for, how much risk the Customer can bear, why this portfolio and not another, or what the Customer was told. A firm that gives financial advice must be able to show all of that later, for each Customer. This plan adds the record of what the firm learned about a Customer for its advice, the risk profile, the advice itself with its reasons, what the Customer was given, and the look at the advice again while the Customer stays.
 
@@ -227,6 +228,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 - **Depends on:** nothing. It can run beside AD1.
 - **Also decide:** Q6 (who writes a questionnaire, and that a version in use never changes); Q7 (the list of profiles and its starting names); whether the starting questionnaire is the public example of §2 or an invented one (recommended: invented, with the same shape; the example is another publisher's text); whether time horizon and capacity for loss are questions or separate facts that cap the profile (recommended since the guide of §2 was read: separate facts that cap it, since one sum lets a high tolerance hide a low capacity); how long a profile is good for (AD10).
 - **Reads before the spec:** S8; S14, of which the scoring table and the decision rules were read and the rest was not. Its questions are copyright: the starting questionnaire is not made from them.
+- **Spec:** [risk-profiles.md](../features/risk-profiles.md) (`review`, 2026-12-22; not a build contract). What it proposes: one versioned risk questionnaire per Tenant, which holds the firm's list of 2 to 10 risk profiles from the least risk to the most and 1 to 40 questions: tolerance questions, whose answers have a score that is added up, and capacity questions, whose answers may set a ceiling, the highest profile the answer allows. Every write is a new version and a version never changes; a Tenant that has written none has an invented starting questionnaire as version 1. A risk profile assessment of a Customer keeps one answer to each question of one version with the day the Customer gave them, the score, the profile of the score, the ceiling and the worked-out profile, which is the lower of the two, and the profile a person set: the worked-out one, or another with a reason. It is recorded whole, never changed, kept for good and withdrawn with a note when it was wrong; the risk profile of a Customer is that of the assessment in force with the latest stated day. A preview works out what answers give and stores nothing. A SystemAdmin writes the questionnaire on a sub-resource of the Tenant; the Customer's Adviser and a TenantAdmin record and withdraw with the Customer permissions of today; a ComplianceOfficer reads with `due-diligence.manage`; the Customer reads their own assessments. Nothing compares a profile with a portfolio, nothing expires, and a profile above the ceiling is marked and not refused. Ten routes, one script with six tables; no permission, event, job, page or seed. S14 was read in full for it and S8 again. It proposes answers to the item's "Also decide": an invented starting questionnaire (its point 4), and time horizon and capacity for loss as capacity questions that cap the profile (its point 6). It refines Q6 and Q7 in two places, which its points 1 and 2 ask about: the list of profiles is part of a version of the questionnaire and not a setting of its own, and a version takes effect when it is written and has no date. Its twenty-two points wait for confirmation.
 
 ### AD3. What a portfolio is for
 
@@ -378,7 +380,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty points confirmed as recommended. Accepted without the Act (its point 1), which was read later the same day and changes no rule of it |
-| 2 | AD2 the risk profile | — | — | not started |
+| 2 | AD2 the risk profile | — | [features/risk-profiles.md](../features/risk-profiles.md) | spec in review (2026-12-22). Its twenty-two points wait for confirmation |
 | 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | — | not started |
 | 4 | AD4 the advice record | "Advice documents / SoA" of function-plan §7, as a record | — | not started |
 | 5 | AD5 an assignment that follows advice | The history of assignments that future-plans §16 waits for | — | not started |
@@ -390,7 +392,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). No other item has a spec, so nothing else may be built. This plan asked that the Act is read before that spec. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). AD2 has a spec in `review`, [features/risk-profiles.md](../features/risk-profiles.md), which is not a build contract. No other item has a spec, so nothing else may be built. This plan asked that the Act is read before that spec. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
 
 ---
 

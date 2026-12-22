@@ -25,6 +25,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-22 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-22 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-22 | [Rebalance through orders](features/rebalances.md) | accepted | features |
+| 2026-12-22 | [Risk profiles](features/risk-profiles.md) | review | features |
 | 2026-12-22 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-22 | [Future plans](future-plans.md) | note | . |
 | 2026-12-22 | [Glossary](glossary.md) | accepted | . |
