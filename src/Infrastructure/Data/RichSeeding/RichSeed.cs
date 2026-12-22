@@ -116,6 +116,11 @@ public static class RichSeed
             var custodial = await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
 
+            // Rich-demo-seed R39: on a full run only.
+            step = "fact finds and risk profiles";
+            await RichSeedAdvice.RunAsync(services, settings, window, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: fact finds and risk profile assessments of the Customers of the Custodial accounts done");
+
             step = "requests";
             await RichSeedRequests.RunAsync(services, settings, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: bank account checks, withdrawals, adjustments and in-kind transfers done");

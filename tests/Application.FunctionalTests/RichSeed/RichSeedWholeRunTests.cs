@@ -80,6 +80,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedCustodialChecks.Run_LeavesALedgerThatAgrees();
         await RichSeedCustodialChecks.Run_StartsAnInterestScheduleOnTheFirstDayOfTheWindow_ForEachClientMoneyCurrency();
 
+        await RichSeedAdviceChecks.Run_GivesTheCustomersOfTheCustodialAccountsAFactFind_WrittenByTheirAdviser();
+        await RichSeedAdviceChecks.Run_GivesThemAssessments_OneSetLower_OneAboveItsCeiling_AndOneWithdrawn();
+
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
@@ -108,8 +111,10 @@ public class RichSeedWholeRunTests : TestBase
         // R4, market-data-on-demand R1, R8: a second run on the same day finds the marker and tops up, and every series
         // the full run wrote already ends on the run day, so it writes nothing.
         var before = await CountsAsync();
+        var advice = await RichSeedAdviceChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
+        (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each
