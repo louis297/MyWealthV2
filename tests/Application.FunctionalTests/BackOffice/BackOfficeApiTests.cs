@@ -241,6 +241,112 @@ public class BackOfficeApiTests
         recordKeeping.GetProperty("reviewOverdueDays").GetInt32().ShouldBe(45);
     }
 
+    /// <summary>Back-office-advice BO-A2: the advice settings are read from the item, and a Save sends the name as read, the
+    /// rowVersion and <c>advice</c>, and nothing else of the tenant.</summary>
+    [Test]
+    public async Task AdviceSettings_AreReadFromTheItem_AndSentAlone()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1",
+             "advice":{"assignmentNeedsAdvice":true,"adviceMonths":18}}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.UpdateTenantAdviceAsync(TenantId, "North", "rv1", new AdviceSettingsItem(false, 6));
+
+        item.Advice.ShouldBe(new AdviceSettingsItem(true, 18));
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[1], "PUT", $"/tenants/{TenantId}");
+        var body = Body(api.Requests[1]);
+        body.EnumerateObject().Select(member => member.Name).ShouldBe(["name", "rowVersion", "advice"], ignoreOrder: true);
+        body.GetProperty("name").GetString().ShouldBe("North");
+        body.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        body.GetProperty("advice").EnumerateObject().Select(member => member.Name)
+            .ShouldBe(["assignmentNeedsAdvice", "adviceMonths"], ignoreOrder: true);
+        body.GetProperty("advice").GetProperty("assignmentNeedsAdvice").GetBoolean().ShouldBeFalse();
+        body.GetProperty("advice").GetProperty("adviceMonths").GetInt32().ShouldBe(6);
+    }
+
+    /// <summary>Back-office-advice BO-A5, BO-A7: the current version and one by its number.</summary>
+    [Test]
+    public async Task RiskQuestionnaire_IsRead_TheCurrentOneAndAVersion()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":2,"starting":false,"name":"Our questions","createdAt":"2026-12-22T02:13:00Z",
+             "profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":null}],
+             "questions":[{"number":1,"kind":"Tolerance","text":"First?","answers":[{"number":1,"text":"No","score":0,"ceiling":null},{"number":2,"text":"Yes","score":4,"ceiling":null}]},
+                          {"number":2,"kind":"Capacity","text":"Second?","answers":[{"number":1,"text":"Soon","score":null,"ceiling":"Low"},{"number":2,"text":"Later","score":null,"ceiling":null}]}],
+             "lowestScore":0,"highestScore":4}
+            """);
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":1,"starting":true,"name":"Starting example","createdAt":null,"profiles":[],"questions":[],"lowestScore":0,"highestScore":28}
+            """);
+        var platform = Create(api);
+
+        var current = await platform.GetRiskQuestionnaireAsync(TenantId);
+        var first = await platform.GetRiskQuestionnaireVersionAsync(TenantId, 1);
+
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[0], "GET", $"/tenants/{TenantId}/risk-questionnaire");
+        AssertRequest(api.Requests[1], "GET", $"/tenants/{TenantId}/risk-questionnaire/versions/1");
+        (current.Version, current.Starting, current.Name, current.LowestScore, current.HighestScore).ShouldBe((2, false, "Our questions", 0, 4));
+        current.CreatedAt.ShouldBe(new DateTimeOffset(2026, 12, 22, 2, 13, 0, TimeSpan.Zero));
+        current.Profiles.ShouldBe([new RiskProfileItem("Low", null, 0), new RiskProfileItem("High", "More", null)]);
+        current.Questions.Select(question => (question.Number, question.Kind, question.Text))
+            .ShouldBe([(1, "Tolerance", "First?"), (2, "Capacity", "Second?")]);
+        current.Questions[1].Answers.ShouldBe([new RiskAnswerItem(1, "Soon", null, "Low"), new RiskAnswerItem(2, "Later", null, null)]);
+        (first.Starting, first.CreatedAt).ShouldBe((true, (DateTimeOffset?)null));
+    }
+
+    /// <summary>Back-office-advice BO-A13: the whole document with <c>replaces</c>, and no member the server does not
+    /// name.</summary>
+    [Test]
+    public async Task WriteRiskQuestionnaire_SendsTheWholeDocument_WithTheVersionItReplaces()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        await platform.WriteRiskQuestionnaireAsync(TenantId, new RiskQuestionnaireInput(
+            "Our questions",
+            [new RiskProfileItem("Low", null, 0), new RiskProfileItem("High", "More", 3)],
+            [
+                new RiskQuestionInput("Tolerance", "First?", [new RiskAnswerInput("No", 0, null), new RiskAnswerInput("Yes", 4, null)]),
+                new RiskQuestionInput("Capacity", "Second?", [new RiskAnswerInput("Soon", null, "Low"), new RiskAnswerInput("Later", null, null)])
+            ],
+            4));
+
+        api.Requests.Count.ShouldBe(1);
+        AssertRequest(api.Requests[0], "PUT", $"/tenants/{TenantId}/risk-questionnaire");
+        api.Requests[0].Body.ShouldBe(
+            """{"name":"Our questions","profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":3}],"questions":[{"kind":"Tolerance","text":"First?","answers":[{"text":"No","score":0,"ceiling":null},{"text":"Yes","score":4,"ceiling":null}]},{"kind":"Capacity","text":"Second?","answers":[{"text":"Soon","score":null,"ceiling":"Low"},{"text":"Later","score":null,"ceiling":null}]}],"replaces":4}""");
+    }
+
+    /// <summary>Back-office-advice BO-A12: every portfolio of the tenant, page after page, with its suited
+    /// profiles.</summary>
+    [Test]
+    public async Task ListPortfolios_ReadsEveryPageOfTheTenant()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{PersonId}}","name":"Growth 80/20","suitedProfiles":[{"name":"Growth","onList":true},{"name":"Bold","onList":false}]}],"page":1,"pageSize":100,"totalCount":2}
+            """);
+        api.Enqueue(HttpStatusCode.OK, $$"""{"items":[{"id":"{{ReportId}}","name":"Income","suitedProfiles":[]}],"page":2,"pageSize":100,"totalCount":2}""");
+        var platform = Create(api);
+
+        var portfolios = await platform.ListPortfoliosAsync(TenantId);
+
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[0], "GET", $"/portfolios?tenantId={TenantId}&page=1&pageSize=100");
+        AssertRequest(api.Requests[1], "GET", $"/portfolios?tenantId={TenantId}&page=2&pageSize=100");
+        portfolios.Select(portfolio => portfolio.Name).ShouldBe(["Growth 80/20", "Income"]);
+        portfolios[0].SuitedProfiles.ShouldBe([new SuitedProfileItem("Growth", true), new SuitedProfileItem("Bold", false)]);
+    }
+
     /// <summary>Due-diligence-screening R7, due-diligence-identity-checks R7 (BO-D18): the two lists of providers.</summary>
     [Test]
     public async Task ProviderConnections_ReadTheTwoLists_WithTheirChecks()

@@ -86,6 +86,40 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return SendExpectingSuccessAsync(HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(body, Json), cancellationToken);
     }
 
+    public Task UpdateTenantAdviceAsync(
+        Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(new { name, rowVersion, advice }, Json), cancellationToken);
+
+    public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        ReadAsync<RiskQuestionnaireItem>(HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire", json: null, cancellationToken);
+
+    public Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(
+        Guid tenantId, int number, CancellationToken cancellationToken = default) =>
+        ReadAsync<RiskQuestionnaireItem>(
+            HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire/versions/{number}", json: null, cancellationToken);
+
+    public Task WriteRiskQuestionnaireAsync(
+        Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{tenantId}/risk-questionnaire", JsonSerializer.Serialize(questionnaire, Json), cancellationToken);
+
+    public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var portfolios = new List<PortfolioItem>();
+        PortfolioPage page;
+        var number = 0;
+        do
+        {
+            page = await ReadAsync<PortfolioPage>(
+                HttpMethod.Get, $"/portfolios?tenantId={tenantId}&page={++number}&pageSize=100", json: null, cancellationToken);
+            portfolios.AddRange(page.Items);
+        }
+        while (page.Items.Count > 0 && portfolios.Count < page.TotalCount);
+
+        return portfolios;
+    }
+
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<ScreeningConnectionPage>(HttpMethod.Get, "/screening-connections", json: null, cancellationToken);

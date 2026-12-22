@@ -1,0 +1,374 @@
+@page "/tenants/{Id:guid}/advice/risk-questionnaire/new"
+@inject IPlatformApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>New version of the risk questionnaire</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && form is not null)
+{
+    <MudText Typo="Typo.h4">New version of the risk questionnaire</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2"><MudLink Href="@AdvicePage">@item.Name</MudLink></MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">@($"It starts with the content of version {form.Replaces}. Saving makes it version {form.Replaces + 1}, the firm's questionnaire from then. A version is never changed after it is saved.")</MudText>
+
+    @if (dropped is not null)
+    {
+        @* BO-A12: the step that names the portfolios. The form is kept as it is under it. *@
+        <MudPaper Class="pa-4 mb-4" Outlined="true" data-part="dropped-names">
+            <MudAlert Severity="Severity.Warning" Class="mb-4">@AdviceText.DroppedNames</MudAlert>
+            <MudSimpleTable Dense="true" Bordered="true" Class="mb-4" Style="max-width: 48rem;">
+                <thead>
+                    <tr><th>Portfolio</th><th>Risk profiles this version does not have</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var portfolio in dropped)
+                {
+                    <tr><td>@portfolio.Portfolio</td><td>@string.Join(", ", portfolio.Names)</td></tr>
+                }
+                </tbody>
+            </MudSimpleTable>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SendAsync" UserAttributes="@Save("anyway")">Save anyway</MudButton>
+                <MudButton Variant="Variant.Text" Disabled="@saving" OnClick="@(() => dropped = null)">Back to the form</MudButton>
+            </MudStack>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Class="pa-4 mb-4" Outlined="true" data-part="name">
+            <MudTextField T="string" @bind-Value="form.Name" Label="Name of this version" Variant="Variant.Outlined"
+                          MaxLength="RiskQuestionnaireForm.NameLength" Style="max-width: 36rem;" UserAttributes="@Attribute("name")" />
+            @Problems(checkedOnce && form.NameProblem is { } problem ? [problem] : [], serverErrors.GetValueOrDefault("Name"))
+        </MudPaper>
+
+        <MudPaper Class="pa-4 mb-4" Outlined="true" data-part="profiles">
+            <MudText Typo="Typo.h5" Class="mb-2">Risk profiles, from the least risk to the most</MudText>
+            <MudSimpleTable Dense="true" Bordered="true" Class="mb-2">
+                <thead>
+                    <tr><th style="width: 14rem; min-width: 11rem;">Name</th><th style="min-width: 16rem;">Description</th><th style="width: 9rem; min-width: 8rem;">From a score of</th><th style="width: 1%;"></th></tr>
+                </thead>
+                <tbody>
+                @for (var i = 0; i < form.Profiles.Count; i++)
+                {
+                    var index = i;
+                    var profile = form.Profiles[index];
+                    <tr @key="profile">
+                        <td>
+                            <MudTextField T="string" @bind-Value="profile.Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          MaxLength="RiskQuestionnaireForm.ProfileNameLength" UserAttributes="@Attribute($"profile-name-{index}")" />
+                        </td>
+                        <td>
+                            <MudTextField T="string" @bind-Value="profile.Description" Variant="Variant.Outlined" Margin="Margin.Dense" Sizing="InputSizing.Auto"
+                                          Lines="1" MaxLength="RiskQuestionnaireForm.DescriptionLength" UserAttributes="@Attribute($"profile-description-{index}")" />
+                        </td>
+                        <td>
+                            <MudNumericField T="int?" @bind-Value="profile.ScoreFrom" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true"
+                                             Min="RiskQuestionnaireForm.ScoreFrom.Min" Max="RiskQuestionnaireForm.ScoreFrom.Max"
+                                             HelperText="@(profile.ScoreFrom is null ? AdviceText.SetByAPerson : null)"
+                                             UserAttributes="@Attribute($"profile-score-{index}")" />
+                        </td>
+                        <td>
+                            @Moves($"profile-{index}", by => form.CanMoveProfile(profile, by), by => form.MoveProfile(profile, by),
+                                form.CanRemoveProfile, () => form.RemoveProfile(profile))
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </MudSimpleTable>
+            <MudButton Variant="Variant.Outlined" Disabled="@(!form.CanAddProfile)" OnClick="form.AddProfile" UserAttributes="@Action("add-profile")">Add a profile</MudButton>
+            <MudText Typo="Typo.caption" Class="d-block mt-2">@AdviceText.ProfilesNote</MudText>
+            @Problems(checkedOnce ? form.ProfileProblems() : [], serverErrors.GetValueOrDefault("Profiles"))
+        </MudPaper>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" lg="8">
+                <MudText Typo="Typo.h5" Class="mb-2">Questions</MudText>
+                @for (var i = 0; i < form.Questions.Count; i++)
+                {
+                    var index = i;
+                    var question = form.Questions[index];
+                    <MudPaper @key="question" Class="pa-4 mb-4" Outlined="true" data-question="@(index + 1)">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+                            <MudText Typo="Typo.subtitle1">@($"Question {index + 1}")</MudText>
+                            @Moves($"question-{index}", by => form.CanMoveQuestion(question, by), by => form.MoveQuestion(question, by),
+                                form.CanRemoveQuestion, () => form.RemoveQuestion(question))
+                        </MudStack>
+                        <MudStack Spacing="3">
+                            <MudTextField T="string" @bind-Value="question.Text" Label="Question" Variant="Variant.Outlined" Sizing="InputSizing.Auto" Lines="1"
+                                          MaxLength="RiskQuestionnaireForm.QuestionTextLength" UserAttributes="@Attribute($"question-text-{index}")" />
+                            <MudSelect T="string" @bind-Value="question.Kind" Label="What its answers do" Variant="Variant.Outlined" Style="max-width: 20rem;"
+                                       ToStringFunc="AdviceText.Kind" UserAttributes="@Attribute($"question-kind-{index}")">
+                                @foreach (var kind in RiskQuestionCard.Kinds)
+                                {
+                                    <MudSelectItem T="string" Value="@kind">@AdviceText.Kind(kind)</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudSimpleTable Dense="true" Bordered="true">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width: 15rem;">Answer</th>
+                                        <th style="@(question.CountsTowardsTheScore ? "min-width: 7rem; width: 7rem;" : "min-width: 13rem; width: 13rem;")">@(question.CountsTowardsTheScore ? "Score" : "Ceiling")</th>
+                                        <th style="width: 1%;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @for (var a = 0; a < question.Answers.Count; a++)
+                                {
+                                    var place = $"{index}-{a}";
+                                    var answer = question.Answers[a];
+                                    <tr @key="answer">
+                                        <td>
+                                            <MudTextField T="string" @bind-Value="answer.Text" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                          MaxLength="RiskQuestionnaireForm.AnswerTextLength" UserAttributes="@Attribute($"answer-text-{place}")" />
+                                        </td>
+                                        <td>
+                                            @if (question.CountsTowardsTheScore)
+                                            {
+                                                <MudNumericField T="int?" @bind-Value="answer.Score" Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true"
+                                                                 Min="RiskQuestionnaireForm.Score.Min" Max="RiskQuestionnaireForm.Score.Max"
+                                                                 UserAttributes="@Attribute($"answer-score-{place}")" />
+                                            }
+                                            else
+                                            {
+                                                @* The key holds the name, so that a rename of the profile shows in the closed select. *@
+                                                <MudSelect @key="@((answer, answer.Ceiling?.Name))" T="RiskProfileRow" @bind-Value="answer.Ceiling" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                           ToStringFunc="CeilingName" UserAttributes="@Attribute($"answer-ceiling-{place}")">
+                                                    <MudSelectItem T="RiskProfileRow" Value="@((RiskProfileRow?)null)">None</MudSelectItem>
+                                                    @foreach (var profile in form.Profiles)
+                                                    {
+                                                        <MudSelectItem T="RiskProfileRow" Value="@profile">@CeilingName(profile)</MudSelectItem>
+                                                    }
+                                                </MudSelect>
+                                                @if (answer.CeilingTakenOff)
+                                                {
+                                                    <MudText Typo="Typo.caption" Color="Color.Warning">@AdviceText.CeilingTakenOff</MudText>
+                                                }
+                                            }
+                                        </td>
+                                        <td>
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="@(!question.CanRemoveAnswer)"
+                                                       OnClick="@(() => question.RemoveAnswer(answer))" UserAttributes="@Action($"remove-answer-{place}")">Remove</MudButton>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </MudSimpleTable>
+                            <div>
+                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!question.CanAddAnswer)" OnClick="question.AddAnswer"
+                                           UserAttributes="@Action($"add-answer-{index}")">Add an answer</MudButton>
+                            </div>
+                            @Problems(checkedOnce ? RiskQuestionnaireForm.ProblemsOf(question) : [], null)
+                        </MudStack>
+                    </MudPaper>
+                }
+                <MudButton Variant="Variant.Outlined" Disabled="@(!form.CanAddQuestion)" OnClick="form.AddQuestion" UserAttributes="@Action("add-question")">Add a question</MudButton>
+                <MudText Typo="Typo.caption" Class="d-block mt-2">@AdviceText.QuestionsNote</MudText>
+                @Problems(checkedOnce && form.QuestionsProblem is { } questionsProblem ? [questionsProblem] : [], serverErrors.GetValueOrDefault("Questions"))
+            </MudItem>
+            <MudItem xs="12" lg="4">
+                @* BO-A11: worked out here; it sends nothing. *@
+                <MudPaper Class="pa-4" Outlined="true" Style="position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow-y: auto;" data-part="try-answers">
+                    <MudText Typo="Typo.h5" Class="mb-2">Try answers</MudText>
+                    <MudStack Spacing="2">
+                        @for (var i = 0; i < form.Questions.Count; i++)
+                        {
+                            var index = i;
+                            var question = form.Questions[index];
+                            <div @key="question">
+                                <MudText Typo="Typo.body2">@($"{index + 1}. {question.Text}")</MudText>
+                                @* The key holds the text, so that a change of the answer shows in the closed select. *@
+                                <MudSelect @key="@question.Tried?.Text" T="RiskAnswerRow" @bind-Value="question.Tried" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                           ToStringFunc="AnswerText" UserAttributes="@(new Dictionary<string, object?> { ["data-field"] = $"try-{index}", ["aria-label"] = $"Answer to question {index + 1}" })">
+                                    @foreach (var answer in question.Answers)
+                                    {
+                                        <MudSelectItem T="RiskAnswerRow" Value="@answer">@AnswerText(answer)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </div>
+                        }
+                        @if (RiskTryOut.Outcome(form) is { } outcome)
+                        {
+                            <MudSimpleTable Dense="true" Bordered="true">
+                                <tbody>
+                                    <tr><th>Score</th><td>@outcome.Score</td></tr>
+                                    <tr><th>Profile of the score</th><td>@outcome.ScoreProfile</td></tr>
+                                    <tr><th>Ceiling</th><td>@(outcome.Ceiling is null ? "None" : $"{outcome.Ceiling}, from {AdviceText.Questions(outcome.CeilingFrom)}")</td></tr>
+                                    <tr><th>Worked-out profile</th><td>@outcome.WorkedOutProfile</td></tr>
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">@(RiskTryOut.IsAnswered(form) ? AdviceText.TryOutNotYet : AdviceText.TryOutUnanswered)</MudText>
+                        }
+                        <MudText Typo="Typo.caption">@AdviceText.TryOutNote</MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudStack Spacing="2" Class="mt-4">
+            @if (stale)
+            {
+                <MudAlert Severity="Severity.Error">@AdviceText.Stale <MudLink Href="@AdvicePage">Advice</MudLink></MudAlert>
+            }
+            @if (saveError is not null)
+            {
+                <MudAlert Severity="Severity.Error">@saveError</MudAlert>
+            }
+            @if ((checkedOnce && form.HasProblem) || serverErrors.Count > 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@AdviceText.NotReady</MudText>
+            }
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SaveAsync" UserAttributes="@Save("version")">Save</MudButton>
+                <MudButton Variant="Variant.Text" Href="@AdvicePage">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TenantItem? item;
+    private RiskQuestionnaireForm? form;
+    private IReadOnlyList<PortfolioWithDroppedNames>? dropped;
+    private Dictionary<string, string> serverErrors = [];
+    private string? error;
+    private string? saveError;
+    private bool checkedOnce;
+    private bool stale;
+    private bool saving;
+
+    private string AdvicePage => $"/tenants/{Id}/advice";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            form = RiskQuestionnaireForm.From(await Api.GetRiskQuestionnaireAsync(Id));
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+
+    /// <summary>BO-A10, BO-A12: the checks of the page, then the portfolios that name a profile the form does not have.</summary>
+    private async Task SaveAsync()
+    {
+        if (form is null || saving)
+        {
+            return;
+        }
+
+        checkedOnce = true;
+        Forget();
+        if (form.HasProblem)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var portfolios = form.PortfoliosWithDroppedNames(await Api.ListPortfoliosAsync(Id));
+            if (portfolios.Count > 0)
+            {
+                dropped = portfolios;
+                return;
+            }
+        }
+        catch (PlatformApiException exception)
+        {
+            saveError = exception.Message;
+            return;
+        }
+        finally
+        {
+            saving = false;
+        }
+
+        await SendAsync();
+    }
+
+    /// <summary>BO-A13: the whole document. A refusal brings the form back with what was typed.</summary>
+    private async Task SendAsync()
+    {
+        if (form is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        Forget();
+        try
+        {
+            await Api.WriteRiskQuestionnaireAsync(Id, form.ToBody());
+            Navigation.NavigateTo($"{AdvicePage}?written={form.Replaces + 1}");
+        }
+        catch (PlatformApiException exception)
+        {
+            dropped = null;
+            stale = exception.Status == 409;
+            serverErrors = AtTheirPart(exception);
+            saveError = stale || serverErrors.Count > 0 ? null : exception.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void Forget()
+    {
+        stale = false;
+        saveError = null;
+        serverErrors = [];
+    }
+
+    /// <summary>BO-A10: the refusals of the server that have a part of the form.</summary>
+    private static Dictionary<string, string> AtTheirPart(PlatformApiException exception) =>
+        ValidationErrors.From(exception)
+            .Where(refusal => refusal.Key is "Name" or "Profiles" or "Questions")
+            .ToDictionary();
+
+    private RenderFragment Problems(IReadOnlyList<string> own, string? server) =>
+        @<MudStack Spacing="0">
+            @foreach (var problem in own)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@problem</MudText>
+            }
+            @if (server is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@server</MudText>
+            }
+        </MudStack>;
+
+    private RenderFragment Moves(string row, Func<int, bool> canMove, Action<int> move, bool canRemove, Action remove) =>
+        @<MudStack Row="true" Spacing="1">
+            <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(!canMove(-1))" OnClick="@(() => move(-1))" UserAttributes="@Action($"up-{row}")">Up</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@(!canMove(1))" OnClick="@(() => move(1))" UserAttributes="@Action($"down-{row}")">Down</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="@(!canRemove)" OnClick="@remove" UserAttributes="@Action($"remove-{row}")">Remove</MudButton>
+        </MudStack>;
+
+    private static string CeilingName(RiskProfileRow? profile) =>
+        profile is null ? "None" : string.IsNullOrWhiteSpace(profile.Name) ? "A profile with no name" : profile.Name;
+
+    private static string AnswerText(RiskAnswerRow? answer) =>
+        answer is null ? "" : string.IsNullOrWhiteSpace(answer.Text) ? "An answer with no text" : answer.Text;
+
+    private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
+
+    private static Dictionary<string, object?> Action(string action) => new() { ["data-action"] = action };
+
+    private static Dictionary<string, object?> Save(string save) => new() { ["data-save"] = save };
+}

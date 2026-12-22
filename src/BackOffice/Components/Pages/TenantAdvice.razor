@@ -1,0 +1,160 @@
+@page "/tenants/{Id:guid}/advice"
+@inject IPlatformApi Api
+
+<PageTitle>Advice</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && settings is not null && questionnaire is not null)
+{
+    <MudText Typo="Typo.h4">Advice</MudText>
+    <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
+
+    @if (Written == questionnaire.Version)
+    {
+        @* BO-A13: where the form of a new version returns to. *@
+        <MudAlert Severity="Severity.Success" Class="mb-4">@AdviceText.Written(questionnaire.Version)</MudAlert>
+    }
+
+    @* Assignments (advice-assignments R12, BO-A2 to BO-A4). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="assignments">
+        <MudText Typo="Typo.h5" Class="mb-2">Assignments</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudStack Spacing="0">
+                <MudCheckBox T="bool" @bind-Value="settings.NeedsAdvice" Label="@AdviceText.NeedsAdvice" Disabled="@asksToTurnOn"
+                             UserAttributes="@Attribute("needs-advice")" />
+                <MudText Typo="Typo.caption">@AdviceText.NeedsAdviceNote</MudText>
+            </MudStack>
+            <MudNumericField T="int?" @bind-Value="settings.Months" Label="@AdviceText.Months" Disabled="@asksToTurnOn"
+                             Variant="Variant.Outlined" HideSpinButtons="true" Immediate="true"
+                             Min="AdviceSettingsForm.MonthsLimits.Min" Max="AdviceSettingsForm.MonthsLimits.Max"
+                             UserAttributes="@Attribute("advice-months")" />
+            @if (settingsError is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@settingsError</MudText>
+            }
+            @if (saved)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Success">@DueDiligenceSave.Saved</MudText>
+            }
+            @if (asksToTurnOn)
+            {
+                @* BO-A3: a Save that turns the setting on waits for this step, in place of the Save button. *@
+                <MudAlert Severity="Severity.Warning">@AdviceText.TurnOnQuestion(item.Name)</MudAlert>
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SaveAsync"
+                               UserAttributes="@Save("assignments-confirm")">Turn it on</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="@saving" OnClick="@(() => asksToTurnOn = false)">Cancel</MudButton>
+                </MudStack>
+            }
+            else
+            {
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!settings.CanSave || saving)" OnClick="AskToSaveAsync"
+                               UserAttributes="@Save("assignments")">Save</MudButton>
+                </div>
+            }
+        </MudStack>
+    </MudPaper>
+
+    @* Risk questionnaire (risk-profiles R14, BO-A5 to BO-A7). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="risk-questionnaire">
+        <MudText Typo="Typo.h5" Class="mb-2">Risk questionnaire</MudText>
+        <RiskQuestionnaireBlock Item="questionnaire" IsCurrent="true" />
+        @if (questionnaire.Version > 1)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Earlier versions:
+                @for (var number = questionnaire.Version - 1; number >= 1; number--)
+                {
+                    var earlier = number;
+                    <MudLink Href="@($"/tenants/{Id}/advice/risk-questionnaire/versions/{earlier}")" Typo="Typo.body2" Class="ml-2">@($"Version {earlier}")</MudLink>
+                }
+            </MudText>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/risk-questionnaire/new")">Write a new version</MudButton>
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    /// <summary>The number of the version that was just written.</summary>
+    [SupplyParameterFromQuery(Name = "written")]
+    public int? Written { get; set; }
+
+    private TenantItem? item;
+    private RiskQuestionnaireItem? questionnaire;
+    private AdviceSettingsForm? settings;
+    private string? error;
+    private string? settingsError;
+    private bool asksToTurnOn;
+    private bool saving;
+    private bool saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            questionnaire = await Api.GetRiskQuestionnaireAsync(Id);
+            settings = AdviceSettingsForm.From(item.Advice);
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+
+    private async Task AskToSaveAsync()
+    {
+        saved = false;
+        if (settings is { TurnsOn: true })
+        {
+            asksToTurnOn = true;
+            return;
+        }
+
+        await SaveAsync();
+    }
+
+    /// <summary>BO-A2, BO-A4: one PUT with the name as read, the rowVersion and the group; after the 204 the item is read
+    /// again and the group set from it.</summary>
+    private async Task SaveAsync()
+    {
+        if (item is null || settings is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        saved = false;
+        settingsError = null;
+        error = null;
+        try
+        {
+            await Api.UpdateTenantAdviceAsync(Id, item.Name, item.RowVersion, settings.ToBody());
+            item = await Api.GetTenantAsync(Id);
+            settings = AdviceSettingsForm.From(item.Advice);
+            saved = true;
+        }
+        catch (PlatformApiException exception)
+        {
+            (settingsError, error) = DueDiligenceSave.Refusal(exception, AdviceText.SettingsMember);
+        }
+        finally
+        {
+            asksToTurnOn = false;
+            saving = false;
+        }
+    }
+
+    private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
+
+    private static Dictionary<string, object?> Save(string save) => new() { ["data-save"] = save };
+}

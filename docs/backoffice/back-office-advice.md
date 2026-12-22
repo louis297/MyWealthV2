@@ -23,13 +23,13 @@ related:
 
 Back Office cut for what a SystemAdmin writes with a firm for its advice: the firm's risk questionnaire with its list of risk profiles, and the two advice settings of a Tenant. It is the fourth of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes [features/risk-profiles.md](../features/risk-profiles.md), accepted and landed (2026-12-22), and [features/advice-assignments.md](../features/advice-assignments.md), accepted and landed (2026-12-23). Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `BO-A` in the Back Office.
 
-Since AD2 a firm's questionnaire is written over the API only, so every Tenant still has the starting example. The setting of AD5 that makes advice a condition of an assign has no form either.
+Before this cut a firm's questionnaire was written over the API only, so every Tenant still had the starting example. The setting of AD5 that makes advice a condition of an assign had no form either.
 
 This cut adds a page **Advice** of a Tenant, `/tenants/{id}/advice`, with the questionnaire as it is and the group "Assignments"; a form that writes a new version of the questionnaire, with a try-out of answers; and a page of an earlier version.
 
-It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists or comes with [features/advice-assignments.md](../features/advice-assignments.md).
+It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route existed.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. Both Feature Specs have landed, so all of it can be built ("Suggested cuts").
+**Status is `accepted`** (2026-12-23), and it landed on 2026-12-23. The nine points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted.
 
 Nothing on a page of this cut says that a questionnaire is valid, that a score is right, or that a firm which turns the setting on meets a rule (risk-profiles R37; advice-assignments R26). The page checks the shape of what is typed and says what the platform does with it.
 
@@ -94,7 +94,7 @@ Turning the checkbox on and pressing Save first asks: "Turn this on for <tenant>
 
 Read only on this page.
 
-- "Version <n>: <name>", with "written <instant>" or, for version 1, "the example that comes with the platform". For version 1 a notice: "This firm still has the example questionnaire. It shows the shape. Nobody has tested whether it measures anything, and the firm should have its own."
+- "Version <n>: <name>", with "written <instant>" or, for version 1, "the example that comes with the platform". For version 1, while it is the current one, a notice: "This firm still has the example questionnaire. It shows the shape. Nobody has tested whether it measures anything, and the firm should have its own."
 - "Risk profiles, from the least risk to the most": a table of Name, Description, "From a score of" (`scoreFrom`, or "Set by a person only").
 - "Questions": each with its number, its kind in words ("Counts towards the score", "Can lower the profile"), its text, and its answers as a table of Answer, Score, Ceiling.
 - "The lowest possible score is <a> and the highest is <b>."
@@ -103,7 +103,7 @@ Read only on this page.
 
 ### The page of a version
 
-The questionnaire block of the page Advice, read from `GET …/versions/{number}`, with the heading "Version <n> of the risk questionnaire of <tenant>" and, when it is not the current one, "This version is no longer the current one. The assessments that answered it still read by it." No action.
+The questionnaire block of the page Advice, read from `GET …/versions/{number}`, with `GET /tenants/{id}` for the name and `GET /tenants/{id}/risk-questionnaire` for the number of the current one; with the heading "Version <n> of the risk questionnaire of <tenant>" and, when it is not the current one, "This version is no longer the current one. The assessments that answered it still read by it." No action.
 
 ---
 
@@ -120,7 +120,7 @@ The questionnaire block of the page Advice, read from `GET …/versions/{number}
 
 - Renaming a profile renames it in every ceiling select of the form. Removing a profile that an answer names as its ceiling sets that answer to "None" and says so at the answer.
 - Under the profiles: "The first profile that has a score starts at 0, and the scores rise down the list." Under the questions: "The platform adds up the scores of the answers. An answer with a ceiling can only lower the profile; it never adds to the score."
-- The page checks what it can before it sends, each with a sentence at its part: a name; 2 to 10 profiles with names used once; a first score of 0 and rising scores; at least one question that counts towards the score; 2 to 6 answers on each question; a text on every row. Every other check is the server's, and a 400 at `errors.Name`, `errors.Profiles` or `errors.Questions` is shown at its part with the server's sentence.
+- The page checks what it can before it sends, each with a sentence at its part: a name; 2 to 10 profiles with names used once; a first score of 0 and rising scores; at least one question that counts towards the score; 2 to 6 answers on each question; a text on every row; a score on every answer that counts. Every other check is the server's, and a 400 at `errors.Name`, `errors.Profiles` or `errors.Questions` is shown at its part with the server's sentence.
 
 **Try answers.** A panel beside the questions: one select per question with its answers, and the outcome under them. It sends nothing while the form differs from a stored version: the outcome is worked out by the page for the document in the form, and the panel says "Worked out here, for the questions as you have them now. The platform works it out again when an adviser records an assessment." (point 4).
 
@@ -147,7 +147,7 @@ The questionnaire block of the page Advice, read from `GET …/versions/{number}
 | BO-A3 | Turning the checkbox on asks its question before the Save is sent, and turning it off asks nothing. The months field takes a whole number from 1 to 120, and the Save is disabled while it is empty. |
 | BO-A4 | A 400 `errors.Advice` is shown at the group with the server's sentence, and a 409 above it as "This tenant changed. Reload the page.". |
 | BO-A5 | The questionnaire block shows the version with its name and when it was written, the profiles in their order with "Set by a person only" for one with no score, each question with its kind in words and its answers with a score or a ceiling, and the lowest and the highest score. |
-| BO-A6 | For version 1 the block says that it is the platform's example, with its notice. For a written version there is no notice. |
+| BO-A6 | For version 1 the block says that it is the platform's example, with its notice while it is the current one. For a written version there is no notice. |
 | BO-A7 | "Earlier versions" links every number below the current one. The page of a version shows that version read only, and says that it is no longer current when it is not. |
 | BO-A8 | The form opens with the content of the current version and an empty name. Profiles and questions can be added, removed and moved, within their limits. |
 | BO-A9 | Renaming a profile renames it in every ceiling select. Removing a profile sets the answers that named it to "None" and says so. The kind of a question decides whether its answers show a score or a ceiling. |
@@ -163,30 +163,22 @@ The questionnaire block of the page Advice, read from `GET …/versions/{number}
 
 ## Tests
 
-The Back Office tests of `tests/Application.FunctionalTests/BackOffice` will be the executable form of the rows, as for [back-office-due-diligence.md](back-office-due-diligence.md): what a page does over the interactive circuit is tested in plain classes.
+The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the executable form of the rows. What a page does over the interactive circuit is tested in plain classes. The questionnaires they read are in `RiskQuestionnaireDocuments.cs`: the starting one, and one that a firm wrote.
 
 | Rows | Where |
 | --- | --- |
-| BO-A2, BO-A13 | `BackOfficeApiTests.cs`: the PUT of the group with what it leaves out; the PUT of a questionnaire with `replaces`; the read of a version |
-| BO-A8 to BO-A10, BO-A12 | A test class for the form model of a questionnaire: its start from a version, the moves and the limits, a rename and a removal of a profile, the checks with their sentences, the document it sends, and the portfolios that would lose a name |
-| BO-A11 | A test class for the try-out, which gives the same outcome as `RiskQuestionnaireVersion.Outcome` for the starting questionnaire and for a written one |
-| BO-A3 | A test class for the form model of the group |
-| BO-A1, BO-A5 to BO-A7, BO-A14 | `BackOfficePageTests`, a partial file for this cut: the prerendered pages over the stub, for a Tenant on the starting values and for one with a written version |
+| BO-A2, BO-A5, BO-A7, BO-A12, BO-A13 | `BackOfficeApiTests.cs`: the PUT of the group with what it leaves out; the reads of a questionnaire and of a version; the PUT of a questionnaire with `replaces`; the portfolios, page after page |
+| BO-A8 to BO-A10, BO-A12, BO-A13 | `RiskQuestionnaireFormTests.cs` |
+| BO-A11 | `RiskTryOutTests.cs`, which gives the same outcome as `RiskQuestionnaireVersion.Outcome` for the document the form sends, for the starting questionnaire, a written one and a changed form, 3,000 sets of answers each |
+| BO-A2, BO-A3 | `AdviceSettingsFormTests.cs` |
+| BO-A1 to BO-A3, BO-A5 to BO-A8, BO-A11, BO-A13, BO-A14 | `BackOfficeAdviceTests.cs`, a part of `BackOfficePageTests`: the prerendered pages over the stub, for a Tenant on the starting values and for one with a written version |
 | BO-A4 | `BackOfficeValidationErrorsTests.cs` |
 | BO-A15 | `BackOfficeForbiddenTests.cs` |
-| BO-A16 | A test that reads the sources of the pages for the words |
+| BO-A16 | `BackOfficeAdviceWordsTests.cs`, which reads the sources of the pages |
 
-Do not re-prove here what the server decides: the shape of a version, what a set of answers gives, the stale `replaces`, the gate of the setting.
+What the server decides is not proved here: the shape of a version, what a set of answers gives, the stale `replaces`, the gate of the setting.
 
-### Suggested cuts
-
-| Cut | What | Rows | Needs |
-| --- | --- | --- | --- |
-| 1 | The page Advice with the questionnaire block, the page of a version, the button and the sentence | BO-A1, BO-A5 to BO-A7, BO-A14, BO-A15 | Landed |
-| 2 | The form of a new version, its checks and its save | BO-A8 to BO-A10, BO-A13 | Landed |
-| 3 | The try-out, and the step of the portfolios | BO-A11, BO-A12 | Landed |
-| 4 | The group Assignments | BO-A2 to BO-A4 | advice-assignments landed |
-| 5 | The words | BO-A16 | |
+The pages were looked at in a browser before the cut landed, wide and narrow, and used there, with a stub in place of the platform API: a form filled in and saved, a refusal of each kind, the step of the portfolios, the try-out, and the setting turned on and off.
 
 ---
 
@@ -212,6 +204,15 @@ Each point states the recommendation, which the sections above are written by, a
 - **`adviceMonths` is stored while the setting is off.** The page shows it always, so that turning the setting on does not surprise with a value nobody saw.
 - **A SystemAdmin reads the portfolios of a Tenant with `tenantId`** (portfolios R17), which is what the step of point 5 uses.
 
+### Settled while building
+
+- **The notice of the example is shown only while version 1 is the current one.** It says that the firm still has the example, which is not so on the page of version 1 of a firm that wrote its own. That page still says "the example that comes with the platform" (BO-A6).
+- **An answer that counts needs a score, and the page says so.** The try-out needs it too. The first list of the page's checks did not name it (BO-A10).
+- **A question keeps the scores and the ceilings of its answers when its kind is changed**, and sends the one that its kind reads. A change of the kind and back loses nothing (BO-A9).
+- **The step of the portfolios takes the place of the form until it is answered.** "Back to the form" shows the form as it was (BO-A12).
+- **"Save anyway" of a form that another write overtook brings the form back** with the sentence of the 409, and what was typed.
+- **The page Advice reads the number of the version that was written from its address**, `?written=<n>`, and says its sentence only while that version is the current one (BO-A13).
+
 ---
 
 ## Still open
@@ -225,7 +226,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing were made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -249,3 +250,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
 | 2026-12-23 | Accepted. The nine points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-23 | Landed. BO-A6 and BO-A10 as built: the notice only while version 1 is current, and a score on every answer that counts. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new |

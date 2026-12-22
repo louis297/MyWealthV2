@@ -17,6 +17,22 @@ public interface IPlatformApi
     /// group of <paramref name="update"/>, and nothing else of the tenant.</summary>
     Task UpdateTenantDueDiligenceAsync(Guid id, string name, string rowVersion, TenantDueDiligenceUpdate update, CancellationToken cancellationToken = default);
 
+    /// <summary>Back-office-advice BO-A2: <c>PUT /tenants/{id}</c> with the name as read, the rowVersion and
+    /// <c>advice</c>, and nothing else of the tenant.</summary>
+    Task UpdateTenantAdviceAsync(Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default);
+
+    /// <summary>Risk-profiles R14: the current version.</summary>
+    Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(Guid tenantId, int number, CancellationToken cancellationToken = default);
+
+    /// <summary>Risk-profiles R12: writes the document as the next version. A 409 when <c>Replaces</c> is not the current
+    /// one.</summary>
+    Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default);
+
+    /// <summary>Portfolios R17: every portfolio of the tenant, page after page.</summary>
+    Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     /// <summary>Due-diligence-screening R7: the configured screening connections, every entry on page 1.</summary>
     Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default);
 

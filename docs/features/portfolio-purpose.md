@@ -705,7 +705,7 @@ Still open, not this slice:
 - A filter of the portfolios by a suited profile (point 20)
 - A ComplianceOfficer who reads portfolios
 - Asset categories by day, and a history of purposes (point 17)
-- The Back Office page of a questionnaire names the portfolios whose suited profile a new version drops, before it saves: [back-office-advice.md](../backoffice/back-office-advice.md) (BO-A12; accepted 2026-12-23, not landed)
+- The Back Office page of a questionnaire names the portfolios whose suited profile a new version drops, before it saves: [back-office-advice.md](../backoffice/back-office-advice.md) (BO-A12; accepted and landed 2026-12-23)
 
 ---
 
@@ -771,3 +771,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): "Still open", the page that names the portfolios whose suited profile a new version of the questionnaire drops. [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): a Customer reads the description and the objective of a portfolio through an advice record. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-records.md](advice-records.md): landed as written. No rule changed |
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): landed. A Customer reads the description and the objective of a portfolio that was recommended to them, and the form of a purpose says so. No rule changed |
+| 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): landed. The form of a new questionnaire names the portfolios whose suited profile it drops. No rule changed |

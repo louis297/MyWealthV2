@@ -17,7 +17,8 @@ public sealed record TenantItem(
     IdentityChecksItem? IdentityChecks = null,
     ReviewSettingsItem? Review = null,
     MonitoringSettingsItem? Monitoring = null,
-    RecordKeepingItem? RecordKeeping = null);
+    RecordKeepingItem? RecordKeeping = null,
+    AdviceSettingsItem? Advice = null);
 
 /// <summary>Due-diligence-decision R23, due-diligence-enhanced R33, due-diligence-review R31: one risk rating of a
 /// tenant, in the order of the list. Also the body of a rating on <c>PUT /tenants/{id}</c>.</summary>
@@ -68,6 +69,54 @@ public sealed record TenantDueDiligenceUpdate(
     IdentityChecksInput? IdentityChecks = null,
     MonitoringSettingsItem? Monitoring = null,
     RecordKeepingItem? RecordKeeping = null);
+
+/// <summary>Advice-assignments R12: <c>advice</c> on the tenant item and on <c>PUT /tenants/{id}</c>.</summary>
+public sealed record AdviceSettingsItem(bool AssignmentNeedsAdvice, int AdviceMonths);
+
+/// <summary>Risk-profiles R14: one version of the risk questionnaire of a tenant. <c>CreatedAt</c> is null for the
+/// platform's example.</summary>
+public sealed record RiskQuestionnaireItem(
+    int Version,
+    bool Starting,
+    string Name,
+    DateTimeOffset? CreatedAt,
+    IReadOnlyList<RiskProfileItem> Profiles,
+    IReadOnlyList<RiskQuestionItem> Questions,
+    int LowestScore,
+    int HighestScore);
+
+/// <summary>Risk-profiles R9: a risk profile, in the order from the least risk to the most. Also its shape on the
+/// PUT.</summary>
+public sealed record RiskProfileItem(string Name, string? Description, int? ScoreFrom);
+
+/// <summary>Risk-profiles R10: a question with its answers.</summary>
+public sealed record RiskQuestionItem(int Number, string Kind, string Text, IReadOnlyList<RiskAnswerItem> Answers)
+{
+    /// <summary>The kind whose answers have a score.</summary>
+    public const string Tolerance = "Tolerance";
+
+    /// <summary>The kind whose answers may have a ceiling.</summary>
+    public const string Capacity = "Capacity";
+}
+
+/// <summary>Risk-profiles R10: an answer, with the score of a Tolerance question or the ceiling of a Capacity one.</summary>
+public sealed record RiskAnswerItem(int Number, string Text, int? Score, string? Ceiling);
+
+/// <summary>Risk-profiles R12: the whole document of <c>PUT /tenants/{tenantId}/risk-questionnaire</c>, with the number
+/// of the version it was written from.</summary>
+public sealed record RiskQuestionnaireInput(
+    string Name, IReadOnlyList<RiskProfileItem> Profiles, IReadOnlyList<RiskQuestionInput> Questions, int Replaces);
+
+public sealed record RiskQuestionInput(string Kind, string Text, IReadOnlyList<RiskAnswerInput> Answers);
+
+public sealed record RiskAnswerInput(string Text, int? Score, string? Ceiling);
+
+/// <summary>Portfolio-purpose R26: a portfolio of a tenant, with the risk profiles the firm says it suits.</summary>
+public sealed record PortfolioItem(Guid Id, string Name, IReadOnlyList<SuitedProfileItem>? SuitedProfiles = null);
+
+public sealed record SuitedProfileItem(string Name, bool OnList);
+
+public sealed record PortfolioPage(IReadOnlyList<PortfolioItem> Items, int Page, int PageSize, int TotalCount);
 
 /// <summary>Due-diligence-screening R23, due-diligence-identity-checks R22: the state of the last send to a provider,
 /// null until the first one was tried.</summary>

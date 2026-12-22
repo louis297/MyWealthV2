@@ -1,6 +1,7 @@
 extern alias BackOfficeHost;
 
 using BackOfficeHost::MyWealthV2.BackOffice;
+using BackOfficeHost::MyWealthV2.BackOffice.Components.Pages;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
@@ -39,6 +40,20 @@ public class BackOfficeValidationErrorsTests
         errors["IdentityChecks"].ShouldBe("i");
         errors["Monitoring"].ShouldBe("m");
         errors["RecordKeeping"].ShouldBe("k");
+    }
+
+    /// <summary>Back-office-advice BO-A4: a refused advice setting is shown at its group with the server's sentence, and a
+    /// 409 above it.</summary>
+    [Test]
+    public void RefusedAdviceSettings_GoToTheirGroup_AndAStaleTenantAboveIt()
+    {
+        var refused = new PlatformApiException(400, """{"status":400,"errors":{"Advice":["AdviceMonths must be a whole number from 1 to 120."]}}""");
+        var stale = new PlatformApiException(409, """{"status":409,"code":"stale_row_version"}""");
+
+        DueDiligenceSave.Refusal(refused, AdviceText.SettingsMember)
+            .ShouldBe(new SaveRefusal("AdviceMonths must be a whole number from 1 to 120.", null));
+        DueDiligenceSave.Refusal(stale, AdviceText.SettingsMember)
+            .ShouldBe(new SaveRefusal(null, "This tenant changed. Reload the page."));
     }
 
     [TestCase(400, """{"title":"Tenant is disabled","code":"disabled","target":"tenant"}""")]
