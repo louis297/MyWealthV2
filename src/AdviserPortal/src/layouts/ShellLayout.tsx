@@ -78,7 +78,8 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset>
+      {/* It may be narrower than its content, so that long page tabs and wide tables scroll and not the page. */}
+      <SidebarInset className="min-w-0">
         <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
