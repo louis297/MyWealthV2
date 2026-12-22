@@ -132,13 +132,48 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R19, R21, R25, R26: why the record cannot be given on <paramref name="givenOn"/>, each reason once; empty when it
     /// can.</summary>
-    public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn) => [];
+    public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn)
+    {
+        if (StatusRefusal(AdviceRecordStatus.InPreparation, "given") is { } status)
+        {
+            return [status];
+        }
+
+        var refusals = Needs(basis)
+            .Concat(RecommendationsInOrder().SelectMany(row => row.Needs(basis)))
+            .Select(need => need.Refusal);
+        return (givenOn < ScopeExplainedOn ? refusals.Prepend(new AdviceRefusal(nameof(GivenOn), GivenOnMessage)) : refusals)
+            .Distinct()
+            .ToList();
+    }
 
     /// <summary>R25 to R27: gives the record: it keeps what it rests on as <paramref name="basis"/> holds it. What
     /// <see cref="GiveRefusals"/> refuses throws a <see cref="DomainException"/> and changes nothing.</summary>
     public void Give(
         AdviceBasis basis, DateOnly givenOn, AdviceChannel channel, AdvicePerson by, AdvicePerson adviser, DateTimeOffset givenAt)
     {
+        if (GiveRefusals(basis, givenOn).FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        Status = AdviceRecordStatus.Given;
+        GivenOn = givenOn;
+        GivenChannel = channel;
+        GivenAt = givenAt;
+        GivenByUserId = by.Id;
+        GivenByName = by.Name;
+        AdviserUserId = adviser.Id;
+        AdviserName = adviser.Name;
+        FactFindVersionId = basis.FactFindVersionId;
+        AssessmentId = basis.Profile?.AssessmentId;
+        ProfileName = basis.Profile?.Name;
+        ProfileDescription = basis.Profile?.Description;
+        NetWorthJson = basis.NetWorthJson;
+        foreach (var recommendation in _recommendations)
+        {
+            recommendation.Keep(basis);
+        }
     }
 
     /// <summary>R17: a record in preparation with what <paramref name="content"/> says.</summary>
@@ -172,7 +207,8 @@ public class AdviceRecord : BaseAuditableEntity
     /// sent with its id keeps it. A refusal throws a <see cref="DomainException"/>.</summary>
     public void Write(AdviceRecordContent content, AdviceReferences references, int updatedByUserId, DateTimeOffset updatedAt)
     {
-        if ((content.Refusals().FirstOrDefault()
+        if ((StatusRefusal(AdviceRecordStatus.InPreparation, "saved")
+             ?? content.Refusals().FirstOrDefault()
              ?? RecommendationIdRefusal(content)) is { } refusal)
         {
             throw new DomainException(refusal.Message);

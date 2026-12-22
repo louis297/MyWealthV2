@@ -25,13 +25,66 @@ public class GiveAdviceRecordCommandValidator : AdviceRecordCommandValidator<Giv
 {
     public GiveAdviceRecordCommandValidator(TimeProvider time)
     {
-        _ = time;
+        RuleFor(command => command.GivenOn)
+            .Must(sent => AdviceRecordDocuments.Day(sent) is { } day
+                          && day >= AdviceRecordContent.EarliestDay
+                          && day <= AdviceRecordDocuments.LatestDay(time))
+            .WithMessage(AdviceRecord.GivenOnMessage);
+        RuleFor(command => command.Channel)
+            .Must(channel => AdviceRecordDocuments.Name<AdviceChannel>(channel) is not null)
+            .WithMessage(AdviceRecord.ChannelMessage);
     }
 }
 
-public class GiveAdviceRecordCommandHandler
+public class GiveAdviceRecordCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    IMarketData marketData,
+    IFxRate fxRates,
+    ICurrencyCatalog currencies,
+    TimeProvider time)
     : IRequestHandler<GiveAdviceRecordCommand>
 {
     public Task Handle(GiveAdviceRecordCommand request, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
+        db.ExecuteInTransactionAsync(async token =>
+        {
+            db.ClearTrackedChanges();
+
+            // R25: under the lock two gives cannot both replace one record, and no assessment is recorded in between.
+            await db.LockTenantAsync(currentUser.TenantId!.Value, token);
+            var (customer, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, token);
+            AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(AdviceRecordStatus.InPreparation, "given"));
+
+            // The fact find first and tracked: a write of it that comes after this read makes the save a 409.
+            var factFind = await db.FactFinds.Include(row => row.Versions)
+                .SingleOrDefaultAsync(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId, token);
+            var moment = await AdviceMoment.ReadAsync(db, record.TenantId, [record], token);
+            var givenOn = AdviceRecordDocuments.Day(request.GivenOn)!.Value;
+            AdviceRecordWrites.ThrowIfAny([.. record.GiveRefusals(moment.BasisOf(record), givenOn)]);
+
+            var netWorth = await NetWorthReader.ReadAsync(
+                db, marketData, fxRates, currencies, time, record.TenantId, customer.Id, assignedAdviserId: null, token);
+            var basis = await moment.KeptBasisAsync(record, FactFindNetWorthDto.From(netWorth), token);
+            var by = currentUser.Person!;
+            var adviser = await db.Users.AsNoTracking().IgnoreQueryFilters()
+                .Where(user => user.Id == customer.AdviserId)
+                .Select(user => new AdvicePerson(user.Id, user.Name))
+                .SingleAsync(token);
+            var at = time.GetUtcNow();
+            record.Give(
+                basis,
+                givenOn,
+                AdviceRecordDocuments.Name<AdviceChannel>(request.Channel)!.Value,
+                new AdvicePerson(by.Id, by.Name),
+                adviser,
+                at);
+            if (factFind is not null)
+            {
+                // R28: the version stays as it is from here, and a write that read the fact find before now is stale.
+                factFind.Keep(at);
+                db.MarkModified(factFind);
+            }
+
+            await AdviceRecordWrites.SaveAsync(db, token);
+        }, cancellationToken);
 }

@@ -30,14 +30,14 @@ public class GiveAdviceRecordTests : TestBase
         var before = await GetAsync(token, customer, record);
         var netWorth = (await FactFindHttp.GetAsync(token, customer)).GetProperty("netWorth");
 
-        var item = await GiveAsync(world.TenantAdmin.AccessToken, customer, record, "2026-12-24", "VideoCall");
+        var item = await GiveAsync(world.TenantAdmin.AccessToken, customer, record, "2026-12-22", "VideoCall");
 
         TextOf(item, "status").ShouldBe("Given");
         Missing(item).ShouldBeEmpty();
         RowVersionOf(item).ShouldNotBe(RowVersionOf(before));
         var given = item.GetProperty("given");
         Names(given).ShouldBe(["on", "channel", "at", "by", "adviser"]);
-        (TextOf(given, "on"), TextOf(given, "channel")).ShouldBe(("2026-12-24", "VideoCall"));
+        (TextOf(given, "on"), TextOf(given, "channel")).ShouldBe(("2026-12-22", "VideoCall"));
         given.GetProperty("at").GetDateTimeOffset().ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2));
         TextOf(given.GetProperty("by"), "name").ShouldNotBe(world.Adviser.Name);
         given.GetProperty("adviser").GetProperty("id").GetGuid().ShouldBe(world.Adviser.PublicId);
@@ -137,7 +137,7 @@ public class GiveAdviceRecordTests : TestBase
 
         await SaveAsync(token, customer, record, Body());
         await ShouldBeRefusedAsync(
-            await ActAsync(token, customer, record, "give", GiveBody("2026-12-22")),
+            await ActAsync(token, customer, record, "give", GiveBody("2026-12-20")),
             "GivenOn",
             "GivenOn is required and must be a date from the day the nature and scope was explained to the day after the current UTC day.");
         await ShouldBeRefusedAsync(

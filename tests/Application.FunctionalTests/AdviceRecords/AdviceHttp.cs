@@ -69,7 +69,7 @@ internal static class AdviceHttp
 
     /// <summary>Gives the record and returns the item after it.</summary>
     public static async Task<JsonElement> GiveAsync(
-        string accessToken, Guid customerId, Guid recordId, string givenOn = "2026-12-23", string channel = "Email")
+        string accessToken, Guid customerId, Guid recordId, string givenOn = "2026-12-22", string channel = "Email")
     {
         await ActAsync(accessToken, customerId, recordId, "give", GiveBody(givenOn, channel)).ShouldBeAsync(HttpStatusCode.NoContent);
         var item = await GetAsync(accessToken, customerId, recordId);
@@ -77,7 +77,7 @@ internal static class AdviceHttp
         return item;
     }
 
-    public static JsonObject GiveBody(string? givenOn = "2026-12-23", string? channel = "Email") =>
+    public static JsonObject GiveBody(string? givenOn = "2026-12-22", string? channel = "Email") =>
         new() { ["givenOn"] = givenOn, ["channel"] = channel };
 
     public static string RowVersionOf(JsonElement item) => item.GetProperty("rowVersion").GetString()!;
@@ -92,7 +92,7 @@ internal static class AdviceHttp
         {
             ["text"] = "An investment plan for the savings you hold at the bank.",
             ["limits"] = "We give no advice on the mortgage.",
-            ["explainedOn"] = "2026-12-23"
+            ["explainedOn"] = "2026-12-21"
         },
         ["recommendations"] = new JsonArray([.. recommendations]),
         ["otherAdvice"] = "Keep three months of spending at the bank.",

@@ -121,7 +121,7 @@ public class WriteAdviceRecordTests : TestBase
         var scope = item.GetProperty("scope");
         TextOf(scope, "text").ShouldBe("An investment plan for the savings you hold at the bank.");
         TextOf(scope, "limits").ShouldBe("We give no advice on the mortgage.");
-        TextOf(scope, "explainedOn").ShouldBe("2026-12-23");
+        TextOf(scope, "explainedOn").ShouldBe("2026-12-21");
         TextOf(item, "otherAdvice").ShouldBe("Keep three months of spending at the bank.");
         TextOf(item.GetProperty("conduct"), "conflicts").ShouldBe("Our firm earns its advisory fee.");
         TextOf(item.GetProperty("conduct"), "extraCare").ShouldBe("We met twice.");
