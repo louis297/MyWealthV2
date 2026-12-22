@@ -37,6 +37,8 @@ Backend prerequisites (landed):
 - Policies: `portfolios.read` / `portfolios.manage`; assignment and rebalance reuse `transactions.create` + account visibility.
 - Script `0023_portfolios.sql`. Full Rebalance semantics. Assigned-account trade lock (R18).
 
+Backend change that no page of this spec uses yet ([advice-assignments.md](../features/advice-assignments.md); accepted 2026-12-23, not landed): `POST /accounts/{id}/portfolio` takes two optional fields, `recommendationId` and `adviceNote`, which the Assign control does not send, so an assignment made here has no advice link. In a Tenant whose setting `advice.assignmentNeedsAdvice` is `true` the assign answers 400 `advice_required`, and the control shows the server's detail, as P13 says of every 400. The choice of a recommendation in the control, the advice link and the history on the account page come with the portal spec of the advice pages (advice roadmap AD6).
+
 Backend prerequisites of what a portfolio is for ([portfolio-purpose.md](../features/portfolio-purpose.md); accepted and landed 2026-12-23): `PUT /portfolios/{id}/purpose`; the purpose on `POST /portfolios`; `description`, `objective`, `suitedProfiles`, `purposeStatedAt` and `assetMix` on the portfolio item, and `assetCategories` on each line. The form of a purpose also reads `GET /tenants/{tenantId}/risk-questionnaire` ([risk-profiles.md](../features/risk-profiles.md) R14), which is landed.
 
 Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies `/portfolios` and `/rebalances` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
@@ -239,3 +241,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Routes: the Instrument cell of `/portfolios/:id` is the line's symbol. Layout, current vs target: a target line not held is named from the line |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, Routes, What a portfolio is for (P21 to P26). Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
+| 2026-12-23 | [advice-assignments.md](../features/advice-assignments.md) | Backend prerequisites: the assign takes two optional fields and may answer `advice_required`. No page rule changed. Accepted, not landed |

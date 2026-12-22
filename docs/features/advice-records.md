@@ -14,6 +14,7 @@ related:
   - fact-finds.md
   - risk-profiles.md
   - portfolio-purpose.md
+  - advice-assignments.md
   - portfolios.md
   - rebalances.md
   - customers.md
@@ -327,7 +328,7 @@ Not called by anything in this slice. Written here so that AD5, AD8, AD9 and AD1
 
 | ID | Rule |
 | --- | --- |
-| R43 | **What an assignment can name.** A recommendation has a PublicId that stays from its first write. It is what an assignment of AD5 can name, and not the record: the recommendation holds the account, or says "a new account", the action and the portfolio. A recommendation counts for AD5 while its record is in force (R34). The decision is on the record, so AD5 reads it there. Whether an assignment may follow advice that the Customer has not accepted is AD5's question. |
+| R43 | **What an assignment can name.** A recommendation has a PublicId that stays from its first write. It is what an assignment of AD5 can name, and not the record: the recommendation holds the account, or says "a new account", the action and the portfolio. A recommendation counts for AD5 while its record is in force (R34). The decision is on the record, so AD5 reads it there. Whether an assignment may follow advice that the Customer has not accepted is AD5's question. Its spec answers both ([advice-assignments.md](advice-assignments.md) R6, R13; accepted 2026-12-23, not landed): the advice link of an assignment names a recommendation of a record in force, for that account or for a new one, and a firm that assigns only on advice asks for a decision that accepts it. |
 | R44 | **What the other items read.** AD8 prints a given record from the item of R37 and reads nothing of the moment but the firm details and the fee schedules of the given day. AD9 adds the projection that a record shows, kept as R27 keeps the rest. AD10 compares what a record in force keeps with what is there now: the number of the fact find version with the working version, the assessment with the current one, each portfolio and its suited profiles with the portfolio of today, and `givenOn` with the firm's interval. A new record that names the old one in `replaces` is how a review ends in new advice. |
 
 ### 4.9 What stays, and what it never says
@@ -808,7 +809,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Advice record**
 
 Still open, not this slice:
 
-- An assignment that names a recommendation, and whether it may follow advice the Customer has not accepted (AD5)
+- An assignment that names a recommendation, and whether it may follow advice the Customer has not accepted, have their spec: [advice-assignments.md](advice-assignments.md) (AD5; accepted 2026-12-23, not landed)
 - The pages, the list in the nav, and the BFF prefix (AD6)
 - Disclosure, and the Customer's acknowledgement of it (AD7)
 - The advice document and the event of a give (AD8)
@@ -883,3 +884,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-six points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-six points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
+| 2026-12-23 | [advice-assignments.md](advice-assignments.md): R43 and "Still open" name the spec of an assignment that follows advice. No rule changed. Accepted, not landed |

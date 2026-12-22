@@ -1,6 +1,6 @@
 ---
 title: "Assignments that follow advice"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-23
@@ -56,7 +56,7 @@ It changes no rebalance, no weight change and no assignment that exists. It has 
 
 New: the table `AssignmentAdviceLinks`, three columns on `AccountPortfolioAssignments`, one on `Orders` and two on `Tenants` (one script); two routes (§8); fields on the assign route, on the read of an account's portfolio, on the order item and on the tenant item; one problem code, `advice_required`; two glossary terms. No permission, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The twenty points of §11 wait for confirmation. The docs listed in §13 change when it is accepted. It can be built only after [advice-records.md](advice-records.md) has landed.
+**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands. It is built after [advice-records.md](advice-records.md) has landed: it names that spec's recommendations, permissions and tables.
 
 Nothing in this spec claims that an assignment which follows advice is suitable, that a firm which turns the setting on meets the Financial Markets Conduct Act 2013 or the code of conduct, or that an assignment with no advice breaks a rule (roadmap P1, P6). A status says what a person of the firm named.
 
@@ -532,9 +532,9 @@ Not read:
 
 Nothing read says that an assignment of a model portfolio must name a record of advice, or that a platform must stop one that does not. The link and the setting are choices of this spec.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-23, with the acceptance.
 
 1. **The server only; the dialog and the Back Office setting are AD6** (§9; the item's "Changes" names "the assign dialog", and AD6 names "the advice named in the assign dialog" again). Recommended: AD6. The dialog needs the list of a Customer's recommendations in force and the form of an advice record beside it, which are pages of AD4 that do not exist yet. The cost: until AD6 a link is named over the API, and the setting should stay off for a firm that assigns in the portal. Alternative: a minimal dialog here, with a field for a recommendation id and a note.
 2. **An assignment names a recommendation, not an advice record** (R5, R6; advice-records R43; the item says "names the advice record"). Recommended: the recommendation holds the account, the action and the portfolio, so one field gives the platform all it compares. Alternative: the record, and the platform looks in it for a recommendation of that account.
@@ -574,6 +574,13 @@ Two glossary terms are new, in [glossary.md](../glossary.md): **Advice link (of 
 - **The history is what the return of a model portfolio waits for** (future-plans §16; performance-roadmap §7). From this slice an assignment has a start and an end. The assignments removed before it have a start only.
 - **An order names a record, and the record may be about anything.** The platform does not check that the other advice of the record speaks of that Instrument.
 
+### Found at acceptance
+
+- **Two accepted specs wait to be built, in an order.** [advice-records.md](advice-records.md) first, then this one. The README names both as open, in that order.
+- **The types of this spec are in the section of the advice record.** [domain-model.md](../domain-model.md) §8.45 gains a second table, and [database-design.md](../database-design.md) a section §11.42 beside §11.41, with a pointer in §11.6.
+- **portfolios gets four rules of its own, R29 to R32**, which point here for the fields, as R26 to R28 point to the purpose of a portfolio.
+- **compliance-role R12 lists five reads of accounts.** The history of an account's assignments is a sixth thing the role reads, under `advice.read`, which it holds from the advice record spec. No permission changes.
+
 Still open, not this slice:
 
 - The pages: the dialog, the history, the link action, the advice of an order, and the setting in the Back Office (AD6)
@@ -608,7 +615,7 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-23). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -639,3 +646,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty points wait for confirmation |
+| 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |

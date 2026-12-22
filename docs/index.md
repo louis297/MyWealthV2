@@ -22,7 +22,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
-| 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | review | features |
+| 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-23 | [Advice records](features/advice-records.md) | accepted | features |
 | 2026-12-23 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-23 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
@@ -33,9 +33,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-23 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-23 | [Net worth](features/net-worth.md) | accepted | features |
+| 2026-12-23 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-23 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-23 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-23 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-23 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-23 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-23 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-23 | [Risk profiles](features/risk-profiles.md) | accepted | features |
@@ -46,10 +48,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-23 | [Documentation](README.md) | draft | . |
 | 2026-12-23 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
+| 2026-12-23 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
-| 2026-12-22 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-22 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
-| 2026-12-22 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-18 | [Adviser Portal — Account monitoring pages](adviser-portal/adviser-portal-account-monitoring.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-18 | [Adviser Portal — Enhanced due diligence pages](adviser-portal/adviser-portal-due-diligence-enhanced.md) | accepted | adviser-portal |
@@ -114,7 +115,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-14 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
-| 2026-12-14 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |

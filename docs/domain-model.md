@@ -1134,6 +1134,21 @@ Invariants: an Instrument has at most one row per category, each percentage is a
 Invariants: an advice record and its Customer are of one Tenant. A record in preparation keeps nothing of a give and has no decision and no withdrawal. A record that is `Given` or `Withdrawn` has a given day, a channel, a time, a person and an Adviser with their names, a scope with a text and a day that is not after the given day, and a recommendation or other advice; each of its recommendations has reasons and risks, a `Change` and a `Remove` say what changes, a recommendation with the match `NotNamed` has a departure reason, and a recommendation with a portfolio has a profile match and the portfolio as it was. An `Assign` and a `Change` have a portfolio and a `Remove` has none; a recommendation for a new account is an `Assign`; a record names an account at most once. The content of a record that is not in preparation never changes, and its decisions only grow. A record is withdrawn at most once, from `Given`. A record replaces at most one record, of the same Customer. A kept version of a fact find never changes, and a fact find has at most one version that is not kept. `Gaps` and `ProfileMatch.Of` read what they are given and nothing else. Whether a given record is replaced is worked out at a read and is not stored. That a named account is the Customer's, that a portfolio is the Tenant's and that a replaced record is in force are held by Application. No domain event.
 
 
+An assignment that follows advice (accepted 2026-12-23, not landed; [features/advice-assignments.md](features/advice-assignments.md) §5) adds to this section, to the `AccountPortfolioAssignment` of the portfolios slice, to the order of §8.16 and to the Tenant:
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AccountPortfolioAssignment` | Entity (existing) | `RemovedAt`, `RemovedBy`, `RemovalKind`, and its advice lines. `Assign(…, link)` starts with a line when one is given; `Remove(kind, by, at)`; `LinkAdvice(recommendation, note, by, at)` adds a line to an Active assignment; `AdviceStatus(recordState)` gives the status of the link |
+| `AssignmentAdviceLink` | Entity, child of an assignment | The recommendation or none, `Note`, who added it with the name, when. Never changed |
+| `AssignmentRemovalKind` | Enum | `Unassigned`, `Replaced`, `PortfolioDisabled` |
+| `AdviceLinkStatus` | Enum | `NoAdvice`, `Follows`, `Differs`, `NotInForce` |
+| `AdviceSettings` | Value object, on `Tenant` | `AssignmentNeedsAdvice`, `AdviceMonths` (1 to 120). `Tenant.Advice`, `SetAdvice`; `Create` gives `false` and 12 |
+| `AdviceGate` | Static | `Check(settings, recommendation, portfolio, givenOn, decision, today)`: nothing, or which condition of the gate failed. A pure function |
+| `Order.AdviceRecordId` | Member | The advice record an order names, set at the placement and never changed |
+
+Invariants: a line belongs to one assignment and its Tenant, holds a recommendation, a note or both, is added only to an Active assignment and is never changed or removed; an assignment removed after that spec lands has a time and a kind, and an Active one has neither; `AdviceStatus` and `AdviceGate.Check` read what they are given and nothing else. That a recommendation is of the account's Customer, that its record is in force and that a recommendation for a new account serves one account are held by Application. No domain event is added.
+
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1286,3 +1301,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-23 | Portfolio purpose and asset categories (§8.44, with pointers in §8.4): `AssetCategory`, `InstrumentAssetCategory` and `Instrument.SetAssetCategories`; `PortfolioSuitedProfile`, `Portfolio.StatePurpose` and `MatchFor`, `SuitedProfileMatch`; `AssetMix`. Accepted, not landed. No event ([features/portfolio-purpose.md](features/portfolio-purpose.md)) |
 | 2026-12-23 | The portfolio purpose and the asset categories landed (§8.44; [features/portfolio-purpose.md](features/portfolio-purpose.md)) as written. `Instrument.AssetCategoryRefusals` and `Portfolio.PurposeRefusals` say what cannot be stated, each with its field and its message; the two methods throw on the same refusals |
 | 2026-12-23 | Advice record (§8.45, with `KeptAt` in §8.42): `AdviceRecord` with `AdviceRecommendation` and `AdviceDecision`; `AdviceRecordContent`, `AdviceBasis`; `AdviceRecordStatus`, `AdviceAction`, `ProfileMatch`, `AdviceChannel`, `AdviceOutcome`, `AdviceGap`; `FactFind.Keep` and a fact find with more than one version. Accepted, not landed. No event ([features/advice-records.md](features/advice-records.md)) |
+| 2026-12-23 | An assignment that follows advice (§8.45): the advice lines of `AccountPortfolioAssignment` with `AssignmentAdviceLink`, its removal with `AssignmentRemovalKind`, `AdviceLinkStatus`, `AdviceSettings` on `Tenant`, `AdviceGate`, `Order.AdviceRecordId`. Accepted, not landed. No event ([features/advice-assignments.md](features/advice-assignments.md)) |
