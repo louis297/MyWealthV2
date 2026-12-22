@@ -60,15 +60,38 @@ public class FactFind : BaseAuditableEntity
     }
 
     /// <summary>R19 for a Customer with no fact find: all three.</summary>
-    public static IReadOnlyList<FactFindPart> MissingWithoutFactFind { get; } = [];
+    public static IReadOnlyList<FactFindPart> MissingWithoutFactFind { get; } =
+        [FactFindPart.FinancialSituation, FactFindPart.Needs, FactFindPart.Goals];
 
     /// <summary>R19: the parts of the working version that hold nothing, in the order of <see cref="FactFindPart"/>. The
     /// investment experience is never among them. It says which parts hold something and nothing more (R20, R33).</summary>
-    public IReadOnlyList<FactFindPart> Missing() => [];
+    public IReadOnlyList<FactFindPart> Missing()
+    {
+        var version = WorkingVersion;
+        return MissingWithoutFactFind.Where(part => part switch
+        {
+            FactFindPart.FinancialSituation => version.SituationStatedOn is null,
+            FactFindPart.Needs => version.NeedsStatedOn is null,
+            _ => version.GoalsStatedOn is null
+        }).ToList();
+    }
 
     /// <summary>R21: the sums of the lines of the working version, one entry per currency, sorted by code. The savings per year
     /// are in no sum.</summary>
-    public IReadOnlyList<FactFindTotal> Totals() => [];
+    public IReadOnlyList<FactFindTotal> Totals() =>
+        WorkingVersion.Lines
+            .GroupBy(line => line.Amount.Currency)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new FactFindTotal(
+                group.Key,
+                SumOf(group, FactFindLineKind.Income),
+                SumOf(group, FactFindLineKind.Spending),
+                SumOf(group, FactFindLineKind.Asset),
+                SumOf(group, FactFindLineKind.Debt)))
+            .ToList();
+
+    private static decimal SumOf(IEnumerable<FactFindLine> lines, FactFindLineKind kind) =>
+        lines.Where(line => line.Kind == kind).Sum(line => line.AmountValue);
 
     private FactFindGoal GoalOf(FactFindGoalEntry entry)
     {
