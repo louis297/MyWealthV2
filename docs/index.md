@@ -22,6 +22,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-23 | [Advice records](features/advice-records.md) | review | features |
 | 2026-12-23 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
