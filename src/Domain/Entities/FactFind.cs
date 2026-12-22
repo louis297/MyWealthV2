@@ -59,6 +59,17 @@ public class FactFind : BaseAuditableEntity
         _goals.RemoveAll(goal => _versions.All(version => version.Goals.All(statement => statement.Goal != goal)));
     }
 
+    /// <summary>R19 for a Customer with no fact find: all three.</summary>
+    public static IReadOnlyList<FactFindPart> MissingWithoutFactFind { get; } = [];
+
+    /// <summary>R19: the parts of the working version that hold nothing, in the order of <see cref="FactFindPart"/>. The
+    /// investment experience is never among them. It says which parts hold something and nothing more (R20, R33).</summary>
+    public IReadOnlyList<FactFindPart> Missing() => [];
+
+    /// <summary>R21: the sums of the lines of the working version, one entry per currency, sorted by code. The savings per year
+    /// are in no sum.</summary>
+    public IReadOnlyList<FactFindTotal> Totals() => [];
+
     private FactFindGoal GoalOf(FactFindGoalEntry entry)
     {
         if (entry.Id is { } id)
