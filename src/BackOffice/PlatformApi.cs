@@ -96,7 +96,8 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
 
     public Task WriteRiskQuestionnaireAsync(
         Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{tenantId}/risk-questionnaire", JsonSerializer.Serialize(questionnaire, Json), cancellationToken);
 
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {

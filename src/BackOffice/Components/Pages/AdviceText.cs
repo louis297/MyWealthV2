@@ -18,6 +18,21 @@ public static class AdviceText
 
     public const string SetByAPerson = "Set by a person only";
 
+    public const string ProfilesNote = "The first profile that has a score starts at 0, and the scores rise down the list.";
+
+    public const string QuestionsNote =
+        "The platform adds up the scores of the answers. An answer with a ceiling can only lower the profile; it never adds to the score.";
+
+    public const string CeilingTakenOff = "The profile that was the ceiling of this answer was removed. The ceiling is None now.";
+
+    public const string NotReady = "A part of the form needs a change before this can be saved. Each part says what.";
+
+    public const string Stale =
+        "Someone wrote a new version while this form was open. Open the new version and make your change again.";
+
+    public static string Written(int version) =>
+        $"Version {version} is now the firm's questionnaire. The assessments that exist are not changed.";
+
     /// <summary>BO-A5, BO-A6: "written 2026-12-23 02:13 UTC", or the example's words.</summary>
     public static string Origin(RiskQuestionnaireItem item) => item switch
     {

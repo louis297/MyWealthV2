@@ -13,6 +13,12 @@
     <MudText Typo="Typo.h4">Advice</MudText>
     <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
 
+    @if (Written == questionnaire.Version)
+    {
+        @* BO-A13: where the form of a new version returns to. *@
+        <MudAlert Severity="Severity.Success" Class="mb-4">@AdviceText.Written(questionnaire.Version)</MudAlert>
+    }
+
     @* Risk questionnaire (risk-profiles R14, BO-A5 to BO-A7). *@
     <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="risk-questionnaire">
         <MudText Typo="Typo.h5" Class="mb-2">Risk questionnaire</MudText>
@@ -28,12 +34,17 @@
                 }
             </MudText>
         }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/risk-questionnaire/new")">Write a new version</MudButton>
     </MudPaper>
 }
 
 @code {
     [Parameter]
     public Guid Id { get; set; }
+
+    /// <summary>The number of the version that was just written.</summary>
+    [SupplyParameterFromQuery(Name = "written")]
+    public int? Written { get; set; }
 
     private TenantItem? item;
     private RiskQuestionnaireItem? questionnaire;
