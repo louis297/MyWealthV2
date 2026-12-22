@@ -1,5 +1,7 @@
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
@@ -11,12 +13,13 @@ public sealed record GetCustomerAdviceRecordsQuery(
 
 public class GetCustomerAdviceRecordsQueryValidator : AdviceRecordListQueryValidator<GetCustomerAdviceRecordsQuery>;
 
-public class GetCustomerAdviceRecordsQueryHandler
+public class GetCustomerAdviceRecordsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetCustomerAdviceRecordsQuery, PagedList<AdviceRecordLineDto>>
 {
-    public Task<PagedList<AdviceRecordLineDto>> Handle(GetCustomerAdviceRecordsQuery request, CancellationToken cancellationToken) =>
-        Task.FromResult(new PagedList<AdviceRecordLineDto>
-        {
-            Items = [], Page = request.Page, PageSize = request.PageSize, TotalCount = 0
-        });
+    public async Task<PagedList<AdviceRecordLineDto>> Handle(
+        GetCustomerAdviceRecordsQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        return await AdviceRecordLists.PageAsync(db, AdviceRecordReader.Of(db, customer), request, cancellationToken);
+    }
 }
