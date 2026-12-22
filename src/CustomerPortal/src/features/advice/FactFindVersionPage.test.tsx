@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { adviceWorld, assessmentId, factFind, renderAdvice } from "@/test/advice";
+import { adviceWorld, assessmentId, factFind, recordId, renderAdvice } from "@/test/advice";
 
 describe("the page of a version of the fact find (customer-portal-advice C119, C120)", () => {
   it("shows what the customer had told the firm, and no other block", async () => {
@@ -22,7 +22,7 @@ describe("the page of a version of the fact find (customer-portal-advice C119, C
     expect(requests).toEqual(["GET /users/me", "GET /users/me/fact-find/versions/2"]);
   });
 
-  it.each([`/advice/risk-profile/${assessmentId}`, "/advice/fact-find/7"])(
+  it.each([`/advice/risk-profile/${assessmentId}`, `/advice/records/${recordId}`, "/advice/fact-find/7"])(
     "says Not found on %s when the server answers 404 (C120)",
     async (path) => {
       const { router } = renderAdvice(path, adviceWorld({ assessments: [], records: [] }));

@@ -3,6 +3,7 @@ import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { AccountValuationPage } from "@/features/accounts/AccountValuationPage";
 import { AdvicePage } from "@/features/advice/AdvicePage";
+import { AdviceRecordPage } from "@/features/advice/AdviceRecordPage";
 import { AssessmentPage } from "@/features/advice/AssessmentPage";
 import { FactFindVersionPage } from "@/features/advice/FactFindVersionPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
@@ -46,6 +47,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: "/advice/risk-profile/:assessmentId",
             element: <RoleGate><AssessmentPage /></RoleGate>,
+          },
+          {
+            path: "/advice/records/:recordId",
+            element: <RoleGate><AdviceRecordPage /></RoleGate>,
           },
           {
             path: "/advice/fact-find/:number",
