@@ -14,9 +14,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-22 | [Fact finds](features/fact-finds.md) | review | features |
+| 2026-12-22 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-22 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-22 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-22 | [Future plans](future-plans.md) | note | . |
+| 2026-12-22 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-22 | [Documentation](README.md) | draft | . |
 | 2026-12-22 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-22 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
@@ -69,14 +72,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Identity & Auth](features/identity-auth.md) | accepted | features |
 | 2026-12-17 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-17 | [Posting](features/posting.md) | accepted | features |
-| 2026-12-17 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-17 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-17 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-17 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-17 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-17 | [TenantAdmins](features/tenant-admins.md) | accepted | features |
 | 2026-12-17 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-17 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-17 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-12-17 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |

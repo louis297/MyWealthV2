@@ -12,6 +12,7 @@ related:
   - reports-roadmap.md
   - performance-roadmap.md
   - advisory-fee-roadmap.md
+  - ../features/fact-finds.md
   - ../features/portfolios.md
   - ../features/rebalances.md
   - ../features/orders.md
@@ -209,6 +210,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 - **Depends on:** nothing.
 - **Also decide:** Q10 (its own record, not a part of the due diligence record); how a change is kept (recommended: versions, each kept once an advice record used it, P2); which facts are fields and which are text (recommended: few fields, since the nature and scope of advice differs, §2); whether a company or a trust has one (Q16); which currency a line is in, and whether the lines are folded as net worth is.
 - **Amends:** customers, api-design, domain-model, database-design, glossary; function-plan §7.
+- **Spec:** [fact-finds.md](../features/fact-finds.md) (`review`, 2026-12-22). What it proposes: one fact find per Customer with four parts, the financial situation (lines of the kind `Income`, `Spending`, `Asset` or `Debt` with a name, an amount and a currency, what the Customer can put aside in a year, and a note), the needs and the investment experience as texts, and 1 to 20 goals with a name, an importance and, when given, an amount in today's money and a target date; each part with the day the Customer said it. A fact find has versions: one working version in this slice, which every write replaces, and AD4 keeps the version an advice record rests on. A goal has an id that stays. The reads work out which parts are missing, the sums of the lines per currency, not folded, and show the net worth of the Customer beside it. The Customer's Adviser and a TenantAdmin write with the Customer permissions of today, a ComplianceOfficer reads with `due-diligence.manage`, and the Customer reads all of their own. Nothing is copied from or to the due diligence record. Three routes, one script with five tables; no permission, event, job, page or seed. Its twenty points wait for confirmation. **It was written without the Act** (§11.1): its point 1 asks whether it may be accepted on what the Code and the regulator's guidance say, since no rule of it rests on a section of the Act.
 
 ### AD2. The risk profile
 
@@ -354,7 +356,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | AD1 the fact find | — | — | not started |
+| 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | spec in review (2026-12-22). Its twenty points wait for confirmation. Written without the Act; its point 1 asks about that |
 | 2 | AD2 the risk profile | — | — | not started |
 | 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | — | not started |
 | 4 | AD4 the advice record | "Advice documents / SoA" of function-plan §7, as a record | — | not started |
@@ -367,7 +369,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Where the plan stands (2026-12-22): the answers of §8 are confirmed, and no item has a spec. The plan is closed until the direction opens. It opens with the Feature Spec of AD1, and before that spec the Act is read (§11.1), since §2 rests on other people's account of it.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 has a spec in `review`, [features/fact-finds.md](../features/fact-finds.md); no other item has one, and nothing may be built. This plan asked that the Act is read before that spec (§11.1), since §2 rests on other people's account of it. The Act is still not held, and the spec was written without it: it reads the Code and the regulator's guidance again, names what it would take from the Act, and asks in its point 1 whether it may be accepted so. The Act is read before the spec of AD4 at the latest.
 
 ---
 
