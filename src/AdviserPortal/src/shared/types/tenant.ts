@@ -22,6 +22,8 @@ export type Tenant = {
   };
   // due-diligence-file-and-register R11: the record keeping settings. Optional for fixtures written before it.
   recordKeeping?: { retentionYears: number; reviewOverdueDays: number };
+  // advice-assignments R12: the advice settings. Optional for fixtures written before it.
+  advice?: { assignmentNeedsAdvice: boolean; adviceMonths: number };
   isActive: boolean;
   rowVersion: string;
   created: string;

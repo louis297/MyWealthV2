@@ -1,5 +1,6 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import type { Account } from "@/features/accounts/accountsApi";
+import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { StatusTone } from "@/components/portal";
 import type { RiskQuestionnaire } from "@/features/advice/adviceApi";
 import { api } from "@/shared/api/api";
@@ -59,6 +60,34 @@ export type AssignmentRebalance = {
   failure: { code: string; message: string } | null;
   proposedAt: string;
   endedAt: string | null;
+};
+
+/** advice-assignments R18: the advice link of an assignment, with the status the platform works out at the read. */
+export type AssignmentAdvice = {
+  status: string;
+  recommendation: { id: string; action: string; portfolio: { id: string; name: string } | null } | null;
+  adviceRecord: {
+    id: string;
+    title: string;
+    givenOn: string | null;
+    status: string;
+    replaced: boolean;
+    decision: string | null;
+  } | null;
+  note: string | null;
+  linkedBy: PersonRef | null;
+  linkedAt: string | null;
+};
+
+/** advice-assignments R19: one assignment of the history. `removed` is null for one that ended before it was kept. */
+export type AssignmentLine = {
+  id: string;
+  portfolio: { id: string; name: string };
+  status: string;
+  assignedAt: string;
+  assignedBy: PersonRef | null;
+  removed: { at: string; by: PersonRef | null; kind: string } | null;
+  advice: AssignmentAdvice;
 };
 
 export type AccountPortfolio = {
