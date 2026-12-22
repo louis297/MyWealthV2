@@ -1,0 +1,62 @@
+@* One version of a firm's risk questionnaire, read only (back-office-advice "Risk questionnaire", BO-A5, BO-A6). *@
+
+<MudText Typo="Typo.subtitle1" Class="mb-2">@($"Version {Item.Version}: {Item.Name}"), @AdviceText.Origin(Item)</MudText>
+@if (Item.Starting && IsCurrent)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@AdviceText.ExampleNotice</MudAlert>
+}
+
+<MudText Typo="Typo.h6" Class="mb-2">Risk profiles, from the least risk to the most</MudText>
+<MudSimpleTable Dense="true" Bordered="true" Class="mb-4" UserAttributes="@Part("profiles")">
+    <thead>
+        <tr><th>Name</th><th>Description</th><th>From a score of</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var profile in Item.Profiles)
+    {
+        <tr>
+            <td>@profile.Name</td>
+            <td>@profile.Description</td>
+            <td>@AdviceText.ScoreFrom(profile.ScoreFrom)</td>
+        </tr>
+    }
+    </tbody>
+</MudSimpleTable>
+
+<MudText Typo="Typo.h6" Class="mb-2">Questions</MudText>
+@foreach (var question in Item.Questions)
+{
+    var counts = question.Kind == RiskQuestionItem.Tolerance;
+    <div class="mb-4" data-question="@question.Number">
+        <MudText Typo="Typo.subtitle2">@($"{question.Number}. {question.Text}")</MudText>
+        <MudText Typo="Typo.caption" Class="d-block mb-1">@AdviceText.Kind(question.Kind)</MudText>
+        <MudSimpleTable Dense="true" Bordered="true">
+            <thead>
+                <tr><th>Answer</th><th style="width: 6rem;">Score</th><th style="width: 12rem;">Ceiling</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var answer in question.Answers)
+            {
+                <tr>
+                    <td>@answer.Text</td>
+                    <td>@(answer.Score?.ToString() ?? "—")</td>
+                    <td>@(counts ? "—" : answer.Ceiling ?? "None")</td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    </div>
+}
+<MudText Typo="Typo.body2" Class="mb-2">@AdviceText.Scores(Item.LowestScore, Item.HighestScore)</MudText>
+
+@code {
+    [Parameter, EditorRequired]
+    public RiskQuestionnaireItem Item { get; set; } = null!;
+
+    /// <summary>Whether the firm has no later version. The notice of the example speaks of today, so an earlier version 1
+    /// does not carry it.</summary>
+    [Parameter]
+    public bool IsCurrent { get; set; }
+
+    private static Dictionary<string, object?> Part(string part) => new() { ["data-part"] = part };
+}

@@ -87,11 +87,12 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     }
 
     public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new RiskQuestionnaireItem(0, false, "", null, [], [], 0, 0));
+        ReadAsync<RiskQuestionnaireItem>(HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire", json: null, cancellationToken);
 
     public Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(
         Guid tenantId, int number, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new RiskQuestionnaireItem(0, false, "", null, [], [], 0, 0));
+        ReadAsync<RiskQuestionnaireItem>(
+            HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire/versions/{number}", json: null, cancellationToken);
 
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {

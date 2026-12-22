@@ -1,0 +1,55 @@
+@page "/tenants/{Id:guid}/advice"
+@inject IPlatformApi Api
+
+<PageTitle>Advice</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && questionnaire is not null)
+{
+    <MudText Typo="Typo.h4">Advice</MudText>
+    <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
+
+    @* Risk questionnaire (risk-profiles R14, BO-A5 to BO-A7). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="risk-questionnaire">
+        <MudText Typo="Typo.h5" Class="mb-2">Risk questionnaire</MudText>
+        <RiskQuestionnaireBlock Item="questionnaire" IsCurrent="true" />
+        @if (questionnaire.Version > 1)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Earlier versions:
+                @for (var number = questionnaire.Version - 1; number >= 1; number--)
+                {
+                    var earlier = number;
+                    <MudLink Href="@($"/tenants/{Id}/advice/risk-questionnaire/versions/{earlier}")" Typo="Typo.body2" Class="ml-2">@($"Version {earlier}")</MudLink>
+                }
+            </MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TenantItem? item;
+    private RiskQuestionnaireItem? questionnaire;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            questionnaire = await Api.GetRiskQuestionnaireAsync(Id);
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+}

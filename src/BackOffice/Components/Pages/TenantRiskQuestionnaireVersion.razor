@@ -1,0 +1,52 @@
+@page "/tenants/{Id:guid}/advice/risk-questionnaire/versions/{Number:int}"
+@inject IPlatformApi Api
+
+<PageTitle>Risk questionnaire</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && version is not null)
+{
+    <MudText Typo="Typo.h4" Class="mb-2">@($"Version {version.Version} of the risk questionnaire of {item.Name}")</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4"><MudLink Href="@($"/tenants/{Id}/advice")" Typo="Typo.body2">Advice</MudLink></MudText>
+    @if (!isCurrent)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">@AdviceText.NoLongerCurrent</MudAlert>
+    }
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="risk-questionnaire">
+        <RiskQuestionnaireBlock Item="version" IsCurrent="isCurrent" />
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [Parameter]
+    public int Number { get; set; }
+
+    private TenantItem? item;
+    private RiskQuestionnaireItem? version;
+    private bool isCurrent;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            version = await Api.GetRiskQuestionnaireVersionAsync(Id, Number);
+            isCurrent = (await Api.GetRiskQuestionnaireAsync(Id)).Version == Number;
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+}
