@@ -56,8 +56,20 @@ public class OpenAdviceRecordCommandValidator : AbstractValidator<OpenAdviceReco
     }
 }
 
-public class OpenAdviceRecordCommandHandler
+public class OpenAdviceRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<OpenAdviceRecordCommand, Guid>
 {
-    public Task<Guid> Handle(OpenAdviceRecordCommand request, CancellationToken cancellationToken) => Task.FromResult(Guid.NewGuid());
+    public async Task<Guid> Handle(OpenAdviceRecordCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var content = AdviceRecordDocuments.Content(request);
+        var (references, refusals) = await AdviceReferenceReader.ReadAsync(db, customer, content, cancellationToken);
+        AdviceRecordWrites.ThrowIfAny([.. refusals, AdviceRecord.NewRecordIdRefusal(content)]);
+
+        var record = AdviceRecord.Open(
+            customer.TenantId!.Value, customer.Id, content, references, currentUser.Person!.Id, time.GetUtcNow());
+        db.AdviceRecords.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+        return record.PublicId;
+    }
 }

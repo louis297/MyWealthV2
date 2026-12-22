@@ -37,10 +37,11 @@ internal static class AdviceReferenceReader
             ? []
             : await db.FactFinds.AsNoTracking()
                 .Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId)
-                .Select(row => row.Versions.OrderByDescending(version => version.Number).First())
+                .SelectMany(row => row.Versions.Where(version => !row.Versions.Any(later => later.Number > version.Number)))
                 .SelectMany(version => version.Goals)
                 .Where(statement => goalIds.Contains(statement.Goal.PublicId))
-                .ToDictionaryAsync(statement => statement.Goal.PublicId, statement => statement.GoalId, cancellationToken);
+                .Select(statement => new { statement.Goal.PublicId, statement.GoalId })
+                .ToDictionaryAsync(goal => goal.PublicId, goal => goal.GoalId, cancellationToken);
         AddIf(goals.Count < goalIds.Count, nameof(content.Recommendations), AdviceRecordContent.GoalsMessage);
 
         var replaced = content.Replaces is { } replaces

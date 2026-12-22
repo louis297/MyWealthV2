@@ -44,6 +44,7 @@ public abstract class AdviceRecordCommandValidator<T> : AbstractValidator<T> whe
 
     protected AdviceRecordCommandValidator()
     {
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(RowVersionMessage);
     }
 }
 

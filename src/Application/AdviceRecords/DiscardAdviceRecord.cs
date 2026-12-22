@@ -13,8 +13,15 @@ public class DiscardAdviceRecordCommand : AdviceRecordCommand;
 
 public class DiscardAdviceRecordCommandValidator : AdviceRecordCommandValidator<DiscardAdviceRecordCommand>;
 
-public class DiscardAdviceRecordCommandHandler
+public class DiscardAdviceRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<DiscardAdviceRecordCommand>
 {
-    public Task Handle(DiscardAdviceRecordCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(DiscardAdviceRecordCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, cancellationToken);
+        AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(AdviceRecordStatus.InPreparation, "discarded"));
+
+        db.AdviceRecords.Remove(record);
+        await AdviceRecordWrites.SaveAsync(db, cancellationToken);
+    }
 }

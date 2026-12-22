@@ -207,7 +207,7 @@ public class WriteAdviceRecordTests : TestBase
         var customer = world.Customer.PublicId;
         var portfolio = await PortfolioAsync(token, "Growth 80/20");
         var closed = await AccountAsync(world, name: "Closed");
-        await InDatabaseAsync(db => db.Database.ExecuteSqlAsync($"UPDATE Accounts SET Status = 1, IsActive = 0 WHERE PublicId = {closed}"));
+        await InDatabaseAsync(db => db.Database.ExecuteSqlAsync($"UPDATE Accounts SET Status = 1 WHERE PublicId = {closed}"));
         var others = await AccountAsync(world, world.OtherCustomer);
         var external = await AccountHttp.OpenAccountAsync(world.TenantAdmin.AccessToken, customer, "At the bank");
         var south = await NominatedWorld.CreateAsync("South Advisory", "south-advisory");
@@ -338,7 +338,7 @@ public class WriteAdviceRecordTests : TestBase
         (await StoredGoalsAsync()).ShouldBe(2);
 
         await SaveAsync(token, customer, record, TitleOnly());
-        await FactFindHttp.SaveAsync(token, customer, FactFindHttp.GoalsBody(FactFindHttp.RowVersionOf(factFind)));
+        await FactFindHttp.SaveAsync(token, customer, new JsonObject { ["rowVersion"] = FactFindHttp.RowVersionOf(factFind) });
 
         (await StoredGoalsAsync()).ShouldBe(0);
 

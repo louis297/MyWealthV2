@@ -41,8 +41,22 @@ public class SaveAdviceRecordCommandValidator : AdviceRecordCommandValidator<Sav
     }
 }
 
-public class SaveAdviceRecordCommandHandler
+public class SaveAdviceRecordCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<SaveAdviceRecordCommand>
 {
-    public Task Handle(SaveAdviceRecordCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(SaveAdviceRecordCommand request, CancellationToken cancellationToken)
+    {
+        var (customer, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, cancellationToken);
+        AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(AdviceRecordStatus.InPreparation, "saved"));
+
+        var content = AdviceRecordDocuments.Content(request);
+        var (references, refusals) = await AdviceReferenceReader.ReadAsync(db, customer, content, cancellationToken);
+        AdviceRecordWrites.ThrowIfAny([.. refusals, record.RecommendationIdRefusal(content)]);
+
+        record.Write(content, references, currentUser.Person!.Id, time.GetUtcNow());
+
+        // R19: the token is the record's; a write that changes only its recommendations still changes it.
+        db.MarkModified(record);
+        await AdviceRecordWrites.SaveAsync(db, cancellationToken);
+    }
 }

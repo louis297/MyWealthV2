@@ -88,7 +88,13 @@ internal static class AdviceRecordDocuments
     /// day. The ids are looked up by the handler (<see cref="AdviceReferenceReader"/>).</summary>
     public static IEnumerable<AdviceRefusal> Refusals(IAdviceRecordDocument document, TimeProvider time)
     {
-        return [];
+        var refusals = Content(document).Refusals().AsEnumerable();
+        if (document.Scope?.ExplainedOn is { } sent && !(Day(sent) <= LatestDay(time)))
+        {
+            refusals = refusals.Append(new AdviceRefusal(nameof(document.Scope), AdviceRecordContent.ScopeExplainedOnMessage));
+        }
+
+        return refusals.Distinct();
     }
 
     /// <summary>The day after the current UTC day: it is that day already in New Zealand.</summary>

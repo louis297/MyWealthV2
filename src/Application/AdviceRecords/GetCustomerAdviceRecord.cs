@@ -8,12 +8,13 @@ namespace MyWealthV2.Application.AdviceRecords;
 [Authorize(Policy = Policies.AdviceRead)]
 public record GetCustomerAdviceRecordQuery(Guid CustomerId, Guid AdviceRecordId) : IRequest<AdviceRecordDto>;
 
-public class GetCustomerAdviceRecordQueryHandler
+public class GetCustomerAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetCustomerAdviceRecordQuery, AdviceRecordDto>
 {
     public async Task<AdviceRecordDto> Handle(GetCustomerAdviceRecordQuery request, CancellationToken cancellationToken)
     {
-        await Task.CompletedTask;
-        throw new MyWealthV2.Application.Common.Exceptions.NotFoundException("Advice record", request.AdviceRecordId);
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var record = await AdviceRecordReader.StoredAsync(db, customer, request.AdviceRecordId, cancellationToken);
+        return await AdviceRecordReader.ItemAsync(db, record, cancellationToken);
     }
 }
