@@ -1,7 +1,11 @@
+using MyWealthV2.Domain.AdviceRecords;
+
 namespace MyWealthV2.Domain.Entities;
 
 public class AccountPortfolioAssignment : BaseAuditableEntity
 {
+    private readonly List<AssignmentAdviceLink> _adviceLines = [];
+
     private AccountPortfolioAssignment()
     {
     }
@@ -31,6 +35,17 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>The stored lines, in no order; a read takes <see cref="AdviceLinesLatestFirst"/>.</summary>
+    public IReadOnlyList<AssignmentAdviceLink> AdviceLines => _adviceLines;
+
+    /// <summary>Advice-assignments R4: the lines with the one added last first, which is the advice link of the
+    /// assignment.</summary>
+    public IReadOnlyList<AssignmentAdviceLink> AdviceLinesLatestFirst() => [];
+
+    /// <summary>Advice-assignments R10: the status of the advice link. <paramref name="recommendation"/> is the recommendation its
+    /// last line names as it is at the read, or null when the line names none.</summary>
+    public AdviceLinkStatus AdviceStatus(RecommendationState? recommendation) => (AdviceLinkStatus)255;
+
     public static AccountPortfolioAssignment Assign(
         AccountPortfolioAssignment? current,
         int tenantId,
@@ -38,7 +53,8 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
         int portfolioId,
         string assignedBy,
         DateTimeOffset assignedAt,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        AdviceLinkEntry? advice = null)
     {
         if (string.IsNullOrWhiteSpace(assignedBy))
         {
@@ -70,8 +86,18 @@ public class AccountPortfolioAssignment : BaseAuditableEntity
             AssignedAt = assignedAt,
             AssignedBy = assignedBy.Trim()
         };
+        if (advice is not null)
+        {
+            assignment.LinkAdvice(advice, assignedAt);
+        }
+
         assignment.AddDomainEvent(new PortfolioAssigned(assignment));
         return assignment;
+    }
+
+    /// <summary>Advice-assignments R9: adds a line to an Active assignment. It raises no event (R25).</summary>
+    public void LinkAdvice(AdviceLinkEntry entry, DateTimeOffset at)
+    {
     }
 
     /// <summary>Advice-assignments R16: ends the assignment and keeps how, by whom and when. A second removal changes

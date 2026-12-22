@@ -40,6 +40,8 @@ public interface IApplicationDbContext
 
     DbSet<AdviceRecommendationGoal> AdviceRecommendationGoals { get; }
 
+    DbSet<AssignmentAdviceLink> AssignmentAdviceLinks { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }
