@@ -1,6 +1,7 @@
 import { useParams } from "react-router";
 import { Muted } from "@/components/portal";
 import { FactFindSection } from "@/features/advice/FactFindSection";
+import { RiskProfileSection } from "@/features/advice/RiskProfileSection";
 
 /**
  * adviser-portal-advice "The tab Advice": what the firm holds for its advice to a Customer. It sends the reads of its
@@ -14,6 +15,7 @@ export function CustomerAdviceTab() {
         What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it.
       </Muted>
       <FactFindSection customerId={id} />
+      <RiskProfileSection customerId={id} />
     </div>
   );
 }

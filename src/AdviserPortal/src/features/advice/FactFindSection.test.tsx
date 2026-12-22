@@ -7,10 +7,13 @@ import {
   adviser,
   customerId,
   factFind,
+  factFindPath,
   noFactFind,
   officer,
   renderAdvice,
+  riskProfilePath,
 } from "@/test/advice";
+import { sent } from "@/test/dueDiligence";
 import { stubBrowser } from "@/test/fees";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -26,6 +29,23 @@ async function section() {
 
 describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
   beforeEach(() => stubBrowser(advicePath));
+
+  it("says who reads the tab, and reads the fact find and the risk profile and no other tab's read (AV1)", async () => {
+    const { requests } = renderAdvice(admin());
+
+    expect(
+      await screen.findByText(
+        "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it.",
+      ),
+    ).toBeInTheDocument();
+    await screen.findByText("Every part holds something.");
+    await screen.findByText("Risk profile: Balanced");
+    expect(sent(requests).sort()).toEqual([
+      `GET /users/customers/${customerId}`,
+      `GET ${factFindPath}`,
+      `GET ${riskProfilePath}`,
+    ]);
+  });
 
   it.each([
     ["a TenantAdmin", admin()],
