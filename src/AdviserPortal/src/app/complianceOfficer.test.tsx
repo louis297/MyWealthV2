@@ -1,8 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/router";
+import { advicePath, adviceReads, adviceWorld, assessmentId } from "@/test/advice";
 import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, tenant, evidence } from "@/test/dueDiligence";
 import { feeUser, json } from "@/test/fees";
+import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
@@ -116,15 +118,40 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(sent(requests)).not.toContain("GET /users/advisers");
   });
 
-  it("opens /customers/:id on the tab Due diligence, first of three, with no Edit and no Disable (adviser-portal-compliance-officer-accounts CO1)", async () => {
+  it("opens /customers/:id on the tab Due diligence, first of four, with no Edit and no Disable (adviser-portal-compliance-officer-accounts CO1; adviser-portal-advice AV1)", async () => {
     const { router } = renderPortal(officer(), appRoutes, `/customers/${customerId}`, handler);
 
     const tabs = await screen.findByRole("navigation", { name: "Customer pages" }, { timeout: 3000 });
-    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Due diligence", "Accounts", "Bank accounts"]);
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Due diligence", "Advice", "Accounts", "Bank accounts"]);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/customers/${customerId}/due-diligence`));
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disable" })).not.toBeInTheDocument();
   });
+
+  it("reads the tab Advice and the page of an assessment with no action (adviser-portal-advice AV15)", async () => {
+    const { router, requests } = renderPortal(officer(), appRoutes, advicePath, (request) => adviceReads(adviceWorld())(request) ?? handler(request));
+
+    expect(await screen.findByText("Every part holds something.", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("Risk profile: Balanced")).toBeInTheDocument();
+    for (const name of ["Start the fact find", "Edit the fact find", "Record an assessment"]) {
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    await router.navigate(`${advicePath}/risk-profile/assessments/${assessmentId}`);
+    expect(await screen.findByRole("heading", { name: "Assessment of 2026-12-23" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each(["/fact-find/edit", "/risk-profile/new"])(
+    "says on %s that the role reads and does not change, and sends no call of the form (adviser-portal-advice AV15)",
+    async (form) => {
+      const { requests } = renderPortal(officer(), appRoutes, `${advicePath}${form}`, handler);
+
+      expect(await screen.findByText("Your role reads this and does not change it.", undefined, { timeout: 3000 })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^(Save|Record|Work out)$/ })).not.toBeInTheDocument();
+      expect(sent(requests).filter((call) => /fact-find|risk-|currencies/.test(call))).toEqual([]);
+    },
+  );
 
   it("opens /reports with the tabs Reports, Schedules and History and lists the register", async () => {
     const { requests } = renderPortal(officer(), appRoutes, "/reports", handler);
@@ -236,6 +263,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     expect(items).toEqual([
       "/reports",
       "/customers",
+      "/advice-records",
       "/screening-hits",
       "/review-reasons",
       "/monitoring-alerts",
@@ -256,5 +284,32 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     const link = await screen.findByRole("link", { name: item }, { timeout: 3000 });
     await waitFor(() => expect(link).toHaveAttribute("aria-current", "page"));
     expect(screen.getByRole("link", { name: /^Customers/ })).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("the pages of the advice records for a ComplianceOfficer (adviser-portal-advice-records AR22)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it.each([
+    [recordRoute(givenId), "Investing your savings for retirement"],
+    [recordRoute("x").replace("/records/x", "/fact-find/versions/1"), "Fact find"],
+    ["/advice-records", "Advice records"],
+  ])("opens %s through the router with no write on it", async (path, heading) => {
+    const me = officerWorld.officer();
+    const reads = recordReads(recordWorld());
+    const { requests } = renderPortal(me, appRoutes, path, async (request) => (await reads(request)) ?? officerWorld.signedIn(me)(request));
+
+    expect(await screen.findByRole("heading", { name: new RegExp(`^${heading}`) }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    const main = within(screen.getByRole("main"));
+    for (const name of ["Give", "Discard", "Withdraw", "Record the customer's decision", "Edit", "New advice record", "Replace with new advice"]) {
+      expect(main.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(main.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
   });
 });

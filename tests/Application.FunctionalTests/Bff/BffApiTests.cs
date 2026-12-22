@@ -280,6 +280,23 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesTheAdviceRecordsOfTheFirm()
+    {
+        // adviser-portal-advice-records S1 (bff-adviser-portal §8.3): the advice records in the caller's scope are read under
+        // /advice-records.
+        const string body = """{"items":[],"page":1,"pageSize":20,"totalCount":0}""";
+        _api.Scripts["/advice-records"] = (HttpStatusCode.OK, body);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/advice-records?status=Given&page=1&pageSize=20");
+        request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+
+        var response = await _bff.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(body);
+        _api.Calls.ShouldContain(call => call.Path == "/advice-records" && call.Method == HttpMethod.Get);
+    }
+
+    [Test]
     public async Task Session_ProxiesTheWritesOfRelianceArrangements()
     {
         // adviser-portal-due-diligence-reliance S1: a new arrangement, a change and an end carry their JSON body and the

@@ -653,11 +653,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23, not landed: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second adds the prefix `/advice-records` to the Adviser Portal BFF. Until they land an advice record is written, given and read over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second added the prefix `/advice-records` to the Adviser Portal BFF. A Customer reads their own records over the API only until the third lands.
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an advice record in this slice (point 24). The rich seed gives some of its Customers advice records with the pages (rich-demo-seed R40; accepted 2026-12-23, not landed).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Customer gets an advice record in this slice (point 24). The rich seed gives some of its Customers advice records with the pages (rich-demo-seed R40; accepted and landed 2026-12-23).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. It creates four empty tables and adds one column, `NULL` on every row.
 - The two permissions are code (`RolePermissions`; [ADR 0013](../adr/0013-roles-authorization-single-user-table.md)). They are not in a token, so a person who is signed in when this lands holds them at the next request.
 - No setting, no AppHost resource, no secret, no job. The simulator does not change.
@@ -878,3 +878,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed. Accepted, not landed |
 | 2026-12-23 | Landed. R28, R38 and R40 say more than they did: a goal that a record in preparation names, the envelope of the Customer's own list, and `missing` on the Customer's item. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-23 | [advice-assignments.md](advice-assignments.md): an assignment that follows advice landed. No rule changed |
+| 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md): the pages of the firm landed, with the prefix `/advice-records` and the rich seed of §9.1. No rule changed |

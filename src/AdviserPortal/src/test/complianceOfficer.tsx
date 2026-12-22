@@ -1,3 +1,4 @@
+import { givenId } from "@/test/adviceRecords";
 import { customer, customerId, tenant } from "@/test/dueDiligence";
 import { exampleAccountPerformance } from "@/test/performance";
 import { feeUser, json, type Handler } from "@/test/fees";
@@ -270,6 +271,35 @@ const portfolio = {
   lines: [{ instrumentId: acmeId, symbol: "ACME.SIM", name: "Acme Simulated", targetWeight: 100 }],
 };
 
+/** advice-assignments R19: the history of the Custodial account, with the Active assignment first. */
+export const assignments = [
+  {
+    id: "6d6d6d6d-0000-4000-8000-0000000000a1",
+    portfolio: { id: portfolioId, name: "Growth" },
+    status: "Active",
+    assignedAt: "2026-12-29T22:14:00Z",
+    assignedBy: ann,
+    removed: null,
+    advice: {
+      status: "Follows",
+      recommendation: { id: "b7e1c9a4-3d52-4f06-9a8b-1c2d3e4f5a60", action: "Assign", portfolio: { id: portfolioId, name: "Growth" } },
+      adviceRecord: { id: givenId, title: "Investing your savings", givenOn: "2026-12-29", status: "Given", replaced: false, decision: "Accepted" },
+      note: null,
+      linkedBy: ann,
+      linkedAt: "2026-12-29T22:14:00Z",
+    },
+  },
+  {
+    id: "6d6d6d6d-0000-4000-8000-0000000000a2",
+    portfolio: { id: "6d6d6d6d-0000-4000-8000-000000000002", name: "Balanced" },
+    status: "Removed",
+    assignedAt: "2026-11-02T03:00:00Z",
+    assignedBy: ann,
+    removed: null,
+    advice: { status: "NoAdvice", recommendation: null, adviceRecord: null, note: "The customer asked for it.", linkedBy: ann, linkedAt: "2026-11-02T03:00:00Z" },
+  },
+];
+
 function page(items: unknown[]) {
   return json({ items, page: 1, pageSize: 20, totalCount: items.length });
 }
@@ -320,6 +350,9 @@ export const accountWorld: Handler = (request) => {
   }
   if (theAccount && path.endsWith("/interest-accruals")) {
     return page([]);
+  }
+  if (theAccount && path.endsWith("/portfolio/assignments")) {
+    return json(theAccount.id === custodialId ? assignments : []);
   }
   // Reads a ComplianceOfficer does not hold.
   if (theAccount && path.endsWith("/portfolio")) {

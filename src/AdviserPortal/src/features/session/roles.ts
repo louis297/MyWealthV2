@@ -30,6 +30,16 @@ export function canAccessCustomers(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
+/** adviser-portal-advice-records "Routes": advice.read, the advice records in the caller's scope. */
+export function canReadAdvice(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
+/** adviser-portal-advice "Routes": advice.manage, the forms of the tab Advice. A ComplianceOfficer reads the tab. */
+export function canWriteAdvice(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser;
+}
+
 /**
  * adviser-portal-due-diligence-review "Routes": the review reasons in the caller's scope, and their count (due-diligence-review
  * R39): an Adviser reads those of their own Customers. The route asks no role for a kind of reason; the server does.

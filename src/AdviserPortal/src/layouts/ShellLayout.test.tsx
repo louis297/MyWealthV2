@@ -170,7 +170,13 @@ describe("ShellLayout", () => {
  */
 const adminNav: [string, ...[string, string][]][] = [
   ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
-  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  [
+    "Customers and accounts",
+    ["Customers", "/customers"],
+    ["Accounts", "/accounts"],
+    ["Portfolios", "/portfolios"],
+    ["Advice records", "/advice-records"],
+  ],
   [
     "Compliance",
     ["Screening hits", "/screening-hits"],
@@ -222,7 +228,13 @@ const reservedAdminNav = adminNav.map((group) =>
 
 const adviserNav: [string, ...[string, string][]][] = [
   ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
-  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  [
+    "Customers and accounts",
+    ["Customers", "/customers"],
+    ["Accounts", "/accounts"],
+    ["Portfolios", "/portfolios"],
+    ["Advice records", "/advice-records"],
+  ],
   ["Compliance", ["Review reasons", "/review-reasons"], ["Reliance arrangements", "/reliance-arrangements"]],
   ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
   ["Cash and bank", ["Withdrawals", "/withdrawals"]],
@@ -267,12 +279,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the eight groups and their 29 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a TenantAdmin the eight groups and their 30 items in the order of the spec (NG1; CL1, LC1, F1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(8);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(29);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(30);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -284,29 +296,29 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 26 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 27 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(26);
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(27);
     expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
-  it("shows an Adviser seven groups and 15 items, Compliance with Review reasons and Reliance arrangements only, and no Ledger (NG2; F1; review RV1; reliance RL1)", () => {
+  it("shows an Adviser seven groups and 16 items, Compliance with Review reasons and Reliance arrangements only, and no Ledger (NG2; F1; review RV1; reliance RL1)", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(shownNav()).toEqual(adviserNav);
     expect(adviserNav).toHaveLength(7);
-    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(15);
+    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(16);
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer three groups with Reports, Customers, Screening hits, Review reasons, Alerts, Suspicion records and Reliance arrangements (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a ComplianceOfficer three groups with Reports, Customers, Advice records, Screening hits, Review reasons, Alerts, Suspicion records and Reliance arrangements (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
       ["Overview", ["Reports", "/reports"]],
-      ["Customers and accounts", ["Customers", "/customers"]],
+      ["Customers and accounts", ["Customers", "/customers"], ["Advice records", "/advice-records"]],
       [
         "Compliance",
         ["Screening hits", "/screening-hits"],
@@ -426,7 +438,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(groupLabel("Customers and accounts")).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(groupLabel("Customers and accounts")!);
 
-    expect(linksOf("Customers and accounts")).toHaveLength(3);
+    expect(linksOf("Customers and accounts")).toHaveLength(4);
     expect(keptFolded()).toEqual([]);
   });
 
@@ -782,7 +794,7 @@ describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
     expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(0);
   });
 
-  it("shows an Adviser on the rail the 15 items of an Adviser (NG8; reliance RL1)", async () => {
+  it("shows an Adviser on the rail the 16 items of an Adviser (NG8; reliance RL1)", async () => {
     localStorage.setItem(foldedKey, JSON.stringify(["firm-setup"]));
     renderFees(adviser(), shell, "/reports", serve);
     expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
@@ -839,8 +851,8 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 29],
-    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 15],
+    ["TenantAdmin", user(), 30],
+    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 16],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);
 

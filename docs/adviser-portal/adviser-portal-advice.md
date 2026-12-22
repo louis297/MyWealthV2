@@ -30,13 +30,13 @@ related:
 
 Portal cut for what advice rests on: the fact find of a Customer and the risk profile. It is the first of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), "pages for the first five items", and it draws the items **AD1** and **AD2**. It consumes [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22). Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows `AV` in the Adviser Portal.
 
-Since AD1 and AD2 a firm can write a fact find and record a risk profile assessment over the API only. No page shows either.
+Before this cut a firm could write a fact find and record a risk profile assessment over the API only.
 
 This cut adds a tab **Advice** to the customer page, with two sections, and the pages under it: the form of the fact find, the form that records an assessment, and the page of one assessment. The advice records are a third section of the same tab, drawn by [adviser-portal-advice-records.md](adviser-portal-advice-records.md).
 
 It needs **one server change**, in "Server part": the rich seed gives some of its Customers a fact find and an assessment. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. Every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), and it landed on 2026-12-23. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut says that a fact find is enough for advice, that a questionnaire measures anything, or that a profile suits a Customer (fact-finds R33; risk-profiles R37; roadmap P6). A page says what the Customer told the firm, what the answers add up to by the firm's own table, and what a person of the firm set.
 
@@ -140,7 +140,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## The tab Advice
 
-`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted 2026-12-23, not landed) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
 
 ### Fact find
 
@@ -224,17 +224,17 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## Server part
 
-One change, to the Feature Spec that owns the rule, made in place when this file is accepted.
+One change, to the Feature Spec that owns the rule.
 
 ### S1. The rich seed
 
 [rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule: as a step of the platform side on a full run, the Customers of the Custodial accounts of its R19 get a fact find and a risk profile assessment, written by their Adviser through the commands of the two features, from invented facts (roadmap P10; fact-finds point 19; risk-profiles point 20).
 
 - Every such Customer but two has a complete fact find with three to six lines in NZD, savings per year and one to three goals. One has a fact find with the goals missing, and one has none.
-- Every such Customer but two has one assessment on the starting questionnaire with the worked-out profile set. One has two assessments, the later one set lower with a reason. One has an assessment that sets a profile above its ceiling with a reason, and one of the Customers has an assessment that is withdrawn and no other.
-- A top-up run writes none of it (rich-demo-seed R4), as it writes no purpose of a portfolio. `TestSeed` and the demo seed do not change.
+- Every such Customer but three has one assessment on the starting questionnaire with the worked-out profile set. One has two assessments, the later one set lower with a reason. One has an assessment that sets a profile above its ceiling with a reason, and one of the Customers has an assessment that is withdrawn and no other.
+- The step is `RichSeedAdvice`. A top-up run writes none of it (rich-demo-seed R4), as it writes no purpose of a portfolio. `TestSeed` and the demo seed do not change.
 
-Tests, written first: in `RichSeed/RichSeedWholeRunTests`, that a whole run leaves a Customer in each of the states above, and that a second run changes nothing.
+Tests: `RichSeeding/RichSeedAdvicePlanTests` of `Application.UnitTests` for what the step plans, and `RichSeed/RichSeedWholeRunTests`, that a whole run leaves a Customer in each of the states above, and that a second run changes nothing.
 
 ---
 
@@ -265,37 +265,26 @@ Tests, written first: in `RichSeed/RichSeedWholeRunTests`, that a whole run leav
 
 ## Tests
 
-The portal tests of `src/AdviserPortal` will be the executable form of the rows. Suggested places:
+The portal tests of `src/AdviserPortal` are the executable form of the rows.
 
 | Rows | Where |
 | --- | --- |
-| AV1, AV15 | `features/customers/CustomerPage.test.tsx`; `app/complianceOfficer.test.tsx` |
-| AV2–AV5 | `features/advice/FactFindSection.test.tsx`, with the items of fact-finds §1.1 and §8.1 |
+| AV1, AV2–AV5 | `features/advice/FactFindSection.test.tsx` |
 | AV6, AV7 | `features/advice/FactFindFormPage.test.tsx` |
-| AV8, AV9 | `features/advice/RiskProfileSection.test.tsx`, with the items of risk-profiles §8.1 |
+| AV8, AV9 | `features/advice/RiskProfileSection.test.tsx` |
 | AV10–AV13 | `features/advice/AssessmentFormPage.test.tsx`, with the starting questionnaire and with a written one |
 | AV14 | `features/advice/AssessmentPage.test.tsx` |
+| AV15 | `app/complianceOfficer.test.tsx` |
 | AV16 | `features/advice/AdviceBrowser.test.tsx` |
-| AV17 | A test that reads the sources of `features/advice` for the words and the tones |
-| AV18 | Functional test: "Server part" |
+| AV17 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice` for the words and the tones |
+| AV18 | Functional tests: "Server part" |
 
-Do not re-prove here what the server decides: the shape of a fact find, what a set of answers gives, which assessment is current, who may read a Customer.
+What the server decides is not proved here: the shape of a fact find, what a set of answers gives, which assessment is current, who may read a Customer.
 
-The pages are looked at in a browser before the cut lands, at a wide and a narrow window, in both themes: the tab for a Customer with nothing, with a complete fact find and a profile, with a departure and with a profile above the ceiling; the two forms; the page of a withdrawn assessment; the tab as a ComplianceOfficer.
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures. Two faults of older pages were found on the way and are fixed with this cut:
 
-### Suggested cuts
-
-Each a failing-tests commit and then its code. Each depends only on those before it.
-
-| Cut | What | Rows |
-| --- | --- | --- |
-| 1 | The server part | AV18 |
-| 2 | The tab and the section Fact find, read only | AV1–AV5 |
-| 3 | The form of the fact find | AV6, AV7 |
-| 4 | The section Risk profile and the page of an assessment, read only | AV8, AV9, AV14 (the read) |
-| 5 | The form of an assessment with the preview | AV10–AV13 |
-| 6 | The withdrawal | AV14 |
-| 7 | The ComplianceOfficer, the words, what stays in the browser | AV15–AV17 |
+- At 800 pixels the seven tabs made the whole page scroll sideways. The row of tabs scrolls now, as PS7 of [adviser-portal-page-structure.md](adviser-portal-page-structure.md) says.
+- The tab Settings of an account did not open for a TenantAdmin or an Adviser. The gate of its route did not hand on what the account page gives its tabs. `features/accounts` has a test that opens the tab through the routes of the app.
 
 ---
 
@@ -338,7 +327,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-23, when this file was accepted. The rows of the landing are made with the code.
+Made on 2026-12-23, when this file was accepted. The rows of the landing were made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -365,3 +354,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Written, for review. Eleven points wait for confirmation |
 | 2026-12-23 | Accepted. The eleven points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the tab has a third section, and the section Fact find says "kept" and links the earlier versions. No row of this file changed. Accepted, not landed |
+| 2026-12-23 | Landed. "Tests" says where the tests are, and the suggested cuts are gone. No row changed |

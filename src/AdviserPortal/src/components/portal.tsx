@@ -361,6 +361,7 @@ export function SelectField({
   className,
   value,
   onChange,
+  onOpen,
   required,
   disabled,
   width,
@@ -372,6 +373,8 @@ export function SelectField({
   width?: ControlWidth;
   value?: string;
   onChange?: (event: { target: { value: string } }) => void;
+  /** Called each time the list opens, for options that are read only then. */
+  onOpen?: () => void;
   required?: boolean;
   disabled?: boolean;
   children?: ReactNode;
@@ -385,6 +388,7 @@ export function SelectField({
         items={readItems(children)}
         value={selected}
         onValueChange={(next) => onChange?.({ target: { value: next == null ? "" : String(next) } })}
+        onOpenChange={(open) => (open ? onOpen?.() : undefined)}
         required={required}
         disabled={disabled}
       >

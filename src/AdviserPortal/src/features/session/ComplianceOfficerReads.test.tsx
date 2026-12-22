@@ -26,6 +26,8 @@ const pageCalls = [
   /^\/withdrawals(\/[^/]+)?$/,
   /^\/in-kind-transfers(\/[^/]+)?$/,
   /^\/nominated-bank-accounts$/,
+  // adviser-portal-advice-records AR26: the assignments of a Custodial account, on its tab Holdings (advice.read).
+  /^\/accounts\/[^/]+\/portfolio\/assignments$/,
 ];
 
 /** Not a page's: the counts of the nav that the shell reads for the role (adviser-portal-nav-groups NG7). */

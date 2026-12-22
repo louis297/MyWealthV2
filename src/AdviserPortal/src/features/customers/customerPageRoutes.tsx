@@ -6,6 +6,13 @@ import {
   CustomerReportsTab,
   CustomerTaxTab,
 } from "@/features/customers/CustomerDetailPage";
+import { AdviceRecordFormPage } from "@/features/advice/AdviceRecordFormPage";
+import { AdviceRecordPage } from "@/features/advice/AdviceRecordPage";
+import { AssessmentFormPage } from "@/features/advice/AssessmentFormPage";
+import { AssessmentPage } from "@/features/advice/AssessmentPage";
+import { CustomerAdviceTab } from "@/features/advice/CustomerAdviceTab";
+import { FactFindFormPage } from "@/features/advice/FactFindFormPage";
+import { FactFindVersionPage } from "@/features/advice/FactFindVersionPage";
 import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceRecordForm";
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
@@ -70,6 +77,16 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/parties/:partyId", element: <PartyPage /> },
   { path: "due-diligence/parties/:partyId/edit", element: <PartyForm /> },
   { path: "due-diligence/review", element: <ReviewPage /> },
+  // adviser-portal-advice "Routes": a ComplianceOfficer reads the tab and the page of an assessment; the two forms say
+  // so to the role and send no call.
+  { path: "advice", element: <CustomerAdviceTab /> },
+  { path: "advice/fact-find/edit", element: <FactFindFormPage /> },
+  { path: "advice/fact-find/versions/:number", element: <FactFindVersionPage /> },
+  { path: "advice/risk-profile/new", element: <AssessmentFormPage /> },
+  { path: "advice/risk-profile/assessments/:assessmentId", element: <AssessmentPage /> },
+  { path: "advice/records/new", element: <AdviceRecordFormPage /> },
+  { path: "advice/records/:recordId", element: <AdviceRecordPage /> },
+  { path: "advice/records/:recordId/edit", element: <AdviceRecordFormPage /> },
   {
     // compliance-role R23: the tabs other than Due diligence, Accounts and Bank accounts are the TenantAdmin's and the
     // Adviser's (adviser-portal-compliance-officer-accounts point 3).

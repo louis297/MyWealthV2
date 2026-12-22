@@ -1,6 +1,8 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import type { Account } from "@/features/accounts/accountsApi";
+import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { StatusTone } from "@/components/portal";
+import type { RiskQuestionnaire } from "@/features/advice/adviceApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -60,10 +62,40 @@ export type AssignmentRebalance = {
   endedAt: string | null;
 };
 
+/** advice-assignments R18: the advice link of an assignment, with the status the platform works out at the read. */
+export type AssignmentAdvice = {
+  status: string;
+  recommendation: { id: string; action: string; portfolio: { id: string; name: string } | null } | null;
+  adviceRecord: {
+    id: string;
+    title: string;
+    givenOn: string | null;
+    status: string;
+    replaced: boolean;
+    decision: string | null;
+  } | null;
+  note: string | null;
+  linkedBy: PersonRef | null;
+  linkedAt: string | null;
+};
+
+/** advice-assignments R19: one assignment of the history. `removed` is null for one that ended before it was kept. */
+export type AssignmentLine = {
+  id: string;
+  portfolio: { id: string; name: string };
+  status: string;
+  assignedAt: string;
+  assignedBy: PersonRef | null;
+  removed: { at: string; by: PersonRef | null; kind: string } | null;
+  advice: AssignmentAdvice;
+};
+
 export type AccountPortfolio = {
   accountId: string;
   portfolioId: string;
   status: string;
+  /** Optional for fixtures written before it. */
+  advice?: AssignmentAdvice | null;
   rebalance: AssignmentRebalance | null;
 };
 
@@ -107,9 +139,6 @@ export type PortfolioPurposeBody = {
   rowVersion: string;
 };
 
-/** risk-profiles R14: what a page of a portfolio reads of the firm's risk questionnaire. */
-export type RiskQuestionnaire = { profiles: { name: string; description: string | null }[] };
-
 export const portfoliosApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getPortfolios: builder.query<PagedList<Portfolio>, { page?: number; pageSize?: number } | void>({
@@ -147,13 +176,25 @@ export const portfoliosApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }, "Portfolio", "Rebalance"],
     }),
-    assignPortfolio: builder.mutation<RebalanceProposal, { accountId: string; portfolioId: string }>({
-      query: ({ accountId, portfolioId }) => ({
+    assignPortfolio: builder.mutation<
+      RebalanceProposal,
+      { accountId: string; portfolioId: string; recommendationId?: string; adviceNote?: string }
+    >({
+      // advice-assignments R8: a field that names nothing is left out.
+      query: ({ accountId, ...body }) => ({
         url: `/accounts/${accountId}/portfolio`,
         method: "POST",
-        body: { portfolioId },
+        body,
       }),
       invalidatesTags: (_result, _error, arg) => [{ type: "Account", id: arg.accountId }, "Portfolio", "Rebalance"],
+    }),
+    linkAssignmentAdvice: builder.mutation<void, { accountId: string; recommendationId: string | null; adviceNote: string | null }>({
+      query: ({ accountId, ...body }) => ({ url: `/accounts/${accountId}/portfolio/advice`, method: "POST", body }),
+      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Account", id: arg.accountId }]),
+    }),
+    getPortfolioAssignments: builder.query<AssignmentLine[], string>({
+      query: (accountId) => `/accounts/${accountId}/portfolio/assignments`,
+      providesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }],
     }),
     getPortfolio: builder.query<Portfolio, string>({
       query: (id) => `/portfolios/${id}`,
@@ -245,6 +286,8 @@ export const {
   useCreatePortfolioMutation,
   useGetAccountPortfolioQuery,
   useAssignPortfolioMutation,
+  useLinkAssignmentAdviceMutation,
+  useGetPortfolioAssignmentsQuery,
   useUnassignPortfolioMutation,
   useRebalanceAccountMutation,
   useGetPortfolioQuery,

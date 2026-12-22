@@ -1,0 +1,265 @@
+import type { FactFind, FactFindParts } from "@/features/advice/adviceApi";
+import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
+import { api } from "@/shared/api/api";
+import type { PagedList } from "@/shared/types/page";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+
+/** advice-records R39: a line of a list. */
+export type AdviceRecordLine = {
+  id: string;
+  customer: PersonRef;
+  status: string;
+  title: string;
+  givenOn: string | null;
+  givenBy: string | null;
+  recommendations: number;
+  profileMatches: string[];
+  decision: string | null;
+  replaced: boolean;
+  updatedAt: string;
+};
+
+export type AdviceScope = { text: string | null; limits: string | null; explainedOn: string | null };
+
+export type AdviceConduct = { conflicts: string | null; extraCare: string | null };
+
+/** advice-records R16, R34: another record of the same Customer. */
+export type AdviceRecordRef = { id: string; title: string; givenOn: string | null };
+
+/** advice-records R27: a portfolio as its read gives it, or as a given record keeps it. */
+export type AdvicePortfolio = {
+  id: string;
+  name: string;
+  baseCurrency: string;
+  description: string | null;
+  objective: string | null;
+  suitedProfiles: SuitedProfile[];
+  purposeStatedAt: string | null;
+  lines: PortfolioLine[];
+  assetMix: AssetMix;
+};
+
+/** The six texts of a recommendation. */
+export type RecommendationTexts = {
+  reasons: string | null;
+  benefits: string | null;
+  risks: string | null;
+  alternatives: string | null;
+  whatChanges: string | null;
+  departureReason: string | null;
+};
+
+/** advice-records R11 to R13, R22: `account` is `null` for a new account. */
+export type Recommendation = RecommendationTexts & {
+  id: string;
+  account: { id: string; name: string; currency: string } | null;
+  action: string;
+  portfolio: AdvicePortfolio | null;
+  heldPortfolio: { id: string; name: string } | null;
+  goals: { id: string; name: string | null }[];
+  profileMatch: string | null;
+  missing: string[];
+};
+
+/** advice-records R32: what the Customer decided, as a person of the firm heard it. */
+export type AdviceDecision = {
+  outcome: string;
+  decidedOn: string;
+  channel: string;
+  understanding: string;
+  note: string | null;
+  recordedBy: PersonRef;
+  recordedAt: string;
+};
+
+/** advice-records §8.1: the staff item. */
+export type AdviceRecord = {
+  id: string;
+  status: string;
+  title: string;
+  scope: AdviceScope | null;
+  replaces: AdviceRecordRef | null;
+  replacedBy: AdviceRecordRef | null;
+  changeFromEarlier: string | null;
+  factFind: { version: number; missing: string[] } | null;
+  riskProfile: {
+    assessmentId: string;
+    statedOn: string;
+    profile: string;
+    profileDescription: string | null;
+    withdrawn: boolean;
+  } | null;
+  netWorth: FactFind["netWorth"] | null;
+  recommendations: Recommendation[];
+  otherAdvice: string | null;
+  conduct: AdviceConduct | null;
+  missing: string[];
+  given: { on: string; channel: string; at: string; by: PersonRef; adviser: PersonRef } | null;
+  decision: AdviceDecision | null;
+  decisions: AdviceDecision[];
+  withdrawn: { by: PersonRef; at: string; note: string } | null;
+  updatedBy: PersonRef | null;
+  updatedAt: string;
+  rowVersion: string;
+};
+
+/** adviser-portal-advice-records AR4: what a record in preparation still needs, of itself and of each recommendation. */
+export function lacksSomething(record: AdviceRecord) {
+  return record.missing.length > 0 || record.recommendations.some((recommendation) => recommendation.missing.length > 0);
+}
+
+/** advice-records R17, R18: the document of a create, and with `rowVersion` that of a save. */
+export type AdviceRecordDocument = {
+  title: string | null;
+  scope: AdviceScope | null;
+  replaces: string | null;
+  changeFromEarlier: string | null;
+  recommendations: (RecommendationTexts & {
+    id?: string;
+    accountId: string | null;
+    action: string | null;
+    portfolioId: string | null;
+    goalIds: string[];
+  })[];
+  otherAdvice: string | null;
+  conduct: AdviceConduct | null;
+};
+
+export type GiveBody = { givenOn: string | null; channel: string | null; rowVersion: string };
+
+export type DecisionBody = {
+  outcome: string | null;
+  decidedOn: string | null;
+  channel: string | null;
+  understanding: string | null;
+  note: string | null;
+  rowVersion: string;
+};
+
+/** advice-records R41: one version of a fact find, without the net worth and the row version. */
+export type FactFindVersion = FactFindParts & {
+  version: number;
+  updatedBy: PersonRef | null;
+  updatedAt: string;
+  kept: boolean;
+  versions: { number: number; keptAt: string | null }[];
+};
+
+export type AdviceRecordFilters = { status?: string; decision?: string; profileMatch?: string; page?: number };
+
+type RecordArgs = { customerId: string; recordId: string };
+
+/** The page size of the reads that take every record of one Customer, who has few. */
+const allOfOneCustomer = 100;
+
+function recordsPath(customerId: string) {
+  return `/users/customers/${customerId}/advice-records`;
+}
+
+function recordPath({ customerId, recordId }: RecordArgs) {
+  return `${recordsPath(customerId)}/${recordId}`;
+}
+
+/** A write on a record reads the record, the lists and the fact find again: a give keeps the version it rests on. */
+const afterWrite = (_result: unknown, _error: unknown, args: { customerId: string }) => [
+  "AdviceRecord" as const,
+  { type: "FactFind" as const, id: args.customerId },
+];
+
+/** A step on a stored record: a POST with its row version. */
+const step = <B extends { rowVersion: string }>(name: string) => ({
+  query: ({ customerId, recordId, body }: RecordArgs & { body: B }) => ({
+    url: `${recordPath({ customerId, recordId })}/${name}`,
+    method: "POST",
+    body,
+  }),
+  invalidatesTags: afterWrite,
+});
+
+export const adviceRecordsApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getCustomerAdviceRecords: builder.query<PagedList<AdviceRecordLine>, { customerId: string; status?: string }>({
+      query: ({ customerId, status }) => {
+        const params = new URLSearchParams();
+        if (status) {
+          params.set("status", status);
+        }
+        params.set("pageSize", String(allOfOneCustomer));
+        return `${recordsPath(customerId)}?${params.toString()}`;
+      },
+      providesTags: ["AdviceRecord"],
+    }),
+    getAdviceRecords: builder.query<PagedList<AdviceRecordLine>, AdviceRecordFilters>({
+      query: ({ status, decision, profileMatch, page }) => {
+        const params = new URLSearchParams();
+        for (const [name, value] of Object.entries({ status, decision, profileMatch })) {
+          if (value) {
+            params.set(name, value);
+          }
+        }
+        params.set("page", String(page ?? 1));
+        params.set("pageSize", "20");
+        return `/advice-records?${params.toString()}`;
+      },
+      providesTags: ["AdviceRecord"],
+    }),
+    getAdviceRecord: builder.query<AdviceRecord, RecordArgs>({
+      query: recordPath,
+      providesTags: ["AdviceRecord"],
+    }),
+    /** The given records of a Customer that no later one replaces, whole: what an assignment may name (advice-assignments R7). */
+    getAdviceInForce: builder.query<AdviceRecord[], string>({
+      async queryFn(customerId, _api, _extra, baseQuery) {
+        const list = await baseQuery(`${recordsPath(customerId)}?status=Given&pageSize=${allOfOneCustomer}`);
+        if (list.error) {
+          return { error: list.error as FetchBaseQueryError };
+        }
+        const inForce = (list.data as PagedList<AdviceRecordLine>).items.filter((line) => !line.replaced);
+        const reads = await Promise.all(inForce.map((line) => baseQuery(recordPath({ customerId, recordId: line.id }))));
+        const failed = reads.find((read) => read.error);
+        return failed ? { error: failed.error as FetchBaseQueryError } : { data: reads.map((read) => read.data as AdviceRecord) };
+      },
+      providesTags: ["AdviceRecord"],
+    }),
+    createAdviceRecord: builder.mutation<{ id: string }, { customerId: string; body: AdviceRecordDocument }>({
+      query: ({ customerId, body }) => ({ url: recordsPath(customerId), method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["AdviceRecord"]),
+    }),
+    // A stale row version reads the record again too, so that the next save sends the one of now.
+    saveAdviceRecord: builder.mutation<void, RecordArgs & { body: AdviceRecordDocument & { rowVersion: string } }>({
+      query: ({ body, ...args }) => ({ url: recordPath(args), method: "PUT", body }),
+      invalidatesTags: ["AdviceRecord"],
+    }),
+    discardAdviceRecord: builder.mutation<void, RecordArgs & { body: { rowVersion: string } }>({
+      ...step("discard"),
+      // The record is gone: only the lists are read again, by the page that opens next.
+      invalidatesTags: (_result, error) => (error ? ["AdviceRecord"] : []),
+    }),
+    giveAdviceRecord: builder.mutation<void, RecordArgs & { body: GiveBody }>(step<GiveBody>("give")),
+    recordAdviceDecision: builder.mutation<void, RecordArgs & { body: DecisionBody }>(step<DecisionBody>("decisions")),
+    withdrawAdviceRecord: builder.mutation<void, RecordArgs & { body: { note: string; rowVersion: string } }>(
+      step<{ note: string; rowVersion: string }>("withdraw"),
+    ),
+    getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
+      query: ({ customerId, number }) =>
+        `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
+      providesTags: (_result, _error, args) => [{ type: "FactFind", id: args.customerId }],
+    }),
+  }),
+});
+
+export const {
+  useGetCustomerAdviceRecordsQuery,
+  useGetAdviceRecordsQuery,
+  useGetAdviceRecordQuery,
+  useLazyGetAdviceInForceQuery,
+  useLazyGetCustomerAdviceRecordsQuery,
+  useCreateAdviceRecordMutation,
+  useSaveAdviceRecordMutation,
+  useDiscardAdviceRecordMutation,
+  useGiveAdviceRecordMutation,
+  useRecordAdviceDecisionMutation,
+  useWithdrawAdviceRecordMutation,
+  useGetFactFindVersionQuery,
+} = adviceRecordsApi;

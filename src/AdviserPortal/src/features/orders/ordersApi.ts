@@ -65,6 +65,8 @@ export type Order = {
   closeReason: string | null;
   /** rebalances R27: the rebalance that placed the order; null on a person's order. */
   rebalanceId?: string | null;
+  /** advice-assignments R22: the given advice record the order names. Optional for fixtures written before it. */
+  adviceRecord?: { id: string; title: string; givenOn: string | null } | null;
   fills?: OrderFill[];
   rowVersion: string;
 };
@@ -84,7 +86,15 @@ export type OrderPreview = {
   availableQuantity: number | null;
 };
 
-export type OrderBody = { accountId: string; instrumentId: string; side: string; quantity: number; memo?: string | null };
+export type OrderBody = {
+  accountId: string;
+  instrumentId: string;
+  side: string;
+  quantity: number;
+  memo?: string | null;
+  /** advice-assignments R21: sent only when a record is chosen. */
+  adviceRecordId?: string;
+};
 
 export type OrderListArgs = { status?: string; accountId?: string; pendingFill?: boolean; page?: number };
 

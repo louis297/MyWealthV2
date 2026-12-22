@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { chooseOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 
 // adviser-portal-place-order PO1–PO18, with the account of its worked example: Mia Robinson's Custodial account
@@ -727,7 +728,7 @@ describe("PlaceOrderPage control widths (adviser-portal-control-widths CW2, CW5)
 
     expect(await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toBeInTheDocument();
     const form = document.getElementById("place-order-form") as HTMLElement;
-    expect(notStandard(form)).toEqual({ Instrument: "full", Memo: "full" });
+    expect(notStandard(form)).toEqual({ Instrument: "full", Memo: "full", "Advice it comes from": "full" });
     expect(screen.getByRole("listbox", { name: "Instruments" }).closest("[data-slot=field]")).toHaveAttribute("data-width", "full");
   });
 
@@ -856,5 +857,78 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
     expect(screen.queryByText("Order page")).not.toBeInTheDocument();
+  });
+});
+
+describe("PlaceOrderPage the advice of an order (adviser-portal-advice-records AR21)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  const recordId = "0d3b7a51-9c2e-4f80-8a16-5e4d2c7b9f03";
+  const records = `/users/customers/${customerId}/advice-records`;
+  const line = {
+    id: recordId,
+    customer: { id: customerId, name: "Mia Robinson" },
+    status: "Given",
+    title: "Investing your savings",
+    givenOn: "2026-12-29",
+    givenBy: "Alex Adviser",
+    recommendations: 1,
+    profileMatches: ["Named"],
+    decision: "Accepted",
+    replaced: false,
+    updatedAt: "2026-12-29T03:20:00Z",
+  };
+
+  function withAdvice(options: Serve = {}) {
+    const inner = serve(options);
+    return (request: Request) =>
+      new URL(request.url).pathname === `/api${records}` ? json({ items: [line], page: 1, pageSize: 100, totalCount: 1 }) : inner(request);
+  }
+
+  it("reads the given records of the Customer when the select is opened, and sends the one chosen with the order only", async () => {
+    const { requests } = renderFees(me, routes, path, withAdvice());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    expect(screen.getByText("Optional. It marks nothing and stops nothing.")).toBeInTheDocument();
+    expect(requestsTo(requests, "GET", records)).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText("Advice it comes from"));
+    await screen.findByRole("option", { name: "Investing your savings of 2026-12-29" });
+    const list = screen.getByRole("option", { name: "None" }).closest<HTMLElement>("[role=listbox]")!;
+    expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["None", "Investing your savings of 2026-12-29"]);
+    expect(new URL(requestsTo(requests, "GET", records)[0].url).searchParams.get("status")).toBe("Given");
+    const option = within(list).getByRole("option", { name: "Investing your savings of 2026-12-29" });
+    fireEvent.pointerDown(option, { pointerType: "mouse", button: 0 });
+    fireEvent.click(option);
+    fireEvent.click(await screen.findByRole("button", { name: "Review order" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
+
+    expect(await screen.findByText("Order page")).toBeInTheDocument();
+    expect(await body(requestsTo(requests, "POST", "/orders")[0])).toEqual({
+      accountId,
+      instrumentId: acmeId,
+      side: "Buy",
+      quantity: 10,
+      memo: null,
+      adviceRecordId: recordId,
+    });
+    for (const request of requestsTo(requests, "POST", "/orders/preview")) {
+      expect(await body(request)).not.toHaveProperty("adviceRecordId");
+    }
+  });
+
+  it("shows the refusal of the record at its field", async () => {
+    const refusal = "The advice record is not a given record of the customer.";
+    renderFees(me, routes, path, withAdvice({ post: () => problem(400, { errors: { AdviceRecordId: [refusal] } }) }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    await chooseOption("Advice it comes from", "Investing your savings of 2026-12-29");
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
   });
 });
