@@ -241,6 +241,38 @@ public class BackOfficeApiTests
         recordKeeping.GetProperty("reviewOverdueDays").GetInt32().ShouldBe(45);
     }
 
+    /// <summary>Back-office-advice BO-A5, BO-A7: the current version and one by its number.</summary>
+    [Test]
+    public async Task RiskQuestionnaire_IsRead_TheCurrentOneAndAVersion()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":2,"starting":false,"name":"Our questions","createdAt":"2026-12-22T02:13:00Z",
+             "profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":null}],
+             "questions":[{"number":1,"kind":"Tolerance","text":"First?","answers":[{"number":1,"text":"No","score":0,"ceiling":null},{"number":2,"text":"Yes","score":4,"ceiling":null}]},
+                          {"number":2,"kind":"Capacity","text":"Second?","answers":[{"number":1,"text":"Soon","score":null,"ceiling":"Low"},{"number":2,"text":"Later","score":null,"ceiling":null}]}],
+             "lowestScore":0,"highestScore":4}
+            """);
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":1,"starting":true,"name":"Starting example","createdAt":null,"profiles":[],"questions":[],"lowestScore":0,"highestScore":28}
+            """);
+        var platform = Create(api);
+
+        var current = await platform.GetRiskQuestionnaireAsync(TenantId);
+        var first = await platform.GetRiskQuestionnaireVersionAsync(TenantId, 1);
+
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[0], "GET", $"/tenants/{TenantId}/risk-questionnaire");
+        AssertRequest(api.Requests[1], "GET", $"/tenants/{TenantId}/risk-questionnaire/versions/1");
+        (current.Version, current.Starting, current.Name, current.LowestScore, current.HighestScore).ShouldBe((2, false, "Our questions", 0, 4));
+        current.CreatedAt.ShouldBe(new DateTimeOffset(2026, 12, 22, 2, 13, 0, TimeSpan.Zero));
+        current.Profiles.ShouldBe([new RiskProfileItem("Low", null, 0), new RiskProfileItem("High", "More", null)]);
+        current.Questions.Select(question => (question.Number, question.Kind, question.Text))
+            .ShouldBe([(1, "Tolerance", "First?"), (2, "Capacity", "Second?")]);
+        current.Questions[1].Answers.ShouldBe([new RiskAnswerItem(1, "Soon", null, "Low"), new RiskAnswerItem(2, "Later", null, null)]);
+        (first.Starting, first.CreatedAt).ShouldBe((true, (DateTimeOffset?)null));
+    }
+
     /// <summary>Due-diligence-screening R7, due-diligence-identity-checks R7 (BO-D18): the two lists of providers.</summary>
     [Test]
     public async Task ProviderConnections_ReadTheTwoLists_WithTheirChecks()

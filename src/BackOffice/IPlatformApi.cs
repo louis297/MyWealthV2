@@ -17,6 +17,11 @@ public interface IPlatformApi
     /// group of <paramref name="update"/>, and nothing else of the tenant.</summary>
     Task UpdateTenantDueDiligenceAsync(Guid id, string name, string rowVersion, TenantDueDiligenceUpdate update, CancellationToken cancellationToken = default);
 
+    /// <summary>Risk-profiles R14: the current version.</summary>
+    Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(Guid tenantId, int number, CancellationToken cancellationToken = default);
+
     /// <summary>Due-diligence-screening R7: the configured screening connections, every entry on page 1.</summary>
     Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default);
 

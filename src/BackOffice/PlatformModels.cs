@@ -69,6 +69,34 @@ public sealed record TenantDueDiligenceUpdate(
     MonitoringSettingsItem? Monitoring = null,
     RecordKeepingItem? RecordKeeping = null);
 
+/// <summary>Risk-profiles R14: one version of the risk questionnaire of a tenant. <c>CreatedAt</c> is null for the
+/// platform's example.</summary>
+public sealed record RiskQuestionnaireItem(
+    int Version,
+    bool Starting,
+    string Name,
+    DateTimeOffset? CreatedAt,
+    IReadOnlyList<RiskProfileItem> Profiles,
+    IReadOnlyList<RiskQuestionItem> Questions,
+    int LowestScore,
+    int HighestScore);
+
+/// <summary>Risk-profiles R9: a risk profile, in the order from the least risk to the most.</summary>
+public sealed record RiskProfileItem(string Name, string? Description, int? ScoreFrom);
+
+/// <summary>Risk-profiles R10: a question with its answers.</summary>
+public sealed record RiskQuestionItem(int Number, string Kind, string Text, IReadOnlyList<RiskAnswerItem> Answers)
+{
+    /// <summary>The kind whose answers have a score.</summary>
+    public const string Tolerance = "Tolerance";
+
+    /// <summary>The kind whose answers may have a ceiling.</summary>
+    public const string Capacity = "Capacity";
+}
+
+/// <summary>Risk-profiles R10: an answer, with the score of a Tolerance question or the ceiling of a Capacity one.</summary>
+public sealed record RiskAnswerItem(int Number, string Text, int? Score, string? Ceiling);
+
 /// <summary>Due-diligence-screening R23, due-diligence-identity-checks R22: the state of the last send to a provider,
 /// null until the first one was tried.</summary>
 public sealed record ProviderChecksItem(DateTimeOffset? LastSucceededAt, DateTimeOffset? LastFailedAt, string? LastFailure);

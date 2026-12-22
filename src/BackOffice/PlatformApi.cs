@@ -86,6 +86,13 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return SendExpectingSuccessAsync(HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(body, Json), cancellationToken);
     }
 
+    public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RiskQuestionnaireItem(0, false, "", null, [], [], 0, 0));
+
+    public Task<RiskQuestionnaireItem> GetRiskQuestionnaireVersionAsync(
+        Guid tenantId, int number, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RiskQuestionnaireItem(0, false, "", null, [], [], 0, 0));
+
     public async Task<IReadOnlyList<ScreeningConnectionItem>> ListScreeningConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<ScreeningConnectionPage>(HttpMethod.Get, "/screening-connections", json: null, cancellationToken);
