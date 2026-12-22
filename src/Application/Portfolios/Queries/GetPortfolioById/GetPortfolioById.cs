@@ -45,10 +45,12 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
     {
         var ids = instrumentIds.Distinct().ToList();
         return await db.Instruments.AsNoTracking()
+            .Include(instrument => instrument.AssetCategories)
             .Where(instrument => ids.Contains(instrument.Id))
             .ToDictionaryAsync(
                 instrument => instrument.Id,
-                instrument => new PortfolioLineInstrument(instrument.PublicId, instrument.Symbol, instrument.Name),
+                instrument => new PortfolioLineInstrument(
+                    instrument.PublicId, instrument.Symbol, instrument.Name, instrument.AssetCategories),
                 cancellationToken);
     }
 }

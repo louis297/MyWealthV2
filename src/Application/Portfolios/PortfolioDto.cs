@@ -1,4 +1,6 @@
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Portfolios;
 
@@ -13,11 +15,28 @@ public sealed class PortfolioLineDto
     public required decimal TargetWeight { get; init; }
 
     public required int SortOrder { get; init; }
+
+    /// <summary>Portfolio-purpose R26: the asset category rows of the Instrument, as on the instrument item.</summary>
+    public required IReadOnlyList<AssetCategoryDto> AssetCategories { get; init; }
 }
 
-/// <summary>names-not-ids S2: the PublicId, the symbol and the name of the Instrument of a portfolio line, as stored
-/// at the read.</summary>
-public sealed record PortfolioLineInstrument(Guid PublicId, string Symbol, string Name);
+/// <summary>names-not-ids S2, portfolio-purpose R25: the PublicId, the symbol, the name and the asset category rows of the
+/// Instrument of a portfolio line, as stored at the read.</summary>
+public sealed record PortfolioLineInstrument(
+    Guid PublicId, string Symbol, string Name, IReadOnlyList<InstrumentAssetCategory> AssetCategories);
+
+/// <summary>Portfolio-purpose R22: the part of a portfolio in one asset category, in percent.</summary>
+public sealed record AssetShareDto(string Category, decimal Share);
+
+/// <summary>Portfolio-purpose R22 to R24: the asset mix of a portfolio. The growth share is <c>null</c> while a part is not
+/// categorised.</summary>
+public sealed record AssetMixDto(IReadOnlyList<AssetShareDto> Categories, decimal NotCategorised, decimal? GrowthShare)
+{
+    public static AssetMixDto From(AssetMix mix) => new(
+        mix.Shares.Select(row => new AssetShareDto(row.Category.ToString(), row.Share)).ToList(),
+        mix.NotCategorised,
+        mix.GrowthShare);
+}
 
 /// <summary>Portfolio-purpose R15, R26: a risk profile the firm says the portfolio suits, and whether it is on the firm's
 /// current list.</summary>
@@ -59,6 +78,9 @@ public sealed class PortfolioDto
     /// <summary>Portfolio-purpose R20: the last write of the purpose, or <c>null</c>.</summary>
     public required DateTimeOffset? PurposeStatedAt { get; init; }
 
+    /// <summary>Portfolio-purpose R25: worked out at the read from the target weights and the asset categories.</summary>
+    public required AssetMixDto AssetMix { get; init; }
+
     /// <param name="riskProfiles">The current list of risk profiles of the portfolio's Tenant, in its order.</param>
     public static PortfolioDto From(
         Portfolio portfolio,
@@ -84,13 +106,17 @@ public sealed class PortfolioDto
                 Symbol = instruments[line.InstrumentId].Symbol,
                 Name = instruments[line.InstrumentId].Name,
                 TargetWeight = line.TargetWeight,
-                SortOrder = line.SortOrder
+                SortOrder = line.SortOrder,
+                AssetCategories = AssetCategoryDto.From(instruments[line.InstrumentId].AssetCategories)
             })
             .ToList(),
         Description = portfolio.Description,
         Objective = portfolio.Objective,
         SuitedProfiles = Suited(portfolio, riskProfiles),
-        PurposeStatedAt = portfolio.PurposeStatedAt
+        PurposeStatedAt = portfolio.PurposeStatedAt,
+        AssetMix = AssetMixDto.From(Domain.ValueObjects.AssetMix.Of(portfolio.Lines
+            .Select(line => (line.TargetWeight, instruments[line.InstrumentId].AssetCategories))
+            .ToList()))
     };
 
     private static List<SuitedProfileDto> Suited(Portfolio portfolio, IReadOnlyList<string> riskProfiles)
