@@ -79,7 +79,7 @@ Routes in **bold** are new. Every other row is a route that exists and that the 
 | `/withdrawals/:id` | ComplianceOfficer | One withdrawal |
 | `/transfers/:id` | ComplianceOfficer | One transfer of securities |
 
-- For the role the customer page has three tabs, in this order: **Due diligence**, **Accounts**, **Bank accounts**. With [adviser-portal-advice.md](adviser-portal-advice.md) (accepted 2026-12-23, not landed) it has four: **Advice** is the second, read only. `/customers/:id` still opens Due diligence for the role (compliance-role R23).
+- For the role the customer page has three tabs, in this order: **Due diligence**, **Accounts**, **Bank accounts**. Since [adviser-portal-advice.md](adviser-portal-advice.md) (accepted and landed 2026-12-23) it has four: **Advice** is the second, read only. `/customers/:id` still opens Due diligence for the role (compliance-role R23).
 - Every other route of the account page (`/accounts/:id/advisory-fee`, the Settings tab, the forms under an account) and every list shows `/forbidden` for the role, as today.
 - On the pages of an account, of a Transaction, of a withdrawal and of a transfer the nav item Customers is current for the role: it has no item Accounts, and it came from a Customer.
 - An id of another Tenant shows "Not found", as for every role.
