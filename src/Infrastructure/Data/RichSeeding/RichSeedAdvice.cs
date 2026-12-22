@@ -109,8 +109,8 @@ public static class RichSeedAdvice
         [
             new PlannedAssessment(runDay.AddDays(-300), AggressiveAnswers),
             new PlannedAssessment(
-                runDay.AddDays(-30), AggressiveAnswers, "Growth",
-                "The customer said that a fall of a third would worry them more than their answers show, so we set the profile one step lower.")
+                runDay.AddDays(-30), AggressiveAnswers, "Balanced",
+                "The customer said that a fall of a third would worry them more than their answers show, so we set the profile two steps lower.")
         ],
         2 =>
         [

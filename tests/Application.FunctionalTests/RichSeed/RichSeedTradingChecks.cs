@@ -67,7 +67,7 @@ internal static class RichSeedTradingChecks
         manual.ShouldContain(status => status != OrderStatus.Cancelled);
     }
 
-    private static IQueryable<int> RichCustodial(ApplicationDbContext db) =>
+    internal static IQueryable<int> RichCustodial(ApplicationDbContext db) =>
         db.Accounts.Where(account => account.CustodyMode == CustodyMode.Custodial && account.Name.StartsWith("Managed ")
                 && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
             .Select(account => account.Id);

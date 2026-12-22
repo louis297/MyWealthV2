@@ -50,8 +50,8 @@ internal static class RichSeedAdviceRecordChecks
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var accounts = await db.AccountPortfolioAssignments.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => row.Status == AssignmentStatus.Active)
+        var accounts = await db.AccountPortfolioAssignments.AsNoTracking()
+            .Where(row => row.Status == AssignmentStatus.Active && RichSeedTradingChecks.RichCustodial(db).Contains(row.AccountId))
             .Select(row => db.Accounts.Where(account => account.Id == row.AccountId).Select(account => account.PublicId).Single())
             .ToListAsync();
         var advice = new List<(string Status, string? Record, string? Note)>();
@@ -66,6 +66,8 @@ internal static class RichSeedAdviceRecordChecks
         var noted = advice.Where(line => line.Note is not null).ShouldHaveSingleItem();
         (noted.Status, noted.Note).ShouldBe(("NoAdvice", RichSeedAdviceRecords.AssignmentNote));
         advice.Count(line => line is { Status: "NoAdvice", Note: null }).ShouldBe(accounts.Count - 2);
+        // No assignment of any other seed has a link, and no seeded Tenant asks for one.
+        (await db.AssignmentAdviceLinks.CountAsync()).ShouldBe(2);
         (await db.Tenants.AsNoTracking().AnyAsync(tenant => tenant.AssignmentNeedsAdvice)).ShouldBeFalse();
     }
 
