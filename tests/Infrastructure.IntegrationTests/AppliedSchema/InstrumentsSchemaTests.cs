@@ -36,7 +36,8 @@ public class InstrumentsSchemaTests
 
         columns.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "TenantId", "Symbol", "Name", "QuoteCurrency", "IsActive",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "IssuerCountry"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "IssuerCountry",
+            "AssetCategoryNote"
         ]);
 
         Column(columns, "Id").ShouldSatisfyAllConditions(

@@ -189,15 +189,10 @@ public class PortfolioPurposeSchemaTests
         }
     }
 
-    /// <summary>A tenant with its instrument (<c>@a_*</c> from <see cref="ScratchSchemaDatabase.TenantRows"/>) and a
-    /// portfolio in <c>@a_portfolio</c>.</summary>
-    private static string World(string prefix = "a") => $"""
-        {ScratchSchemaDatabase.TenantRows(prefix, Guid.NewGuid().ToString("N")[..12])}
-        INSERT INTO [Portfolios] ([PublicId], [TenantId], [Name], [BaseCurrency], [IsActive], [Created], [CreatedBy])
-        VALUES (NEWID(), @{prefix}_tenant, N'Balanced model', 'USD', 1, SYSDATETIMEOFFSET(), N'test');
-        DECLARE @{prefix}_portfolio int = SCOPE_IDENTITY();
-
-        """;
+    /// <summary>A tenant with its instrument and its portfolio, in <c>@a_tenant</c>, <c>@a_instrument</c> and
+    /// <c>@a_portfolio</c>.</summary>
+    private static string World(string prefix = "a") =>
+        ScratchSchemaDatabase.TenantRows(prefix, Guid.NewGuid().ToString("N")[..12]) + Environment.NewLine;
 
     private static string Category(string tenant, string instrument, int category, int percent) => $"""
         INSERT INTO [InstrumentAssetCategories] ([TenantId], [InstrumentId], [Category], [Percent], [Created], [CreatedBy])

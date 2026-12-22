@@ -17,7 +17,8 @@ public class PortfoliosSchemaTests
         (await Columns(db, "Portfolios")).ShouldBe([
             "Id", "PublicId", "TenantId", "Name", "BaseCurrency", "IsActive",
             "DriftAbsolute", "DriftRelative", "MinimumTrade", "CashResidualPercent",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion",
+            "Description", "Objective", "PurposeStatedAt"
         ]);
         (await Columns(db, "PortfolioLines")).ShouldBe([
             "Id", "PortfolioId", "InstrumentId", "TargetWeight", "SortOrder", "TenantId"
