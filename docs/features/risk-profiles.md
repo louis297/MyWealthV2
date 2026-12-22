@@ -600,7 +600,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile) and [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) landed on that day. Not landed: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm records and reads an assessment on the tab Advice; until the other pages land a questionnaire is written, and a Customer reads their own profile, over the API only.
+None in this slice. The pages are four portal specs of AD6, all accepted 2026-12-23. [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment) and [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) landed on that day. Not landed: [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). A firm records and reads an assessment on the tab Advice, and the Customer reads their own on the page Advice of the Customer Portal; until the page of the Back Office lands a questionnaire is written over the API only.
 
 ### 9.1 Seeds and hosting
 
@@ -793,3 +793,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md), [back-office-advice.md](../backoffice/back-office-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-records.md](advice-records.md): landed as written. No rule changed |
 | 2026-12-23 | [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md): the tab Advice landed, and with it the rich seed of §9.1. No rule changed |
+| 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): the Customer's page landed. No rule changed |
