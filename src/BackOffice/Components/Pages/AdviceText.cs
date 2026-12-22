@@ -7,7 +7,7 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 public static class AdviceText
 {
     /// <summary>The member of <c>errors</c> of the group Assignments (tenants R33).</summary>
-    public const string SettingsMember = "";
+    public const string SettingsMember = "Advice";
 
     public const string NeedsAdvice = "Assign a portfolio only on advice";
 
@@ -52,7 +52,7 @@ public static class AdviceText
 
     /// <summary>BO-A3: asked before a Save that turns the setting on.</summary>
     public static string TurnOnQuestion(string tenant) =>
-        tenant;
+        $"Turn this on for {tenant}? From then the people of the firm can assign a portfolio only with advice. Check with the firm that it records its advice on the platform.";
 
     public static string Written(int version) =>
         $"Version {version} is now the firm's questionnaire. The assessments that exist are not changed.";
