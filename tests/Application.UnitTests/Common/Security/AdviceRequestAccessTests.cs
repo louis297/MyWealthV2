@@ -1,0 +1,47 @@
+using System.Reflection;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.RiskProfiles;
+using MyWealthV2.Domain.Enums;
+using NUnit.Framework;
+using Shouldly;
+
+namespace MyWealthV2.Application.UnitTests.Common.Security;
+
+/// <summary>Advice-records R2: the requests of the fact find and of the risk profile take the two permissions of advice, and
+/// no role gains or loses one of them by it.</summary>
+public class AdviceRequestAccessTests
+{
+    private static readonly UserRole[] Writers = [UserRole.TenantAdmin, UserRole.Adviser];
+    private static readonly UserRole[] Readers = [.. Writers, UserRole.ComplianceOfficer];
+
+    private static readonly TestCaseData[] Requests =
+    [
+        Case(typeof(GetCustomerFactFindQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(SaveCustomerFactFindCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetCustomerRiskProfileQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(GetCustomerRiskProfileAssessmentQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(RecordRiskProfileAssessmentCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(WithdrawRiskProfileAssessmentCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetRiskQuestionnaireQuery), [Policies.TenantsManage, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
+        Case(typeof(PreviewRiskOutcomeQuery), [Policies.TenantsManage, Policies.AdviceManage], [UserRole.SystemAdmin, .. Writers]),
+        Case(typeof(WriteRiskQuestionnaireCommand), [Policies.TenantsManage], [UserRole.SystemAdmin])
+    ];
+
+    [TestCaseSource(nameof(Requests))]
+    public void ARequest_TakesTheNamesOfAdvice_AndTheSameRolesAsBefore(Type request, string[] policies, UserRole[] roles)
+    {
+        var named = request.GetCustomAttributes<AuthorizeAttribute>().Single().Policy.Split(',');
+
+        named.ShouldBe(policies, ignoreOrder: true);
+        foreach (var reserved in new[] { false, true })
+        {
+            Enum.GetValues<UserRole>()
+                .Where(role => named.Any(policy => RolePermissions.Has(role, policy, reserved)))
+                .ShouldBe(roles, ignoreOrder: true);
+        }
+    }
+
+    private static TestCaseData Case(Type request, string[] policies, UserRole[] roles) =>
+        new TestCaseData(request, policies, roles).SetArgDisplayNames(request.Name);
+}
