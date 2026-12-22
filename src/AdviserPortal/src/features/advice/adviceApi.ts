@@ -1,5 +1,6 @@
 import type { FoldedTotal } from "@/features/dashboard/dashboardApi";
 import type { Amount, PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import { api } from "@/shared/api/api";
 
 /** fact-finds R9: one line of the financial situation. */
 export type FactFindLine = { kind: string; name: string; amount: number; currency: string };
@@ -155,3 +156,20 @@ export type RecordAssessmentBody = {
   reason: string | null;
   note: string | null;
 };
+
+function customerPath(customerId: string) {
+  return `/users/customers/${customerId}`;
+}
+
+export const adviceApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getFactFind: builder.query<FactFind, string>({
+      query: (customerId) => `${customerPath(customerId)}/fact-find`,
+      providesTags: (_result, _error, customerId) => [{ type: "FactFind", id: customerId }],
+    }),
+  }),
+});
+
+export const {
+  useGetFactFindQuery,
+} = adviceApi;

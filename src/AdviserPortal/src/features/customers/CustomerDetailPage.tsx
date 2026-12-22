@@ -42,13 +42,13 @@ function isStatus(error: unknown, status: number) {
 /**
  * adviser-portal-page-structure PS16, PS17: the page of a Customer. The header (the name, the email and the status,
  * Edit and Disable or Enable, and Created and Id under them) is on every tab; the tabs Accounts, Due diligence
- * (adviser-portal-due-diligence), Performance (adviser-portal-performance), Tax details, Bank accounts and Reports each
- * hold their blocks, and each reads what it shows (PS5).
+ * (adviser-portal-due-diligence), Advice (adviser-portal-advice), Performance (adviser-portal-performance), Tax details,
+ * Bank accounts and Reports each hold their blocks, and each reads what it shows (PS5).
  */
 export function CustomerDetailPage() {
   const { id } = useParams();
   // compliance-role R23: an officer changes nothing of the Customer; adviser-portal-compliance-officer-accounts CO1: the
-  // officer has the tabs Due diligence, Accounts and Bank accounts, in this order.
+  // officer has the tabs Due diligence, Advice, Accounts and Bank accounts, in this order.
   const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
   const [disableCustomer] = useDisableCustomerMutation();
@@ -138,12 +138,14 @@ export function CustomerDetailPage() {
           officer
             ? [
                 { to: `${base}/due-diligence`, label: "Due diligence" },
+                { to: `${base}/advice`, label: "Advice" },
                 { to: `${base}/accounts`, label: "Accounts" },
                 { to: `${base}/bank-accounts`, label: "Bank accounts" },
               ]
             : [
                 { to: base, label: "Accounts", end: true },
                 { to: `${base}/due-diligence`, label: "Due diligence" },
+                { to: `${base}/advice`, label: "Advice" },
                 { to: `${base}/performance`, label: "Performance" },
                 { to: `${base}/tax`, label: "Tax details" },
                 { to: `${base}/bank-accounts`, label: "Bank accounts" },

@@ -1,6 +1,7 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import type { Account } from "@/features/accounts/accountsApi";
 import type { StatusTone } from "@/components/portal";
+import type { RiskQuestionnaire } from "@/features/advice/adviceApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -106,9 +107,6 @@ export type PortfolioPurposeBody = {
   suitedProfiles: string[];
   rowVersion: string;
 };
-
-/** risk-profiles R14: what a page of a portfolio reads of the firm's risk questionnaire. */
-export type RiskQuestionnaire = { profiles: { name: string; description: string | null }[] };
 
 export const portfoliosApi = api.injectEndpoints({
   endpoints: (builder) => ({
