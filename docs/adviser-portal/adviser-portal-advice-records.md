@@ -68,6 +68,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - The page of one version of a fact find (`/customers/:id/advice/fact-find/versions/:number`), and "kept" on the section Fact find.
 - In the nav group Customers and accounts, the item **Advice records** (`/advice-records`): the records of the firm, or of an Adviser's own Customers.
 - On the tab Settings of a Custodial account, in the section Portfolio: the advice in the Assign control, the advice link of the assignment, "Link advice", and the history of the assignments.
+- On the tab Holdings of an account, for a ComplianceOfficer: a read-only block **Portfolio and advice**, with the assignments the account had and the advice link of each.
 - On Place order: an optional advice record; on the page of an order, the record it names.
 - The server part.
 
@@ -76,7 +77,6 @@ Session stays the BFF cookie. All calls go through `/api`.
 - The advice document (AD8), the disclosure (AD7), the projection of a goal (AD9) and the review reasons (AD10). No page of this cut has a place for them yet.
 - A count on the nav, and a line in "Waiting for someone". Nothing of an advice record waits for a second person (advice-records R3).
 - A filter of the portfolios by a suited profile in the form of a recommendation, and any order of the portfolios by the Customer's profile (point 6).
-- The history of assignments for a ComplianceOfficer. The role has no tab Settings on an account ([adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md)); see "Still open".
 - The advice settings of a Tenant as a form: [back-office-advice.md](../backoffice/back-office-advice.md). This portal reads them.
 - What the Customer reads: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md).
 - A print view of a record. The advice document is AD8.
@@ -96,6 +96,7 @@ Routes in **bold** are new.
 | **`/advice-records`** | TenantAdmin, Adviser, ComplianceOfficer | The records in the caller's scope |
 | `/customers/:id/advice` | as today | Gains the section Advice records |
 | `/accounts/:id/settings` | as today | The section Portfolio |
+| `/accounts/:id/holdings` | as today | For a ComplianceOfficer, the block Portfolio and advice |
 | `/accounts/:id/order`, `/orders/:id` | as today | The advice record of an order |
 
 - The pages under `/customers/:id/advice` show the header of the Customer and the tabs with Advice current. On `/advice-records` the nav item Advice records is current.
@@ -120,6 +121,7 @@ Routes in **bold** are new.
 | `GET /portfolios` | The form of a record; the Assign control | The active portfolios of the Tenant, with their suited profiles |
 | `GET /advice-records?status=&decision=&profileMatch=&page=&pageSize=20` | The list | Needs the BFF prefix of "Server part" |
 | `GET /accounts/{id}/portfolio`, `GET /accounts/{id}/portfolio/assignments` | The section Portfolio | `advice`; the history, when "Earlier assignments" is opened |
+| `GET /accounts/{id}/portfolio/assignments` | The tab Holdings of a Custodial account, for a ComplianceOfficer | The one call of the block Portfolio and advice. It takes `advice.read`, which the role holds |
 | `GET C/advice-records?status=Given` and the item of each record that is not replaced | The Assign control, "Link advice" and Place order, when their choice of advice is opened | The recommendations in force. A Customer has few given records |
 | `POST /accounts/{id}/portfolio` | Assign | With `recommendationId` and `adviceNote` |
 | `POST /accounts/{id}/portfolio/advice` | "Link advice" | |
@@ -246,6 +248,8 @@ The section Portfolio of the tab Settings of a Custodial account ([adviser-porta
 
 **"Earlier assignments"**, folded shut to start: a table from the history. Portfolio, Assigned (the instant and who), Ended (the instant, who, and the kind in words; "Not recorded" for an assignment that ended before the platform kept it), Advice (the status in words and the title of the record). The Active assignment is the first row.
 
+**For a ComplianceOfficer**, who has no tab Settings on an account: the tab Holdings of a Custodial account shows a block **Portfolio and advice** under the table of holdings, read only. It is the table of "Earlier assignments", open, read from the history with one call: the first row is the Active assignment, and an account that follows no portfolio and never followed one shows "This account follows no portfolio." The name of a portfolio is text and no link, since the role cannot open a portfolio. The title of an advice record is a link to the page of the record, which the role reads and which shows the portfolio as it was advised. The note of a link is shown. The block has no action. A TenantAdmin and an Adviser do not see it on Holdings: they have the section Portfolio.
+
 ## The advice of an order
 
 On Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)): under the memo, an optional select "Advice it comes from", read when it is opened: the given records of the Customer, as "<title> of <day>", and "None", which is the start. Under it: "Optional. It marks nothing and stops nothing." The preview does not send it. On the page of an order: a row "Advice" with the title and the day of `adviceRecord` as a link to the page of the record, left out when it is `null`.
@@ -305,6 +309,7 @@ Test, written first, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves eac
 | AR20 | "Earlier assignments" sends its call only when opened and lists every assignment with how it ended, "Not recorded" for one with no day. |
 | AR21 | Place order sends `adviceRecordId` only when a record is chosen, and the preview never. The page of an order shows the row "Advice" only when the item carries a record. |
 | AR22 | A ComplianceOfficer sees the section, the page of a record, the page of a version and the list with no action, and the form routes show the sentence for the role and send no call. |
+| AR26 | For a ComplianceOfficer the tab Holdings of a Custodial account shows the block Portfolio and advice from one call to the history: every assignment with its portfolio as text, who assigned it and when, how it ended, and its advice link with the record as a link. It shows no action and no link to a portfolio, and an account with no assignment shows its sentence. A TenantAdmin and an Adviser see no such block on Holdings, and the page sends no such call for them. |
 | AR23 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for the texts of a record, of a decision, of a withdrawal and of an advice note. |
 | AR24 | No page of this cut holds the words "suitable", "unsuitable", "appropriate", "compliant" or "recommended for", and no page chooses, filters or orders portfolios by a risk profile. |
 | AR25 | The server part: the prefix `/advice-records` (S1) and the rich seed (S2), by their tests. |
@@ -324,7 +329,7 @@ The portal tests of `src/AdviserPortal` will be the executable form of the rows.
 | AR16 | `features/advice/AdviceRecordsPage.test.tsx`; `layouts/ShellLayout.test.tsx` |
 | AR17–AR20 | `features/portfolios/AssignAdvice.test.tsx`, with the tenant item of both values of the setting |
 | AR21 | `features/orders/PlaceOrderPage.test.tsx`, `OrderPage.test.tsx` |
-| AR22 | `app/complianceOfficer.test.tsx` |
+| AR22, AR26 | `app/complianceOfficer.test.tsx`; `features/accounts/HoldingsTab.test.tsx`, as a ComplianceOfficer and as an Adviser |
 | AR23 | `features/advice/AdviceBrowser.test.tsx` |
 | AR24 | A test that reads the sources of `features/advice` and of the Assign control for the words, and for a sort or a filter of portfolios |
 | AR25 | Functional tests: "Server part" |
@@ -347,7 +352,8 @@ Each a failing-tests commit and then its code. Each depends only on those before
 | 6 | The list of the firm and the nav item | AR16 |
 | 7 | The advice of an assignment: the control, the link, the history | AR17–AR20 |
 | 8 | The advice of an order | AR21 |
-| 9 | The ComplianceOfficer, the words, what stays in the browser | AR22–AR24 |
+| 9 | The ComplianceOfficer: the pages read only, and the block Portfolio and advice on Holdings | AR22, AR26 |
+| 10 | The words, what stays in the browser | AR23, AR24 |
 
 ---
 
@@ -366,13 +372,14 @@ Each point states the recommendation, which the sections above are written by, a
 9. **The Assign control has an optional choice of advice, and "No advice" with an optional reason.** Recommended: as the server (advice-assignments R2, R8): nothing is asked for while the setting is off. Alternative: the control asks for one of the two always, which is stricter than the server.
 10. **The control reads the Tenant's setting and says what the firm asks for.** Recommended: a person learns the rule before the refusal. The server still decides. Alternative: show only the refusal.
 11. **The recommendations for the control are read from the given records of the Customer, one call per record.** Recommended: no server change; a Customer has few given records in force. Alternative: a new read, `GET /accounts/{id}/portfolio/recommendations`, that returns exactly what may be named.
-12. **The history of assignments is in the section Portfolio, folded shut, and a ComplianceOfficer does not see it yet.** Recommended: the role has no tab Settings today, and giving it one is a change of [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md). Alternative: the history as a section of the tab Holdings, which the role has.
+12. **The history of assignments is in the section Portfolio, folded shut, and a ComplianceOfficer reads it on the tab Holdings.** A TenantAdmin and an Adviser have it where the Assign control and "Link advice" are. A ComplianceOfficer has no tab Settings, holds `advice.read` so that the role can look at what the firm advised, and today sees nothing of the portfolio of an account. So the role gets a read-only block on Holdings, from the one call the role may make, with the record as a link and the portfolio as text. No server change. Alternative A: nothing for the role yet, which was the first form of this point. Alternative B: a tab Settings for the role, which would hold one read-only section under a name that says otherwise.
 13. **The advice record of an order is one optional select.** Recommended: as the server (advice-assignments R21). Alternative: leave it out of the page and keep it for the API.
 14. **The rich seed gets advice records in this cut.** Recommended: as [adviser-portal-advice.md](adviser-portal-advice.md) point 11. Alternative: fixtures only.
 
 ### Found while writing
 
-- **A ComplianceOfficer reads a portfolio here that the role cannot open.** The card shows the portfolio as the advice record carries it. The link "The portfolio today" is not shown to the role, which holds no portfolio permission.
+- **A ComplianceOfficer reads a portfolio here that the role cannot open.** The card shows the portfolio as the advice record carries it. The link "The portfolio today" is not shown to the role, which holds no portfolio permission. For the same reason the block on Holdings names a portfolio as text.
+- **Before this cut a ComplianceOfficer saw nothing of the portfolio of an account.** The Target column and the line about a portfolio are left out for the role, because they read the portfolio itself ([adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md)). The history of assignments carries the name of each portfolio and takes `advice.read`, so the block needs no other read.
 - **The choice of advice in the Assign control costs a call per given record.** It is read only when the select is opened, and not at all in the common case of today, where nothing is named.
 - **A recommendation for a new account that another account has taken is still offered by the control.** The portal cannot know it without the history of every account. The server refuses it (advice-assignments R7), and the control shows the sentence.
 - **The form cannot show a profile match before a save.** A person saves and reads the page. Point 2 names the alternative.
@@ -383,7 +390,6 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Still open
 
-- The history of assignments and the advice link for a ComplianceOfficer (point 12).
 - A nav group and a count, with the review reasons of advice (AD10).
 - The advice document on the page of a record (AD8), and the disclosure beside the give (AD7).
 - The projection of a goal on a recommendation (AD9).
@@ -400,7 +406,8 @@ Made when this file is accepted. The rows of the landing are made with the code.
 | --- | --- |
 | [adviser-portal-advice.md](adviser-portal-advice.md) | The tab has a third section; the section Fact find says "kept" and links the earlier versions. History row |
 | [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | "Groups": the item Advice records, with no count; the numbers of items of each role. History row |
-| [adviser-portal-page-structure.md](adviser-portal-page-structure.md) | Routes: the five routes. PS15: the section Portfolio holds the advice link and the earlier assignments. History row |
+| [adviser-portal-page-structure.md](adviser-portal-page-structure.md) | Routes: the five routes. PS12: for a ComplianceOfficer the tab Holdings holds the block Portfolio and advice. PS15: the section Portfolio holds the advice link and the earlier assignments. History row |
+| [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The table of the tabs of an account and CO4: Holdings shows the block Portfolio and advice for the role, with its one call. History row |
 | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) | P5, P13: the Assign control has a choice of advice and reads the Tenant's setting. New rows for the advice link, "Link advice" and the earlier assignments. History row |
 | [adviser-portal-place-order.md](adviser-portal-place-order.md) | The select "Advice it comes from" under the memo. History row |
 | [adviser-portal.md](adviser-portal.md) | Routes: the five routes |
@@ -409,7 +416,7 @@ Made when this file is accepted. The rows of the landing are made with the code.
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the prefix `/advice-records` (S1), and the pages that call the routes under `/users` and `/accounts`. History row |
 | [features/advice-records.md](../features/advice-records.md), [features/advice-assignments.md](../features/advice-assignments.md) | §8 and §9: the pages are this file, and the prefix is added. §9.1: the rich seed. History rows |
 | [features/rich-demo-seed.md](../features/rich-demo-seed.md) | A new rule for the advice records and the advice links (S2), and its row in §9. History row |
-| [features/compliance-role.md](../features/compliance-role.md) | R23: the page of a record, the page of a version and `/advice-records` for the role. History row |
+| [features/compliance-role.md](../features/compliance-role.md) | R23: the page of a record, the page of a version and `/advice-records` for the role, and the block Portfolio and advice on the tab Holdings of an account. History row |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 step 6 and its list of portal specs: accepted. With the code: §1.1 and §3 |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
 
@@ -422,3 +429,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Fourteen points wait for confirmation |
+| 2026-12-23 | Point 12 decided: a ComplianceOfficer reads the assignments of an account and their advice links in a read-only block on the tab Holdings (AR26). "Still open" loses the point |

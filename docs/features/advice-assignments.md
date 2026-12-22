@@ -133,7 +133,7 @@ On 2027-01-05 Adviser A opens a Custodial account for Riley and assigns the port
 | Adviser A, a year later, after a review | New advice replaces the record of 2026 and recommends `Keep`. A sends `POST …/portfolio/advice` with that recommendation | 204. Until then the read said `NotInForce`; now it says `Follows` again (R9, R10) |
 | Adviser A | `DELETE /accounts/{id}/portfolio` | 204, as today. The assignment reads `removed: { at, by, kind: "Unassigned" }` (R16) |
 | A ComplianceOfficer | `GET /accounts/{id}/portfolio/assignments` | 200: every assignment the account had, with its advice link. An assign → 403, as today |
-| Riley, in the Customer Portal's session | `GET /accounts/{id}/portfolio` | As today, with no `advice` (R20) |
+| Riley, in the Customer Portal's session | `GET /accounts/{id}/portfolio` | 200, with a short `advice`: the name of the portfolio and the advice record it follows, and nothing else. For an account whose link does not read `Follows`, `advice` is `null` (R20) |
 | Adviser A, on an account that follows no portfolio | `POST /orders` with `"adviceRecordId"` of a given record of the Customer | 201. The order item names the record. An order with none is placed as today (R21) |
 | Anyone | A rebalance, a weight change, a change of the purpose | As today. No link changes (R11) |
 
@@ -169,7 +169,7 @@ What the example shows:
 - A second person who approves an assignment that differs from its advice.
 - A back-fill of the day and the person of the assignments that were removed before this slice (R17).
 - The return of a model portfolio from the history of its assignments (future-plans §16). This slice stores the history that it waits for.
-- What a Customer reads of the advice behind their account (AD6).
+- For a Customer, anything of an advice link but the advice record that the portfolio of an own account follows (R20): no status, no note, no history, and no word when an assignment differs from advice or follows none.
 
 ---
 
@@ -185,7 +185,7 @@ What the example shows:
 8. As a person of the firm I read which portfolios an account followed, from when to when, who assigned each and who removed it.
 9. As a ComplianceOfficer I read that history for any account of my firm, and I change nothing.
 10. As an Adviser I place an order for a Customer who follows no portfolio and name the advice it comes from.
-11. As a Customer I see nothing new, and nothing of mine stops.
+11. As a Customer I read on my account which advice its portfolio follows, when it follows one, and nothing of mine stops.
 12. As the author of the next items I find a status for a review reason (AD10) and the fields for a dialog (AD6).
 
 ---
@@ -228,9 +228,9 @@ What the example shows:
 | --- | --- |
 | R16 | **A removed assignment keeps how it ended.** When an assignment becomes `Removed` it keeps `RemovedAt`, the time; who removed it; and the kind. `Unassigned`: a person took the portfolio off the account (`DELETE /accounts/{id}/portfolio`). `Replaced`: a person assigned another portfolio to the account, which removes the one before (portfolios R5). `PortfolioDisabled`: a person disabled the portfolio, which removes every Active assignment of it (portfolios R22). The person is the caller of that request. Nothing else removes an assignment today. An unassign and the disabling of a portfolio answer as before. |
 | R17 | **Existing data.** No back-fill. An assignment that was removed before this slice has no day, no person and no kind, and the history gives all three as `null`. Every assignment that exists has no advice line. A person may link an Active one (R9). |
-| R18 | **The portfolio of an account.** `GET /accounts/{id}/portfolio` gains `assignmentId`, `assignedAt` and, for a caller who holds `advice.read`, `advice`: `{ status, recommendation, adviceRecord, note, linkedBy, linkedAt }`. `recommendation` is `null` or `{ id, action, portfolio }`, with `portfolio` as `{ id, name }` or `null` for a `Remove`. `adviceRecord` is `null` or `{ id, title, givenOn, status, replaced, decision }` of the record of the recommendation as it is at the read: `status` is `Given` or `Withdrawn`, `replaced` is `true` or `false`, and `decision` is the outcome of its decision or `null`. `linkedBy` is `{ id, name }` with the name kept. An assignment with no line has `status` `NoAdvice` and `null` for the other five. An account that follows no portfolio answers 404, as today. |
+| R18 | **The portfolio of an account.** `GET /accounts/{id}/portfolio` gains `assignmentId`, `assignedAt` and `advice`. For a caller who holds `advice.read` it is `{ status, recommendation, adviceRecord, note, linkedBy, linkedAt }`; a Customer gets the short form of R20, and any other caller gets none. `recommendation` is `null` or `{ id, action, portfolio }`, with `portfolio` as `{ id, name }` or `null` for a `Remove`. `adviceRecord` is `null` or `{ id, title, givenOn, status, replaced, decision }` of the record of the recommendation as it is at the read: `status` is `Given` or `Withdrawn`, `replaced` is `true` or `false`, and `decision` is the outcome of its decision or `null`. `linkedBy` is `{ id, name }` with the name kept. An assignment with no line has `status` `NoAdvice` and `null` for the other five. An account that follows no portfolio answers 404, as today. |
 | R19 | **The history.** `GET /accounts/{id}/portfolio/assignments` → 200 with every assignment the account had, the Active one first and then by `assignedAt`, latest first, as a list that is not paged. Each: `{ id, portfolio: { id, name }, status, assignedAt, assignedBy, removed, advice, adviceLines }`. `assignedBy` is `{ id, name }` with the name of today, or `null` when the stored id is no person of the platform. `removed` is `null` for the Active assignment, else `{ at, by, kind }`, each `null` for an assignment removed before this slice (R17). `advice` is that of R18. `adviceLines` is every line, the latest first: `{ recommendationId, adviceRecord: { id, title }, note, linkedBy, linkedAt }`, with `adviceRecord` `null` for a line with no recommendation. An account with no assignment answers 200 with an empty list. |
-| R20 | **What a Customer reads.** Nothing new. A Customer holds neither `portfolios.read` nor `advice.read`, so the history answers 403, and `GET /accounts/{id}/portfolio`, which a Customer may call for an own account, leaves `advice` out for a caller without `advice.read`. `assignmentId` and `assignedAt` are returned to every caller. What a Customer sees of the advice behind an account is a page of AD6, which reads the Customer's own advice records (advice-records R40). |
+| R20 | **What a Customer reads.** A Customer holds neither `portfolios.read` nor `advice.read`, so the history answers 403. `GET /accounts/{id}/portfolio`, which a Customer may call for an own account, returns `assignmentId` and `assignedAt` to every caller, and to a Customer a short `advice`: `{ portfolio: { name }, adviceRecord: { id, title, givenOn } }`, the name of the portfolio the account follows and the advice record whose recommendation the assignment names. It is returned only while the status of the link is `Follows` (R10) and the record is `Given`, which is a record the Customer reads (advice-records R40). In every other case `advice` is `null`: for `Differs`, for `NotInForce`, for `NoAdvice`, and for an account with no line. The short form carries no status, no note, no person, no id of a recommendation or of a portfolio. So a Customer learns which advice the portfolio of an account follows, and is never told by the platform that an assignment differs from advice, rests on advice that is no longer in force, or follows none: those are words for the firm (R26). A caller who is neither a Customer nor a holder of `advice.read`, which is a SystemAdmin, gets no `advice`. |
 
 ### 4.5 An order that names advice
 
@@ -334,7 +334,7 @@ Where each rule lives:
 | The status of a link (R10) | `AccountPortfolioAssignment.AdviceStatus` in Domain; the two reads call it |
 | The gate (R13) | `AdviceGate.Check` in Domain, called by `AssignPortfolio` with the Tenant's settings and the current UTC day |
 | The removal (R16) | `AccountPortfolioAssignment.Remove(kind, by, at)`, at its three callers |
-| `advice` only for a holder of `advice.read` (R18, R20) | `GetAccountPortfolio`, by `ICurrentUser.Holds` |
+| `advice` in full for a holder of `advice.read`, short for a Customer and only for `Follows`, none for another caller (R18, R20) | `GetAccountPortfolio`, by `ICurrentUser.Holds` and the role |
 | The settings (R12) | `Tenant.SetAdvice`, as the other settings of a Tenant |
 | Nothing of a note in the request log (R24) | `AssignPortfolioCommand` is a class today; it and `LinkAssignmentAdviceCommand` have a `ToString()` that names the command, the account and the ids, and no text |
 
@@ -406,6 +406,8 @@ The history, `GET /accounts/{id}/portfolio/assignments`, for Riley's account aft
   }
 ]
 ```
+
+The same read for Riley, the Customer, of the account of §1.1: `"assignmentId": "…", "assignedAt": "2027-01-05T01:30:00Z", "advice": { "portfolio": { "name": "Growth 80/20" }, "adviceRecord": { "id": "0d3b7a51-9c2e-4f80-8a16-5e4d2c7b9f03", "title": "Investing your savings for retirement", "givenOn": "2026-12-29" } }`. After the review of 2027, and until the account is linked to the new advice, Riley's read has `"advice": null`.
 
 The setting on the tenant item: `"advice": { "assignmentNeedsAdvice": false, "adviceMonths": 12 }`.
 
@@ -480,7 +482,7 @@ Until they land:
 | Application.FunctionalTests | `Portfolios/AssignWithAdviceTests` | R1, R2, R5 to R8, R10, R18: an assign with `portfolioId` alone answers as before and reads `NoAdvice`; with the recommendation of §1.1 it reads `Follows` with the record, its decision and who linked; with a note; with a recommendation of another portfolio it reads `Differs`; every 400 of §8.2 for a recommendation, each writing no assignment, no line and no rebalance and leaving the earlier assignment Active; a second account that names a taken recommendation for a new account → 400; a SystemAdmin with a `recommendationId` → 403; a failed plan leaves the assignment Active with its line. Two-tenant fixture: a recommendation of another Tenant → 400 `errors.RecommendationId`; another Tenant's account → 404; another Adviser's account → 404 |
 | Application.FunctionalTests | `Portfolios/LinkAssignmentAdviceTests` | R9, R10: a link on an assignment made without one; a second line, and the read gives the last; a note alone after a recommendation reads `NoAdvice`; neither field → 400; an account that follows no portfolio → 400 `errors.Assignment`; no rebalance is stored and no job is enqueued; a ComplianceOfficer and a Customer → 403; after the record is replaced the read says `NotInForce`, and a link to the `Keep` of the new record says `Follows`; after the record is withdrawn the read says `NotInForce` |
 | Application.FunctionalTests | `Portfolios/AdviceGateTests` | R12 to R15: with the setting on, each of the four failures → 400 `advice_required` with its detail, and nothing is written; the assign of §1.1 → 200; an assignment made before the setting is on stays Active, and `POST /accounts/{id}/rebalance`, a weight change and the confirmation of a rebalance go on for it; the link route is not gated; turning the setting off again takes an assign with no advice; the order of the checks: an account that is not eligible answers `account_not_eligible` and not `advice_required` |
-| Application.FunctionalTests | `Portfolios/AssignmentHistoryTests` | R16, R17, R19, R20: an unassign, an assign of another portfolio and the disabling of a portfolio each give `removed` with its kind, the caller and a time; an assignment removed by a row written before the slice reads three `null`; the history lists every assignment with the Active one first, its `advice` and its lines; an account with none answers an empty list; a ComplianceOfficer reads it; a Customer → 403, and the Customer's `GET /accounts/{id}/portfolio` has `assignmentId` and `assignedAt` and no `advice` |
+| Application.FunctionalTests | `Portfolios/AssignmentHistoryTests` | R16, R17, R19, R20: an unassign, an assign of another portfolio and the disabling of a portfolio each give `removed` with its kind, the caller and a time; an assignment removed by a row written before the slice reads three `null`; the history lists every assignment with the Active one first, its `advice` and its lines; an account with none answers an empty list; a ComplianceOfficer reads it; a Customer → 403. The Customer's `GET /accounts/{id}/portfolio` has `assignmentId`, `assignedAt` and the short `advice` of R20 for a link that reads `Follows`, with the name of the portfolio and the record and no status, note, person or other id; it has `advice` `null` for `Differs`, for `NotInForce` after a replacement and after a withdrawal, for a note alone and for no line; a SystemAdmin's read has no `advice` |
 | Application.FunctionalTests | `Orders/PlaceOrderAdviceRecordTests` | R21, R22: an order with a given record of the Customer; with none, as today; each 400 of §8.2; the item and the list carry `adviceRecord`; a replay with the same key and body answers the original 201, and with another `adviceRecordId` → 409; after the record is withdrawn the staff read still names it and the Customer's read gives `null`; a rebalance order has none |
 | Application.FunctionalTests | `Tenants/TenantAdviceSettingsTests` | R12: the item carries `advice` for every caller who reads it; create without it gives `false` and 12; update without it leaves it; each 400 of §8.2; a TenantAdmin cannot write it |
 | Application.FunctionalTests | `Portfolios/AssignAdvicePrivacyTests` | R24: no log line of an assign and of a link, taken and refused, holds the note |
@@ -505,7 +507,7 @@ No new ADR.
 | The removal | A time, the caller and one of three kinds |
 | The history | Every assignment of an account with its link, for `portfolios.read` or `advice.read` |
 | An order | May name a given advice record of the Customer; no mark, no stop |
-| Who | `advice.manage` names advice; a Customer reads nothing new |
+| Who | `advice.manage` names advice; a Customer reads which advice record the portfolio of an own account follows, while it follows one, and nothing else |
 | Script | One: one table, six columns |
 | Problem code | `advice_required` |
 | Permissions, events, ports, jobs, pages, seeds | None |
@@ -550,7 +552,7 @@ Each point states the recommendation, written into the rules above, and the alte
 12. **A problem code, `advice_required`, with a detail that says which part failed** (R14). Recommended: the dialog of AD6 must tell this refusal from a validation error and say what to do. One code and four details. Alternative: four codes; or 400 at `errors.RecommendationId`.
 13. **An unassign names no advice** (§2). Recommended: `DELETE` takes no body, and a removal is never gated. A recommendation that says `Remove` is followed by an unassign that the history shows with its day and its person. Alternative: a new route `POST /accounts/{id}/portfolio/unassign` that takes a recommendation and a note.
 14. **The removal keeps the caller as a text, and three kinds** (R16, §6). Recommended: as `AssignedBy` is kept today, because a SystemAdmin removes assignments too. The read gives the name of today. Alternative: a key to `Users` with the name kept, and `null` for a SystemAdmin.
-15. **The history is read with `portfolios.read` or `advice.read`, and a Customer reads nothing new** (R1, R19, R20). Recommended: a ComplianceOfficer holds no portfolio permission and should read which portfolios an account followed and on what advice. A Customer's page is AD6. Alternative: `accounts.read`, which a Customer holds, with the notes left out for them.
+15. **The history is read with `portfolios.read` or `advice.read`, and a Customer reads nothing new** (R1, R19, R20). Recommended: a ComplianceOfficer holds no portfolio permission and should read which portfolios an account followed and on what advice. A Customer's page is AD6. Alternative: `accounts.read`, which a Customer holds, with the notes left out for them. Changed on 2026-12-23, with the portal specs of AD6: a Customer still reads no history, and reads a short `advice` on the read of an own account's portfolio, only for a link that reads `Follows` (R20). The first form of R20 gave a Customer no `advice`.
 16. **Naming advice takes `advice.manage`** (R1). Recommended: a SystemAdmin may assign today and reads no advice record, so the two fields are refused for them. Alternative: whoever may assign may name advice.
 17. **An order may name an advice record, with no mark and no stop, and the instruction is not asked** (R21, R23; roadmap Q19 and §8.1). Recommended: as Q19. The record, not a recommendation, since an advice record recommends no order. §8.1 asks to look at "the Customer's own instruction" again: it stays not asked, because a flag with no record of the instruction behind it would read as more than it is. Alternative: an optional `basis` on an order, `Advice`, `Instruction` or not said.
 18. **No seed, no event, no job** (§9.1, R25). Recommended: as the specs before. The rich seed links its assignments with the pages (AD6). Alternative: an event `AssignmentAdviceLinked` for AD10.
@@ -566,7 +568,8 @@ Two glossary terms are new, in [glossary.md](../glossary.md): **Advice link (of 
 - **A SystemAdmin may assign.** It holds `transactions.create`. In a Tenant with the setting on it can assign nothing, since it cannot name advice (R15).
 - **A `Keep` makes no new assignment.** An advice record that says to keep the portfolio is followed by doing nothing. Without the link route the assignment would read `NotInForce` after every review.
 - **`Follows` reads the portfolio by its id.** The portfolio may have other weights today than when the advice was given. The record keeps it as it was (advice-records R27), and AD10 compares.
-- **The Customer may call `GET /accounts/{id}/portfolio`.** It takes `accounts.read`. So `advice`, with the firm's note, is left out for a caller without `advice.read`, and the Customer still learns the day of the assignment.
+- **The Customer may call `GET /accounts/{id}/portfolio`.** It takes `accounts.read`. So the full `advice`, with the firm's note and the status, is for a holder of `advice.read` only. A Customer gets the short form of R20, and learns the day of the assignment as before.
+- **The Customer Portal shows no portfolio today.** No page of it calls that read. The short `advice` carries the name of the portfolio, so that the page of an account can say which portfolio the account follows without a portfolio route, which a Customer cannot call.
 - **An assign that replaces a portfolio writes two rows in one request.** The earlier assignment is `Removed` as `Replaced`, by the caller, at the time the new one is assigned.
 - **The disabling of a portfolio removes many assignments at once.** Each keeps the same caller and time.
 - **With the setting on, the portal of today cannot assign.** Its control shows the server's detail and has no field for a recommendation. §9 says so, and the Back Office form of the setting comes with the dialog.
@@ -590,7 +593,7 @@ Still open, not this slice:
 - A gate on a rebalance (point 10)
 - The basis of an order (point 17)
 - The mandate of a discretionary service, and a service that is not discretionary (AD12, AD13)
-- What a Customer reads of the advice behind an account (AD6)
+- What a Customer reads when an account follows no advice, or differs from it: nothing, by R20. Whether a firm wants to say more is not decided
 - The return of a model portfolio (future-plans §16)
 
 ---
@@ -628,7 +631,7 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | [compliance-role.md](compliance-role.md) | R12: the role also reads the history of an account's assignments, with `advice.read`. No permission changes. History row |
 | [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md) | Backend prerequisites: the assign takes two optional fields and may answer `advice_required`, whose detail the control shows as P13 says. No page rule changes before AD6. History row |
 | [back-office.md](../backoffice/back-office.md), [customer-portal.md](../customer-portal/customer-portal.md) | None. Checked at acceptance: the tenant form sends no `advice`, and no page of the Customer Portal reads the portfolio of an account |
-| [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the two new routes under `/accounts`, with "no page calls it yet"; for the Customer Portal, that both answer 403 and that `GET /accounts/{id}/portfolio` gives a Customer no `advice` |
+| [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the two new routes under `/accounts`, with "no page calls it yet"; for the Customer Portal, that both answer 403 and that `GET /accounts/{id}/portfolio` gives a Customer the short `advice` of R20 |
 | [api-design.md](../api-design.md) | §4.2: `advice_required`. §6: the Portfolios row gains the two routes, the Orders row and the Tenants row the fields. §7.3, §7.6, §7.12: the setting, the assign, the link route, the history and the order. §3.1: no row changes; the owner note of `advice.manage` names the assign and the link route, and that of `advice.read` the history. Change log |
 | [domain-model.md](../domain-model.md) | The section of the advice record: the advice link, the removal, `AdviceSettings`, `AdviceGate`, the two enums and `Order.AdviceRecordId`. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. §11.6: the three columns. A new section for `AssignmentAdviceLinks`, the two columns of `Tenants` and the column of `Orders`. Change log |
@@ -647,3 +650,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
+| 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): R18, R20, §7, §8.1, the tests and point 15. A Customer reads a short `advice` on the read of an own account's portfolio, the name of the portfolio and the advice record it follows, only while the link reads `Follows`; the first form gave a Customer none. No other rule changed. Still accepted, not landed |

@@ -24,15 +24,15 @@ related:
 
 # Customer Portal — Advice
 
-Portal cut for what a Customer reads of advice: what they told the firm, their risk profile, and the advice they were given. It is the third of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes the Customer's own reads of [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22), and of [features/advice-records.md](../features/advice-records.md), accepted on 2026-12-23 and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows C108 to C123 in the Customer Portal.
+Portal cut for what a Customer reads of advice: what they told the firm, their risk profile, and the advice they were given. It is the third of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes the Customer's own reads of [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22), and of [features/advice-records.md](../features/advice-records.md), accepted on 2026-12-23 and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows C108 to C124 in the Customer Portal.
 
 The roadmap's principle P4 says that the Customer reads their advice, and the three Feature Specs each give the Customer a read of their own. No page calls any of them.
 
-This cut adds a nav item **Advice** with one page of three sections, and three pages under it: one assessment, one advice record, and one version of the fact find. Everything is read only (custodial-roadmap D6; roadmap P9).
+This cut adds a nav item **Advice** with one page of three sections, and three pages under it: one assessment, one advice record, and one version of the fact find. On the page of an account it adds one line, which says which portfolio the account follows and which advice that follows. Everything is read only (custodial-roadmap D6; roadmap P9).
 
-It needs **no server change**. Every call is under the prefix `/users`, which the BFF of this portal proxies.
+It needs **no server change of its own**. Every call is under the prefixes `/users` and `/accounts`, which the BFF of this portal proxies. What a Customer reads on the portfolio of an account is a rule of [features/advice-assignments.md](../features/advice-assignments.md), its R20, which was changed for this cut.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The nine points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. The sections of the fact find and the risk profile can be built now; the advice records and the page of a version are built after [features/advice-records.md](../features/advice-records.md) has landed ("Suggested cuts"). No mockup was drawn for it: the pages are looked at in a browser before the cut lands.
+**Status is `review` (2026-12-23).** It is not a build contract. The nine points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are made when it is accepted. The sections of the fact find and the risk profile can be built now; the advice records and the page of a version are built after [features/advice-records.md](../features/advice-records.md) has landed, and the line on the page of an account after [features/advice-assignments.md](../features/advice-assignments.md) ("Suggested cuts"). No mockup was drawn for it: the pages are looked at in a browser before the cut lands.
 
 Nothing on a page of this cut tells a Customer that advice is suitable for them, that a portfolio fits them, or that a questionnaire measured anything (roadmap P6). A page shows what the firm recorded, in the firm's words, and says whom to tell when it is wrong.
 
@@ -47,13 +47,15 @@ Nothing on a page of this cut tells a Customer that advice is suitable for them,
 - `/advice/risk-profile/:assessmentId`: one assessment, with the answers.
 - `/advice/records/:recordId`: one advice record as it was given.
 - `/advice/fact-find/:number`: one version of the fact find, as an advice record found it.
+- On `/accounts/:id`, for an account held on the platform: the line "Portfolio", when the portfolio of the account follows advice the Customer was given.
 
 **Out**
 
 - Any write: an answer, a correction, a tick that the Customer read or accepts the advice (AD11). The page says to tell the adviser.
 - The advice document as a file (AD8). When it exists, the page of a record links to it.
 - The disclosure the Customer was given (AD7), and a projection of a goal (AD9).
-- On the page of an account: which advice its portfolio follows. The read of an account's portfolio gives a Customer no advice link (advice-assignments R20). See "Still open".
+- On the page of an account: anything when the portfolio of the account follows no advice, differs from the advice named, or rests on advice that is no longer in force. The server tells a Customer none of these (advice-assignments R20), and the page then shows no line.
+- The target weights of the portfolio on the page of an account. The Customer reads the portfolio as it was recommended on the page of the advice record.
 - A record in preparation and a withdrawn record. The server lists neither to a Customer (advice-records R40).
 - The firm's notes about its own conduct, and what the adviser did to check that the Customer understood. The server leaves them out (advice-records R40).
 - The risk questionnaire with the answers that were not chosen. A Customer reads no questionnaire (risk-profiles R31).
@@ -70,6 +72,7 @@ Routes in **bold** are new.
 | **`/advice/risk-profile/:assessmentId`** | Customer | One assessment of their own |
 | **`/advice/records/:recordId`** | Customer | One given advice record of their own |
 | **`/advice/fact-find/:number`** | Customer | One version of their own fact find |
+| `/accounts/:id` | Customer | Gains the line "Portfolio" |
 
 The nav is Dashboard, Accounts, Advice, Reports, Profile (C2). On the four routes the item Advice is current. An id or a number the server answers 404 for shows "Not found" on that address, as an account of another Customer does (C6).
 
@@ -91,6 +94,7 @@ Unchanged.
 | `GET /users/me/risk-profile/assessments/{assessmentId}` | The page of an assessment | |
 | `GET /users/me/advice-records/{recordId}` | The page of a record | |
 | `GET /users/me/fact-find/versions/{number}` | The page of a version | |
+| `GET /accounts/{id}/portfolio` | The page of an own account held on the platform, once advice-assignments has landed | Its short `advice`. A 404 means that the account follows no portfolio, and shows nothing |
 
 ---
 
@@ -178,6 +182,14 @@ A recommendation: the account by its name as a link to its page, or "A new accou
 
 At the foot of the page: "This is a record of what your adviser told you. If it is not what you were told, tell your adviser or the firm."
 
+### The page of an account
+
+`/accounts/:id`, for an account held on the platform. Under the cash figures, one line, shown only when the read of the portfolio of the account carries `advice`:
+
+"Portfolio: this account is invested by the portfolio <name>, as advised in <title> (<day>)."
+
+The title is a link to `/advice/records/<id>`. The name is text. With `advice` `null`, and for an account that follows no portfolio, the page shows no line and no sentence in its place: the page does not say that an account follows no advice. An account held elsewhere sends no such call.
+
 ### The page of a version of the fact find
 
 `/advice/fact-find/:number`: the section "What you told us" read from the version, with the heading "What you had told us when the advice was given" and no other block.
@@ -204,12 +216,13 @@ At the foot of the page: "This is a record of what your adviser told you. If it 
 | C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than the six `GET`s. |
 | C122 | Customer | Any page of this cut | The words "suitable", "appropriate", "risk rating" and "score of" are not on it, and nothing is drawn in a tone. |
 | C123 | Customer | Any page of this cut | Nothing of a fact find, an answer or a record is in storage, in an address or in the title of the browser tab. |
+| C124 | Customer | The page of an own account held on the platform | With `advice` on the read of its portfolio: the line "Portfolio" with the name of the portfolio as text and the advice record as a link to its page. With `advice` `null`, and with a 404 of that read: no line and no sentence in its place. An account held elsewhere sends no such call. |
 
 ---
 
 ## Tests
 
-The portal tests of `src/CustomerPortal` will be the executable form of the rows: `features/advice/AdvicePage.test.tsx` (C109 to C112, C114), `AssessmentPage.test.tsx` (C113), `AdviceRecordPage.test.tsx` (C115 to C118), `FactFindVersionPage.test.tsx` (C119), the shell test (C108), and one test that reads the sources of `features/advice` for writes and words (C121, C122) with a browser test for C123. The fixtures are the Customer's own items of the three Feature Specs.
+The portal tests of `src/CustomerPortal` will be the executable form of the rows: `features/advice/AdvicePage.test.tsx` (C109 to C112, C114), `AssessmentPage.test.tsx` (C113), `AdviceRecordPage.test.tsx` (C115 to C118), `FactFindVersionPage.test.tsx` (C119), the shell test (C108), the test of the page of an account (C124), and one test that reads the sources of `features/advice` for writes and words (C121, C122) with a browser test for C123. The fixtures are the Customer's own items of the three Feature Specs.
 
 Do not re-prove here what the server decides: what a Customer may read, which records are listed, what is left out of an item.
 
@@ -220,7 +233,8 @@ Do not re-prove here what the server decides: what a Customer may read, which re
 | 1 | The nav item, the page and the section "What you told us" | C108, C109, C110 | Landed |
 | 2 | "Your risk profile" and the page of an assessment | C111 to C113 | Landed |
 | 3 | "Advice you were given", the page of a record and the page of a version | C114 to C120 | advice-records landed |
-| 4 | Read only, the words, what stays in the browser | C121 to C123 | |
+| 4 | The line on the page of an account | C124 | advice-assignments landed |
+| 5 | Read only, the words, what stays in the browser | C121 to C123 | |
 
 ---
 
@@ -236,7 +250,7 @@ Each point states the recommendation, which the sections above are written by, a
 6. **The answers are shown, and the score of each answer is not.** Recommended: the server returns the scores (risk-profiles R31), and the page shows the sum and which answers set a limit, in sentences. A column of scores invites reading the questionnaire as a test with right answers. Alternative: the column, as the read gives it.
 7. **The name of the person who gave the advice is shown.** Recommended: the server returns names and no ids (advice-records R40). Alternative: "your adviser" only.
 8. **Three pages under `/advice`, not dialogs.** Recommended: each can be linked and reloaded, as the account pages are. Alternative: everything on one long page.
-9. **No change to the page of an account.** Recommended: the server gives a Customer no advice link (advice-assignments R20). The page of a record links to the account it names. Alternative: a server change so that the account page says which advice its portfolio follows.
+9. **One line on the page of an account, only while its portfolio follows advice.** The page says which portfolio the account is invested by and which advice that follows, with a link to the record, when the advice link of the assignment reads `Follows`. In every other case it shows nothing: the platform does not tell a Customer that an assignment differs from advice or follows none, which are words for the firm. It needs a change of advice-assignments R20, made with this point while that spec is accepted and not built. The first form of this point was no change to the page of an account. Alternative: also say "This account follows the portfolio <name>." when no advice is named, which needs the name for every assignment and tells a Customer of a portfolio that nobody explained to them.
 
 ### Found while writing
 
@@ -244,13 +258,14 @@ Each point states the recommendation, which the sections above are written by, a
 - **The note of a risk profile assessment and of the financial situation are shown.** The server returns both to the Customer; the Adviser Portal says so on its tab.
 - **A decision line shows no "what was done to check understanding".** The server leaves it out, so an earlier entry and a later one may differ only in the day.
 - **The fact find section shows the working version, which may be newer than what any advice rests on.** The page of a record links to the version it rests on.
+- **The page of an account is where a Customer first reads that an account follows a portfolio.** The Customer Portal showed no portfolio before this cut. The name comes with the short `advice`, and with the link to the advice that explains it.
 - **A withdrawn assessment can be the one an advice record names.** The record still shows the profile and its description, and has no link to the assessment, which the server would answer 404 for.
 
 ---
 
 ## Still open
 
-- The advice behind the portfolio of an account, on the page of the account (point 9).
+- What the page of an account says when its portfolio follows no advice that the Customer can read (point 9).
 - The advice document (AD8) and the disclosure (AD7) on the page of a record.
 - The projection of a goal (AD9).
 - A way for the Customer to answer, to correct and to accept (AD11).
@@ -263,10 +278,11 @@ Made when this file is accepted. The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
-| [customer-portal.md](customer-portal.md) | "Current slice" and "Routes": the four routes. "API calls": the six reads. C2: the nav has five items. "Acceptance": a section "Advice" that points to C108–C123 here |
+| [customer-portal.md](customer-portal.md) | "Current slice" and "Routes": the four routes, and the line on `/accounts/:id`. "API calls": the seven reads. C2: the nav has five items. "Acceptance": a section "Advice" that points to C108–C124 here |
 | [customer-portal-look.md](customer-portal-look.md) | The nav has five items |
 | [README.md](README.md) | The row of this file |
-| [features/bff-customer-portal.md](../features/bff-customer-portal.md) | Route table: the pages of this file call the six reads. R20 does not change. History row |
+| [features/bff-customer-portal.md](../features/bff-customer-portal.md) | Route table: the pages of this file call the six reads under `/users` and `GET /accounts/{id}/portfolio`. R20 does not change. History row |
+| [features/advice-assignments.md](../features/advice-assignments.md) | R18, R20: a Customer reads a short `advice` on the portfolio of an own account, only for a link that reads `Follows`. Made on 2026-12-23, with point 9. §9: the Customer's page is this file |
 | [features/fact-finds.md](../features/fact-finds.md), [features/risk-profiles.md](../features/risk-profiles.md), [features/advice-records.md](../features/advice-records.md) | §9: the Customer's page is this file. History rows |
 | [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md) | P23: the form of a purpose says that a Customer reads the description and the objective through advice |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 step 6 and its list of portal specs: accepted. With the code: §3, the Customer reads why the account is invested as it is |
@@ -281,3 +297,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
+| 2026-12-23 | Point 9 decided: one line on the page of an account, only while its portfolio follows advice (C124), with advice-assignments R20 changed for it |
