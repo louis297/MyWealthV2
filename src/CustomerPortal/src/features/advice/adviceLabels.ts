@@ -47,3 +47,9 @@ const outcomes: Record<string, string> = {
 export function outcomeSentence(outcome: string) {
   return outcomes[outcome] ?? outcome;
 }
+
+/** "8", "8 and 10", "8, 9 and 10". */
+export function numbersInWords(numbers: number[]) {
+  const words = numbers.map(String);
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}

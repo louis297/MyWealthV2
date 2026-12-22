@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Muted } from "@/components/portal";
+import { Muted, Page } from "@/components/portal";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MyAssessment, ToldParts } from "@/features/advice/adviceApi";
 import {
@@ -25,6 +25,16 @@ export function Part({ title, children }: { title: string; children: ReactNode }
       <h3 className="text-sm font-medium">{title}</h3>
       {children}
     </div>
+  );
+}
+
+/** What a page under `/advice` shows while it has no answer: "Not found" for an id that is not the Customer's (C120). */
+export function NoAnswer({ error }: { error: unknown }) {
+  const missing = typeof error === "object" && error !== null && "status" in error && (error.status === 404 || error.status === 400);
+  return (
+    <Page>
+      <Muted>{missing ? "Not found" : error ? "This could not be read." : "Loading…"}</Muted>
+    </Page>
   );
 }
 
