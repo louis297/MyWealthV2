@@ -32,6 +32,10 @@ public interface IApplicationDbContext
 
     DbSet<FactFind> FactFinds { get; }
 
+    DbSet<RiskQuestionnaireVersion> RiskQuestionnaireVersions { get; }
+
+    DbSet<RiskProfileAssessment> RiskProfileAssessments { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }

@@ -13,6 +13,7 @@ related:
   - performance-roadmap.md
   - advisory-fee-roadmap.md
   - ../features/fact-finds.md
+  - ../features/risk-profiles.md
   - ../features/portfolios.md
   - ../features/rebalances.md
   - ../features/orders.md
@@ -37,7 +38,7 @@ related:
 
 # Advice roadmap
 
-This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first item, the fact find (AD1), is built; nothing else of it is.
+This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its first two items, the fact find (AD1) and the risk profile (AD2), are built; nothing else of it is.
 
 Today an Adviser assigns a model portfolio to a Custodial account, and the platform trades the account towards it. Nothing says what the Customer wants the money for, how much risk the Customer can bear, why this portfolio and not another, or what the Customer was told. A firm that gives financial advice must be able to show all of that later, for each Customer. This plan adds the record of what the firm learned about a Customer for its advice, the risk profile, the advice itself with its reasons, what the Customer was given, and the look at the advice again while the Customer stays.
 
@@ -46,7 +47,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, permissions or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. Three need care. The law and the code of conduct say "client" for the person who is advised; that person is the platform's **Customer**, and the glossary uses "client" only in *client money account*, the firm's trust account, so this plan says Customer. A **risk rating** is already the anti-money laundering rating of a due diligence record, which a Customer is never told; the advice side says **risk profile**, and the two are never mixed (P3). "Statement of advice" is not a term of anything read for this plan (§2); this plan says **advice record** for what the platform stores and **advice document** for the PDF a Customer is given.
 - The rules in §2 are a summary for planning, read on 2026-12-22 from the sources in §11. The first version of §2 was written without the Financial Markets Conduct Act 2013. The Act was obtained and the parts that matter here were read later on the same day, with four documents of the regulator that were missing too (§11.1), and §2, §6 and §8.1 were changed for what they say. Each spec reads its rules again from the primary source. This file settles no rule, and nothing built from this plan claims that a firm which uses it meets the law.
-- The answers in §8 were **confirmed** on 2026-12-22, every one as recommended. They are what the items in §6 assume. AD1 has written Q4, Q10, Q11, Q13, Q15 and Q16 as rules, as far as they concern a fact find (§8, last column). The first spec that needs one writes it as a rule and may refine it. The smaller points under "Also decide" in §6 are not part of that confirmation; each spec settles its own.
+- The answers in §8 were **confirmed** on 2026-12-22, every one as recommended. They are what the items in §6 assume. AD1 has written Q4, Q10, Q11, Q13, Q15 and Q16 as rules, as far as they concern a fact find (§8, last column). AD2 has written Q6 and Q7 as rules, with one refinement each, the rest of Q16, and Q4, Q11 and Q15 as far as they concern a risk profile. The first spec that needs one writes it as a rule and may refine it. The smaller points under "Also decide" in §6 are not part of that confirmation; each spec settles its own.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -68,6 +69,7 @@ How to use this document:
 | An order with an optional memo that a Customer does not read | orders R6, R15 | An internal note. Nothing marks an order as advised or as the Customer's own instruction |
 | The advisory fee: one schedule per Tenant and currency, shown to the Customer on the account page | advisory-fee-accrual R2, R4; customer-portal-advisory-fees | The fee of the service. No record that a Customer was told the fee before the advice, and no document says it |
 | A fact find, since 2026-12-22 (AD1): the financial situation, the needs, the investment experience and the goals, each part with the day the Customer said it | fact-finds R4 to R17 | What advice rests on, as the Customer said it. One working version; no advice keeps one yet (AD4). It holds no risk tolerance (AD2) and has no page (AD6) |
+| A risk profile, since 2026-12-22 (AD2): the firm's risk questionnaire with its list of risk profiles, and the assessments of a Customer with the answers, the score, the ceiling, the worked-out profile and the profile a person set | risk-profiles R5 to R31 | How much investment risk fits the Customer, by the firm's own table. No portfolio says which profiles it suits (AD3), no advice names an assessment (AD4), nothing says when one is too old (AD10), and it has no page (AD6) |
 | The lines a document prints about the firm | glossary "Firm details" | A name, an address, a contact and one free line. Nothing about a licence, a dispute resolution scheme or a complaints process |
 
 ### 1.2 Is the project ready
@@ -99,7 +101,7 @@ How to use this document:
 
 **Tables, yes. A run, one.**
 
-- Tables: the fact find of a Customer and its goals, the questionnaires of a Tenant and the answers of a Customer, the advice records with their recommendations, what was disclosed and when, the review reasons. Each is locked in the spec of its item, not here. The tables of the fact find exist (AD1, script `0094`).
+- Tables: the fact find of a Customer and its goals, the questionnaires of a Tenant and the answers of a Customer, the advice records with their recommendations, what was disclosed and when, the review reasons. Each is locked in the spec of its item, not here. The tables of the fact find (AD1, script `0094`) and of the questionnaire and the answers (AD2, script `0095`) exist.
 - A run: a daily look for a reason to review advice (AD10), on the `worker`.
 - No port and no outside party.
 
@@ -195,7 +197,7 @@ One Customer, a single person aged 40, from the first meeting to the first revie
 | --- | --- | --- | --- |
 | 1 | Adviser | Meets the Customer. Records the nature and scope: "an investment plan for retirement savings held on the platform; no advice on insurance, debt or property". Marks the disclosure of r 229D as given, by email | An advice record in preparation; a disclosure line with its day and channel |
 | 1 | Adviser | Writes the fact find: income, spending, a mortgage, savings of $50,000 to bring to the platform, one goal "retire at 65", able to add $6,000 a year | Fact find, version 1 |
-| 1 | Adviser | Enters the Customer's answers to the firm's 7 questions. The platform adds the scores: 15 + 0 + 40 + 15 + 5 + 7 + 4 = 86, which the firm's ranges read as "Growth" | Answers, the questionnaire version, the score 86, the profile "Growth" |
+| 1 | Adviser | Enters the Customer's answers to the ten questions of the starting questionnaire (risk-profiles §4.3). The platform adds the scores of the seven tolerance answers: 3 + 3 + 3 + 4 + 1 + 3 + 2 = 19, which the ranges read as "Growth". None of the three capacity answers sets a ceiling. The Adviser sets that profile | A risk profile assessment: the answers, the questionnaire version, the score 19, the profile "Growth" |
 | 3 | Adviser | Recommends the portfolio "Growth 80/20" for a new Custodial account, with the reasons, the risks, and one alternative considered. The portfolio suits "Growth", so there is no mark | A recommendation line |
 | 3 | Platform | Projects the goal with the starting assumptions of the firm (return 4.5%, contributions growing 3.5%, inflation 2%): $535,585 at 65, which is $326,000 in today's dollars, or about $270 a week to age 90 | A projection with its assumptions |
 | 3 | Adviser | Gives the advice. The platform makes the advice document; the Customer reads it in the Customer Portal | The advice record, given; a stored PDF |
@@ -227,6 +229,7 @@ AD1 to AD10 have an order (§9). AD11 to AD18 are candidates: each is worth doin
 - **Depends on:** nothing. It can run beside AD1.
 - **Also decide:** Q6 (who writes a questionnaire, and that a version in use never changes); Q7 (the list of profiles and its starting names); whether the starting questionnaire is the public example of §2 or an invented one (recommended: invented, with the same shape; the example is another publisher's text); whether time horizon and capacity for loss are questions or separate facts that cap the profile (recommended since the guide of §2 was read: separate facts that cap it, since one sum lets a high tolerance hide a low capacity); how long a profile is good for (AD10).
 - **Reads before the spec:** S8; S14, of which the scoring table and the decision rules were read and the rest was not. Its questions are copyright: the starting questionnaire is not made from them.
+- **Spec:** [risk-profiles.md](../features/risk-profiles.md) (`accepted`, 2026-12-22; landed 2026-12-22). What it decides: one versioned risk questionnaire per Tenant, which holds the firm's list of 2 to 10 risk profiles from the least risk to the most and 1 to 40 questions: tolerance questions, whose answers have a score that is added up, and capacity questions, whose answers may set a ceiling, the highest profile the answer allows. Every write is a new version and a version never changes; a Tenant that has written none has an invented starting questionnaire as version 1. A risk profile assessment of a Customer keeps one answer to each question of one version with the day the Customer gave them, the score, the profile of the score, the ceiling and the worked-out profile, which is the lower of the two, and the profile a person set: the worked-out one, or another with a reason. It is recorded whole, never changed, kept for good and withdrawn with a note when it was wrong; the risk profile of a Customer is that of the assessment in force with the latest stated day. A preview works out what answers give and stores nothing. A SystemAdmin writes the questionnaire on a sub-resource of the Tenant; the Customer's Adviser and a TenantAdmin record and withdraw with the Customer permissions of today; a ComplianceOfficer reads with `due-diligence.manage`; the Customer reads their own assessments. Nothing compares a profile with a portfolio, nothing expires, and a profile above the ceiling is marked and not refused. Ten routes, one script with six tables; no permission, event, job, page or seed. S14 was read in full for it and S8 again. It answers the item's "Also decide": an invented starting questionnaire (its point 4), and time horizon and capacity for loss as capacity questions that cap the profile (its point 6); how long a profile is good for stays with AD10. It refines Q6 and Q7 in two places, confirmed as its points 1 and 2: the list of profiles is part of a version of the questionnaire and not a setting of its own, and a version takes effect when it is written and has no date. Its twenty-two points were confirmed as recommended on 2026-12-22.
 
 ### AD3. What a portfolio is for
 
@@ -339,19 +342,19 @@ Every answer was **confirmed** on 2026-12-22 as recommended. The spec named in t
 | Q1 | Does the platform record advice a person gave, or does it also recommend? | It records. It works out a score, a mark and a projection, and a person recommends (P1). Advice by the platform is AD17 | AD4 |
 | Q2 | Is the firm of a Tenant a financial advice provider, a DIMS provider or both, and which duties does the plan serve? | The plan serves the duties of advice. Whatever the licence, advice to enter a discretionary service comes from an adviser (§2), so a recommendation of a portfolio is advice in both cases. The documents of the discretionary service itself are AD12. The legal question stays the firm's, as rebalances §11 says of the licence | AD4; AD12 |
 | Q3 | Does advice belong to a Customer or to an account? | To a Customer. A recommendation inside it names an account, or a new one. A goal may be served by several accounts | AD4 |
-| Q4 | Who writes and who reads? | The Customer's Adviser and a TenantAdmin write, with the scope of the Customer routes. A ComplianceOfficer reads, since they read every Customer of the firm. The Customer reads their own (P4). No new role | AD1 (fact-finds R1, R2, R27: no new permission either) |
+| Q4 | Who writes and who reads? | The Customer's Adviser and a TenantAdmin write, with the scope of the Customer routes. A ComplianceOfficer reads, since they read every Customer of the firm. The Customer reads their own (P4). No new role | AD1 (fact-finds R1, R2, R27: no new permission either); AD2 (risk-profiles R1 to R3: no new permission) |
 | Q5 | Does advice need a second person? | No. The duty is on the person who advises, and nothing read asks for a second. A Tenant setting may ask that a TenantAdmin looks at an advice record the platform marked before it is given, as part of the firm's oversight | AD4 |
-| Q6 | Who writes a questionnaire and the other settings, and how does a version work? | A SystemAdmin with the Tenant, in the Back Office, as the due diligence settings are. A questionnaire and a set of assumptions have dated versions that never change once used, as a fee schedule has. Moving the writing to a TenantAdmin is a later choice | AD2 |
-| Q7 | Which risk profiles exist? | An ordered list of the Tenant, 2 to 10 names, starting with Defensive, Conservative, Balanced, Growth and Aggressive, and said to be only a start. A name that leaves the list stays on the records that used it | AD2 |
+| Q6 | Who writes a questionnaire and the other settings, and how does a version work? | A SystemAdmin with the Tenant, in the Back Office, as the due diligence settings are. A questionnaire and a set of assumptions have dated versions that never change once used, as a fee schedule has. Moving the writing to a TenantAdmin is a later choice | AD2 (risk-profiles R1, R3, R6, R12: a SystemAdmin writes the questionnaire on a sub-resource of the Tenant. Refined: every write is a new version with a number, in effect at once and with no date) |
+| Q7 | Which risk profiles exist? | An ordered list of the Tenant, 2 to 10 names, starting with Defensive, Conservative, Balanced, Growth and Aggressive, and said to be only a start. A name that leaves the list stays on the records that used it | AD2 (risk-profiles R5, R9, R13. Refined: the list is part of a version of the questionnaire, and each profile has a description) |
 | Q8 | Is an assignment without advice refused? | Marked. A Tenant setting, off to start, refuses an assignment that names no advice record given to that Customer for that account and portfolio within so many months. An assignment made before the setting was on stays | AD5 |
 | Q9 | Which method and assumptions does a projection use? | One figure by the formulas of Schedule 7A of the Regulations, in today's dollars. The assumptions are the Tenant's, dated, starting with that Schedule's values per profile. The document says they are assumptions and whose | AD9 |
 | Q10 | Is the fact find a part of the due diligence record? | No. Its own record, with its own readers and versions (P3). A page may show both to a person who may read both; nothing is copied from one to the other | AD1 (fact-finds R4, R8) |
-| Q11 | What does a Customer read? | Their fact find, answers, profile, advice records and documents, and the disclosure lines. Not the internal notes of an Adviser, if a spec adds any | AD1 (fact-finds R27: all of the fact find, and no internal note is added); AD6 |
+| Q11 | What does a Customer read? | Their fact find, answers, profile, advice records and documents, and the disclosure lines. Not the internal notes of an Adviser, if a spec adds any | AD1 (fact-finds R27: all of the fact find, and no internal note is added); AD2 (risk-profiles R31: all of an assessment but who recorded it; no withdrawn one, and not the questionnaire); AD6 |
 | Q12 | How is the Customer's decision recorded? | By the Adviser: accepted, declined or in part, with the day, the channel and a note (P9). The Customer's own tick is AD11 | AD4 |
 | Q13 | What about External accounts? | They count in the financial situation through the net worth read. A recommendation the platform can act on names a Custodial account. Advice about what is held elsewhere is text in the free part | AD1 (fact-finds R10, R22); AD4 |
 | Q14 | How long are the records kept? | Nothing is removed. A spec states the 7 years of §2 as the minimum and shows no keep-until day until KY16 decides what a removal is | AD4 |
-| Q15 | Which words? | Customer, not client. Risk profile for advice; risk rating stays the anti-money laundering word. Advice record and advice document; "statement of advice" is not used | AD1 (fact-finds §11, "Found while writing"; its four glossary terms); glossary |
-| Q16 | Does a company or a trust get advice? | The order is built for a Customer who is one person. A company or a trust may have a fact find in text and an advice record; a risk profile of an entity is decided when a spec needs it | AD1 (fact-finds R4); AD2 |
+| Q15 | Which words? | Customer, not client. Risk profile for advice; risk rating stays the anti-money laundering word. Advice record and advice document; "statement of advice" is not used | AD1 (fact-finds §11, "Found while writing"; its four glossary terms); AD2 (risk-profiles R5, R20, R33; its four glossary terms); glossary |
+| Q16 | Does a company or a trust get advice? | The order is built for a Customer who is one person. A company or a trust may have a fact find in text and an advice record; a risk profile of an entity is decided when a spec needs it | AD1 (fact-finds R4); AD2 (risk-profiles R4: the same assessment for a company or a trust, with a note that says who answered) |
 | Q17 | Who is the person who advised, later? | The advice record keeps the id and the name of the Adviser at that moment, as a due diligence decision does (due-diligence-decision R20). The platform keeps no history of a Customer's Advisers | AD4 |
 | Q18 | Is the advice document stored? | Yes, once, for good, by the report pipeline. It is what the Customer was given, and the snapshot of the advice record is what it was made from | AD8 |
 | Q19 | May an order on an unassigned account name an advice record? | An optional link, with no mark and no stop, in AD5. Whether an order was the Customer's own instruction is not asked | AD5 |
@@ -378,7 +381,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | AD1 the fact find | — | [features/fact-finds.md](../features/fact-finds.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty points confirmed as recommended. Accepted without the Act (its point 1), which was read later the same day and changes no rule of it |
-| 2 | AD2 the risk profile | — | — | not started |
+| 2 | AD2 the risk profile | — | [features/risk-profiles.md](../features/risk-profiles.md) | accepted (2026-12-22); landed (2026-12-22). Its twenty-two points confirmed as recommended. It refines Q6 and Q7 (its points 1 and 2) |
 | 3 | AD3 what a portfolio is for | The asset category that reports-roadmap F5 lacks | — | not started |
 | 4 | AD4 the advice record | "Advice documents / SoA" of function-plan §7, as a record | — | not started |
 | 5 | AD5 an assignment that follows advice | The history of assignments that future-plans §16 waits for | — | not started |
@@ -390,7 +393,7 @@ Each step depends only on earlier steps.
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 
-Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). No other item has a spec, so nothing else may be built. This plan asked that the Act is read before that spec. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
+Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is accepted and landed, [features/fact-finds.md](../features/fact-finds.md). AD2 is accepted and landed, [features/risk-profiles.md](../features/risk-profiles.md). No other item has a spec, so nothing else may be built. This plan asked that the Act is read before the spec of AD1. It was not held then, and the spec was accepted without it (its §11, point 1). The Act was obtained and read later on the same day: §2 and §6 follow it, no rule of AD1 changes, and §8.1 names two points to settle, one in AD4 and one in AD13. What AD4 waited for in §11.1 is now held.
 
 ---
 
@@ -399,7 +402,7 @@ Where the plan stands (2026-12-22): the answers of §8 are confirmed. AD1 is acc
 | Item | Documents |
 | --- | --- |
 | AD1 | customers, api-design, domain-model, database-design, glossary, function-plan §7, bff-adviser-portal, bff-customer-portal |
-| AD2 | tenants (two settings), api-design, glossary |
+| AD2 | tenants (one sub-resource), customers, compliance-role, fact-finds, api-design, domain-model, database-design, glossary, bff-adviser-portal, bff-customer-portal |
 | AD3 | portfolios, instruments, adviser-portal-portfolios, back-office-instruments, glossary |
 | AD4 | customers, api-design (permissions), domain-model, database-design, glossary, function-plan §7 |
 | AD5 | portfolios, rebalances §11, orders, adviser-portal-portfolios, performance-roadmap §7 |

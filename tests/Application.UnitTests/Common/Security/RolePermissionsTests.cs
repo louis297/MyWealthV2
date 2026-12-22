@@ -423,4 +423,23 @@ public class RolePermissionsTests
             [UserRole.TenantAdmin, UserRole.Adviser, UserRole.Customer, UserRole.ComplianceOfficer], ignoreOrder: true);
         readers.ShouldAllBe(role => RolePermissions.Has(role, Policies.AccountsRead, complianceReserved));
     }
+
+    /// <summary>Risk-profiles R1, R2: the roles that hold a permission the routes of a questionnaire and of an assessment
+    /// name.</summary>
+    [Test]
+    public void TheRiskProfileRoutes_AreOpenToTheRolesTheSpecNames([Values] bool complianceReserved)
+    {
+        string[] record = [Policies.CustomersManage, Policies.CustomersManageOwn];
+
+        Holders(Policies.TenantsManage).ShouldBe([UserRole.SystemAdmin]);
+        Holders(record).ShouldBe([UserRole.TenantAdmin, UserRole.Adviser], ignoreOrder: true);
+        Holders([Policies.TenantsManage, .. record]).ShouldBe(
+            [UserRole.SystemAdmin, UserRole.TenantAdmin, UserRole.Adviser], ignoreOrder: true);
+        Holders([Policies.DueDiligenceManage, .. record]).ShouldBe(
+            [UserRole.TenantAdmin, UserRole.Adviser, UserRole.ComplianceOfficer], ignoreOrder: true);
+
+        List<UserRole> Holders(params string[] policies) => Enum.GetValues<UserRole>()
+            .Where(role => policies.Any(policy => RolePermissions.Has(role, policy, complianceReserved)))
+            .ToList();
+    }
 }

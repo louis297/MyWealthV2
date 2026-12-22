@@ -25,6 +25,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-22 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-22 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-22 | [Rebalance through orders](features/rebalances.md) | accepted | features |
+| 2026-12-22 | [Risk profiles](features/risk-profiles.md) | accepted | features |
+| 2026-12-22 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-22 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-22 | [Future plans](future-plans.md) | note | . |
 | 2026-12-22 | [Glossary](glossary.md) | accepted | . |
@@ -54,7 +56,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Electronic identity checks](features/due-diligence-identity-checks.md) | accepted | features |
 | 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
-| 2026-12-18 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-12-17 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2026-12-17 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |

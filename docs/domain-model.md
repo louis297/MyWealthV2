@@ -1073,6 +1073,24 @@ Invariants: an arrangement, the verifications and the files that name it are of 
 
 Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fact find has at least one version, and in this slice exactly one; a part that holds content has a stated day, and a part with no stated day holds nothing; a situation with a stated day holds a line, savings per year or a note; a goals part with a stated day holds 1 to 20 goals, and a version names a goal at most once and only a goal of its own fact find; an amount has a currency. `Missing()` and `Totals()` read the working version and nothing else. The net worth that the reads show beside a fact find is not part of it. No domain event.
 
+### 8.43 Risk profile (accepted and landed 2026-12-22 — risk-profiles slice)
+
+[features/risk-profiles.md](features/risk-profiles.md) §5. The firm's risk questionnaire, and what a Customer answered to it. It is beside the `User`, the fact find of §8.42 and the due diligence record of §8.31, and reads and changes none of them. A risk profile is not the `RiskRating` of a due diligence decision.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `RiskQuestionnaireVersion` | Aggregate, never changed once created | Tenant, `Number`, `Name`, its profiles and its questions. `Starting(tenant)` is version 1, the starting questionnaire. `Write(tenant, number, content)` holds the shape. `Outcome(answers)` adds up the scores, reads the profile of the sum, finds the ceiling and gives the worked-out profile |
+| `RiskQuestionnaireContent` | Value | What a write carries: the name, the profiles and the questions. `Refusals()` holds the shape with every message; `Starting` is the starting questionnaire |
+| `RiskQuestionnaireProfile` | Entity, child of a version | `Position`, `Name`, `Description`, `ScoreFrom` (`int?`): the lowest sum that gives the profile, or none |
+| `RiskQuestionnaireQuestion` | Entity, child of a version | `Number`, `Kind`, `Text`, its answers |
+| `RiskQuestionnaireAnswer` | Entity, child of a question | `Number`, `Text`, `Score` (`int?`), the profile that is its ceiling, or none |
+| `RiskOutcome` | Value object | `Score`, `ScoreProfile`, `Ceiling`, `CeilingFrom`, `WorkedOutProfile` |
+| `RiskProfileAssessment` | Aggregate, none, one or many per Customer | Tenant, Customer, the version, the chosen answers, `StatedOn`, the outcome as it was worked out, the profile set, `Reason`, `Note`, who recorded it and when, the withdrawal, `RowVersion`. `Record(…)` creates it whole; `Withdraw(by, at, note)` is its one change. `Departure()` and `AboveCeiling()` are the marks |
+| `RiskQuestionKind` | Enum | `Tolerance`, `Capacity` |
+| `RiskProfileDeparture` | Enum | `None`, `Lower`, `Higher` |
+
+Invariants: a version belongs to one Tenant, its number is used once there and the numbers have no gap; it has 2 to 10 profiles with names used once and 1 to 40 questions, at least one of them a tolerance question, each with 2 to 6 answers; a tolerance answer has a score and no ceiling, and a capacity answer has no score and a ceiling that is a profile of its own version or none; among the profiles that have a `ScoreFrom` the first has 0 and the values rise with the position; a version that exists is never changed. An assessment and its Customer are of one Tenant, and its version is of that Tenant; it has exactly one answer for each question of its version; its outcome is what `Outcome` gives for its answers; it has a reason exactly when its profile is not its worked-out profile; it is withdrawn at most once, with a person, a time and a note. `Outcome`, `Departure()` and `AboveCeiling()` read the version and the assessment and nothing else. Which assessment of a Customer is the current one is worked out at a read and is not stored. No domain event.
+
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1221,3 +1239,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-17 | Due diligence done by someone else landed (§8.41; [features/due-diligence-reliance.md](features/due-diligence-reliance.md)): `RelianceArrangement` (`Create`, `Change`, `End`, `RefusalsOf`, `ChangeRefusalsOf`, `EndRefusalsOf`; `InForce` and `Status`, worked out from the end, with `RelianceArrangementStatus`); `IdentityVerification` keeps `RelianceArrangementId` and `RelianceFirmName` and the request and receipt of its records (`RequestRecords`, `ReceiveRecords`, `RecordsState`); `IdentityVerificationDocument.WithRecords`; `DueDiligenceReviewReason.RaiseRelianceEnded`; `DueDiligenceFileExport.RecordReliance` with `Form`. No event |
 | 2026-12-22 | Fact find (§8.42): `FactFind` with `FactFindVersion`, `FactFindLine`, `FactFindGoal` and `FactFindGoalStatement`; `FactFindLineKind`, `GoalImportance`, `FactFindPart`. Accepted, not landed. No event ([features/fact-finds.md](features/fact-finds.md)) |
 | 2026-12-22 | The fact find landed (§8.42; [features/fact-finds.md](features/fact-finds.md)) as written. What a write carries is `FactFindContent`, whose `Refusals()` holds the shape of the four parts; `FactFind.GoalIdRefusal` refuses an id that is no goal of the fact find. A new order of the goals takes positions no stored row has |
+| 2026-12-22 | Risk profile (§8.43): `RiskQuestionnaireVersion` with `RiskQuestionnaireProfile`, `RiskQuestionnaireQuestion` and `RiskQuestionnaireAnswer`; `RiskQuestionnaireContent`, `RiskOutcome`; `RiskProfileAssessment`; `RiskQuestionKind`, `RiskProfileDeparture`. Accepted, not landed. No event ([features/risk-profiles.md](features/risk-profiles.md)) |
+| 2026-12-22 | The risk profile landed (§8.43; [features/risk-profiles.md](features/risk-profiles.md)) as written. `RiskQuestionnaireVersion.AnswersRefusal` and `RiskProfileAssessment.Refusals` say what cannot be recorded, each with its field and its message (`RiskProfileRefusal`); `Record` throws on the same refusals |

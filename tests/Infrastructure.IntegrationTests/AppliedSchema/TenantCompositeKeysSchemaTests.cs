@@ -901,6 +901,50 @@ public class TenantCompositeKeysSchemaTests
             FactFindRows() + FactFindVersionGoalRow(version: "@{p}_ffversion")),
         ("FK_FactFindVersionGoals_FactFindGoals_TenantId_GoalId", "FactFindGoals",
             FactFindRows() + FactFindVersionGoalRow(goal: "@{p}_ffgoal")),
+        ("FK_RiskQuestionnaireProfiles_RiskQuestionnaireVersions_TenantId_VersionId", "RiskQuestionnaireVersions", RiskProfileRows() + """
+            INSERT INTO [RiskQuestionnaireProfiles] ([TenantId], [VersionId], [Position], [Name])
+            VALUES (@a_tenant, @{p}_rqversion, 5, N'Other');
+            """),
+        ("FK_RiskQuestionnaireQuestions_RiskQuestionnaireVersions_TenantId_VersionId", "RiskQuestionnaireVersions", RiskProfileRows() + """
+            INSERT INTO [RiskQuestionnaireQuestions] ([TenantId], [VersionId], [Number], [Kind], [Text])
+            VALUES (@a_tenant, @{p}_rqversion, 5, 0, N'What?');
+            """),
+        ("FK_RiskQuestionnaireAnswers_RiskQuestionnaireQuestions_TenantId_QuestionId", "RiskQuestionnaireQuestions", RiskProfileRows() + """
+            INSERT INTO [RiskQuestionnaireAnswers] ([TenantId], [QuestionId], [Number], [Text], [Score])
+            VALUES (@a_tenant, @{p}_rqquestion, 5, N'That.', 1);
+            """),
+        ("FK_RiskQuestionnaireAnswers_RiskQuestionnaireProfiles_TenantId_CeilingProfileId", "RiskQuestionnaireProfiles", RiskProfileRows() + """
+            INSERT INTO [RiskQuestionnaireAnswers] ([TenantId], [QuestionId], [Number], [Text], [CeilingProfileId])
+            VALUES (@a_tenant, @a_rqquestion, 5, N'That.', @{p}_rqprofile);
+            """),
+        ("FK_RiskProfileAssessments_Users_TenantId_CustomerId", "Users",
+            RiskProfileRows() + RiskProfileAssessmentRow(customer: "@{p}_customer")),
+        ("FK_RiskProfileAssessments_Users_TenantId_RecordedByUserId", "Users",
+            RiskProfileRows() + RiskProfileAssessmentRow(recordedBy: "@{p}_adviser")),
+        ("FK_RiskProfileAssessments_Users_TenantId_WithdrawnByUserId", "Users",
+            RiskProfileRows() + RiskProfileAssessmentRow(withdrawnBy: "@{p}_adviser")),
+        ("FK_RiskProfileAssessments_RiskQuestionnaireVersions_TenantId_VersionId", "RiskQuestionnaireVersions",
+            RiskProfileRows() + RiskProfileAssessmentRow(version: "@{p}_rqversion")),
+        ("FK_RiskProfileAssessments_RiskQuestionnaireProfiles_TenantId_ScoreProfileId", "RiskQuestionnaireProfiles",
+            RiskProfileRows() + RiskProfileAssessmentRow(scoreProfile: "@{p}_rqprofile")),
+        ("FK_RiskProfileAssessments_RiskQuestionnaireProfiles_TenantId_CeilingProfileId", "RiskQuestionnaireProfiles",
+            RiskProfileRows() + RiskProfileAssessmentRow(ceiling: "@{p}_rqprofile")),
+        ("FK_RiskProfileAssessments_RiskQuestionnaireProfiles_TenantId_WorkedOutProfileId", "RiskQuestionnaireProfiles",
+            RiskProfileRows() + RiskProfileAssessmentRow(workedOut: "@{p}_rqprofile")),
+        ("FK_RiskProfileAssessments_RiskQuestionnaireProfiles_TenantId_ProfileId", "RiskQuestionnaireProfiles",
+            RiskProfileRows() + RiskProfileAssessmentRow(profile: "@{p}_rqprofile")),
+        ("FK_RiskProfileAssessmentAnswers_RiskProfileAssessments_TenantId_AssessmentId", "RiskProfileAssessments", RiskProfileRows() + """
+            INSERT INTO [RiskProfileAssessmentAnswers] ([AssessmentId], [QuestionId], [AnswerId], [TenantId])
+            VALUES (@{p}_rpassessment, @a_rqquestion, @a_rqanswer, @a_tenant);
+            """),
+        ("FK_RiskProfileAssessmentAnswers_RiskQuestionnaireQuestions_TenantId_QuestionId", "RiskQuestionnaireQuestions", RiskProfileRows() + """
+            INSERT INTO [RiskProfileAssessmentAnswers] ([AssessmentId], [QuestionId], [AnswerId], [TenantId])
+            VALUES (@a_rpassessment, @{p}_rqquestion, @a_rqanswer, @a_tenant);
+            """),
+        ("FK_RiskProfileAssessmentAnswers_RiskQuestionnaireAnswers_TenantId_AnswerId", "RiskQuestionnaireAnswers", RiskProfileRows() + """
+            INSERT INTO [RiskProfileAssessmentAnswers] ([AssessmentId], [QuestionId], [AnswerId], [TenantId])
+            VALUES (@a_rpassessment, @a_rqquestion, @{p}_rqanswer, @a_tenant);
+            """),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1483,6 +1527,50 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary>Version 1 of the risk questionnaire of each tenant (<c>@{prefix}_rqversion</c>) with a profile
+    /// (<c>@{prefix}_rqprofile</c>), a question (<c>@{prefix}_rqquestion</c>) and an answer (<c>@{prefix}_rqanswer</c>), and an
+    /// assessment of its Customer (<c>@{prefix}_rpassessment</c>; script 0095).</summary>
+    private static string RiskProfileRows() =>
+        string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [RiskQuestionnaireVersions] ([TenantId], [Number], [Name], [Created], [CreatedBy])
+            VALUES (@{prefix}_tenant, 1, N'Starting example', SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_rqversion int = SCOPE_IDENTITY();
+            INSERT INTO [RiskQuestionnaireProfiles] ([TenantId], [VersionId], [Position], [Name], [ScoreFrom])
+            VALUES (@{prefix}_tenant, @{prefix}_rqversion, 0, N'Defensive', 0);
+            DECLARE @{prefix}_rqprofile int = SCOPE_IDENTITY();
+            INSERT INTO [RiskQuestionnaireQuestions] ([TenantId], [VersionId], [Number], [Kind], [Text])
+            VALUES (@{prefix}_tenant, @{prefix}_rqversion, 1, 0, N'What?');
+            DECLARE @{prefix}_rqquestion int = SCOPE_IDENTITY();
+            INSERT INTO [RiskQuestionnaireAnswers] ([TenantId], [QuestionId], [Number], [Text], [Score])
+            VALUES (@{prefix}_tenant, @{prefix}_rqquestion, 1, N'That.', 0);
+            DECLARE @{prefix}_rqanswer int = SCOPE_IDENTITY();
+
+            """))
+        + RiskProfileAssessmentRow() + "DECLARE @a_rpassessment int = SCOPE_IDENTITY();\n"
+        + RiskProfileAssessmentRow().Replace("@a_", "@b_", StringComparison.Ordinal)
+        + "DECLARE @b_rpassessment int = SCOPE_IDENTITY();\n";
+
+    /// <summary>An assessment, with the reason and the withdrawal that its CHECKs ask for.</summary>
+    private static string RiskProfileAssessmentRow(
+        string customer = "@a_customer",
+        string version = "@a_rqversion",
+        string scoreProfile = "@a_rqprofile",
+        string ceiling = "NULL",
+        string workedOut = "@a_rqprofile",
+        string profile = "@a_rqprofile",
+        string recordedBy = "@a_adviser",
+        string withdrawnBy = "NULL") => $"""
+        INSERT INTO [RiskProfileAssessments]
+            ([PublicId], [TenantId], [CustomerId], [VersionId], [StatedOn], [Score], [ScoreProfileId], [CeilingProfileId],
+             [WorkedOutProfileId], [ProfileId], [Reason], [RecordedByUserId], [RecordedAt],
+             [WithdrawnByUserId], [WithdrawnAt], [WithdrawalNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, {version}, '2026-12-23', 0, {scoreProfile}, {ceiling},
+                {workedOut}, {profile}, CASE WHEN {profile} <> {workedOut} THEN N'Agreed.' END, {recordedBy}, SYSDATETIMEOFFSET(),
+                {withdrawnBy}, CASE WHEN {withdrawnBy} IS NOT NULL THEN SYSDATETIMEOFFSET() END,
+                CASE WHEN {withdrawnBy} IS NOT NULL THEN N'Twice.' END, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
     /// <summary>A fact find (<c>@{prefix}_factfind</c>) with version 1 (<c>@{prefix}_ffversion</c>) and a goal
     /// (<c>@{prefix}_ffgoal</c>) of the Customer of each tenant (script 0094).</summary>
     private static string FactFindRows() =>
@@ -1897,7 +1985,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
