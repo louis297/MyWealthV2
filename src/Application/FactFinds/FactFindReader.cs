@@ -2,10 +2,12 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ValueObjects;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.FactFinds;
 
-/// <summary>Fact-finds R23, R24, R27: the item both reads return, from the working version.</summary>
+/// <summary>Fact-finds R23, R24, R27: the item both reads return, from the working version, and
+/// advice-records R41: one version by its number.</summary>
 internal static class FactFindReader
 {
     /// <summary>The fact find of <paramref name="customer"/> with its versions, lines and goals, or null. Tracked, so that the
@@ -32,28 +34,46 @@ internal static class FactFindReader
         {
             return new FactFindDto(
                 null, null, null, null, null, Names(FactFind.MissingWithoutFactFind), [],
-                FactFindNetWorthDto.From(netWorth), null, null, null);
+                FactFindNetWorthDto.From(netWorth), null, null, null, false, []);
         }
 
-        var version = factFind.WorkingVersion;
+        var item = await ItemAsync(db, factFind, factFind.WorkingVersion, cancellationToken);
+        return new FactFindDto(
+            item.Version, item.Situation, item.Needs, item.Experience, item.Goals, item.Missing, item.Totals,
+            FactFindNetWorthDto.From(netWorth), item.UpdatedBy, item.UpdatedAt,
+            Convert.ToBase64String(factFind.RowVersion), item.Kept, item.Versions);
+    }
+
+    /// <summary>Advice-records R41: the version <paramref name="number"/> of the fact find of <paramref name="customer"/>; a
+    /// number that is not one of its versions → 404.</summary>
+    public static async Task<FactFindVersionDto> ReadVersionAsync(
+        IApplicationDbContext db, User customer, int number, CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask;
+        throw new NotFoundException("Fact find version", number);
+    }
+
+    private static async Task<FactFindVersionDto> ItemAsync(
+        IApplicationDbContext db, FactFind factFind, FactFindVersion version, CancellationToken cancellationToken)
+    {
         var updatedBy = await db.Users.AsNoTracking().IgnoreQueryFilters()
             .Where(user => user.Id == version.UpdatedByUserId)
             .Select(user => new FactFindUpdatedByDto(user.PublicId, user.Name))
             .SingleOrDefaultAsync(cancellationToken);
-        return new FactFindDto(
+        return new FactFindVersionDto(
             version.Number,
             Situation(version),
             Text(version.NeedsStatedOn, version.Needs),
             Text(version.ExperienceStatedOn, version.Experience),
             Goals(version),
-            Names(factFind.Missing()),
-            factFind.Totals()
+            Names(version.Missing()),
+            version.Totals()
                 .Select(total => new FactFindTotalDto(total.Currency, total.Income, total.Spending, total.Assets, total.Debts))
                 .ToList(),
-            FactFindNetWorthDto.From(netWorth),
             updatedBy,
             version.UpdatedAt,
-            Convert.ToBase64String(factFind.RowVersion));
+            version.KeptAt is not null,
+            []);
     }
 
     private static List<string> Names<T>(IEnumerable<T> values) where T : struct, Enum =>

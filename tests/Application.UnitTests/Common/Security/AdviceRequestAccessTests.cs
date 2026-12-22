@@ -18,6 +18,7 @@ public class AdviceRequestAccessTests
     private static readonly TestCaseData[] Requests =
     [
         Case(typeof(GetCustomerFactFindQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(GetCustomerFactFindVersionQuery), [Policies.AdviceRead], Readers),
         Case(typeof(SaveCustomerFactFindCommand), [Policies.AdviceManage], Writers),
         Case(typeof(GetCustomerRiskProfileQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileAssessmentQuery), [Policies.AdviceRead], Readers),

@@ -3,7 +3,8 @@ using MyWealthV2.Application.NetWorth;
 namespace MyWealthV2.Application.FactFinds;
 
 /// <summary>Fact-finds R23, R24: the staff item. For a Customer with no fact find the version, the four parts and the last
-/// three fields are <c>null</c>.</summary>
+/// three fields before <see cref="Kept"/> are <c>null</c>. Advice-records R41: <see cref="Kept"/> is <c>true</c> when given
+/// advice rests on the working version and the next write starts a new one.</summary>
 public sealed record FactFindDto(
     int? Version,
     FactFindSituationDto? Situation,
@@ -15,7 +16,9 @@ public sealed record FactFindDto(
     FactFindNetWorthDto NetWorth,
     FactFindUpdatedByDto? UpdatedBy,
     DateTimeOffset? UpdatedAt,
-    string? RowVersion);
+    string? RowVersion,
+    bool Kept,
+    IReadOnlyList<FactFindVersionLineDto> Versions);
 
 /// <summary>Fact-finds R27: the Customer's own item, the staff item without who wrote it and without the row version.</summary>
 public sealed record MyFactFindDto(
@@ -27,7 +30,41 @@ public sealed record MyFactFindDto(
     IReadOnlyList<string> Missing,
     IReadOnlyList<FactFindTotalDto> Totals,
     FactFindNetWorthDto NetWorth,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    bool Kept,
+    IReadOnlyList<FactFindVersionLineDto> Versions);
+
+/// <summary>Advice-records R41: one version by its number, the staff item without the net worth, which is on the advice that
+/// rests on the version, and without the row version.</summary>
+public sealed record FactFindVersionDto(
+    int Version,
+    FactFindSituationDto? Situation,
+    FactFindTextDto? Needs,
+    FactFindTextDto? Experience,
+    FactFindGoalsDto? Goals,
+    IReadOnlyList<string> Missing,
+    IReadOnlyList<FactFindTotalDto> Totals,
+    FactFindUpdatedByDto? UpdatedBy,
+    DateTimeOffset UpdatedAt,
+    bool Kept,
+    IReadOnlyList<FactFindVersionLineDto> Versions);
+
+/// <summary>Advice-records R41: one version of the Customer's own fact find, without who wrote it.</summary>
+public sealed record MyFactFindVersionDto(
+    int Version,
+    FactFindSituationDto? Situation,
+    FactFindTextDto? Needs,
+    FactFindTextDto? Experience,
+    FactFindGoalsDto? Goals,
+    IReadOnlyList<string> Missing,
+    IReadOnlyList<FactFindTotalDto> Totals,
+    DateTimeOffset UpdatedAt,
+    bool Kept,
+    IReadOnlyList<FactFindVersionLineDto> Versions);
+
+/// <summary>Advice-records R41: a version of a fact find and when advice first rested on it, <c>null</c> while none
+/// does.</summary>
+public sealed record FactFindVersionLineDto(int Number, DateTimeOffset? KeptAt);
 
 /// <summary>Fact-finds §4.3: the financial situation.</summary>
 public sealed record FactFindSituationDto(

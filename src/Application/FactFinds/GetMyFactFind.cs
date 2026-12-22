@@ -32,6 +32,6 @@ public class GetMyFactFindQueryHandler(
         var item = await FactFindReader.ReadAsync(db, person, netWorth, cancellationToken);
         return new MyFactFindDto(
             item.Version, item.Situation, item.Needs, item.Experience, item.Goals, item.Missing, item.Totals,
-            item.NetWorth, item.UpdatedAt);
+            item.NetWorth, item.UpdatedAt, item.Kept, item.Versions);
     }
 }

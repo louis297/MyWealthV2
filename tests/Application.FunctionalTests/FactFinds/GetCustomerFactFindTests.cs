@@ -65,9 +65,11 @@ public class GetCustomerFactFindTests : TestBase
             item.EnumerateObject().Select(property => property.Name).Where(name => name != "netWorth").ShouldBe(
             [
                 "version", "situation", "needs", "experience", "goals", "missing", "totals", "updatedBy", "updatedAt",
-                "rowVersion"
+                "rowVersion", "kept", "versions"
             ]);
             item.GetProperty("version").GetInt32().ShouldBe(1);
+            item.GetProperty("kept").GetBoolean().ShouldBeFalse();
+            Versions(item).ShouldBe([(1, null)]);
             var situation = item.GetProperty("situation");
             situation.GetProperty("statedOn").GetString().ShouldBe("2026-12-23");
             situation.GetProperty("lines").EnumerateArray()

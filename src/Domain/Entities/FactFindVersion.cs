@@ -44,6 +44,10 @@ public class FactFindVersion : BaseAuditableEntity
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>Advice-records R28: when given advice first rested on this version, or null. A kept version is never changed
+    /// again.</summary>
+    public DateTimeOffset? KeptAt { get; private set; }
+
     /// <summary>The stored rows, in no order; a read takes <see cref="LinesInOrder"/>.</summary>
     public IReadOnlyList<FactFindLine> Lines => _lines;
 
@@ -57,6 +61,8 @@ public class FactFindVersion : BaseAuditableEntity
 
     internal static FactFindVersion Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
         new() { TenantId = tenantId, Number = number, UpdatedByUserId = updatedByUserId, UpdatedAt = updatedAt };
+
+    internal void Keep(DateTimeOffset keptAt) => KeptAt ??= keptAt;
 
     /// <summary>R25: replaces the four parts with <paramref name="content"/>, once it was found to be storable.
     /// <paramref name="goalOf"/> gives the goal an entry names, or a new one.</summary>
@@ -129,4 +135,30 @@ public class FactFindVersion : BaseAuditableEntity
 
     /// <summary>R16: the goals in the order they were sent.</summary>
     public IReadOnlyList<FactFindGoalStatement> GoalsInOrder() => _goals.OrderBy(goal => goal.Position).ToList();
+
+    /// <summary>R19: the parts that hold nothing, in the order of <see cref="FactFindPart"/>. The investment experience is
+    /// never among them. It says which parts hold something and nothing more (R20, R33).</summary>
+    public IReadOnlyList<FactFindPart> Missing() =>
+        FactFind.MissingWithoutFactFind.Where(part => part switch
+        {
+            FactFindPart.FinancialSituation => SituationStatedOn is null,
+            FactFindPart.Needs => NeedsStatedOn is null,
+            _ => GoalsStatedOn is null
+        }).ToList();
+
+    /// <summary>R21: the sums of the lines, one entry per currency, sorted by code. The savings per year are in no sum.</summary>
+    public IReadOnlyList<FactFindTotal> Totals() =>
+        _lines
+            .GroupBy(line => line.Amount.Currency)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new FactFindTotal(
+                group.Key,
+                SumOf(group, FactFindLineKind.Income),
+                SumOf(group, FactFindLineKind.Spending),
+                SumOf(group, FactFindLineKind.Asset),
+                SumOf(group, FactFindLineKind.Debt)))
+            .ToList();
+
+    private static decimal SumOf(IEnumerable<FactFindLine> lines, FactFindLineKind kind) =>
+        lines.Where(line => line.Kind == kind).Sum(line => line.AmountValue);
 }
