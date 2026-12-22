@@ -30,6 +30,11 @@ export function canAccessCustomers(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
 }
 
+/** adviser-portal-advice-records "Routes": advice.read, the advice records in the caller's scope. */
+export function canReadAdvice(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
 /** adviser-portal-advice "Routes": advice.manage, the forms of the tab Advice. A ComplianceOfficer reads the tab. */
 export function canWriteAdvice(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.adviser;

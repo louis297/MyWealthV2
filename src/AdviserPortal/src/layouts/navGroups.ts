@@ -22,6 +22,7 @@ import {
   ReceiptIcon,
   RefreshCwIcon,
   ScaleIcon,
+  ScrollTextIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   SplitIcon,
@@ -53,6 +54,7 @@ import {
   canManagePeriodClose,
   canManageStatementLines,
   canManageTradeSettlements,
+  canReadAdvice,
   canReadLedgerCheck,
   canReadReviewReasons,
   isComplianceOfficer,
@@ -115,6 +117,8 @@ export const navGroups: NavGroup[] = [
       },
       { to: "/accounts", label: "Accounts", icon: WalletIcon, visible: canAccessAccounts },
       { to: "/portfolios", label: "Portfolios", icon: BriefcaseIcon, visible: canAccessPortfolios },
+      // adviser-portal-advice-records AR16: no count, since nothing of an advice record waits for a second person.
+      { to: "/advice-records", label: "Advice records", icon: ScrollTextIcon, visible: canReadAdvice },
     ],
   },
   {

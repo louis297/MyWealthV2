@@ -41,6 +41,7 @@ import { CreatePortfolioPage } from "@/features/portfolios/CreatePortfolioPage";
 import { PortfolioDetailPage } from "@/features/portfolios/PortfolioDetailPage";
 import { PortfolioPurposePage } from "@/features/portfolios/PortfolioPurposePage";
 import { PortfolioEditPage } from "@/features/portfolios/PortfolioEditPage";
+import { AdviceRecordsPage } from "@/features/advice/AdviceRecordsPage";
 import { PortfoliosListPage } from "@/features/portfolios/PortfoliosListPage";
 import { ReportBatchPage, ReportsBatchesTab } from "@/features/reports/ReportBatches";
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
@@ -440,6 +441,12 @@ export const appRoutes: RouteObject[] = [
               { path: ":id", element: <RelianceArrangementPage /> },
               { path: ":id/edit", element: <RelianceArrangementForm /> },
             ],
+          },
+          {
+            // adviser-portal-advice-records "Routes": the records in the caller's scope (advice-records R39).
+            path: "/advice-records",
+            element: <RoleGate allow={[roles.tenantAdmin, roles.adviser, roles.complianceOfficer]} />,
+            children: [{ index: true, element: <AdviceRecordsPage /> }],
           },
           {
             // adviser-portal-due-diligence-review "Routes": the reasons in the caller's scope (due-diligence-review R39).

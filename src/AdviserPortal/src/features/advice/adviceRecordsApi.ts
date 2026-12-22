@@ -145,6 +145,8 @@ export type FactFindVersion = FactFindParts & {
   versions: { number: number; keptAt: string | null }[];
 };
 
+export type AdviceRecordFilters = { status?: string; decision?: string; profileMatch?: string; page?: number };
+
 type RecordArgs = { customerId: string; recordId: string };
 
 /** The page size of the reads that take every record of one Customer, who has few. */
@@ -187,6 +189,20 @@ export const adviceRecordsApi = api.injectEndpoints({
       },
       providesTags: ["AdviceRecord"],
     }),
+    getAdviceRecords: builder.query<PagedList<AdviceRecordLine>, AdviceRecordFilters>({
+      query: ({ status, decision, profileMatch, page }) => {
+        const params = new URLSearchParams();
+        for (const [name, value] of Object.entries({ status, decision, profileMatch })) {
+          if (value) {
+            params.set(name, value);
+          }
+        }
+        params.set("page", String(page ?? 1));
+        params.set("pageSize", "20");
+        return `/advice-records?${params.toString()}`;
+      },
+      providesTags: ["AdviceRecord"],
+    }),
     getAdviceRecord: builder.query<AdviceRecord, RecordArgs>({
       query: recordPath,
       providesTags: ["AdviceRecord"],
@@ -220,6 +236,7 @@ export const adviceRecordsApi = api.injectEndpoints({
 
 export const {
   useGetCustomerAdviceRecordsQuery,
+  useGetAdviceRecordsQuery,
   useGetAdviceRecordQuery,
   useCreateAdviceRecordMutation,
   useSaveAdviceRecordMutation,

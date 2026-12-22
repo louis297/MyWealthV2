@@ -8,14 +8,15 @@ import { type AdviceRecordLine, useGetCustomerAdviceRecordsQuery } from "@/featu
 import { adviceRoute, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { cn } from "cn";
 
-/** The advice records of one Customer, in the order of the read. */
-function RecordsTable({ records }: { records: AdviceRecordLine[] }) {
+/** A table of advice records in the order of the read, for the tab of one Customer and for the list of the firm. */
+export function RecordsTable({ records, withCustomer }: { records: AdviceRecordLine[]; withCustomer?: boolean }) {
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
         <Table aria-label="Advice records">
           <TableHeader>
             <TableRow>
+              {withCustomer ? <TableHead>Customer</TableHead> : null}
               <TableHead>Title</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Given on</TableHead>
@@ -27,6 +28,13 @@ function RecordsTable({ records }: { records: AdviceRecordLine[] }) {
           <TableBody>
             {records.map((record) => (
               <TableRow key={record.id}>
+                {withCustomer ? (
+                  <TableCell>
+                    <Link to={adviceRoute(record.customer.id)} className={recordLinkClass}>
+                      {record.customer.name}
+                    </Link>
+                  </TableCell>
+                ) : null}
                 <TableCell className="min-w-48 whitespace-normal">
                   <Link to={recordRoute(record.customer.id, record.id)} className={recordLinkClass}>
                     {record.title}
