@@ -1,6 +1,9 @@
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Rebalances;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -17,6 +20,7 @@ public class GetAccountPortfolioQueryHandler(IApplicationDbContext db, ICurrentU
             .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
             ?? throw new NotFoundException("Account", request.AccountId);
         var assignment = await db.AccountPortfolioAssignments.AsNoTracking()
+            .Include(row => row.AdviceLines)
             .SingleOrDefaultAsync(
                 row => row.AccountId == account.Id && row.Status == AssignmentStatus.Active,
                 cancellationToken) ?? throw new NotFoundException("Portfolio", request.AccountId);
@@ -28,10 +32,12 @@ public class GetAccountPortfolioQueryHandler(IApplicationDbContext db, ICurrentU
             .OrderByDescending(row => row.ProposedAt)
             .ThenByDescending(row => row.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        return new AccountPortfolioDto(
+        var item = new AccountPortfolioDto(
             account.PublicId,
             portfolio.PublicId,
             assignment.Status.ToString(),
+            assignment.PublicId,
+            assignment.AssignedAt,
             rebalance is null
                 ? null
                 : new AccountRebalanceDto(
@@ -42,5 +48,34 @@ public class GetAccountPortfolioQueryHandler(IApplicationDbContext db, ICurrentU
                         : null,
                     rebalance.ProposedAt,
                     rebalance.EndedAt));
+
+        // Advice-assignments R18, R20: the whole link for a holder of advice.read, the short form for a Customer.
+        if (currentUser.Holds(Policies.AdviceRead))
+        {
+            return new AccountPortfolioWithAdviceDto(
+                item,
+                AdviceLinkReader.AdviceOf(
+                    assignment,
+                    await AdviceLinkReader.OfAsync(db, assignment.AdviceLines, cancellationToken),
+                    await AdviceLinkReader.PeopleAsync(db, assignment.AdviceLines, cancellationToken)));
+        }
+
+        return currentUser.Role == UserRole.Customer
+            ? new CustomerAccountPortfolioDto(item, await CustomerAdviceAsync(assignment, portfolio, cancellationToken))
+            : item;
+    }
+
+    /// <summary>Advice-assignments R20: the advice record the portfolio follows, or null for every other status.</summary>
+    private async Task<CustomerAssignmentAdviceDto?> CustomerAdviceAsync(
+        AccountPortfolioAssignment assignment, Portfolio portfolio, CancellationToken cancellationToken)
+    {
+        var named = AdviceLinkReader.RecommendationOf(
+            assignment.AdviceLinesLatestFirst().FirstOrDefault(),
+            await AdviceLinkReader.OfAsync(db, assignment.AdviceLines, cancellationToken));
+        return named is not null && assignment.AdviceStatus(named.State) == AdviceLinkStatus.Follows
+            ? new CustomerAssignmentAdviceDto(
+                new PortfolioNameDto(portfolio.Name),
+                new AdviceRecordRefDto(named.Record.Id, named.Record.Title, named.Record.GivenOn))
+            : null;
     }
 }

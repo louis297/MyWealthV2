@@ -431,7 +431,7 @@ Beyond PK / unique constraints already listed:
 0095_risk_profiles.sql                      -- RiskQuestionnaireVersions, RiskQuestionnaireProfiles, RiskQuestionnaireQuestions, RiskQuestionnaireAnswers, RiskProfileAssessments, RiskProfileAssessmentAnswers
 0096_portfolio_purpose.sql                  -- Instruments.AssetCategoryNote, InstrumentAssetCategories; Portfolios.Description, Objective, PurposeStatedAt, PortfolioSuitedProfiles
 0097_advice_records.sql                     -- AdviceRecords, AdviceRecommendations, AdviceRecommendationGoals, AdviceDecisions; FactFindVersions.KeptAt
-0098_advice_assignments.sql                 -- not written yet (accepted 2026-12-23): AssignmentAdviceLinks; AccountPortfolioAssignments.RemovedAt, RemovedBy, RemovalKind; Tenants.AssignmentNeedsAdvice, AdviceMonths; Orders.AdviceRecordId
+0098_advice_assignments.sql                 -- AssignmentAdviceLinks; AccountPortfolioAssignments.RemovedAt, RemovedBy, RemovalKind; Tenants.AssignmentNeedsAdvice, AdviceMonths; Orders.AdviceRecordId
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -566,7 +566,7 @@ Script `0023_portfolios.sql`:
 
 - `Portfolios` — TenantId, Name, BaseCurrency (immutable), IsActive, drift / minimum-trade / cash-residual settings, PublicId, audit, RowVersion
 - `PortfolioLines` — PortfolioId, InstrumentId, TargetWeight (decimal 2 places), SortOrder. `TenantId` (copied from the Portfolio) since `0027_child_tenant_ids.sql`, [fixes/tenant-composite-keys.md](fixes/tenant-composite-keys.md).
-- `AccountPortfolioAssignments` — TenantId, AccountId, PortfolioId, Status (Active/Removed), AssignedAt, AssignedBy; filtered unique on AccountId where Status = Active; `UQ_AccountPortfolioAssignments_TenantId_Id` on `(TenantId, Id)` for the tenant composite FK from `Rebalances` (`0053`). The outcome of a rebalance is on its `Rebalances` row (§11.18): `0053` dropped `LastRebalanceAt`, `LastRebalanceStatus` and `LastRebalanceMessage` with no back-fill ([features/rebalances.md](features/rebalances.md) §6). The script of an assignment that follows advice adds `RemovedAt`, `RemovedBy` and `RemovalKind`, and the table of its advice lines (§11.42; accepted 2026-12-23, not landed).
+- `AccountPortfolioAssignments` — TenantId, AccountId, PortfolioId, Status (Active/Removed), AssignedAt, AssignedBy; filtered unique on AccountId where Status = Active; `UQ_AccountPortfolioAssignments_TenantId_Id` on `(TenantId, Id)` for the tenant composite FK from `Rebalances` (`0053`). The outcome of a rebalance is on its `Rebalances` row (§11.18): `0053` dropped `LastRebalanceAt`, `LastRebalanceStatus` and `LastRebalanceMessage` with no back-fill ([features/rebalances.md](features/rebalances.md) §6). The script of an assignment that follows advice adds `RemovedAt`, `RemovedBy` and `RemovalKind`, and the table of its advice lines (§11.42; accepted and landed 2026-12-23).
 
 The purpose of a portfolio ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted and landed 2026-12-23): `Portfolios.Description`, `Objective` and `PurposeStatedAt`, and the table `PortfolioSuitedProfiles`, in §11.40.
 
@@ -1049,9 +1049,9 @@ Feature spec: [features/advice-records.md](features/advice-records.md) §6. Scri
 
 All FKs RESTRICT, and each FK column that no key leads with has an index. No back-fill: a Customer without a row has no advice record, and every fact find version that exists is not kept. `NetWorthJson` and `PortfolioJson` hold what a read returned at the give, written once and never queried, as `MonitoringAlerts.DetailJson` holds the detail of an alert; what a rule compares, a list filters on or a later item joins on is a column. `PortfolioId` of a given recommendation points at the portfolio of today, and `PortfolioJson` holds it as it was. A discard deletes the row of a record in preparation with its recommendations and their goal rows; no row of a given record is ever deleted. These are held by the domain, since they span rows or need a read: what a record needs to be given; that a `Change` names another portfolio than the one the account follows; that the goals of a recommendation are goals of the Customer's fact find; that a record is replaced by at most one given record. The content is plain columns; nothing encrypts it in the application.
 
-### 11.42 Assignments that follow advice (accepted 2026-12-23, not landed)
+### 11.42 Assignments that follow advice (accepted and landed 2026-12-23)
 
-Feature spec: [features/advice-assignments.md](features/advice-assignments.md) §6. Script `0098_advice_assignments.sql`, not written yet, after the script of §11.41; the number is the next free one when it is built. It adds one table and six columns:
+Feature spec: [features/advice-assignments.md](features/advice-assignments.md) §6. Script `0098_advice_assignments.sql`. It adds one table and six columns:
 
 - `AccountPortfolioAssignments` (§11.6) gains `RemovedAt datetimeoffset NULL`, `RemovedBy nvarchar(450) NULL` (the PublicId of the caller, as `AssignedBy`) and `RemovalKind tinyint NULL` (0 `Unassigned`, 1 `Replaced`, 2 `PortfolioDisabled`). CHECKs: `RemovedAt` and `RemovalKind` both set or both null, and both null while the row is Active.
 - `AssignmentAdviceLinks` — `Id`, `TenantId`, `AssignmentId` (tenant composite FK to `AccountPortfolioAssignments`), `RecommendationId NULL` (tenant composite FK to `AdviceRecommendations`), `Note nvarchar(1000) NULL` (CHECK one of the two is set), `LinkedByUserId` (tenant composite FK to `Users`) and `LinkedByName nvarchar(200)`, `LinkedAt`, audit. Index `(AssignmentId, LinkedAt)` and on `RecommendationId`. No PublicId and no RowVersion: a line is never addressed over HTTP and never changed.
@@ -1146,6 +1146,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-23 | `0097`, not written yet | Advice records (§11.41): tables `AdviceRecords`, `AdviceRecommendations`, `AdviceRecommendationGoals` and `AdviceDecisions`; `FactFindVersions.KeptAt` (§11.38). Accepted, not landed; the number is the next free one when it is built ([features/advice-records.md](features/advice-records.md) §6) |
 | 2026-12-23 | `0098`, not written yet | Assignments that follow advice (§11.42): table `AssignmentAdviceLinks`; `AccountPortfolioAssignments.RemovedAt`, `RemovedBy`, `RemovalKind` (§11.6); `Tenants.AssignmentNeedsAdvice`, `AdviceMonths`; `Orders.AdviceRecordId`. Accepted, not landed; the number is the next free one when it is built ([features/advice-assignments.md](features/advice-assignments.md) §6) |
 | 2026-12-23 | `0097` | Advice records (§11.41) landed: the script is written as §11.41 says. The CHECKs are `CK_AdviceRecords_Status`, `_Scope`, `_Replaces`, `_ChangeFromEarlier`, `_Given`, `_GivenChannel`, `_Profile` and `_Withdrawal`; `CK_AdviceRecommendations_Position`, `_Action`, `_Portfolio`, `_NewAccount`, `_ProfileMatch` and `_PortfolioJson`; `CK_AdviceDecisions_Outcome`, `_Channel` and `_Note`. The filtered unique index is `UX_AdviceRecommendations_AdviceRecordId_AccountId`. No back-fill |
+| 2026-12-23 | `0098` | Assignments that follow advice (§11.42) landed: the script is written as §11.42 says. The CHECKs are `CK_AccountPortfolioAssignments_RemovalKind` and `_Removal`, `CK_AssignmentAdviceLinks_Line` and `CK_Tenants_AdviceMonths`. An index on `LinkedByUserId` too. No back-fill |
 
 ---
 

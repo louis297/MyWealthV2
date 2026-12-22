@@ -34,7 +34,7 @@ public class UnassignPortfolioCommandHandler(
                 await RebalanceCancellation.CancelAsync(db, open, byUserId: null, note: null, time.GetUtcNow(), token);
             }
 
-            assignment.Remove();
+            assignment.Remove(AssignmentRemovalKind.Unassigned, PortfolioCaller.IdOf(currentUser), time.GetUtcNow());
             await db.SaveChangesAsync(token);
         }, cancellationToken);
     }

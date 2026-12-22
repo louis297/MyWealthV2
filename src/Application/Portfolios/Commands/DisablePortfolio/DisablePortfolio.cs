@@ -60,7 +60,7 @@ public class DisablePortfolioCommandHandler(
                     await RebalanceCancellation.CancelAsync(db, open, byUserId: null, note: null, now, token);
                 }
 
-                assignment.Remove();
+                assignment.Remove(AssignmentRemovalKind.PortfolioDisabled, PortfolioCaller.IdOf(currentUser), now);
             }
 
             portfolio.Disable();

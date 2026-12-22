@@ -143,7 +143,7 @@ public class RebalanceJobTests : TestBase
     }
 
     /// <summary>Changes Demo Growth to 50 % each; answers the handle of the world's account from the 202.</summary>
-    private static async Task<Guid> ChangeWeightsAsync(RebalanceWorld world)
+    internal static async Task<Guid> ChangeWeightsAsync(RebalanceWorld world)
     {
         var current = await PortfolioHttp.Send(HttpMethod.Get, $"/portfolios/{world.PortfolioId}", world.TenantAdmin);
         using var json = JsonDocument.Parse(await current.Content.ReadAsStringAsync());
@@ -171,7 +171,7 @@ public class RebalanceJobTests : TestBase
     }
 
     /// <summary>Runs the job the 202 enqueued, as the worker does.</summary>
-    private static async Task RunJobAsync(RebalanceWorld world, Guid handle)
+    internal static async Task RunJobAsync(RebalanceWorld world, Guid handle)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         await scope.ServiceProvider.GetRequiredService<RebalanceJob>().Execute(world.AccountId, handle);

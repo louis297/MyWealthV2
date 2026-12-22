@@ -2,6 +2,8 @@ using System.Reflection;
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.Portfolios.Commands.LinkAssignmentAdvice;
+using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolioAssignments;
 using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.Enums;
 using NUnit.Framework;
@@ -30,6 +32,8 @@ public class AdviceRequestAccessTests
         Case(typeof(GetCustomerAdviceRecordQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerAdviceRecordsQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetAdviceRecordsQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(LinkAssignmentAdviceCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetAccountPortfolioAssignmentsQuery), [Policies.PortfoliosRead, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
         Case(typeof(GetCustomerRiskProfileQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetCustomerRiskProfileAssessmentQuery), [Policies.AdviceRead], Readers),
         Case(typeof(RecordRiskProfileAssessmentCommand), [Policies.AdviceManage], Writers),

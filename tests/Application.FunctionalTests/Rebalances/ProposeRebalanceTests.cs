@@ -39,6 +39,26 @@ public class ProposeRebalanceTests : TestBase
         (await RebalanceHttp.ProposeAsync(bob, world.AccountId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ASystemAdmin_WhoAssignsOrAsksForARebalance_GetsAProposal_ThatNamesNoPersonOfTheFirm(bool assign)
+    {
+        var world = await RebalanceWorld.CreateAsync(assign: !assign);
+        var system = await AccountHttp.SignInSystemAdmin();
+
+        var response = assign
+            ? await RebalanceHttp.Send(
+                HttpMethod.Post, $"/accounts/{world.AccountId}/portfolio", system.AccessToken, new { portfolioId = world.PortfolioId })
+            : await RebalanceHttp.ProposeAsync(system.AccessToken, world.AccountId);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("status").GetString().ShouldBe("Proposed");
+        var item = await RebalanceHttp.GetAsync(world.Adviser, json.RootElement.GetProperty("rebalanceId").GetGuid());
+        item.GetProperty("trigger").GetString().ShouldBe(assign ? "Assign" : "Account");
+        item.GetProperty("proposedBy").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     [Test]
     public async Task Propose_StoresAProposal_WithItsLinesAndOwnTargets_AndPlacesNoOrderAndReservesNothing()
     {

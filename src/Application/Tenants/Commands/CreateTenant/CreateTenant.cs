@@ -5,6 +5,7 @@ using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,10 @@ public class CreateTenantCommand : IRequest<Guid>
     /// settings on an update.</summary>
     public JsonElement? Review { get; init; }
 
+    /// <summary>Advice-assignments R12: omitted or null gives the setting off and 12 months; sent, it
+    /// must have both members.</summary>
+    public JsonElement? Advice { get; init; }
+
     /// <summary>Account-monitoring R30: omitted or null gives the starting settings on a create, and leaves the settings
     /// on an update; sent, it replaces them, and all five members must be in it.</summary>
     public JsonElement? Monitoring { get; init; }
@@ -78,6 +83,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
         RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
+        RuleFor(command => command.Advice).Must(AdviceRule.IsShape).WithMessage(AdviceSettings.ShapeMessage);
         RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
         RuleFor(command => command.RecordKeeping).Must(RecordKeepingRule.IsShape).WithMessage(RecordKeepingSettings.ShapeMessage);
         RuleFor(command => command.Compliance).Must(ComplianceRule.IsShape).WithMessage(ComplianceRule.ShapeMessage);
@@ -154,6 +160,12 @@ public class CreateTenantCommandHandler(
         if (ReviewRule.Parse(request.Review) is { } review)
         {
             tenant.SetReview(review);
+        }
+
+        // Advice-assignments R12: omitted or null keeps the starting values; sent, it replaces both.
+        if (AdviceRule.Parse(request.Advice) is { } advice)
+        {
+            tenant.SetAdvice(advice);
         }
 
         // Account-monitoring R30: omitted or null keeps the starting value or the settings; sent, it replaces them.

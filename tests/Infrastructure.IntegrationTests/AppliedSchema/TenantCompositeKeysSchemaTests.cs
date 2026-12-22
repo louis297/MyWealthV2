@@ -984,6 +984,15 @@ public class TenantCompositeKeysSchemaTests
             AdviceRows() + AdviceDecisionRow(record: "@{p}_advice")),
         ("FK_AdviceDecisions_Users_TenantId_RecordedByUserId", "Users",
             AdviceRows() + AdviceDecisionRow(recordedBy: "@{p}_adviser")),
+        ("FK_AssignmentAdviceLinks_AccountPortfolioAssignments_TenantId_AssignmentId", "AccountPortfolioAssignments",
+            Assignment("{p}") + AssignmentAdviceLinkRow(assignment: "@{p}_assignment")),
+        ("FK_AssignmentAdviceLinks_AdviceRecommendations_TenantId_RecommendationId", "AdviceRecommendations",
+            AdviceRows() + Assignment("a") + AssignmentAdviceLinkRow(recommendation: "@{p}_recommendation")),
+        ("FK_AssignmentAdviceLinks_Users_TenantId_LinkedByUserId", "Users",
+            Assignment("a") + AssignmentAdviceLinkRow(linkedBy: "@{p}_adviser")),
+        ("FK_Orders_AdviceRecords_TenantId_AdviceRecordId", "AdviceRecords", AdviceRows() + OrderRow() + """
+            UPDATE [Orders] SET [AdviceRecordId] = @{p}_advice WHERE [Id] = SCOPE_IDENTITY();
+            """),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1649,6 +1658,19 @@ public class TenantCompositeKeysSchemaTests
             + AdviceRecommendationRow() + "DECLARE @a_recommendation int = SCOPE_IDENTITY();\n";
         return FactFindRows() + RiskProfileRows() + own + own.Replace("@a_", "@b_", StringComparison.Ordinal);
     }
+
+    /// <summary>An advice line of an assignment of tenant <c>a</c> (script 0098); one argument names a row of the other
+    /// tenant.</summary>
+    private static string AssignmentAdviceLinkRow(
+        string assignment = "@a_assignment",
+        string recommendation = "NULL",
+        string linkedBy = "@a_adviser") => $"""
+        INSERT INTO [AssignmentAdviceLinks]
+            ([TenantId], [AssignmentId], [RecommendationId], [Note], [LinkedByUserId], [LinkedByName], [LinkedAt], [Created], [CreatedBy])
+        VALUES (@a_tenant, {assignment}, {recommendation}, N'A note.', {linkedBy}, N'Adviser', SYSDATETIMEOFFSET(),
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
 
     /// <summary>An advice record: 0 in preparation, 1 given or 2 withdrawn, with what its CHECKs ask for.</summary>
     private static string AdviceRecordRow(

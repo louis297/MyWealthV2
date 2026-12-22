@@ -56,7 +56,7 @@ It changes no rebalance, no weight change and no assignment that exists. It has 
 
 New: the table `AssignmentAdviceLinks`, three columns on `AccountPortfolioAssignments`, one on `Orders` and two on `Tenants` (one script); two routes (§8); fields on the assign route, on the read of an account's portfolio, on the order item and on the tenant item; one problem code, `advice_required`; two glossary terms. No permission, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands. It is built after [advice-records.md](advice-records.md) has landed: it names that spec's recommendations, permissions and tables.
+**Status is `accepted` (2026-12-23), landed 2026-12-23.** It is a build contract. Where the code and its tests are: §12. The twenty points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance, and the parts marked "with the code" when it landed. What building it found is in §11, "Found while building". It names the recommendations, the permissions and the tables of [advice-records.md](advice-records.md).
 
 Nothing in this spec claims that an assignment which follows advice is suitable, that a firm which turns the setting on meets the Financial Markets Conduct Act 2013 or the code of conduct, or that an assignment with no advice breaks a rule (roadmap P1, P6). A status says what a person of the firm named.
 
@@ -229,7 +229,7 @@ What the example shows:
 | R16 | **A removed assignment keeps how it ended.** When an assignment becomes `Removed` it keeps `RemovedAt`, the time; who removed it; and the kind. `Unassigned`: a person took the portfolio off the account (`DELETE /accounts/{id}/portfolio`). `Replaced`: a person assigned another portfolio to the account, which removes the one before (portfolios R5). `PortfolioDisabled`: a person disabled the portfolio, which removes every Active assignment of it (portfolios R22). The person is the caller of that request. Nothing else removes an assignment today. An unassign and the disabling of a portfolio answer as before. |
 | R17 | **Existing data.** No back-fill. An assignment that was removed before this slice has no day, no person and no kind, and the history gives all three as `null`. Every assignment that exists has no advice line. A person may link an Active one (R9). |
 | R18 | **The portfolio of an account.** `GET /accounts/{id}/portfolio` gains `assignmentId`, `assignedAt` and `advice`. For a caller who holds `advice.read` it is `{ status, recommendation, adviceRecord, note, linkedBy, linkedAt }`; a Customer gets the short form of R20, and any other caller gets none. `recommendation` is `null` or `{ id, action, portfolio }`, with `portfolio` as `{ id, name }` or `null` for a `Remove`. `adviceRecord` is `null` or `{ id, title, givenOn, status, replaced, decision }` of the record of the recommendation as it is at the read: `status` is `Given` or `Withdrawn`, `replaced` is `true` or `false`, and `decision` is the outcome of its decision or `null`. `linkedBy` is `{ id, name }` with the name kept. An assignment with no line has `status` `NoAdvice` and `null` for the other five. An account that follows no portfolio answers 404, as today. |
-| R19 | **The history.** `GET /accounts/{id}/portfolio/assignments` → 200 with every assignment the account had, the Active one first and then by `assignedAt`, latest first, as a list that is not paged. Each: `{ id, portfolio: { id, name }, status, assignedAt, assignedBy, removed, advice, adviceLines }`. `assignedBy` is `{ id, name }` with the name of today, or `null` when the stored id is no person of the platform. `removed` is `null` for the Active assignment, else `{ at, by, kind }`, each `null` for an assignment removed before this slice (R17). `advice` is that of R18. `adviceLines` is every line, the latest first: `{ recommendationId, adviceRecord: { id, title }, note, linkedBy, linkedAt }`, with `adviceRecord` `null` for a line with no recommendation. An account with no assignment answers 200 with an empty list. |
+| R19 | **The history.** `GET /accounts/{id}/portfolio/assignments` → 200 with every assignment the account had, the Active one first and then by `assignedAt`, latest first, as a list that is not paged. Each: `{ id, portfolio: { id, name }, status, assignedAt, assignedBy, removed, advice, adviceLines }`. `assignedBy` is `{ id, name }` with the name of today, or `null` when the stored id is no person of the platform. `removed` is `null` for the Active assignment, else `{ at, by, kind }`, each `null` for an assignment removed before this slice (R17). `advice` is that of R18; for a caller without `advice.read`, a SystemAdmin, both `advice` and `adviceLines` are left out. `adviceLines` is every line, the latest first: `{ recommendationId, adviceRecord: { id, title }, note, linkedBy, linkedAt }`, with `adviceRecord` `null` for a line with no recommendation. An account with no assignment answers 200 with an empty list. |
 | R20 | **What a Customer reads.** A Customer holds neither `portfolios.read` nor `advice.read`, so the history answers 403. `GET /accounts/{id}/portfolio`, which a Customer may call for an own account, returns `assignmentId` and `assignedAt` to every caller, and to a Customer a short `advice`: `{ portfolio: { name }, adviceRecord: { id, title, givenOn } }`, the name of the portfolio the account follows and the advice record whose recommendation the assignment names. It is returned only while the status of the link is `Follows` (R10) and the record is `Given`, which is a record the Customer reads (advice-records R40). In every other case `advice` is `null`: for `Differs`, for `NotInForce`, for `NoAdvice`, and for an account with no line. The short form carries no status, no note, no person, no id of a recommendation or of a portfolio. So a Customer learns which advice the portfolio of an account follows, and is never told by the platform that an assignment differs from advice, rests on advice that is no longer in force, or follows none: those are words for the firm (R26). A caller who is neither a Customer nor a holder of `advice.read`, which is a SystemAdmin, gets no `advice`. |
 
 ### 4.5 An order that names advice
@@ -257,13 +257,14 @@ Policies: none added. `advice.manage` names advice on an assign and on the link 
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `AccountPortfolioAssignment` | entity (existing) | `RemovedAt`, `RemovedBy`, `RemovalKind`; its advice lines. `Assign(…, link)` starts with a line when one is given. `Remove(kind, by, at)` in the place of `Remove()`. `LinkAdvice(recommendation, note, by, at)` adds a line to an Active assignment (R9). `AdviceStatus(recordState)` is R10 |
+| `AccountPortfolioAssignment` | entity (existing) | `RemovedAt`, `RemovedBy`, `RemovalKind`; its advice lines. `Assign(…, advice)` starts with a line when one is given. `Remove(kind, by, at)` in the place of `Remove()`. `LinkAdvice(entry, at)` adds a line to an Active assignment (R9). `AdviceStatus(recommendation)` is R10 |
+| `RecommendationState` | value object (new) | A recommendation as it is at a moment: action, portfolio, whether its record is in force, the given day, the decision. R10 and R13 read it |
 | `AssignmentAdviceLink` | entity (new), child of an assignment | The recommendation or none, `Note`, who added it with the name, when. Never changed |
 | `AssignmentRemovalKind` | enum (new) | `Unassigned`, `Replaced`, `PortfolioDisabled` |
 | `AdviceLinkStatus` | enum (new) | `NoAdvice`, `Follows`, `Differs`, `NotInForce` |
 | `AdviceSettings` | value object (new), on `Tenant` | `AssignmentNeedsAdvice`, `AdviceMonths`. `Tenant.Advice` and `SetAdvice(settings)`; `Tenant.Create` gives `false` and 12 |
-| `AdviceGate` | static (new) | `Check(settings, recommendation, portfolio, givenOn, decision, today)` returns nothing, or which part of R13 failed. A pure function |
-| `AdviceRequiredException` | problem (new) | `Kind = Validation`, code `advice_required` (R14) |
+| `AdviceGate` | static (new) | `Check(settings, recommendation, portfolioId, today)` returns nothing, or the first part of R13 that failed. A pure function |
+| `AdviceRequiredException` | problem (new) | `Kind = Rule`, which answers 400, code `advice_required` (R14) |
 | `Order` | aggregate (existing) | `AdviceRecordId`, set at the placement and never changed |
 | `AdviceRecord`, `AdviceRecommendation`, `Portfolio`, `Rebalance` | — | Unchanged |
 
@@ -471,23 +472,7 @@ Until they land:
 
 ## 10. Tests
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `Entities/AssignmentAdviceLinkTests` | R4, R5, R9: an assign with a recommendation, with a note, with both and with neither; a line added later; a line on a removed assignment is refused; a line with neither part is refused; the bounds of the note; the advice link is the last line; no line is changed by a later one |
-| Domain.UnitTests | `Entities/AssignmentAdviceStatusTests` | R10: `NoAdvice` with no line and with a note alone; `Follows` for `Assign`, `Change` and `Keep` of the same portfolio; `Differs` for another portfolio and for `Remove`; `NotInForce` for a withdrawn record and for a replaced one, whatever the portfolio; a note after a recommendation gives `NoAdvice` |
-| Domain.UnitTests | `Entities/AssignmentRemovalTests` | R16: each of the three kinds keeps the time, the caller and the kind; a second removal changes nothing; an Active assignment has none |
-| Domain.UnitTests | `Advice/AdviceGateTests` | R13: with the setting off nothing fails; with it on, each of the four failures alone and in the order of R14; `givenOn` exactly `adviceMonths` months before the day passes and one day earlier fails; `Accepted` and `AcceptedInPart` pass, `Declined` and no decision fail; 1 and 120 months |
-| Domain.UnitTests | `Entities/TenantAdviceSettingsTests` | R12: a new Tenant has `false` and 12; `SetAdvice` replaces both; 0 and 121 months are refused |
-| Infrastructure.IntegrationTests | `AppliedSchema/AdviceAssignmentsSchemaTests` | §6: the three columns of an assignment are null on existing rows; `RemovedAt` without `RemovalKind`, a kind of 3 and a removal on an Active row are refused; a line with neither a recommendation nor a note is refused; a line whose `TenantId` is not its assignment's is refused; every Tenant has 0 and 12, and 0 and 121 months are refused; an order with an advice record of another Tenant is refused. `TenantCompositeKeysSchemaTests` covers the new table |
-| Application.FunctionalTests | `Portfolios/AssignWithAdviceTests` | R1, R2, R5 to R8, R10, R18: an assign with `portfolioId` alone answers as before and reads `NoAdvice`; with the recommendation of §1.1 it reads `Follows` with the record, its decision and who linked; with a note; with a recommendation of another portfolio it reads `Differs`; every 400 of §8.2 for a recommendation, each writing no assignment, no line and no rebalance and leaving the earlier assignment Active; a second account that names a taken recommendation for a new account → 400; a SystemAdmin with a `recommendationId` → 403; a failed plan leaves the assignment Active with its line. Two-tenant fixture: a recommendation of another Tenant → 400 `errors.RecommendationId`; another Tenant's account → 404; another Adviser's account → 404 |
-| Application.FunctionalTests | `Portfolios/LinkAssignmentAdviceTests` | R9, R10: a link on an assignment made without one; a second line, and the read gives the last; a note alone after a recommendation reads `NoAdvice`; neither field → 400; an account that follows no portfolio → 400 `errors.Assignment`; no rebalance is stored and no job is enqueued; a ComplianceOfficer and a Customer → 403; after the record is replaced the read says `NotInForce`, and a link to the `Keep` of the new record says `Follows`; after the record is withdrawn the read says `NotInForce` |
-| Application.FunctionalTests | `Portfolios/AdviceGateTests` | R12 to R15: with the setting on, each of the four failures → 400 `advice_required` with its detail, and nothing is written; the assign of §1.1 → 200; an assignment made before the setting is on stays Active, and `POST /accounts/{id}/rebalance`, a weight change and the confirmation of a rebalance go on for it; the link route is not gated; turning the setting off again takes an assign with no advice; the order of the checks: an account that is not eligible answers `account_not_eligible` and not `advice_required` |
-| Application.FunctionalTests | `Portfolios/AssignmentHistoryTests` | R16, R17, R19, R20: an unassign, an assign of another portfolio and the disabling of a portfolio each give `removed` with its kind, the caller and a time; an assignment removed by a row written before the slice reads three `null`; the history lists every assignment with the Active one first, its `advice` and its lines; an account with none answers an empty list; a ComplianceOfficer reads it; a Customer → 403. The Customer's `GET /accounts/{id}/portfolio` has `assignmentId`, `assignedAt` and the short `advice` of R20 for a link that reads `Follows`, with the name of the portfolio and the record and no status, note, person or other id; it has `advice` `null` for `Differs`, for `NotInForce` after a replacement and after a withdrawal, for a note alone and for no line; a SystemAdmin's read has no `advice` |
-| Application.FunctionalTests | `Orders/PlaceOrderAdviceRecordTests` | R21, R22: an order with a given record of the Customer; with none, as today; each 400 of §8.2; the item and the list carry `adviceRecord`; a replay with the same key and body answers the original 201, and with another `adviceRecordId` → 409; after the record is withdrawn the staff read still names it and the Customer's read gives `null`; a rebalance order has none |
-| Application.FunctionalTests | `Tenants/TenantAdviceSettingsTests` | R12: the item carries `advice` for every caller who reads it; create without it gives `false` and 12; update without it leaves it; each 400 of §8.2; a TenantAdmin cannot write it |
-| Application.FunctionalTests | `Portfolios/AssignAdvicePrivacyTests` | R24: no log line of an assign and of a link, taken and refused, holds the note |
-
-The partitions are `Portfolios`, `Orders`, `Tenants` and `AdviceRecords`. All of `Infrastructure.IntegrationTests` runs for this slice, because it adds a script. The functional fixtures that are new are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
+The tests are the executable form of §4; §12 says where each part is tested. The partitions are `Portfolios`, `Orders`, `Tenants` and `AdviceRecords`. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -584,6 +569,16 @@ Two glossary terms are new, in [glossary.md](../glossary.md): **Advice link (of 
 - **portfolios gets four rules of its own, R29 to R32**, which point here for the fields, as R26 to R28 point to the purpose of a portfolio.
 - **compliance-role R12 lists five reads of accounts.** The history of an account's assignments is a sixth thing the role reads, under `advice.read`, which it holds from the advice record spec. No permission changes.
 
+### Found while building
+
+- **An assign by a SystemAdmin failed before this slice.** The proposal kept the SystemAdmin as the person who proposed it, and that column takes only a person of the Tenant, so the assign and `POST /accounts/{id}/rebalance` answered 500. A proposal of a SystemAdmin now names nobody (rebalances §8.1).
+- **Two locks, in one order.** An assign and a link lock the account, and then the Tenant when they name a recommendation, so that two accounts cannot take the same recommendation for a new account at the same moment (R7). Nothing that locks the Tenant first locks an account.
+- **An `adviceNote` of any value needs `advice.manage`**, an empty one too. Leaving the field out is how a caller names nothing.
+- **`replaced` is `false` for a withdrawn record**, as in the lists of the advice records: a record that is not `Given` is not replaced. Its status says why it is not in force.
+- **The name of a recommended portfolio is that of today**, as is that of the assigned one. The advice record keeps the name it had when it was given.
+- **A Customer reads `"advice": null`; a SystemAdmin reads no `advice` at all.** The first has a form of the field, and the second none (R18, R20).
+- **`adviceRecordId` joins the hash of the `Idempotency-Key` only when it is sent.** So a replay of an order that was placed before this slice still answers its original 201.
+
 Still open, not this slice:
 
 - The pages, the dialog, the history, the link action, the advice of an order and the setting in the Back Office, have their portal specs (AD6; §9)
@@ -598,27 +593,26 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour: a red commit, then a green one.
-
-1. The script for the table and the six columns (§6)
-2. The advice settings of a Tenant on its item and its writes (R12)
-3. The removal of an assignment keeps its time, its caller and its kind (R16)
-4. The advice link in the domain: its lines and its status (R4, R5, R10)
-5. An assign that names advice, and `advice` on the read of an account's portfolio (R1, R6 to R8, R18, R20)
-6. The link route (R9)
-7. The gate, and `advice_required` (R13 to R15)
-8. The history of an account's assignments (R17, R19)
-9. An order that names an advice record (R21, R22)
-10. Privacy: no note in a log (R24)
-11. Land the spec: the docs of §13
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script (§6) | `database/schema/0098_advice_assignments.sql`; `src/Infrastructure/Data/Configurations/AccountPortfolioAssignmentConfiguration.cs`, `OrderConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/AdviceAssignmentsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`, `PortfoliosSchemaTests.cs` |
+| The advice settings of a Tenant (R12) | `src/Domain/AdviceRecords/AdviceSettings.cs`, `src/Domain/Entities/Tenant.cs`; `src/Application/Tenants/AdviceRule.cs` | unit `Entities/TenantAdviceSettingsTests.cs`; functional `Tenants/TenantAdviceSettingsTests.cs` |
+| The removal (R16) | `src/Domain/Entities/AccountPortfolioAssignment.cs`; `src/Application/Portfolios/PortfolioCaller.cs` | unit `Entities/AssignmentRemovalTests.cs`; functional `Portfolios/AssignmentHistoryTests.cs` |
+| The advice link and its status (R4, R5, R10) | `src/Domain/Entities/AssignmentAdviceLink.cs`, `AccountPortfolioAssignment.cs`; `src/Domain/AdviceRecords/RecommendationState.cs` | unit `Entities/AssignmentAdviceLinkTests.cs`, `AssignmentAdviceStatusTests.cs` |
+| The assign that names advice, and the read of an account's portfolio (R1, R6 to R8, R18, R20) | `src/Application/Portfolios/AdviceLinkReader.cs`, `AssignmentAdviceDto.cs`, `Commands/AssignPortfolio/`, `Queries/GetAccountPortfolio/` | functional `Portfolios/AssignWithAdviceTests.cs` |
+| The link route (R9) | `src/Application/Portfolios/Commands/LinkAssignmentAdvice/`; `src/Web/Endpoints/Accounts.cs` | unit `Common/Security/AdviceRequestAccessTests.cs`; functional `Portfolios/LinkAssignmentAdviceTests.cs` |
+| The gate (R13 to R15) | `src/Domain/AdviceRecords/AdviceGate.cs`; `src/Application/Common/Exceptions/AdviceRequiredException.cs` | unit `AdviceRecords/AdviceGateTests.cs`; functional `Portfolios/AdviceGateTests.cs` |
+| The history (R17, R19) | `src/Application/Portfolios/Queries/GetAccountPortfolioAssignments/` | functional `Portfolios/AssignmentHistoryTests.cs` |
+| The advice record of an order (R21, R22) | `src/Domain/Entities/Order.cs`; `src/Application/Orders/Commands/PlaceOrder.cs`, `OrderReader.cs` | functional `Orders/PlaceOrderAdviceRecordTests.cs` |
+| Not in a log (R24) | the `ToString()` of `AssignPortfolioCommand` and `LinkAssignmentAdviceCommand` | functional `Portfolios/AssignAdvicePrivacyTests.cs` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-23). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-23), and the parts marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -652,3 +646,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The rows
 | 2026-12-23 | Accepted. The twenty points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): R18, R20, §7, §8.1, the tests and point 15. A Customer reads a short `advice` on the read of an own account's portfolio, the name of the portfolio and the advice record it follows, only while the link reads `Follows`; the first form gave a Customer none. No other rule changed. Still accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md), [back-office-advice.md](../backoffice/back-office-advice.md): §9 names the portal specs of the pages, §9.1 the rich seed, and "Still open" that the pages have a spec. No rule changed but R18 and R20, in the row above. Accepted, not landed |
+| 2026-12-23 | Landed. R19 says what a caller without `advice.read` gets. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
