@@ -24,7 +24,7 @@ related:
 
 # Customer Portal — Advice
 
-Portal cut for what a Customer reads of advice: what they told the firm, their risk profile, and the advice they were given. It is the third of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes the Customer's own reads of [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22), and of [features/advice-records.md](../features/advice-records.md), accepted on 2026-12-23 and not landed. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows C108 to C124 in the Customer Portal.
+Portal cut for what a Customer reads of advice: what they told the firm, their risk profile, and the advice they were given. It is the third of the four portal specs of item **AD6** of [advice-roadmap.md](../roadmaps/advice-roadmap.md). It consumes the Customer's own reads of [features/fact-finds.md](../features/fact-finds.md) and [features/risk-profiles.md](../features/risk-profiles.md), both accepted and landed (2026-12-22), and of [features/advice-records.md](../features/advice-records.md), accepted and landed on 2026-12-23. Backend contracts live in those Feature Specs. This file owns the page scope, the field bindings, the words and the acceptance rows C108 to C124 in the Customer Portal.
 
 The roadmap's principle P4 says that the Customer reads their advice, and the three Feature Specs each give the Customer a read of their own. No page calls any of them.
 

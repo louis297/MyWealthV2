@@ -39,7 +39,7 @@ related:
 
 # Assignments that follow advice
 
-Item **AD5** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), step 5 of its §9: "an assignment that follows advice". It writes the roadmap's **Q8** and **Q19** as rules, and answers the points of the item's "Also decide". It builds on [advice-records.md](advice-records.md) (AD4; accepted 2026-12-23, not landed), which gives it a recommendation with an id.
+Item **AD5** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), step 5 of its §9: "an assignment that follows advice". It writes the roadmap's **Q8** and **Q19** as rules, and answers the points of the item's "Also decide". It builds on [advice-records.md](advice-records.md) (AD4; accepted and landed 2026-12-23), which gives it a recommendation with an id.
 
 Today an Adviser assigns a model portfolio to a Custodial account with one field, the portfolio ([portfolios.md](portfolios.md)). The assignment keeps who assigned and when. It keeps no reason and names no advice. When it is removed, nothing keeps the day or the person, and no read gives the assignments an account had before.
 

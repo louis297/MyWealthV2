@@ -36,7 +36,7 @@ This cut adds a tab **Advice** to the customer page, with two sections, and the 
 
 It needs **one server change**, in "Server part": the rich seed gives some of its Customers a fact find and an assessment. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It can be built before [advice-records.md](../features/advice-records.md) lands: every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-23), not landed. It is a build contract. The eleven points of "Points confirmed" were confirmed on 2026-12-23, as recommended, and the changes of "Changes to other docs" were made when it was accepted. Every call it makes exists today. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
 
 Nothing on a page of this cut says that a fact find is enough for advice, that a questionnaire measures anything, or that a profile suits a Customer (fact-finds R33; risk-profiles R37; roadmap P6). A page says what the Customer told the firm, what the answers add up to by the firm's own table, and what a person of the firm set.
 
