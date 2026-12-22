@@ -194,7 +194,7 @@ Today: an Adviser assigns a model portfolio to a Custodial account, and nothing 
 
 Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. Its first item, AD1, the fact find, was accepted on 2026-12-22 and is not built ([features/fact-finds.md](features/fact-finds.md)); no other item has a spec.
 
-The plan owns the items, the questions and the sources. What it could not read is in its §11.1; the first is the Financial Markets Conduct Act 2013, which is not held.
+The plan owns the items, the questions and the sources. The Financial Markets Conduct Act 2013, which the first version could not read, was read on 2026-12-22; what it adds to the answers is in its §8.1.
 
 This section stays until the direction lands.
 

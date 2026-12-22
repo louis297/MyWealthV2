@@ -48,7 +48,7 @@ New: the tables `FactFinds`, `FactFindVersions`, `FactFindLines`, `FactFindGoals
 
 **Status is `accepted` (2026-12-22), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-22. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
-**The Financial Markets Conduct Act 2013 was not read.** The roadmap asks that it is read before this spec (its §9 and §11.1). The platform holds no copy, and the legislation site refuses a fetch. This spec was written without it, and says so here because that departs from the plan. No rule of this spec rests on a section of the Act: what a fact find holds comes from the code of conduct and the regulator's guidance, which were read again for it (§11, "What was read for this spec"). Point 1 of §11 was confirmed on 2026-12-22: the spec is accepted on that ground, and the Act is read before the spec of AD4 at the latest.
+**The Financial Markets Conduct Act 2013 was not read for this spec.** It was obtained and read later on the day of the acceptance, and no rule of this spec changes (§11, "Read after the acceptance"). What follows is how it stood at the acceptance. The roadmap asks that it is read before this spec (its §9 and §11.1). The platform holds no copy, and the legislation site refuses a fetch. This spec was written without it, and says so here because that departs from the plan. No rule of this spec rests on a section of the Act: what a fact find holds comes from the code of conduct and the regulator's guidance, which were read again for it (§11, "What was read for this spec"). Point 1 of §11 was confirmed on 2026-12-22: the spec is accepted on that ground, and the Act is read before the spec of AD4 at the latest.
 
 Nothing in this spec claims that a firm which fills in a fact find knows its Customer well enough to advise, or that advice which rests on a complete fact find is suitable (roadmap P6).
 
@@ -569,10 +569,16 @@ Read on 2026-12-22 from the local copies in `laws/`. The platform records; the a
 
 Not read:
 
-- **The Financial Markets Conduct Act 2013** (roadmap §11.1; first row of "Missing" in `laws/INDEX.md`). What this spec would take from it, and does not: the Code says that in it "client" means a retail client, and what makes a client retail or wholesale is in the Act. This spec gives every Customer the same fact find and leaves the question to AD16. The duties of the Act that the Code names (sections 431I to 431M and 431Q, as the Code and the Regulations give them) are about giving advice, which starts in AD4.
-- The FMA guidance on record keeping for financial advice providers, which the monitoring insights report points to. Not held (roadmap §11.1). It may say more about what a record of the client's information holds.
+- **The Financial Markets Conduct Act 2013** (roadmap §11.1; read since, below). What this spec would take from it, and does not: the Code says that in it "client" means a retail client, and what makes a client retail or wholesale is in the Act. This spec gives every Customer the same fact find and leaves the question to AD16. The duties of the Act that the Code names (sections 431I to 431M and 431Q, as the Code and the Regulations give them) are about giving advice, which starts in AD4.
+- The FMA guidance on record keeping for financial advice providers, which the monitoring insights report points to. Not held at the acceptance; read since, below.
 - Principle 7 of the Privacy Act, on correction, and Part 4 of that Act, which principle 6 is subject to. Principle 6 was read: a person is entitled to their own information on request. R27 does not rest on it; a formal request is the firm's.
 - Whether the Code has a version after version 2, and whether the Regulations changed after 1 July 2026. Not checked.
+
+Read after the acceptance, on 2026-12-22, for the roadmap (its S9 to S11). No rule of this spec changes:
+
+- The Financial Markets Conduct Act 2013 as at 2 November 2026, sections 431A to 431U among others. The duties are about giving advice, as this spec assumed. Section 431C(1)(c) describes an investment plan as resting on "an analysis of the person's current and future overall financial situation (including investment needs)" and "the identification of the person's investment goals", which are the parts of this fact find. A wholesale client is owed some of the duties too, which is a matter for AD4 and AD16.
+- The FMA information sheet "Record keeping for financial advice providers" (May 2022). It asks for the details of the person and the information received from them. It names no field.
+- The FMA guidance on reasonable grounds for financial advice (February 2023). Among the circumstances an adviser considers it names the portfolio the client has, the needs, the goals and the risk tolerance. The first is the net worth beside the fact find (R22); the last is AD2.
 
 Nothing read says what a fact find must hold, in fields. The parts of this spec are a reading of "financial situation, needs, goals", and the fields are a choice.
 
@@ -662,7 +668,7 @@ Each doc was changed in place when this spec was accepted (2026-12-22), except t
 | [domain-model.md](../domain-model.md) | A new section §8.42: `FactFind`, its version, its lines, its goals and the enums. Change log |
 | [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.38 for the five tables. Change log |
 | [glossary.md](../glossary.md) | The four terms: accepted, not landed. "Customer": has at most one fact find. "Tenant / Firm / Client": the "client" of the code of conduct is a Customer. "Net worth": also shown beside a fact find |
-| `laws/INDEX.md` (not in the repository) | "Missing": the Act was not read for AD1 and is needed before AD4 |
+| `laws/INDEX.md` (not in the repository) | "Missing": the Act was not read for AD1 and is needed before AD4. Held and read since 2026-12-22 |
 | [function-plan.md](../function-plan.md) §7 | The row "Advice documents / SoA": the spec of the fact find is accepted and not built. With the code: §3, what is built |
 | [future-plans.md](../future-plans.md) §14 | AD1 has a spec and its state |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD1 accepted, not landed. "Current work" of the README names this spec as open |
