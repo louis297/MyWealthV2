@@ -60,6 +60,61 @@ public class UpdatePortfolioTests : TestBase
         problem.Title.ShouldBe("Conflict");
     }
 
+    /// <summary>Portfolio-purpose R18: the purpose has its own route, and a field sent as <c>null</c> is named too.</summary>
+    [TestCase("description", "\"A fund of shares.\"", "Description")]
+    [TestCase("description", "null", "Description")]
+    [TestCase("objective", "\"High growth.\"", "Objective")]
+    [TestCase("objective", "null", "Objective")]
+    [TestCase("suitedProfiles", "[\"Growth\"]", "SuitedProfiles")]
+    [TestCase("suitedProfiles", "null", "SuitedProfiles")]
+    public async Task AFieldOfThePurpose_Returns400AtTheField(string field, string value, string key)
+    {
+        var (tokens, id, rowVersion, instrumentId) = await CreateAsync("Purpose Firm", "purpose-firm");
+
+        var response = await PortfolioHttp.Send(HttpMethod.Put, $"/portfolios/{id}", tokens.AccessToken, new Dictionary<string, object?>
+        {
+            ["name"] = "Growth",
+            [field] = JsonDocument.Parse(value).RootElement,
+            ["rowVersion"] = rowVersion,
+            ["lines"] = new[] { new { instrumentId, targetWeight = 100m } }
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var error = json.RootElement.GetProperty("errors").EnumerateObject().ShouldHaveSingleItem();
+        error.Name.ShouldBe(key);
+        error.Value[0].GetString().ShouldBe($"{key} is set with PUT /portfolios/{{id}}/purpose.");
+    }
+
+    [Test]
+    public async Task AChangeOfTheWeights_LeavesThePurpose()
+    {
+        var world = await AdviserBookWorld.CreateAsync("weights-purpose");
+        var token = world.AdviserA.AccessToken;
+        (await PortfolioHttp.Send(HttpMethod.Put, $"/portfolios/{world.PortfolioId}/purpose", token, new
+        {
+            description = "Two New Zealand companies.",
+            objective = "Growth.",
+            suitedProfiles = new[] { "Growth" },
+            rowVersion = await world.RowVersionAsync()
+        })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var before = await world.GetPortfolioAsync();
+
+        (await PortfolioHttp.Send(HttpMethod.Put, $"/portfolios/{world.PortfolioId}", token, new
+        {
+            name = "Growth",
+            rowVersion = await world.RowVersionAsync(),
+            lines = world.NewLines()
+        })).IsSuccessStatusCode.ShouldBeTrue();
+
+        var after = await world.GetPortfolioAsync();
+        after.GetProperty("lines").GetArrayLength().ShouldBe(2);
+        foreach (var field in new[] { "description", "objective", "suitedProfiles", "purposeStatedAt" })
+        {
+            after.GetProperty(field).GetRawText().ShouldBe(before.GetProperty(field).GetRawText());
+        }
+    }
+
     [Test]
     public async Task Disable_MarksInactive()
     {
