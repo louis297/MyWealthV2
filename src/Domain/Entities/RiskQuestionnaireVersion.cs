@@ -62,10 +62,13 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
             : null;
 
     /// <summary>R14: the lowest sum a set of answers can have.</summary>
-    public int LowestScore() => 0;
+    public int LowestScore() => ToleranceQuestions().Sum(question => question.Answers.Min(answer => answer.Score!.Value));
 
     /// <summary>R14: the highest sum a set of answers can have.</summary>
-    public int HighestScore() => 0;
+    public int HighestScore() => ToleranceQuestions().Sum(question => question.Answers.Max(answer => answer.Score!.Value));
+
+    private IEnumerable<RiskQuestionnaireQuestion> ToleranceQuestions() =>
+        _questions.Where(question => question.Kind == RiskQuestionKind.Tolerance);
 
     private static RiskQuestionnaireVersion Create(int tenantId, int number, RiskQuestionnaireContent content)
     {
@@ -76,7 +79,7 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
 
         var version = new RiskQuestionnaireVersion
         {
-            TenantId = tenantId, Number = number, Name = RiskQuestionnaireContent.Normalise(content.Name) ?? string.Empty
+            TenantId = tenantId, Number = number, Name = RiskQuestionnaireContent.Normalise(content.Name)!
         };
         version._profiles.AddRange(content.Profiles.Select((entry, position) =>
             RiskQuestionnaireProfile.Create(tenantId, position, entry)));
