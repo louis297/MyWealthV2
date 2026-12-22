@@ -82,7 +82,8 @@ export function ShellLayout() {
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset>
+      {/* It may be narrower than its content, so that a wide table scrolls and not the page. */}
+      <SidebarInset className="min-w-0">
         <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-6 py-2 lg:px-10">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
