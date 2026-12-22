@@ -9,6 +9,7 @@ import {
   type Activity,
   type CustomerOrder,
   useGetAccountOrdersQuery,
+  useGetAccountPortfolioQuery,
   useGetAccountClosureQuery,
   useGetAccountQuery,
   useGetAccountWithdrawalsQuery,
@@ -287,6 +288,8 @@ export function AccountDetailPage() {
   const withdrawals = useGetAccountWithdrawalsQuery(id, { skip: !custodial });
   const orders = useGetAccountOrdersQuery(id, { skip: !custodial });
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
+  // customer-portal-advice C124: a 404 means that the account follows no portfolio, and the page says nothing.
+  const advice = useGetAccountPortfolioQuery(id, { skip: !custodial }).data?.advice;
   // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
   const latestClosure = account.data?.closure;
   const closureFee = useGetAccountClosureQuery(
@@ -448,6 +451,15 @@ export function AccountDetailPage() {
               </DetailItem>
             ) : null}
           </DetailGrid>
+          {advice ? (
+            <p className="mt-4 text-sm">
+              {`Portfolio: this account is invested by the portfolio ${advice.portfolio.name}, as advised in `}
+              <Link to={`/advice/records/${advice.adviceRecord.id}`} className="underline underline-offset-4">
+                {advice.adviceRecord.title}
+              </Link>
+              {` (${advice.adviceRecord.givenOn}).`}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
       {custodial || account.data.valuedThrough ? <AccountValueSection account={account.data} /> : null}
