@@ -75,13 +75,15 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
     it.each([
       ["a TenantAdmin", admin()],
       ["an Adviser", adviserMe()],
-    ])("is the second of six tabs for %s, current on its route under the header", async (_who, me) => {
+    ])("is the second of seven tabs for %s, current on its route under the header", async (_who, me) => {
       renderDueDiligence(me, tabPath);
 
       const nav = await screen.findByRole("navigation", { name: "Customer pages" });
       expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
         ["Accounts", `/customers/${customerId}`],
         ["Due diligence", tabPath],
+        // adviser-portal-advice AV1.
+        ["Advice", `/customers/${customerId}/advice`],
         ["Performance", `/customers/${customerId}/performance`],
         ["Tax details", `/customers/${customerId}/tax`],
         ["Bank accounts", `/customers/${customerId}/bank-accounts`],

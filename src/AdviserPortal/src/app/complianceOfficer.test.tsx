@@ -116,11 +116,11 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(sent(requests)).not.toContain("GET /users/advisers");
   });
 
-  it("opens /customers/:id on the tab Due diligence, first of three, with no Edit and no Disable (adviser-portal-compliance-officer-accounts CO1)", async () => {
+  it("opens /customers/:id on the tab Due diligence, first of four, with no Edit and no Disable (adviser-portal-compliance-officer-accounts CO1; adviser-portal-advice AV1)", async () => {
     const { router } = renderPortal(officer(), appRoutes, `/customers/${customerId}`, handler);
 
     const tabs = await screen.findByRole("navigation", { name: "Customer pages" }, { timeout: 3000 });
-    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Due diligence", "Accounts", "Bank accounts"]);
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Due diligence", "Advice", "Accounts", "Bank accounts"]);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/customers/${customerId}/due-diligence`));
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disable" })).not.toBeInTheDocument();

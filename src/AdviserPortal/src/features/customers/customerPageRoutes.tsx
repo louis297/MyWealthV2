@@ -6,6 +6,7 @@ import {
   CustomerReportsTab,
   CustomerTaxTab,
 } from "@/features/customers/CustomerDetailPage";
+import { CustomerAdviceTab } from "@/features/advice/CustomerAdviceTab";
 import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceRecordForm";
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
@@ -70,6 +71,8 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/parties/:partyId", element: <PartyPage /> },
   { path: "due-diligence/parties/:partyId/edit", element: <PartyForm /> },
   { path: "due-diligence/review", element: <ReviewPage /> },
+  // adviser-portal-advice "Routes": a ComplianceOfficer reads the tab and the page of an assessment.
+  { path: "advice", element: <CustomerAdviceTab /> },
   {
     // compliance-role R23: the tabs other than Due diligence, Accounts and Bank accounts are the TenantAdmin's and the
     // Adviser's (adviser-portal-compliance-officer-accounts point 3).

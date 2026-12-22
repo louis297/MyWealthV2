@@ -203,6 +203,7 @@ describe("CustomerDetailPage", () => {
     const tabs = [
       ["Accounts", `/customers/${customerId}`],
       ["Due diligence", `/customers/${customerId}/due-diligence`],
+      ["Advice", `/customers/${customerId}/advice`],
       ["Performance", `/customers/${customerId}/performance`],
       ["Tax details", `/customers/${customerId}/tax`],
       ["Bank accounts", `/customers/${customerId}/bank-accounts`],
@@ -250,7 +251,7 @@ describe("CustomerDetailPage", () => {
       });
     }
 
-    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the six tabs (adviser-portal-due-diligence DD1)", async () => {
+    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the seven tabs (adviser-portal-due-diligence DD1; adviser-portal-advice AV1)", async () => {
       renderDetail(user(), serve);
 
       expect(await screen.findByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
@@ -272,7 +273,7 @@ describe("CustomerDetailPage", () => {
       );
     });
 
-    it("gives an Adviser the six tabs", async () => {
+    it("gives an Adviser the seven tabs, Advice third (adviser-portal-advice AV1)", async () => {
       renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
 
       const nav = await screen.findByRole("navigation", { name: "Customer pages" });
@@ -2983,7 +2984,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
       .map((link) => [link.textContent, link.getAttribute("href")]);
   }
 
-  it("shows the tabs Due diligence, Accounts and Bank accounts, in this order, and /customers/:id opens Due diligence", async () => {
+  it("shows the tabs Due diligence, Advice, Accounts and Bank accounts, in this order, and /customers/:id opens Due diligence (adviser-portal-advice AV1)", async () => {
     const me = officerWorld.officer();
     const { router } = renderPortal(me, appRoutes, base, officerWorld.signedIn(me));
 
@@ -2991,6 +2992,7 @@ describe("the customer page for a ComplianceOfficer (adviser-portal-compliance-o
     await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/due-diligence`));
     expect(tabsShown()).toEqual([
       ["Due diligence", `${base}/due-diligence`],
+      ["Advice", `${base}/advice`],
       ["Accounts", `${base}/accounts`],
       ["Bank accounts", `${base}/bank-accounts`],
     ]);
