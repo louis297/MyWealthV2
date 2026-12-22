@@ -254,6 +254,7 @@ export const {
   useGetAdviceRecordsQuery,
   useGetAdviceRecordQuery,
   useLazyGetAdviceInForceQuery,
+  useLazyGetCustomerAdviceRecordsQuery,
   useCreateAdviceRecordMutation,
   useSaveAdviceRecordMutation,
   useDiscardAdviceRecordMutation,

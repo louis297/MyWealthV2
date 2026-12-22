@@ -1,9 +1,13 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { cn } from "cn";
-import { FormActions, Messages, Muted, Page, PageHeading, SegmentedField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, SegmentedField, SelectField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { SelectItem } from "@/components/ui/select";
+import { useLazyGetCustomerAdviceRecordsQuery } from "@/features/advice/adviceRecordsApi";
+import { recordName } from "@/features/advice/recordWrite";
+import { Hint } from "@/features/dueDiligence/formFields";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
@@ -51,6 +55,9 @@ export function PlaceOrderPage() {
   const [instrumentId, setInstrumentId] = useState("");
   const [quantity, setQuantity] = useState("");
   const [memo, setMemo] = useState("");
+  // adviser-portal-advice-records AR21: read when the select is opened, and not before.
+  const [readAdvice, advice] = useLazyGetCustomerAdviceRecordsQuery();
+  const [adviceRecordId, setAdviceRecordId] = useState("");
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [fields, setFields] = useState<Record<string, string[]>>({});
@@ -120,7 +127,14 @@ export function PlaceOrderPage() {
   async function onConfirm() {
     try {
       const created = await place({
-        body: { accountId: from.id, instrumentId, side, quantity: Number(quantity), memo: memo.trim() === "" ? null : memo.trim() },
+        body: {
+          accountId: from.id,
+          instrumentId,
+          side,
+          quantity: Number(quantity),
+          memo: memo.trim() === "" ? null : memo.trim(),
+          ...(adviceRecordId ? { adviceRecordId } : {}),
+        },
         idempotencyKey,
       }).unwrap();
       void navigate(`/orders/${created.id}`);
@@ -174,6 +188,21 @@ export function PlaceOrderPage() {
                 <TextField id="order-memo" width="full" label="Memo" value={memo} maxLength={200}
                   onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
                 <FieldError messages={fields.memo} />
+                <div className="flex flex-col gap-2">
+                  <SelectField id="order-advice" width="full" label="Advice it comes from" value={adviceRecordId}
+                    onOpen={() => void readAdvice({ customerId: from.customerId, status: "Given" })}
+                    onChange={(event) => { setAdviceRecordId(event.target.value); setReviewing(false); }}>
+                    <SelectItem value="">None</SelectItem>
+                    {(advice.data?.items ?? []).map((record) => (
+                      <SelectItem key={record.id} value={record.id}>{recordName(record)}</SelectItem>
+                    ))}
+                    {advice.data ? null : (
+                      <SelectItem value="status" disabled>{advice.isError ? "The advice could not be read." : "Loading…"}</SelectItem>
+                    )}
+                  </SelectField>
+                  <Hint>Optional. It marks nothing and stops nothing.</Hint>
+                  <FieldError messages={fields.advicerecordid} />
+                </div>
               </form>
             </CardContent>
             <CardFooter className="flex-wrap justify-between gap-3 border-t">

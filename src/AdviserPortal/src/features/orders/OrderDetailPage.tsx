@@ -1,3 +1,5 @@
+import { recordRoute } from "@/features/advice/adviceParts";
+import { recordName } from "@/features/advice/recordWrite";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
@@ -106,6 +108,13 @@ export function OrderDetailPage() {
             </DetailItem>
             <DetailItem label="Placed">{`${formatInstant(data.placedAt)} by ${data.placedBy.name}`}</DetailItem>
             {data.memo ? <DetailItem label="Memo">{data.memo}</DetailItem> : null}
+            {data.adviceRecord ? (
+              <DetailItem label="Advice">
+                <Link to={recordRoute(data.customerId, data.adviceRecord.id)} className={recordLinkClass}>
+                  {recordName(data.adviceRecord)}
+                </Link>
+              </DetailItem>
+            ) : null}
             {data.rebalanceId ? (
               <DetailItem label="Rebalance">
                 <Link to={`/rebalances/${data.rebalanceId}`} className={recordLinkClass}>Rebalance</Link>
