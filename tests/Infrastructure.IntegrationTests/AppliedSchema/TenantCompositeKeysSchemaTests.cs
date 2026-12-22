@@ -953,6 +953,37 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [RiskProfileAssessmentAnswers] ([AssessmentId], [QuestionId], [AnswerId], [TenantId])
             VALUES (@a_rpassessment, @a_rqquestion, @{p}_rqanswer, @a_tenant);
             """),
+        ("FK_AdviceRecords_Users_TenantId_CustomerId", "Users", AdviceRows() + AdviceRecordRow(customer: "@{p}_customer")),
+        ("FK_AdviceRecords_Users_TenantId_UpdatedByUserId", "Users", AdviceRows() + AdviceRecordRow(updatedBy: "@{p}_adviser")),
+        ("FK_AdviceRecords_Users_TenantId_GivenByUserId", "Users", AdviceRows() + AdviceRecordRow(1, givenBy: "@{p}_adviser")),
+        ("FK_AdviceRecords_Users_TenantId_AdviserUserId", "Users", AdviceRows() + AdviceRecordRow(1, adviser: "@{p}_adviser")),
+        ("FK_AdviceRecords_Users_TenantId_WithdrawnByUserId", "Users", AdviceRows() + AdviceRecordRow(2, withdrawnBy: "@{p}_adviser")),
+        ("FK_AdviceRecords_AdviceRecords_TenantId_ReplacesAdviceRecordId", "AdviceRecords",
+            AdviceRows() + AdviceRecordRow(replaces: "@{p}_advice")),
+        ("FK_AdviceRecords_FactFindVersions_TenantId_FactFindVersionId", "FactFindVersions",
+            AdviceRows() + AdviceRecordRow(1, factFindVersion: "@{p}_ffversion")),
+        ("FK_AdviceRecords_RiskProfileAssessments_TenantId_AssessmentId", "RiskProfileAssessments",
+            AdviceRows() + AdviceRecordRow(1, assessment: "@{p}_rpassessment")),
+        ("FK_AdviceRecommendations_AdviceRecords_TenantId_AdviceRecordId", "AdviceRecords",
+            AdviceRows() + AdviceRecommendationRow(record: "@{p}_advice")),
+        ("FK_AdviceRecommendations_Accounts_TenantId_AccountId", "Accounts",
+            AdviceRows() + AdviceRecommendationRow(account: "@{p}_brokerage")),
+        ("FK_AdviceRecommendations_Portfolios_TenantId_PortfolioId", "Portfolios",
+            AdviceRows() + AdviceRecommendationRow(portfolio: "@{p}_portfolio")),
+        ("FK_AdviceRecommendations_Portfolios_TenantId_HeldPortfolioId", "Portfolios",
+            AdviceRows() + AdviceRecommendationRow(heldPortfolio: "@{p}_portfolio")),
+        ("FK_AdviceRecommendationGoals_AdviceRecommendations_TenantId_RecommendationId", "AdviceRecommendations", AdviceRows() + """
+            INSERT INTO [AdviceRecommendationGoals] ([RecommendationId], [GoalId], [TenantId])
+            VALUES (@{p}_recommendation, @a_ffgoal, @a_tenant);
+            """),
+        ("FK_AdviceRecommendationGoals_FactFindGoals_TenantId_GoalId", "FactFindGoals", AdviceRows() + """
+            INSERT INTO [AdviceRecommendationGoals] ([RecommendationId], [GoalId], [TenantId])
+            VALUES (@a_recommendation, @{p}_ffgoal, @a_tenant);
+            """),
+        ("FK_AdviceDecisions_AdviceRecords_TenantId_AdviceRecordId", "AdviceRecords",
+            AdviceRows() + AdviceDecisionRow(record: "@{p}_advice")),
+        ("FK_AdviceDecisions_Users_TenantId_RecordedByUserId", "Users",
+            AdviceRows() + AdviceDecisionRow(recordedBy: "@{p}_adviser")),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1609,6 +1640,60 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary><see cref="FactFindRows"/> and <see cref="RiskProfileRows"/> with an advice record in preparation
+    /// (<c>@{prefix}_advice</c>) and a recommendation of it for a new account (<c>@{prefix}_recommendation</c>) of the Customer
+    /// of each tenant (script 0097).</summary>
+    private static string AdviceRows()
+    {
+        var own = AdviceRecordRow() + "DECLARE @a_advice int = SCOPE_IDENTITY();\n"
+            + AdviceRecommendationRow() + "DECLARE @a_recommendation int = SCOPE_IDENTITY();\n";
+        return FactFindRows() + RiskProfileRows() + own + own.Replace("@a_", "@b_", StringComparison.Ordinal);
+    }
+
+    /// <summary>An advice record: 0 in preparation, 1 given or 2 withdrawn, with what its CHECKs ask for.</summary>
+    private static string AdviceRecordRow(
+        int status = 0,
+        string customer = "@a_customer",
+        string updatedBy = "@a_adviser",
+        string givenBy = "@a_adviser",
+        string adviser = "@a_adviser",
+        string withdrawnBy = "@a_adviser",
+        string replaces = "NULL",
+        string factFindVersion = "NULL",
+        string assessment = "NULL") => $"""
+        INSERT INTO [AdviceRecords]
+            ([PublicId], [TenantId], [CustomerId], [Status], [Title], [ScopeText], [ScopeExplainedOn], [ReplacesAdviceRecordId],
+             [UpdatedByUserId], [UpdatedAt], [GivenOn], [GivenChannel], [GivenAt], [GivenByUserId], [GivenByName], [AdviserUserId],
+             [AdviserName], [FactFindVersionId], [AssessmentId], [ProfileName], [NetWorthJson], [WithdrawnByUserId],
+             [WithdrawnByName], [WithdrawnAt], [WithdrawalNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, {status}, N'Savings', N'An investment plan.', '2026-12-23', {replaces},
+                {updatedBy}, SYSDATETIMEOFFSET(),
+                {(status == 0 ? "NULL, NULL, NULL, NULL, NULL, NULL, NULL" : $"'2026-12-29', 3, SYSDATETIMEOFFSET(), {givenBy}, N'Adviser', {adviser}, N'Adviser'")},
+                {factFindVersion}, {assessment}, {(assessment == "NULL" ? "NULL" : "N'Growth'")}, {(status == 0 ? "NULL" : $"N'{EmptyJson}'")},
+                {(status == 2 ? $"{withdrawnBy}, N'Adviser', SYSDATETIMEOFFSET(), N'Twice.'" : "NULL, NULL, NULL, NULL")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    private static string AdviceRecommendationRow(
+        string record = "@a_advice", string account = "NULL", string portfolio = "@a_portfolio", string heldPortfolio = "NULL") => $"""
+        INSERT INTO [AdviceRecommendations]
+            ([PublicId], [TenantId], [AdviceRecordId], [Position], [AccountId], [Action], [PortfolioId], [HeldPortfolioId],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, (SELECT COUNT(*) FROM [AdviceRecommendations] WHERE [AdviceRecordId] = {record}),
+                {account}, 0, {portfolio}, {heldPortfolio}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    private static string AdviceDecisionRow(string record = "@a_advice", string recordedBy = "@a_adviser") => $"""
+        INSERT INTO [AdviceDecisions]
+            ([TenantId], [AdviceRecordId], [Outcome], [DecidedOn], [Channel], [Understanding], [RecordedByUserId],
+             [RecordedByName], [RecordedAt], [Created], [CreatedBy])
+        VALUES (@a_tenant, {record}, 0, '2026-12-31', 1, N'In their own words.', {recordedBy}, N'Adviser', SYSDATETIMEOFFSET(),
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
     /// <summary>A due diligence record of the Customer of each tenant, in <c>@a_ddrecord</c> and <c>@b_ddrecord</c>
     /// (script 0082).</summary>
     private static string DueDiligenceRecordRows() =>
@@ -1993,7 +2078,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
