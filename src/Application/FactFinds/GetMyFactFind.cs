@@ -1,5 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Enums;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.FactFinds;
 
@@ -11,6 +13,15 @@ public record GetMyFactFindQuery : IRequest<MyFactFindDto>;
 public class GetMyFactFindQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetMyFactFindQuery, MyFactFindDto>
 {
-    public Task<MyFactFindDto> Handle(GetMyFactFindQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db.GetType().Name}, {currentUser.Role}");
+    public async Task<MyFactFindDto> Handle(GetMyFactFindQuery request, CancellationToken cancellationToken)
+    {
+        if (currentUser.Role != UserRole.Customer || currentUser.Person is not { } person)
+        {
+            throw new NotFoundException("Fact find", currentUser.PublicId ?? Guid.Empty);
+        }
+
+        var item = await FactFindReader.ReadAsync(db, person, cancellationToken);
+        return new MyFactFindDto(
+            item.Version, item.Situation, item.Needs, item.Experience, item.Goals, item.Missing, item.Totals, item.UpdatedAt);
+    }
 }
