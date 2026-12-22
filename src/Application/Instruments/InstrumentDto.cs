@@ -27,6 +27,12 @@ public sealed class InstrumentDto
     /// <summary>Instrument-tax-attributes R21: every FIF treatment row, sorted by tax year.</summary>
     public IReadOnlyList<FifTreatmentDto> FifTreatments { get; init; } = [];
 
+    /// <summary>Portfolio-purpose R10: every asset category row, in the order of the categories; empty when not categorised.</summary>
+    public IReadOnlyList<AssetCategoryDto> AssetCategories { get; init; } = [];
+
+    /// <summary>Portfolio-purpose R10: the note of the asset categories, or <c>null</c>.</summary>
+    public string? AssetCategoryNote { get; init; }
+
     public static InstrumentDto From(Instrument instrument, Tenant tenant, string? marketDataConnection = null) => new()
     {
         Id = instrument.PublicId,
@@ -41,7 +47,9 @@ public sealed class InstrumentDto
         FifTreatments = instrument.FifTreatments
             .OrderBy(row => row.TaxYear)
             .Select(row => new FifTreatmentDto(row.TaxYear, row.Treatment.ToString(), row.Note))
-            .ToList()
+            .ToList(),
+        AssetCategories = AssetCategoryDto.From(instrument.AssetCategories),
+        AssetCategoryNote = instrument.AssetCategoryNote
     };
 }
 

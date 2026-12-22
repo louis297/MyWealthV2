@@ -32,6 +32,12 @@ public class UpdateInstrumentCommand : IRequest
 
     /// <summary>Instrument-tax-attributes R19: the tax attributes have their own route.</summary>
     public JsonElement? FifTreatments { get; init; }
+
+    /// <summary>Portfolio-purpose R9: the asset categories have their own route. Undefined when the body does not name it.</summary>
+    public JsonElement AssetCategories { get; init; }
+
+    /// <summary>Portfolio-purpose R9: the asset categories have their own route. Undefined when the body does not name it.</summary>
+    public JsonElement AssetCategoryNote { get; init; }
 }
 
 public class UpdateInstrumentCommandValidator : AbstractValidator<UpdateInstrumentCommand>
@@ -56,6 +62,12 @@ public class UpdateInstrumentCommandValidator : AbstractValidator<UpdateInstrume
         RuleFor(command => command.FifTreatments)
             .Must(value => value is null)
             .WithMessage("FifTreatments are set with PUT /instruments/{id}/tax-attributes.");
+        RuleFor(command => command.AssetCategories)
+            .Must(value => value.ValueKind == JsonValueKind.Undefined)
+            .WithMessage("AssetCategories are set with PUT /instruments/{id}/asset-categories.");
+        RuleFor(command => command.AssetCategoryNote)
+            .Must(value => value.ValueKind == JsonValueKind.Undefined)
+            .WithMessage("AssetCategoryNote is set with PUT /instruments/{id}/asset-categories.");
         RuleFor(command => command.Name)
             .Must(name => name is null || (!string.IsNullOrWhiteSpace(name) && name.Trim().Length is >= 1 and <= 200))
             .WithMessage("Name must be 1 to 200 characters.");

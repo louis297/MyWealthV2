@@ -62,7 +62,7 @@ public class GetInstrumentsQueryHandler(IApplicationDbContext db, ICurrentUser c
         }
 
         var query =
-            from instrument in db.Instruments.AsNoTracking().Include(row => row.FifTreatments)
+            from instrument in db.Instruments.AsNoTracking().Include(row => row.FifTreatments).Include(row => row.AssetCategories)
             join tenant in db.Tenants.AsNoTracking() on instrument.TenantId equals tenant.Id
             where instrument.TenantId == tenantId
             select new { instrument, tenant };
