@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -32,7 +33,35 @@ public class DisclosureStatementVersion : BaseAuditableEntity
     /// <summary>R8, R9: the version after <paramref name="previous"/>, or version 1. Content that cannot be stored throws a
     /// <see cref="DomainException"/>.</summary>
     public static DisclosureStatementVersion Write(
-        int tenantId, DisclosureStatementContent content, DisclosureStatementVersion? previous) => new() { TenantId = tenantId };
+        int tenantId, DisclosureStatementContent content, DisclosureStatementVersion? previous)
+    {
+        if (content.Refusals() is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if (previous is not null && previous.TenantId != tenantId)
+        {
+            throw new DomainException("The version before is of another Tenant.");
+        }
+
+        var version = new DisclosureStatementVersion
+        {
+            TenantId = tenantId,
+            Number = (previous?.Number ?? 0) + 1,
+            ChangeNote = DisclosureStatementContent.Normalise(content.ChangeNote)
+        };
+        foreach (var section in DisclosureSections.All)
+        {
+            if (content.TextOf(section) is { } text)
+            {
+                var before = content.MaterialChanges!.Contains(section) ? null : previous?.SectionOf(section);
+                version._sections.Add(DisclosureStatementSection.Create(tenantId, section, text, before?.ChangedIn ?? version.Number));
+            }
+        }
+
+        return version;
+    }
 
     /// <summary>The sections that have a text, in the order of R6.</summary>
     public IReadOnlyList<DisclosureStatementSection> SectionsInOrder() => _sections.OrderBy(row => row.Section).ToList();

@@ -26,12 +26,8 @@ public class GetAccountAdvisoryFeeScheduleQueryHandler(IApplicationDbContext db,
         }
 
         var today = AdvisoryFeeScheduleRules.Today(time);
-        var schedules = await db.AdvisoryFeeSchedules.IgnoreQueryFilters().AsNoTracking()
-            .Include(schedule => schedule.BandRows)
-            .Where(schedule => schedule.TenantId == account.TenantId && schedule.Currency == account.Currency)
-            .OrderBy(schedule => schedule.EffectiveFrom)
-            .ToListAsync(cancellationToken);
-        var current = schedules.LastOrDefault(schedule => schedule.IsInEffect(today));
+        var schedules = await AdvisoryFeeScheduleReader.OfTenantAsync(db, account.TenantId, account.Currency, cancellationToken);
+        var current = AdvisoryFeeScheduleReader.InEffect(schedules, today);
         return new AccountAdvisoryFeeScheduleDto(
             account.Currency,
             current is null ? null : Rates(current),
@@ -39,7 +35,7 @@ public class GetAccountAdvisoryFeeScheduleQueryHandler(IApplicationDbContext db,
     }
 
     private static AccountAdvisoryFeeRatesDto Rates(AdvisoryFeeSchedule schedule) =>
-        new(schedule.PublicId, schedule.EffectiveFrom, schedule.Bands.Select(band => new FeeBandDto(band.From, band.RatePercent)).ToList());
+        new(schedule.PublicId, schedule.EffectiveFrom, AdvisoryFeeScheduleReader.Bands(schedule));
 }
 
 /// <summary>R27: the Account's currency, the schedule that applies today, and the pending rows by first day.</summary>

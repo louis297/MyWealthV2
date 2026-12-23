@@ -33,8 +33,38 @@ public sealed class DisclosureStatementContent(
     public string? ChangeNote { get; } = changeNote;
 
     /// <summary>R6, R8, R9: what of the shape cannot be stored, each key once; empty when it can.</summary>
-    public IReadOnlyList<DisclosureRefusal> Refusals() => [];
+    public IReadOnlyList<DisclosureRefusal> Refusals()
+    {
+        var refusals = new List<DisclosureRefusal>();
+        if (Sections is null
+            || Sections.Any(entry => entry.Section is null || Normalise(entry.Text)?.Length > TextMaxLength)
+            || Repeats(Sections.Select(entry => entry.Section)))
+        {
+            refusals.Add(new DisclosureRefusal(nameof(Sections), SectionsMessage));
+        }
+
+        if (MaterialChanges is null
+            || MaterialChanges.Any(section => section is null || TextOf(section.Value) is null)
+            || Repeats(MaterialChanges))
+        {
+            refusals.Add(new DisclosureRefusal(nameof(MaterialChanges), MaterialChangesMessage));
+        }
+
+        if (Normalise(ChangeNote)?.Length > ChangeNoteMaxLength)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(ChangeNote), ChangeNoteMessage));
+        }
+
+        return refusals;
+    }
+
+    /// <summary>R6: the text of a section as it is stored, or none.</summary>
+    public string? TextOf(DisclosureSection section) =>
+        Normalise(Sections?.FirstOrDefault(entry => entry.Section == section)?.Text);
 
     /// <summary>A text trimmed, or <c>null</c> when nothing is left.</summary>
     public static string? Normalise(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static bool Repeats(IEnumerable<DisclosureSection?> sections) =>
+        sections.GroupBy(section => section).Any(group => group.Count() > 1);
 }

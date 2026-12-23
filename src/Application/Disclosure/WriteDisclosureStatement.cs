@@ -1,8 +1,11 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.Disclosure;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Disclosure;
@@ -53,9 +56,51 @@ public class DisclosureSectionBody
     public string? Text { get; init; }
 }
 
+public class WriteDisclosureStatementCommandValidator : AbstractValidator<WriteDisclosureStatementCommand>
+{
+    public const string ReplacesMessage = "Replaces is required; send the number of the current version, 0 while none was written.";
+
+    public WriteDisclosureStatementCommandValidator()
+    {
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            foreach (var refusal in command.Content().Refusals())
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+
+            if (command.Replaces is null)
+            {
+                context.AddFailure(nameof(command.Replaces), ReplacesMessage);
+            }
+        });
+    }
+}
+
 public class WriteDisclosureStatementCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<WriteDisclosureStatementCommand>
 {
-    public Task Handle(WriteDisclosureStatementCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db} {currentUser}");
+    public async Task Handle(WriteDisclosureStatementCommand request, CancellationToken cancellationToken)
+    {
+        var tenant = await RiskQuestionnaireReader.TenantAsync(db, currentUser, request.TenantId, cancellationToken);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.ClearTrackedChanges();
+
+            // R8: the lock lets two writes run one after the other.
+            await db.LockTenantAsync(tenant.Id, token);
+            var current = await db.DisclosureStatementVersions.IgnoreQueryFilters().AsNoTracking()
+                .Include(version => version.Sections)
+                .Where(version => version.TenantId == tenant.Id)
+                .OrderByDescending(version => version.Number)
+                .FirstOrDefaultAsync(token);
+            if ((current?.Number ?? 0) != request.Replaces)
+            {
+                throw new ConcurrencyException();
+            }
+
+            db.DisclosureStatementVersions.Add(DisclosureStatementVersion.Write(tenant.Id, request.Content(), current));
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
+    }
 }
