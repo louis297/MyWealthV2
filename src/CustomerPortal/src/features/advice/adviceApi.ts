@@ -84,6 +84,35 @@ export type MyRecommendation = {
   profileMatch: string | null;
 };
 
+/** goal-projections R33: a projection as the give kept it, so it always holds its figures. */
+export type MyProjection = {
+  goal: { id: string; name: string | null; amount: Amount | null; targetDate: string | null };
+  currency: string;
+  accounts: { id: string; name: string; value: number; complete: boolean }[];
+  otherAmount: number | null;
+  contributionPerYear: number | null;
+  returnProfile: string;
+  spendingYears: number | null;
+  result: {
+    asOf: string;
+    years: number;
+    startingAmount: number;
+    startingComplete: boolean;
+    assumptions: {
+      version: number;
+      basis: string | null;
+      returnPercent: number;
+      inflationPercent: number;
+      contributionGrowthPercent: number;
+      spendingReturnPercent: number;
+    };
+    projected: number;
+    comparison: string;
+    difference: number | null;
+    weekly: number | null;
+  };
+};
+
 export type MyDecision = { outcome: string; decidedOn: string; channel: string; note: string | null; recordedAt: string };
 
 /** advice-records R40: a record as it was given. */
@@ -97,6 +126,7 @@ export type MyAdviceRecord = {
   factFind: { version: number } | null;
   riskProfile: { profile: string; profileDescription: string | null } | null;
   recommendations: MyRecommendation[];
+  projections: MyProjection[];
   otherAdvice: string | null;
   given: { on: string; channel: string; by: string; adviser: string } | null;
   decision: MyDecision | null;
