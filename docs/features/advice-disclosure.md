@@ -1,6 +1,6 @@
 ---
 title: "Disclosure for advice"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-23
@@ -56,7 +56,7 @@ It gives no disclosure by itself: the platform sends nothing, and a person recor
 
 New: the tables `DisclosureStatementVersions`, `DisclosureStatementSections`, `AdviserStatementVersions`, `DisclosureLines` and `DisclosureLineSections`, one column on `Tenants` and one on `AdviceRecords` (one script); fourteen routes (§8); fields on the tenant item and on the item and the lists of an advice record; one problem code, `disclosure_required`; four glossary terms. No permission, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The twenty-four points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" change when it lands. It names the give, the item and the tables of [advice-records.md](advice-records.md), which has landed.
 
 Nothing in this spec claims that a text of a disclosure statement holds what the regulations ask for, that a Customer who reads `Complete` was given disclosure in time, or that a firm which turns the setting on meets the Financial Markets Conduct Act 2013 or its regulations (roadmap P1, P6). A state says what people of the firm wrote and recorded.
 
@@ -701,9 +701,9 @@ Not read:
 
 Nothing read says that disclosure is a document with sections, that a firm keeps versions, or that a platform counts what a client was given. Schedule 21A lists information, and the Regulations say when it is given. The seven sections are a reading of clauses 5 and 6, and the state is a choice of this spec.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-four were confirmed as recommended on 2026-12-23, with the acceptance.
 
 1. **The server only; the pages are portal specs that follow** (§9; the item's "Changes" names no page, and AD6 covers the first five items). Recommended: three portal specs after this one, as the KYC items had. The cost: until then everything is written over the API, and the setting should stay off for a firm that works in the portal. Alternative: the pages in this slice, as AD3 had its pages.
 2. **One statement with versions, and `changedIn` for each section** (R5, R9; the item says "each group has versions with a day"). Recommended: one document, one form and one number that a line names, while each section still knows the version that last changed it. Alternative: seven documents with their own versions and their own routes, which lets a line name seven numbers.
@@ -749,6 +749,15 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Disclosure stat
 - **A statement can be emptied.** A version with no text is taken, and every Customer then reads `Incomplete`. With the setting on, no advice record of the firm can be given until a version has a text again.
 - **Regulation 229G is about the client, and the state is too.** A Customer who was given version 1 by one Adviser is not given it again by the next; only the adviser statement is new.
 
+### Found at acceptance
+
+- **The two new sections have the next free numbers.** [domain-model.md](../domain-model.md) §8.46 and [database-design.md](../database-design.md) §11.43. The script is `0099` if no other script is written first.
+- **tenants gets two rules, R34 and R35**: the disclosure statement as a sub-resource, and the disclosure setting on the item. advisers gets R19 for the adviser statement.
+- **advice-records R47 said that no setting of a Tenant is read.** The give now reads one. The rule keeps its id and says so.
+- **api-design §7.3 said that every sub-resource of a Tenant takes `tenants.manage` but two.** The reads of the disclosure statement are a third.
+- **The page of an advice record names every entry of `missing` in words** (adviser-portal-advice-records AR4). Its "Backend prerequisites" now say that it has none for `Disclosure`, and why the setting stays off until the portal spec.
+- **The roadmap's §1.1 says that the firm details hold nothing about a complaints process.** That row changes with the code.
+
 Still open, not this slice:
 
 - The pages, in three portal specs (point 1), and the rich seed with them
@@ -788,26 +797,26 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-23). The parts marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 7: accepted. AD7: its spec and what it decided, with the points of "Also decide" answered. §8: Q4, Q6 and Q11 are written as rules for disclosure, with the rule ids; Q6 is refined by point 4. §8.1: the row of Q12, the acknowledgement is R21. AD8, AD10, AD14 and AD15: what they find (R43). §11: what S2, S5, S9, S11 and S13 read for this spec. With the code: §1.1 and §3, what the platform holds |
 | [advice-records.md](advice-records.md) | R21: `Disclosure` among the names of `missing`. R25: the gate after the checks of a give, and `disclosure_required`. R27, R31: the give keeps the disclosure state. R37, R39: `disclosure` on the item and on a line, and the filter. R40: not on the Customer's own read. R47: a setting of a Tenant is read by the give. §5, §6: `DisclosureState` and the column. §8.2: the refusal. "Still open": disclosure has a spec. History row |
-| [tenants.md](tenants.md) | Two new rules: the sub-resource `/tenants/{tenantId}/disclosure-statement`, and the disclosure setting on the item. §8: the routes and the field. History row |
-| [advisers.md](advisers.md) | A new rule: the adviser statement of an Adviser, on three routes under `/users/advisers/{id}`, owned by this spec; the Adviser item and the list do not change. §8: the routes. History row |
+| [tenants.md](tenants.md) | Two new rules, R34 and R35: the sub-resource `/tenants/{tenantId}/disclosure-statement`, and the disclosure setting on the item. §8: the routes and the field. History row |
+| [advisers.md](advisers.md) | A new rule, R19: the adviser statement of an Adviser, on three routes under `/users/advisers/{id}`, owned by this spec; the Adviser item and the list do not change. §8: the routes. History row |
 | [tenant-admins.md](tenant-admins.md) | None. Checked at acceptance: a TenantAdmin has no adviser statement (point 9) |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a new entry, the disclosure lines, with the routes, who writes and what the Customer reads. §8: the sub-resource. History row |
-| [compliance-role.md](compliance-role.md) | R12 or its neighbour: the role reads the disclosure statement and the disclosure of a Customer, with `advice.read`, which it holds. No permission changes. History row |
-| [advisory-fee-accrual.md](advisory-fee-accrual.md) | R4, R8: the applicable schedules of a day are also returned beside the section `Fees` of a disclosure, to callers who do not hold `fees.read`. No rule of a schedule changes. History row |
+| [compliance-role.md](compliance-role.md) | R12: the role reads the disclosure statement and the disclosure of a Customer, with `advice.read`, which it holds. No permission changes. History row |
+| [advisory-fee-accrual.md](advisory-fee-accrual.md) | R4: the applicable schedules of a day are also returned beside the section `Fees` of a disclosure, to callers who do not hold `fees.read`. No rule of a schedule changes. History row |
 | [customer-statement.md](customer-statement.md) | R29: the name a document prints is also read for a disclosure line. History row |
 | [advice-assignments.md](advice-assignments.md) | R12: `advice` keeps its two members, and the disclosure setting is an object beside it. No rule changes. History row |
 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) | Backend prerequisites: the item carries `disclosure`, `missing` may hold `Disclosure`, and a give may answer `disclosure_required`. No page rule changes before its portal spec. History row |
 | [back-office-advice.md](../backoffice/back-office-advice.md), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md), [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) | None. Checked at acceptance: the Back Office form sends no `disclosure`, and no page reads a route of this spec |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under `/tenants` and `/users`, with "no page calls it yet"; for the Customer Portal, the two own reads |
 | [api-design.md](../api-design.md) | §4.2: `disclosure_required`. §6: the Tenants row gains the sub-resource and the field, the Advisers row the adviser statement, the Customers row the sub-resource, the Advice records row the field and the filter. §7: the fourteen routes, the items, the 400 and 409 cases. §3.1: no row changes; the owner notes of `tenants.manage`, `advisers.manage`, `advice.read` and `advice.manage` name the routes. Change log |
-| [domain-model.md](../domain-model.md) | A new section: the two kinds of version, `DisclosureLine`, `DisclosureState`, the five enums, `DisclosureSettings` and `DisclosureGate`, with the invariants of §5. §8.45: `AdviceRecord.DisclosureState` and `AdviceGap.Disclosure`. Change log |
-| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section for the five tables. §11.41: the column of `AdviceRecords`. The column of `Tenants`. Change log |
+| [domain-model.md](../domain-model.md) | A new section, §8.46: the two kinds of version, `DisclosureLine`, `DisclosureState`, the five enums, `DisclosureSettings` and `DisclosureGate`, with the invariants of §5. §8.45: `AdviceRecord.DisclosureState` and `AdviceGap.Disclosure`. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section, §11.43, for the five tables and the two columns. §11.41: the column of `AdviceRecords`. Change log |
 | [glossary.md](../glossary.md) | The four terms: accepted, not landed. "Firm details": not the disclosure statement. "Advice record": says and keeps the state of the first stage of disclosure. "Adviser": may have an adviser statement. "Advice settings (of a Tenant)": the disclosure setting is beside it |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | The five commands of this spec among those that print no value |
 | `laws/INDEX.md` (not in the repository) | Changed with this spec, on 2026-12-23: the parts read again for it, and the disclosure guide of the Financial Services Council under "Missing" |
@@ -822,3 +831,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-four points wait for confirmation |
+| 2026-12-23 | Accepted. The twenty-four points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |

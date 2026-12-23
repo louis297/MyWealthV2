@@ -38,11 +38,14 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
-| 2026-12-23 | [Disclosure for advice](features/advice-disclosure.md) | review | features |
+| 2026-12-23 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
 | 2026-12-23 | [Advice records](features/advice-records.md) | accepted | features |
+| 2026-12-23 | [Advisers](features/advisers.md) | accepted | features |
+| 2026-12-23 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-23 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-23 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-23 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-23 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-23 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Fact finds](features/fact-finds.md) | accepted | features |
@@ -89,7 +92,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-17 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-17 | [Accounts](features/accounts.md) | accepted | features |
-| 2026-12-17 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-17 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
@@ -132,10 +134,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
-| 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
