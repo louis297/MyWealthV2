@@ -41,6 +41,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
                 : null,
             item.NetWorth,
             item.Recommendations.Select(Recommendation).ToList(),
+            [],
             item.OtherAdvice,
             item.Given is { } given
                 ? new MyAdviceGivenDto(given.On, given.Channel, given.At, given.By.Name, given.Adviser.Name)
