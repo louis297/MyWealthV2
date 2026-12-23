@@ -17,7 +17,8 @@ public sealed class ReportEventExecutions(IApplicationDbContext db, IReportSched
     /// <paramref name="eventKey"/> when the report is active, granted to the Tenant and allows the trigger
     /// <c>event</c>, and, when <paramref name="readChoice"/>, is turned on for the Customer (R28). When an execution with
     /// the key that is not Failed exists it stores nothing, and queues that execution's job again while it is Queued
-    /// (R7). Returns the execution stored, or null.
+    /// (R7). <paramref name="triggeredByUserId"/> is the person who asked for it, null for an event. Returns the execution
+    /// stored, or null.
     /// </summary>
     public async Task<ReportExecution?> QueueAsync(
         int tenantId,
@@ -72,8 +73,12 @@ public sealed class ReportEventExecutions(IApplicationDbContext db, IReportSched
         }
 
         var execution = ReportExecution.Queue(
-            tenantId, report.Id, ReportTriggerKinds.Event, snapshotJson, triggeredByUserId: null, eventKey: eventKey);
-        execution.CreatedBy = SystemActor.Name;
+            tenantId, report.Id, ReportTriggerKinds.Event, snapshotJson, triggeredByUserId, eventKey: eventKey);
+        if (triggeredByUserId is null)
+        {
+            execution.CreatedBy = SystemActor.Name;
+        }
+
         db.ReportExecutions.Add(execution);
         await db.SaveChangesAsync(cancellationToken);
         scheduler.Enqueue(execution.PublicId);
