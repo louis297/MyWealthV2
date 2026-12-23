@@ -7,6 +7,9 @@ public static class AdviceDocuments
 {
     /// <summary>R7: the PublicId of the record, a colon and <c>Document</c>.</summary>
     public static string KeyOf(Guid adviceRecordId) => $"{adviceRecordId:D}:Document";
+
+    /// <summary>R19: the first 8 characters of the PublicId of the record.</summary>
+    public static string ReferenceOf(Guid adviceRecordId) => adviceRecordId.ToString("D")[..8];
 }
 
 /// <summary>R7: the snapshot of an execution of the Advice Document. <c>customerId</c> makes the visibility and the
