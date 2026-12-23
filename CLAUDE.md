@@ -71,6 +71,12 @@ For production code, work test-first. Tests are the executable spec; do not star
 - **Before the last commit of a slice** (the landing commit), and before a push, run every test project in full. If the full run fails, fix it in its own commit before landing.
 - Functional and integration may run at the same time. If a concurrent run fails on SQL timeouts, rerun the failing project on its own before treating the failure as real.
 - CI runs the full suite on pull requests and pushes to `master`.
+- **Remove temporary test containers.** The test SQL Server container is persistent and belongs to the path of its `TestAppHost.csproj`, so database-backed tests run from a copy of the repo (a worktree, a clone, an exported tree) start a container of their own, which stays up after the copy is deleted. When you are done with a copy, and before you end the task:
+  1. Work out the suffix from the copy's path: `printf %s "<copy>/tests/TestAppHost/TestAppHost.csproj" | tr 'A-Z' 'a-z' | sha256sum | cut -c1-8`.
+  2. Once no test run uses it, remove the container and its network: `docker rm -f dbserver-test-<suffix>`, then `docker network rm aspire-persistent-network-<suffix>-MyWealthV2.Test`. Then delete the copy.
+  3. Check with `docker ps -a` that nothing you started is left, including any container you started by hand.
+
+  Remove only what you started. Keep the container of the main checkout (later runs reuse it), `dbserver-<suffix>` without `-test` (the user's own AppHost), and the containers of other projects or sessions.
 
 Rules:
 
