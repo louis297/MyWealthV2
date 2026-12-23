@@ -202,13 +202,13 @@ public class GiveAdviceRecordTests : TestBase
         rows.Select(row => (PortfolioName(row, "portfolio"), PortfolioName(row, "heldPortfolio"))).ShouldBe(
             [("Balanced model", "Balanced model"), ("Growth 80/20", "Balanced model"), (null, "Balanced model")]);
         rows[2].GetProperty("profileMatch").ValueKind.ShouldBe(JsonValueKind.Null);
-        (await StateAsync()).ShouldBe(before, "a give raises no event and touches no account, assignment or rebalance");
+        (await StateAsync()).ShouldBe(before, "a give raises no event but its own, and touches no account, assignment or rebalance");
 
         static string? PortfolioName(JsonElement row, string field) =>
             row.GetProperty(field).ValueKind == JsonValueKind.Null ? null : TextOf(row.GetProperty(field), "name");
 
         static Task<string> StateAsync() => InDatabaseAsync(async db => string.Join('|',
-            await db.OutboxMessages.IgnoreQueryFilters().CountAsync(),
+            await db.OutboxMessages.IgnoreQueryFilters().CountAsync(row => !row.Type.Contains("AdviceRecordGiven")),
             await db.Rebalances.IgnoreQueryFilters().CountAsync(),
             string.Join(',', (await db.AccountPortfolioAssignments.IgnoreQueryFilters().OrderBy(row => row.Id).ToListAsync())
                 .Select(row => Convert.ToBase64String(row.RowVersion))),

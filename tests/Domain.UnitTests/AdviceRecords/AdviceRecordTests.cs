@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Exceptions;
 using NUnit.Framework;
 using Shouldly;
@@ -44,7 +45,8 @@ public class AdviceRecordTests
                 (OtherPortfolioId, "{balanced}", ProfileMatch.Named, PortfolioId, "Growth 80/20"),
                 (PortfolioId, "{growth}", ProfileMatch.NotStated, PortfolioId, "Growth 80/20")
             ]);
-        record.DomainEvents.ShouldBeEmpty();
+        var raised = record.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<AdviceRecordGiven>();
+        (raised.TenantId, raised.AdviceRecordId, raised.OccurredAt).ShouldBe((TenantId, record.PublicId, At));
     }
 
     [Test]
@@ -88,6 +90,7 @@ public class AdviceRecordTests
         Should.Throw<DomainException>(() => Give(record, Kept(null))).Message.ShouldBe(AdviceNeed.ScopeMessage);
         record.Status.ShouldBe(AdviceRecordStatus.InPreparation);
         record.GivenOn.ShouldBeNull();
+        record.DomainEvents.ShouldBeEmpty();
         record.NetWorthJson.ShouldBeNull();
         record.Recommendations[0].PortfolioJson.ShouldBeNull();
     }
@@ -145,7 +148,7 @@ public class AdviceRecordTests
                 "Alex Adviser", At.AddDays(1), TenantId)
         ]);
         record.Status.ShouldBe(AdviceRecordStatus.Given);
-        record.DomainEvents.ShouldBeEmpty();
+        record.DomainEvents.Count.ShouldBe(1, "the one of the give");
     }
 
     [Test]
@@ -185,7 +188,7 @@ public class AdviceRecordTests
         (record.WithdrawnByUserId, record.WithdrawnByName, record.WithdrawnAt, record.WithdrawalNote)
             .ShouldBe((8, "Tess Admin", At.AddDays(2), "Given under the wrong customer."));
         (record.GivenOn, record.NetWorthJson, record.Decisions.Count, record.Recommendations.Count).ShouldBe((Day, "{net}", 1, 1));
-        record.DomainEvents.ShouldBeEmpty();
+        record.DomainEvents.Count.ShouldBe(1, "the one of the give");
         Should.Throw<DomainException>(() => record.Withdraw(Tess, At, "Again."))
             .Message.ShouldBe("The advice record is withdrawn and cannot be withdrawn.");
         Should.Throw<DomainException>(() =>
