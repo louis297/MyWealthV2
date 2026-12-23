@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using static MyWealthV2.Application.FunctionalTests.AdviceRecords.AdviceHttp;
@@ -105,6 +106,106 @@ public class AdviceRecordDisclosureTests : TestBase
             async Task ShouldListAsync(string filter, params string[] titles) =>
                 (await LinesAsync(token, $"{path}?{filter}")).Select(line => TextOf(line, "title")).ShouldBe(titles, $"{path}?{filter}");
         }
+    }
+
+    [Test]
+    public async Task WithTheSettingOn_AGiveNeedsTheFirstStage_AndSaysWhichPartFails()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var record = await OpenNamedAsync(world, world.Customer, "Under the gate");
+        Missing(await GetAsync(token, customer, record)).ShouldBeEmpty();
+        await RequireAsync(world);
+
+        await ShouldFailAsync("The firm had no disclosure statement on the day of the advice.");
+
+        await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 0);
+        await ShouldFailAsync(
+            "The customer has not been given these sections, or they have changed since: Products, Limits, Fees, Conflicts.");
+
+        await DisclosureHttp.RecordAsync(token, customer, DisclosureHttp.LineBody(FirstStage));
+        await ShouldFailAsync("The customer's adviser has no adviser statement.");
+
+        await DisclosureHttp.WriteAdviserAsync(world.TenantAdmin.AccessToken, world.Adviser.PublicId, 0);
+        await ShouldFailAsync("The customer has not been given the statement of their adviser, or it has changed since.");
+
+        await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, materialChanges: ["Fees"]);
+        await ShouldFailAsync("The customer has not been given these sections, or they have changed since: Fees.");
+
+        await DisclosureHttp.RecordAsync(token, customer, DisclosureHttp.LineBody(["Fees"], 2, world.Adviser.PublicId, 1));
+        Missing(await GetAsync(token, customer, record)).ShouldBeEmpty();
+        ItemSays(await GiveAsync(token, customer, record, Day(0))).ShouldBe("Complete");
+
+        async Task ShouldFailAsync(string part)
+        {
+            var before = await GetAsync(token, customer, record);
+            Missing(before).ShouldBe(["Disclosure"], part);
+            await ShouldBeRequiredAsync(await ActAsync(token, customer, record, "give", GiveBody(Day(0))), part);
+            (await GetAsync(token, customer, record)).GetRawText().ShouldBe(before.GetRawText(), part);
+        }
+    }
+
+    [Test]
+    public async Task ADisclosureAfterTheDayOfTheAdvice_DoesNotCount()
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        await WrittenEarlierAsync(world);
+        await RequireAsync(world);
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var record = await OpenNamedAsync(world, world.Customer, "Before its disclosure");
+        await DiscloseAsync(world, DisclosureHttp.Today.AddDays(-2));
+        Missing(await GetAsync(token, customer, record)).ShouldBeEmpty();
+
+        await ShouldBeRequiredAsync(
+            await ActAsync(token, customer, record, "give", GiveBody(Day(-3))), "The disclosure was given after the day of the advice.");
+
+        ItemSays(await GiveAsync(token, customer, record, Day(-2))).ShouldBe("Complete");
+    }
+
+    [Test]
+    public async Task TheGate_ComesAfterTheChecksOfToday_AndTouchesNothingElse()
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var given = await OpenNamedAsync(world, world.Customer, "Given before the setting");
+        await GiveAsync(token, customer, given, Day(0));
+        var before = (await GetAsync(token, customer, given)).GetRawText();
+        await RequireAsync(world);
+
+        // R33: what was given stays, and so do the other acts on a record.
+        (await GetAsync(token, customer, given)).GetRawText().ShouldBe(before);
+        await ActAsync(token, customer, given, "decisions", DecisionBody(decidedOn: Day(0))).ShouldBeAsync(HttpStatusCode.NoContent);
+        var draft = await OpenAsync(token, customer, TitleOnly());
+        Missing(await SaveAsync(token, customer, draft, TitleOnly("Another title")))
+            .ShouldBe(["Scope", "ScopeExplainedOn", "Content", "Disclosure"]);
+
+        // A record that needs anything else answers as before.
+        var refused = await ActAsync(token, customer, draft, "give", GiveBody(Day(0)));
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var problem = JsonDocument.Parse(await refused.Content.ReadAsStringAsync());
+        Names(problem.RootElement.GetProperty("errors")).ShouldBe(["Scope", "Content"], ignoreOrder: true);
+        problem.RootElement.GetRawText().ShouldNotContain("isclosure");
+        await ActAsync(token, customer, draft, "discard").ShouldBeAsync(HttpStatusCode.NoContent);
+        await WithdrawRecordAsync(token, customer, given);
+    }
+
+    /// <summary>R30: the firm gives advice only after its disclosure.</summary>
+    private static Task RequireAsync(NominatedWorld world) => InDatabaseAsync(async db =>
+    {
+        var tenant = await db.Tenants.SingleAsync(row => row.Id == world.Tenant.Id);
+        tenant.SetDisclosure(new DisclosureSettings(true));
+        await db.SaveChangesAsync();
+    });
+
+    private static async Task ShouldBeRequiredAsync(HttpResponseMessage response, string part)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, part);
+        var problem = await ProblemResponse.ReadAsync(response);
+        (problem.Code, problem.Title, problem.Detail).ShouldBe(
+            ("disclosure_required", "Disclosure is required", $"This firm gives advice only after its disclosure. {part}"));
     }
 
     /// <summary>What the staff item says: a state, null, or <c>absent</c> when it has no such field.</summary>

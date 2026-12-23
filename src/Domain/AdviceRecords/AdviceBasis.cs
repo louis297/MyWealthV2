@@ -30,6 +30,9 @@ public sealed class AdviceBasis
     /// <summary>R27: the net worth of the Customer as its read gives it, as JSON. Asked for by the give only.</summary>
     public string? NetWorthJson { get; init; }
 
+    /// <summary>Advice-disclosure R30: whether the firm gives advice only after its disclosure.</summary>
+    public bool AdviceNeedsDisclosure { get; init; }
+
     /// <summary>Advice-disclosure R27: the state of the first stage of the Customer's disclosure at this moment.</summary>
     public StageState Disclosure { get; init; } = StageState.Incomplete;
 

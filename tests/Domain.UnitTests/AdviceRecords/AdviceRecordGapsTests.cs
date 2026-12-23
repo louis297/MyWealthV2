@@ -32,6 +32,21 @@ public class AdviceRecordGapsTests
     }
 
     [Test]
+    public void Disclosure_IsTheLastNameOfTheRecord_WhileTheFirmAsksForIt_AndIsNoRefusalOfItsOwn()
+    {
+        Open(new AdviceRecordContent(Title)).Needs(Basis(needsDisclosure: true)).Select(need => need.Gap)
+            .ShouldBe([AdviceGap.Scope, AdviceGap.ScopeExplainedOn, AdviceGap.Content, AdviceGap.Disclosure]);
+
+        var record = Open(Of(Entry(portfolio: APortfolio)));
+        record.Needs(Basis(needsDisclosure: true)).Select(need => need.Gap).ShouldBe([AdviceGap.Disclosure]);
+        record.Needs(Basis(needsDisclosure: true, disclosure: StageState.Complete)).ShouldBeEmpty();
+        record.Needs(Basis(needsDisclosure: false)).ShouldBeEmpty();
+
+        // The give answers disclosure_required for it, as of the day of the advice.
+        record.GiveRefusals(Basis(needsDisclosure: true), Day).ShouldBeEmpty();
+    }
+
+    [Test]
     public void EachNameOfTheRecord_Alone()
     {
         ShouldNeed(Scoped(null, Day).Needs(Basis()), (AdviceGap.Scope, "Scope", AdviceNeed.ScopeMessage));
