@@ -36,7 +36,7 @@ public class GetMyAdviceRecordsTests : TestBase
         Names(mine).ShouldBe(
         [
             "id", "status", "title", "scope", "replaces", "replacedBy", "changeFromEarlier", "factFind", "riskProfile", "netWorth",
-            "recommendations", "otherAdvice", "given", "decision", "decisions", "updatedAt"
+            "recommendations", "otherAdvice", "given", "decision", "decisions", "document", "updatedAt"
         ]);
         foreach (var field in Names(mine).Except(["riskProfile", "recommendations", "given", "decision", "decisions"]))
         {

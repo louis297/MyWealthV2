@@ -1,4 +1,5 @@
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
@@ -20,6 +21,7 @@ public sealed record MyAdviceRecordDto(
     MyAdviceGivenDto? Given,
     MyAdviceDecisionDto? Decision,
     IReadOnlyList<MyAdviceDecisionDto> Decisions,
+    MyAdviceDocumentDto? Document,
     DateTimeOffset UpdatedAt);
 
 /// <summary>The risk profile the advice rested on. That its assessment was withdrawn since is the firm's to say.</summary>

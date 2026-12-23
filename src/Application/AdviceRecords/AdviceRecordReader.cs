@@ -69,6 +69,7 @@ internal static class AdviceRecordReader
             record is { WithdrawnByUserId: { } by, WithdrawnByName: { } byName, WithdrawnAt: { } at, WithdrawalNote: { } note }
                 ? new AdviceWithdrawalDto(new PersonRefDto(people[by].Id, byName), at, note)
                 : null,
+            null,
             people.GetValueOrDefault(record.UpdatedByUserId),
             record.UpdatedAt,
             Convert.ToBase64String(record.RowVersion));

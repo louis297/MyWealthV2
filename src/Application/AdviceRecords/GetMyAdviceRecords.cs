@@ -24,7 +24,7 @@ public class GetMyAdviceRecordsQueryHandler(IApplicationDbContext db, ICurrentUs
         {
             Items = lines.Select(line => new MyAdviceRecordLineDto(
                 line.Id, line.Customer, line.Status, line.Title, line.GivenOn, line.GivenBy, line.Recommendations, line.ProfileMatches,
-                line.Decision, line.Replaced, line.UpdatedAt)).ToList(),
+                line.Decision, line.Replaced, null, line.UpdatedAt)).ToList(),
             Page = 1,
             PageSize = lines.Count,
             TotalCount = lines.Count

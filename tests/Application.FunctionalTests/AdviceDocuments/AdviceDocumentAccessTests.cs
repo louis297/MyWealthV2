@@ -1,9 +1,11 @@
 using System.Net;
+using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.AdviceRecords;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.Reports.Batches;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Users.ComplianceOfficers;
+using MyWealthV2.Domain.Events;
 using static MyWealthV2.Application.FunctionalTests.AdviceDocuments.AdviceDocumentHttp;
 using TradeConfirmationHttp = MyWealthV2.Application.FunctionalTests.Reports.TradeConfirmation.TradeConfirmationHttp;
 
@@ -142,6 +144,81 @@ public class AdviceDocumentAccessTests : TestBase
         await WithdrawAsync(world, record);
 
         await DownloadAsync(world.AdviserToken.AccessToken, execution).ShouldBeAsync(HttpStatusCode.OK);
+    }
+
+    // R30, R31: on the item and on both lists, through each status of the execution.
+    [Test]
+    public async Task TheFirm_ReadsTheDocument_WithItsStatus()
+    {
+        var world = await GrantedAsync();
+        var (token, customer) = (world.AdviserToken.AccessToken, world.Customer.PublicId);
+        var preparing = await AdviceHttp.OpenAsync(token, customer, AdviceHttp.TitleOnly("In preparation"));
+        var record = await GivenAsync(world);
+        await ShouldReadAsync("null");
+
+        await TradeConfirmationHttp.DeliverEventsAsync();
+        var first = (await ExecutionsAsync(world.Tenant.Id)).Single().PublicId;
+        await ShouldReadAsync(Document(first, "Queued"));
+        foreach (var status in new[] { "Running", "Succeeded", "Failed" })
+        {
+            await BatchHttp.SetExecutionStatusAsync(first, status);
+            await ShouldReadAsync(Document(first, status));
+        }
+
+        await TradeConfirmationHttp.RedeliverAsync<AdviceRecordGiven>();
+        var second = (await ExecutionsAsync(world.Tenant.Id)).Last().PublicId;
+        second.ShouldNotBe(first);
+        await ShouldReadAsync(Document(second, "Queued"));
+
+        static string Document(Guid execution, string status) => $"{{\"executionId\":\"{execution}\",\"status\":\"{status}\"}}";
+
+        async Task ShouldReadAsync(string expected)
+        {
+            (await AdviceHttp.GetAsync(token, customer, record)).GetProperty("document").GetRawText().ShouldBe(expected);
+            (await AdviceHttp.GetAsync(token, customer, preparing)).GetProperty("document").GetRawText().ShouldBe("null");
+            foreach (var path in new[] { AdviceHttp.Path(customer), "/advice-records" })
+            {
+                (await AdviceHttp.LinesAsync(token, path)).Select(line => line.GetProperty("document").GetRawText())
+                    .ShouldBe(["null", expected], path);
+            }
+        }
+    }
+
+    // R32: the Customer is told when a file was made, and nothing of one that is being made or that failed.
+    [Test]
+    public async Task TheCustomer_ReadsWhenTheFileWasMade_AndNothingBefore()
+    {
+        var world = await GrantedAsync();
+        var token = world.CustomerToken.AccessToken;
+        var record = await GivenAsync(world);
+        await ShouldReadAsync(null);
+
+        await TradeConfirmationHttp.DeliverEventsAsync();
+        var execution = (await ExecutionsAsync(world.Tenant.Id)).Single().PublicId;
+        foreach (var status in new[] { "Queued", "Running", "Failed" })
+        {
+            await BatchHttp.SetExecutionStatusAsync(execution, status);
+            await ShouldReadAsync(null);
+        }
+
+        await BatchHttp.SetExecutionStatusAsync(execution, "Queued");
+        await RunAsync(execution);
+        await ShouldReadAsync((await ExecutionsAsync(world.Tenant.Id)).Single().LastModified);
+
+        async Task ShouldReadAsync(DateTimeOffset? madeAt)
+        {
+            var item = await AdviceHttp.ReadAsync(await AdviceHttp.Send(HttpMethod.Get, $"/users/me/advice-records/{record}", token));
+            var line = (await AdviceHttp.LinesAsync(token, "/users/me/advice-records")).ShouldHaveSingleItem();
+            foreach (var document in new[] { item.GetProperty("document"), line.GetProperty("document") })
+            {
+                (document.ValueKind == JsonValueKind.Null ? null : document.GetProperty("madeAt").GetDateTimeOffset() as DateTimeOffset?)
+                    .ShouldBe(madeAt);
+                if (madeAt is not null)
+                {
+                    AdviceHttp.Names(document).ShouldBe(["madeAt"]);
+                }
+            }
+        }
     }
 
     /// <summary>A given record whose document is made.</summary>

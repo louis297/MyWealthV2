@@ -12,6 +12,12 @@ public static class AdviceDocuments
     public static string ReferenceOf(Guid adviceRecordId) => adviceRecordId.ToString("D")[..8];
 }
 
+/// <summary>R31: the document of a record on the staff item and on a line of the lists.</summary>
+public sealed record AdviceDocumentDto(Guid ExecutionId, string Status);
+
+/// <summary>R32: the document of a record on the Customer's own item and list.</summary>
+public sealed record MyAdviceDocumentDto(DateTimeOffset MadeAt);
+
 /// <summary>R7: the snapshot of an execution of the Advice Document. <c>customerId</c> makes the visibility and the
 /// <c>customerId</c> filter of executions work as for any Customer-scoped report.</summary>
 public sealed record AdviceDocumentSnapshot(Guid CustomerId, Guid AdviceRecordId)

@@ -116,6 +116,7 @@ internal static class AdviceRecordLists
                 (ofNow?.Disclosure ?? row.DisclosureState)?.ToString(),
                 row.Decision?.ToString(),
                 row.Replaced,
+                null,
                 row.UpdatedAt);
         }).ToList();
     }

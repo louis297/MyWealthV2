@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
@@ -17,6 +18,7 @@ public sealed record AdviceRecordLineDto(
     string? Disclosure,
     string? Decision,
     bool Replaced,
+    AdviceDocumentDto? Document,
     DateTimeOffset UpdatedAt);
 
 /// <summary>Advice-records R40: a line of the Customer's own list, without the state of the disclosure, which is a word for the
@@ -32,4 +34,5 @@ public sealed record MyAdviceRecordLineDto(
     IReadOnlyList<string> ProfileMatches,
     string? Decision,
     bool Replaced,
+    MyAdviceDocumentDto? Document,
     DateTimeOffset UpdatedAt);

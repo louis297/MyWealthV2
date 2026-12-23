@@ -65,6 +65,7 @@ internal static class AdviceDocumentFixture
         [Decision],
         null,
         null,
+        null,
         GivenAt,
         "AAAAAAAAAAE=");
 

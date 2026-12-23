@@ -45,6 +45,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
                 : null,
             item.Decision is { } decision ? Decision(decision) : null,
             item.Decisions.Select(Decision).ToList(),
+            null,
             item.UpdatedAt);
     }
 
