@@ -1,9 +1,9 @@
+using System.Text.Json.Serialization;
 using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
-using System.Text.Json.Serialization;
 
 namespace MyWealthV2.Application.AdviceRecords;
 

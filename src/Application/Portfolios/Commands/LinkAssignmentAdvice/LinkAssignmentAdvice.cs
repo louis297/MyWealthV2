@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FluentValidation.Results;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.AdviceRecords;
@@ -7,7 +8,6 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
-using System.Text.Json.Serialization;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
