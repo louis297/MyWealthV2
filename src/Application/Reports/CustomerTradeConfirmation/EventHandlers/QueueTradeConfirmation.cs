@@ -31,6 +31,7 @@ public sealed class QueueTradeConfirmation(IApplicationDbContext db, ReportEvent
             snapshot.ToJson(),
             snapshot.EventKey,
             readChoice: true,
+            triggeredByUserId: null,
             cancellationToken);
     }
 }

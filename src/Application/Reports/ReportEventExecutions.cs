@@ -26,6 +26,7 @@ public sealed class ReportEventExecutions(IApplicationDbContext db, IReportSched
         string snapshotJson,
         string eventKey,
         bool readChoice,
+        int? triggeredByUserId,
         CancellationToken cancellationToken)
     {
         var report = await db.Reports.AsNoTracking()

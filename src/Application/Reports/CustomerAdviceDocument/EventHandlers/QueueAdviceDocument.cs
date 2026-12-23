@@ -34,6 +34,7 @@ public sealed class QueueAdviceDocument(IApplicationDbContext db, ReportEventExe
             snapshot.ToJson(),
             snapshot.EventKey,
             readChoice: false,
+            triggeredByUserId: null,
             cancellationToken);
     }
 }
