@@ -57,10 +57,59 @@ public sealed record DisclosureLineContent
 
     /// <summary>What of the shape cannot be recorded, each key once; empty when it can. <paramref name="latestDay"/> is the day
     /// after the current UTC day.</summary>
-    public IReadOnlyList<DisclosureRefusal> Refusals(DateOnly latestDay) => [];
+    public IReadOnlyList<DisclosureRefusal> Refusals(DateOnly latestDay)
+    {
+        var refusals = new List<DisclosureRefusal>();
+        AddIf(!(GivenOn >= EarliestDay && GivenOn <= latestDay), nameof(GivenOn), GivenOnMessage);
+        AddIf(Channel is null, nameof(Channel), ChannelMessage);
+        AddIf(InWriting is null, nameof(InWriting), InWritingMessage);
+        AddIf(InWriting is { } written && written == WrittenOffered.HasValue, nameof(WrittenOffered), WrittenOfferedMessage);
+        AddIf(StatementVersion.HasValue != Sections.Count > 0, nameof(StatementVersion), StatementVersionMessage);
+        AddIf(
+            Sections.Contains(null) || Sections.Distinct().Count() != Sections.Count || (Sections.Count == 0 && !NamesAdviser),
+            nameof(Sections),
+            SectionsMessage);
+        AddIf(AdviserVersion.HasValue != NamesAdviser, nameof(AdviserVersion), AdviserVersionMessage);
+        AddIf(DisclosureStatementContent.Normalise(Note)?.Length > NoteMaxLength, nameof(Note), NoteMessage);
+        return refusals;
+
+        void AddIf(bool refused, string field, string message)
+        {
+            if (refused)
+            {
+                refusals.Add(new DisclosureRefusal(field, message));
+            }
+        }
+    }
 
     /// <summary>R18: what the versions that the line names do not allow, each null when there is no such version: a version that
     /// does not exist, a section with no text in it, and a day before a version was written.</summary>
     public IReadOnlyList<DisclosureRefusal> RefusalsAgainst(
-        DisclosureStatementVersion? statement, AdviserStatementVersion? adviserStatement) => [];
+        DisclosureStatementVersion? statement, AdviserStatementVersion? adviserStatement)
+    {
+        var refusals = new List<DisclosureRefusal>();
+        if (Sections.Count > 0 && statement is null)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(StatementVersion), StatementVersionMessage));
+        }
+
+        if (statement is not null && Sections.Any(section => section is null || statement.SectionOf(section.Value) is null))
+        {
+            refusals.Add(new DisclosureRefusal(nameof(Sections), SectionsMessage));
+        }
+
+        if (NamesAdviser && adviserStatement is null)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(AdviserVersion), AdviserVersionMessage));
+        }
+
+        if (GivenOn < WrittenDay(statement?.WrittenAt) || GivenOn < WrittenDay(adviserStatement?.WrittenAt))
+        {
+            refusals.Add(new DisclosureRefusal(nameof(GivenOn), GivenOnMessage));
+        }
+
+        return refusals;
+    }
+
+    private static DateOnly? WrittenDay(DateTimeOffset? at) => at is { } written ? DisclosureDays.Of(written) : null;
 }

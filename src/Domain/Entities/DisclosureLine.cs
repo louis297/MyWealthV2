@@ -95,7 +95,44 @@ public class DisclosureLine : BaseAuditableEntity
         AdviserStatementVersion? adviserStatement,
         string? adviserName,
         AdvicePerson by,
-        DateTimeOffset at) => new();
+        DateTimeOffset at)
+    {
+        if (customer is not { Role: UserRole.Customer, TenantId: { } tenantId })
+        {
+            throw new DomainException("A disclosure line is of a Customer.");
+        }
+
+        if (content.Refusals(DisclosureDays.Of(at).AddDays(1)).Concat(content.RefusalsAgainst(statement, adviserStatement))
+                .FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if ((statement?.TenantId ?? tenantId) != tenantId || (adviserStatement?.TenantId ?? tenantId) != tenantId)
+        {
+            throw new DomainException("A disclosure line names versions of the Tenant of the Customer.");
+        }
+
+        var line = new DisclosureLine
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customer.Id,
+            GivenOn = content.GivenOn!.Value,
+            Channel = content.Channel!.Value,
+            InWriting = content.InWriting!.Value,
+            WrittenOffered = content.WrittenOffered,
+            StatementVersion = statement,
+            AdviserStatementVersion = adviserStatement,
+            AdviserName = adviserStatement is null ? null : adviserName,
+            Note = DisclosureStatementContent.Normalise(content.Note),
+            RecordedByUserId = by.Id,
+            RecordedByName = by.Name,
+            RecordedAt = at
+        };
+        line._sections.AddRange(content.Sections.Select(section => DisclosureLineSection.Create(tenantId, section!.Value)));
+        return line;
+    }
 
     /// <summary>The sections that were given, in the order of R6.</summary>
     public IReadOnlyList<DisclosureSection> SectionsInOrder() => _sections.Select(row => row.Section).Order().ToList();

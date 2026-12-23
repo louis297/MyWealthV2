@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.Disclosure;
 
@@ -10,6 +11,9 @@ public record GetCustomerDisclosureLineQuery(Guid CustomerId, Guid DisclosureId)
 public class GetCustomerDisclosureLineQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetCustomerDisclosureLineQuery, DisclosureLineDto>
 {
-    public Task<DisclosureLineDto> Handle(GetCustomerDisclosureLineQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db} {currentUser}");
+    public async Task<DisclosureLineDto> Handle(GetCustomerDisclosureLineQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        return await DisclosureLineReader.ItemAsync(db, customer, request.DisclosureId, cancellationToken);
+    }
 }
