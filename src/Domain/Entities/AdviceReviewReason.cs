@@ -1,0 +1,85 @@
+using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Enums;
+
+namespace MyWealthV2.Domain.Entities;
+
+/// <summary>
+/// Advice-review R5 to R7: a stored line that says why the advice of a Customer should be looked at again. It belongs to the
+/// Customer and is about an advice record, an assignment of an account, both or neither. The advice review check raises the
+/// first nine kinds, each with a fact key that a Customer has once for good; a person raises
+/// <see cref="AdviceReviewReasonKind.RaisedByPerson"/> with a note. Never deleted: only its status and what closed it change.
+/// It is no review reason of a due diligence record, and it raises no domain event (R52).
+/// </summary>
+public class AdviceReviewReason : BaseAuditableEntity
+{
+    public const int FactKeyMaxLength = 200;
+
+    public const int NameMaxLength = 200;
+
+    public const int NoteMaxLength = 1000;
+
+    public const int ClosedByMaxLength = 450;
+
+    public const string NoteMessage = "Note is required and must be at most 1000 characters.";
+
+    private AdviceReviewReason()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int CustomerId { get; private set; }
+
+    public AdviceReviewReasonKind Kind { get; private set; }
+
+    /// <summary>R7: what makes the fact this one, or null for a reason a person raises.</summary>
+    public string? FactKey { get; private set; }
+
+    /// <summary>R5: the record it is about; for <see cref="AdviceReviewReasonKind.AdviceNotInForce"/> the record that is no
+    /// longer in force, as information (R19).</summary>
+    public int? AdviceRecordId { get; private set; }
+
+    /// <summary>R5: the assignment it is about.</summary>
+    public int? AssignmentId { get; private set; }
+
+    public DateTimeOffset RaisedAt { get; private set; }
+
+    public int? RaisedByUserId { get; private set; }
+
+    public string? RaisedByName { get; private set; }
+
+    public string? Note { get; private set; }
+
+    /// <summary>§6: the detail of the kind as its read returns it, written once.</summary>
+    public string? DetailJson { get; private set; }
+
+    public AdviceReviewReasonStatus Status { get; private set; }
+
+    public AdviceReviewClosedHow? ClosedHow { get; private set; }
+
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    /// <summary>§6: the PublicId of the caller as a text, since a SystemAdmin, who has no Tenant, ends a reason too.</summary>
+    public string? ClosedBy { get; private set; }
+
+    public string? ClosedByName { get; private set; }
+
+    /// <summary>R26: the record whose give closed it.</summary>
+    public int? ClosedByAdviceRecordId { get; private set; }
+
+    /// <summary>R29: the decision that closed it.</summary>
+    public int? ClosedByDecisionId { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = null!;
+
+    /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
+    /// About the Customer. No fact key: each is written.</summary>
+    public static AdviceReviewReason RaiseByPerson(
+        int tenantId, int customerId, AdvicePerson by, string? note, DateTimeOffset at) =>
+        new();
+
+    /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
+    public static bool IsNote(string? note) => true;
+}

@@ -1,0 +1,47 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.AdviceReviews;
+using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Common.Security;
+
+namespace MyWealthV2.Web.Endpoints;
+
+/// <summary>Advice-review §8: the review of the advice of <c>/users/customers/{customerId}</c>. The reads take
+/// <c>advice.read</c>, the writes <c>advice.manage</c> (R1).</summary>
+public class AdviceReviews : IEndpointGroup
+{
+    public static string RoutePrefix => "/users/customers";
+
+    private const string Base = "{customerId:guid}/advice-review";
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        groupBuilder.MapGet(GetAdviceReview, Base).RequireAuthorization(Policies.AdviceRead);
+        groupBuilder.MapGet(GetCustomerAdviceReviewReasons, $"{Base}/reasons").RequireAuthorization(Policies.AdviceRead);
+        groupBuilder.MapPost(RaiseAdviceReviewReason, $"{Base}/reasons").RequireAuthorization(Policies.AdviceManage);
+    }
+
+    [EndpointSummary("Get the review of a customer's advice")]
+    [EndpointDescription("Whether the Customer is due for advice review and since when, when the platform last checked, the latest no-new-advice decision, the open reasons, the advice records that are looked at with their review days, and the current risk profile. Being due stops nothing.")]
+    public static async Task<Ok<AdviceReviewDto>> GetAdviceReview(ISender sender, Guid customerId) =>
+        TypedResults.Ok(await sender.Send(new GetAdviceReviewQuery(customerId)));
+
+    [EndpointSummary("List the advice review reasons of a customer")]
+    [EndpointDescription("Every reason of the Customer, open and closed, newest first; filter status Open or Closed.")]
+    public static async Task<Ok<PagedList<AdviceReviewReasonDto>>> GetCustomerAdviceReviewReasons(
+        ISender sender,
+        Guid customerId,
+        string? status = null,
+        int page = 1,
+        int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerAdviceReviewReasonsQuery(customerId, status, page, pageSize)));
+
+    [EndpointSummary("Raise an advice review reason by hand")]
+    [EndpointDescription("Says, with a note, why the advice of the Customer should be looked at again. The Customer is due for advice review until the reason is closed.")]
+    public static async Task<Created<CreatedIdDto>> RaiseAdviceReviewReason(
+        ISender sender, Guid customerId, RaiseAdviceReviewReasonCommand command)
+    {
+        command.CustomerId = customerId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/advice-review/reasons", new CreatedIdDto(id));
+    }
+}
