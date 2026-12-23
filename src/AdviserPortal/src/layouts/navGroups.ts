@@ -8,6 +8,7 @@ import {
   BriefcaseIcon,
   CalendarCheckIcon,
   CalendarClockIcon,
+  CalendarSearchIcon,
   ClipboardListIcon,
   FileChartColumnIcon,
   HandCoinsIcon,
@@ -61,10 +62,19 @@ import {
 } from "@/features/session/roles";
 
 /**
- * The six counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
- * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone").
+ * The eight counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
+ * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone"; adviser-portal-advice-records
+ * "The review of advice").
  */
-export type NavCount = "dueDiligence" | "screeningHits" | "reviewReasons" | "monitoringAlerts" | "transfers" | "custodyMovements" | "adjustments";
+export type NavCount =
+  | "dueDiligence"
+  | "screeningHits"
+  | "reviewReasons"
+  | "monitoringAlerts"
+  | "adviceReviews"
+  | "transfers"
+  | "custodyMovements"
+  | "adjustments";
 
 export type NavItem = {
   to: string;
@@ -119,6 +129,8 @@ export const navGroups: NavGroup[] = [
       { to: "/portfolios", label: "Portfolios", icon: BriefcaseIcon, visible: canAccessPortfolios },
       // adviser-portal-advice-records AR16: no count, since nothing of an advice record waits for a second person.
       { to: "/advice-records", label: "Advice records", icon: ScrollTextIcon, visible: canReadAdvice },
+      // adviser-portal-advice-records AR32: the open advice review reasons in the caller's scope.
+      { to: "/advice-reviews", label: "Advice reviews", icon: CalendarSearchIcon, visible: canReadAdvice, count: "adviceReviews" },
     ],
   },
   {

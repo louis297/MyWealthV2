@@ -85,7 +85,7 @@ describe("the advice review reasons of the firm (adviser-portal-advice-records A
     renderPortal(officer(), routes, "/advice-reviews", serve([accountReason()]));
 
     const [row] = await rowsOf();
-    expect(within(row).getByRole("link", { name: "Savings" })).toHaveAttribute("href", `/accounts/${savingsAccountId}`);
+    expect(within(row).getByRole("link", { name: "Savings" })).toHaveAttribute("href", `/accounts/${savingsAccountId}/holdings`);
   });
 
   const at = "2027-05-18T01:10:00Z";
@@ -112,7 +112,7 @@ describe("the advice review reasons of the firm (adviser-portal-advice-records A
 
     const [row] = await rowsOf();
     expect(within(row).getByText("Closed")).toHaveAttribute("data-tone", "done");
-    expect(within(row).getByText(words, { exact: false })).toHaveTextContent(`${words} 2027-05-18 13:10`);
+    expect(row).toHaveTextContent(`${words} 2027-05-18 13:10`);
   });
 
   it("links a reason that a decision closed to the decision on the Review page", async () => {

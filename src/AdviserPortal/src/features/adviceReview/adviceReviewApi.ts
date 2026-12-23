@@ -1,4 +1,6 @@
 import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import { api } from "@/shared/api/api";
+import type { PagedList } from "@/shared/types/page";
 
 /** advice-review §8.1: how a closed reason was closed. `by.id` is `null` for a person of no firm. */
 export type AdviceReasonClosed = {
@@ -39,3 +41,26 @@ export type AdviceReviewReason = {
   closed: AdviceReasonClosed | null;
   customer?: PersonRef;
 };
+
+/** advice-review R40: the filters of the list of the firm's reasons, as sent. */
+export type AdviceReviewReasonsArgs = { status?: string; kind?: string; page?: number; pageSize?: number };
+
+export const adviceReviewApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    /** The list of the firm, and the count of the nav with `status=Open&pageSize=1`. */
+    getAdviceReviewReasons: builder.query<PagedList<AdviceReviewReason>, AdviceReviewReasonsArgs>({
+      query: ({ status, kind, page, pageSize }) => {
+        const params = new URLSearchParams();
+        for (const [name, value] of Object.entries({ status, kind, page, pageSize: pageSize ?? 20 })) {
+          if (value) {
+            params.set(name, String(value));
+          }
+        }
+        return `/advice-review-reasons?${params.toString()}`;
+      },
+      providesTags: ["AdviceReviewReasons"],
+    }),
+  }),
+});
+
+export const { useGetAdviceReviewReasonsQuery } = adviceReviewApi;
