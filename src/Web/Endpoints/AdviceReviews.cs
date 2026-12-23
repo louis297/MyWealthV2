@@ -19,6 +19,8 @@ public class AdviceReviews : IEndpointGroup
         groupBuilder.MapGet(GetCustomerAdviceReviewReasons, $"{Base}/reasons").RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapPost(RaiseAdviceReviewReason, $"{Base}/reasons").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(CheckAdviceReview, $"{Base}/check").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(DecideNoNewAdvice, $"{Base}/decisions").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapGet(GetNoNewAdviceDecisions, $"{Base}/decisions").RequireAuthorization(Policies.AdviceRead);
     }
 
     [EndpointSummary("Get the review of a customer's advice")]
@@ -56,4 +58,23 @@ public class AdviceReviews : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Decide that no new advice is given")]
+    [EndpointDescription("One person states, with a note, that they looked at the advice of the Customer again and gave no new advice; the open reasons named are closed. The list of reasons may be empty for a Customer with advice that is looked at. Keeps the working version of the fact find and the current risk profile assessment. 409 when the fact find was written in the meantime.")]
+    public static async Task<Created<CreatedIdDto>> DecideNoNewAdvice(
+        ISender sender, Guid customerId, DecideNoNewAdviceCommand command)
+    {
+        command.CustomerId = customerId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/advice-review/decisions", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("List the no-new-advice decisions of a customer")]
+    [EndpointDescription("The decisions of the Customer, newest first, each with its note, the reasons it closed, and the fact find version and the risk profile assessment it kept.")]
+    public static async Task<Ok<PagedList<NoNewAdviceDecisionDto>>> GetNoNewAdviceDecisions(
+        ISender sender,
+        Guid customerId,
+        int page = 1,
+        int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetNoNewAdviceDecisionsQuery(customerId, page, pageSize)));
 }

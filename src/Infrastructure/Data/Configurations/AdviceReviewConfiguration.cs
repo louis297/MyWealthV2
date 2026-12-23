@@ -53,6 +53,46 @@ public class AdviceReviewReasonConfiguration : IEntityTypeConfiguration<AdviceRe
             .HasForeignKey(reason => reason.ClosedByAdviceRecordId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceReviewReasons_AdviceRecords_TenantId_ClosedByAdviceRecordId");
+        builder.HasOne(reason => reason.ClosedByDecision)
+            .WithMany()
+            .HasForeignKey(reason => reason.ClosedByDecisionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewReasons_AdviceReviewDecisions_TenantId_ClosedByDecisionId");
+    }
+}
+
+/// <summary>Advice-review §6: a no-new-advice decision (script 0102).</summary>
+public class NoNewAdviceDecisionConfiguration : IEntityTypeConfiguration<NoNewAdviceDecision>
+{
+    public void Configure(EntityTypeBuilder<NoNewAdviceDecision> builder)
+    {
+        builder.ToTable("AdviceReviewDecisions");
+        builder.Property(decision => decision.PublicId).IsRequired();
+        builder.HasIndex(decision => decision.PublicId).IsUnique();
+        builder.Property(decision => decision.DecidedByName).HasMaxLength(AdviceReviewReason.NameMaxLength).IsRequired();
+        builder.Property(decision => decision.Note).HasMaxLength(NoNewAdviceDecision.NoteMaxLength).IsRequired();
+        builder.Property(decision => decision.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.HasIndex(decision => new { decision.CustomerId, decision.DecidedAt });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(decision => decision.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewDecisions_Users_TenantId_CustomerId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(decision => decision.DecidedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewDecisions_Users_TenantId_DecidedByUserId");
+        builder.HasOne<FactFindVersion>()
+            .WithMany()
+            .HasForeignKey(decision => decision.FactFindVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewDecisions_FactFindVersions_TenantId_FactFindVersionId");
+        builder.HasOne<RiskProfileAssessment>()
+            .WithMany()
+            .HasForeignKey(decision => decision.AssessmentId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewDecisions_RiskProfileAssessments_TenantId_AssessmentId");
     }
 }
 

@@ -73,6 +73,9 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R29: the decision that closed it.</summary>
     public int? ClosedByDecisionId { get; private set; }
 
+    /// <summary>R29: the decision that closed it, while it is loaded or just made.</summary>
+    public NoNewAdviceDecision? ClosedByDecision { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R11: the day the firm set for the next review of a record has come. Fact key: the record and the day.</summary>

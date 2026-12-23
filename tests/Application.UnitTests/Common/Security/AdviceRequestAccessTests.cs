@@ -50,7 +50,9 @@ public class AdviceRequestAccessTests
         Case(typeof(GetCustomerAdviceReviewReasonsQuery), [Policies.AdviceRead], Readers),
         Case(typeof(GetAdviceReviewReasonsQuery), [Policies.AdviceRead], Readers),
         Case(typeof(RaiseAdviceReviewReasonCommand), [Policies.AdviceManage], Writers),
-        Case(typeof(CheckAdviceReviewCommand), [Policies.AdviceManage], Writers)
+        Case(typeof(CheckAdviceReviewCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(DecideNoNewAdviceCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetNoNewAdviceDecisionsQuery), [Policies.AdviceRead], Readers)
     ];
 
     [TestCaseSource(nameof(Requests))]
