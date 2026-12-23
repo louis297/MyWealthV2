@@ -7,7 +7,7 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.AdviceReviews;
 
 /// <summary>
-/// Advice-review R5 to R7, R11, R22: the advice review check of one Customer. It works out each kind the Customer has a
+/// Advice-review R5 to R7, R11 to R15, R22: the advice review check of one Customer. It works out each kind the Customer has a
 /// fact for, writes each reason that is new by its fact key, and the time of the check, in one transaction. It reads local
 /// tables only, closes nothing, and changes no record, fact find, assessment, portfolio or assignment. The worker and a person
 /// both run it.
@@ -45,10 +45,14 @@ public class AdviceReviewChecks(IApplicationDbContext db)
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var records = await AdviceReviewReader.RecordsAsync(
             db, tenantId, customerId, settings, latestDecisionAt: null, cancellationToken);
+        var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customerId, cancellationToken);
 
         List<AdviceReviewReason> found =
         [
-            .. Scheduled(tenantId, customerId, records, today, now)
+            .. Scheduled(tenantId, customerId, records, today, now),
+            .. await FactFindAsync(tenantId, customerId, records, settings, now, cancellationToken),
+            .. RiskProfile(tenantId, customerId, records, assessment, settings, today, now),
+            .. await WithdrawnAsync(tenantId, customerId, records, now, cancellationToken)
         ];
 
         // R7: once per fact, open or closed, for good.
@@ -87,4 +91,86 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .Select(record => AdviceReviewReason.RaiseScheduledReview(
                 tenantId, customerId, record.Id, record.NextReviewOn!.Value,
                 AdviceSnapshots.Write(new ScheduledReviewDetail(record.NextReviewOn.Value)), now));
+
+    /// <summary>R12: the working version of the fact find is a later one than a record rests on, or the record rests on none and
+    /// the Customer has a fact find now.</summary>
+    private async Task<IEnumerable<AdviceReviewReason>> FactFindAsync(
+        int tenantId,
+        int customerId,
+        IReadOnlyList<LookedAtRecord> records,
+        AdviceReviewSettings settings,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (records.Count == 0 || !settings.Names(AdviceReviewReasonKind.FactFindChanged))
+        {
+            return [];
+        }
+
+        var versions = await db.FactFinds.AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.CustomerId == customerId)
+            .SelectMany(row => row.Versions)
+            .ToDictionaryAsync(version => version.Id, version => version.Number, cancellationToken);
+        if (versions.Count == 0)
+        {
+            return [];
+        }
+
+        var working = versions.Values.Max();
+        return records
+            .Select(record => (Record: record, From: record.FactFindVersionId is { } kept ? versions[kept] : (int?)null))
+            .Where(entry => entry.From is null || entry.From < working)
+            .Select(entry => AdviceReviewReason.RaiseFactFindChanged(
+                tenantId, customerId, entry.Record.Id, working,
+                AdviceSnapshots.Write(new FactFindChangedDetail(entry.From, working)), now));
+    }
+
+    /// <summary>R13: the risk profile is another one than a record rests on. R14: the answers are older than the firm
+    /// allows.</summary>
+    private static IEnumerable<AdviceReviewReason> RiskProfile(
+        int tenantId,
+        int customerId,
+        IReadOnlyList<LookedAtRecord> records,
+        CurrentAssessment? assessment,
+        AdviceReviewSettings settings,
+        DateOnly today,
+        DateTimeOffset now)
+    {
+        if (settings.Names(AdviceReviewReasonKind.RiskProfileChanged))
+        {
+            foreach (var record in records.Where(record =>
+                         !string.Equals(record.ProfileName, assessment?.Profile, StringComparison.OrdinalIgnoreCase)))
+            {
+                yield return AdviceReviewReason.RaiseRiskProfileChanged(
+                    tenantId, customerId, record.Id, assessment?.Id,
+                    AdviceSnapshots.Write(new RiskProfileChangedDetail(record.ProfileName, assessment?.Profile, assessment?.PublicId)),
+                    now);
+            }
+        }
+
+        if (records.Count > 0
+            && assessment is not null
+            && AdviceReviewSchedule.NextOn(assessment.StatedOn, settings.RiskProfileMonths) is { } dueOn
+            && AdviceReviewSchedule.IsDue(dueOn, today))
+        {
+            yield return AdviceReviewReason.RaiseRiskProfileAge(
+                tenantId, customerId, assessment.Id,
+                AdviceSnapshots.Write(new RiskProfileAgeDetail(assessment.PublicId, assessment.StatedOn, dueOn)), now);
+        }
+    }
+
+    /// <summary>R15: the assessment a record rests on was withdrawn. No setting turns it off.</summary>
+    private async Task<IEnumerable<AdviceReviewReason>> WithdrawnAsync(
+        int tenantId, int customerId, IReadOnlyList<LookedAtRecord> records, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var ids = records.Select(record => record.AssessmentId).OfType<int>().Distinct().ToList();
+        var withdrawn = await db.RiskProfileAssessments.AsNoTracking()
+            .Where(row => ids.Contains(row.Id) && row.WithdrawnAt != null)
+            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+        return records
+            .Where(record => record.AssessmentId is { } id && withdrawn.ContainsKey(id))
+            .Select(record => AdviceReviewReason.RaiseAssessmentWithdrawn(
+                tenantId, customerId, record.Id, record.AssessmentId!.Value,
+                AdviceSnapshots.Write(new AssessmentWithdrawnDetail(withdrawn[record.AssessmentId.Value])), now));
+    }
 }

@@ -17,6 +17,9 @@ internal sealed record LookedAtRecord(
     DateOnly LastReviewedOn,
     DateOnly? NextReviewOn);
 
+/// <summary>Risk-profiles R27: the current assessment of a Customer.</summary>
+internal sealed record CurrentAssessment(int Id, Guid PublicId, string Profile, DateOnly StatedOn);
+
 /// <summary>Advice-review: what the check and the reads share, for one Customer.</summary>
 internal static class AdviceReviewReader
 {
@@ -72,4 +75,13 @@ internal static class AdviceReviewReader
     public static async Task<AdviceReviewSettings> SettingsAsync(
         IApplicationDbContext db, int tenantId, CancellationToken cancellationToken) =>
         (await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken)).AdviceReview;
+
+    /// <summary>Risk-profiles R27: the assessment in force with the latest stated day, then the last recorded; or null.</summary>
+    public static Task<CurrentAssessment?> AssessmentAsync(
+        IApplicationDbContext db, int tenantId, int customerId, CancellationToken cancellationToken) =>
+        db.RiskProfileAssessments.AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.CustomerId == customerId && row.WithdrawnAt == null)
+            .OrderByDescending(row => row.StatedOn).ThenByDescending(row => row.RecordedAt).ThenByDescending(row => row.Id)
+            .Select(row => new CurrentAssessment(row.Id, row.PublicId, row.Profile.Name, row.StatedOn))
+            .FirstOrDefaultAsync(cancellationToken);
 }
