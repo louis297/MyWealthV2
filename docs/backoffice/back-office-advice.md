@@ -3,7 +3,7 @@ title: Back Office — Advice settings and the risk questionnaire
 status: accepted
 language: en
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - back-office.md
@@ -53,7 +53,7 @@ Backend prerequisites:
 
 - A draft of a questionnaire, a copy from another Tenant, an import from a file (risk-profiles §2).
 - A TenantAdmin who writes the questionnaire or the setting (roadmap Q6). The Adviser Portal reads both.
-- The disclosure texts (AD7) and the review interval of advice (AD10), which will be groups of this page when their specs exist. The assumptions of a projection (AD9) are the group "Projection assumptions" ([goal-projections.md](../features/goal-projections.md) R37; accepted and landed 2026-12-23).
+- The disclosure texts (AD7), which will be a group of this page when their spec exists. The review of advice (AD10) is the group "Review of advice" ([advice-review.md](../features/advice-review.md) R47; accepted 2026-12-24, not landed). The assumptions of a projection (AD9) are the group "Projection assumptions" ([goal-projections.md](../features/goal-projections.md) R37; accepted and landed 2026-12-23).
 - The advice records and the assignments of a Tenant. A SystemAdmin holds no advice permission (advice-records R2).
 - Any check of whether a questionnaire is a good one (risk-profiles R11).
 
@@ -91,6 +91,26 @@ The rules S2 to S5 of [back-office-due-diligence.md](back-office-due-diligence.m
 | "Advice may be this many months old" | `adviceMonths` | A whole number from 1 to 120. Shown always, and read by the platform only while the checkbox is on |
 
 Turning the checkbox on and pressing Save first asks: "Turn this on for <tenant>? From then the people of the firm can assign a portfolio only with advice. Check with the firm that it records its advice on the platform." Turning it off asks nothing.
+
+### Review of advice
+
+[advice-review.md](../features/advice-review.md) R34 to R36, R47; accepted 2026-12-24, not landed. The second group, under "Assignments". The rules S2 to S5 of [back-office-due-diligence.md](back-office-due-diligence.md) hold for it too: its Save sends `PUT /tenants/{id}` with `name`, `rowVersion` and `adviceReview`, whole, and no other setting of the Tenant; after a 204 the page reads the item again and says "Saved."; a 400 `errors.AdviceReview` is shown at the group, and a 409 above it.
+
+Under the heading: "When the people of the firm are told to look at advice again. Nothing here stops an assignment, a rebalance or an order."
+
+| Field | Member | Notes |
+| --- | --- | --- |
+| "Advice is due for review after this many months" | `reviewMonths` | A whole number from 1 to 120, or empty for none |
+| "A risk profile is asked again after this many months" | `riskProfileMonths` | A whole number from 1 to 120, or empty for none |
+| "The fact find was changed after the advice" (a checkbox) | `kinds` holds `FactFindChanged` | |
+| "The customer's risk profile is another one than the advice rests on" | `RiskProfileChanged` | |
+| "The firm changed which risk profiles a portfolio suits" | `SuitedProfilesChanged` | For the accounts that follow the portfolio on advice |
+| "The firm changed the target weights of a portfolio" | `PortfolioWeightsChanged` | For the same accounts |
+| "An account follows a portfolio and names no advice" | `AssignedWithoutAdvice` | |
+
+Saving with the last checkbox newly ticked first asks: "Turn this on for <tenant>? At the next daily check every assignment of the firm that names no advice gets a reason." Nothing else asks.
+
+Under the group: "Two reasons are always raised: an assessment that advice rests on was withdrawn, and an account that follows advice which was replaced or withdrawn. These numbers are a start. Set them from the firm's own advice process."
 
 ### Risk questionnaire
 
@@ -178,6 +198,9 @@ The questionnaire block of the page Advice, read from `GET …/versions/{number}
 | BO-A17 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R37). The page Advice shows the group "Projection assumptions" with the version, its origin, the notice of the starting values while version 1 is current, the basis, the three percentages and the table of returns, with a profile that has no return and a return whose profile left the list, and links to the earlier versions. |
 | BO-A18 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R9, R37). The form starts with the content of the current version, has a row for each profile of the current list, and sends the whole document with `replaces`. Its own checks stop a send; a 400 is shown at its field and a 409 with its sentence; after a 204 the page Advice names the new version. |
 | BO-A19 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R37). The page of a version shows it with no action and says when it is no longer the current one. BO-A15 and BO-A16 hold for the two new pages. |
+| BO-A20 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R47). The page Advice shows the group "Review of advice" under "Assignments", with the two numbers and the five checkboxes of the item, an empty number for `null`, and the sentences over and under the group. |
+| BO-A21 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R34, R47). Its Save sends `name`, `rowVersion` and `adviceReview`, whole, and no other setting; an empty number is sent as `null`; a 400 `errors.AdviceReview` is shown at the group and a 409 above it. |
+| BO-A22 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R36, R47). Saving with "An account follows a portfolio and names no advice" newly ticked first asks its question; no other change asks. The tenant form sends no `adviceReview`. |
 
 ---
 
@@ -195,6 +218,7 @@ The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the 
 | BO-A4 | `BackOfficeValidationErrorsTests.cs` |
 | BO-A15 | `BackOfficeForbiddenTests.cs` |
 | BO-A16 | `BackOfficeAdviceWordsTests.cs`, which reads the sources of the pages |
+| BO-A20–BO-A22 | Not written yet ([advice-review.md](../features/advice-review.md) §10) |
 
 What the server decides is not proved here: the shape of a version, what a set of answers gives, the stale `replaces`, the gate of the setting.
 
@@ -240,7 +264,7 @@ Each point states the recommendation, which the sections above are written by, a
 - A TenantAdmin who writes the questionnaire (roadmap Q6).
 - A draft, and a try-out of a version by an Adviser before it is in force.
 - How many assessments answered each version, on the page of a version.
-- The later groups of this page: disclosure (AD7), the review of advice (AD10). The assumptions of a projection (AD9) have their spec and the rows BO-A17 to BO-A19 (accepted and landed 2026-12-23).
+- The later group of this page: disclosure (AD7). The review of advice (AD10) has its spec and the rows BO-A20 to BO-A22 ([advice-review.md](../features/advice-review.md); accepted 2026-12-24, not landed). The assumptions of a projection (AD9) have their spec and the rows BO-A17 to BO-A19 (accepted and landed 2026-12-23).
 
 ---
 
@@ -273,3 +297,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Landed. BO-A6 and BO-A10 as built: the notice only while version 1 is current, and a score on every answer that counts. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Routes" gains two pages, "The page Advice" the group "Projection assumptions" with its form and the page of a version, and the acceptance table the rows BO-A17 to BO-A19. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): BO-A17 to BO-A19 landed as written |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md): the group "Review of advice" under "Assignments", with its fields, its question and its sentences; BO-A20 to BO-A22; "Out" and "Still open". Accepted, not landed |

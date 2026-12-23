@@ -3,7 +3,7 @@ title: Adviser Portal — Advice tab: fact find and risk profile
 status: accepted
 language: en
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - frontend-conventions.md
@@ -140,7 +140,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## The tab Advice
 
-`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it."
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it." [advice-review.md](../features/advice-review.md) (R45; accepted 2026-12-24, not landed) adds one line above the sections, which says whether the Customer is due for advice review, with a link to the Review page; that page is in [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "The review of advice".
 
 ### Fact find
 
@@ -319,7 +319,7 @@ Each point states the recommendation, which the sections above are written by, a
 - The advice records on the tab: [adviser-portal-advice-records.md](adviser-portal-advice-records.md).
 - A mark and a filter on the Customers list (point 10).
 - A fold of the sums (fact-finds point 6).
-- A profile that is too old, and a fact find that changed after advice (AD10).
+- A profile that is too old, and a fact find that changed after advice (AD10), have their spec: [advice-review.md](../features/advice-review.md) (accepted 2026-12-24, not landed). The tab gets a line, and the reasons are on the Review page.
 - A projection beside the goals of the fact find. A projection is on an advice record ([goal-projections.md](../features/goal-projections.md) R27; accepted and landed 2026-12-23), and none is shown here.
 - An answer form that a Customer fills in (AD11).
 
@@ -357,3 +357,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Landed. "Tests" says where the tests are, and the suggested cuts are gone. No row changed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Out" and "Still open", a projection is on an advice record and none is shown beside the goals. No row changed. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): landed. No row changed |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md) | "The tab Advice": a line above the sections that says whether the Customer is due for advice review. "Still open". No rule of the fact find or the risk profile sections changed. Accepted, not landed |

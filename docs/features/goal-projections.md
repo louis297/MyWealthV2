@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-23
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../roadmaps/advice-roadmap.md
   - ../function-plan.md
@@ -170,7 +170,7 @@ What the example shows:
 - A conversion between currencies (R12).
 - A mark that the money added to the goals of a Customer is more than the Customer can put aside (point 8).
 - A date on a version of the assumptions (point 10), and a TenantAdmin who writes them (point 11).
-- A reason to review advice because the assumptions changed (AD10).
+- A reason to review advice because the assumptions changed (AD10). AD10 has its spec and raises none: [advice-review.md](advice-review.md) (accepted 2026-12-24, not landed).
 - A projection the Customer makes themselves (AD11).
 - A change to how a record is given, decided on, replaced or withdrawn, beyond R30.
 
@@ -311,7 +311,7 @@ The page contracts are [back-office-advice.md](../backoffice/back-office-advice.
 | R41 | **Not in a log.** No log line, validation message or problem detail carries an amount, a value of an account, a name of a goal, a risk profile or a result of a projection or of a preview. A validation message names the field and the rule, never the value that was sent. The request log names the command, the caller, the Customer and the record. A test proves it for a preview that succeeds, for one that fails, for a save and for a give. |
 | R42 | **No event, no job, no permission, no problem code.** No write of this spec raises a domain event beyond `AdviceRecordGiven`, which the give raises as before. No job works a projection out: nothing looks at a goal again as its day comes nearer. No permission and no problem code is added. |
 | R43 | **No claim.** No field, name or sentence of this spec says that a goal will be reached, that a Customer is "on track", that a return is expected, likely or guaranteed, or that an assumption is reasonable. The words are "projection", "estimate" and "assumed"; "forecast", "prediction", "expected return", "on track" and "will" are used of no figure. `Reaches` and `Short` compare two numbers. `starting` says that a version is the platform's example. A projection in an advice record does not say that the advice is suitable (roadmap P1, P6, P7). |
-| R44 | **What later items find.** AD10 finds, on each projection that a record in force keeps, the number of the version of the assumptions and the day; "the firm's assumptions changed since the advice" can be a reason of its own. AD11 finds the preview as the function a Customer's own try would call. A second line for a poor outcome finds a place for a second figure beside `projected`, and a version of the assumptions that can take a second return for a profile. An income goal finds `weekly`, which this slice compares with nothing. |
+| R44 | **What later items find.** AD10 finds, on each projection that a record in force keeps, the number of the version of the assumptions and the day; "the firm's assumptions changed since the advice" can be a reason of its own. AD11 finds the preview as the function a Customer's own try would call. A second line for a poor outcome finds a place for a second figure beside `projected`, and a version of the assumptions that can take a second return for a profile. An income goal finds `weekly`, which this slice compares with nothing. AD10 did not take the first up: a new version of the assumptions raises no advice review reason, and a kept projection says which version it used ([advice-review.md](advice-review.md) §2, point 14; accepted 2026-12-24, not landed). |
 
 Policies: none added. The three routes of the assumptions and the preview take names that exist.
 
@@ -698,7 +698,7 @@ Still open, not this slice:
 - A mark when the projections of a Customer add more than the Customer can put aside (point 8)
 - A projection beside the goals on the tab Advice, and on the page of an account
 - A chart of the years
-- A reason to review advice when the assumptions change (AD10)
+- A reason to review advice when the assumptions change (AD10). Not taken up by its spec: [advice-review.md](advice-review.md) point 14 (accepted 2026-12-24, not landed)
 - The Customer's own try (AD11)
 - A TenantAdmin who writes the assumptions (point 11)
 
@@ -762,3 +762,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The part
 | 2026-12-23 | Written, for review. Twenty-six points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-six points of §11 confirmed as recommended; the docs of §13 changed. R27, R35, R40, §5, §6 and §7 changed by the check against the code: "Found at acceptance" added to §11 |
 | 2026-12-23 | Landed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone. R32, R35, R39 and R40 name what the build settled: the order of the accounts, "1 year", the words for the firm, and a seeded projection that is left out |
+| 2026-12-24 | [advice-review.md](advice-review.md): R44, §2 "Out" and "Still open": a new version of the assumptions is no advice review reason. No rule changed. Accepted, not landed |

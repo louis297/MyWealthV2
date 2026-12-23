@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - glossary.md
@@ -123,6 +123,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
 - A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, a reopening to before `storedThrough` (the latest `ValuedThrough` of the Tenant's External accounts) or to none while it is set, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8; [features/closed-day-valuations.md](features/closed-day-valuations.md) R15). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
 - A Tenant has **firm details** (`FirmDetails`: `Name`, `Address`, `Contact`, `Note`, each a text or none; none on `Create`), the lines a document for a Customer prints about the firm. `SetFirmDetails(details)` replaces the four. `FirmDetails.Create` trims, turns an empty text into none and refuses a name, a contact or a note of more than 200 characters or with a line break, and an address of more than 400 characters or 4 lines. No event ([features/customer-statement.md](features/customer-statement.md) R29, landed 2026-12-08).
+- A Tenant has **advice review settings** (`AdviceReviewSettings`): after how many months an advice record is due for review, how old a risk profile may be, each `null` or 1 to 120, and which of five advice review reasons the firm names. `Create` gives 12, 36 and three names; `SetAdviceReview(settings)` replaces all three (§8.48; accepted 2026-12-24, not landed).
 
 ### 4.2 Person
 
@@ -1194,6 +1195,25 @@ Feature spec: [features/goal-projections.md](features/goal-projections.md) §5. 
 Invariants: a version of the assumptions never changes and has a return for a profile at most once; a record names a goal in at most one projection and an account in at most one; a projection of a record in preparation keeps no result, and one of a record that is `Given` or `Withdrawn` keeps one that never changes; a kept result has 1 to 100 years, a starting amount of 0 or more, and a difference exactly when it was compared. No domain event.
 
 
+### 8.48 Review of advice (accepted 2026-12-24, not landed — advice-review slice)
+
+Feature spec: [features/advice-review.md](features/advice-review.md) §5. Why the advice of a Customer should be looked at again, and what a person of the firm decided.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AdviceReviewReason` | Aggregate, none, one or many per Customer | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind; `Close(how, by, at, …)`. Never deleted |
+| `AdviceReviewReasonKind` | Enum | `ScheduledReview`, `FactFindChanged`, `RiskProfileChanged`, `RiskProfileAge`, `AssessmentWithdrawn`, `SuitedProfilesChanged`, `PortfolioWeightsChanged`, `AssignedWithoutAdvice`, `AdviceNotInForce`, `RaisedByPerson`. A kind is about a record, an assignment, both or the Customer |
+| `AdviceReviewReasonStatus` | Enum | `Open`, `Closed` |
+| `AdviceReviewClosedHow` | Enum | `NewAdvice`, `AdviceLinked`, `Ended`, `Decision` |
+| `NoNewAdviceDecision` | Aggregate | Tenant, Customer, `PublicId`, who with the kept name, when, `Note`, the fact find version or none, the assessment or none. `Decide(…)` is given the reasons and whether the Customer has a record that is looked at. Never changed |
+| `AdviceReviewSchedule` | Static | `NextOn(lastOn, months)` → a day or none, in calendar months; `LastReviewedOn(givenOn, latestDecisionOn)`. No clock |
+| `PortfolioComparison` | Static | `NamesDiffer(kept, today)` and `LinesDiffer(kept, today)`: a portfolio as a recommendation keeps it against the portfolio of today; `KeyOf(…)`, the same for the same set in any order |
+| `AdviceReviewSettings` | Value object, on `Tenant` | `ReviewMonths`, `RiskProfileMonths`, `Kinds`. `Tenant.AdviceReview`, `SetAdviceReview`; `Create` gives 12, 36 and three names |
+| `AdviceReviewCheck` | Entity | One row per Customer: when the platform last checked |
+| `FactFind` (§8.42) | Aggregate (unchanged) | `Keep(at)` is called by the decision too |
+
+Invariants: a reason of a kind other than `RaisedByPerson` has a fact key and no person, and a `RaisedByPerson` reason a person, a note and no key; a Customer has at most one reason per kind and fact key; a reason names an advice record and an assignment as its kind asks; a `Closed` reason has how, who and when, and names an advice record exactly when it was closed by `NewAdvice` and a decision exactly when by `Decision`; the two numbers of the settings are `null` or 1 to 120. The closings are called beside the give and the withdrawal of an `AdviceRecord` (§8.45), the new advice line and the removal of an `AccountPortfolioAssignment`. No domain event.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1355,3 +1375,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-23 | The advice document landed (§6, §8.45, §11; [features/advice-document.md](features/advice-document.md)) as written |
 | 2026-12-23 | Goal projections (§8.47): `ProjectionAssumptionsVersion` with its returns, `GoalProjectionInputs`, `GoalProjection`, `GoalProjectionResult`, `ProjectionComparison`, `ProjectionGap`; §8.45: `AdviceProjection`, a child of `AdviceRecord`, and what `AdviceBasis` carries. Accepted, not landed. No event ([features/goal-projections.md](features/goal-projections.md)) |
 | 2026-12-23 | Goal projections landed (§8.45, §8.47; [features/goal-projections.md](features/goal-projections.md)). `ProjectionAssumptionsVersion.Write` takes the current list of risk profiles too |
+| 2026-12-24 | Review of advice (§8.48): `AdviceReviewReason` with three enums, `NoNewAdviceDecision`, `AdviceReviewSchedule`, `PortfolioComparison`, `AdviceReviewCheck`, `AdviceReviewSettings` on `Tenant` (§4.1). Accepted, not landed. No event ([features/advice-review.md](features/advice-review.md)) |

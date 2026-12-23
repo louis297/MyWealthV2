@@ -3,7 +3,7 @@ title: Customer Portal — Advice
 status: accepted
 language: en
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - customer-portal.md
@@ -197,7 +197,7 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 
 ### The page of a version of the fact find
 
-`/advice/fact-find/:number`: the section "What you told us" read from the version, with the heading "What you had told us when the advice was given" and no other block.
+`/advice/fact-find/:number`: the section "What you told us" read from the version, with the heading "What you had told us when the advice was given" and no other block. With [advice-review.md](../features/advice-review.md) (R48; accepted 2026-12-24, not landed) the heading becomes "What you had told us then": a version may then be kept by a review that the Customer does not read, and such a version is reached only by its address. No page of this portal shows anything of a review of advice, and none calls a route of that spec.
 
 ---
 
@@ -216,7 +216,7 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 | C116 | Customer | A recommendation | The account, the action and the portfolio in words; the sentence of its profile match, with the reason for `NotNamed`; the texts that hold something. |
 | C117 | Customer | Open "The portfolio as it was recommended to you" | The description, the objective, the lines and the mix from the record, with its sentence. The page calls no portfolio route. |
 | C118 | Customer | A record that was replaced, and the one that replaced it | Each names the other with a link. A link is not shown when the read gives `null`. |
-| C119 | Customer | Open the page of a version | The version as the section shows a fact find, under its heading. |
+| C119 | Customer | Open the page of a version | The version as the section shows a fact find, under its heading. With [advice-review.md](../features/advice-review.md) (R48; accepted 2026-12-24, not landed) the heading is "What you had told us then". |
 | C120 | Customer | Open an assessment, a record or a version that the server answers 404 for | "Not found" on that address. |
 | C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than the six `GET`s and the download of C125. |
 | C122 | Customer | Any page of this cut | The words "suitable", "appropriate", "risk rating" and "score of" are not on it, and nothing is drawn in a tone. |
@@ -321,3 +321,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [advice-document.md](../features/advice-document.md): the link and the row C125 landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "The page of an advice record" gains the block "What this may lead to", and the acceptance table the row C126. "Still open" loses the projection. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): C126 landed. The page writes "your adviser's firm" where the document prints the name of the firm, which the portal does not hold |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md): the heading of the page of a version of the fact find, and C119. No read of the Customer changes, and nothing of a review is shown. Accepted, not landed |

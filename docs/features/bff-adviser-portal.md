@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../adviser-portal/adviser-portal-due-diligence.md
   - ../function-plan.md
@@ -275,6 +275,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/suspicion-records` | GET, POST | `suspicion-records.manage` | [account-monitoring.md](account-monitoring.md) R25, R26, R28: the suspicion records of the firm, one record, a new one and its decision, for the pages of [adviser-portal-account-monitoring.md](../adviser-portal/adviser-portal-account-monitoring.md) ("Server part" S1; accepted 2026-12-18). The Customer Portal BFF does not have it |
 | `/reliance-arrangements` | GET, POST, PUT | The reads: `reliance-arrangements.manage`, `customers.manage`, `customers.manage-own` or `due-diligence.manage`; the writes: `reliance-arrangements.manage` | [due-diligence-reliance.md](due-diligence-reliance.md) R1, R8 to R11: the reliance arrangements of the firm, one arrangement, a new one, its change and its end, for the pages of [adviser-portal-due-diligence-reliance.md](../adviser-portal/adviser-portal-due-diligence-reliance.md) ("Server part" S1; accepted 2026-12-18). The Customer Portal BFF does not have it |
 | `/advice-records` | GET | TenantAdmin, Adviser, ComplianceOfficer: `advice.read` | [advice-records.md](advice-records.md) R39: the advice records in the caller's scope, for the list of [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (S1; accepted and landed 2026-12-23). The Customer Portal BFF does not gain it |
+| `/advice-review-reasons` | GET | TenantAdmin, Adviser, ComplianceOfficer: `advice.read` | [advice-review.md](advice-review.md) R40: the advice review reasons in the caller's scope, for the list and the count of the nav item Advice reviews (its R43, R44; accepted 2026-12-24, not landed). The routes of one Customer's review are under `/users`. The Customer Portal BFF does not gain it |
 
 R20. There is no open `/api/{**path}` catch-all.
 
@@ -479,3 +480,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | §8.3: the row of `/users` and `/tenants` names the preview of a goal projection and the reads of the projection assumptions. The allow-list does not change. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | Landed. The allow-list did not change |
+| 2026-12-24 | [advice-review.md](advice-review.md) | §8.3: the prefix `/advice-review-reasons` (its R43); the routes under `/users/customers/{customerId}/advice-review` are under a prefix the list has. R20 unchanged: the list is in §8.3. Accepted, not landed |
