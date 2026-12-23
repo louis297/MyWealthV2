@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-22
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../roadmaps/advice-roadmap.md
   - ../roadmaps/reports-roadmap.md
@@ -210,7 +210,7 @@ What the example shows:
 - A minimum time to hold, a benchmark and a fee of a portfolio as fields. A firm writes them in the description.
 - A history of earlier purposes of a portfolio, and versions of a purpose (point 17).
 - A filter of `GET /portfolios` by a suited profile or of `GET /instruments` by a category (point 20).
-- A review reason when the purpose or the weights of a portfolio change (AD10).
+- A review reason when the purpose or the weights of a portfolio change (AD10). It has its spec: [advice-review.md](advice-review.md) (accepted and landed 2026-12-24).
 - A page for the asset categories in the Adviser Portal. A TenantAdmin uses the API; a SystemAdmin uses the Back Office, as for the tax attributes.
 - SystemAdmin portfolio screens in the Back Office. A SystemAdmin states a purpose over the API, as today for every portfolio write.
 
@@ -276,7 +276,7 @@ The categories of R4, in their order, with the words of the Regulations:
 | --- | --- |
 | R12 | **Portfolio purpose.** What a firm states that a model portfolio is for: a description, an investment objective and the suited profiles. Each is optional, and a portfolio that states none of them has **no purpose stated**. All three are the firm's words and the firm's judgement. The platform holds them, shows them and checks only their shape (R16). |
 | R13 | **Description and objective.** `description`: what the portfolio is, for a person who reads it; `null`, or trimmed, 1 to 1,000 characters, else 400 `errors.Description`, `Description must be at most 1000 characters.` `objective`: the investment objective, which is what the portfolio aims at and over what time; `null`, or trimmed, 1 to 1,000 characters, else 400 `errors.Objective`, `Objective must be at most 1000 characters.` An empty string is stored as `null`. |
-| R14 | **Suited profiles.** `suitedProfiles` is a list of 0 to 10 names. Each must be the name of a risk profile of the Tenant, which is a profile of the current version of its risk questionnaire (risk-profiles R5), matched after trimming and without regard to case. Each profile is named at most once. Else 400 `errors.SuitedProfiles`, `SuitedProfiles must name risk profiles of the firm's current risk questionnaire, each once.` A name is stored as the firm's list spells it. For a Tenant that has written no questionnaire the list is that of the starting questionnaire (risk-profiles R7); the write of a purpose stores no version of a questionnaire. An empty list means that the firm has not said whom the portfolio suits. It does not mean that it suits nobody. |
+| R14 | **Suited profiles.** `suitedProfiles` is a list of 0 to 10 names. Each must be the name of a risk profile of the Tenant, which is a profile of the current version of its risk questionnaire (risk-profiles R5), matched after trimming and without regard to case. Each profile is named at most once. Else 400 `errors.SuitedProfiles`, `SuitedProfiles must name risk profiles of the firm's current risk questionnaire, each once.` A name is stored as the firm's list spells it. For a Tenant that has written no questionnaire the list is that of the starting questionnaire (risk-profiles R7); the write of a purpose stores no version of a questionnaire. An empty list means that the firm has not said whom the portfolio suits. It does not mean that it suits nobody. A change of the suited profiles of a portfolio that an account follows on advice may raise an advice review reason, `SuitedProfilesChanged`, while the firm names that change; the write of a purpose does nothing itself ([advice-review.md](advice-review.md) R16; accepted and landed 2026-12-24). |
 | R15 | **A name that leaves the list.** A new version of the questionnaire changes no portfolio. A suited profile whose name is not on the list of the current version stays on the portfolio, and every read gives it with `onList` `false` (roadmap Q7). It counts for nothing in R28. A later write of the purpose must leave it out, since R14 takes names of the current list only. |
 | R16 | **What the platform does not check.** It does not check that the suited profiles are neighbours in the firm's list, that a portfolio with a high growth share names a high profile, that two portfolios differ, or that a description says anything true. It compares the asset mix with nothing (roadmap P1; point 9). |
 | R17 | **The write.** `PUT /portfolios/{id}/purpose` takes `{ description, objective, suitedProfiles, rowVersion }` and replaces the three with what the body states. All three must be present: `description` and `objective` may be `null`, and `suitedProfiles` may be an empty list. A missing one → 400 at the field. Any other field → 400. `rowVersion` is the portfolio's own: missing → 400, stale → 409 `stale_row_version`. Success → 204, always: the route never answers 202. For an Adviser on a Shared portfolio → 409 `portfolio_shared`, as on `PUT /portfolios/{id}` (portfolios PB3), with the order of checks of PB6: validation, the lookup, `portfolio_shared`, `rowVersion`. A TenantAdmin and a SystemAdmin are not limited (PB5). A disabled portfolio is taken. |
@@ -310,7 +310,7 @@ Not called by anything in this slice. Written here so that AD4, AD12 and the yea
 | ID | Rule |
 | --- | --- |
 | R28 | **One question.** A later item asks `Portfolio.MatchFor(profileName, currentList)` and nothing else about the suited profiles. It answers one of three: `NotStated`, when the portfolio has no suited profile that is on the current list; `Named`, when the profile is among them, without regard to case; `NotNamed` otherwise. `NotStated` is never read as "suits" or as "does not suit". The answer says what the firm stated. It does not say that a portfolio is suitable for a Customer (R34). The advice record asks it for each recommendation that has a portfolio, with the profile set in the Customer's current assessment, and adds an answer of its own, `NoProfile`, for a Customer who has none: the profile match (advice-records R22; accepted and landed 2026-12-23). |
-| R29 | **What an advice record keeps.** An advice record that recommends a portfolio keeps the description, the objective, the suited profiles, the target lines and the asset mix as they were when it was given (roadmap P2). This slice stores no history, so that copy is the only one. The advice record stores it as the portfolio item of R26 at the moment it is given, written once (advice-records R27, §6; accepted and landed 2026-12-23). |
+| R29 | **What an advice record keeps.** An advice record that recommends a portfolio keeps the description, the objective, the suited profiles, the target lines and the asset mix as they were when it was given (roadmap P2). This slice stores no history, so that copy is the only one. The advice record stores it as the portfolio item of R26 at the moment it is given, written once (advice-records R27, §6; accepted and landed 2026-12-23). The advice review check compares that copy with the portfolio of today ([advice-review.md](advice-review.md) R16, R17; accepted and landed 2026-12-24). |
 | R30 | **What a document of a discretionary service reads.** A pie graph by asset category is drawn from the asset mix of R22, or from the same rows applied to what an account holds. In a list of the largest assets, an Instrument with one row has that category as its type, and an Instrument with more than one row is "an interest in a diversified fund" (Schedule 21 clause 27(4)). A note of an `Other` row is the explanation that the Regulations ask for with that category. |
 
 ### 4.7 Seeds
@@ -696,7 +696,7 @@ Still open, not this slice:
 - The comparison with a Customer's risk profile, the mark and the reason for a departure have their spec: [advice-records.md](advice-records.md) (AD4; accepted and landed 2026-12-23)
 - An assignment that names advice, and whether one needs a portfolio with a purpose (AD5)
 - What a Customer reads about the portfolio of their account (AD4, AD6, AD8)
-- A review reason when the purpose or the weights change (AD10)
+- A review reason when the purpose or the weights change (AD10). It has its spec: [advice-review.md](advice-review.md) (accepted and landed 2026-12-24)
 - The assumed return of each risk profile has its spec: [goal-projections.md](goal-projections.md) (AD9; accepted and landed 2026-12-23). It is a figure that the firm states for a profile, and none is read from a portfolio
 - The country of an asset, the credit rating of a debt security and the past return of a model (AD12)
 - The asset mix of what an account holds, and its pie graph (reports-roadmap F5)
@@ -774,3 +774,5 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): landed. The form of a new questionnaire names the portfolios whose suited profile it drops. No rule changed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md): "Still open", the assumed return of a risk profile has a spec. No return is read from a portfolio, its asset mix or its growth share. No rule changed. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md): landed. No rule changed |
+| 2026-12-24 | [advice-review.md](advice-review.md): R14 and R29, a change of the suited profiles may raise an advice review reason for the accounts that follow the portfolio on advice, and the check compares the kept copy with the portfolio of today. §2 "Out" and "Still open". No rule of a purpose, a category or an asset mix changed. Accepted, not landed |
+| 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |

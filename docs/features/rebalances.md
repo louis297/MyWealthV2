@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -548,3 +548,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-22 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) (`note`) | §11 "Still open": the non-discretionary service points to the plan that holds it. No rule changed |
 | 2026-12-23 | [advice-assignments.md](advice-assignments.md) | R10: the assign takes the advice it follows and may answer `advice_required`; no proposal, confirmation or wave changes. §11 "Still open": assigning is still the mandate. Accepted, not landed |
 | 2026-12-23 | [advice-assignments.md](advice-assignments.md) | The rows above landed as written. No rule changed. §8.1: `proposedBy` is `null` for a SystemAdmin too, whose assign and whose rebalance failed before |
+| 2026-12-24 | [advice-review.md](advice-review.md) | None of its rules: a Customer who is due for advice review loses no proposal, confirmation or wave (its R9), and a change of the weights that raises a reason proposes its rebalances as before (its R17). Accepted, not landed |
+| 2026-12-24 | [advice-review.md](advice-review.md) | Landed. No rule changed |

@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.DueDiligence;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,9 @@ public class UpdateTenantCommand : IRequest
     /// replaces them, and must have both members.</summary>
     public JsonElement? Advice { get; init; }
 
+    /// <summary>Advice-review R34: omitted or null leaves the settings; sent, it replaces them, and all three members must be in it.</summary>
+    public JsonElement? AdviceReview { get; init; }
+
     /// <summary>Advice-disclosure R30: omitted or null leaves the setting; sent, it must have its one member and nothing else.</summary>
     public JsonElement? Disclosure { get; init; }
 
@@ -88,6 +92,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.IdentityChecks).Must(IdentityChecksRule.IsShape).WithMessage(Domain.Entities.Tenant.IdentityChecksShapeMessage);
         RuleFor(command => command.Review).Must(ReviewRule.IsShape).WithMessage(ReviewSettings.ShapeMessage);
         RuleFor(command => command.Advice).Must(AdviceRule.IsShape).WithMessage(AdviceSettings.ShapeMessage);
+        RuleFor(command => command.AdviceReview).Must(AdviceReviewRule.IsShape).WithMessage(AdviceReviewSettings.ShapeMessage);
         RuleFor(command => command.Disclosure).Must(DisclosureRule.IsShape).WithMessage(DisclosureSettings.ShapeMessage);
         RuleFor(command => command.Monitoring).Must(MonitoringSettingsRule.IsShape).WithMessage(Domain.AccountMonitoring.MonitoringSettings.ShapeMessage);
         RuleFor(command => command.RecordKeeping).Must(RecordKeepingRule.IsShape).WithMessage(RecordKeepingSettings.ShapeMessage);
@@ -190,6 +195,12 @@ public class UpdateTenantCommandHandler(
         if (AdviceRule.Parse(request.Advice) is { } advice)
         {
             tenant.SetAdvice(advice);
+        }
+
+        // Advice-review R34: omitted or null keeps the settings; sent, it replaces all three.
+        if (AdviceReviewRule.Parse(request.AdviceReview) is { } adviceReview)
+        {
+            tenant.SetAdviceReview(adviceReview);
         }
 
         // Advice-disclosure R30: omitted or null keeps the setting; sent, it replaces it.

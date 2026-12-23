@@ -139,6 +139,9 @@ export type PortfolioPurposeBody = {
   rowVersion: string;
 };
 
+/** advice-review R27, R28: naming the advice of an assignment, and ending it, closes the review reasons about it. */
+const closesAdviceReasons = ["AdviceReview", "AdviceReviewReasons"] as const;
+
 export const portfoliosApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getPortfolios: builder.query<PagedList<Portfolio>, { page?: number; pageSize?: number } | void>({
@@ -174,7 +177,7 @@ export const portfoliosApi = api.injectEndpoints({
         url: `/accounts/${accountId}/portfolio`,
         method: "DELETE",
       }),
-      invalidatesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }, "Portfolio", "Rebalance"],
+      invalidatesTags: (_result, _error, accountId) => [{ type: "Account", id: accountId }, "Portfolio", "Rebalance", ...closesAdviceReasons],
     }),
     assignPortfolio: builder.mutation<
       RebalanceProposal,
@@ -186,11 +189,11 @@ export const portfoliosApi = api.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, _error, arg) => [{ type: "Account", id: arg.accountId }, "Portfolio", "Rebalance"],
+      invalidatesTags: (_result, _error, arg) => [{ type: "Account", id: arg.accountId }, "Portfolio", "Rebalance", ...closesAdviceReasons],
     }),
     linkAssignmentAdvice: builder.mutation<void, { accountId: string; recommendationId: string | null; adviceNote: string | null }>({
       query: ({ accountId, ...body }) => ({ url: `/accounts/${accountId}/portfolio/advice`, method: "POST", body }),
-      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Account", id: arg.accountId }]),
+      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Account", id: arg.accountId }, ...closesAdviceReasons]),
     }),
     getPortfolioAssignments: builder.query<AssignmentLine[], string>({
       query: (accountId) => `/accounts/${accountId}/portfolio/assignments`,
@@ -253,7 +256,7 @@ export const portfoliosApi = api.injectEndpoints({
         body: { rowVersion },
       }),
       // A refused update or disable changed nothing; stale_row_version reloads explicitly (P12).
-      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Portfolio", id: arg.id }, "Portfolio"]),
+      invalidatesTags: (_result, error, arg) => (error ? [] : [{ type: "Portfolio", id: arg.id }, "Portfolio", ...closesAdviceReasons]),
     }),
     updatePortfolio: builder.mutation<RebalanceAccepted | null, { id: string; body: UpdatePortfolioBody }>({
       query: ({ id, body }) => ({

@@ -28,10 +28,12 @@ const pageCalls = [
   /^\/nominated-bank-accounts$/,
   // adviser-portal-advice-records AR26: the assignments of a Custodial account, on its tab Holdings (advice.read).
   /^\/accounts\/[^/]+\/portfolio\/assignments$/,
+  // adviser-portal-advice-records AR40: the open reasons about them, in the same block (advice.read).
+  /^\/users\/customers\/[^/]+\/advice-review$/,
 ];
 
 /** Not a page's: the counts of the nav that the shell reads for the role (adviser-portal-nav-groups NG7). */
-const shellCalls = [/^\/screening-hits$/, /^\/review-reasons$/, /^\/monitoring-alerts$/];
+const shellCalls = [/^\/screening-hits$/, /^\/review-reasons$/, /^\/monitoring-alerts$/, /^\/advice-review-reasons$/];
 
 function allowed(request: Request) {
   const path = new URL(request.url).pathname.replace(/^\/api/, "");

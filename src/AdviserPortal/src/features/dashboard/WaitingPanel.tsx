@@ -4,7 +4,7 @@ import { Muted } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { navCountVisible, useNavCounts } from "@/layouts/navCounts";
-import { type NavCount, visibleNavGroups } from "@/layouts/navGroups";
+import { type NavCount, type NavItem, visibleNavGroups } from "@/layouts/navGroups";
 
 /** What waits in each queue, in a few words. */
 const words: Record<NavCount, string> = {
@@ -12,6 +12,7 @@ const words: Record<NavCount, string> = {
   screeningHits: "to decide",
   reviewReasons: "open",
   monitoringAlerts: "open",
+  adviceReviews: "open",
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
   adjustments: "waiting for approval",
@@ -23,12 +24,15 @@ const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
 };
 
 /**
- * adviser-portal-dashboard-work-first WF6: the nav items whose count the user sees, in the order of the nav. A user
- * with none sees no panel.
+ * adviser-portal-dashboard-work-first WF6: the nav items whose count the user sees, in the order of the nav, but Advice
+ * reviews, which stands after the lines of the group Compliance (advice-review R43). A user with none sees no panel.
  */
 export function waitingLines(role: string | null | undefined, compliancePermissions?: boolean) {
-  return visibleNavGroups(role, compliancePermissions)
-    .flatMap((group) => group.items)
+  const isLater = (item: NavItem) => item.count === "adviceReviews";
+  const groups = visibleNavGroups(role, compliancePermissions);
+  const later = groups.flatMap((group) => group.items.filter(isLater));
+  return groups
+    .flatMap((group) => [...group.items.filter((item) => !isLater(item)), ...(group.id === "compliance" ? later : [])])
     .flatMap((item) =>
       item.count && navCountVisible[item.count](role, compliancePermissions) ? [{ ...item, ...lineOf[item.count], count: item.count }] : [],
     );

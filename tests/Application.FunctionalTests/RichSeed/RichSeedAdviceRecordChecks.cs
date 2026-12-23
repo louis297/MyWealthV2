@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolioAssignments;
 using MyWealthV2.Domain.Enums;
@@ -106,11 +107,47 @@ internal static class RichSeedAdviceRecordChecks
         (await db.Tenants.AsNoTracking().AnyAsync(tenant => tenant.AssignmentNeedsAdvice)).ShouldBeFalse();
     }
 
-    internal static async Task<(int Records, int Links)> CountsAsync()
+    // advice-review R49: the review state of the two Customers whose advice is in force.
+    internal static async Task Run_LeavesOneReviewReasonOpenAfterAChangedFactFind_AndOneClosedWithNoNewAdvice()
+    {
+        var records = await RecordsAsync();
+        var customers = (await SendAsync(new GetAdviceRecordsQuery(PageSize: 100))).Items.ToDictionary(line => line.Id, line => line.Customer.Id);
+        var reasons = (await SendAsync(new GetAdviceReviewReasonsQuery(PageSize: 100))).Items;
+        reasons.Count.ShouldBe(2);
+
+        // The departure that waits for a decision: its Customer told the firm more after it was given.
+        var departure = records.Single(record => record.Status == "Given" && record.Projections.Count > 0);
+        var open = reasons.Where(reason => reason.Status == nameof(AdviceReviewReasonStatus.Open)).ShouldHaveSingleItem();
+        (open.Kind, open.AdviceRecord?.Id, open.Customer.Id)
+            .ShouldBe((nameof(AdviceReviewReasonKind.FactFindChanged), departure.Id, customers[departure.Id]));
+        var factFind = await SendAsync(new GetCustomerFactFindQuery(open.Customer.Id));
+        (factFind.Version, factFind.Kept).ShouldBe((2, false));
+        var adviceRestsOn = await SendAsync(new GetCustomerFactFindVersionQuery(open.Customer.Id, 1));
+        factFind.Situation!.Lines.Count.ShouldBe(adviceRestsOn.Situation!.Lines.Count + 1);
+        factFind.Goals!.Items.Select(goal => goal.Id).ShouldBe(adviceRestsOn.Goals!.Items.Select(goal => goal.Id));
+
+        // The advice to keep: looked at again, with nothing new to say.
+        var keep = records.Single(record => record.Decision is not null);
+        var closed = reasons.Where(reason => reason.Status == nameof(AdviceReviewReasonStatus.Closed)).ShouldHaveSingleItem();
+        (closed.Kind, closed.Customer.Id, closed.Note, closed.Closed?.How).ShouldBe(
+            (nameof(AdviceReviewReasonKind.RaisedByPerson), customers[keep.Id], RichSeedAdviceRecords.ReviewReasonNote, nameof(AdviceReviewClosedHow.Decision)));
+        var decision = (await SendAsync(new GetNoNewAdviceDecisionsQuery(closed.Customer.Id))).Items.ShouldHaveSingleItem();
+        (decision.Note, decision.FactFindVersion, decision.By.Id)
+            .ShouldBe((RichSeedAdviceRecords.NoNewAdviceNote, (int?)null, closed.RaisedBy!.Id));
+        decision.Reasons.ShouldBe([closed.Id]);
+        (await SendAsync(new GetAdviceReviewQuery(closed.Customer.Id))).Due.ShouldBeFalse();
+    }
+
+    internal static async Task<(int Records, int Links, int ReviewReasons, int ReviewDecisions, int FactFindVersions)> CountsAsync()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return (await db.AdviceRecords.CountAsync(), await db.AssignmentAdviceLinks.CountAsync());
+        return (
+            await db.AdviceRecords.CountAsync(),
+            await db.AssignmentAdviceLinks.CountAsync(),
+            await db.AdviceReviewReasons.CountAsync(),
+            await db.AdviceReviewDecisions.CountAsync(),
+            await db.FactFinds.SelectMany(row => row.Versions).CountAsync());
     }
 
     private static async Task<List<AdviceRecordDto>> RecordsAsync()

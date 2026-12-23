@@ -223,10 +223,13 @@ function recordPath({ customerId, recordId }: RecordArgs) {
   return `${recordsPath(customerId)}/${recordId}`;
 }
 
-/** A write on a record reads the record, the lists and the fact find again: a give keeps the version it rests on. */
+/** A step on a record reads the record, the lists and the fact find again, since a give keeps the version it rests on; and the
+ * review of the advice, whose reasons a give and a withdrawal close (advice-review R26, R28). */
 const afterWrite = (_result: unknown, _error: unknown, args: { customerId: string }) => [
   "AdviceRecord" as const,
   { type: "FactFind" as const, id: args.customerId },
+  { type: "AdviceReview" as const, id: args.customerId },
+  "AdviceReviewReasons" as const,
 ];
 
 /** A step on a stored record: a POST with its row version. */

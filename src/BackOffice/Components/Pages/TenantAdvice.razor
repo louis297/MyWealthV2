@@ -8,7 +8,7 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
-@if (item is not null && settings is not null && questionnaire is not null && assumptions is not null)
+@if (item is not null && settings is not null && review is not null && questionnaire is not null && assumptions is not null)
 {
     <MudText Typo="Typo.h4">Advice</MudText>
     <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
@@ -60,6 +60,60 @@
                 <div>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!settings.CanSave || saving)" OnClick="AskToSaveAsync"
                                UserAttributes="@Save("assignments")">Save</MudButton>
+                </div>
+            }
+        </MudStack>
+    </MudPaper>
+
+    @* Review of advice (advice-review R34 to R36, R47, BO-A20 to BO-A22). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="review-of-advice">
+        <MudText Typo="Typo.h5" Class="mb-2">Review of advice</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">@AdviceText.ReviewNote</MudText>
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudNumericField T="int?" @bind-Value="review.ReviewMonths" Label="@AdviceText.ReviewMonths" Disabled="@asksToTurnReviewOn"
+                             Variant="Variant.Outlined" HideSpinButtons="true" Clearable="true"
+                             Min="AdviceReviewSettingsForm.MonthsLimits.Min" Max="AdviceReviewSettingsForm.MonthsLimits.Max"
+                             UserAttributes="@Attribute("review-months")" />
+            <MudNumericField T="int?" @bind-Value="review.RiskProfileMonths" Label="@AdviceText.RiskProfileMonths" Disabled="@asksToTurnReviewOn"
+                             Variant="Variant.Outlined" HideSpinButtons="true" Clearable="true"
+                             Min="AdviceReviewSettingsForm.MonthsLimits.Min" Max="AdviceReviewSettingsForm.MonthsLimits.Max"
+                             UserAttributes="@Attribute("risk-profile-months")" />
+            <MudStack Spacing="0">
+                @foreach (var kind in AdviceReviewSettingsForm.Kinds)
+                {
+                    <MudCheckBox T="bool" Value="@review.Names(kind)" ValueChanged="@(ticked => review.Tick(kind, ticked))"
+                                 Label="@AdviceText.ReviewKind(kind)" Disabled="@asksToTurnReviewOn"
+                                 UserAttributes="@Attribute($"review-kind-{kind}")" />
+                    @if (AdviceText.ReviewKindNote(kind) is { } note)
+                    {
+                        <MudText Typo="Typo.caption">@note</MudText>
+                    }
+                }
+            </MudStack>
+            <MudText Typo="Typo.caption">@AdviceText.ReviewAlways</MudText>
+            @if (reviewError is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@reviewError</MudText>
+            }
+            @if (reviewSaved)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Success">@DueDiligenceSave.Saved</MudText>
+            }
+            @if (asksToTurnReviewOn)
+            {
+                @* BO-A22: a Save that newly ticks the last checkbox waits for this step, in place of the Save button. *@
+                <MudAlert Severity="Severity.Warning">@AdviceText.TurnOnAssignedWithoutAdviceQuestion(item.Name)</MudAlert>
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SaveReviewAsync"
+                               UserAttributes="@Save("review-of-advice-confirm")">Turn it on</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="@saving" OnClick="@(() => asksToTurnReviewOn = false)">Cancel</MudButton>
+                </MudStack>
+            }
+            else
+            {
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="AskToSaveReviewAsync"
+                               UserAttributes="@Save("review-of-advice")">Save</MudButton>
                 </div>
             }
         </MudStack>
@@ -118,11 +172,15 @@
     private RiskQuestionnaireItem? questionnaire;
     private ProjectionAssumptionsItem? assumptions;
     private AdviceSettingsForm? settings;
+    private AdviceReviewSettingsForm? review;
     private string? error;
     private string? settingsError;
+    private string? reviewError;
     private bool asksToTurnOn;
+    private bool asksToTurnReviewOn;
     private bool saving;
     private bool saved;
+    private bool reviewSaved;
 
     protected override async Task OnInitializedAsync()
     {
@@ -132,6 +190,7 @@
             questionnaire = await Api.GetRiskQuestionnaireAsync(Id);
             assumptions = await Api.GetProjectionAssumptionsAsync(Id);
             settings = AdviceSettingsForm.From(item.Advice);
+            review = AdviceReviewSettingsForm.From(item.AdviceReview);
         }
         catch (PlatformApiException exception)
         {
@@ -179,6 +238,48 @@
         finally
         {
             asksToTurnOn = false;
+            saving = false;
+        }
+    }
+
+    private async Task AskToSaveReviewAsync()
+    {
+        reviewSaved = false;
+        if (review is { TurnsOn: true })
+        {
+            asksToTurnReviewOn = true;
+            return;
+        }
+
+        await SaveReviewAsync();
+    }
+
+    /// <summary>BO-A21: as the group Assignments, with <c>adviceReview</c>. What a person typed in the other group stays.</summary>
+    private async Task SaveReviewAsync()
+    {
+        if (item is null || review is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        reviewSaved = false;
+        reviewError = null;
+        error = null;
+        try
+        {
+            await Api.UpdateTenantAdviceReviewAsync(Id, item.Name, item.RowVersion, review.ToBody());
+            item = await Api.GetTenantAsync(Id);
+            review = AdviceReviewSettingsForm.From(item.AdviceReview);
+            reviewSaved = true;
+        }
+        catch (PlatformApiException exception)
+        {
+            (reviewError, error) = DueDiligenceSave.Refusal(exception, AdviceText.ReviewSettingsMember);
+        }
+        finally
+        {
+            asksToTurnReviewOn = false;
             saving = false;
         }
     }

@@ -1,4 +1,5 @@
 import { givenId } from "@/test/adviceRecords";
+import { nothingToReview } from "@/test/advice";
 import { customer, customerId, tenant } from "@/test/dueDiligence";
 import { exampleAccountPerformance } from "@/test/performance";
 import { feeUser, json, type Handler } from "@/test/fees";
@@ -406,8 +407,11 @@ export const accountWorld: Handler = (request) => {
   if (path === "/nominated-bank-accounts") {
     return page(url.searchParams.get("customerId") === customerId ? [bankAccount] : []);
   }
+  if (path === `/users/customers/${customerId}/advice-review`) {
+    return json(nothingToReview);
+  }
   // The counts of the shell of the role (adviser-portal-nav-groups NG7).
-  if (["/screening-hits", "/review-reasons", "/monitoring-alerts"].includes(path)) {
+  if (["/screening-hits", "/review-reasons", "/monitoring-alerts", "/advice-review-reasons"].includes(path)) {
     return page([]);
   }
   return undefined;

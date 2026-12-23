@@ -29,7 +29,7 @@ public partial class BackOfficePageTests
         _api.RiskQuestionnaireReads.Skip(questionnaires).ShouldContain((TenantId, null));
         body.ShouldContain(">Advice<");
         Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>North Advisory</a>").ShouldBeTrue();
-        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "risk-questionnaire", "projection-assumptions"]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "review-of-advice", "risk-questionnaire", "projection-assumptions"]);
         body.ShouldNotContain("is now the firm's questionnaire");
     }
 
@@ -61,6 +61,49 @@ public partial class BackOfficePageTests
         text.ShouldContain("Advice may be this many months old");
         SaveButton(starting, "assignments").ShouldNotContain(" disabled");
         starting.ShouldNotContain("assignments-confirm");
+    }
+
+    /// <summary>BO-A20: the two numbers and the five checkboxes of the item, an empty number for null, and the sentences.</summary>
+    [Test]
+    public async Task TenantAdvice_ReviewOfAdvice_FollowsTheItem()
+    {
+        string[] kinds = ["FactFindChanged", "RiskProfileChanged", "SuitedProfilesChanged", "PortfolioWeightsChanged", "AssignedWithoutAdvice"];
+
+        var starting = Group(await GetAdviceAsync(TenantId), "review-of-advice");
+        var own = Group(await GetAdviceAsync(OwnAdviceTenantId), "review-of-advice");
+
+        Field(starting, "review-months").ShouldContain("value=\"12\"");
+        Field(starting, "risk-profile-months").ShouldContain("value=\"36\"");
+        foreach (var field in new[] { "review-months", "risk-profile-months" })
+        {
+            Field(starting, field).ShouldContain("min=\"1\"");
+            Field(starting, field).ShouldContain("max=\"120\"");
+        }
+
+        kinds.Where(kind => Field(starting, $"review-kind-{kind}").Contains(" checked")).ShouldBe(kinds[..3]);
+        Regex.IsMatch(Field(own, "review-months"), "value=\"[^\"]").ShouldBeFalse();
+        Field(own, "risk-profile-months").ShouldContain("value=\"24\"");
+        kinds.Where(kind => Field(own, $"review-kind-{kind}").Contains(" checked")).ShouldBe(["FactFindChanged", "AssignedWithoutAdvice"]);
+        var text = Text(starting);
+        foreach (var sentence in new[]
+                 {
+                     "Review of advice",
+                     "When the people of the firm are told to look at advice again. Nothing here stops an assignment, a rebalance or an order.",
+                     "Advice is due for review after this many months",
+                     "A risk profile is asked again after this many months",
+                     "The fact find was changed after the advice",
+                     "The customer's risk profile is another one than the advice rests on",
+                     "The firm changed which risk profiles a portfolio suits",
+                     "The firm changed the target weights of a portfolio",
+                     "An account follows a portfolio and names no advice",
+                     "Two reasons are always raised: an assessment that advice rests on was withdrawn, and an account that follows advice which was replaced or withdrawn. These numbers are a start. Set them from the firm's own advice process."
+                 })
+        {
+            text.ShouldContain(sentence);
+        }
+
+        SaveButton(starting, "review-of-advice").ShouldNotContain(" disabled");
+        starting.ShouldNotContain("review-of-advice-confirm");
     }
 
     /// <summary>BO-A5, BO-A6: version 1 is the example, and says so.</summary>
@@ -260,7 +303,13 @@ public partial class BackOfficePageTests
     }
 
     private static TenantItem WithAdvice(TenantItem item) =>
-        item with { Advice = item.Id == OwnAdviceTenantId ? new AdviceSettingsItem(true, 18) : new AdviceSettingsItem(false, 12) };
+        item with
+        {
+            Advice = item.Id == OwnAdviceTenantId ? new AdviceSettingsItem(true, 18) : new AdviceSettingsItem(false, 12),
+            AdviceReview = item.Id == OwnAdviceTenantId
+                ? new AdviceReviewSettingsItem(null, 24, ["FactFindChanged", "AssignedWithoutAdvice"])
+                : new AdviceReviewSettingsItem(12, 36, ["FactFindChanged", "RiskProfileChanged", "SuitedProfilesChanged"])
+        };
 
     private sealed partial class StubApi
     {
@@ -292,6 +341,10 @@ public partial class BackOfficePageTests
 
         public Task UpdateTenantAdviceAsync(
             Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task UpdateTenantAdviceReviewAsync(
+            Guid id, string name, string rowVersion, AdviceReviewSettingsItem adviceReview, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
     }
 }

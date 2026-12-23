@@ -14,7 +14,7 @@ describe("the page of a version of a fact find (adviser-portal-advice-records AR
 
     expect(
       await screen.findByText(
-        `Version 1 of the fact find, kept on ${formatInstant("2026-12-29T03:20:00Z")} because advice rests on it. It does not change.`,
+        `Version 1 of the fact find, kept on ${formatInstant("2026-12-29T03:20:00Z")} because advice or a review of advice rests on it. It does not change.`,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Salary")).toBeInTheDocument();

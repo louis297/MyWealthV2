@@ -170,6 +170,12 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<DueDiligenceReviewCheck> DueDiligenceReviewChecks => Set<DueDiligenceReviewCheck>();
 
+    public DbSet<AdviceReviewReason> AdviceReviewReasons => Set<AdviceReviewReason>();
+
+    public DbSet<AdviceReviewCheck> AdviceReviewChecks => Set<AdviceReviewCheck>();
+
+    public DbSet<NoNewAdviceDecision> AdviceReviewDecisions => Set<NoNewAdviceDecision>();
+
     public DbSet<MonitoringAlert> MonitoringAlerts => Set<MonitoringAlert>();
 
     public DbSet<MonitoringCheckState> MonitoringCheckStates => Set<MonitoringCheckState>();

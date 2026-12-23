@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Exceptions;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
@@ -97,6 +98,8 @@ public class GiveAdviceRecordCommandHandler(
                 db.MarkModified(factFind);
             }
 
+            // Advice-review R26: the reasons that this advice answers.
+            await AdviceReviewClosings.NewAdviceAsync(db, record, AdviceReviewCaller.Of(currentUser), at, token);
             await AdviceRecordWrites.SaveAsync(db, token);
         }, cancellationToken);
 }

@@ -10,6 +10,7 @@ import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, record
 import { projectionName, ProjectionsBlock } from "@/features/advice/GoalProjections";
 import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
 import { recordName } from "@/features/advice/recordWrite";
+import { RecordReview } from "@/features/adviceReview/AdviceReviewLines";
 import { lowerFirst } from "@/features/dueDiligence/formFields";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { formatInstant } from "@/shared/time/instant";
@@ -198,6 +199,7 @@ export function AdviceRecordPage() {
       <Heading customerId={id} record={record} />
       {record.status === "InPreparation" ? <StillNeeded record={record} /> : null}
       {mayWrite ? <AdviceRecordActions customerId={id} record={record} /> : null}
+      {record.status === "Given" && !record.replacedBy ? <RecordReview customerId={id} recordId={record.id} /> : null}
       <AdviceRecordDocument customerId={id} record={record} />
       <Card>
         <CardContent className="flex flex-col gap-4">

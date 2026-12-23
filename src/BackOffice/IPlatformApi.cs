@@ -21,6 +21,10 @@ public interface IPlatformApi
     /// <c>advice</c>, and nothing else of the tenant.</summary>
     Task UpdateTenantAdviceAsync(Guid id, string name, string rowVersion, AdviceSettingsItem advice, CancellationToken cancellationToken = default);
 
+    /// <summary>Back-office-advice BO-A21: <c>PUT /tenants/{id}</c> with the name as read, the rowVersion and
+    /// <c>adviceReview</c>, and nothing else of the tenant.</summary>
+    Task UpdateTenantAdviceReviewAsync(Guid id, string name, string rowVersion, AdviceReviewSettingsItem adviceReview, CancellationToken cancellationToken = default);
+
     /// <summary>Risk-profiles R14: the current version.</summary>
     Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

@@ -1,3 +1,4 @@
+import { useGetAdviceReviewReasonsQuery } from "@/features/adviceReview/adviceReviewApi";
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetCustomersQuery } from "@/features/customers/customersApi";
@@ -10,6 +11,7 @@ import {
   canApproveInKindTransfers,
   canManageAdjustments,
   canManageCustodyMovements,
+  canReadAdvice,
   canReadReviewReasons,
 } from "@/features/session/roles";
 import type { NavCount } from "@/layouts/navGroups";
@@ -24,6 +26,8 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
   reviewReasons: canReadReviewReasons,
   // adviser-portal-account-monitoring AM2: the open alerts, for a holder of the compliance permissions.
   monitoringAlerts: (_role, compliancePermissions) => compliancePermissions === true,
+  // adviser-portal-advice-records AR32: the open advice review reasons, for every role that sees the item.
+  adviceReviews: canReadAdvice,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
   adjustments: canManageAdjustments,
@@ -33,7 +37,7 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The seven counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
+ * The eight counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
  * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
@@ -58,6 +62,11 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     { status: "Open", pageSize: 1 },
     { skip: !navCountVisible.monitoringAlerts(role, compliancePermissions) },
   );
+  // adviser-portal-advice-records AR32: the open advice review reasons the caller reads (advice-review R40, R43).
+  const adviceReviews = useGetAdviceReviewReasonsQuery(
+    { status: "Open", pageSize: 1 },
+    { skip: !navCountVisible.adviceReviews(role, compliancePermissions) },
+  );
   // D88: the transfers waiting for approval.
   const transfers = useGetInKindTransfersQuery(
     { status: "Requested", pageSize: 1 },
@@ -79,6 +88,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     screeningHits: { count: screeningHits.data?.totalCount, failed: screeningHits.isError },
     reviewReasons: { count: reviewReasons.data?.totalCount, failed: reviewReasons.isError },
     monitoringAlerts: { count: monitoringAlerts.data?.totalCount, failed: monitoringAlerts.isError },
+    adviceReviews: { count: adviceReviews.data?.totalCount, failed: adviceReviews.isError },
     transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },

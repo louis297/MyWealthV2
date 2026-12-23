@@ -6,7 +6,8 @@ using Shouldly;
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
 /// <summary>Advice-records §6: the four tables of an advice record and the mark on a fact find version (script 0097). The two
-/// tables of its projections are script 0101 (goal-projections §6).</summary>
+/// tables of its projections are script 0101 (goal-projections §6), and the three of the review of advice script 0102
+/// (advice-review §6).</summary>
 [Parallelizable]
 public class AdviceRecordsSchemaTests
 {
@@ -48,7 +49,7 @@ public class AdviceRecordsSchemaTests
     [Test]
     public async Task EveryForeignKeyColumnOfTheTables_LeadsAnIndex()
     {
-        (await RunAsync("SELECT COUNT(*) FROM sys.tables WHERE [name] LIKE N'Advice%';")).ShouldBe(6);
+        (await RunAsync("SELECT COUNT(*) FROM sys.tables WHERE [name] LIKE N'Advice%';")).ShouldBe(9);
         (await RunAsync("""
             SELECT STRING_AGG(CONCAT(t.[name], N'.', c.[name]), N', ')
             FROM sys.foreign_key_columns fk

@@ -31,13 +31,13 @@ function OnThePlatform({ customerId, netWorth }: { customerId: string; netWorth:
   );
 }
 
-/** adviser-portal-advice-records AR2: whether advice rests on this version, and the earlier ones that advice rests on. */
+/** adviser-portal-advice-records AR2: whether advice, or a review of it, rests on this version, and the earlier ones that are kept. */
 function Versions({ customerId, factFind }: { customerId: string; factFind: FactFind }) {
   const earlier = factFind.versions.filter((version) => version.keptAt !== null && version.number !== factFind.version);
   return (
     <>
       {factFind.kept && factFind.version !== null ? (
-        <p className="text-sm">{`Advice rests on this version. The next change starts version ${factFind.version + 1}.`}</p>
+        <p className="text-sm">{`Advice or a review of advice rests on this version. The next change starts version ${factFind.version + 1}.`}</p>
       ) : null}
       {earlier.length > 0 ? (
         <p className="flex flex-wrap gap-x-3 text-sm">

@@ -1030,6 +1030,28 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [AdviceProjectionAccounts] ([ProjectionId], [AccountId], [TenantId], [AdviceRecordId])
             VALUES (@a_projection, @{p}_brokerage, @a_tenant, @a_advice);
             """),
+        ("FK_AdviceReviewDecisions_Users_TenantId_CustomerId", "Users", AdviceReviewDecisionRow(customer: "@{p}_customer")),
+        ("FK_AdviceReviewDecisions_Users_TenantId_DecidedByUserId", "Users", AdviceReviewDecisionRow(decidedBy: "@{p}_adviser")),
+        ("FK_AdviceReviewDecisions_FactFindVersions_TenantId_FactFindVersionId", "FactFindVersions",
+            FactFindRows() + AdviceReviewDecisionRow(factFindVersion: "@{p}_ffversion")),
+        ("FK_AdviceReviewDecisions_RiskProfileAssessments_TenantId_AssessmentId", "RiskProfileAssessments",
+            RiskProfileRows() + AdviceReviewDecisionRow(assessment: "@{p}_rpassessment")),
+        ("FK_AdviceReviewReasons_Users_TenantId_CustomerId", "Users", AdviceReviewReasonRow(customer: "@{p}_customer")),
+        ("FK_AdviceReviewReasons_Users_TenantId_RaisedByUserId", "Users", AdviceReviewReasonRow(raisedBy: "@{p}_adviser")),
+        ("FK_AdviceReviewReasons_AdviceRecords_TenantId_AdviceRecordId", "AdviceRecords",
+            AdviceRows() + AdviceReviewReasonRow(kind: 1, record: "@{p}_advice")),
+        ("FK_AdviceReviewReasons_AccountPortfolioAssignments_TenantId_AssignmentId", "AccountPortfolioAssignments",
+            Assignment("{p}") + AdviceReviewReasonRow(kind: 7, assignment: "@{p}_assignment")),
+        ("FK_AdviceReviewReasons_AdviceRecords_TenantId_ClosedByAdviceRecordId", "AdviceRecords",
+            AdviceRows() + AdviceReviewReasonRow(closedByRecord: "@{p}_advice")),
+        ("FK_AdviceReviewReasons_AdviceReviewDecisions_TenantId_ClosedByDecisionId", "AdviceReviewDecisions",
+            AdviceReviewDecisionRow() + "DECLARE @a_noadvice int = SCOPE_IDENTITY();\n"
+            + AdviceReviewDecisionRow().Replace("@a_", "@b_", StringComparison.Ordinal)
+            + "DECLARE @b_noadvice int = SCOPE_IDENTITY();\n" + AdviceReviewReasonRow(closedByDecision: "@{p}_noadvice")),
+        ("FK_AdviceReviewChecks_Users_TenantId_CustomerId", "Users", """
+            INSERT INTO [AdviceReviewChecks] ([CustomerId], [TenantId], [CheckedAt])
+            VALUES (@{p}_customer, @a_tenant, SYSDATETIMEOFFSET());
+            """),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1725,6 +1747,45 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary>A no-new-advice decision of tenant <c>a</c> (script 0102); one argument names a row of the other tenant.</summary>
+    private static string AdviceReviewDecisionRow(
+        string customer = "@a_customer",
+        string decidedBy = "@a_adviser",
+        string factFindVersion = "NULL",
+        string assessment = "NULL") => $"""
+        INSERT INTO [AdviceReviewDecisions]
+            ([PublicId], [TenantId], [CustomerId], [DecidedByUserId], [DecidedByName], [DecidedAt], [Note], [FactFindVersionId],
+             [AssessmentId], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, {decidedBy}, N'Adviser', SYSDATETIMEOFFSET(), N'Nothing changes.', {factFindVersion},
+                {assessment}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>An advice review reason of tenant <c>a</c> (script 0102), of the kind 9 unless another is named; one argument
+    /// names a row of the other tenant.</summary>
+    private static string AdviceReviewReasonRow(
+        int kind = 9,
+        string customer = "@a_customer",
+        string raisedBy = "@a_adviser",
+        string record = "NULL",
+        string assignment = "NULL",
+        string closedByRecord = "NULL",
+        string closedByDecision = "NULL")
+    {
+        var closed = closedByRecord != "NULL" || closedByDecision != "NULL";
+        return $"""
+            INSERT INTO [AdviceReviewReasons]
+                ([PublicId], [TenantId], [CustomerId], [Kind], [FactKey], [RaisedAt], [RaisedByUserId], [RaisedByName], [Note],
+                 [AdviceRecordId], [AssignmentId], [Status], [ClosedHow], [ClosedAt], [ClosedBy], [ClosedByName],
+                 [ClosedByAdviceRecordId], [ClosedByDecisionId], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, {customer}, {kind}, {(kind == 9 ? "NULL" : "N'key'")}, SYSDATETIMEOFFSET(),
+                    {(kind == 9 ? $"{raisedBy}, N'Adviser', N'A note.'" : "NULL, NULL, NULL")}, {record}, {assignment},
+                    {(closed ? $"1, {(closedByRecord != "NULL" ? 0 : 3)}, SYSDATETIMEOFFSET(), N'someone', N'Adviser'" : "0, NULL, NULL, NULL, NULL")},
+                    {closedByRecord}, {closedByDecision}, SYSDATETIMEOFFSET(), N'test');
+
+            """;
+    }
+
     /// <summary>An advice line of an assignment of tenant <c>a</c> (script 0098); one argument names a row of the other
     /// tenant.</summary>
     private static string AssignmentAdviceLinkRow(
@@ -2211,7 +2272,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

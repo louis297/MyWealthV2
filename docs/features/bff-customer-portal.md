@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../customer-portal/customer-portal-due-diligence.md
   - ../function-plan.md
@@ -368,3 +368,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | Route table: nothing new for a Customer. `projections` is on the item of an own advice record, which the table has. The preview is under `/users/customers` and answers 403 to a Customer, and `/tenants` is not proxied. R20 does not change. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | Landed. No route is new |
+| 2026-12-24 | [advice-review.md](advice-review.md) | Route table: nothing new for a Customer. The routes of a review are under `/users/customers` and answer 403 to a Customer, and `/advice-review-reasons` is not proxied. R20 does not change. Accepted, not landed |
+| 2026-12-24 | [advice-review.md](advice-review.md) | Landed. The allow-list did not change |

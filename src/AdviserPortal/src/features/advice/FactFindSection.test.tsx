@@ -4,6 +4,7 @@ import {
   admin,
   adviceWorld,
   advicePath,
+  adviceReviewPath,
   adviser,
   customerId,
   factFind,
@@ -30,7 +31,7 @@ async function section() {
 describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
   beforeEach(() => stubBrowser(advicePath));
 
-  it("says who reads the tab, and reads the fact find, the risk profile and the advice records and no other tab's read (AV1)", async () => {
+  it("says who reads the tab, and reads the fact find, the risk profile, the review and the advice records and no other tab's read (AV1)", async () => {
     const { requests } = renderAdvice(admin());
 
     expect(
@@ -43,6 +44,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     expect(sent(requests).sort()).toEqual([
       `GET /users/customers/${customerId}`,
       `GET /users/customers/${customerId}/advice-records`,
+      `GET ${adviceReviewPath}`,
       `GET ${factFindPath}`,
       `GET ${riskProfilePath}`,
     ]);
@@ -137,7 +139,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     renderAdvice(admin(), advicePath, adviceWorld({ factFind: factFind({ version: 4, kept: true, versions }) }));
 
     const part = within(await section());
-    expect(await part.findByText("Advice rests on this version. The next change starts version 5.")).toBeInTheDocument();
+    expect(await part.findByText("Advice or a review of advice rests on this version. The next change starts version 5.")).toBeInTheDocument();
     expect(part.getAllByRole("link", { name: /^Version / }).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Version 3", `${advicePath}/fact-find/versions/3`],
       ["Version 1", `${advicePath}/fact-find/versions/1`],
@@ -148,7 +150,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     renderAdvice(admin());
 
     await screen.findByText("Every part holds something.");
-    expect(screen.queryByText(/Advice rests on this version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/rests on this version/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Earlier versions/)).not.toBeInTheDocument();
   });
 

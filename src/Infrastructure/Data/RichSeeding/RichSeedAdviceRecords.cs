@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Portfolios.Commands.LinkAssignmentAdvice;
@@ -13,13 +14,19 @@ namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 /// <summary>
 /// Rich-demo-seed R40: advice records of the first three Customers of the Custodial accounts, in each state a record can have,
 /// written and given by their Adviser through the commands of the feature, and the advice links of two assignments. Every text
-/// is invented (roadmap P10). It runs after the portfolios are assigned (R25).
+/// is invented (roadmap P10). It runs after the portfolios are assigned (R25). The two Customers whose advice is in force get a
+/// review of it (advice-review R49).
 /// </summary>
 public static class RichSeedAdviceRecords
 {
     private const string Currency = "NZD";
 
     public const string AssignmentNote = "Sample data: the customer chose this portfolio and asked for no advice.";
+
+    /// <summary>Advice-review R49: the note of the reason a person raised, and that of the decision that closed it.</summary>
+    public const string ReviewReasonNote = "Sample data: an invented reason.";
+
+    public const string NoNewAdviceNote = "Sample data: an invented review.";
 
     public static async Task RunAsync(
         IServiceProvider services,
@@ -172,6 +179,12 @@ public static class RichSeedAdviceRecords
             third.Adviser,
             new LinkAssignmentAdviceCommand { RecommendationId = await third.RecommendationAsync(review, cancellationToken) }.For(accounts[2].Id),
             cancellationToken);
+
+        // Advice-review R49: the second told the firm of one thing more, so the check asks a person to look at the departure;
+        // the third was looked at and needed no new advice.
+        await second.AddToFactFindAsync(cancellationToken);
+        await second.CheckReviewAsync(cancellationToken);
+        await third.ReviewWithNoNewAdviceAsync(cancellationToken);
     }
 
     /// <summary>What the Adviser of one Customer writes.</summary>
@@ -237,6 +250,73 @@ public static class RichSeedAdviceRecords
             var assumptions = await actor.SendAsync(Adviser, new GetProjectionAssumptionsQuery(tenant), cancellationToken);
             return assumptions.Returns.Any(row => row.Profile == projection.ReturnProfile) ? [projection] : [];
         }
+
+        /// <summary>Saves the fact find as it reads, with one line more.</summary>
+        public async Task AddToFactFindAsync(CancellationToken cancellationToken)
+        {
+            var read = await actor.SendAsync(Adviser, new GetCustomerFactFindQuery(_customer), cancellationToken);
+            var situation = read.Situation!;
+            await actor.SendAsync(Adviser, new SaveCustomerFactFindCommand
+            {
+                Path = _customer,
+                Situation = new FactFindSituationBody
+                {
+                    StatedOn = Day(situation.StatedOn),
+                    Lines =
+                    [
+                        .. situation.Lines.Select(line => new FactFindLineBody
+                        {
+                            Kind = line.Kind, Name = line.Name, Amount = line.Amount, Currency = line.Currency
+                        }),
+                        new FactFindLineBody
+                        {
+                            Kind = nameof(FactFindLineKind.Asset), Name = "Term deposit", Amount = 15_000m, Currency = Currency
+                        }
+                    ],
+                    SavingsPerYear = Amount(situation.SavingsPerYear),
+                    Note = situation.Note
+                },
+                Needs = Text(read.Needs),
+                Experience = Text(read.Experience),
+                Goals = read.Goals is not { } goals
+                    ? null
+                    : new FactFindGoalsBody
+                    {
+                        StatedOn = Day(goals.StatedOn),
+                        Items =
+                        [
+                            .. goals.Items.Select(goal => new FactFindGoalBody
+                            {
+                                Id = goal.Id,
+                                Name = goal.Name,
+                                Amount = Amount(goal.Amount),
+                                TargetDate = goal.TargetDate is { } target ? Day(target) : null,
+                                Importance = goal.Importance
+                            })
+                        ]
+                    },
+                RowVersion = read.RowVersion
+            }, cancellationToken);
+        }
+
+        public Task CheckReviewAsync(CancellationToken cancellationToken) =>
+            actor.SendAsync(Adviser, new CheckAdviceReviewCommand { CustomerId = _customer }, cancellationToken);
+
+        public async Task ReviewWithNoNewAdviceAsync(CancellationToken cancellationToken)
+        {
+            var reason = await actor.SendAsync(
+                Adviser, new RaiseAdviceReviewReasonCommand { CustomerId = _customer, Note = ReviewReasonNote }, cancellationToken);
+            await actor.SendAsync(
+                Adviser,
+                new DecideNoNewAdviceCommand { CustomerId = _customer, Reasons = [reason], Note = NoNewAdviceNote },
+                cancellationToken);
+        }
+
+        private static FactFindTextBody? Text(FactFindTextDto? text) =>
+            text is null ? null : new FactFindTextBody { StatedOn = Day(text.StatedOn), Text = text.Text };
+
+        private static FactFindAmountBody? Amount(FactFindAmountDto? amount) =>
+            amount is null ? null : new FactFindAmountBody { Amount = amount.Amount, Currency = amount.Currency };
 
         private async Task<T> ReadAsync<T>(Func<ApplicationDbContext, Task<T>> read)
         {

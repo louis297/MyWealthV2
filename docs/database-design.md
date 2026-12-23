@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - glossary.md
@@ -435,6 +435,7 @@ Beyond PK / unique constraints already listed:
 0099_advice_disclosure.sql                  -- DisclosureStatementVersions, DisclosureStatementSections, AdviserStatementVersions, DisclosureLines, DisclosureLineSections; Tenants.AdviceNeedsDisclosure; AdviceRecords.DisclosureState
 0100_advice_document.sql                    -- report customer-advice-document (one Reports row)
 0101_goal_projections.sql                   -- ProjectionAssumptionVersions, ProjectionAssumptionReturns, AdviceProjections, AdviceProjectionAccounts
+0102_advice_review.sql                      -- AdviceReviewReasons, AdviceReviewDecisions, AdviceReviewChecks; Tenants.AdviceReviewMonths, RiskProfileReviewMonths and five AdviceReview… bit columns
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1088,6 +1089,17 @@ Feature spec: [features/goal-projections.md](features/goal-projections.md) §6. 
 
 All FKs RESTRICT, and each FK column that no key leads with has an index. No back-fill: a Tenant without a row has the starting assumptions as version 1, and an advice record that exists has no projection. The writer of the assumptions is a SystemAdmin, who has no Tenant, so that table has no key to `Users`.
 
+### 11.45 Review of advice (accepted and landed 2026-12-24)
+
+Feature spec: [features/advice-review.md](features/advice-review.md) §6. Script `0102_advice_review.sql`. It adds three tables and seven columns:
+
+- `AdviceReviewReasons` — `Id`, `PublicId`, `TenantId`, `CustomerId`, `Kind tinyint` (CHECK 0 to 9), `FactKey nvarchar(200) NULL`, `AdviceRecordId NULL`, `AssignmentId NULL`, `RaisedAt`, `RaisedByUserId NULL`, `RaisedByName nvarchar(200) NULL`, `Note nvarchar(1000) NULL`, `DetailJson nvarchar(max) NULL`, `Status tinyint` (CHECK 0 to 1), `ClosedHow tinyint NULL` (CHECK 0 to 3), `ClosedAt NULL`, `ClosedBy nvarchar(450) NULL`, `ClosedByName nvarchar(200) NULL`, `ClosedByAdviceRecordId NULL`, `ClosedByDecisionId NULL`, RowVersion, audit. `PublicId` unique; unique `(TenantId, Id)`; unique filtered `(CustomerId, Kind, FactKey)` where the key is set. Tenant composite FKs to `Users` (the Customer and the person who raised it), `AdviceRecords` (twice), `AccountPortfolioAssignments` and `AdviceReviewDecisions`. Index `(TenantId, Status, RaisedAt)`, `(CustomerId, Status)`, and on `AdviceRecordId` and `AssignmentId`; and one on each other FK column, `RaisedByUserId`, `ClosedByAdviceRecordId` and `ClosedByDecisionId`. CHECKs: a person, a name, a note and no key exactly for the kind 9; the four closing columns exactly when closed, with the record for `ClosedHow` 0 and the decision for 3; the record and the assignment as the kind asks. `ClosedBy` is a text, the PublicId of the caller, as `RemovedBy` of an assignment is.
+- `AdviceReviewDecisions` — `Id`, `PublicId`, `TenantId`, `CustomerId`, `DecidedByUserId`, `DecidedByName nvarchar(200)`, `DecidedAt`, `Note nvarchar(2000)`, `FactFindVersionId NULL`, `AssessmentId NULL`, audit. `PublicId` unique; unique `(TenantId, Id)`; tenant composite FKs to `Users` (twice), `FactFindVersions` and `RiskProfileAssessments`. Index `(CustomerId, DecidedAt)`, and one on each other FK column, `DecidedByUserId`, `FactFindVersionId` and `AssessmentId`.
+- `AdviceReviewChecks` — `CustomerId` (PK), `TenantId`, `CheckedAt`; tenant composite FK to `Users`.
+- `Tenants` — `AdviceReviewMonths int NULL` and `RiskProfileReviewMonths int NULL` (CHECK each null or 1 to 120), and five `bit NOT NULL` columns, `AdviceReviewFactFindChanged`, `AdviceReviewRiskProfileChanged`, `AdviceReviewSuitedProfilesChanged`, `AdviceReviewPortfolioWeightsChanged` and `AdviceReviewAssignedWithoutAdvice`. Every row that exists gets 12, 36, 1, 1, 1, 0 and 0.
+
+All FKs RESTRICT. No reason is written by the script: the first check writes what it finds. Nothing is added to `AdviceRecords`, `AccountPortfolioAssignments` or `FactFinds`, so a check and a closing change no row version of them; a decision marks a row of `FactFindVersions` as kept through the column that exists (`KeptAt`). `DetailJson` holds the detail of a kind as its read returns it, written once and never queried.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1288,6 +1300,8 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-11-02 | `0022_instrument_prices.sql` landed. No seed rows in the script. TestSeed writes the fake prices. |
 | 2026-11-21 | `CK_Reports_Scope` accepts `Tenant`; `0045` inserts the third catalog row `bank-reconciliation` ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | 2026-11-22 | Simulated instruments (`0049`): `MarketDataFeeds`; `InstrumentPrices.Source` also holds `Simulator` ([features/simulated-instruments.md](features/simulated-instruments.md)). |
+| 2026-12-24 | `0102`, not written yet | Review of advice (§11.45): tables `AdviceReviewReasons`, `AdviceReviewDecisions` and `AdviceReviewChecks`; seven columns on `Tenants`, with the starting values on every row. No reason is back-filled. Accepted, not landed; the number is the next free one when it is built ([features/advice-review.md](features/advice-review.md) §6) |
+| 2026-12-24 | `0102` | Review of advice (§11.45) landed: the script is written as §11.45 says, with an index on each FK column that had none. No back-fill of a reason |
 
 ---
 

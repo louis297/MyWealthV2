@@ -1,5 +1,7 @@
 using MyWealthV2.Application.AccountClosures;
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -142,7 +144,12 @@ public class AssignPortfolioCommandHandler(
                 now,
                 advice: advice);
             db.AccountPortfolioAssignments.Add(assignment);
-            await db.SaveChangesAsync(token);
+            if (current is not null)
+            {
+                await AdviceReviewClosings.AssignmentEndedAsync(db, current, AdviceReviewCaller.Of(currentUser), now, token);
+            }
+
+            await AdviceRecordWrites.SaveAsync(db, token);
             rebalance = await proposals.ProposeAsync(account, RebalanceTrigger.Assign, PortfolioCaller.ProposerOf(currentUser), publicId: null, token);
         }, cancellationToken);
 

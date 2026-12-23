@@ -9,12 +9,43 @@ public static class AdviceText
     /// <summary>The member of <c>errors</c> of the group Assignments (tenants R33).</summary>
     public const string SettingsMember = "Advice";
 
+    /// <summary>The member of <c>errors</c> of the group Review of advice (advice-review R34).</summary>
+    public const string ReviewSettingsMember = "AdviceReview";
+
     public const string NeedsAdvice = "Assign a portfolio only on advice";
 
     public const string NeedsAdviceNote =
         "While this is on, a portfolio is assigned to an account only when the assignment names a recommendation for that account and that portfolio, from advice that is in force, was given within the months below, and was accepted by the customer. Assignments that exist are not touched, and no rebalance is stopped.";
 
     public const string Months = "Advice may be this many months old";
+
+    /// <summary>BO-A20: over the group Review of advice.</summary>
+    public const string ReviewNote =
+        "When the people of the firm are told to look at advice again. Nothing here stops an assignment, a rebalance or an order.";
+
+    public const string ReviewMonths = "Advice is due for review after this many months";
+
+    public const string RiskProfileMonths = "A risk profile is asked again after this many months";
+
+    /// <summary>BO-A20: under the group Review of advice.</summary>
+    public const string ReviewAlways =
+        "Two reasons are always raised: an assessment that advice rests on was withdrawn, and an account that follows advice which was replaced or withdrawn. These numbers are a start. Set them from the firm's own advice process.";
+
+    /// <summary>BO-A20: a checkbox of the group Review of advice (advice-review R34).</summary>
+    public static string ReviewKind(string kind) => kind switch
+    {
+        "FactFindChanged" => "The fact find was changed after the advice",
+        "RiskProfileChanged" => "The customer's risk profile is another one than the advice rests on",
+        "SuitedProfilesChanged" => "The firm changed which risk profiles a portfolio suits",
+        "PortfolioWeightsChanged" => "The firm changed the target weights of a portfolio",
+        AdviceReviewSettingsForm.AssignedWithoutAdvice => "An account follows a portfolio and names no advice",
+        _ => kind
+    };
+
+    /// <summary>BO-A20: which accounts the two reasons of a portfolio are about, or null.</summary>
+    public static string? ReviewKindNote(string kind) => kind is "SuitedProfilesChanged" or "PortfolioWeightsChanged"
+        ? "For the accounts that follow the portfolio on advice."
+        : null;
 
     /// <summary>BO-A14: under the new tenant form.</summary>
     public const string NewTenant =
@@ -53,6 +84,10 @@ public static class AdviceText
     /// <summary>BO-A3: asked before a Save that turns the setting on.</summary>
     public static string TurnOnQuestion(string tenant) =>
         $"Turn this on for {tenant}? From then the people of the firm can assign a portfolio only with advice. Check with the firm that it records its advice on the platform.";
+
+    /// <summary>BO-A22: asked before a Save that newly ticks the last checkbox.</summary>
+    public static string TurnOnAssignedWithoutAdviceQuestion(string tenant) =>
+        $"Turn this on for {tenant}? At the next daily check every assignment of the firm that names no advice gets a reason.";
 
     public static string Written(int version) =>
         $"Version {version} is now the firm's questionnaire. The assessments that exist are not changed.";

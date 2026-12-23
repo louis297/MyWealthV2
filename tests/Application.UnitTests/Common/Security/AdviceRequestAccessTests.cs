@@ -1,5 +1,6 @@
 using System.Reflection;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.GoalProjections;
@@ -44,7 +45,14 @@ public class AdviceRequestAccessTests
         Case(typeof(WriteRiskQuestionnaireCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
         Case(typeof(GetProjectionAssumptionsQuery), [Policies.TenantsManage, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
         Case(typeof(WriteProjectionAssumptionsCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
-        Case(typeof(PreviewGoalProjectionQuery), [Policies.AdviceManage], Writers)
+        Case(typeof(PreviewGoalProjectionQuery), [Policies.AdviceManage], Writers),
+        Case(typeof(GetAdviceReviewQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(GetCustomerAdviceReviewReasonsQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(GetAdviceReviewReasonsQuery), [Policies.AdviceRead], Readers),
+        Case(typeof(RaiseAdviceReviewReasonCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(CheckAdviceReviewCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(DecideNoNewAdviceCommand), [Policies.AdviceManage], Writers),
+        Case(typeof(GetNoNewAdviceDecisionsQuery), [Policies.AdviceRead], Readers)
     ];
 
     [TestCaseSource(nameof(Requests))]

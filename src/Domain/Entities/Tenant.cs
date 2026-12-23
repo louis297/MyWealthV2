@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.AccountMonitoring;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
@@ -103,6 +104,43 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Advice-disclosure R30: the disclosure setting of the firm.</summary>
     public DisclosureSettings Disclosure => new(AdviceNeedsDisclosure);
 
+    /// <summary>Advice-review R11, R34: after how many months advice is due for review, or none.</summary>
+    public int? AdviceReviewMonths { get; private set; }
+
+    /// <summary>Advice-review R14, R34: after how many months a risk profile is asked again, or none.</summary>
+    public int? RiskProfileReviewMonths { get; private set; }
+
+    /// <summary>Advice-review R12, R34: whether the firm names a fact find that was written again after the advice.</summary>
+    public bool AdviceReviewFactFindChanged { get; private set; }
+
+    /// <summary>Advice-review R13, R34: whether the firm names a risk profile that is another one than the advice rests on.</summary>
+    public bool AdviceReviewRiskProfileChanged { get; private set; }
+
+    /// <summary>Advice-review R16, R34: whether the firm names a change of the risk profiles a portfolio suits.</summary>
+    public bool AdviceReviewSuitedProfilesChanged { get; private set; }
+
+    /// <summary>Advice-review R17, R34: whether the firm names a change of the target weights of a portfolio.</summary>
+    public bool AdviceReviewPortfolioWeightsChanged { get; private set; }
+
+    /// <summary>Advice-review R18, R34: whether the firm names an assignment that has no advice line.</summary>
+    public bool AdviceReviewAssignedWithoutAdvice { get; private set; }
+
+    /// <summary>Advice-review R34: the advice review settings of the firm.</summary>
+    public AdviceReviewSettings AdviceReview => AdviceReviewSettings.Create(
+        AdviceReviewMonths,
+        RiskProfileReviewMonths,
+        [.. AdviceReviewSettings.NamedKinds.Where(NamesInAdviceReview)]);
+
+    private bool NamesInAdviceReview(AdviceReviewReasonKind kind) => kind switch
+    {
+        AdviceReviewReasonKind.FactFindChanged => AdviceReviewFactFindChanged,
+        AdviceReviewReasonKind.RiskProfileChanged => AdviceReviewRiskProfileChanged,
+        AdviceReviewReasonKind.SuitedProfilesChanged => AdviceReviewSuitedProfilesChanged,
+        AdviceReviewReasonKind.PortfolioWeightsChanged => AdviceReviewPortfolioWeightsChanged,
+        AdviceReviewReasonKind.AssignedWithoutAdvice => AdviceReviewAssignedWithoutAdvice,
+        _ => false
+    };
+
     /// <summary>Account-monitoring R30: the stored monitoring settings, in a table of their own; none for a Tenant whose
     /// row was written outside the Domain and the script.</summary>
     public TenantMonitoringSettings? MonitoringRow { get; private set; }
@@ -144,6 +182,7 @@ public class Tenant : BaseAuditableEntity
         tenant.SetScreening(ScreeningSettings.Starting);
         tenant.SetReview(ReviewSettings.Starting);
         tenant.SetAdvice(AdviceSettings.Starting);
+        tenant.SetAdviceReview(AdviceReviewSettings.Starting);
         tenant.SetMonitoring(MonitoringSettings.Starting);
         tenant.SetRecordKeeping(RecordKeepingSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
@@ -314,6 +353,18 @@ public class Tenant : BaseAuditableEntity
 
     /// <summary>Advice-disclosure R30: replaces the setting. It changes no advice record and no line, and raises no event.</summary>
     public void SetDisclosure(DisclosureSettings settings) => AdviceNeedsDisclosure = settings.AdviceNeedsDisclosure;
+
+    /// <summary>Advice-review R34: the two numbers and the names, replaced together. It starts no check and raises no event.</summary>
+    public void SetAdviceReview(AdviceReviewSettings settings)
+    {
+        AdviceReviewMonths = settings.ReviewMonths;
+        RiskProfileReviewMonths = settings.RiskProfileMonths;
+        AdviceReviewFactFindChanged = settings.Names(AdviceReviewReasonKind.FactFindChanged);
+        AdviceReviewRiskProfileChanged = settings.Names(AdviceReviewReasonKind.RiskProfileChanged);
+        AdviceReviewSuitedProfilesChanged = settings.Names(AdviceReviewReasonKind.SuitedProfilesChanged);
+        AdviceReviewPortfolioWeightsChanged = settings.Names(AdviceReviewReasonKind.PortfolioWeightsChanged);
+        AdviceReviewAssignedWithoutAdvice = settings.Names(AdviceReviewReasonKind.AssignedWithoutAdvice);
+    }
 
     /// <summary>
     /// Period-close R7, R8, R9: moves the close date to <paramref name="closedThrough"/>, a date or none, and returns
