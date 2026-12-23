@@ -1,6 +1,6 @@
 ---
 title: "Advice document"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-23
@@ -53,7 +53,7 @@ It is the second report made by an event, and the first that is made for every C
 
 New: the catalog row `customer-advice-document` (one script); the domain event `AdviceRecordGiven`; two routes (§8); `document` on the item and the lists of an advice record; a line on the page of a record in the Adviser Portal and a link in the Customer Portal; one glossary term. The seeds grant thirteen reports. No table, column, permission, problem code, setting, queue or AppHost resource. No change to the Back Office.
 
-**Status is `review` (2026-12-23).** It is not a build contract. The twenty-two points of §11 wait for confirmation. The docs listed in §13 change when it is accepted. It can be built only after [advice-disclosure.md](advice-disclosure.md) has landed.
+**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" change when it lands. It is built only after [advice-disclosure.md](advice-disclosure.md) has landed.
 
 Nothing in this spec claims that an advice document is a document the law asks for, that advice which it prints is suitable, or that a Customer who can download it was given anything (roadmap P1, P6). It prints what people of the firm wrote and what the platform kept.
 
@@ -479,9 +479,9 @@ Not read:
 - The Electronic provisions of the Contract and Commercial Law Act 2017 on giving information in electronic form. The platform gives nothing (R34).
 - Whether the Regulations, the Act or the Code have a later version. Not checked again since 2026-12-22 (`laws/INDEX.md`, "Things to check by hand").
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-two were confirmed as recommended on 2026-12-23, with the acceptance.
 
 1. **Built after AD7, and it prints the disclosure** (R15, R27; the item says "AD7 and AD9 each add a section when they land"). Recommended: AD7 is accepted, so this spec names its texts and is built after it. Alternative: no part 6 now, and AD7 adds it at its landing, which leaves two specs to change one generator.
 2. **A catalog report made by an event only** (R1; roadmap Q18). Recommended: as the trade confirmation: stored once by the report pipeline. Alternative: a file made on each download from the given record, which is what Q18 rules out.
@@ -522,6 +522,15 @@ One glossary term is new, in [glossary.md](../glossary.md): **Advice document**.
 - **The disclosure statement can be long.** Seven sections of up to 4,000 characters are about four pages. The document is not held to a number of pages.
 - **A document made by R9 for a record of a Tenant that had no disclosure statement on the given day has no part 6.** The firm gave its disclosure another way then, or not at all; the document does not say which.
 
+### Found at acceptance
+
+- **Two accepted specs wait to be built, in an order.** [advice-disclosure.md](advice-disclosure.md) first, then this one. The README names both as open, in that order.
+- **trade-confirmation had no History section.** It was changed by no later spec until this one. It gets a §15.
+- **reports-roadmap has no history table.** Its principle P11 names the advice document in its own row.
+- **The script is `0100` after `0099`**, which is not written yet either; each number is the next free one when it is built.
+- **advice-records R47 now names two things that were added to a give**: a setting that is read, from disclosure, and an event that is raised, from this spec. The rule keeps its id.
+- **The page contracts get their rows now.** AR27 and AR28 of the Adviser Portal and C125 of the Customer Portal are marked accepted and not landed, as rows of a landed portal spec.
+
 Still open, not this slice:
 
 - The projection of a goal as a part of the document (AD9)
@@ -557,7 +566,7 @@ Removed when the slice lands. The repository builds after each commit. Each line
 
 ## 13. Changes to other docs
 
-While this spec is in `review` the table is the plan. Each doc is changed in place when the spec is accepted, and the rows marked "with the code" when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-23). The parts marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -566,22 +575,22 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | [advice-disclosure.md](advice-disclosure.md) | R43: the document prints every section that has a text, as of the given day, and writes no line. "Still open": the same. History row |
 | [reports.md](reports.md) | R6: a second report with a permission of its own, `advice.read`, with the scope of the Customer routes. R20, R21: an event side says whether it reads the choice of a Customer. A new §9.2k for the Advice Document. §10: nothing on a Reports page. History row |
 | [report-batches.md](report-batches.md) | R31, R32, R35: a report made by an event has a choice only when its event side reads it; the advice document does not. History row |
-| [trade-confirmation.md](trade-confirmation.md) | R5, R28: the event side says that the trade confirmation reads the choice. §7: `IEventReportRequests` and the person on `ReportEventExecutions.QueueAsync`. History row |
-| [compliance-role.md](compliance-role.md) | R12: the role reads the advice document of a record with `advice.read`. No permission changes. History row |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: thirteen grants. §10: the count. History row |
+| [trade-confirmation.md](trade-confirmation.md) | R5, R28: the event side says that the trade confirmation reads the choice. §7: `IEventReportRequests` and the person on `ReportEventExecutions.QueueAsync`. A new §15, History |
+| [compliance-role.md](compliance-role.md) | R12: the role reads the advice document of a record with `advice.read`, and `GET /reports` lists that report to it. No permission changes. History row |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: thirteen grants. History row. With the code: the count in §10 |
 | [rich-demo-seed.md](rich-demo-seed.md) | R40: its given records get a document on a new database. No rule changes. History row |
-| [outbox.md](outbox.md) | The events table: `AdviceRecordGiven` and its handler. History row |
+| [outbox.md](outbox.md) | R10: `AdviceRecordGiven` and its handler. History row |
 | [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) | "The page of a record": the line "Document". New rows AR27 and AR28. "Still open": the document has a spec. History row |
 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) | "The page of a record": the link. A new row C125; C121 names a seventh `GET`. "Still open": the document has a spec. History row |
 | [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | None. Checked at acceptance: a Reports page lists no report made by an event only |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: `POST …/advice-records/{adviceRecordId}/document` for the Adviser Portal, and `GET /users/me/advice-records/{adviceRecordId}/document` for the Customer Portal, a file, under the existing `/users` prefix |
 | [api-design.md](../api-design.md) | §6: the Customers row and the Reports row. §7.4: the two routes and `document`. §7.8: the thirteenth report, its permission and its trigger. §3.1: the owner notes of `advice.read` and `advice.manage`. Change log |
-| [domain-model.md](../domain-model.md) | §8.45: `AdviceRecordGiven`. The reports section: the event side and the choice. Change log |
-| [database-design.md](../database-design.md) | §9: the script, not written yet. The reports section: the catalog row. Change log |
-| [glossary.md](../glossary.md) | The term: accepted, not landed. "Advice record": a given record has an advice document. "Automatic report": not every report made by an event has a choice. "Report made by an event", if the term is there: the second one |
+| [domain-model.md](../domain-model.md) | §6: the event `AdviceRecordGiven`. Change log, which names the catalog row and the event side |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. §14: the catalog row. Change log |
+| [glossary.md](../glossary.md) | The term: accepted, not landed. "Advice record": a given record has an advice document. "Automatic report": not every report made by an event has a choice. "Event key": the key of an advice document |
 | [function-plan.md](../function-plan.md) §6, §7 | §7: the row "Advice documents / SoA": the spec of AD8 is accepted and not built. History row. With the code: §3 and §6, what is built |
 | [future-plans.md](../future-plans.md) §14 | AD8 has a spec and its state |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | Its principle P11: the advice document is made for one piece of advice that a person gave, not in numbers, so it is the first report made by an event that reads no choice |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | Its principle P11, in its own row: the advice document is made for one piece of advice that a person gave, not in numbers, so it is the first report made by an event that reads no choice |
 | `laws/INDEX.md` (not in the repository) | Changed with this spec, on 2026-12-23: standard 4 of the Code read again |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: AD8 accepted, not landed. "Current work" of the README names this spec as open, after disclosure |
 
@@ -592,3 +601,4 @@ While this spec is in `review` the table is the plan. Each doc is changed in pla
 | Date | Change |
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-two points wait for confirmation |
+| 2026-12-23 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |

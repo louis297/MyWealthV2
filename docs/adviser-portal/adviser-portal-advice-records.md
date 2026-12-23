@@ -199,6 +199,8 @@ Actions, for a person who may write:
 
 Every action sends the `rowVersion` of the read. A 409 shows the conflict notice and reads the record again.
 
+**The advice document** ([advice-document.md](../features/advice-document.md) R35; accepted 2026-12-23, not landed). A record that is given or withdrawn shows a line "Document", from `document` of the item. `Succeeded`: a link "Advice document (PDF)", which downloads `GET /reports/executions/{executionId}/download`. `Queued` or `Running`: "Being made". `Failed`: "Could not be made", and for a holder of `advice.manage` a button "Make the document", which sends `POST C/advice-records/{recordId}/document` and reads the record again. `null` on a given record: "No document was made for this record." and the same button. A 400 is shown at the button with the server's message. A withdrawn record shows the link when there is a file and never the button, with "The customer can no longer download it." The lists show nothing of a document.
+
 ## The form of a record
 
 `…/records/new` and `…/records/:recordId/edit`. It sends the whole document, built from the read by one function (advice-records R18). A record that is not in preparation shows "This record was given and cannot be changed." and no form.
@@ -317,6 +319,8 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, a
 | AR23 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for the texts of a record, of a decision, of a withdrawal and of an advice note. |
 | AR24 | No page of this cut holds the words "suitable", "unsuitable", "appropriate", "compliant" or "recommended for", and no page chooses, filters or orders portfolios by a risk profile. |
 | AR25 | The server part: the prefix `/advice-records` (S1) and the rich seed (S2), by their tests. |
+| AR27 | Accepted 2026-12-23, not landed ([advice-document.md](../features/advice-document.md) R35). The page of a given record shows the line "Document": the link for `Succeeded`, "Being made" for `Queued` and `Running`, "Could not be made" for `Failed`, and "No document was made for this record." for `null`. A withdrawn record shows the link when there is a file, with its sentence. A record in preparation shows no line. |
+| AR28 | Accepted 2026-12-23, not landed ([advice-document.md](../features/advice-document.md) R9, R35). "Make the document" is shown for `Failed` and for `null` on a given record, to a holder of `advice.manage` only; it sends the `POST`, reads the record again, and shows a 400 at the button. A ComplianceOfficer and a withdrawn record have no button. |
 
 ---
 
@@ -386,7 +390,7 @@ Each point states the recommendation, which the sections above are written by, a
 ## Still open
 
 - A nav group and a count, with the review reasons of advice (AD10).
-- The advice document on the page of a record (AD8), and the disclosure beside the give (AD7).
+- The disclosure beside the give (AD7). The advice document on the page of a record has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted 2026-12-23, not landed), and its rows AR27 and AR28.
 - The projection of a goal on a recommendation (AD9).
 - A read of the recommendations that may be named for an account (point 11).
 - A comparison of the portfolio as it was advised with the portfolio of today (AD10).
@@ -428,3 +432,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Accepted. The fourteen points confirmed, thirteen as recommended and point 12 as it now reads; "Changes to other docs" made. Not landed |
 | 2026-12-23 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. No row changed |
 | 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): "Backend prerequisites" names `disclosure` on the item, `Disclosure` in `missing` and `disclosure_required`. No page rule changed. Accepted, not landed |
+| 2026-12-23 | [advice-document.md](../features/advice-document.md): "The page of a record" gains the line "Document", and the acceptance table the rows AR27 and AR28. "Still open" loses the document. Accepted, not landed |

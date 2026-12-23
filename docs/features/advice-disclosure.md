@@ -13,6 +13,7 @@ related:
   - ../future-plans.md
   - advice-records.md
   - advice-assignments.md
+  - advice-document.md
   - fact-finds.md
   - risk-profiles.md
   - tenants.md
@@ -296,7 +297,7 @@ What the example shows:
 | R40 | **Not due diligence, and not in a log.** No read of this spec returns a risk rating, a restriction or anything of a due diligence record, and no read of those specs returns anything of a disclosure (roadmap P3). The `reliability` of an adviser statement is information about a person: it is returned by the reads of R15, R36, R37 and R38 and by nothing else. No log line, validation message or problem detail carries a `reliability`, a note of a line, of an acknowledgement or of a withdrawal. A validation message names the field and the rule, never the value that was sent. The request log names the command, the caller and the ids. |
 | R41 | **No claim.** No field, name or message of this spec says that a disclosure is complete in law, timely, clear or compliant. `Given` says that a line names a section at a version that counts. `Complete` says that for every part of a stage. `disclosure_required` says what a firm's own setting asks for. `financialAdviser` says what the firm states. An acknowledgement says what a person of the firm recorded (roadmap P1, P6). |
 | R42 | **No event, no job.** No write of this spec raises a domain event or an outbox event, and no job runs for a statement, a line or the setting. The give of an advice record raises nothing new. |
-| R43 | **What later items find.** AD8 finds the two sections of the stage `Advice` of the version that is current on the given day, to print in the advice document or to say where they are, the adviser statement and the fee schedules of that day; it decides whether a document that a Customer can read is itself a giving that writes a line. AD10 finds the state of a Customer and `disclosure` on a record in force, for a reason such as "the disclosure changed since the advice". AD14 finds the text of `Complaints`. AD15 finds the adviser statement as the place where what a person may advise on would be stated. AD11 finds the acknowledgement as the first thing a Customer could say for themselves. The portal specs find every field of §8. |
+| R43 | **What later items find.** AD8 finds the two sections of the stage `Advice` of the version that is current on the given day, to print in the advice document or to say where they are, the adviser statement and the fee schedules of that day; it decides whether a document that a Customer can read is itself a giving that writes a line. AD10 finds the state of a Customer and `disclosure` on a record in force, for a reason such as "the disclosure changed since the advice". AD14 finds the text of `Complaints`. AD15 finds the adviser statement as the place where what a person may advise on would be stated. AD11 finds the acknowledgement as the first thing a Customer could say for themselves. The portal specs find every field of §8. The spec of AD8 is [advice-document.md](advice-document.md) (accepted 2026-12-23, not landed): the advice document prints every section of the version of the given day that has a text, with the adviser statement of the Adviser the record keeps, and it writes no disclosure line (its R27, R34). |
 
 Policies: none added. `tenants.manage` writes the statement and the setting; `advisers.manage` writes and reads an adviser statement; `advice.read` and `advice.manage` read and write the disclosure of a Customer.
 
@@ -761,7 +762,7 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Disclosure stat
 Still open, not this slice:
 
 - The pages, in three portal specs (point 1), and the rich seed with them
-- The sections of the second stage in the advice document, and whether the document writes a line (AD8)
+- The sections in the advice document have their spec, [advice-document.md](advice-document.md) (AD8; accepted 2026-12-23, not landed): every section that has a text is printed, and the document writes no line
 - A review reason when the statement changed since advice was given (AD10)
 - An adviser statement for a TenantAdmin (point 9), and who may advise (AD15)
 - The firm's current statement for a Customer (point 20), and the Customer's own acknowledgement (AD11)
@@ -832,3 +833,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The part
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-four points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-four points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
+| 2026-12-23 | [advice-document.md](advice-document.md): R43 and "Still open" name the spec of the advice document, which prints the statement as of the given day and writes no disclosure line. No rule changed. Accepted, not landed |
