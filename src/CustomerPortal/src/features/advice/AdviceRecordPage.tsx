@@ -21,6 +21,7 @@ import {
   shareText,
 } from "@/features/advice/adviceLabels";
 import { adviceLinkClass, Fold, NoAnswer, Part, Prose } from "@/features/advice/adviceParts";
+import { MyProjections } from "@/features/advice/MyProjections";
 import { downloadAdviceDocument } from "@/features/reports/reportDownload";
 
 function RecordLink({ record }: { record: RecordRef }) {
@@ -206,7 +207,7 @@ function DocumentLink({ recordId }: { recordId: string }) {
   );
 }
 
-/** customer-portal-advice C115 to C118: one piece of advice as it was given, read only. */
+/** customer-portal-advice C115 to C118, C126: one piece of advice as it was given, read only. */
 export function AdviceRecordPage() {
   const { recordId = "" } = useParams();
   const { data: record, error } = useGetMyAdviceRecordQuery(recordId);
@@ -252,6 +253,7 @@ export function AdviceRecordPage() {
           ))}
         </Section>
       ) : null}
+      <MyProjections projections={record.projections} />
       {record.otherAdvice ? (
         <Block title="Other advice">
           <Prose>{record.otherAdvice}</Prose>
