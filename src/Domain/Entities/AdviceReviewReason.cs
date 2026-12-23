@@ -81,6 +81,28 @@ public class AdviceReviewReason : BaseAuditableEntity
         Raise(tenantId, customerId, AdviceReviewReasonKind.ScheduledReview,
             Key(adviceRecordId, dueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), detailJson, at, adviceRecordId);
 
+    /// <summary>R12: the fact find was written again after the advice. Fact key: the record and the number of the working
+    /// version.</summary>
+    public static AdviceReviewReason RaiseFactFindChanged(
+        int tenantId, int customerId, int adviceRecordId, int workingVersion, string detailJson, DateTimeOffset at) =>
+        new();
+
+    /// <summary>R13: the risk profile of the Customer is another one than the record rests on. Fact key: the record and the
+    /// current assessment, or <c>none</c>.</summary>
+    public static AdviceReviewReason RaiseRiskProfileChanged(
+        int tenantId, int customerId, int adviceRecordId, int? currentAssessmentId, string detailJson, DateTimeOffset at) =>
+        new();
+
+    /// <summary>R14: the risk profile is older than the firm allows. About the Customer. Fact key: the assessment.</summary>
+    public static AdviceReviewReason RaiseRiskProfileAge(
+        int tenantId, int customerId, int assessmentId, string detailJson, DateTimeOffset at) =>
+        new();
+
+    /// <summary>R15: the assessment the record rests on was withdrawn. Fact key: the record and the assessment.</summary>
+    public static AdviceReviewReason RaiseAssessmentWithdrawn(
+        int tenantId, int customerId, int adviceRecordId, int assessmentId, string detailJson, DateTimeOffset at) =>
+        new();
+
     /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
     /// About the Customer. No fact key: each is written.</summary>
     public static AdviceReviewReason RaiseByPerson(

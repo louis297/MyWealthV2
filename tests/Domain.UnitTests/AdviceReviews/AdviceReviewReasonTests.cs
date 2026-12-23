@@ -40,6 +40,39 @@ public class AdviceReviewReasonTests
     }
 
     [Test]
+    public void AChangedFactFind_IsAboutTheRecord_AndKeyedByItAndTheWorkingVersion()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseFactFindChanged(Tenant, Customer, 20, 2, Detail, At),
+            AdviceReviewReasonKind.FactFindChanged, "20:2", 20, null);
+    }
+
+    [TestCase(31, "20:31")]
+    [TestCase(null, "20:none")]
+    public void AChangedRiskProfile_IsAboutTheRecord_AndKeyedByItAndTheCurrentAssessmentOrNone(int? current, string key)
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseRiskProfileChanged(Tenant, Customer, 20, current, Detail, At),
+            AdviceReviewReasonKind.RiskProfileChanged, key, 20, null);
+    }
+
+    [Test]
+    public void TheAgeOfARiskProfile_IsAboutTheCustomer_AndKeyedByTheAssessment()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseRiskProfileAge(Tenant, Customer, 31, Detail, At),
+            AdviceReviewReasonKind.RiskProfileAge, "31", null, null);
+    }
+
+    [Test]
+    public void AWithdrawnAssessment_IsAboutTheRecord_AndKeyedByItAndTheAssessment()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseAssessmentWithdrawn(Tenant, Customer, 20, 31, Detail, At),
+            AdviceReviewReasonKind.AssessmentWithdrawn, "20:31", 20, null);
+    }
+
+    [Test]
     public void AReasonOfAPerson_IsAboutTheCustomer_WithThePersonAndTheTrimmedNote_AndNoKey()
     {
         var reason = AdviceReviewReason.RaiseByPerson(Tenant, Customer, Adviser, "  They sold their house. ", At);
