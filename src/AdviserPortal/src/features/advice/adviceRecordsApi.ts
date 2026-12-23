@@ -243,6 +243,11 @@ export const adviceRecordsApi = api.injectEndpoints({
     withdrawAdviceRecord: builder.mutation<void, RecordArgs & { body: { note: string; rowVersion: string } }>(
       step<{ note: string; rowVersion: string }>("withdraw"),
     ),
+    // advice-document R9: it takes no body. A refusal reads the record again too: a document may have been made since.
+    makeAdviceDocument: builder.mutation<{ id: string }, RecordArgs>({
+      query: (args) => ({ url: `${recordPath(args)}/document`, method: "POST" }),
+      invalidatesTags: ["AdviceRecord"],
+    }),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -263,5 +268,6 @@ export const {
   useGiveAdviceRecordMutation,
   useRecordAdviceDecisionMutation,
   useWithdrawAdviceRecordMutation,
+  useMakeAdviceDocumentMutation,
   useGetFactFindVersionQuery,
 } = adviceRecordsApi;
