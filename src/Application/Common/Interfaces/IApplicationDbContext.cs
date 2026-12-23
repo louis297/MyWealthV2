@@ -46,6 +46,8 @@ public interface IApplicationDbContext
 
     DbSet<AdviserStatementVersion> AdviserStatementVersions { get; }
 
+    DbSet<DisclosureLine> DisclosureLines { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }

@@ -1,0 +1,102 @@
+using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
+
+namespace MyWealthV2.Domain.Entities;
+
+/// <summary>
+/// Advice-disclosure R17: the record that a person of the firm gave one Customer disclosure on one day: some sections of one
+/// version of the disclosure statement, the adviser statement of one Adviser, or both. Created whole and never changed. An
+/// acknowledgement is added beside it once (R21), and a wrong line is withdrawn (R22). No domain event (R42).
+/// </summary>
+public class DisclosureLine : BaseAuditableEntity
+{
+    private readonly List<DisclosureLineSection> _sections = [];
+
+    private DisclosureLine()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    /// <summary>The Customer, a <see cref="User"/> of the role Customer.</summary>
+    public int CustomerId { get; private set; }
+
+    public DateOnly GivenOn { get; private set; }
+
+    public AdviceChannel Channel { get; private set; }
+
+    /// <summary>R19: whether the information was given in writing.</summary>
+    public bool InWriting { get; private set; }
+
+    /// <summary>R19: whether the Customer was told that it is available in writing; null when it was given in writing.</summary>
+    public bool? WrittenOffered { get; private set; }
+
+    public int? StatementVersionId { get; private set; }
+
+    /// <summary>The version of the firm's disclosure statement whose sections were given, or null.</summary>
+    public DisclosureStatementVersion? StatementVersion { get; private set; }
+
+    public int? AdviserStatementVersionId { get; private set; }
+
+    /// <summary>The version of an Adviser's statement that was given, or null.</summary>
+    public AdviserStatementVersion? AdviserStatementVersion { get; private set; }
+
+    /// <summary>The name of the named Adviser as it was then.</summary>
+    public string? AdviserName { get; private set; }
+
+    public string? Note { get; private set; }
+
+    public int RecordedByUserId { get; private set; }
+
+    /// <summary>The name of the person as it was then.</summary>
+    public string RecordedByName { get; private set; } = null!;
+
+    public DateTimeOffset RecordedAt { get; private set; }
+
+    /// <summary>R21: the day the Customer said they received it, as a person of the firm heard or read it.</summary>
+    public DateOnly? AcknowledgedOn { get; private set; }
+
+    public AdviceChannel? AcknowledgedChannel { get; private set; }
+
+    public string? AcknowledgementNote { get; private set; }
+
+    public int? AcknowledgedByUserId { get; private set; }
+
+    public string? AcknowledgedByName { get; private set; }
+
+    public DateTimeOffset? AcknowledgedAt { get; private set; }
+
+    public int? WithdrawnByUserId { get; private set; }
+
+    public string? WithdrawnByName { get; private set; }
+
+    public DateTimeOffset? WithdrawnAt { get; private set; }
+
+    public string? WithdrawalNote { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = null!;
+
+    /// <summary>The stored rows, in no order; a read takes <see cref="SectionsInOrder"/>.</summary>
+    public IReadOnlyList<DisclosureLineSection> Sections => _sections;
+
+    /// <summary>R17: a line that is not withdrawn is in force.</summary>
+    public bool IsInForce => WithdrawnAt is null;
+
+    /// <summary>R18, R19: the line whole. <paramref name="statement"/> and <paramref name="adviserStatement"/> are the versions
+    /// the content names. What cannot be recorded throws a <see cref="DomainException"/>.</summary>
+    public static DisclosureLine Record(
+        User customer,
+        DisclosureLineContent content,
+        DisclosureStatementVersion? statement,
+        AdviserStatementVersion? adviserStatement,
+        string? adviserName,
+        AdvicePerson by,
+        DateTimeOffset at) => new();
+
+    /// <summary>The sections that were given, in the order of R6.</summary>
+    public IReadOnlyList<DisclosureSection> SectionsInOrder() => _sections.Select(row => row.Section).Order().ToList();
+}

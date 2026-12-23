@@ -29,6 +29,10 @@ internal static class DisclosureHttp
 
     public static string AdviserPath(Guid adviserId, int number) => $"{AdviserPath(adviserId)}/versions/{number}";
 
+    public static string LinesPath(Guid customerId) => $"/users/customers/{customerId}/disclosures";
+
+    public static string LinePath(Guid customerId, Guid lineId) => $"{LinesPath(customerId)}/{lineId}";
+
     public static Task<HttpResponseMessage> Send(HttpMethod method, string path, string? accessToken, object? body = null) =>
         AccountHttp.Send(method, path, accessToken, body);
 
@@ -96,6 +100,39 @@ internal static class DisclosureHttp
         PutAdviserAsync(accessToken, adviserId, AdviserBody(replaces, financialAdviser, reliability, material))
             .ShouldBeAsync(HttpStatusCode.NoContent);
 
+    /// <summary>The current UTC day, on which the versions of a test are written.</summary>
+    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    /// <summary>A line of <paramref name="sections"/> of a version, and of the statement of an Adviser when one is named.</summary>
+    public static JsonObject LineBody(
+        string[] sections, int? statementVersion = 1, Guid? adviserId = null, int? adviserVersion = null, DateOnly? givenOn = null) => new()
+    {
+        ["givenOn"] = $"{givenOn ?? Today:yyyy-MM-dd}",
+        ["channel"] = "Email",
+        ["inWriting"] = true,
+        ["statementVersion"] = statementVersion,
+        ["sections"] = new JsonArray(sections.Select(section => (JsonNode)section).ToArray()),
+        ["adviserId"] = adviserId,
+        ["adviserVersion"] = adviserVersion,
+        ["note"] = null
+    };
+
+    public static Task<HttpResponseMessage> PostLineAsync(string? accessToken, Guid customerId, JsonObject body) =>
+        Send(HttpMethod.Post, LinesPath(customerId), accessToken, body);
+
+    /// <summary>Records a line and returns its id.</summary>
+    public static async Task<Guid> RecordAsync(string accessToken, Guid customerId, JsonObject body)
+    {
+        var response = await PostLineAsync(accessToken, customerId, body);
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, content);
+        using var json = JsonDocument.Parse(content);
+        Names(json.RootElement).ShouldBe(["id"]);
+        var id = json.RootElement.GetProperty("id").GetGuid();
+        response.Headers.Location!.ToString().ShouldEndWith(LinePath(customerId, id));
+        return id;
+    }
+
     public static string[] Names(JsonElement item) => item.EnumerateObject().Select(property => property.Name).ToArray();
 
     /// <summary>The value of <paramref name="field"/> of each entry of a list.</summary>
@@ -114,9 +151,40 @@ internal static class DisclosureHttp
         return await db.Set<T>().IgnoreQueryFilters().CountAsync(row => EF.Property<int>(row, "TenantId") == tenantId);
     }
 
+    /// <summary>Moves the day a version of the statement was written, straight in the database, as if time had passed.</summary>
+    public static async Task WrittenOnAsync(int tenantId, int number, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
+        (await db.DisclosureStatementVersions.IgnoreQueryFilters()
+                .Where(version => version.TenantId == tenantId && version.Number == number)
+                .ExecuteUpdateAsync(update => update.SetProperty(version => version.Created, at)))
+            .ShouldBe(1);
+    }
+
+    /// <summary>The same for the statement of an Adviser.</summary>
+    public static async Task AdviserWrittenOnAsync(int adviserId, int number, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
+        (await db.AdviserStatementVersions.IgnoreQueryFilters()
+                .Where(version => version.AdviserId == adviserId && version.Number == number)
+                .ExecuteUpdateAsync(update => update.SetProperty(version => version.WrittenAt, at)))
+            .ShouldBe(1);
+    }
+
     public static Task RenameAsync(Guid personId, string name) => ChangeAsync(personId, person => person.ChangeName(name));
 
     public static Task DisableAsync(Guid personId) => ChangeAsync(personId, person => person.Disable());
+
+    public static async Task<Guid> PublicIdAsync(int personId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DomainUsers.IgnoreQueryFilters().Where(user => user.Id == personId).Select(user => user.PublicId).SingleAsync();
+    }
 
     private static async Task ChangeAsync(Guid personId, Action<User> change)
     {

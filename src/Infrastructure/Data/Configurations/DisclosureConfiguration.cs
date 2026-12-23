@@ -66,3 +66,75 @@ public class AdviserStatementVersionConfiguration : IEntityTypeConfiguration<Adv
             .HasConstraintName("FK_AdviserStatementVersions_Users_TenantId_WrittenByUserId");
     }
 }
+
+/// <summary>Advice-disclosure §6: that a person of the firm gave a Customer disclosure (script 0099).</summary>
+public class DisclosureLineConfiguration : IEntityTypeConfiguration<DisclosureLine>
+{
+    public void Configure(EntityTypeBuilder<DisclosureLine> builder)
+    {
+        builder.ToTable("DisclosureLines");
+        builder.Property(line => line.PublicId).IsRequired();
+        builder.Property(line => line.Channel).HasConversion<byte>();
+        builder.Property(line => line.AdviserName).HasMaxLength(200);
+        builder.Property(line => line.Note).HasMaxLength(DisclosureLineContent.NoteMaxLength);
+        builder.Property(line => line.RecordedByName).HasMaxLength(200).IsRequired();
+        builder.Property(line => line.AcknowledgedChannel).HasConversion<byte?>();
+        builder.Property(line => line.AcknowledgementNote).HasMaxLength(DisclosureLineContent.NoteMaxLength);
+        builder.Property(line => line.AcknowledgedByName).HasMaxLength(200);
+        builder.Property(line => line.WithdrawnByName).HasMaxLength(200);
+        builder.Property(line => line.WithdrawalNote).HasMaxLength(DisclosureLineContent.NoteMaxLength);
+        builder.Property(line => line.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(line => line.RowVersion).IsRowVersion();
+        builder.HasIndex(line => line.PublicId).IsUnique();
+        builder.HasIndex(line => new { line.CustomerId, line.GivenOn });
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(line => line.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_Users_TenantId_CustomerId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(line => line.RecordedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_Users_TenantId_RecordedByUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(line => line.AcknowledgedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_Users_TenantId_AcknowledgedByUserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(line => line.WithdrawnByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_Users_TenantId_WithdrawnByUserId");
+        builder.HasOne(line => line.StatementVersion)
+            .WithMany()
+            .HasForeignKey(line => line.StatementVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_DisclosureStatementVersions_TenantId_StatementVersionId");
+        builder.HasOne(line => line.AdviserStatementVersion)
+            .WithMany()
+            .HasForeignKey(line => line.AdviserStatementVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLines_AdviserStatementVersions_TenantId_AdviserStatementVersionId");
+        builder.HasMany(line => line.Sections)
+            .WithOne()
+            .HasForeignKey(section => section.LineId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DisclosureLineSections_DisclosureLines_TenantId_LineId");
+        builder.Navigation(line => line.Sections)
+            .HasField("_sections")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Advice-disclosure §6: the sections that a line names.</summary>
+public class DisclosureLineSectionConfiguration : IEntityTypeConfiguration<DisclosureLineSection>
+{
+    public void Configure(EntityTypeBuilder<DisclosureLineSection> builder)
+    {
+        builder.ToTable("DisclosureLineSections");
+        builder.HasKey(section => new { section.LineId, section.Section });
+        builder.Property(section => section.Section).HasConversion<byte>();
+    }
+}

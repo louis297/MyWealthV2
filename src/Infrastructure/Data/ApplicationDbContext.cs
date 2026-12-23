@@ -90,6 +90,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<DisclosureStatementVersion> DisclosureStatementVersions => Set<DisclosureStatementVersion>();
     public DbSet<AdviserStatementVersion> AdviserStatementVersions => Set<AdviserStatementVersion>();
+    public DbSet<DisclosureLine> DisclosureLines => Set<DisclosureLine>();
 
     public DbSet<DueDiligenceRecord> DueDiligenceRecords => Set<DueDiligenceRecord>();
     public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
