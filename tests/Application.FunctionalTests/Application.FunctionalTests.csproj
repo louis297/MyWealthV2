@@ -63,6 +63,7 @@
         <!-- The sources whose words BackOfficeAdviceWordsTests reads (back-office-advice BO-A16). -->
         <None Include="..\..\src\BackOffice\Components\Pages\*Advice*" Link="back-office-advice\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\src\BackOffice\Components\Pages\*RiskQuestionnaire*" Link="back-office-advice\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\BackOffice\Components\Pages\*ProjectionAssumptions*" Link="back-office-advice\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="..\..\src\BackOffice\Components\Pages\RiskTryOut.cs" Link="back-office-advice\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

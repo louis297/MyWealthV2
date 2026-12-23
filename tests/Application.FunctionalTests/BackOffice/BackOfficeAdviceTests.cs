@@ -16,9 +16,9 @@ public partial class BackOfficePageTests
     private const string ExampleNotice =
         "This firm still has the example questionnaire. It shows the shape. Nobody has tested whether it measures anything, and the firm should have its own.";
 
-    /// <summary>BO-A1: the two reads, and the heading with the Tenant's name as a link.</summary>
+    /// <summary>BO-A1: the reads, and the heading with the Tenant's name as a link.</summary>
     [Test]
-    public async Task TenantAdvice_OpensWithItsTwoReads_AndTheHeading()
+    public async Task TenantAdvice_OpensWithItsReads_AndTheHeading()
     {
         var reads = _api.TenantReads.Count;
         var questionnaires = _api.RiskQuestionnaireReads.Count;
@@ -29,7 +29,7 @@ public partial class BackOfficePageTests
         _api.RiskQuestionnaireReads.Skip(questionnaires).ShouldContain((TenantId, null));
         body.ShouldContain(">Advice<");
         Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>North Advisory</a>").ShouldBeTrue();
-        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "risk-questionnaire"]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "risk-questionnaire", "projection-assumptions"]);
         body.ShouldNotContain("is now the firm's questionnaire");
     }
 

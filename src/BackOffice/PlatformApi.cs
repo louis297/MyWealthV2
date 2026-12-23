@@ -104,6 +104,15 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Put, $"/tenants/{tenantId}/risk-questionnaire", JsonSerializer.Serialize(questionnaire, Json), cancellationToken);
 
+    public Task<ProjectionAssumptionsItem> GetProjectionAssumptionsAsync(
+        Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult<ProjectionAssumptionsItem>(null!);
+
+    public Task<ProjectionAssumptionsItem> GetProjectionAssumptionsVersionAsync(
+        Guid tenantId, int number, CancellationToken cancellationToken = default) => Task.FromResult<ProjectionAssumptionsItem>(null!);
+
+    public Task WriteProjectionAssumptionsAsync(
+        Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var portfolios = new List<PortfolioItem>();

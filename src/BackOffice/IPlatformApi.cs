@@ -30,6 +30,15 @@ public interface IPlatformApi
     /// one.</summary>
     Task WriteRiskQuestionnaireAsync(Guid tenantId, RiskQuestionnaireInput questionnaire, CancellationToken cancellationToken = default);
 
+    /// <summary>Goal-projections R10: the current version of the projection assumptions.</summary>
+    Task<ProjectionAssumptionsItem> GetProjectionAssumptionsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<ProjectionAssumptionsItem> GetProjectionAssumptionsVersionAsync(Guid tenantId, int number, CancellationToken cancellationToken = default);
+
+    /// <summary>Goal-projections R9: writes the document as the next version. A 409 when <c>Replaces</c> is not the current
+    /// one.</summary>
+    Task WriteProjectionAssumptionsAsync(Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default);
+
     /// <summary>Portfolios R17: every portfolio of the tenant, page after page.</summary>
     Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default);
 

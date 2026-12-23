@@ -111,6 +111,33 @@ public sealed record RiskQuestionInput(string Kind, string Text, IReadOnlyList<R
 
 public sealed record RiskAnswerInput(string Text, int? Score, string? Ceiling);
 
+/// <summary>Goal-projections R10: one version of the projection assumptions of a tenant. <c>CreatedAt</c> is null for the
+/// starting values of the platform.</summary>
+public sealed record ProjectionAssumptionsItem(
+    int Version,
+    bool Starting,
+    DateTimeOffset? CreatedAt,
+    string? Basis,
+    decimal InflationPercent,
+    decimal ContributionGrowthPercent,
+    decimal SpendingReturnPercent,
+    IReadOnlyList<ProfileReturnItem> Returns,
+    IReadOnlyList<string> ProfilesWithoutReturn);
+
+/// <summary>The assumed return of a risk profile, and whether the firm's current list has the profile.</summary>
+public sealed record ProfileReturnItem(string Profile, decimal Percent, bool OnList);
+
+/// <summary>Goal-projections R9: the whole document of a new version, as the PUT takes it.</summary>
+public sealed record ProjectionAssumptionsInput(
+    int Replaces,
+    string? Basis,
+    decimal? InflationPercent,
+    decimal? ContributionGrowthPercent,
+    decimal? SpendingReturnPercent,
+    IReadOnlyList<ProfileReturnInput> Returns);
+
+public sealed record ProfileReturnInput(string Profile, decimal? Percent);
+
 /// <summary>Portfolio-purpose R26: a portfolio of a tenant, with the risk profiles the firm says it suits.</summary>
 public sealed record PortfolioItem(Guid Id, string Name, IReadOnlyList<SuitedProfileItem>? SuitedProfiles = null);
 

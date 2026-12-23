@@ -326,6 +326,42 @@ public class BackOfficeApiTests
             """{"name":"Our questions","profiles":[{"name":"Low","description":null,"scoreFrom":0},{"name":"High","description":"More","scoreFrom":3}],"questions":[{"kind":"Tolerance","text":"First?","answers":[{"text":"No","score":0,"ceiling":null},{"text":"Yes","score":4,"ceiling":null}]},{"kind":"Capacity","text":"Second?","answers":[{"text":"Soon","score":null,"ceiling":"Low"},{"text":"Later","score":null,"ceiling":null}]}],"replaces":4}""");
     }
 
+    /// <summary>Back-office-advice BO-A17 to BO-A19: the current assumptions, one version of them, and a write.</summary>
+    [Test]
+    public async Task ProjectionAssumptions_AreReadAndWritten()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":2,"starting":false,"createdAt":"2026-12-22T02:13:00Z","basis":"Our view.","inflationPercent":2.00,
+             "contributionGrowthPercent":3.00,"spendingReturnPercent":2.50,
+             "returns":[{"profile":"Low","percent":2.25,"onList":true},{"profile":"Gone","percent":4.00,"onList":false}],
+             "profilesWithoutReturn":["High"]}
+            """);
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":1,"starting":true,"createdAt":null,"basis":null,"inflationPercent":2,"contributionGrowthPercent":3.5,
+             "spendingReturnPercent":2.5,"returns":[],"profilesWithoutReturn":[]}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var current = await platform.GetProjectionAssumptionsAsync(TenantId);
+        var first = await platform.GetProjectionAssumptionsVersionAsync(TenantId, 1);
+        await platform.WriteProjectionAssumptionsAsync(
+            TenantId, new ProjectionAssumptionsInput(2, null, 2m, 3m, 2.5m, [new ProfileReturnInput("Low", 2.25m)]));
+
+        api.Requests.Count.ShouldBe(3);
+        AssertRequest(api.Requests[0], "GET", $"/tenants/{TenantId}/projection-assumptions");
+        AssertRequest(api.Requests[1], "GET", $"/tenants/{TenantId}/projection-assumptions/versions/1");
+        AssertRequest(api.Requests[2], "PUT", $"/tenants/{TenantId}/projection-assumptions");
+        (current.Version, current.Starting, current.Basis, current.InflationPercent, current.ContributionGrowthPercent, current.SpendingReturnPercent)
+            .ShouldBe((2, false, "Our view.", 2m, 3m, 2.5m));
+        current.Returns.ShouldBe([new ProfileReturnItem("Low", 2.25m, true), new ProfileReturnItem("Gone", 4m, false)]);
+        current.ProfilesWithoutReturn.ShouldBe(["High"]);
+        (first.Starting, first.CreatedAt).ShouldBe((true, (DateTimeOffset?)null));
+        api.Requests[2].Body.ShouldBe(
+            """{"replaces":2,"basis":null,"inflationPercent":2,"contributionGrowthPercent":3,"spendingReturnPercent":2.5,"returns":[{"profile":"Low","percent":2.25}]}""");
+    }
+
     /// <summary>Back-office-advice BO-A12: every portfolio of the tenant, page after page, with its suited
     /// profiles.</summary>
     [Test]
