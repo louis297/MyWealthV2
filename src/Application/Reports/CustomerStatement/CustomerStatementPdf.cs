@@ -12,6 +12,15 @@ namespace MyWealthV2.Application.Reports.CustomerStatement;
 /// </summary>
 public static class CustomerStatementPdf
 {
+    private const float LineSpacing = 3;
+
+    // The height that a title or a heading takes with the space around it, and that the start of a block takes: two lines of a
+    // text, or the head and the first row of a table whose cells hold several lines.
+    private const float TitleHeight = 28;
+    private const float HeadingHeight = 22;
+    private const float TextStart = 26;
+    private const float TableStart = 75;
+
     public static byte[] Render(CustomerStatementContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -26,7 +35,7 @@ public static class CustomerStatementPdf
                 page.DefaultTextStyle(style => ReportFonts.Apply(style).FontSize(8.5f));
                 page.Content().Column(column =>
                 {
-                    column.Spacing(3);
+                    column.Spacing(LineSpacing);
                     column.Item().Row(row =>
                     {
                         row.RelativeItem().AlignBottom().Text(content.Title).Bold().FontSize(16);
@@ -49,12 +58,7 @@ public static class CustomerStatementPdf
                     });
 
                     foreach (var section in content.Sections)
-                    {
-                        // Found on the page (§11): a section title is never left alone at the foot of a page.
-                        column.Item().EnsureSpace(90).PaddingTop(10).Text(section.Title).Bold().FontSize(12);
-                        foreach (var block in section.Blocks)
-                            Block(column, block);
-                    }
+                        Section(column, section);
                 });
                 page.Footer().PaddingTop(4).Row(row =>
                 {
@@ -73,6 +77,40 @@ public static class CustomerStatementPdf
             });
         }).GeneratePdf();
     }
+
+    /// <summary>Found on the page (§11): a title or a heading is never left alone at the foot of a page. It is one item with
+    /// the block after it, which starts on the next page when the heading and the start of the block do not fit.</summary>
+    private static void Section(ColumnDescriptor column, StatementSection section)
+    {
+        // A section without a block still prints its title.
+        var first = 0;
+        do
+        {
+            var last = first;
+            while (last < section.Blocks.Count - 1 && section.Blocks[last] is StatementText { Heading: true })
+                last++;
+
+            var blocks = section.Blocks.Skip(first).Take(last - first + 1).ToList();
+            var opens = first == 0;
+            column.Item().EnsureSpace((opens ? TitleHeight : 0) + blocks.Sum(Start)).Column(group =>
+            {
+                group.Spacing(LineSpacing);
+                if (opens)
+                    group.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
+                foreach (var block in blocks)
+                    Block(group, block);
+            });
+            first = last + 1;
+        }
+        while (first < section.Blocks.Count);
+    }
+
+    private static float Start(StatementBlock block) => block switch
+    {
+        StatementText { Heading: true } => HeadingHeight,
+        StatementTable => TableStart,
+        _ => TextStart
+    };
 
     private static void Block(ColumnDescriptor column, StatementBlock block)
     {
