@@ -16,6 +16,12 @@ public class AdviceProjectionAccount
 
     public int AdviceRecordId { get; private set; }
 
+    /// <summary>R31: the value that was counted. It and the next are null before the give.</summary>
+    public decimal? Value { get; private set; }
+
+    /// <summary>Whether the valuation left nothing out.</summary>
+    public bool? Complete { get; private set; }
+
     /// <summary>The record, so that its id reaches the row when the two are stored together.</summary>
     public AdviceRecord AdviceRecord { get; private set; } = null!;
 

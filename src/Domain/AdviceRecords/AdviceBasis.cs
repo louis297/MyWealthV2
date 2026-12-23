@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Domain.AdviceRecords;
 
@@ -38,7 +39,15 @@ public sealed class AdviceBasis
 
     /// <summary>Advice-disclosure R34: the same as of the day of the advice. Asked for by the give only.</summary>
     public StageState? DisclosureOnTheDay { get; init; }
+
+    /// <summary>Goal-projections R30: each projection of the record as it was worked out, by the internal id of its goal. Asked
+    /// for by the give only.</summary>
+    public IReadOnlyDictionary<int, AdviceProjectionBasis> Projections { get; init; } = new Dictionary<int, AdviceProjectionBasis>();
 }
+
+/// <summary>Goal-projections R30, R31: what <see cref="GoalProjection.WorkOut"/> gave, and what it was given for each account, by
+/// internal id.</summary>
+public sealed record AdviceProjectionBasis(GoalProjectionOutcome Outcome, IReadOnlyDictionary<int, ProjectedAccount> Accounts);
 
 /// <summary>Risk-profiles R27: the current assessment with the name and the description of the profile set.</summary>
 public sealed record AdviceProfile(int AssessmentId, string Name, string? Description);

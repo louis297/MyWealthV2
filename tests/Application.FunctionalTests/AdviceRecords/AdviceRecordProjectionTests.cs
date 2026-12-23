@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,6 +10,7 @@ using MyWealthV2.Application.FunctionalTests.GoalProjections;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.GoalProjections;
 using static MyWealthV2.Application.FunctionalTests.AdviceRecords.AdviceHttp;
 using static MyWealthV2.Application.FunctionalTests.GoalProjections.GoalProjectionHttp;
@@ -212,6 +214,90 @@ public class AdviceRecordProjectionTests : TestBase
             lines.ShouldAllBe(line => !line.GetRawText().Contains("projection", StringComparison.OrdinalIgnoreCase));
         }
     }
+
+    [Test]
+    public async Task AGive_KeepsTheProjections_AndNothingThatChangesLaterChangesThem()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        var goals = await SaveGoalsAsync(token, customer, Goal("Retire at 65", InYears(25)), Goal("A house", InYears(5), 90_000m));
+        var account = await AccountHttp.OpenAccountAsync(token, customer, "Shares held elsewhere", "Brokerage");
+        var (priced, unpriced) = (
+            await CustodialHttp.CreateInstrumentAsync(token, "AAA", "NZD", price: null),
+            await CustodialHttp.CreateInstrumentAsync(token, "BBB", "NZD", price: null));
+        await ValuationHttp.PostAsync(
+            token, ValuationHttp.Opening(account, "2026-02-27T09:00:00Z", (priced, 1_000m, 2_400m), (unpriced, 10m, 100m)));
+        await ValuationHttp.AddPriceAsync(priced, "NZD", ValuationHttp.Today, 20m);
+        var record = await OpenAsync(token, customer, With(
+            Projection(goals[1], account).With("otherAmount", null).With("spendingYears", null).With("returnProfile", "Balanced"),
+            Projection(goals[0])));
+        var before = ProjectionsOf(await GetAsync(token, customer, record));
+
+        var given = ProjectionsOf(await GiveAsync(token, customer, record));
+
+        given.Select(Flat).ShouldBe(before.Select(Flat));
+        given.ShouldAllBe(row => GoalProjectionHttp.Missing(row).Length == 0);
+        Figures(given[1]).ShouldBe((326_000m, 270m));
+        var house = given[0].GetProperty("result");
+        (house.GetProperty("startingAmount").GetDecimal(), house.GetProperty("startingComplete").GetBoolean()).ShouldBe((20_000m, false));
+        house.GetProperty("comparison").GetString().ShouldBe("Short");
+        given[0].GetProperty("accounts")[0].GetProperty("complete").GetBoolean().ShouldBeFalse();
+        (await StoredAssumptionsAsync(world.Tenant.Id)).ShouldBe(1, "R5: the give stores the starting version it names");
+
+        await WithoutAReturnForDefensiveAsync(world.Tenant.PublicId);
+        await ValuationHttp.AddPriceAsync(priced, "NZD", ValuationHttp.Today, 1m);
+        await SaveGoalsAsync(token, customer, Goal("Retire at 60", InYears(20), 1m, id: goals[0]));
+        await InDatabaseAsync(db => db.Database.ExecuteSqlAsync(
+            $"UPDATE Accounts SET Status = {(int)AccountStatus.Closed} WHERE PublicId = {account}"));
+
+        Kept(await GetAsync(token, customer, record)).ShouldBe(given.Select(row => row.GetRawText()));
+        var withdrawal = await ActAsync(token, customer, record, "withdraw", new JsonObject { ["note"] = "Given to the wrong customer." });
+        withdrawal.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Kept(await GetAsync(token, customer, record)).ShouldBe(given.Select(row => row.GetRawText()));
+
+        static IEnumerable<string> Kept(JsonElement item) => ProjectionsOf(item).Select(row => row.GetRawText());
+    }
+
+    [Test]
+    public async Task AProjectionThatCannotBeWorkedOut_StopsTheGive_AndNothingIsKept()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var goals = await SaveGoalsAsync(token, customer, Goal("No day", null), Goal("A house", InYears(5)));
+        var record = await OpenAsync(token, customer, With(Projection(goals[0]), Projection(goals[1])));
+        var before = await GetAsync(token, customer, record);
+        AdviceHttp.Missing(before).ShouldBeEmpty("R30: the gap is on the projection");
+
+        await ShouldBeRefusedAsync(
+            await ActAsync(token, customer, record, "give", GiveBody()), "Projections", AdviceNeed.ProjectionMessage);
+
+        (await GetAsync(token, customer, record)).GetRawText().ShouldBe(before.GetRawText());
+        (await StoredAssumptionsAsync(world.Tenant.Id)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task AGivenRecordWithNone_ReadsAnEmptyList_AndStoresNoAssumptions()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+
+        var given = await GiveAsync(token, customer, await OpenAsync(token, customer, Body()));
+
+        ProjectionsOf(given).ShouldBeEmpty();
+        (await StoredAssumptionsAsync(world.Tenant.Id)).ShouldBe(0);
+    }
+
+    /// <summary>Every value of a projection, a number without the zeros that a column adds to it.</summary>
+    private static string Flat(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => string.Join(";", value.EnumerateObject().Select(field => $"{field.Name}={Flat(field.Value)}")),
+        JsonValueKind.Array => string.Join(",", value.EnumerateArray().Select(Flat)),
+        JsonValueKind.Number => value.GetDecimal().ToString("0.####", CultureInfo.InvariantCulture),
+        _ => value.ToString()
+    };
 
     private static JsonObject With(params JsonObject?[] projections) => Body().With("projections", new JsonArray([.. projections]));
 

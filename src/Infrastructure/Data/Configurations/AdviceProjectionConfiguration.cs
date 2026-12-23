@@ -17,6 +17,15 @@ public class AdviceProjectionConfiguration : IEntityTypeConfiguration<AdviceProj
         builder.Property(row => row.OtherAmount).HasPrecision(19, 4);
         builder.Property(row => row.ContributionPerYear).HasPrecision(19, 4);
         builder.Property(row => row.ReturnProfile).HasMaxLength(RiskQuestionnaireContent.ProfileNameMaxLength).IsRequired();
+        builder.Property(row => row.ReturnPercent).HasPrecision(5, 2);
+        builder.Property(row => row.InflationPercent).HasPrecision(5, 2);
+        builder.Property(row => row.ContributionGrowthPercent).HasPrecision(5, 2);
+        builder.Property(row => row.SpendingReturnPercent).HasPrecision(5, 2);
+        builder.Property(row => row.StartingAmount).HasPrecision(19, 4);
+        builder.Property(row => row.Projected).HasPrecision(28, 4);
+        builder.Property(row => row.Comparison).HasConversion<byte?>();
+        builder.Property(row => row.Difference).HasPrecision(28, 4);
+        builder.Property(row => row.Weekly).HasPrecision(28, 4);
         builder.Property(row => row.CreatedBy).HasMaxLength(450).IsRequired();
         builder.HasIndex(row => new { row.AdviceRecordId, row.Position }).IsUnique();
         builder.HasIndex(row => new { row.AdviceRecordId, row.GoalId }).IsUnique();
@@ -30,6 +39,11 @@ public class AdviceProjectionConfiguration : IEntityTypeConfiguration<AdviceProj
             .HasForeignKey(row => row.GoalId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_AdviceProjections_FactFindGoals_TenantId_GoalId");
+        builder.HasOne(row => row.AssumptionsVersion)
+            .WithMany()
+            .HasForeignKey(row => row.AssumptionsVersionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceProjections_ProjectionAssumptionVersions_TenantId_AssumptionsVersionId");
         builder.HasMany(row => row.Accounts)
             .WithOne()
             .HasForeignKey(account => account.ProjectionId)
@@ -48,6 +62,7 @@ public class AdviceProjectionAccountConfiguration : IEntityTypeConfiguration<Adv
     {
         builder.ToTable("AdviceProjectionAccounts");
         builder.HasKey(row => new { row.ProjectionId, row.AccountId });
+        builder.Property(row => row.Value).HasPrecision(19, 4);
         builder.HasIndex(row => new { row.AdviceRecordId, row.AccountId }).IsUnique();
         builder.HasOne<Account>()
             .WithMany()
