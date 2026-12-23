@@ -13,7 +13,15 @@ public sealed class AdviceReviewJob(RunAdviceReviewChecks run)
 {
     public const string JobId = "advice-review";
 
-    public Task Run(CancellationToken cancellationToken) => run.RunAsync(cancellationToken);
+    [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
+    public async Task Run(CancellationToken cancellationToken)
+    {
+        var outcome = await run.RunAsync(cancellationToken);
+        if (outcome.Failed > 0)
+        {
+            throw new AdviceReviewFailedException(outcome.Failed);
+        }
+    }
 }
 
 /// <summary>Registers <c>advice-review</c>, daily at 16:30 UTC, on queue <c>advice</c> (R23).</summary>
@@ -23,7 +31,11 @@ public static class AdviceReviewRecurringJob
 
     public const string Cron = "30 16 * * *";
 
-    public static void Register(IRecurringJobManager recurring)
-    {
-    }
+    public static void Register(IRecurringJobManager recurring) =>
+        recurring.AddOrUpdate<AdviceReviewJob>(
+            AdviceReviewJob.JobId,
+            Queue,
+            job => job.Run(CancellationToken.None),
+            Cron,
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
 }
