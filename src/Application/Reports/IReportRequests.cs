@@ -117,7 +117,7 @@ public interface IReportRequestsRegistry
     IEventReportRequests? FindEvent(string code);
 
     /// <summary>Report-batches R31, trade-confirmation R28: a report has a choice per Customer when it takes a batch or
-    /// has an event side.</summary>
+    /// has an event side that reads the choice (advice-document R8).</summary>
     bool HasAutomaticChoice(string code);
 }
 
@@ -132,5 +132,5 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
 
     public IEventReportRequests? FindEvent(string code) => Find(code) as IEventReportRequests;
 
-    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is not null;
+    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is { ReadsChoice: true };
 }
