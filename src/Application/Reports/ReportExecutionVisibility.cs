@@ -56,6 +56,12 @@ public static class ReportExecutionVisibility
             return customerPublicId == currentUser.PublicId;
         }
 
+        // Compliance-role R11, advice-document R2: a ComplianceOfficer reads every Customer of the Tenant.
+        if (role == UserRole.ComplianceOfficer)
+        {
+            return true;
+        }
+
         return role == UserRole.Adviser
             && customerAdvisers.TryGetValue(customerPublicId, out var adviserPersonId)
             && adviserPersonId == currentUser.Person?.Id;
