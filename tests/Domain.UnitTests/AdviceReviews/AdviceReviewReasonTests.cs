@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
@@ -128,5 +129,31 @@ public class AdviceReviewReasonTests
         }
 
         AdviceReviewReason.RaiseByPerson(Tenant, Customer, Adviser, new string('n', 1000), At).Note!.Length.ShouldBe(1000);
+    }
+
+    private static readonly AdviceReviewCloser Closer = new("6f1c1f0e-0000-0000-0000-000000000008", "Riley Admin");
+
+    private static AdviceReviewReason Scheduled() =>
+        AdviceReviewReason.RaiseScheduledReview(Tenant, Customer, 20, new DateOnly(2028, 3, 11), Detail, At);
+
+    private static void ShouldBeClosed(AdviceReviewReason reason, AdviceReviewClosedHow how, int? record)
+    {
+        (reason.Status, reason.ClosedHow, reason.ClosedAt).ShouldBe((AdviceReviewReasonStatus.Closed, how, At.AddDays(2)));
+        (reason.ClosedBy, reason.ClosedByName, reason.ClosedByAdviceRecordId).ShouldBe((Closer.Id, "Riley Admin", record));
+        reason.ClosedByDecision.ShouldBeNull();
+        reason.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void NewAdvice_ClosesAReasonOnce_WithTheRecordThatWasGiven()
+    {
+        var reason = Scheduled();
+
+        reason.CloseByNewAdvice(21, Closer, At.AddDays(2));
+
+        ShouldBeClosed(reason, AdviceReviewClosedHow.NewAdvice, 21);
+        Should.Throw<DomainException>(() => reason.CloseByNewAdvice(22, Closer, At.AddDays(3)))
+            .Message.ShouldBe("The advice review reason is closed.");
+        ShouldBeClosed(reason, AdviceReviewClosedHow.NewAdvice, 21);
     }
 }

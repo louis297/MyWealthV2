@@ -154,6 +154,11 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
     public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
 
+    /// <summary>R26: the give of an advice record closes it.</summary>
+    public void CloseByNewAdvice(int adviceRecordId, AdviceReviewCloser by, DateTimeOffset at)
+    {
+    }
+
     /// <summary>R29: a no-new-advice decision names it. Only <see cref="NoNewAdviceDecision.Decide"/> calls it.</summary>
     internal void CloseByDecision(NoNewAdviceDecision decision, AdviceReviewCloser by, DateTimeOffset at)
     {
