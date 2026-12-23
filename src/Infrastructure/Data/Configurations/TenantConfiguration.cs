@@ -23,6 +23,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.IdentityCheckConnection).HasMaxLength(IdentityCheckConnectionState.ConnectionMaxLength);
         builder.Ignore(tenant => tenant.Review);
         builder.Ignore(tenant => tenant.Advice);
+        builder.Ignore(tenant => tenant.AdviceReview);
         builder.Ignore(tenant => tenant.Disclosure);
         builder.Property(tenant => tenant.ClosedThrough).HasColumnType("date");
         builder.Property(tenant => tenant.RowVersion).IsRowVersion();
