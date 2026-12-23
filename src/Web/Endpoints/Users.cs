@@ -33,7 +33,19 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
             .RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyAdviserStatement, "me/adviser-statement").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyDisclosures, "me/disclosures").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyDisclosureLine, "me/disclosures/{disclosureId:guid}").RequireAuthorization(Policies.UsersMe);
     }
+
+    [EndpointSummary("List my disclosures")]
+    [EndpointDescription("What the signed-in Customer was given of the firm's disclosure, the latest day first. Not a withdrawn line, and no state. Any other role gets 404.")]
+    public static async Task<Ok<MyDisclosuresDto>> GetMyDisclosures(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyDisclosuresQuery()));
+
+    [EndpointSummary("Get one of my disclosures")]
+    [EndpointDescription("What the signed-in Customer was given on one day, in the words of the version they were given, with the advisory fee schedules of that day. Not the firm's notes and not who recorded it. A withdrawn line, another customer's and an unknown one are a 404.")]
+    public static async Task<Ok<MyDisclosureDto>> GetMyDisclosureLine(ISender sender, Guid disclosureId) =>
+        TypedResults.Ok(await sender.Send(new GetMyDisclosureLineQuery(disclosureId)));
 
     [EndpointSummary("Get my adviser statement")]
     [EndpointDescription("What the firm states about the signed-in Adviser for its disclosure, with the list of versions. Not who wrote it. Any other role gets 404.")]
