@@ -1,7 +1,10 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Disclosure;
+using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.Disclosure;
 
@@ -40,9 +43,48 @@ public class WriteAdviserStatementCommand : IRequest
     internal AdviserStatementContent Content() => new(FinancialAdviser, Reliability, Material);
 }
 
+public class WriteAdviserStatementCommandValidator : AbstractValidator<WriteAdviserStatementCommand>
+{
+    public WriteAdviserStatementCommandValidator()
+    {
+        // Every message names the field and the rule, never the value sent (R40).
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            foreach (var refusal in command.Content().Refusals())
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+
+            if (command.Replaces is null)
+            {
+                context.AddFailure(nameof(command.Replaces), WriteDisclosureStatementCommandValidator.ReplacesMessage);
+            }
+        });
+    }
+}
+
 public class WriteAdviserStatementCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<WriteAdviserStatementCommand>
 {
-    public Task Handle(WriteAdviserStatementCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db} {currentUser} {time}");
+    public async Task Handle(WriteAdviserStatementCommand request, CancellationToken cancellationToken)
+    {
+        var adviser = await AdviserStatementReader.AdviserAsync(db, currentUser, request.AdviserId, cancellationToken);
+        var by = new AdvicePerson(currentUser.Person!.Id, currentUser.Person.Name);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.ClearTrackedChanges();
+
+            // R14: the lock lets two writes run one after the other.
+            await db.LockTenantAsync(adviser.TenantId!.Value, token);
+            var current = (await DisclosureReader.AdviserVersionsAsync(db, adviser, token)).LastOrDefault();
+            if ((current?.Number ?? 0) != request.Replaces)
+            {
+                throw new ConcurrencyException();
+            }
+
+            db.AdviserStatementVersions.Add(
+                AdviserStatementVersion.Write(adviser, request.Content(), current, by, time.GetUtcNow()));
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
+    }
 }

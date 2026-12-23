@@ -19,6 +19,15 @@ internal static class DisclosureReader
             .OrderBy(version => version.Number)
             .ToListAsync(cancellationToken);
 
+    /// <summary>R13: every version of what the firm states about <paramref name="adviser"/>, the first one first. The last is the
+    /// current one.</summary>
+    public static async Task<IReadOnlyList<AdviserStatementVersion>> AdviserVersionsAsync(
+        IApplicationDbContext db, User adviser, CancellationToken cancellationToken) =>
+        await db.AdviserStatementVersions.IgnoreQueryFilters().AsNoTracking()
+            .Where(version => version.TenantId == adviser.TenantId && version.AdviserId == adviser.Id)
+            .OrderBy(version => version.Number)
+            .ToListAsync(cancellationToken);
+
     /// <summary>R12: for each currency of the Tenant the advisory fee schedule that applies on <paramref name="day"/>.</summary>
     public static async Task<IReadOnlyList<AdvisoryFeeRatesOfDayDto>> FeeRatesAsync(
         IApplicationDbContext db, int tenantId, DateOnly day, CancellationToken cancellationToken) =>

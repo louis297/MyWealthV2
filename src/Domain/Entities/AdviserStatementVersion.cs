@@ -46,5 +46,35 @@ public class AdviserStatementVersion : BaseAuditableEntity
     /// <summary>R14: the version after <paramref name="previous"/>, or version 1. What cannot be stored throws a
     /// <see cref="DomainException"/>.</summary>
     public static AdviserStatementVersion Write(
-        User adviser, AdviserStatementContent content, AdviserStatementVersion? previous, AdvicePerson by, DateTimeOffset at) => new();
+        User adviser, AdviserStatementContent content, AdviserStatementVersion? previous, AdvicePerson by, DateTimeOffset at)
+    {
+        if (adviser is not { Role: UserRole.Adviser, TenantId: { } tenantId })
+        {
+            throw new DomainException("An adviser statement is about an Adviser.");
+        }
+
+        if (content.Refusals() is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if (previous is not null && previous.AdviserId != adviser.Id)
+        {
+            throw new DomainException("The version before is of another Adviser.");
+        }
+
+        var number = (previous?.Number ?? 0) + 1;
+        return new AdviserStatementVersion
+        {
+            TenantId = tenantId,
+            AdviserId = adviser.Id,
+            Number = number,
+            FinancialAdviser = content.FinancialAdviser!.Value,
+            Reliability = DisclosureStatementContent.Normalise(content.Reliability),
+            ChangedIn = previous is null || content.Material!.Value ? number : previous.ChangedIn,
+            WrittenByUserId = by.Id,
+            WrittenByName = by.Name,
+            WrittenAt = at
+        };
+    }
 }

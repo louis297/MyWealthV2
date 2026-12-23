@@ -15,5 +15,24 @@ public sealed record AdviserStatementContent(bool? FinancialAdviser, string? Rel
     public const string MaterialMessage = "Material is required, true or false.";
 
     /// <summary>R14: what of the shape cannot be stored; empty when it can.</summary>
-    public IReadOnlyList<DisclosureRefusal> Refusals() => [];
+    public IReadOnlyList<DisclosureRefusal> Refusals()
+    {
+        var refusals = new List<DisclosureRefusal>();
+        if (FinancialAdviser is null)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(FinancialAdviser), FinancialAdviserMessage));
+        }
+
+        if (DisclosureStatementContent.Normalise(Reliability)?.Length > ReliabilityMaxLength)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(Reliability), ReliabilityMessage));
+        }
+
+        if (Material is null)
+        {
+            refusals.Add(new DisclosureRefusal(nameof(Material), MaterialMessage));
+        }
+
+        return refusals;
+    }
 }
