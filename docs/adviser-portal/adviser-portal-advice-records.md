@@ -76,7 +76,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The advice document (AD8), the disclosure (AD7), the projection of a goal (AD9) and the review reasons (AD10). No page of this cut has a place for them yet.
+- The disclosure (AD7), the projection of a goal (AD9) and the review reasons (AD10). No page of this cut has a place for them yet. The advice document (AD8) has its line on the page of a record since 2026-12-23 (AR27, AR28).
 - A count on the nav, and a line in "Waiting for someone". Nothing of an advice record waits for a second person (advice-records R3).
 - A filter of the portfolios by a suited profile in the form of a recommendation, and any order of the portfolios by the Customer's profile (point 6).
 - The advice settings of a Tenant as a form: [back-office-advice.md](../backoffice/back-office-advice.md). This portal reads them.
@@ -199,7 +199,7 @@ Actions, for a person who may write:
 
 Every action sends the `rowVersion` of the read. A 409 shows the conflict notice and reads the record again.
 
-**The advice document** ([advice-document.md](../features/advice-document.md) R35; accepted 2026-12-23, not landed). A record that is given or withdrawn shows a line "Document", from `document` of the item. `Succeeded`: a link "Advice document (PDF)", which downloads `GET /reports/executions/{executionId}/download`. `Queued` or `Running`: "Being made". `Failed`: "Could not be made", and for a holder of `advice.manage` a button "Make the document", which sends `POST C/advice-records/{recordId}/document` and reads the record again. `null` on a given record: "No document was made for this record." and the same button. A 400 is shown at the button with the server's message. A withdrawn record shows the link when there is a file and never the button, with "The customer can no longer download it." The lists show nothing of a document.
+**The advice document** ([advice-document.md](../features/advice-document.md) R35; accepted and landed 2026-12-23). A record that is given or withdrawn shows a line "Document", from `document` of the item. `Succeeded`: a link "Advice document (PDF)", which downloads `GET /reports/executions/{executionId}/download`. `Queued` or `Running`: "Being made". `Failed`: "Could not be made", and for a holder of `advice.manage` a button "Make the document", which sends `POST C/advice-records/{recordId}/document` and reads the record again. `null` on a given record: "No document was made for this record." and the same button. A 400 is shown at the button with the server's message. A withdrawn record shows the link when there is a file and never the button, with "The customer can no longer download it." The lists show nothing of a document.
 
 ## The form of a record
 
@@ -319,8 +319,8 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, a
 | AR23 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for the texts of a record, of a decision, of a withdrawal and of an advice note. |
 | AR24 | No page of this cut holds the words "suitable", "unsuitable", "appropriate", "compliant" or "recommended for", and no page chooses, filters or orders portfolios by a risk profile. |
 | AR25 | The server part: the prefix `/advice-records` (S1) and the rich seed (S2), by their tests. |
-| AR27 | Accepted 2026-12-23, not landed ([advice-document.md](../features/advice-document.md) R35). The page of a given record shows the line "Document": the link for `Succeeded`, "Being made" for `Queued` and `Running`, "Could not be made" for `Failed`, and "No document was made for this record." for `null`. A withdrawn record shows the link when there is a file, with its sentence. A record in preparation shows no line. |
-| AR28 | Accepted 2026-12-23, not landed ([advice-document.md](../features/advice-document.md) R9, R35). "Make the document" is shown for `Failed` and for `null` on a given record, to a holder of `advice.manage` only; it sends the `POST`, reads the record again, and shows a 400 at the button. A ComplianceOfficer and a withdrawn record have no button. |
+| AR27 | Accepted and landed 2026-12-23 ([advice-document.md](../features/advice-document.md) R35). The page of a given record shows the line "Document": the link for `Succeeded`, "Being made" for `Queued` and `Running`, "Could not be made" for `Failed`, and "No document was made for this record." for `null`. A withdrawn record shows the link when there is a file, with its sentence. A record in preparation shows no line. |
+| AR28 | Accepted and landed 2026-12-23 ([advice-document.md](../features/advice-document.md) R9, R35). "Make the document" is shown for `Failed` and for `null` on a given record, to a holder of `advice.manage` only; it sends the `POST`, reads the record again, and shows a 400 at the button. A ComplianceOfficer and a withdrawn record have no button. |
 
 ---
 
@@ -341,6 +341,7 @@ The portal tests of `src/AdviserPortal` are the executable form of the rows.
 | AR23 | `features/advice/AdviceBrowser.test.tsx` |
 | AR24 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice` and of the Assign control for the words, and for a sort or a filter of portfolios |
 | AR25 | Functional tests: "Server part" |
+| AR27, AR28 | `features/advice/AdviceRecordDocument.test.tsx` |
 
 What the server decides is not proved here: the profile match, what a record needs, what a give keeps, which recommendation may be named, the gate of the setting.
 
@@ -390,7 +391,7 @@ Each point states the recommendation, which the sections above are written by, a
 ## Still open
 
 - A nav group and a count, with the review reasons of advice (AD10).
-- The disclosure beside the give (AD7). The advice document on the page of a record has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted 2026-12-23, not landed), and its rows AR27 and AR28.
+- The disclosure beside the give (AD7). The advice document on the page of a record has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted and landed 2026-12-23), and its rows AR27 and AR28.
 - The projection of a goal on a recommendation (AD9).
 - A read of the recommendations that may be named for an account (point 11).
 - A comparison of the portfolio as it was advised with the portfolio of today (AD10).
@@ -434,3 +435,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): "Backend prerequisites" names `disclosure` on the item, `Disclosure` in `missing` and `disclosure_required`. No page rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-document.md](../features/advice-document.md): "The page of a record" gains the line "Document", and the acceptance table the rows AR27 and AR28. "Still open" loses the document. Accepted, not landed |
 | 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): the backend named in the rows above landed. No page rule changed |
+| 2026-12-23 | [advice-document.md](../features/advice-document.md): the line "Document" and the rows AR27 and AR28 landed |
