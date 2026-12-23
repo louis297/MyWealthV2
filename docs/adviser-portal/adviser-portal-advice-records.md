@@ -76,7 +76,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The disclosure (AD7) and the review reasons (AD10). No page of this cut has a place for them yet. The advice document (AD8) has its line on the page of a record since 2026-12-23 (AR27, AR28), and the projection of a goal (AD9) its block and its section of the form (AR29 to AR31; accepted 2026-12-23, not landed).
+- The disclosure (AD7) and the review reasons (AD10). No page of this cut has a place for them yet. The advice document (AD8) has its line on the page of a record since 2026-12-23 (AR27, AR28), and the projection of a goal (AD9) its block and its section of the form (AR29 to AR31; accepted and landed 2026-12-23).
 - A count on the nav, and a line in "Waiting for someone". Nothing of an advice record waits for a second person (advice-records R3).
 - A filter of the portfolios by a suited profile in the form of a recommendation, and any order of the portfolios by the Customer's profile (point 6).
 - The advice settings of a Tenant as a form: [back-office-advice.md](../backoffice/back-office-advice.md). This portal reads them.
@@ -119,9 +119,9 @@ Routes in **bold** are new.
 | `POST C/advice-records/{recordId}/discard`, `/give`, `/decisions`, `/withdraw` | The four actions | Each with `rowVersion` |
 | `GET C/fact-find/versions/{number}` | The page of a version | |
 | `GET C/fact-find`, `GET C/risk-profile` | The form of a record | The goals of the working version; the risk profile of the Customer |
-| `GET /tenants/{tenantId}/projection-assumptions` | The form of a record | The profiles that have a return ([goal-projections.md](../features/goal-projections.md) R10; accepted 2026-12-23, not landed) |
-| `POST C/goal-projections/preview` | "Work it out" in the form of a record | Stores nothing ([goal-projections.md](../features/goal-projections.md) R26; accepted 2026-12-23, not landed) |
-| `GET /accounts?customerId=&status=Open` | The form of a record | The Custodial accounts of the Customer; for a projection the accounts of either custody mode (goal-projections R13; accepted 2026-12-23, not landed) |
+| `GET /tenants/{tenantId}/projection-assumptions` | The form of a record | The profiles that have a return ([goal-projections.md](../features/goal-projections.md) R10; accepted and landed 2026-12-23) |
+| `POST C/goal-projections/preview` | "Work it out" in the form of a record | Stores nothing ([goal-projections.md](../features/goal-projections.md) R26; accepted and landed 2026-12-23) |
+| `GET /accounts?customerId=&status=Open` | The form of a record | The Custodial accounts of the Customer; for a projection the accounts of either custody mode (goal-projections R13; accepted and landed 2026-12-23) |
 | `GET /portfolios` | The form of a record; the Assign control | The active portfolios of the Tenant, with their suited profiles |
 | `GET /advice-records?status=&decision=&profileMatch=&page=&pageSize=20` | The list | Needs the BFF prefix of "Server part" |
 | `GET /accounts/{id}/portfolio`, `GET /accounts/{id}/portfolio/assignments` | The section Portfolio | `advice`; the history, when "Earlier assignments" is opened |
@@ -151,7 +151,7 @@ Routes in **bold** are new.
 | Status of an advice link: `Follows`, `Differs`, `NotInForce`, `NoAdvice` | "Follows the advice named", "Differs from the advice named", "The advice named is no longer in force", "No advice named" |
 | Kind of a removal: `Unassigned`, `Replaced`, `PortfolioDisabled` | "Taken off", "Replaced by another portfolio", "The portfolio was disabled" |
 
-Only one thing of this cut has a tone: the list "Before this record can be given" on a record in preparation, in the tone of something still to do. A profile match, a departure, a status of an advice link and a decision are plain text. The words "suitable", "unsuitable", "appropriate", "compliant" and "recommended for" are on no page of this cut (AR24). Of a projection the words are "projection", "estimate" and "assumed"; "forecast", "prediction", "expected return" and "on track" are on no page (goal-projections R43; accepted 2026-12-23, not landed).
+Only one thing of this cut has a tone: the list "Before this record can be given" on a record in preparation, in the tone of something still to do. A profile match, a departure, a status of an advice link and a decision are plain text. The words "suitable", "unsuitable", "appropriate", "compliant" and "recommended for" are on no page of this cut (AR24). Of a projection the words are "projection", "estimate" and "assumed"; "forecast", "prediction", "expected return" and "on track" are on no page (goal-projections R43; accepted and landed 2026-12-23).
 
 ---
 
@@ -174,7 +174,7 @@ The section Fact find of the tab gains, from `kept` and `versions`: "Advice rest
 | Nature and scope | The text, "What it does not cover" with the limits, and "Explained to the customer on <day>" | `scope` |
 | What it rests on | "Fact find: version <n>" as a link, with its missing parts in words, or "No fact find."; "Risk profile: <profile>, from the answers of <day>" as a link to the assessment, with "That assessment was withdrawn since." when `withdrawn`, or "No risk profile."; for a given record "Net worth on the platform then: <folded total>" | For a record in preparation the first sentence is "As it is now. It is fixed when the record is given." |
 | Recommendations | One card each, below | |
-| What this may lead to | One block for each projection, below (accepted 2026-12-23, not landed) | `projections`; left out when it is empty |
+| What this may lead to | One block for each projection, below (accepted and landed 2026-12-23) | `projections`; left out when it is empty |
 | Other advice | The text | Left out when `null` |
 | Change from the earlier advice | The text | Only with `replaces` |
 | Your firm's notes | "Conflicts of interest, and how the customer's interests came first" and "Extra care taken", each with its text or "Nothing written." Over them: "The customer does not read these two." | `conduct` |
@@ -204,7 +204,7 @@ Every action sends the `rowVersion` of the read. A 409 shows the conflict notice
 
 **The advice document** ([advice-document.md](../features/advice-document.md) R35; accepted and landed 2026-12-23). A record that is given or withdrawn shows a line "Document", from `document` of the item. `Succeeded`: a link "Advice document (PDF)", which downloads `GET /reports/executions/{executionId}/download`. `Queued` or `Running`: "Being made". `Failed`: "Could not be made", and for a holder of `advice.manage` a button "Make the document", which sends `POST C/advice-records/{recordId}/document` and reads the record again. `null` on a given record: "No document was made for this record." and the same button. A 400 is shown at the button with the server's message. A withdrawn record shows the link when there is a file and never the button, with "The customer can no longer download it." The lists show nothing of a document.
 
-**The projections** ([goal-projections.md](../features/goal-projections.md) R38; accepted 2026-12-23, not landed). The block "What this may lead to" comes after the recommendations, for each entry of `projections`: the sentences and the table of goal-projections R35, in the words of the staff, with the version of the assumptions and its basis. For a record in preparation the first sentence is "As it is now. It is fixed when the record is given.", and a projection with anything in `missing` shows the words of each name in the place of the figures: `Goal` "The goal is no longer on the fact find", `TargetDate` "The goal has no target date from 1 to 100 years ahead", `Account` "An account is no longer open", `Return` "The firm assumes no return for this risk profile", `StartingAmount` "The starting amount is below zero". "Before this record can be given" lists those words too, and "Give" is disabled while there are any. A ComplianceOfficer sees the block.
+**The projections** ([goal-projections.md](../features/goal-projections.md) R38; accepted and landed 2026-12-23). The block "What this may lead to" comes after the recommendations, for each entry of `projections`: the sentences and the table of goal-projections R35, in the words of the staff, with the version of the assumptions and its basis. For a record in preparation the first sentence is "As it is now. It is fixed when the record is given.", and a projection with anything in `missing` shows the words of each name in the place of the figures: `Goal` "The goal is no longer on the fact find", `TargetDate` "The goal has no target date from 1 to 100 years ahead", `Account` "An account is no longer open", `Return` "The firm assumes no return for this risk profile", `StartingAmount` "The starting amount is below zero". "Before this record can be given" lists those words too, and "Give" is disabled while there are any. A ComplianceOfficer sees the block.
 
 ## The form of a record
 
@@ -219,7 +219,7 @@ Every action sends the `rowVersion` of the read. A 409 shows the conflict notice
 | "Replaces" | `replaces` | A select of the given records of the Customer that are in force, or "Nothing". Set from `?replaces=` |
 | "What this changes of the earlier advice" | `changeFromEarlier` | Shown only with a record in "Replaces" |
 | Recommendations, with "Add a recommendation" and a remove button on each | `recommendations` | Below |
-| Projections, with "Add a projection" and a remove button on each | `projections` | Below (accepted 2026-12-23, not landed) |
+| Projections, with "Add a projection" and a remove button on each | `projections` | Below (accepted and landed 2026-12-23) |
 | "Other advice" | `otherAdvice` | The hint: "Advice the platform cannot act on, such as money held elsewhere." |
 | "Conflicts of interest, and how the customer's interests came first" and "Extra care taken" | `conduct` | Under the heading "Your firm's notes. The customer does not read these." |
 
@@ -232,7 +232,7 @@ A recommendation in the form:
 - The six texts under the labels of the card. "What the change means" is shown for "Change" and "Take the portfolio off". "The reason for the departure" is always shown, with the hint "Asked for when your firm does not state the portfolio for the customer's risk profile."
 - A recommendation that was read keeps its `id`.
 
-A projection in the form ([goal-projections.md](../features/goal-projections.md) R38; accepted 2026-12-23, not landed):
+A projection in the form ([goal-projections.md](../features/goal-projections.md) R38; accepted and landed 2026-12-23):
 
 - "Goal": a select of the goals of the working version of the fact find that no other projection of the form names, each with its target date or "no target date".
 - "Currency", and "Accounts that count": a checkbox for each Open account of the Customer in that currency, of either custody mode, that no other projection of the form names.
@@ -240,7 +240,10 @@ A projection in the form ([goal-projections.md](../features/goal-projections.md)
 - "Added each year", with the hint "The customer said they can put aside <amount> a year." when the fact find holds that figure in the currency.
 - "Assume the return of": a select of the profiles that have a return, each as "<name>: <percent> % a year", with nothing chosen to start. Above it "The customer's risk profile: <profile>." or "The customer has no risk profile."
 - "Spent over this many years", which may be empty.
-- "Work it out" sends the preview and shows the answer under the fields, with "Worked out now. It is worked out again, and kept, when the record is given." The form works nothing out itself. A 400 `errors.Projections` of a save is shown over the section.
+- What was stored and can no longer be chosen stays in sight, so that a save does not drop it without a word: "A goal that is no longer on the fact find"; an account as "<name> (no longer open)"; a return as "<name>: no return assumed".
+- A figure that is no number shows "Enter a number.", and neither the preview nor a save is sent.
+- "Work it out" sends the preview and shows the answer under the fields, with "Worked out now. It is worked out again, and kept, when the record is given." The form works nothing out itself. The answer goes when a field of the projection changes. A 400 of the preview is shown at its field, and a 400 `errors.Projections` of a save over the section.
+- With no goal on the fact find: "A projection is of a goal, and the fact find has none.", and no "Add a projection".
 
 "Save" sends `POST` or `PUT` and opens the page of the record, where the profile matches and what is still missing are read from the server. The form works out neither. A 400 is shown at its field; `errors.Recommendations` is shown over the recommendations. A 409 shows the conflict notice and keeps what was typed. A save is never refused for what a record still needs (advice-records R18), and the form says so under "Save": "You can save an unfinished record and give it later."
 
@@ -337,9 +340,9 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, a
 | AR25 | The server part: the prefix `/advice-records` (S1) and the rich seed (S2), by their tests. |
 | AR27 | Accepted and landed 2026-12-23 ([advice-document.md](../features/advice-document.md) R35). The page of a given record shows the line "Document": the link for `Succeeded`, "Being made" for `Queued` and `Running`, "Could not be made" for `Failed`, and "No document was made for this record." for `null`. A withdrawn record shows the link when there is a file, with its sentence. A record in preparation shows no line. |
 | AR28 | Accepted and landed 2026-12-23 ([advice-document.md](../features/advice-document.md) R9, R35). "Make the document" is shown for `Failed` and for `null` on a given record, to a holder of `advice.manage` only; it sends the `POST`, reads the record again, and shows a 400 at the button. A ComplianceOfficer and a withdrawn record have no button. |
-| AR29 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R38). The form has the section "Projections" with the fields above. A goal or an account that another projection of the form names is not offered, and no return is chosen to start. A save sends `projections` with the whole document, and `errors.Projections` is shown over the section. |
-| AR30 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R26, R38). "Work it out" sends the preview and shows its answer, or the words of what is missing. Nothing of it is saved. |
-| AR31 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R32, R38). The page of a record shows the block "What this may lead to" for each projection, with its sentences, its table and its assumptions, or the words of its gaps; "Before this record can be given" lists the gaps, and "Give" is disabled while there are any. A ComplianceOfficer sees the block and no form. A record with no projection shows no block. |
+| AR29 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R38). The form has the section "Projections" with the fields above. A goal or an account that another projection of the form names is not offered, and no return is chosen to start. A save sends `projections` with the whole document, and `errors.Projections` is shown over the section. |
+| AR30 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R26, R38). "Work it out" sends the preview and shows its answer, or the words of what is missing. Nothing of it is saved. |
+| AR31 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R32, R38). The page of a record shows the block "What this may lead to" for each projection, with its sentences, its table and its assumptions, or the words of its gaps; "Before this record can be given" lists the gaps, and "Give" is disabled while there are any. A ComplianceOfficer sees the block and no form. A record with no projection shows no block. |
 
 ---
 
@@ -411,7 +414,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 - A nav group and a count, with the review reasons of advice (AD10).
 - The disclosure beside the give (AD7). The advice document on the page of a record has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted and landed 2026-12-23), and its rows AR27 and AR28.
-- The projection of a goal has its spec, [goal-projections.md](../features/goal-projections.md) (AD9; accepted 2026-12-23, not landed), and its rows AR29 to AR31. It is of a goal of the record and not of a recommendation.
+- The projection of a goal has its spec, [goal-projections.md](../features/goal-projections.md) (AD9; accepted and landed 2026-12-23), and its rows AR29 to AR31. It is of a goal of the record and not of a recommendation.
 - A read of the recommendations that may be named for an account (point 11).
 - A comparison of the portfolio as it was advised with the portfolio of today (AD10).
 
@@ -456,3 +459,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): the backend named in the rows above landed. No page rule changed |
 | 2026-12-23 | [advice-document.md](../features/advice-document.md): the line "Document" and the rows AR27 and AR28 landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Calls" gains the preview and the read of the assumptions, "The page of a record" the block "What this may lead to", "The form of a record" the section "Projections", "Words" the words of a projection, and the acceptance table the rows AR29 to AR31. "Still open" loses the projection. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](../features/goal-projections.md): AR29 to AR31 landed. The form also keeps in sight what can no longer be chosen, sends nothing while a figure is no number, and offers no projection while the fact find has no goal |

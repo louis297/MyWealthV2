@@ -501,3 +501,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R9, R10: the row of a closed day is the newest that is not late. R13: a closed day no longer changes with a late row |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R6: a return read from the stored valuations has the same understatement, and says so. §2 Out and "Still open": income not posted stays out |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | A new caller of the valuation of the day: a goal projection reads `total` and `complete` of each account that a person counts (its R13). No rule changed. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](goal-projections.md) | Landed. No rule changed |

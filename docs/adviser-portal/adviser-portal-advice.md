@@ -71,7 +71,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - A mark on the Customers list for a Customer with no fact find or no risk profile, and a filter (fact-finds R28; risk-profiles R32).
 - A fold of the lines of a fact find into one currency (fact-finds point 6).
 - A comparison of a part of the fact find with an answer of an assessment (risk-profiles R34).
-- A projection of a goal, which is on an advice record (AD9; [goal-projections.md](../features/goal-projections.md), accepted 2026-12-23, not landed), and a notice that a fact find or a profile is old (AD10).
+- A projection of a goal, which is on an advice record (AD9; [goal-projections.md](../features/goal-projections.md), accepted and landed 2026-12-23), and a notice that a fact find or a profile is old (AD10).
 - A draft of an assessment that is saved before it is recorded. The form keeps what was chosen while it is open and nowhere else.
 
 ---
@@ -320,7 +320,7 @@ Each point states the recommendation, which the sections above are written by, a
 - A mark and a filter on the Customers list (point 10).
 - A fold of the sums (fact-finds point 6).
 - A profile that is too old, and a fact find that changed after advice (AD10).
-- A projection beside the goals of the fact find. A projection is on an advice record ([goal-projections.md](../features/goal-projections.md) R27; accepted 2026-12-23, not landed), and none is shown here.
+- A projection beside the goals of the fact find. A projection is on an advice record ([goal-projections.md](../features/goal-projections.md) R27; accepted and landed 2026-12-23), and none is shown here.
 - An answer form that a Customer fills in (AD11).
 
 ---
@@ -356,3 +356,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the tab has a third section, and the section Fact find says "kept" and links the earlier versions. No row of this file changed. Accepted, not landed |
 | 2026-12-23 | Landed. "Tests" says where the tests are, and the suggested cuts are gone. No row changed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Out" and "Still open", a projection is on an advice record and none is shown beside the goals. No row changed. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](../features/goal-projections.md): landed. No row changed |

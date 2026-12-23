@@ -88,7 +88,7 @@ The firm and the Customer of [advice-records.md](advice-records.md) §1.1 and [a
 | 03:20:08 | The outbox job delivers the event. The handler finds the record `Given` and stores an execution of `customer-advice-document` with the trigger kind `Event`, the event key `{adviceRecordId}:Document` and the snapshot `{ customerId, adviceRecordId }`, and queues its job (R6, R7) |
 | 03:20:10 | The report job makes the PDF |
 
-The document has seven parts (R19 to R28): A record that keeps a goal projection has one more, 4a, "What this may lead to" (R43; accepted 2026-12-23, not landed).
+The document has seven parts (R19 to R28): A record that keeps a goal projection has one more, 4a, "What this may lead to" (R43; accepted and landed 2026-12-23).
 
 | Part | What it prints for Riley |
 | --- | --- |
@@ -147,7 +147,7 @@ What the example shows:
 - A document that is made again because something changed: a decision, a replacement, a withdrawal, a new version of the disclosure statement, a new fee schedule or a new name (R14).
 - A notice that a record was withdrawn or replaced, as a second document (point 9).
 - The decision of the Customer in the document. It comes after the give; the record holds it (advice-records R32).
-- The working out of a projection of a goal. The document prints the ones that the record keeps ([goal-projections.md](goal-projections.md); accepted 2026-12-23, not landed; R43).
+- The working out of a projection of a goal. The document prints the ones that the record keeps ([goal-projections.md](goal-projections.md); accepted and landed 2026-12-23; R43).
 - The answers of the risk questionnaire, the score and the ceiling. The Customer reads the assessment in the portal (risk-profiles R31).
 - The firm's notes about its own conduct, `conduct` and `understanding` (advice-records R15, R40).
 - A disclosure line written by the platform (R34), and sending the document: an email, a notice, or a mark that the Customer opened it (reports-roadmap F1; roadmap §7).
@@ -211,7 +211,7 @@ What the example shows:
 | --- | --- |
 | R15 | **What is read.** The generator takes the platform time as `readAt` and reads: (a) the advice record, as its staff item gives it (advice-records R37), with everything the give kept; (b) the version of the fact find that the record names, as its read gives it, with `missing` and the sums of its lines (advice-records R41), or none; (c) the name and the firm details of the Tenant (customer-statement R29 to R31) and the name of the Customer, as they are at `readAt`; (d) for each currency of the Tenant, the advisory fee schedule that applies on `givenOn` (advisory-fee-accrual R4), and for each quote currency the trade fee schedule whose `effectiveFrom` is the latest on or before `givenOn` (trade-fees R5, R7); (e) the version of the disclosure statement that is looked at as of `givenOn` (advice-disclosure R29), with its texts; (f) the version of the adviser statement, as of `givenOn`, of the person the record keeps as the Customer's Adviser (advice-records R27), when that person is an Adviser. It reads no price, no valuation, no balance, no assessment answer, no decision and no disclosure line. The projections it prints are part of (a) (R43). |
 | R16 | **Refusals.** Each ends the execution `Failed` with the failure kind `Refused` and the message, and writes no file (report-batches R15): the record is not found in the Tenant, or its Customer is not the Customer of the snapshot → `The advice record of this document was not found.`; the record is `InPreparation` → `This advice record is not given.`; the record is `Withdrawn` → `This advice record was withdrawn.` The first two cannot happen to an execution the handler or the route of R9 made; they are the checks every generator makes again (reports §2). |
-| R17 | **No figure is formed.** Every amount, weight, percentage and date the document prints is a field of what R15 reads: a kept field of the record, a field of the fact find version or a sum its read gives, a field of a schedule. The generator adds nothing up, works out no fee for a sum of money, and projects nothing (roadmap P8). A goal projection that it prints was worked out at the give, and every figure of it is a kept field of the record ([goal-projections.md](goal-projections.md) R36; accepted 2026-12-23, not landed). |
+| R17 | **No figure is formed.** Every amount, weight, percentage and date the document prints is a field of what R15 reads: a kept field of the record, a field of the fact find version or a sum its read gives, a field of a schedule. The generator adds nothing up, works out no fee for a sum of money, and projects nothing (roadmap P8). A goal projection that it prints was worked out at the give, and every figure of it is a kept field of the record ([goal-projections.md](goal-projections.md) R36; accepted and landed 2026-12-23). |
 | R18 | **Repeatable.** The record, the fact find version, a fee schedule in effect and a version of a statement never change (advice-records R31, R28; advisory-fee-accrual R7; advice-disclosure R5, R13). So a document that is made later, or made after a failure, has the same content as one made at the give, apart from three things read at `readAt`: its generation time, the firm block, and the name of the Customer. A trade fee schedule is the fourth case: one that was still pending on the given day can have been changed since (R26). |
 
 ### 4.4 What the PDF prints
@@ -270,8 +270,8 @@ The page contracts are [adviser-portal-advice-records.md](../adviser-portal/advi
 | --- | --- |
 | R40 | **Not in a log.** The event carries ids. The handler, the generator and the two routes log the ids of the Tenant, the Customer, the record and the execution, and no text of a record, of a fact find or of a statement. A failure message names the rule and no value (R16). |
 | R41 | **No claim.** No field, name or sentence of this spec says that the advice is suitable, that a document was given, received or read, or that the document meets a rule. `Succeeded` says that a file was made. `document` on a Customer's item says that a file can be downloaded. Statement 1 of R28 is the sentence of no claim that the item asks for (roadmap P6). |
-| R42 | **What later items find.** AD9 finds a part to add between parts 4 and 5, "What this may lead to", for a record that keeps a projection; a record given before AD9 keeps none and its document has no such part. AD10 finds nothing here: a review ends in a new record, which has a document of its own. AD11 finds the download as the place where a Customer could say that they read the advice. A later report made by an event for every Customer finds an event side that does not read the choice (R8). AD9 has its spec, [goal-projections.md](goal-projections.md) (accepted 2026-12-23, not landed), and its part is R43. |
-| R43 | **Part 4a, "What this may lead to"** (accepted 2026-12-23, not landed). The document of a record that keeps at least one goal projection has this part between part 4 and part 5: for each projection what the money counted towards a goal may be worth on the goal's day, in today's money, what that was worked out from and the assumptions behind it, then the statements about them. Its words, its table and the print of a rounded figure are those of [goal-projections.md](goal-projections.md) R35. It is printed from kept fields only (R15, R17). A record that keeps none, a record given before that spec landed among them, has no such part, and a document that exists is not made again. |
+| R42 | **What later items find.** AD9 finds a part to add between parts 4 and 5, "What this may lead to", for a record that keeps a projection; a record given before AD9 keeps none and its document has no such part. AD10 finds nothing here: a review ends in a new record, which has a document of its own. AD11 finds the download as the place where a Customer could say that they read the advice. A later report made by an event for every Customer finds an event side that does not read the choice (R8). AD9 has its spec, [goal-projections.md](goal-projections.md) (accepted and landed 2026-12-23), and its part is R43. |
+| R43 | **Part 4a, "What this may lead to"** (accepted and landed 2026-12-23). The document of a record that keeps at least one goal projection has this part between part 4 and part 5: for each projection what the money counted towards a goal may be worth on the goal's day, in today's money, what that was worked out from and the assumptions behind it, then the statements about them. Its words, its table and the print of a rounded figure are those of [goal-projections.md](goal-projections.md) R35. It is printed from kept fields only (R15, R17). A record that keeps none, a record given before that spec landed among them, has no such part, and a document that exists is not made again. |
 
 Policies: none added. On the report routes this report takes `advice.read`; the two new routes take `advice.manage` and `users.me`.
 
@@ -528,7 +528,7 @@ One glossary term is new, in [glossary.md](../glossary.md): **Advice document**.
 
 Still open, not this slice:
 
-- The projection of a goal as a part of the document has its spec: [goal-projections.md](goal-projections.md) (AD9; accepted 2026-12-23, not landed; R43)
+- The projection of a goal as a part of the document has its spec: [goal-projections.md](goal-projections.md) (AD9; accepted and landed 2026-12-23; R43)
 - The Customer's tick that they read it (AD11)
 - Sending the document, and a notice that one waits (reports-roadmap F1)
 - A document in bulk for the records given before (point 6)
@@ -598,3 +598,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | Landed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
 | 2026-12-23 | [goal-projections.md](goal-projections.md): a new rule R43, part 4a for a record that keeps a goal projection. R15, R17, R29 and R42 name it; §1 and §11 the eighth part. No other part changed. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](goal-projections.md): R43 landed. One year of spending is printed as "1 year" |

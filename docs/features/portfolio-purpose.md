@@ -697,7 +697,7 @@ Still open, not this slice:
 - An assignment that names advice, and whether one needs a portfolio with a purpose (AD5)
 - What a Customer reads about the portfolio of their account (AD4, AD6, AD8)
 - A review reason when the purpose or the weights change (AD10)
-- The assumed return of each risk profile has its spec: [goal-projections.md](goal-projections.md) (AD9; accepted 2026-12-23, not landed). It is a figure that the firm states for a profile, and none is read from a portfolio
+- The assumed return of each risk profile has its spec: [goal-projections.md](goal-projections.md) (AD9; accepted and landed 2026-12-23). It is a figure that the firm states for a profile, and none is read from a portfolio
 - The country of an asset, the credit rating of a debt security and the past return of a model (AD12)
 - The asset mix of what an account holds, and its pie graph (reports-roadmap F5)
 - A page for the asset categories in the Adviser Portal, for the TenantAdmin
@@ -773,3 +773,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md): landed. A Customer reads the description and the objective of a portfolio that was recommended to them, and the form of a purpose says so. No rule changed |
 | 2026-12-23 | [back-office-advice.md](../backoffice/back-office-advice.md): landed. The form of a new questionnaire names the portfolios whose suited profile it drops. No rule changed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md): "Still open", the assumed return of a risk profile has a spec. No return is read from a portfolio, its asset mix or its growth share. No rule changed. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](goal-projections.md): landed. No rule changed |
