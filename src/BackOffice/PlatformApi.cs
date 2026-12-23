@@ -91,6 +91,10 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(new { name, rowVersion, advice }, Json), cancellationToken);
 
+    public Task UpdateTenantAdviceReviewAsync(
+        Guid id, string name, string rowVersion, AdviceReviewSettingsItem adviceReview, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         ReadAsync<RiskQuestionnaireItem>(HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire", json: null, cancellationToken);
 

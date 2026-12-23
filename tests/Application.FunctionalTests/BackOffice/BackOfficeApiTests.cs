@@ -270,6 +270,33 @@ public class BackOfficeApiTests
         body.GetProperty("advice").GetProperty("adviceMonths").GetInt32().ShouldBe(6);
     }
 
+    /// <summary>Back-office-advice BO-A20, BO-A21: the group Review of advice, whole, with null for an empty number.</summary>
+    [Test]
+    public async Task AdviceReviewSettings_AreReadFromTheItem_AndSentAlone()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1",
+             "adviceReview":{"reviewMonths":6,"riskProfileMonths":null,"kinds":["FactFindChanged"]}}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.UpdateTenantAdviceReviewAsync(
+            TenantId, "North", "rv1", new AdviceReviewSettingsItem(null, 24, ["AssignedWithoutAdvice"]));
+
+        (item.AdviceReview!.ReviewMonths, item.AdviceReview.RiskProfileMonths).ShouldBe((6, null));
+        item.AdviceReview.Kinds.ShouldBe(["FactFindChanged"]);
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[1], "PUT", $"/tenants/{TenantId}");
+        var body = Body(api.Requests[1]);
+        body.EnumerateObject().Select(member => member.Name).ShouldBe(["name", "rowVersion", "adviceReview"], ignoreOrder: true);
+        body.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        body.GetProperty("adviceReview").GetRawText()
+            .ShouldBe("""{"reviewMonths":null,"riskProfileMonths":24,"kinds":["AssignedWithoutAdvice"]}""");
+    }
+
     /// <summary>Back-office-advice BO-A5, BO-A7: the current version and one by its number.</summary>
     [Test]
     public async Task RiskQuestionnaire_IsRead_TheCurrentOneAndAVersion()

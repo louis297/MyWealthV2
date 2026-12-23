@@ -9,6 +9,9 @@ public static class AdviceText
     /// <summary>The member of <c>errors</c> of the group Assignments (tenants R33).</summary>
     public const string SettingsMember = "Advice";
 
+    /// <summary>The member of <c>errors</c> of the group Review of advice (advice-review R34).</summary>
+    public const string ReviewSettingsMember = "";
+
     public const string NeedsAdvice = "Assign a portfolio only on advice";
 
     public const string NeedsAdviceNote =
@@ -53,6 +56,9 @@ public static class AdviceText
     /// <summary>BO-A3: asked before a Save that turns the setting on.</summary>
     public static string TurnOnQuestion(string tenant) =>
         $"Turn this on for {tenant}? From then the people of the firm can assign a portfolio only with advice. Check with the firm that it records its advice on the platform.";
+
+    /// <summary>BO-A22: asked before a Save that newly ticks the last checkbox.</summary>
+    public static string TurnOnAssignedWithoutAdviceQuestion(string tenant) => "";
 
     public static string Written(int version) =>
         $"Version {version} is now the firm's questionnaire. The assessments that exist are not changed.";
