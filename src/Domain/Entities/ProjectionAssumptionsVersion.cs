@@ -37,17 +37,59 @@ public class ProjectionAssumptionsVersion : BaseAuditableEntity
     public bool IsStarting => Number == StartingNumber;
 
     /// <summary>R5: version 1 of a Tenant, the starting assumptions.</summary>
-    public static ProjectionAssumptionsVersion Starting(int tenantId) => new();
+    public static ProjectionAssumptionsVersion Starting(int tenantId) => Create(
+        tenantId,
+        StartingNumber,
+        ProjectionAssumptionsContent.Starting,
+        ProjectionAssumptionsContent.Starting.Returns.Select(row => row.Profile!).ToList());
 
     /// <summary>R6, R7, R9: a version a person wrote, for the firm's current list of risk profiles. Content that cannot be stored
     /// throws a <see cref="DomainException"/>.</summary>
     public static ProjectionAssumptionsVersion Write(
-        int tenantId, int number, ProjectionAssumptionsContent content, IReadOnlyCollection<string> currentProfiles) => new();
+        int tenantId, int number, ProjectionAssumptionsContent content, IReadOnlyCollection<string> currentProfiles)
+    {
+        if (number <= StartingNumber)
+        {
+            throw new DomainException("Version 1 is the starting assumptions; a written version has a higher number.");
+        }
+
+        return Create(tenantId, number, content, currentProfiles);
+    }
 
     /// <summary>The returns in the order they were sent.</summary>
     public IReadOnlyList<ProjectionAssumptionReturn> ReturnsInOrder() => _returns.OrderBy(row => row.Position).ToList();
 
     /// <summary>R16: the return for the profile with <paramref name="name"/>, trimmed and without regard to case, or
     /// null.</summary>
-    public ProjectionAssumptionReturn? ReturnFor(string? name) => null;
+    public ProjectionAssumptionReturn? ReturnFor(string? name) =>
+        ProjectionAssumptionsContent.Normalise(name) is { } trimmed
+            ? _returns.SingleOrDefault(row => string.Equals(row.ProfileName, trimmed, StringComparison.OrdinalIgnoreCase))
+            : null;
+
+    private static ProjectionAssumptionsVersion Create(
+        int tenantId, int number, ProjectionAssumptionsContent content, IReadOnlyCollection<string> currentProfiles)
+    {
+        if (content.Refusals(currentProfiles).FirstOrDefault() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        var version = new ProjectionAssumptionsVersion
+        {
+            TenantId = tenantId,
+            Number = number,
+            Basis = ProjectionAssumptionsContent.Normalise(content.Basis),
+            InflationPercent = content.InflationPercent!.Value,
+            ContributionGrowthPercent = content.ContributionGrowthPercent!.Value,
+            SpendingReturnPercent = content.SpendingReturnPercent!.Value
+        };
+        version._returns.AddRange(content.Returns.Select((row, position) => ProjectionAssumptionReturn.Create(
+            tenantId, position, NameOnList(currentProfiles, row.Profile), row.Percent!.Value)));
+        return version;
+    }
+
+    /// <summary>R7: the name as the firm's list writes it.</summary>
+    private static string NameOnList(IReadOnlyCollection<string> currentProfiles, string? sent) =>
+        currentProfiles.First(name => string.Equals(
+            name, ProjectionAssumptionsContent.Normalise(sent), StringComparison.OrdinalIgnoreCase));
 }

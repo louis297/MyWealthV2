@@ -1,5 +1,11 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Exceptions;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.RiskProfiles;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Application.GoalProjections;
 
@@ -36,6 +42,13 @@ public class WriteProjectionAssumptionsCommand : IRequest
 
     public override string ToString() =>
         $"{nameof(WriteProjectionAssumptionsCommand)} {{ TenantId = {TenantId}, Replaces = {Replaces} }}";
+
+    internal ProjectionAssumptionsContent Content() => new(
+        Basis,
+        InflationPercent,
+        ContributionGrowthPercent,
+        SpendingReturnPercent,
+        (Returns ?? []).Select(row => new ProfileReturnEntry(row?.Profile, row?.Percent)).ToList());
 }
 
 /// <summary>Goal-projections R7: the return of a risk profile as sent.</summary>
@@ -47,8 +60,58 @@ public class ProfileReturnBody
     public decimal? Percent { get; init; }
 }
 
-public class WriteProjectionAssumptionsCommandHandler : IRequestHandler<WriteProjectionAssumptionsCommand>
+public class WriteProjectionAssumptionsCommandValidator : AbstractValidator<WriteProjectionAssumptionsCommand>
 {
-    public Task Handle(WriteProjectionAssumptionsCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public const string ReplacesMessage = "Replaces is required; send the number of the current version.";
+
+    public WriteProjectionAssumptionsCommandValidator()
+    {
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            // The names of the returns wait for the firm's list, which the handler reads.
+            foreach (var refusal in command.Content().Refusals())
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+
+            if (command.Replaces is null)
+            {
+                context.AddFailure(nameof(command.Replaces), ReplacesMessage);
+            }
+        });
+    }
+}
+
+public class WriteProjectionAssumptionsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<WriteProjectionAssumptionsCommand>
+{
+    public async Task Handle(WriteProjectionAssumptionsCommand request, CancellationToken cancellationToken)
+    {
+        var tenant = await RiskQuestionnaireReader.TenantAsync(db, currentUser, request.TenantId, cancellationToken);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.ClearTrackedChanges();
+
+            // R9: the lock lets two writes, a write and a give, and a write and a new list of risk profiles run one after the
+            // other.
+            await db.LockTenantAsync(tenant.Id, token);
+            var current = await CurrentProjectionAssumptions.ForWriteAsync(db, tenant.Id, token);
+            if (current.Number != request.Replaces)
+            {
+                throw new ConcurrencyException();
+            }
+
+            var content = request.Content();
+            var profiles = await CurrentRiskProfiles.NamesAsync(db, tenant.Id, token);
+            if (content.Refusals(profiles) is { Count: > 0 } refusals)
+            {
+                throw new Common.Exceptions.ValidationException(
+                    refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
+            }
+
+            db.ProjectionAssumptionsVersions.Add(
+                ProjectionAssumptionsVersion.Write(tenant.Id, current.Number + 1, content, profiles));
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
+    }
 }
