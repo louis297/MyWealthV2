@@ -35,10 +35,42 @@ public class GetAdviceReviewReasonsQueryValidator : AbstractValidator<GetAdviceR
     }
 }
 
-public class GetAdviceReviewReasonsQueryHandler
+public class GetAdviceReviewReasonsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetAdviceReviewReasonsQuery, PagedList<AdviceReviewReasonOfFirmDto>>
 {
-    public Task<PagedList<AdviceReviewReasonOfFirmDto>> Handle(
-        GetAdviceReviewReasonsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<AdviceReviewReasonOfFirmDto>> Handle(
+        GetAdviceReviewReasonsQuery request, CancellationToken cancellationToken)
+    {
+        // The validator refused every unknown name.
+        var statuses = ScreeningHitFilters.Names<AdviceReviewReasonStatus>(request.Status)!;
+        var kinds = ScreeningHitFilters.Names<AdviceReviewReasonKind>(request.Kind)!;
+        var adviserId = CustomerScope.AssignedAdviserInternalId(currentUser);
+        var query = db.AdviceReviewReasons.AsNoTracking()
+            .Where(reason => reason.TenantId == currentUser.TenantId
+                             && statuses.Contains(reason.Status)
+                             && kinds.Contains(reason.Kind)
+                             && db.Users.Any(user => user.Id == reason.CustomerId
+                                                     && (adviserId == null || user.AdviserId == adviserId)
+                                                     && (request.CustomerId == null || user.PublicId == request.CustomerId)));
+        var total = await query.CountAsync(cancellationToken);
+        var reasons = await query
+            .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        var customerIds = reasons.Select(reason => reason.CustomerId).Distinct().ToList();
+        var customers = await db.Users.AsNoTracking()
+            .Where(user => customerIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => new PersonRefDto(user.PublicId, user.Name), cancellationToken);
+        var view = await AdviceReviewReasonView.CreateAsync(db, reasons, cancellationToken);
+        return new PagedList<AdviceReviewReasonOfFirmDto>
+        {
+            Items = reasons
+                .Select(reason => new AdviceReviewReasonOfFirmDto(view.Item(reason), customers[reason.CustomerId]))
+                .ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = total
+        };
+    }
 }

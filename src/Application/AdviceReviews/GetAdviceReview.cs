@@ -10,9 +10,24 @@ namespace MyWealthV2.Application.AdviceReviews;
 [Authorize(Policy = Policies.AdviceRead)]
 public sealed record GetAdviceReviewQuery(Guid CustomerId) : IRequest<AdviceReviewDto>;
 
-public class GetAdviceReviewQueryHandler
+public class GetAdviceReviewQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetAdviceReviewQuery, AdviceReviewDto>
 {
-    public Task<AdviceReviewDto> Handle(GetAdviceReviewQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<AdviceReviewDto> Handle(GetAdviceReviewQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var open = await db.AdviceReviewReasons.AsNoTracking()
+            .Where(reason => reason.CustomerId == customer.Id && reason.Status == AdviceReviewReasonStatus.Open)
+            .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
+            .ToListAsync(cancellationToken);
+        var view = await AdviceReviewReasonView.CreateAsync(db, open, cancellationToken);
+        return new AdviceReviewDto(
+            open.Count > 0,
+            open.FirstOrDefault()?.RaisedAt,
+            null,
+            null,
+            open.Select(view.Item).ToList(),
+            [],
+            null);
+    }
 }

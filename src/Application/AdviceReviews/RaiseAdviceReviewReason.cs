@@ -31,9 +31,17 @@ public class RaiseAdviceReviewReasonCommandValidator : AbstractValidator<RaiseAd
     }
 }
 
-public class RaiseAdviceReviewReasonCommandHandler
+public class RaiseAdviceReviewReasonCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<RaiseAdviceReviewReasonCommand, Guid>
 {
-    public Task<Guid> Handle(RaiseAdviceReviewReasonCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Guid> Handle(RaiseAdviceReviewReasonCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var by = currentUser.Person!;
+        var reason = AdviceReviewReason.RaiseByPerson(
+            customer.TenantId!.Value, customer.Id, new AdvicePerson(by.Id, by.Name), request.Note, time.GetUtcNow());
+        db.AdviceReviewReasons.Add(reason);
+        await db.SaveChangesAsync(cancellationToken);
+        return reason.PublicId;
+    }
 }

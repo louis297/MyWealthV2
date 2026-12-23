@@ -77,9 +77,29 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
     /// About the Customer. No fact key: each is written.</summary>
     public static AdviceReviewReason RaiseByPerson(
-        int tenantId, int customerId, AdvicePerson by, string? note, DateTimeOffset at) =>
-        new();
+        int tenantId, int customerId, AdvicePerson by, string? note, DateTimeOffset at)
+    {
+        var reason = Raise(tenantId, customerId, AdviceReviewReasonKind.RaisedByPerson, null, null, at);
+        reason.RaisedByUserId = by.Id;
+        reason.RaisedByName = by.Name;
+        reason.Note = IsNote(note) ? note!.Trim() : throw new DomainException(NoteMessage);
+        return reason;
+    }
 
     /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
-    public static bool IsNote(string? note) => true;
+    public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
+
+    private static AdviceReviewReason Raise(
+        int tenantId, int customerId, AdviceReviewReasonKind kind, string? factKey, string? detailJson, DateTimeOffset at) =>
+        new()
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            Kind = kind,
+            FactKey = factKey,
+            DetailJson = detailJson,
+            RaisedAt = at,
+            Status = AdviceReviewReasonStatus.Open
+        };
 }

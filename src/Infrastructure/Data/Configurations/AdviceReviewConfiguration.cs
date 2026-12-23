@@ -12,6 +12,9 @@ public class AdviceReviewReasonConfiguration : IEntityTypeConfiguration<AdviceRe
         builder.ToTable("AdviceReviewReasons");
         builder.Property(reason => reason.PublicId).IsRequired();
         builder.HasIndex(reason => reason.PublicId).IsUnique();
+        builder.Property(reason => reason.Kind).HasConversion<byte>();
+        builder.Property(reason => reason.Status).HasConversion<byte>();
+        builder.Property(reason => reason.ClosedHow).HasConversion<byte?>();
         builder.Property(reason => reason.FactKey).HasMaxLength(AdviceReviewReason.FactKeyMaxLength);
         builder.Property(reason => reason.RaisedByName).HasMaxLength(AdviceReviewReason.NameMaxLength);
         builder.Property(reason => reason.Note).HasMaxLength(AdviceReviewReason.NoteMaxLength);
