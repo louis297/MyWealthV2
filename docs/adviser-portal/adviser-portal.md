@@ -3,7 +3,7 @@ title: Adviser Portal
 status: accepted
 language: en
 created: 2026-09-12
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - frontend-conventions.md
@@ -92,6 +92,7 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/customers/:id` | Same | Read-only detail. For a ComplianceOfficer the tabs Due diligence, Accounts (`/customers/:id/accounts`) and Bank accounts, read only, and from them the pages of an account, of a Transaction, of a withdrawal and of a transfer ([adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md); accepted 2026-12-18). |
 | `/customers/:id/edit` | Same | Rename; TenantAdmin may reassign. |
 | `/customers/:id/advice`, and under it the form of the fact find, the form and the page of a risk profile assessment, the form and the page of an advice record and the page of a version of the fact find | TenantAdmin, Adviser, ComplianceOfficer (read only) | The tab Advice ([adviser-portal-advice.md](adviser-portal-advice.md), [adviser-portal-advice-records.md](adviser-portal-advice-records.md); accepted and landed 2026-12-23) |
+| `/advice-reviews`, and `/customers/:id/advice/review` | TenantAdmin, Adviser, ComplianceOfficer (read only) | The advice review reasons in the caller's scope, and the review of one Customer's advice ([advice-review.md](../features/advice-review.md) R44, R45; accepted and landed 2026-12-24) |
 | `/advice-records` | TenantAdmin, Adviser, ComplianceOfficer | The advice records in the caller's scope ([adviser-portal-advice-records.md](adviser-portal-advice-records.md); accepted and landed 2026-12-23) |
 | `/advisers` | TenantAdmin | List. |
 | `/advisers/new` | TenantAdmin | Create. |

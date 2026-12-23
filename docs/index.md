@@ -16,9 +16,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | --- | --- | --- | --- |
 | 2026-12-24 | [Adviser Portal — Advice records and the advice of an assignment](adviser-portal/adviser-portal-advice-records.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-24 | [API design](api-design.md) | accepted | . |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
@@ -39,6 +41,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-24 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-24 | [Rebalance through orders](features/rebalances.md) | accepted | features |
+| 2026-12-24 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-24 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-24 | [Risk profiles](features/risk-profiles.md) | accepted | features |
 | 2026-12-24 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-24 | [Function plan](function-plan.md) | draft | . |
@@ -48,12 +52,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Documentation](README.md) | draft | . |
 | 2026-12-24 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
-| 2026-12-23 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
-| 2026-12-23 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
@@ -75,8 +77,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-23 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-23 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-23 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-23 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-23 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-23 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |

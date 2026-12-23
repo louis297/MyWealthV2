@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-04
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - compliance-role.md
   - due-diligence-file-and-register.md
@@ -351,3 +351,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R6: the fifth person, ComplianceOfficer `compliance-officer@localhost` (`Compliance Officer`), Active, with the password of R2; a run adds it where it is missing. Landed with the code |
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | R7: the asset category of the two simulated instruments, on a full run. Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | The row above landed as written. No rule changed |
+| 2026-12-24 | [advice-review.md](advice-review.md) | None of its rules: the review state of rich-demo-seed R41 is written on a full run only, and a top-up run writes none of it. Landed with the code |

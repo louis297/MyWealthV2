@@ -51,7 +51,7 @@ related:
 
 Item **AD10** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), step 10 of its §9: "review of advice". It is the last item of the roadmap's order. It answers the three points of the item's "Also decide", and it takes up what the specs before it left to it: [advice-records.md](advice-records.md) R29 and R44 (AD4), [advice-assignments.md](advice-assignments.md) R11 and R27 (AD5), [portfolio-purpose.md](portfolio-purpose.md) point 12 (AD3) and [risk-profiles.md](risk-profiles.md), "how long a profile is good for" (AD2). All of them have landed.
 
-Since AD4 a person of the firm gives an advice record, and the platform keeps what the advice rested on. After that day nothing looks at the advice again. The Customer changes jobs and the fact find is written anew, the firm states that a portfolio suits other risk profiles, two years pass: the record stays as it was given, the account follows its portfolio, and nobody is told. The regulator expects a firm that gives ongoing advice to think about how its advice stays suitable, and asks it to keep "details of any ongoing review of advice" (§11).
+Since AD4 a person of the firm gives an advice record, and the platform keeps what the advice rested on. Before this slice nothing looked at the advice again after that day. The Customer changes jobs and the fact find is written anew, the firm states that a portfolio suits other risk profiles, two years pass: the record stays as it was given, the account follows its portfolio, and nobody is told. The regulator expects a firm that gives ongoing advice to think about how its advice stays suitable, and asks it to keep "details of any ongoing review of advice" (§11).
 
 This slice adds four things:
 
@@ -64,7 +64,7 @@ A Customer who is **due for advice review** loses nothing: no flow reads a reaso
 
 New: six routes under `/users/customers/{customerId}/advice-review`; `GET /advice-review-reasons`; `adviceReview` on the Tenant; the recurring job `advice-review` on the new queue `advice`; one script with three tables and seven columns; in the Adviser Portal a nav item with its list, a line of "Waiting for someone", a Review page under the tab Advice and a line on the page of an advice record; in the Back Office a group on the page Advice of a Tenant; a step of the rich seed; five glossary terms. No permission, problem code, domain event, outbox event, port, setting of a host or AppHost resource. One heading of the Customer Portal changes (R48). No change to a report or the simulator.
 
-**Status is `accepted` (2026-12-24), not landed.** It is a build contract. The twenty-eight points of §11 were confirmed as recommended on 2026-12-24, and checking the spec against the code and the pages changed three things, which "Found at acceptance" in §11 names. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-24), landed 2026-12-24.** It is a build contract. Where the code and its tests are: §12. The twenty-eight points of §11 were confirmed as recommended on 2026-12-24, and checking the spec against the code and the pages changed three things, which "Found at acceptance" in §11 names. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" changed when it landed.
 
 Nothing in this spec claims that advice which was reviewed here is still suitable, that a firm which closes its reasons meets the Financial Markets Conduct Act 2013 or the code of conduct, or that a Customer with no open reason needs no advice (roadmap P1, P6). A reason says that a fact the platform holds has changed or that a day has come. A status says what a person of the firm did.
 
@@ -72,7 +72,7 @@ Nothing in this spec claims that advice which was reviewed here is still suitabl
 
 ## 1. Summary
 
-| | Today | After this slice |
+| | Before this slice | After this slice |
 | --- | --- | --- |
 | A reason to look at given advice again | Not held | An **advice review reason** of the Customer: its kind, what it is about, what raised it and when (R5, R11 to R20) |
 | Who finds a reason | Nobody | The `worker`, once a day; a person, for one Customer at once; a person who writes one by hand (R20, R22 to R24) |
@@ -618,9 +618,9 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 | Application.FunctionalTests | `RichSeed/` (extended), `ShowcaseSeed/` (the full run only) | R49: the open reason of the check, the reason by hand with its decision, and nothing for the first Customer; the top-up run writes none |
 | Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/AdviceReviewSchemaTests`, `AppliedSchema/AdviceReviewJobTests` | The new tables, keys and CHECKs; the tenant composite keys; two reasons of one Customer, kind and key refused; a person's reason with a key refused; a closed row without who refused; the values the script gave the Tenants it met. The job registered once on the queue `advice` with its cron |
 | Adviser Portal (vitest) | The shell, the Dashboard, `AdviceReviewsPage`, `AdviceReviewPage`, the tab Advice, the page of a record, the section Portfolio | R43 to R46: the item, its count and the eight calls; the line of the panel, for an Adviser two lines; the list with its filters; the Review page with each kind in words, the three actions and none for a ComplianceOfficer; the form of the decision with its statement, the empty case, a 400 and a 409; the line on the tab, on a record and under an advice link; the sentence of a kept version of the fact find |
-| Back Office (vitest) | The page Advice of a Tenant | R47: the group with its seven fields, its Save, the question for `AssignedWithoutAdvice`, a 400 and a 409 |
+| Application.FunctionalTests | `BackOffice/AdviceReviewSettingsFormTests`, `BackOffice/BackOfficeAdviceTests`, `BackOffice/BackOfficeApiTests` | R47: the group with its seven fields, its Save, the question for `AssignedWithoutAdvice`, a 400 and a 409 |
 
-No Simulator.Tests: the simulator does not change. One Customer Portal test changes with the heading of R48. The new functional fixtures are `[Parallelizable]`. The pages are looked at in a browser, in both themes, before the slice lands.
+No Simulator.Tests: the simulator does not change. One Customer Portal test changes with the heading of R48. The new functional fixtures are `[Parallelizable]`. The pages of the Adviser Portal were looked at in a browser, in both themes and at 390 pixels, before the slice landed, with the calls answered from fixtures and not from the rich seed.
 
 ---
 
@@ -722,6 +722,16 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Advice review r
 - **advice-records R44 said that AD10 compares `givenOn` with the firm's interval.** It does, and also the day of the latest decision.
 - **The FMA's guidance on discretionary services is not held.** The licensing guide points to it for investor reviews and for the scope of incidental advice. It is on the list of what is missing in `laws/INDEX.md`.
 
+### Found while building
+
+- **The key of R16 and R17 is a hash.** Ten names of 100 characters do not fit a key of 200, so the last part of the key is the SHA-256 of the sorted names in one case, or of the sorted Instruments with their weights.
+- **`AdviceNotInForce` keeps its record as information only.** It is about the assignment. A give and a withdrawal that close the reasons about a record leave it open, and so does the count that the dialog "Give" shows.
+- **`Ended` does not say what ended.** For a reason about a record and an assignment the read cannot tell a withdrawal from a removal, so the page says "Closed when the advice was withdrawn or the portfolio was taken off the account".
+- **The account of a reason opens where the reader finds the reasons**: Settings, and Holdings for a ComplianceOfficer, who has no tab Settings.
+- **The sentence that says how to close a reason is shown only while one is open**, and only to a person who may write.
+- **The Back Office is tested with NUnit** under `tests/Application.FunctionalTests/BackOffice/`. §10 named vitest until the landing.
+- **Each FK column of the two tables has an index**, also the ones §6 did not name.
+
 Still open, not this slice:
 
 - What a Customer reads of a review (point 24), and a notice to anyone
@@ -736,37 +746,33 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-The repository should build after each commit. Agents split each line into red then green.
-
-1. The script `0102_advice_review.sql` and the mapping of its tables and columns.
-2. The advice review settings of a Tenant: the starting values, the tenant writes and reads.
-3. A reason and the review read: a reason a person raises; the reasons of a Customer; the list of the firm.
-4. The next review day and `ScheduledReview`, with the check on demand, the records that are looked at and `checkedAt`.
-5. `FactFindChanged`, `RiskProfileChanged`, `AssessmentWithdrawn` and `RiskProfileAge`, with the Tenant's `kinds` and months.
-6. `AssignedWithoutAdvice` and `AdviceNotInForce`.
-7. `SuitedProfilesChanged` and `PortfolioWeightsChanged`.
-8. The no-new-advice decision: the note, an empty list, what it keeps, the kept version of the fact find, the last review, the list of decisions.
-9. A give closes: the reasons about the replaced record and about the Customer.
-10. A new advice line closes; a withdrawal and a removed assignment close.
-11. The job `advice-review` on the queue `advice`.
-12. A Customer who is due stops nothing; the Customer's reads, unchanged; nothing of a note in a log, an event or another item.
-13. The prefix `/advice-review-reasons` on the Adviser Portal BFF.
-14. The Back Office group "Review of advice".
-15. The Adviser Portal: the nav item with its count, the line of "Waiting for someone" and the list.
-16. The Adviser Portal: the Review page with its three actions, and the lines on the tab Advice, on a record and on an account.
-17. The rich seed. Then the landing: the docs of §13.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script (§6) | `database/schema/0102_advice_review.sql`; `src/Infrastructure/Data/Configurations/AdviceReviewConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/AdviceReviewSchemaTests.cs`, `AppliedSchema/TenantCompositeKeysSchemaTests.cs` |
+| The advice review settings (R34 to R36, R42) | `src/Domain/AdviceReviews/AdviceReviewSettings.cs`; `src/Application/Tenants/AdviceReviewRule.cs` | unit `Entities/TenantAdviceReviewSettingsTests.cs`; functional `Tenants/TenantAdviceReviewSettingsTests.cs` |
+| A reason, and one that a person raises (R5, R7, R20) | `src/Domain/Entities/AdviceReviewReason.cs`; `src/Application/AdviceReviews/RaiseAdviceReviewReason.cs` | unit `AdviceReviews/AdviceReviewReasonTests.cs`, `AdviceReviews/AdviceReviewValidatorTests.cs`; functional `AdviceReviews/RaiseAdviceReviewReasonTests.cs` |
+| The reads (R8, R37 to R40) | `src/Application/AdviceReviews/GetAdviceReview.cs`, `GetCustomerAdviceReviewReasons.cs`, `GetNoNewAdviceDecisions.cs`, `GetAdviceReviewReasons.cs`, `AdviceReviewReader.cs`, `AdviceReviewReasonView.cs`; `src/Web/Endpoints/AdviceReviews.cs`, `AdviceReviewReasons.cs` | functional `AdviceReviews/AdviceReviewReadsTests.cs`, `AdviceReviews/GetAdviceReviewReasonsTests.cs` |
+| The check and its nine kinds (R6, R11 to R19, R22, R24, R25) | `src/Domain/AdviceReviews/AdviceReviewSchedule.cs`, `PortfolioComparison.cs`; `src/Application/AdviceReviews/AdviceReviewChecks.cs`, `CheckAdviceReview.cs` | unit `AdviceReviews/AdviceReviewScheduleTests.cs`, `AdviceReviews/PortfolioComparisonTests.cs`; functional `AdviceReviews/AdviceReviewCheckTests.cs`, `AdviceReviews/AdviceReviewAssignmentTests.cs` |
+| The job (R23) | `src/Application/AdviceReviews/RunAdviceReviewChecks.cs`; `src/Infrastructure/AdviceReviews/AdviceReviewJob.cs`; `src/Worker/Program.cs` | functional `AdviceReviews/AdviceReviewJobTests.cs`; integration `AppliedSchema/AdviceReviewJobTests.cs` |
+| New advice, a new line and what ends (R26 to R28) | `src/Application/AdviceReviews/AdviceReviewClosings.cs`, called from `src/Application/AdviceRecords/` and `src/Application/Portfolios/Commands/` | functional `AdviceReviews/AdviceReviewClosingTests.cs` |
+| The no-new-advice decision (R29 to R33) | `src/Domain/Entities/NoNewAdviceDecision.cs`; `src/Application/AdviceReviews/DecideNoNewAdvice.cs` | unit `AdviceReviews/NoNewAdviceDecisionTests.cs`; functional `AdviceReviews/NoNewAdviceDecisionTests.cs` |
+| Nothing is stopped, nothing is told (R9, R41, R50, R51) | — | functional `AdviceReviews/AdviceReviewStopsNothingTests.cs`, `AdviceReviews/AdviceReviewPrivacyTests.cs` |
+| The Adviser Portal (R43 to R46) | `src/AdviserPortal/src/features/adviceReview/`; `src/BffAdviserPortal/ApiProxy.cs` | vitest `features/adviceReview/`, `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx`; functional `Bff/BffApiTests.cs` |
+| The Back Office (R47) | `src/BackOffice/Components/Pages/TenantAdvice.razor`, `AdviceReviewSettingsForm.cs` | functional `BackOffice/AdviceReviewSettingsFormTests.cs`, `BackOffice/BackOfficeAdviceTests.cs`, `BackOffice/BackOfficeApiTests.cs` |
+| The Customer Portal (R48) | `src/CustomerPortal/src/features/advice/FactFindVersionPage.tsx` | vitest `features/advice/FactFindVersionPage.test.tsx` |
+| The rich seed (R49) | `src/Infrastructure/Data/RichSeeding/RichSeedAdviceRecords.cs` | functional `RichSeed/RichSeedWholeRunTests.cs`, with `RichSeed/RichSeedAdviceRecordChecks.cs` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-24). The parts marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-24). The parts marked "with the code" changed when it landed, on the same day.
 
 | Doc | Change |
 | --- | --- |
-| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 10 and AD10: its spec and what it decides. §5.1: day 372, in the words of R32. §8: Q5 names R30. §10: the documents the item touches. §11: what was read again of S1, S4, S5, S9, S11, S12 and S13. With the code: §1.1, §3 and the first paragraph, every item of the order is built |
+| [advice-roadmap.md](../roadmaps/advice-roadmap.md) | §9 row 10 and AD10: its spec and what it decides. §5.1: day 372, in the words of R32. §8: Q5 names R30. §10: the documents the item touches. §11: what was read again of S1, S4, S5, S9, S11, S12 and S13. With the code: §1.1, §1.4 and the first paragraph, every item of the order is built |
 | [advice-records.md](advice-records.md) | R25, R35: a give and a withdrawal close advice review reasons. R28: a no-new-advice decision keeps a version too. R29: a withdrawn assessment raises a reason. R44: what AD10 is. R47: a job reads advice records. §2 "Out": the review has its spec. History row |
 | [advice-assignments.md](advice-assignments.md) | R9, R16: a new line and a removal close advice review reasons. R11: what a change of the weights and of the purpose raises. R25: a job reads the links. R27: what AD10 does with the status. §2 "Out". History row |
 | [fact-finds.md](fact-finds.md) | R5: a version that a no-new-advice decision looked at is kept too. "Still open". History row |
@@ -781,7 +787,7 @@ Each doc was changed in place when this spec was accepted (2026-12-24). The part
 | [architecture.md](../architecture.md) | §10: the queue `advice` and its job. Change log |
 | [api-design.md](../api-design.md) | §3.1: what `advice.read` and `advice.manage` cover. §6: the Customers row and the new resource. §7.3: `adviceReview` on the Tenant. §7.4: the routes, the items, the cases. Change log. No permission and no code |
 | [domain-model.md](../domain-model.md) | A new section, §8.48, for the advice review reason, the no-new-advice decision and the settings of a Tenant. §4.1: the settings. Change log |
-| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section, §11.45, for the tables and columns. Change log |
+| [database-design.md](../database-design.md) | §9: the script. A new section, §11.45, for the tables and columns. Change log |
 | [glossary.md](../glossary.md) | The five terms: accepted. "Review reason", "Due for review", "No-update decision", "Review check": each names its advice counterpart under "not". "Advice record", "Advice link", "Advice settings", "Version (of a fact find)", "Risk profile assessment": one clause each |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The first: the allow-list gains `/advice-review-reasons`, and the route table the new routes under `/users`. The second: the routes under `/users`, for which `webapi` answers 403. No allow-list change there |
@@ -807,3 +813,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-24 | — | Accepted. The twenty-eight points of §11 confirmed as recommended; the docs of §13 changed. R31, R45, R48, R49, §10 and §13 changed by the check against the code and the pages: "Found at acceptance" added to §11 |
+| 2026-12-24 | — | Landed. §12 says where the code and its tests are, in the place of the suggested commits. §10: the Back Office is tested with NUnit. "Found while building" added to §11. No rule changed |

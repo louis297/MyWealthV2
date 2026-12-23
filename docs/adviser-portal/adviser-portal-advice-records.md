@@ -76,8 +76,8 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 **Out**
 
-- The disclosure (AD7). No page of this cut has a place for it yet. The review reasons of advice (AD10) have their pages in "The review of advice" ([advice-review.md](../features/advice-review.md); accepted 2026-12-24, not landed). The advice document (AD8) has its line on the page of a record since 2026-12-23 (AR27, AR28), and the projection of a goal (AD9) its block and its section of the form (AR29 to AR31; accepted and landed 2026-12-23).
-- A count on the nav, and a line in "Waiting for someone". Nothing of an advice record waits for a second person (advice-records R3). The item Advice reviews has both ([advice-review.md](../features/advice-review.md) R43; accepted 2026-12-24, not landed).
+- The disclosure (AD7). No page of this cut has a place for it yet. The review reasons of advice (AD10) have their pages in "The review of advice" ([advice-review.md](../features/advice-review.md); accepted and landed 2026-12-24). The advice document (AD8) has its line on the page of a record since 2026-12-23 (AR27, AR28), and the projection of a goal (AD9) its block and its section of the form (AR29 to AR31; accepted and landed 2026-12-23).
+- A count on the nav, and a line in "Waiting for someone". Nothing of an advice record waits for a second person (advice-records R3). The item Advice reviews has both ([advice-review.md](../features/advice-review.md) R43; accepted and landed 2026-12-24).
 - A filter of the portfolios by a suited profile in the form of a recommendation, and any order of the portfolios by the Customer's profile (point 6).
 - The advice settings of a Tenant as a form: [back-office-advice.md](../backoffice/back-office-advice.md). This portal reads them.
 - What the Customer reads: [customer-portal-advice.md](../customer-portal/customer-portal-advice.md).
@@ -96,8 +96,8 @@ Routes in **bold** are new.
 | **`/customers/:id/advice/records/:recordId/edit`** | TenantAdmin, Adviser | The form of a record in preparation |
 | **`/customers/:id/advice/fact-find/versions/:number`** | as the tab Advice | One version of the fact find |
 | **`/advice-records`** | TenantAdmin, Adviser, ComplianceOfficer | The records in the caller's scope |
-| **`/advice-reviews`** | TenantAdmin, Adviser, ComplianceOfficer | The advice review reasons in the caller's scope ([advice-review.md](../features/advice-review.md) R44; accepted 2026-12-24, not landed) |
-| **`/customers/:id/advice/review`** | as the tab Advice | The review of one Customer's advice ([advice-review.md](../features/advice-review.md) R45; accepted 2026-12-24, not landed) |
+| **`/advice-reviews`** | TenantAdmin, Adviser, ComplianceOfficer | The advice review reasons in the caller's scope ([advice-review.md](../features/advice-review.md) R44; accepted and landed 2026-12-24) |
+| **`/customers/:id/advice/review`** | as the tab Advice | The review of one Customer's advice ([advice-review.md](../features/advice-review.md) R45; accepted and landed 2026-12-24) |
 | `/customers/:id/advice` | as today | Gains the section Advice records |
 | `/accounts/:id/settings` | as today | The section Portfolio |
 | `/accounts/:id/holdings` | as today | For a ComplianceOfficer, the block Portfolio and advice |
@@ -132,7 +132,7 @@ Routes in **bold** are new.
 | `POST /accounts/{id}/portfolio` | Assign | With `recommendationId` and `adviceNote` |
 | `POST /accounts/{id}/portfolio/advice` | "Link advice" | |
 | `POST /orders` | Place order | With `adviceRecordId` when one is chosen |
-| `GET C/advice-review` | The tab Advice; the Review page; the page of a record that is given; the section Portfolio of an account and the block Portfolio and advice | Whether the Customer is due, the open reasons, the records that are looked at with their days ([advice-review.md](../features/advice-review.md) R37; accepted 2026-12-24, not landed) |
+| `GET C/advice-review` | The tab Advice; the Review page; the page of a record that is given; the section Portfolio of an account and the block Portfolio and advice | Whether the Customer is due, the open reasons, the records that are looked at with their days ([advice-review.md](../features/advice-review.md) R37; accepted and landed 2026-12-24) |
 | `GET C/advice-review/reasons?status=Closed&page=&pageSize=20`, `GET C/advice-review/decisions?page=&pageSize=20` | The Review page, when "Closed reasons" or "Past decisions" is opened | Newest first |
 | `POST C/advice-review/reasons`, `POST C/advice-review/check`, `POST C/advice-review/decisions` | "Raise a reason", "Check now", "No new advice" | `{ note }`; an empty body; `{ reasons, note }` |
 | `GET /advice-review-reasons?status=&kind=&page=&pageSize=20` | The list | Needs the BFF prefix of "Server part" |
@@ -166,7 +166,7 @@ Only one thing of this cut has a tone: the list "Before this record can be given
 
 On the tab Advice, under Risk profile. A table from `GET C/advice-records`, in the order of the read: Title, Status, Given on, By, Recommendations (their number, with the short words of the distinct profile matches), Decision. A row opens the page of the record. With none: "No advice record yet." For a person who may write: "New advice record".
 
-The section Fact find of the tab gains, from `kept` and `versions`: "Advice or a review of advice rests on this version. The next change starts version <n+1>." while `kept` is `true` (a no-new-advice decision keeps a version too: [advice-review.md](../features/advice-review.md) R31, R45; accepted 2026-12-24, not landed; until it lands the sentence reads "Advice rests on this version."), and a line "Earlier versions:" with a link for each kept version that is not the working one.
+The section Fact find of the tab gains, from `kept` and `versions`: "Advice or a review of advice rests on this version. The next change starts version <n+1>." while `kept` is `true` (a no-new-advice decision keeps a version too: [advice-review.md](../features/advice-review.md) R31, R45; accepted and landed 2026-12-24), and a line "Earlier versions:" with a link for each kept version that is not the working one.
 
 ## The page of a record
 
@@ -288,7 +288,7 @@ On Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)):
 
 ## The review of advice
 
-[advice-review.md](../features/advice-review.md) (accepted 2026-12-24, not landed) puts its pages in this cut. Its rules R43 to R46 say what each page does, and its §9 holds the words: each kind of reason in words, how a reason was closed, the sentences of the Review page, the form "No new advice" with the statement that is kept, and the tones. This section says where the pages are.
+[advice-review.md](../features/advice-review.md) (accepted and landed 2026-12-24) puts its pages in this cut. Its rules R43 to R46 say what each page does, and its §9 holds the words: each kind of reason in words, how a reason was closed, the sentences of the Review page, the form "No new advice" with the statement that is kept, and the tones. This section says where the pages are.
 
 - **The nav and the Dashboard.** The item **Advice reviews**, `/advice-reviews`, in the group Customers and accounts after Advice records, for a TenantAdmin, an Adviser and a ComplianceOfficer, with the count of the open reasons in the caller's scope. A line **Advice reviews** in "Waiting for someone", fifth, after Alerts, for a TenantAdmin and an Adviser (R43).
 - **The list.** `/advice-reviews`: Customer, Reason, About, Raised, Status; the filters Status, which opens on Open, and Reason; no action (R44). With no row under "Open" and no other filter: "No advice is due for review."; under another filter "No reason matches these filters." and "Clear filters".
@@ -329,7 +329,7 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves each of the six, a
 
 ### S3. The prefix `/advice-review-reasons`
 
-Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R43). [bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3: the allow-list of the Adviser Portal BFF gains `/advice-review-reasons` (`GET`; `advice.read`). The list and the count call it. The routes of one Customer's review are under `/users`, which the list has. Test, written first, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /advice-review-reasons`.
+Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R43). [bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3: the allow-list of the Adviser Portal BFF gains `/advice-review-reasons` (`GET`; `advice.read`). The list and the count call it. The routes of one Customer's review are under `/users`, which the list has. Test, written first, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /advice-review-reasons`.
 
 ---
 
@@ -338,7 +338,7 @@ Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md
 | ID | Behaviour |
 | --- | --- |
 | AR1 | The tab Advice shows the section Advice records under Risk profile, with the columns as written, "No advice record yet." with none, and "New advice record" only for a person who may write. |
-| AR2 | The section Fact find shows the sentence of a kept version while `kept` is `true`, and a link for each earlier kept version. The page of a version shows the version with its sentence and no action. With [advice-review.md](../features/advice-review.md) (R45; accepted 2026-12-24, not landed) both sentences say "advice or a review of advice". |
+| AR2 | The section Fact find shows the sentence of a kept version while `kept` is `true`, and a link for each earlier kept version. The page of a version shows the version with its sentence and no action. Both sentences say "advice or a review of advice" ([advice-review.md](../features/advice-review.md) R45; accepted and landed 2026-12-24). |
 | AR3 | The page of a record shows the heading, the scope, what it rests on, the recommendations, the other advice and the firm's notes with their sentence. For a record in preparation it says that what it rests on is as it is now. |
 | AR4 | A record in preparation shows "Before this record can be given" with the words of every name of `missing` of the record and of each recommendation, and "Nothing is missing" with none, with the sentence that says what that does not mean. |
 | AR5 | A card shows the sentence of its profile match in the words of "Words". For `NotNamed` it shows the reason, or the words of the gap. No match is drawn in a tone. |
@@ -368,15 +368,15 @@ Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md
 | AR29 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R38). The form has the section "Projections" with the fields above. A goal or an account that another projection of the form names is not offered, and no return is chosen to start. A save sends `projections` with the whole document, and `errors.Projections` is shown over the section. |
 | AR30 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R26, R38). "Work it out" sends the preview and shows its answer, or the words of what is missing. Nothing of it is saved. |
 | AR31 | Accepted and landed 2026-12-23 ([goal-projections.md](../features/goal-projections.md) R32, R38). The page of a record shows the block "What this may lead to" for each projection, with its sentences, its table and its assumptions, or the words of its gaps; "Before this record can be given" lists the gaps, and "Give" is disabled while there are any. A ComplianceOfficer sees the block and no form. A record with no projection shows no block. |
-| AR32 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R43). The nav shows the item Advice reviews in the group Customers and accounts, after Advice records, to the three roles, with the count of `GET /advice-review-reasons?status=Open&pageSize=1` when it is above 0. The shell then sends eight count calls for a TenantAdmin and two for an Adviser. "Waiting for someone" has the line Advice reviews, fifth, with that count, for a TenantAdmin and an Adviser. |
-| AR33 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R44). `/advice-reviews` lists the reasons with the columns as written and each kind in the words of its §9; the two filters are kept in the address and sent as written; the list opens on Open and has no action. |
-| AR34 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R45). The tab Advice shows the line of the review above its sections, in the tone `attention` while the Customer is due. |
-| AR35 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R45). The Review page shows the summary, the records that are looked at with their days, the risk profile with its day, and each open reason in words with its link; a reason about a record offers "Replace with new advice". "Check now" sends the check and reads the page and the count again. |
-| AR36 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R20, R45). "Raise a reason" sends the note and reads the page and the count again; a 400 is shown in the dialog. |
-| AR37 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R29 to R32, R45). The form "No new advice" lists the open reasons, all ticked, takes the note and shows the statement that is kept; with no open reason it has no list and says what recording a review does; it is not shown for a Customer with no reason and no advice that is looked at. It sends `{ reasons, note }`. A 400 is shown at its field, and a 409 with its sentence, after which the page is read again. |
-| AR38 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R45). A ComplianceOfficer reads the list, the line and the Review page and sees none of the three actions. The past decisions and the closed reasons open on demand, each with the pager. |
-| AR39 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R46). The page of a record that is looked at shows the line "Review" with its days and the open reasons about it. The form of a record and the dialog "Give" say how many open reasons the give closes, when there are any. |
-| AR40 | Accepted 2026-12-24, not landed ([advice-review.md](../features/advice-review.md) R46). The section Portfolio of an account, and the block Portfolio and advice, show each open reason about the assignment under the advice link. |
+| AR32 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R43). The nav shows the item Advice reviews in the group Customers and accounts, after Advice records, to the three roles, with the count of `GET /advice-review-reasons?status=Open&pageSize=1` when it is above 0. The shell then sends eight count calls for a TenantAdmin and two for an Adviser. "Waiting for someone" has the line Advice reviews, fifth, with that count, for a TenantAdmin and an Adviser. |
+| AR33 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R44). `/advice-reviews` lists the reasons with the columns as written and each kind in the words of its §9; the two filters are kept in the address and sent as written; the list opens on Open and has no action. |
+| AR34 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R45). The tab Advice shows the line of the review above its sections, in the tone `attention` while the Customer is due. |
+| AR35 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R45). The Review page shows the summary, the records that are looked at with their days, the risk profile with its day, and each open reason in words with its link; a reason about a record offers "Replace with new advice". "Check now" sends the check and reads the page and the count again. |
+| AR36 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R20, R45). "Raise a reason" sends the note and reads the page and the count again; a 400 is shown in the dialog. |
+| AR37 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R29 to R32, R45). The form "No new advice" lists the open reasons, all ticked, takes the note and shows the statement that is kept; with no open reason it has no list and says what recording a review does; it is not shown for a Customer with no reason and no advice that is looked at. It sends `{ reasons, note }`. A 400 is shown at its field, and a 409 with its sentence, after which the page is read again. |
+| AR38 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R45). A ComplianceOfficer reads the list, the line and the Review page and sees none of the three actions. The past decisions and the closed reasons open on demand, each with the pager. |
+| AR39 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R46). The page of a record that is looked at shows the line "Review" with its days and the open reasons about it. The form of a record and the dialog "Give" say how many open reasons the give closes, when there are any. |
+| AR40 | Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md) R46). The section Portfolio of an account, and the block Portfolio and advice, show each open reason about the assignment under the advice link. |
 
 ---
 
@@ -395,10 +395,13 @@ The portal tests of `src/AdviserPortal` are the executable form of the rows.
 | AR21 | `features/orders/PlaceOrderPage.test.tsx`, `Orders.test.tsx` |
 | AR22, AR26 | `app/complianceOfficer.test.tsx`; `features/accounts/HoldingsTab.test.tsx`, as a ComplianceOfficer and as an Adviser |
 | AR23 | `features/advice/AdviceBrowser.test.tsx` |
-| AR24 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice` and of the Assign control for the words, and for a sort or a filter of portfolios |
+| AR24 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice`, of `features/adviceReview` and of the Assign control for the words, and for a sort or a filter of portfolios |
 | AR25 | Functional tests: "Server part" |
 | AR27, AR28 | `features/advice/AdviceRecordDocument.test.tsx` |
-| AR32–AR40 | Not written yet ([advice-review.md](../features/advice-review.md) §10): the shell and the Dashboard, `AdviceReviewsPage`, `AdviceReviewPage`, the tab Advice, the page of a record and the section Portfolio |
+| AR32 | `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx` |
+| AR33 | `features/adviceReview/AdviceReviewsPage.test.tsx` |
+| AR35–AR38 | `features/adviceReview/AdviceReviewPage.test.tsx`; for the ComplianceOfficer also `app/complianceOfficer.test.tsx` |
+| AR34, AR39, AR40 | `features/adviceReview/AdviceReviewLines.test.tsx` |
 
 What the server decides is not proved here: the profile match, what a record needs, what a give keeps, which recommendation may be named, the gate of the setting.
 
@@ -447,11 +450,11 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Still open
 
-- The review reasons of advice (AD10) have their spec, [advice-review.md](../features/advice-review.md) (accepted 2026-12-24, not landed), and their rows AR32 to AR40: a nav item with a count, a list, a Review page under the tab Advice.
+- The review reasons of advice (AD10) have their spec, [advice-review.md](../features/advice-review.md) (accepted and landed 2026-12-24), and their rows AR32 to AR40: a nav item with a count, a list, a Review page under the tab Advice.
 - The disclosure beside the give (AD7). The advice document on the page of a record has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted and landed 2026-12-23), and its rows AR27 and AR28.
 - The projection of a goal has its spec, [goal-projections.md](../features/goal-projections.md) (AD9; accepted and landed 2026-12-23), and its rows AR29 to AR31. It is of a goal of the record and not of a recommendation.
 - A read of the recommendations that may be named for an account (point 11).
-- A comparison of the portfolio as it was advised with the portfolio of today, side by side on a page. The check of AD10 compares the suited profiles and the target lines and raises a reason ([advice-review.md](../features/advice-review.md) R16, R17; accepted 2026-12-24, not landed); the page of a record still shows the portfolio as it was, with a link to the portfolio of today.
+- A comparison of the portfolio as it was advised with the portfolio of today, side by side on a page. The check of AD10 compares the suited profiles and the target lines and raises a reason ([advice-review.md](../features/advice-review.md) R16, R17; accepted and landed 2026-12-24); the page of a record still shows the portfolio as it was, with a link to the portfolio of today.
 
 ---
 
@@ -496,3 +499,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Calls" gains the preview and the read of the assumptions, "The page of a record" the block "What this may lead to", "The form of a record" the section "Projections", "Words" the words of a projection, and the acceptance table the rows AR29 to AR31. "Still open" loses the projection. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): AR29 to AR31 landed. The form also keeps in sight what can no longer be chosen, sends nothing while a figure is no number, and offers no projection while the fact find has no goal |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): a new section, "The review of advice", with the list `/advice-reviews`, the Review page, the line on the tab Advice and on the page of a record, and the reasons of an assignment; "Routes", "Calls", "Server part" S3, AR32 to AR40; AR2 and the two sentences of a kept version; "Out" and "Still open". Accepted, not landed |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md): AR32 to AR40 and S3 landed. A closed reason that ended says that the advice was withdrawn or the portfolio was taken off the account, since the read does not say which of the two; the account of a reason opens on Settings, and for a ComplianceOfficer on Holdings, where the reasons are. "Tests" says where the tests are |

@@ -289,7 +289,7 @@ Two filters, each kept in the address:
 | --- | --- | --- | --- | --- |
 | Review reasons | open | The count of the nav item | `/review-reasons` | TenantAdmin, Adviser |
 
-- An Adviser now has the panel, with this one line; the Dashboard sends this one count call for an Adviser. With [advice-review.md](../features/advice-review.md) (R43; accepted 2026-12-24, not landed) an Adviser's panel has a second line, Advice reviews, which is a list of its own: a review reason of this spec is of a due diligence record, and neither list holds a line of the other.
+- An Adviser now has the panel, with this one line; the Dashboard sends this one count call for an Adviser. With [advice-review.md](../features/advice-review.md) (R43; accepted and landed 2026-12-24) an Adviser's panel has a second line, Advice reviews, which is a list of its own: a review reason of this spec is of a due diligence record, and neither list holds a line of the other.
 - The count is of reasons, not of Customers, and of the reasons the caller may read. A Customer with two open reasons counts twice. The filter "Due for review" of the Customers list counts Customers.
 - A ComplianceOfficer has no Dashboard and sees the count on the nav only.
 
@@ -492,3 +492,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-18 | "Out" and "Still open": the Back Office form is [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) (accepted 2026-12-18, not landed). No rule changed |
 | 2026-12-18 | The Back Office pages of [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) landed as written. No rule changed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | "The nav and Waiting for someone": an Adviser's panel gets a second line with that spec. No rule changed. Accepted, not landed |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md) | Landed: an Adviser's panel has its second line. No rule changed |

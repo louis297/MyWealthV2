@@ -117,7 +117,7 @@ Unchanged. A ComplianceOfficer opens the tab and the page of an assessment; they
 | `POST C/risk-profile/assessments/{assessmentId}/withdraw` | "Withdraw", with a note | |
 | `GET /currencies?enabledOnly=true` | The form of the fact find | The currency of a line |
 
-All of them are under the prefixes `/users`, `/tenants` and `/currencies`, which the BFF proxies. The tab sends the two reads of its sections and no other (PS5). They are read again each time the tab is opened (DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md)).
+All of them are under the prefixes `/users`, `/tenants` and `/currencies`, which the BFF proxies. The tab sends the reads of its sections, and `GET /users/customers/{id}/advice-review` for the line above them, and no other (PS5). They are read again each time the tab is opened (DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md)).
 
 ---
 
@@ -140,7 +140,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## The tab Advice
 
-`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it." [advice-review.md](../features/advice-review.md) (R45; accepted 2026-12-24, not landed) adds one line above the sections, which says whether the Customer is due for advice review, with a link to the Review page; that page is in [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "The review of advice".
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it." [advice-review.md](../features/advice-review.md) (R45; accepted and landed 2026-12-24) adds one line above the sections, which says whether the Customer is due for advice review, with a link to the Review page; that page is in [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "The review of advice".
 
 ### Fact find
 
@@ -242,7 +242,7 @@ Tests: `RichSeeding/RichSeedAdvicePlanTests` of `Application.UnitTests` for what
 
 | ID | Behaviour |
 | --- | --- |
-| AV1 | The customer page shows the tab Advice third for a TenantAdmin and an Adviser, and second of four for a ComplianceOfficer. The tab reads the fact find and the risk profile and no other tab's read. |
+| AV1 | The customer page shows the tab Advice third for a TenantAdmin and an Adviser, and second of four for a ComplianceOfficer. The tab reads the fact find, the risk profile, the advice records and, for the line above the sections, the review of the advice, and no other tab's read. |
 | AV2 | A Customer with no fact find shows "No fact find yet.", and "Start the fact find" only to a person who may write. |
 | AV3 | The section Fact find shows each part with its day or "Not asked yet.", the lines in the order of the read, savings per year, the note, the texts and the goals, with "—" for an empty amount and day. |
 | AV4 | The missing parts are named in the words of "Words", with the sentence that says what that does not mean. The sums are one row per currency and are left out with no line. Nothing is subtracted on the page. |
@@ -319,7 +319,7 @@ Each point states the recommendation, which the sections above are written by, a
 - The advice records on the tab: [adviser-portal-advice-records.md](adviser-portal-advice-records.md).
 - A mark and a filter on the Customers list (point 10).
 - A fold of the sums (fact-finds point 6).
-- A profile that is too old, and a fact find that changed after advice (AD10), have their spec: [advice-review.md](../features/advice-review.md) (accepted 2026-12-24, not landed). The tab gets a line, and the reasons are on the Review page.
+- A profile that is too old, and a fact find that changed after advice (AD10), have their spec: [advice-review.md](../features/advice-review.md) (accepted and landed 2026-12-24). The tab gets a line, and the reasons are on the Review page.
 - A projection beside the goals of the fact find. A projection is on an advice record ([goal-projections.md](../features/goal-projections.md) R27; accepted and landed 2026-12-23), and none is shown here.
 - An answer form that a Customer fills in (AD11).
 
@@ -358,3 +358,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Out" and "Still open", a projection is on an advice record and none is shown beside the goals. No row changed. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): landed. No row changed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | "The tab Advice": a line above the sections that says whether the Customer is due for advice review. "Still open". No rule of the fact find or the risk profile sections changed. Accepted, not landed |
+| 2026-12-24 | [advice-review.md](../features/advice-review.md) | Landed: the line above the sections. AV1 and "Calls": the tab sends the review read too |
