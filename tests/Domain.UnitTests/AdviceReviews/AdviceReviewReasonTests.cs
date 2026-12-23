@@ -156,4 +156,19 @@ public class AdviceReviewReasonTests
             .Message.ShouldBe("The advice review reason is closed.");
         ShouldBeClosed(reason, AdviceReviewClosedHow.NewAdvice, 21);
     }
+
+    [Test]
+    public void ANewLine_AndTheEndOfWhatItIsAbout_CloseAReasonOnce_WithNoRecord()
+    {
+        var linked = Scheduled();
+        var ended = Scheduled();
+
+        linked.CloseByAdviceLinked(Closer, At.AddDays(2));
+        ended.CloseAsEnded(Closer, At.AddDays(2));
+
+        ShouldBeClosed(linked, AdviceReviewClosedHow.AdviceLinked, null);
+        ShouldBeClosed(ended, AdviceReviewClosedHow.Ended, null);
+        Should.Throw<DomainException>(() => linked.CloseAsEnded(Closer, At.AddDays(3)));
+        Should.Throw<DomainException>(() => ended.CloseByAdviceLinked(Closer, At.AddDays(3)));
+    }
 }

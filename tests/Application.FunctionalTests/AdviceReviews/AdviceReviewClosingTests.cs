@@ -22,7 +22,7 @@ public partial class AdviceReviewClosingTests : TestBase
 
     /// <summary>Ned with two records whose review is due, an account that follows a portfolio on no advice, and a reason by hand:
     /// four open reasons.</summary>
-    private sealed record Due(NominatedWorld World, Guid Account, Guid Portfolio, Guid First, Guid Second)
+    private sealed record Due(NominatedWorld World, Guid Account, Guid Portfolio, Guid First, Guid Recommendation, Guid Second)
     {
         public string Token => World.AdviserToken.AccessToken;
 
@@ -38,11 +38,11 @@ public partial class AdviceReviewClosingTests : TestBase
         var account = await AdviceHttp.AccountAsync(world);
         var portfolio = await AdviceHttp.PortfolioAsync(world.TenantAdmin.AccessToken, "Growth 80/20");
         await AdviceHttp.FollowAsync(account, portfolio);
-        var (first, _) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null, givenOn: LongAgo);
+        var (first, recommendation) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null, givenOn: LongAgo);
         var (second, _) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null, givenOn: LongAgo);
         await CheckAsync(token, customer);
         await RaiseAsync(token, customer);
-        var due = new Due(world, account, portfolio, first, second);
+        var due = new Due(world, account, portfolio, first, recommendation, second);
         (await OpenAsync(due)).ShouldBe([ByHand, "AssignedWithoutAdvice", $"ScheduledReview {First}", $"ScheduledReview {Second}"]);
         return due;
     }
