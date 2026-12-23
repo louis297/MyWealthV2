@@ -61,7 +61,7 @@ function handler(request: Request) {
   if (path === "/api/reports/executions") {
     return page([]);
   }
-  if (path === "/api/screening-hits" || path === "/api/review-reasons" || path === "/api/monitoring-alerts" || path === "/api/suspicion-records" || path === "/api/reliance-arrangements") {
+  if (path === "/api/screening-hits" || path === "/api/review-reasons" || path === "/api/monitoring-alerts" || path === "/api/advice-review-reasons" || path === "/api/suspicion-records" || path === "/api/reliance-arrangements") {
     return page([]);
   }
   if (path === `/api/users/customers/${customerId}/due-diligence/review`) {
@@ -171,6 +171,14 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(within(group).getByRole("link", { name: /^Screening hits/ })).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens /advice-reviews, the item Advice reviews of the group Customers and accounts (adviser-portal-advice-records AR38)", async () => {
+    renderPortal(officer(), appRoutes, "/advice-reviews", handler);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Advice reviews" }, { timeout: 3000 })).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "Customers and accounts" });
+    expect(within(group).getByRole("link", { name: /^Advice reviews/ })).toHaveAttribute("aria-current", "page");
+  });
+
   it("opens /review-reasons, the item Review reasons of the group Compliance (adviser-portal-due-diligence-review RV1)", async () => {
     renderPortal(officer(), appRoutes, "/review-reasons", handler);
 
@@ -264,6 +272,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/reports",
       "/customers",
       "/advice-records",
+      "/advice-reviews",
       "/screening-hits",
       "/review-reasons",
       "/monitoring-alerts",

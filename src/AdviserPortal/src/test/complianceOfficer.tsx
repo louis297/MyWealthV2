@@ -407,7 +407,7 @@ export const accountWorld: Handler = (request) => {
     return page(url.searchParams.get("customerId") === customerId ? [bankAccount] : []);
   }
   // The counts of the shell of the role (adviser-portal-nav-groups NG7).
-  if (["/screening-hits", "/review-reasons", "/monitoring-alerts"].includes(path)) {
+  if (["/screening-hits", "/review-reasons", "/monitoring-alerts", "/advice-review-reasons"].includes(path)) {
     return page([]);
   }
   return undefined;

@@ -193,6 +193,17 @@ describe("app routes", () => {
     ["a TenantAdmin", user({ compliancePermissions: true })],
     ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false })],
     ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false })],
+  ])("lets %s open /advice-reviews (adviser-portal-advice-records AR32)", async (_who, me) => {
+    renderApp(me, "/advice-reviews");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Advice reviews" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a TenantAdmin", user({ compliancePermissions: true })],
+    ["a TenantAdmin of a Tenant that reserves compliance", user({ compliancePermissions: false })],
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", compliancePermissions: false })],
   ])("lets %s open /review-reasons (adviser-portal-due-diligence-review RV1)", async (_who, me) => {
     renderApp(me, "/review-reasons");
 

@@ -31,7 +31,7 @@ const pageCalls = [
 ];
 
 /** Not a page's: the counts of the nav that the shell reads for the role (adviser-portal-nav-groups NG7). */
-const shellCalls = [/^\/screening-hits$/, /^\/review-reasons$/, /^\/monitoring-alerts$/];
+const shellCalls = [/^\/screening-hits$/, /^\/review-reasons$/, /^\/monitoring-alerts$/, /^\/advice-review-reasons$/];
 
 function allowed(request: Request) {
   const path = new URL(request.url).pathname.replace(/^\/api/, "");
