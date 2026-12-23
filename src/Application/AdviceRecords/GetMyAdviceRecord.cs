@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -41,7 +42,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
                 : null,
             item.NetWorth,
             item.Recommendations.Select(Recommendation).ToList(),
-            [],
+            item.Projections.Select(Projection).ToList(),
             item.OtherAdvice,
             item.Given is { } given
                 ? new MyAdviceGivenDto(given.On, given.Channel, given.At, given.By.Name, given.Adviser.Name)
@@ -55,6 +56,9 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
     private static MyAdviceRecommendationDto Recommendation(AdviceRecommendationDto row) => new(
         row.Id, row.Account, row.Action, row.Portfolio, row.HeldPortfolio, row.Goals, row.Reasons, row.Benefits, row.Risks,
         row.Alternatives, row.WhatChanges, row.DepartureReason, row.ProfileMatch);
+
+    private static MyAdviceProjectionDto Projection(GoalProjectionDto row) => new(
+        row.Goal, row.Currency, row.Accounts, row.OtherAmount, row.ContributionPerYear, row.ReturnProfile, row.SpendingYears, row.Result);
 
     private static MyAdviceDecisionDto Decision(AdviceDecisionDto line) =>
         new(line.Outcome, line.DecidedOn, line.Channel, line.Note, line.RecordedAt);
