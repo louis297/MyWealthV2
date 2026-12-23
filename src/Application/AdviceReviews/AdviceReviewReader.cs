@@ -76,6 +76,13 @@ internal static class AdviceReviewReader
         IApplicationDbContext db, int tenantId, CancellationToken cancellationToken) =>
         (await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken)).AdviceReview;
 
+    /// <summary>R33: when the last no-new-advice decision of the Customer was taken, or null.</summary>
+    public static Task<DateTimeOffset?> LatestDecisionAtAsync(
+        IApplicationDbContext db, int tenantId, int customerId, CancellationToken cancellationToken) =>
+        db.AdviceReviewDecisions.AsNoTracking()
+            .Where(decision => decision.TenantId == tenantId && decision.CustomerId == customerId)
+            .MaxAsync(decision => (DateTimeOffset?)decision.DecidedAt, cancellationToken);
+
     /// <summary>Risk-profiles R27: the assessment in force with the latest stated day, then the last recorded; or null.</summary>
     public static Task<CurrentAssessment?> AssessmentAsync(
         IApplicationDbContext db, int tenantId, int customerId, CancellationToken cancellationToken) =>

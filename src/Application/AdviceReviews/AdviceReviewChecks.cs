@@ -46,7 +46,9 @@ public class AdviceReviewChecks(IApplicationDbContext db)
         var settings = await AdviceReviewReader.SettingsAsync(db, tenantId, cancellationToken);
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var records = await AdviceReviewReader.RecordsAsync(
-            db, tenantId, customerId, settings, latestDecisionAt: null, cancellationToken);
+            db, tenantId, customerId, settings,
+            await AdviceReviewReader.LatestDecisionAtAsync(db, tenantId, customerId, cancellationToken),
+            cancellationToken);
         var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customerId, cancellationToken);
 
         List<AdviceReviewReason> found =

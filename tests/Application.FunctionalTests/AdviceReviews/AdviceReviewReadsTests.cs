@@ -95,5 +95,5 @@ public class AdviceReviewReadsTests : TestBase
         }
     }
 
-    private static string[] Reads(Guid customerId) => [Path(customerId), ReasonsPath(customerId)];
+    private static string[] Reads(Guid customerId) => [Path(customerId), ReasonsPath(customerId), DecisionsPath(customerId)];
 }

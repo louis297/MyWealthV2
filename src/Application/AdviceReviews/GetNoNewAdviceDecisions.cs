@@ -1,5 +1,7 @@
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.AdviceReviews;
 
@@ -27,8 +29,57 @@ public class GetNoNewAdviceDecisionsQueryValidator : AbstractValidator<GetNoNewA
     }
 }
 
-public class GetNoNewAdviceDecisionsQueryHandler : IRequestHandler<GetNoNewAdviceDecisionsQuery, PagedList<NoNewAdviceDecisionDto>>
+public class GetNoNewAdviceDecisionsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<GetNoNewAdviceDecisionsQuery, PagedList<NoNewAdviceDecisionDto>>
 {
-    public Task<PagedList<NoNewAdviceDecisionDto>> Handle(GetNoNewAdviceDecisionsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<NoNewAdviceDecisionDto>> Handle(
+        GetNoNewAdviceDecisionsQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var query = db.AdviceReviewDecisions.AsNoTracking().Where(decision => decision.CustomerId == customer.Id);
+        var total = await query.CountAsync(cancellationToken);
+        var decisions = await query
+            .OrderByDescending(decision => decision.DecidedAt).ThenByDescending(decision => decision.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .Select(decision => new
+            {
+                decision.Id,
+                decision.PublicId,
+                decision.DecidedByName,
+                decision.DecidedAt,
+                decision.Note,
+                By = db.Users.IgnoreQueryFilters().Where(user => user.Id == decision.DecidedByUserId)
+                    .Select(user => user.PublicId).Single(),
+                Version = db.FactFinds.SelectMany(row => row.Versions)
+                    .Where(version => version.Id == decision.FactFindVersionId)
+                    .Select(version => (int?)version.Number).SingleOrDefault(),
+                Assessment = db.RiskProfileAssessments.Where(row => row.Id == decision.AssessmentId)
+                    .Select(row => (Guid?)row.PublicId).SingleOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+        var ids = decisions.Select(decision => decision.Id).ToList();
+        var reasons = (await db.AdviceReviewReasons.AsNoTracking()
+                .Where(reason => reason.ClosedByDecisionId != null && ids.Contains(reason.ClosedByDecisionId.Value))
+                .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
+                .Select(reason => new { Decision = reason.ClosedByDecisionId!.Value, reason.PublicId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(reason => reason.Decision, reason => reason.PublicId);
+        return new PagedList<NoNewAdviceDecisionDto>
+        {
+            Items = decisions
+                .Select(decision => new NoNewAdviceDecisionDto(
+                    decision.PublicId,
+                    new PersonRefDto(decision.By, decision.DecidedByName),
+                    decision.DecidedAt,
+                    decision.Note,
+                    reasons[decision.Id].ToList(),
+                    decision.Version,
+                    decision.Assessment))
+                .ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = total
+        };
+    }
 }

@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.AdviceReviews;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -57,9 +58,45 @@ public class NoNewAdviceDecision : BaseAuditableEntity
         IReadOnlyCollection<AdviceReviewReason> reasons,
         bool hasAdviceLookedAt,
         int? factFindVersionId,
-        int? assessmentId) =>
-        new();
+        int? assessmentId)
+    {
+        if (reasons.Count > MaxReasons
+            || reasons.Distinct().Count() != reasons.Count
+            || reasons.Any(reason => reason.CustomerId != customerId || reason.Status != AdviceReviewReasonStatus.Open))
+        {
+            throw new DomainException(ReasonsMessage);
+        }
+
+        if (reasons.Count == 0 && !hasAdviceLookedAt)
+        {
+            throw new DomainException(NothingToReviewMessage);
+        }
+
+        if (!IsNote(note))
+        {
+            throw new DomainException(NoteMessage);
+        }
+
+        var decision = new NoNewAdviceDecision
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            DecidedByUserId = by.Id,
+            DecidedByName = by.Name,
+            DecidedAt = at,
+            Note = note!.Trim(),
+            FactFindVersionId = factFindVersionId,
+            AssessmentId = assessmentId
+        };
+        foreach (var reason in reasons)
+        {
+            reason.CloseByDecision(decision, closer, at);
+        }
+
+        return decision;
+    }
 
     /// <summary>R29: 1 to 2,000 characters once trimmed.</summary>
-    public static bool IsNote(string? note) => true;
+    public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
 }

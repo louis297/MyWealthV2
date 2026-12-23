@@ -1,5 +1,6 @@
 using System.Globalization;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Domain.Entities;
@@ -152,6 +153,28 @@ public class AdviceReviewReason : BaseAuditableEntity
 
     /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
     public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
+
+    /// <summary>R29: a no-new-advice decision names it. Only <see cref="NoNewAdviceDecision.Decide"/> calls it.</summary>
+    internal void CloseByDecision(NoNewAdviceDecision decision, AdviceReviewCloser by, DateTimeOffset at)
+    {
+        Close(AdviceReviewClosedHow.Decision, by, at);
+        ClosedByDecision = decision;
+    }
+
+    /// <summary>R5: a closed reason never opens again, and is closed once.</summary>
+    private void Close(AdviceReviewClosedHow how, AdviceReviewCloser by, DateTimeOffset at)
+    {
+        if (Status != AdviceReviewReasonStatus.Open)
+        {
+            throw new DomainException("The advice review reason is closed.");
+        }
+
+        Status = AdviceReviewReasonStatus.Closed;
+        ClosedHow = how;
+        ClosedAt = at;
+        ClosedBy = by.Id;
+        ClosedByName = by.Name;
+    }
 
     private static AdviceReviewReason Raise(
         int tenantId,

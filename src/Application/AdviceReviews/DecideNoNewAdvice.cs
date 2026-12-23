@@ -1,5 +1,13 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Exceptions;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.AdviceReviews;
 
@@ -26,11 +34,68 @@ public class DecideNoNewAdviceCommandValidator : AbstractValidator<DecideNoNewAd
 {
     public DecideNoNewAdviceCommandValidator()
     {
+        RuleFor(command => command.Reasons)
+            .Must(reasons => reasons is { Count: <= NoNewAdviceDecision.MaxReasons } && reasons.Distinct().Count() == reasons.Count)
+            .WithMessage(NoNewAdviceDecision.ReasonsMessage);
+        RuleFor(command => command.Note).Must(NoNewAdviceDecision.IsNote).WithMessage(NoNewAdviceDecision.NoteMessage);
     }
 }
 
-public class DecideNoNewAdviceCommandHandler : IRequestHandler<DecideNoNewAdviceCommand, Guid>
+public class DecideNoNewAdviceCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<DecideNoNewAdviceCommand, Guid>
 {
-    public Task<Guid> Handle(DecideNoNewAdviceCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Guid> Handle(DecideNoNewAdviceCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var tenantId = customer.TenantId!.Value;
+        var ids = request.Reasons!;
+        var reasons = await db.AdviceReviewReasons
+            .Where(reason => reason.CustomerId == customer.Id && ids.Contains(reason.PublicId))
+            .ToListAsync(cancellationToken);
+        if (reasons.Count != ids.Count)
+        {
+            throw Refused(NoNewAdviceDecision.ReasonsMessage);
+        }
+
+        // R31: tracked, so that a write of it that comes after this read makes the save a 409.
+        var factFind = await db.FactFinds.Include(row => row.Versions)
+            .SingleOrDefaultAsync(row => row.CustomerId == customer.Id && row.TenantId == tenantId, cancellationToken);
+        var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customer.Id, cancellationToken);
+        var by = currentUser.Person!;
+        var at = time.GetUtcNow();
+        NoNewAdviceDecision decision;
+        try
+        {
+            decision = NoNewAdviceDecision.Decide(
+                tenantId,
+                customer.Id,
+                new AdvicePerson(by.Id, by.Name),
+                AdviceReviewCaller.Of(currentUser),
+                request.Note,
+                at,
+                reasons,
+                await AdviceReviewReader.LookedAt(db, tenantId, customer.Id).AnyAsync(cancellationToken),
+                factFind?.WorkingVersion.Id,
+                assessment?.Id);
+        }
+        catch (DomainException exception)
+        {
+            // The validator refused every note that is not one.
+            throw Refused(exception.Message);
+        }
+
+        if (factFind is not null)
+        {
+            // R31: the version stays as it is from here, and a write that read the fact find before now is stale.
+            factFind.Keep(at);
+            db.MarkModified(factFind);
+        }
+
+        db.AdviceReviewDecisions.Add(decision);
+        await AdviceRecordWrites.SaveAsync(db, cancellationToken);
+        return decision.PublicId;
+    }
+
+    private static ValidationException Refused(string message) =>
+        new([new ValidationFailure(nameof(DecideNoNewAdviceCommand.Reasons), message)]);
 }
