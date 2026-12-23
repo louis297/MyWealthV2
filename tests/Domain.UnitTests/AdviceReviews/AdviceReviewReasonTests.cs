@@ -73,6 +73,22 @@ public class AdviceReviewReasonTests
     }
 
     [Test]
+    public void AnAssignmentWithoutAdvice_IsAboutTheAssignment_AndKeyedByIt()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseAssignedWithoutAdvice(Tenant, Customer, 40, Detail, At),
+            AdviceReviewReasonKind.AssignedWithoutAdvice, "40", null, 40);
+    }
+
+    [Test]
+    public void AdviceThatIsNotInForce_IsKeyedByTheAssignmentAndTheRecord_AndNamesBoth()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseAdviceNotInForce(Tenant, Customer, 20, 40, Detail, At),
+            AdviceReviewReasonKind.AdviceNotInForce, "40:20", 20, 40);
+    }
+
+    [Test]
     public void AReasonOfAPerson_IsAboutTheCustomer_WithThePersonAndTheTrimmedNote_AndNoKey()
     {
         var reason = AdviceReviewReason.RaiseByPerson(Tenant, Customer, Adviser, "  They sold their house. ", At);
