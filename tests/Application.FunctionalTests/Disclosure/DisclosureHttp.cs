@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Infrastructure.Data;
 
@@ -131,6 +132,15 @@ internal static class DisclosureHttp
         var id = json.RootElement.GetProperty("id").GetGuid();
         response.Headers.Location!.ToString().ShouldEndWith(LinePath(customerId, id));
         return id;
+    }
+
+    /// <summary>A firm with version 1 of its statement and of its Adviser's.</summary>
+    public static async Task<NominatedWorld> WrittenAsync(string name = "North Advisory", string code = "north-advisory")
+    {
+        var world = await NominatedWorld.CreateAsync(name, code);
+        await WriteStatementAsync(world.Tenant.PublicId, 0);
+        await WriteAdviserAsync(world.TenantAdmin.AccessToken, world.Adviser.PublicId, 0, reliability: "Censured on 1 March 2026.");
+        return world;
     }
 
     public static string[] Names(JsonElement item) => item.EnumerateObject().Select(property => property.Name).ToArray();

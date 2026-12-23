@@ -14,6 +14,9 @@ public class CustomerDisclosures : IEndpointGroup
     {
         groupBuilder.MapPost(RecordDisclosureLine).RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapGet(GetCustomerDisclosureLine, "{disclosureId:guid}").RequireAuthorization(Policies.AdviceRead);
+        groupBuilder.MapPost(AcknowledgeDisclosureLine, "{disclosureId:guid}/acknowledgement")
+            .RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(WithdrawDisclosureLine, "{disclosureId:guid}/withdraw").RequireAuthorization(Policies.AdviceManage);
     }
 
     [EndpointSummary("Record that a customer was given disclosure")]
@@ -29,4 +32,22 @@ public class CustomerDisclosures : IEndpointGroup
     [EndpointDescription("What the customer was given on one day, in the words of the versions the line names, with the advisory fee schedules of that day when it names the section Fees. A line that is not of the customer is a 404.")]
     public static async Task<Ok<DisclosureLineDto>> GetCustomerDisclosureLine(ISender sender, Guid customerId, Guid disclosureId) =>
         TypedResults.Ok(await sender.Send(new GetCustomerDisclosureLineQuery(customerId, disclosureId)));
+
+    [EndpointSummary("Record that a customer acknowledged a disclosure")]
+    [EndpointDescription("That the customer said they received what the line names, as a person of the firm heard or read it: the day, the channel and a note. Set once and never changed. No rule of the platform asks for it. A TenantAdmin of the tenant or the customer's Adviser.")]
+    public static async Task<NoContent> AcknowledgeDisclosureLine(
+        ISender sender, Guid customerId, Guid disclosureId, AcknowledgeDisclosureLineCommand command)
+    {
+        await sender.Send(command.For(customerId, disclosureId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw a disclosure line")]
+    [EndpointDescription("For a line that was recorded by mistake, with a note that says why. The line is kept, counts for nothing from then on, and the customer does not read it. A withdrawal is not taken back. A TenantAdmin of the tenant or the customer's Adviser.")]
+    public static async Task<NoContent> WithdrawDisclosureLine(
+        ISender sender, Guid customerId, Guid disclosureId, WithdrawDisclosureLineCommand command)
+    {
+        await sender.Send(command.For(customerId, disclosureId));
+        return TypedResults.NoContent();
+    }
 }

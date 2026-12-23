@@ -11,7 +11,7 @@ using static MyWealthV2.Application.FunctionalTests.Disclosure.DisclosureHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Disclosure;
 
-/// <summary>Advice-disclosure R1, R2, R12, R17 to R20 and R37: a person of the firm records that a Customer was given
+/// <summary>Advice-disclosure R1, R2, R12, R17 to R22 and R37: a person of the firm records that a Customer was given
 /// disclosure, and the firm reads the line with the words of the versions it names.</summary>
 [Parallelizable]
 public class DisclosureLineTests : TestBase
@@ -226,12 +226,143 @@ public class DisclosureLineTests : TestBase
         }
     }
 
-    /// <summary>A firm with version 1 of its statement and of its Adviser's.</summary>
-    private static async Task<NominatedWorld> WrittenAsync(string name = "North Advisory", string code = "north-advisory")
+    [Test]
+    public async Task AnAcknowledgement_IsAddedOnce_AndTheLineSaysIt()
     {
-        var world = await NominatedWorld.CreateAsync(name, code);
-        await WriteStatementAsync(world.Tenant.PublicId, 0);
-        await WriteAdviserAsync(world.TenantAdmin.AccessToken, world.Adviser.PublicId, 0, reliability: "Censured on 1 March 2026.");
-        return world;
+        var world = await WrittenAsync();
+        var customer = world.Customer.PublicId;
+        var admin = world.TenantAdmin.AccessToken;
+        var id = await RecordAsync(world.AdviserToken.AccessToken, customer, LineBody(["Fees"]));
+        var body = new JsonObject
+        {
+            ["acknowledgedOn"] = $"{Today.AddDays(1):yyyy-MM-dd}", ["channel"] = "Phone", ["note"] = " Received, thank you. "
+        };
+
+        await ActAsync(admin, customer, id, "acknowledgement", body).ShouldBeAsync(HttpStatusCode.NoContent);
+
+        var acknowledgement = (await GetAsync(admin, LinePath(customer, id))).GetProperty("acknowledgement");
+        Names(acknowledgement).ShouldBe(["on", "channel", "note", "recordedBy", "recordedAt"]);
+        acknowledgement.GetProperty("on").GetString().ShouldBe($"{Today.AddDays(1):yyyy-MM-dd}");
+        acknowledgement.GetProperty("channel").GetString().ShouldBe("Phone");
+        acknowledgement.GetProperty("note").GetString().ShouldBe("Received, thank you.");
+        acknowledgement.GetProperty("recordedBy").GetProperty("name").GetString().ShouldNotBe(world.Adviser.Name);
+        var second = await CustodialHttp.ErrorsAsync(await ActAsync(admin, customer, id, "acknowledgement", body.DeepClone().AsObject()));
+        second.Keys.ShouldBe(["Acknowledgement"]);
+        second["Acknowledgement"].ShouldBe(["The disclosure line has an acknowledgement."]);
     }
+
+    [Test]
+    public async Task AWrongAcknowledgement_Returns400_AtItsKey()
+    {
+        var world = await WrittenAsync();
+        var customer = world.Customer.PublicId;
+        var alex = world.AdviserToken.AccessToken;
+        var id = await RecordAsync(alex, customer, LineBody(["Fees"]));
+        var cases = new (string Key, Action<JsonObject> Change)[]
+        {
+            ("AcknowledgedOn", body => body.Remove("acknowledgedOn")),
+            ("AcknowledgedOn", body => body["acknowledgedOn"] = "today"),
+            ("AcknowledgedOn", body => body["acknowledgedOn"] = $"{Today.AddDays(-1):yyyy-MM-dd}"),
+            ("AcknowledgedOn", body => body["acknowledgedOn"] = $"{Today.AddDays(3):yyyy-MM-dd}"),
+            ("Channel", body => body.Remove("channel")),
+            ("Channel", body => body["channel"] = "Fax"),
+            ("Note", body => body["note"] = new string('a', 1001))
+        };
+
+        foreach (var (key, change) in cases)
+        {
+            var body = new JsonObject { ["acknowledgedOn"] = $"{Today:yyyy-MM-dd}", ["channel"] = "Email" };
+            change(body);
+            (await CustodialHttp.ErrorsAsync(await ActAsync(alex, customer, id, "acknowledgement", body))).Keys.ShouldBe([key]);
+        }
+
+        (await GetAsync(alex, LinePath(customer, id))).GetProperty("acknowledgement").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Test]
+    public async Task AWithdrawnLine_KeepsWhatItHad_AndTakesNothingMore()
+    {
+        var world = await WrittenAsync();
+        var customer = world.Customer.PublicId;
+        var alex = world.AdviserToken.AccessToken;
+        var id = await RecordAsync(alex, customer, LineBody(["Fees"]));
+        foreach (var note in new[] { null, " ", new string('a', 1001) })
+        {
+            (await CustodialHttp.ErrorsAsync(await ActAsync(alex, customer, id, "withdraw", new JsonObject { ["note"] = note })))
+                .Keys.ShouldBe(["Note"]);
+        }
+
+        await ActAsync(alex, customer, id, "withdraw", new JsonObject { ["note"] = " Under the wrong customer. " })
+            .ShouldBeAsync(HttpStatusCode.NoContent);
+
+        var item = await GetAsync(alex, LinePath(customer, id));
+        Column(item.GetProperty("statement").GetProperty("sections"), "section").ShouldBe(["Fees"]);
+        Names(item.GetProperty("withdrawn")).ShouldBe(["by", "at", "note"]);
+        item.GetProperty("withdrawn").GetProperty("by").GetProperty("name").GetString().ShouldBe(world.Adviser.Name);
+        item.GetProperty("withdrawn").GetProperty("note").GetString().ShouldBe("Under the wrong customer.");
+        (await CustodialHttp.ErrorsAsync(await ActAsync(alex, customer, id, "withdraw", new JsonObject { ["note"] = "Again." })))
+            .Keys.ShouldBe(["Status"]);
+        var body = new JsonObject { ["acknowledgedOn"] = $"{Today:yyyy-MM-dd}", ["channel"] = "Email" };
+        (await CustodialHttp.ErrorsAsync(await ActAsync(alex, customer, id, "acknowledgement", body))).Keys.ShouldBe(["Status"]);
+    }
+
+    [Test]
+    public async Task ManyAtOnce_StoreOneAcknowledgementAndOneWithdrawal()
+    {
+        var world = await WrittenAsync();
+        var customer = world.Customer.PublicId;
+        var alex = world.AdviserToken.AccessToken;
+        var id = await RecordAsync(alex, customer, LineBody(["Fees"]));
+
+        var acknowledged = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => ActAsync(
+            alex, customer, id, "acknowledgement",
+            new JsonObject { ["acknowledgedOn"] = $"{Today:yyyy-MM-dd}", ["channel"] = "Email" })));
+        var withdrawn = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => ActAsync(
+            alex, customer, id, "withdraw", new JsonObject { ["note"] = "Twice." })));
+
+        acknowledged.Select(response => (int)response.StatusCode).Order().ShouldBe([204, 400, 400]);
+        withdrawn.Select(response => (int)response.StatusCode).Order().ShouldBe([204, 400, 400]);
+    }
+
+    [Test]
+    public async Task TheTwoActions_AreForAPersonWhoMayWriteTheLine()
+    {
+        var north = await WrittenAsync();
+        var south = await WrittenAsync("South Advisory", "south-advisory");
+        var (_, officer) = await ComplianceFixture.OfficerAsync(north.Tenant);
+        var system = (await AccountHttp.SignInSystemAdmin()).AccessToken;
+        var id = await RecordAsync(north.TenantAdmin.AccessToken, north.OtherCustomer.PublicId, LineBody(["Fees"]));
+        var actions = new (string Name, Func<JsonObject> Body)[]
+        {
+            ("acknowledgement", () => new JsonObject { ["acknowledgedOn"] = $"{Today:yyyy-MM-dd}", ["channel"] = "Email" }),
+            ("withdraw", () => new JsonObject { ["note"] = "Under the wrong customer." })
+        };
+
+        foreach (var (name, body) in actions)
+        {
+            await ActAsync(null, north.OtherCustomer.PublicId, id, name, body()).ShouldBeAsync(HttpStatusCode.Unauthorized);
+            foreach (var token in new[] { officer, north.OtherCustomerToken.AccessToken, system })
+            {
+                await ActAsync(token, north.OtherCustomer.PublicId, id, name, body()).ShouldBeAsync(HttpStatusCode.Forbidden);
+            }
+
+            // Another Adviser, another Tenant, another Customer in the path, and an unknown line.
+            await ActAsync(north.AdviserToken.AccessToken, north.OtherCustomer.PublicId, id, name, body())
+                .ShouldBeAsync(HttpStatusCode.NotFound);
+            await ActAsync(south.TenantAdmin.AccessToken, north.OtherCustomer.PublicId, id, name, body())
+                .ShouldBeAsync(HttpStatusCode.NotFound);
+            await ActAsync(north.TenantAdmin.AccessToken, north.Customer.PublicId, id, name, body())
+                .ShouldBeAsync(HttpStatusCode.NotFound);
+            await ActAsync(north.TenantAdmin.AccessToken, north.OtherCustomer.PublicId, Guid.NewGuid(), name, body())
+                .ShouldBeAsync(HttpStatusCode.NotFound);
+            var more = body();
+            more["rowVersion"] = null;
+            await ActAsync(north.TenantAdmin.AccessToken, north.OtherCustomer.PublicId, id, name, more)
+                .ShouldBeAsync(HttpStatusCode.BadRequest);
+        }
+    }
+
+    private static Task<HttpResponseMessage> ActAsync(
+        string? accessToken, Guid customerId, Guid lineId, string action, JsonObject body) =>
+        Send(HttpMethod.Post, $"{LinePath(customerId, lineId)}/{action}", accessToken, body);
 }

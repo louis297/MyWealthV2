@@ -136,6 +136,67 @@ public class DisclosureLineTests
             () => DisclosureLine.Record(Customer(), First, Statement(8), AdviserStatement(), "Alex", Alex, Now));
     }
 
+    [Test]
+    public void AnAcknowledgement_IsAddedOnce_AndChangesNothingElse()
+    {
+        var line = Record(First);
+
+        line.Acknowledge(Latest, AdviceChannel.Phone, "  Received, thank you. ", new AdvicePerson(3, "Tess Admin"), Now.AddHours(1));
+
+        (line.AcknowledgedOn, line.AcknowledgedChannel, line.AcknowledgementNote)
+            .ShouldBe((Latest, AdviceChannel.Phone, "Received, thank you."));
+        (line.AcknowledgedByUserId, line.AcknowledgedByName, line.AcknowledgedAt).ShouldBe((3, "Tess Admin", Now.AddHours(1)));
+        (line.GivenOn, line.Channel, line.RecordedByName, line.IsInForce).ShouldBe((Given, AdviceChannel.Email, "Alex Adviser", true));
+        line.AcknowledgementRefusal(Latest).ShouldBe(
+            new DisclosureRefusal("Acknowledgement", "The disclosure line has an acknowledgement."));
+        Should.Throw<DomainException>(() => line.Acknowledge(Latest, AdviceChannel.Phone, null, Alex, Now));
+        line.AcknowledgedByName.ShouldBe("Tess Admin");
+    }
+
+    [Test]
+    public void TheDayOfAnAcknowledgement_IsNotBeforeTheLine_AndNotAfterTomorrow()
+    {
+        var line = Record(First);
+
+        line.AcknowledgementRefusal(Given).ShouldBeNull();
+        (line.AcknowledgementRefusal(Given.AddDays(-1))?.Field).ShouldBe("AcknowledgedOn");
+        Should.Throw<DomainException>(() => line.Acknowledge(Given.AddDays(-1), AdviceChannel.Email, null, Alex, Now));
+        Should.Throw<DomainException>(() => line.Acknowledge(Latest.AddDays(1), AdviceChannel.Email, null, Alex, Now));
+        Should.Throw<DomainException>(() => line.Acknowledge(Given, AdviceChannel.Email, new string('a', 1001), Alex, Now));
+        line.AcknowledgedOn.ShouldBeNull();
+    }
+
+    [Test]
+    public void AWithdrawnLine_KeepsWhatItHad_AndTakesNothingMore()
+    {
+        var line = Record(First);
+        line.Acknowledge(Given, AdviceChannel.Email, null, Alex, Now);
+
+        line.Withdraw(" Recorded under the wrong customer. ", Alex, Now.AddDays(2));
+
+        (line.WithdrawnByUserId, line.WithdrawnByName, line.WithdrawnAt, line.WithdrawalNote)
+            .ShouldBe((21, "Alex Adviser", Now.AddDays(2), "Recorded under the wrong customer."));
+        (line.IsInForce, line.AcknowledgedOn, line.Sections.Count).ShouldBe((false, Given, 2));
+        (line.StatusRefusal()?.Field).ShouldBe("Status");
+        (line.AcknowledgementRefusal(Given)?.Field).ShouldBe("Status");
+        Should.Throw<DomainException>(() => line.Withdraw("Again.", Alex, Now));
+        Should.Throw<DomainException>(() => line.Acknowledge(Given, AdviceChannel.Email, null, Alex, Now));
+    }
+
+    [Test]
+    public void AWithdrawal_NeedsANote()
+    {
+        var line = Record(First);
+
+        foreach (var note in new[] { null, " ", new string('a', 1001) })
+        {
+            Should.Throw<DomainException>(() => line.Withdraw(note, Alex, Now)).Message
+                .ShouldBe("Note is required and must be at most 1000 characters.");
+        }
+
+        line.IsInForce.ShouldBeTrue();
+    }
+
     private static DisclosureLine Record(DisclosureLineContent content) =>
         DisclosureLine.Record(
             Customer(), content, Statement(), content.NamesAdviser ? AdviserStatement() : null, "Alex Adviser", Alex, Now);

@@ -12,6 +12,15 @@ namespace MyWealthV2.Domain.Entities;
 /// </summary>
 public class DisclosureLine : BaseAuditableEntity
 {
+    public const string AcknowledgedOnMessage =
+        "AcknowledgedOn is required and must be a date from the day the disclosure was given to the day after the current UTC day.";
+
+    public const string AcknowledgementMessage = "The disclosure line has an acknowledgement.";
+
+    public const string WithdrawalNoteMessage = "Note is required and must be at most 1000 characters.";
+
+    public const string WithdrawnMessage = "The disclosure line is withdrawn already.";
+
     private readonly List<DisclosureLineSection> _sections = [];
 
     private DisclosureLine()
@@ -132,6 +141,22 @@ public class DisclosureLine : BaseAuditableEntity
         };
         line._sections.AddRange(content.Sections.Select(section => DisclosureLineSection.Create(tenantId, section!.Value)));
         return line;
+    }
+
+    /// <summary>R21, R22: why nothing can be added to the line, or null.</summary>
+    public DisclosureRefusal? StatusRefusal() => null;
+
+    /// <summary>R21: why no acknowledgement of <paramref name="on"/> can be recorded, or null.</summary>
+    public DisclosureRefusal? AcknowledgementRefusal(DateOnly on) => null;
+
+    /// <summary>R21: adds that the Customer said they received it, once. A refusal throws a <see cref="DomainException"/>.</summary>
+    public void Acknowledge(DateOnly on, AdviceChannel channel, string? note, AdvicePerson by, DateTimeOffset at)
+    {
+    }
+
+    /// <summary>R22: marks the line as recorded by mistake. It keeps everything it holds.</summary>
+    public void Withdraw(string? note, AdvicePerson by, DateTimeOffset at)
+    {
     }
 
     /// <summary>The sections that were given, in the order of R6.</summary>
