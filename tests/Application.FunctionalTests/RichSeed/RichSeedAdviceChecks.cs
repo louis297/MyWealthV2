@@ -31,7 +31,8 @@ internal static class RichSeedAdviceChecks
                 continue;
             }
 
-            var version = stored.Versions.ShouldHaveSingleItem();
+            // A second version is that of advice-review R49, which RichSeedAdviceRecordChecks reads.
+            var version = stored.Versions.Single(row => row.Number == 1);
             version.UpdatedByUserId.ShouldBe(customer.AdviserId!.Value);
             version.Lines.Count.ShouldBeInRange(3, 6);
             version.Lines.ShouldAllBe(line => line.Currency == "NZD");

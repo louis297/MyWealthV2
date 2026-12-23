@@ -21,6 +21,11 @@ public static class RichSeedAdviceRecords
 
     public const string AssignmentNote = "Sample data: the customer chose this portfolio and asked for no advice.";
 
+    /// <summary>Advice-review R49: the note of the reason a person raised, and that of the decision that closed it.</summary>
+    public const string ReviewReasonNote = "Sample data: an invented reason.";
+
+    public const string NoNewAdviceNote = "Sample data: an invented review.";
+
     public static async Task RunAsync(
         IServiceProvider services,
         SeedWindow window,

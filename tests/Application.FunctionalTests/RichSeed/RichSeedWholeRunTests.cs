@@ -101,6 +101,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedAdviceRecordChecks.Run_LeavesAnAdviceRecordInEachState_GivenByTheAdviserOfItsCustomer();
         await RichSeedAdviceRecordChecks.Run_KeepsAProjectionOnTheGivenDeparture_AndWorksOneOutOnTheRecordInPreparation();
         await RichSeedAdviceRecordChecks.Run_LinksOneAssignmentToItsAdvice_AndLeavesOneWithANote_AndTheOthersWithNone();
+        await RichSeedAdviceRecordChecks.Run_LeavesOneReviewReasonOpenAfterAChangedFactFind_AndOneClosedWithNoNewAdvice();
 
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
         await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
