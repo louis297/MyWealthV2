@@ -21,6 +21,16 @@ public sealed class ProjectionAssumptionsForm
 
     private ProjectionAssumptionsForm(ProjectionAssumptionsItem current, IReadOnlyList<string> profiles)
     {
+        Replaces = current.Version;
+        Basis = current.Basis ?? "";
+        InflationPercent = current.InflationPercent;
+        ContributionGrowthPercent = current.ContributionGrowthPercent;
+        SpendingReturnPercent = current.SpendingReturnPercent;
+        Returns = profiles.Select(profile => new ProjectionReturnRow(profile) { Percent = ReturnFor(current, profile)?.Percent }).ToList();
+        NotCarriedOver = current.Returns
+            .Where(entry => !profiles.Contains(entry.Profile, StringComparer.OrdinalIgnoreCase))
+            .Select(entry => entry.Profile)
+            .ToList();
     }
 
     /// <summary>The number of the version the form started from.</summary>
@@ -40,13 +50,34 @@ public sealed class ProjectionAssumptionsForm
     /// <summary>The profiles of the version that are no longer on the list. Their returns are left behind.</summary>
     public IReadOnlyList<string> NotCarriedOver { get; } = [];
 
-    public bool HasProblem => false;
+    public bool HasProblem =>
+        new[] { InflationPercent, ContributionGrowthPercent, SpendingReturnPercent }.Any(percent => ProblemOf(percent) is not null)
+        || ReturnProblems().Count > 0;
 
-    public static string? ProblemOf(decimal? percent) => null;
+    /// <summary>What a percentage that must be there needs, or null.</summary>
+    public static string? ProblemOf(decimal? percent) =>
+        percent is >= 0m and <= MaxPercent && decimal.Round(percent.Value, 2) == percent ? null : PercentProblem;
 
-    public IReadOnlyList<string> ReturnProblems() => [];
+    /// <summary>What the returns need. A row that is empty is a profile with no return.</summary>
+    public IReadOnlyList<string> ReturnProblems()
+    {
+        var stated = Returns.Where(row => row.Percent is not null).ToList();
+        return stated.Count == 0
+            ? [NoReturnProblem]
+            : stated.Where(row => ProblemOf(row.Percent) is not null).Select(row => $"{row.Profile}: {PercentProblem}").ToList();
+    }
 
-    public ProjectionAssumptionsInput ToBody() => new(0, null, null, null, null, []);
+    public ProjectionAssumptionsInput ToBody() => new(
+        Replaces,
+        string.IsNullOrWhiteSpace(Basis) ? null : Basis.Trim(),
+        InflationPercent,
+        ContributionGrowthPercent,
+        SpendingReturnPercent,
+        Returns.Where(row => row.Percent is not null).Select(row => new ProfileReturnInput(row.Profile, row.Percent)).ToList());
+
+    /// <summary>The return of <paramref name="profile"/> in a version, whatever the case of its name, or null.</summary>
+    public static ProfileReturnItem? ReturnFor(ProjectionAssumptionsItem item, string profile) =>
+        item.Returns.FirstOrDefault(entry => string.Equals(entry.Profile, profile, StringComparison.OrdinalIgnoreCase));
 
 
     /// <summary><paramref name="current"/> as a new document, beside <paramref name="profiles"/>, the names of the firm's current

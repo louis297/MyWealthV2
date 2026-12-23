@@ -105,13 +105,18 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             HttpMethod.Put, $"/tenants/{tenantId}/risk-questionnaire", JsonSerializer.Serialize(questionnaire, Json), cancellationToken);
 
     public Task<ProjectionAssumptionsItem> GetProjectionAssumptionsAsync(
-        Guid tenantId, CancellationToken cancellationToken = default) => Task.FromResult<ProjectionAssumptionsItem>(null!);
+        Guid tenantId, CancellationToken cancellationToken = default) =>
+        ReadAsync<ProjectionAssumptionsItem>(HttpMethod.Get, $"/tenants/{tenantId}/projection-assumptions", json: null, cancellationToken);
 
     public Task<ProjectionAssumptionsItem> GetProjectionAssumptionsVersionAsync(
-        Guid tenantId, int number, CancellationToken cancellationToken = default) => Task.FromResult<ProjectionAssumptionsItem>(null!);
+        Guid tenantId, int number, CancellationToken cancellationToken = default) =>
+        ReadAsync<ProjectionAssumptionsItem>(
+            HttpMethod.Get, $"/tenants/{tenantId}/projection-assumptions/versions/{number}", json: null, cancellationToken);
 
     public Task WriteProjectionAssumptionsAsync(
-        Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default) =>
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{tenantId}/projection-assumptions", JsonSerializer.Serialize(assumptions, Json), cancellationToken);
 
     public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {

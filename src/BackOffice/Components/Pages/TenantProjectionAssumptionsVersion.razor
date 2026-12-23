@@ -1,0 +1,54 @@
+@page "/tenants/{Id:guid}/advice/projection-assumptions/versions/{Number:int}"
+@inject IPlatformApi Api
+
+<PageTitle>Projection assumptions</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && version is not null)
+{
+    <MudText Typo="Typo.h4" Class="mb-2">@($"Version {version.Version} of the projection assumptions of {item.Name}")</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4"><MudLink Href="@($"/tenants/{Id}/advice")" Typo="Typo.body2">Advice</MudLink></MudText>
+    @if (!isCurrent)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">@AdviceText.AssumptionsNoLongerCurrent</MudAlert>
+    }
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="projection-assumptions">
+        <ProjectionAssumptionsBlock Item="version" Profiles="profiles" IsCurrent="isCurrent" />
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [Parameter]
+    public int Number { get; set; }
+
+    private TenantItem? item;
+    private ProjectionAssumptionsItem? version;
+    private IReadOnlyList<string> profiles = [];
+    private bool isCurrent;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            version = await Api.GetProjectionAssumptionsVersionAsync(Id, Number);
+            isCurrent = (await Api.GetProjectionAssumptionsAsync(Id)).Version == Number;
+            profiles = (await Api.GetRiskQuestionnaireAsync(Id)).Profiles.Select(profile => profile.Name).ToList();
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+}
