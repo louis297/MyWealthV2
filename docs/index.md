@@ -50,6 +50,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Fact finds](features/fact-finds.md) | accepted | features |
+| 2026-12-23 | [Goal projections](features/goal-projections.md) | review | features |
 | 2026-12-23 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-23 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-23 | [Net worth](features/net-worth.md) | accepted | features |
