@@ -22,6 +22,7 @@ public class AdviceRecord : BaseAuditableEntity
     public const string WithdrawalNoteMessage = "Note is required and must be at most 1000 characters.";
 
     private readonly List<AdviceRecommendation> _recommendations = [];
+    private readonly List<AdviceProjection> _projections = [];
     private readonly List<AdviceDecision> _decisions = [];
 
     private AdviceRecord()
@@ -122,6 +123,9 @@ public class AdviceRecord : BaseAuditableEntity
     /// <summary>The stored rows, in no order; a read takes <see cref="RecommendationsInOrder"/>.</summary>
     public IReadOnlyList<AdviceRecommendation> Recommendations => _recommendations;
 
+    /// <summary>The stored rows, in no order; a read takes <see cref="ProjectionsInOrder"/>.</summary>
+    public IReadOnlyList<AdviceProjection> Projections => _projections;
+
     /// <summary>The stored lines, in no order; a read takes <see cref="DecisionsLatestFirst"/>.</summary>
     public IReadOnlyList<AdviceDecision> Decisions => _decisions;
 
@@ -131,6 +135,9 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R11: the recommendations in the order they were sent.</summary>
     public IReadOnlyList<AdviceRecommendation> RecommendationsInOrder() => _recommendations.OrderBy(row => row.Position).ToList();
+
+    /// <summary>Goal-projections R27: the projections in the order they were sent.</summary>
+    public IReadOnlyList<AdviceProjection> ProjectionsInOrder() => _projections.OrderBy(row => row.Position).ToList();
 
     /// <summary>R21: what the record itself still needs, in the order of <see cref="AdviceGap"/>. What a recommendation needs is
     /// <see cref="AdviceRecommendation.Needs"/>.</summary>

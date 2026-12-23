@@ -42,6 +42,8 @@ public interface IApplicationDbContext
 
     DbSet<AdviceRecommendationGoal> AdviceRecommendationGoals { get; }
 
+    DbSet<AdviceProjection> AdviceProjections { get; }
+
     DbSet<AssignmentAdviceLink> AssignmentAdviceLinks { get; }
 
     DbSet<DisclosureStatementVersion> DisclosureStatementVersions { get; }

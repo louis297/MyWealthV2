@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 
@@ -31,6 +32,8 @@ public class OpenAdviceRecordCommand : IRequest<Guid>, IAdviceRecordDocument
 
     public AdviceConductBody? Conduct { get; init; }
 
+    public List<GoalProjectionBody?>? Projections { get; init; }
+
     /// <summary>Takes the Customer from the route.</summary>
     public OpenAdviceRecordCommand For(Guid customerId)
     {
@@ -43,7 +46,7 @@ public class OpenAdviceRecordCommand : IRequest<Guid>, IAdviceRecordDocument
 
 public class OpenAdviceRecordCommandValidator : AbstractValidator<OpenAdviceRecordCommand>
 {
-    public OpenAdviceRecordCommandValidator(TimeProvider time)
+    public OpenAdviceRecordCommandValidator(TimeProvider time, ICurrencyCatalog catalog)
     {
         // Every message names the field and the rule, never the value sent (R46).
         RuleFor(command => command).Custom((command, context) =>

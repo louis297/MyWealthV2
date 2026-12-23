@@ -88,6 +88,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<AdviceRecommendationGoal> AdviceRecommendationGoals => Set<AdviceRecommendationGoal>();
 
+    public DbSet<AdviceProjection> AdviceProjections => Set<AdviceProjection>();
+
     public DbSet<AssignmentAdviceLink> AssignmentAdviceLinks => Set<AssignmentAdviceLink>();
 
     public DbSet<DisclosureStatementVersion> DisclosureStatementVersions => Set<DisclosureStatementVersion>();

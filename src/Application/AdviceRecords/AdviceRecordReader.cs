@@ -63,6 +63,7 @@ internal static class AdviceRecordReader
             rests.RiskProfile,
             rests.NetWorth,
             record.RecommendationsInOrder().Select(Recommendation).ToList(),
+            [],
             record.OtherAdvice,
             record is { Conflicts: null, ExtraCare: null } ? null : new AdviceConductDto(record.Conflicts, record.ExtraCare),
             rests.Disclosure is { } disclosure ? new AdviceRecordDisclosureDto(disclosure.ToString()) : null,

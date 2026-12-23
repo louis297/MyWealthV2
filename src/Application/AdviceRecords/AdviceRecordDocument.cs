@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Enums;
 
@@ -21,6 +22,9 @@ public interface IAdviceRecordDocument
     string? OtherAdvice { get; }
 
     AdviceConductBody? Conduct { get; }
+
+    /// <summary>Goal-projections R27.</summary>
+    List<GoalProjectionBody?>? Projections { get; }
 }
 
 /// <summary>R10: the nature and scope as sent.</summary>

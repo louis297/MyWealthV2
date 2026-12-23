@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FluentValidation;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.Entities;
 using NUnit.Framework;
 using Shouldly;
 
@@ -47,6 +49,32 @@ public class SaveAdviceRecordValidatorTests
         Errors(body.Deserialize<OpenAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected);
         body["rowVersion"] = "AAAAAAAAAAE=";
         Errors(body.Deserialize<SaveAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected);
+    }
+
+    /// <summary>Goal-projections R28: a projection needs an enabled currency, and is taken without regard to case.</summary>
+    [Test]
+    public void AProjection_IsCheckedByBoth_WithTheCatalog()
+    {
+        const string Message = "Currency of a projection is required and must be an enabled currency of the catalog.";
+        foreach (var (currency, taken) in new[] { ("NZD", true), (" nzd ", true), ("JPY", false), ("XXX", false), (null, false) })
+        {
+            var body = new JsonObject
+            {
+                ["title"] = "T",
+                ["rowVersion"] = "AAAAAAAAAAE=",
+                ["projections"] = new JsonArray(new JsonObject
+                {
+                    ["goalId"] = Guid.NewGuid(), ["currency"] = currency, ["otherAmount"] = 1, ["returnProfile"] = "Growth"
+                })
+            };
+            (string, string)[] expected = taken ? [] : [("Projections", Message)];
+
+            Errors(body.Deserialize<SaveAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected, currency);
+            body.Remove("rowVersion");
+            Errors(body.Deserialize<OpenAdviceRecordCommand>(JsonSerializerOptions.Web)!).ShouldBe(expected, currency);
+        }
+
+        Errors(new OpenAdviceRecordCommand { Title = "T", Projections = [null] }).ShouldNotBeEmpty();
     }
 
     [TestCase(null)]
@@ -130,12 +158,30 @@ public class SaveAdviceRecordValidatorTests
     private static SaveAdviceRecordCommand Save(string day) =>
         new() { Title = "T", RowVersion = "AAAAAAAAAAE=", Scope = new AdviceScopeBody { ExplainedOn = day } };
 
-    private static (string, string)[] Errors(OpenAdviceRecordCommand command) => Errors(new OpenAdviceRecordCommandValidator(Time), command);
+    private static (string, string)[] Errors(OpenAdviceRecordCommand command) => Errors(new OpenAdviceRecordCommandValidator(Time, new Catalog()), command);
 
-    private static (string, string)[] Errors(SaveAdviceRecordCommand command) => Errors(new SaveAdviceRecordCommandValidator(Time), command);
+    private static (string, string)[] Errors(SaveAdviceRecordCommand command) => Errors(new SaveAdviceRecordCommandValidator(Time, new Catalog()), command);
 
     private static (string, string)[] Errors<T>(IValidator<T> validator, T command) =>
         validator.Validate(command).Errors.Select(error => (error.PropertyName, error.ErrorMessage)).ToArray();
+
+    /// <summary>NZD is enabled; JPY is in the catalog and disabled.</summary>
+    private sealed class Catalog : ICurrencyCatalog
+    {
+        private static readonly Currency[] Currencies =
+        [
+            Currency.Create("NZD", "New Zealand Dollar", 2), Currency.Create("JPY", "Japanese Yen", 0, isActive: false)
+        ];
+
+        public Currency? TryGet(string code) => Currencies.FirstOrDefault(currency => currency.Code == code);
+
+        public IReadOnlyList<Currency> List(bool enabledOnly = false) =>
+            Currencies.Where(currency => !enabledOnly || currency.IsActive).ToList();
+
+        public bool IsActive(string code) => TryGet(code)?.IsActive == true;
+
+        public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
