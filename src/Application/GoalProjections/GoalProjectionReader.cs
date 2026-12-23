@@ -24,8 +24,25 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
         return projections.Single().Item();
     }
 
+    /// <summary>R29: the items of a record in preparation, in its order.</summary>
+    internal async Task<IReadOnlyList<GoalProjectionDto>> NowAsync(AdviceRecord record, CancellationToken cancellationToken)
+    {
+        if (record.Projections.Count == 0)
+        {
+            return [];
+        }
+
+        var assumptions = await CurrentProjectionAssumptions.ReadAsync(db, record.TenantId, cancellationToken);
+        var projections = await WorkOutAsync(
+            record.TenantId, record.CustomerId, record.ProjectionsInOrder().Select(Named).ToList(), assumptions, cancellationToken);
+        return projections.Select(projection => projection.Item()).ToList();
+
+        static NamedProjection Named(AdviceProjection row) =>
+            new(row, row.GoalId, row.Accounts.Select(account => account.AccountId).ToList());
+    }
+
     /// <summary>What a projection names, with the internal ids.</summary>
-    private sealed record NamedProjection(GoalProjectionInputs Inputs, int GoalId, IReadOnlyList<int> AccountIds);
+    private sealed record NamedProjection(IGoalProjectionTerms Terms, int GoalId, IReadOnlyList<int> AccountIds);
 
     /// <summary>A goal with what the latest version that names it says, and whether that is the working version.</summary>
     private sealed record GoalRead(GoalProjectionGoalDto Item, bool IsNamed)
@@ -41,13 +58,13 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
     {
         public GoalProjectionDto Item() => new(
             Goal.Item,
-            Named.Inputs.Currency!,
+            Named.Terms.Currency!,
             Accounts.Select(account => account.Item).OrderBy(account => account.Name, StringComparer.Ordinal).ThenBy(account => account.Id)
                 .ToList(),
-            Named.Inputs.OtherAmount,
-            Named.Inputs.ContributionPerYear,
+            Named.Terms.OtherAmount,
+            Named.Terms.ContributionPerYear,
             ReturnProfile,
-            Named.Inputs.SpendingYears,
+            Named.Terms.SpendingYears,
             Outcome.Missing.Select(gap => gap.ToString()).ToList(),
             Outcome.Result is { } result ? GoalProjectionResultDto.From(result) : null);
     }
@@ -71,14 +88,14 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
         {
             var goal = goals[named.GoalId];
             var counted = named.AccountIds.Select(id => accounts[id]).ToList();
-            var profile = named.Inputs.ReturnProfile!;
+            var profile = named.Terms.ReturnProfile!;
             return new WorkedOut(
                 named,
                 goal,
                 counted,
                 assumptions.ReturnFor(profile)?.ProfileName ?? profile,
                 GoalProjection.WorkOut(
-                    named.Inputs, goal.Projected, counted.Select(account => account.Projected).ToList(), assumptions, asOf));
+                    named.Terms, goal.Projected, counted.Select(account => account.Projected).ToList(), assumptions, asOf));
         }
     }
 

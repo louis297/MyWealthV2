@@ -23,7 +23,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
             throw new NotFoundException("Advice record", request.AdviceRecordId);
         }
 
-        var item = await AdviceRecordReader.ItemAsync(db, record, cancellationToken);
+        var item = await AdviceRecordReader.KeptItemAsync(db, record, cancellationToken);
         var replacesStands = await MyAdviceRecords.Of(db, customer)
             .AnyAsync(row => row.Id == record.ReplacesAdviceRecordId, cancellationToken);
         var document = await AdviceDocuments.OfRecordAsync(db, record.TenantId, record.PublicId, cancellationToken);

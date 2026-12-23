@@ -122,6 +122,7 @@ public sealed class AdviceRecordContent(
         AddIf(IsTooLong(Conduct?.Conflicts), nameof(Conduct), ConflictsMessage);
         AddIf(IsTooLong(Conduct?.ExtraCare), nameof(Conduct), ExtraCareMessage);
         AddRecommendationRefusals();
+        AddProjectionRefusals();
         return refusals.Distinct().ToList();
 
         void AddRecommendationRefusals()
@@ -149,6 +150,20 @@ public sealed class AdviceRecordContent(
                 {
                     AddIf(IsTooLong(text), nameof(Recommendations), RecommendationTextMessage(field));
                 }
+            }
+        }
+
+        void AddProjectionRefusals()
+        {
+            AddIf(Projections.Count > MaxProjections, nameof(Projections), ProjectionsLimitMessage);
+            AddIf(HasTwice(Projections.Select(inputs => inputs.GoalId)), nameof(Projections), ProjectionGoalTwiceMessage);
+            AddIf(
+                HasTwice(Projections.SelectMany(inputs => inputs.AccountIds.Distinct()).Select(id => (Guid?)id)),
+                nameof(Projections),
+                ProjectionAccountTwiceMessage);
+            foreach (var refusal in Projections.SelectMany(inputs => inputs.Refusals()))
+            {
+                AddIf(true, nameof(Projections), refusal.Message);
             }
         }
 

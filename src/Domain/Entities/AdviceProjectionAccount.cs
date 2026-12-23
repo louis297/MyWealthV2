@@ -18,4 +18,7 @@ public class AdviceProjectionAccount
 
     /// <summary>The record, so that its id reaches the row when the two are stored together.</summary>
     public AdviceRecord AdviceRecord { get; private set; } = null!;
+
+    internal static AdviceProjectionAccount Create(AdviceRecord record, int accountId) =>
+        new() { TenantId = record.TenantId, AdviceRecord = record, AccountId = accountId };
 }

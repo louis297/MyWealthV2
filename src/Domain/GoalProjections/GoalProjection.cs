@@ -38,7 +38,7 @@ public static class GoalProjection
     /// <summary>R19 to R23, R29: the figures, or what stops them. <paramref name="goal"/> is null when the working version of the
     /// fact find does not name it.</summary>
     public static GoalProjectionOutcome WorkOut(
-        GoalProjectionInputs inputs,
+        IGoalProjectionTerms inputs,
         ProjectedGoal? goal,
         IReadOnlyList<ProjectedAccount> accounts,
         ProjectionAssumptionsVersion assumptions,

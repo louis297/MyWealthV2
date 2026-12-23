@@ -37,4 +37,25 @@ public class AdviceProjection : BaseAuditableEntity, IGoalProjectionTerms
 
     /// <summary>R13: the accounts that count, in no order.</summary>
     public IReadOnlyList<AdviceProjectionAccount> Accounts => _accounts;
+
+    /// <summary>R27: takes inputs that <see cref="AdviceRecords.AdviceRecordContent.Refusals"/> found to be storable and whose
+    /// names <paramref name="references"/> holds.</summary>
+    internal static AdviceProjection Create(
+        AdviceRecord record, int position, GoalProjectionInputs inputs, GoalProjectionReferences references)
+    {
+        var projection = new AdviceProjection
+        {
+            TenantId = record.TenantId,
+            Position = position,
+            GoalId = references.Goals[inputs.GoalId!.Value],
+            Currency = inputs.Currency!,
+            OtherAmount = inputs.OtherAmount,
+            ContributionPerYear = inputs.ContributionPerYear,
+            ReturnProfile = references.Assumptions.ReturnFor(inputs.ReturnProfile)!.ProfileName,
+            SpendingYears = inputs.SpendingYears
+        };
+        projection._accounts.AddRange(
+            inputs.AccountIds.Select(account => AdviceProjectionAccount.Create(record, references.Accounts[account])));
+        return projection;
+    }
 }

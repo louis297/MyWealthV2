@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
@@ -16,8 +17,8 @@ internal static class AdviceRecordReader
     public static IQueryable<AdviceRecord> Of(IApplicationDbContext db, User customer) =>
         db.AdviceRecords.Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId);
 
-    /// <summary>R1: the record of <paramref name="customer"/> with its recommendations and its decisions, tracked; else 404. The
-    /// decisions are a query of their own: one query would return every recommendation once per decision.</summary>
+    /// <summary>R1: the record of <paramref name="customer"/> with its recommendations, its projections and its decisions,
+    /// tracked; else 404. Each is a query of its own: one query would return every recommendation once per decision.</summary>
     public static async Task<AdviceRecord> StoredAsync(
         IApplicationDbContext db, User customer, Guid adviceRecordId, CancellationToken cancellationToken)
     {
@@ -26,6 +27,7 @@ internal static class AdviceRecordReader
                          .Include(row => row.Recommendations).ThenInclude(row => row.Goals)
                          .SingleOrDefaultAsync(cancellationToken)
                      ?? throw new NotFoundException("Advice record", adviceRecordId);
+        await rows.Include(row => row.Projections).ThenInclude(row => row.Accounts).LoadAsync(cancellationToken);
         if (record.Status != AdviceRecordStatus.InPreparation)
         {
             await rows.Include(row => row.Decisions).LoadAsync(cancellationToken);
@@ -37,11 +39,28 @@ internal static class AdviceRecordReader
     /// <summary>R38: the staff item of <paramref name="record"/>, with what it rests on as it is now while it is in preparation,
     /// and as it was kept once it is given.</summary>
     public static async Task<AdviceRecordDto> ItemAsync(
-        IApplicationDbContext db, AdviceRecord record, CancellationToken cancellationToken)
+        IApplicationDbContext db, GoalProjectionReader projections, AdviceRecord record, CancellationToken cancellationToken) =>
+        record.Status == AdviceRecordStatus.InPreparation
+            ? await ItemAsync(
+                db,
+                record,
+                await NowAsync(db, record, cancellationToken),
+                await projections.NowAsync(record, cancellationToken),
+                cancellationToken)
+            : await KeptItemAsync(db, record, cancellationToken);
+
+    /// <summary>The same for a record that was given: nothing of it is worked out.</summary>
+    public static async Task<AdviceRecordDto> KeptItemAsync(
+        IApplicationDbContext db, AdviceRecord record, CancellationToken cancellationToken) =>
+        await ItemAsync(db, record, await KeptAsync(db, record, cancellationToken), [], cancellationToken);
+
+    private static async Task<AdviceRecordDto> ItemAsync(
+        IApplicationDbContext db,
+        AdviceRecord record,
+        Rests rests,
+        IReadOnlyList<GoalProjectionDto> projections,
+        CancellationToken cancellationToken)
     {
-        var rests = record.Status == AdviceRecordStatus.InPreparation
-            ? await NowAsync(db, record, cancellationToken)
-            : await KeptAsync(db, record, cancellationToken);
         var accounts = await AccountsAsync(db, record, cancellationToken);
         var people = await PeopleAsync(db, record, cancellationToken);
         var decisions = record.DecisionsLatestFirst().Select(Decision).ToList();
@@ -63,7 +82,7 @@ internal static class AdviceRecordReader
             rests.RiskProfile,
             rests.NetWorth,
             record.RecommendationsInOrder().Select(Recommendation).ToList(),
-            [],
+            projections,
             record.OtherAdvice,
             record is { Conflicts: null, ExtraCare: null } ? null : new AdviceConductDto(record.Conflicts, record.ExtraCare),
             rests.Disclosure is { } disclosure ? new AdviceRecordDisclosureDto(disclosure.ToString()) : null,

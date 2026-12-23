@@ -15,7 +15,7 @@ public sealed class GoalProjectionInputs(
     decimal? otherAmount,
     decimal? contributionPerYear,
     string? returnProfile,
-    int? spendingYears)
+    int? spendingYears) : IGoalProjectionTerms
 {
     /// <summary>R13: the accounts a projection counts at most.</summary>
     public const int MaxAccounts = 20;

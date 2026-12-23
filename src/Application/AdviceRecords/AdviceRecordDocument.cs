@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Enums;
@@ -86,13 +87,18 @@ internal static class AdviceRecordDocuments
         document.ChangeFromEarlier,
         document.Recommendations?.Select(Entry).ToList(),
         document.OtherAdvice,
-        document.Conduct is { } conduct ? new AdviceConduct(conduct.Conflicts, conduct.ExtraCare) : null);
+        document.Conduct is { } conduct ? new AdviceConduct(conduct.Conflicts, conduct.ExtraCare) : null,
+        document.Projections?.Select(body => (body ?? new GoalProjectionBody()).Inputs()).ToList());
 
-    /// <summary>R9 to R16: the refusals of the shape, and a day that cannot be read or is after the day after the current UTC
-    /// day. The ids are looked up by the handler (<see cref="AdviceReferenceReader"/>).</summary>
-    public static IEnumerable<AdviceRefusal> Refusals(IAdviceRecordDocument document, TimeProvider time)
+    /// <summary>R9 to R16: the refusals of the shape, a day that cannot be read or is after the day after the current UTC day,
+    /// and a currency of a projection that is not enabled (goal-projections R28). The ids are looked up by the handler
+    /// (<see cref="AdviceReferenceReader"/>).</summary>
+    public static IEnumerable<AdviceRefusal> Refusals(IAdviceRecordDocument document, TimeProvider time, ICurrencyCatalog catalog)
     {
-        var refusals = Content(document).Refusals().AsEnumerable();
+        var content = Content(document);
+        var refusals = content.Refusals().Concat(content.Projections
+            .SelectMany(inputs => GoalProjectionInputChecks.Refusals(inputs, catalog))
+            .Select(refusal => new AdviceRefusal(nameof(document.Projections), refusal.Message)));
         if (document.Scope?.ExplainedOn is { } sent && !(Day(sent) <= LatestDay(time)))
         {
             refusals = refusals.Append(new AdviceRefusal(nameof(document.Scope), AdviceRecordContent.ScopeExplainedOnMessage));

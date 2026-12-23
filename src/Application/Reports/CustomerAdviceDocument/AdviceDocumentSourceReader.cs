@@ -35,7 +35,7 @@ public sealed class AdviceDocumentSourceReader(IApplicationDbContext db, ICurren
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken);
         var customer = await db.Users.AsNoTracking()
             .SingleAsync(user => user.TenantId == tenantId && user.Id == record.CustomerId, cancellationToken);
-        var item = await AdviceRecordReader.ItemAsync(db, record, cancellationToken);
+        var item = await AdviceRecordReader.KeptItemAsync(db, record, cancellationToken);
         return new AdviceDocumentSources(
             tenant.Name,
             tenant.FirmDetails,

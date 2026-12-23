@@ -315,12 +315,17 @@ public class AdviceRecord : BaseAuditableEntity
         UpdatedByUserId = updatedByUserId;
         UpdatedAt = updatedAt;
 
-        // New rows each time: a place and an account are unique in a record, and rows changed one at a time could pass
-        // through a state where two of them hold the same.
+        // New rows each time: a place, an account and the goal of a projection are unique in a record, and rows changed one at a
+        // time could pass through a state where two of them hold the same.
         var rows = content.Recommendations
             .Select((entry, position) => AdviceRecommendation.Create(TenantId, position, entry, references))
             .ToList();
+        var projections = content.Projections
+            .Select((inputs, position) => AdviceProjection.Create(this, position, inputs, references.Projections!))
+            .ToList();
         _recommendations.Clear();
         _recommendations.AddRange(rows);
+        _projections.Clear();
+        _projections.AddRange(projections);
     }
 }

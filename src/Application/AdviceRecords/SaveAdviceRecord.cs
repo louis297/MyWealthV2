@@ -36,7 +36,7 @@ public class SaveAdviceRecordCommandValidator : AdviceRecordCommandValidator<Sav
         // Every message names the field and the rule, never the value sent (R46).
         RuleFor(command => command).Custom((command, context) =>
         {
-            foreach (var refusal in AdviceRecordDocuments.Refusals(command, time))
+            foreach (var refusal in AdviceRecordDocuments.Refusals(command, time, catalog))
             {
                 context.AddFailure(refusal.Field, refusal.Message);
             }
