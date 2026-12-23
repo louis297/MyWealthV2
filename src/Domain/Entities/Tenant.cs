@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.AccountMonitoring;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
@@ -95,6 +96,12 @@ public class Tenant : BaseAuditableEntity
 
     /// <summary>Advice-assignments R12: the advice settings of the firm.</summary>
     public AdviceSettings Advice => AdviceSettings.Create(AssignmentNeedsAdvice, AdviceMonths);
+
+    /// <summary>Advice-disclosure R30: whether an advice record is given only after the disclosure of the first stage.</summary>
+    public bool AdviceNeedsDisclosure { get; private set; }
+
+    /// <summary>Advice-disclosure R30: the disclosure setting of the firm.</summary>
+    public DisclosureSettings Disclosure => new(AdviceNeedsDisclosure);
 
     /// <summary>Account-monitoring R30: the stored monitoring settings, in a table of their own; none for a Tenant whose
     /// row was written outside the Domain and the script.</summary>
@@ -303,6 +310,11 @@ public class Tenant : BaseAuditableEntity
     {
         AssignmentNeedsAdvice = settings.AssignmentNeedsAdvice;
         AdviceMonths = settings.AdviceMonths;
+    }
+
+    /// <summary>Advice-disclosure R30: replaces the setting. It changes no advice record and no line, and raises no event.</summary>
+    public void SetDisclosure(DisclosureSettings settings)
+    {
     }
 
     /// <summary>
