@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-01
-last_updated: 2026-12-10
+last_updated: 2026-12-23
 related:
   - ../roadmaps/advisory-fee-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -217,7 +217,7 @@ The pattern of the trade fee schedule ([trade-fees.md](trade-fees.md) R5–R13) 
 | --- | --- |
 | R2 | **Shape.** `currency`: an enabled catalog code. `effectiveFrom`: a date. `bands`: 1 to 10 rows of `{ from, ratePercent }`; the first `from` is `0`; `from` strictly ascending; the last band has no upper end. `ratePercent` is a rate per year, `≥ 0` and `≤ 100`, at most 4 decimals (`1` means 1 % a year). Every `from` has at most the currency's `DecimalPlaces` decimals ([currencies.md](currencies.md) R3). Bands are marginal: each rate applies only to the part of the value inside its band (roadmap D3). There is no minimum and no cap. A rate is the fee before any GST (roadmap P10). Violations → 400 `errors`. |
 | R3 | At most one row per `(tenant, currency, effectiveFrom)`. Duplicate → 400 `errors.EffectiveFrom`. |
-| R4 | **Applicable schedule.** For an Account in currency `K` and a day `d`, the applicable schedule is the Tenant's row for `K` with the latest `effectiveFrom` on or before `d`. No such row → the day accrues nothing. Every Custodial account of the Tenant in `K` has the same schedule: there is no price per Customer, Account or portfolio (roadmap D2, P3). |
+| R4 | **Applicable schedule.** For an Account in currency `K` and a day `d`, the applicable schedule is the Tenant's row for `K` with the latest `effectiveFrom` on or before `d`. No such row → the day accrues nothing. Every Custodial account of the Tenant in `K` has the same schedule: there is no price per Customer, Account or portfolio (roadmap D2, P3). The applicable schedules of a day, for every currency of the Tenant, are also returned beside the section `Fees` of a disclosure, to every caller who reads that disclosure, a ComplianceOfficer and a Customer among them, who do not hold `fees.read` ([advice-disclosure.md](advice-disclosure.md) R12; accepted and landed 2026-12-23). No rule of a schedule changes. |
 | R5 | **Cut-off date.** The cut-off date is today (UTC), for every Tenant and currency. A row is **in effect** when its `effectiveFrom` is on or before today; otherwise it is **pending**. No accrued-through date is read, as interest-run R12 reads one: an accrual is never written for a day after the last final day (R17, R23), which is two days before today, so every accrued day, and yesterday and today, which are accrued later, lie on or before the cut-off date. |
 | R6 | **Create, update, delete.** A new row's `effectiveFrom` must be after today (else 400 `errors.EffectiveFrom`). Only a pending row may be updated (`PUT` with `rowVersion`; the new `effectiveFrom` must also be after today) or deleted. A row in effect → 409 `advisory_fee_schedule_in_effect`. `currency` is immutable. Update replaces the whole band set. To stop charging, add a row with one band `{ from: 0, ratePercent: 0 }`. There is no active flag. |
 | R7 | **Invariant.** No schedule write changes which row applies to a day on or before today, or the values of that row. So the schedule of an accrual row never changes, and no day is charged at a rate written on that day or later (roadmap P9). R5 and R6 exist to hold this. |
@@ -726,3 +726,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9, "Still open": the Customer Portal rows |
 | 2026-12-02 | [back-office-advisory-fees.md](../backoffice/back-office-advisory-fees.md) | §9, "Still open": a SystemAdmin starts a run in the Back Office |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R16: the rows are read across a Tenant by their day, as the accrued fee of fee income. Accepted, not landed |
+| 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | R4: the applicable schedules of a day are also returned beside the section `Fees` of a disclosure. No rule of a schedule changes. Accepted, not landed |
+| 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | Landed as written. No rule changed |

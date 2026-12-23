@@ -1,9 +1,11 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Disclosure;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Portfolios.Queries.GetPortfolioById;
 using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -23,6 +25,7 @@ internal sealed class AdviceMoment
     private readonly Dictionary<int, Portfolio> _portfolios;
     private readonly IReadOnlyList<string> _riskProfiles;
     private readonly HashSet<int> _replacedThatStand;
+    private readonly DisclosureMoment _disclosures;
 
     private AdviceMoment(
         IApplicationDbContext db,
@@ -32,7 +35,9 @@ internal sealed class AdviceMoment
         Dictionary<int, AdviceAccount> accounts,
         Dictionary<int, Portfolio> portfolios,
         IReadOnlyList<string> riskProfiles,
-        HashSet<int> replacedThatStand)
+        HashSet<int> replacedThatStand,
+        DisclosureMoment disclosures,
+        DisclosureSettings disclosureSettings)
     {
         _db = db;
         _tenantId = tenantId;
@@ -42,6 +47,8 @@ internal sealed class AdviceMoment
         _portfolios = portfolios;
         _riskProfiles = riskProfiles;
         _replacedThatStand = replacedThatStand;
+        _disclosures = disclosures;
+        DisclosureSettings = disclosureSettings;
     }
 
     public static async Task<AdviceMoment> ReadAsync(
@@ -102,8 +109,16 @@ internal sealed class AdviceMoment
 
         return new AdviceMoment(
             db, tenantId, factFinds, assessments, accounts, portfolios,
-            await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken), [.. stand]);
+            await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken), [.. stand],
+            await DisclosureMoment.ReadAsync(db, tenantId, customerIds, cancellationToken),
+            new DisclosureSettings(await db.Tenants.AsNoTracking()
+                .Where(tenant => tenant.Id == tenantId)
+                .Select(tenant => tenant.AdviceNeedsDisclosure)
+                .SingleAsync(cancellationToken)));
     }
+
+    /// <summary>Advice-disclosure R30: the setting of the Tenant.</summary>
+    public DisclosureSettings DisclosureSettings { get; }
 
     /// <summary>The fact find of the Customer of <paramref name="record"/>, or null.</summary>
     public FactFind? FactFindOf(AdviceRecord record) => _factFinds.GetValueOrDefault(record.CustomerId);
@@ -111,15 +126,20 @@ internal sealed class AdviceMoment
     /// <summary>The current assessment of the Customer of <paramref name="record"/>, or null.</summary>
     public RiskProfileAssessment? AssessmentOf(AdviceRecord record) => _assessments.GetValueOrDefault(record.CustomerId);
 
-    public AdviceBasis BasisOf(AdviceRecord record) => BasisOf(record, null, null);
+    /// <summary>Advice-disclosure R27, R29: the disclosure of the Customer of <paramref name="record"/> at this moment, or as of
+    /// <paramref name="day"/>.</summary>
+    public DisclosureState DisclosureOf(AdviceRecord record, DateOnly? day = null) => _disclosures.StateOf(record.CustomerId, day);
 
-    /// <summary>R27: the basis with the JSON that a give keeps: the net worth, and each portfolio as its read gives it.</summary>
+    public AdviceBasis BasisOf(AdviceRecord record) => BasisOf(record, null, null, null);
+
+    /// <summary>R27: the basis with what only a give keeps: the net worth and each portfolio as its read gives it, as JSON, and
+    /// the state of the disclosure on the day of the advice (advice-disclosure R34).</summary>
     public async Task<AdviceBasis> KeptBasisAsync(
-        AdviceRecord record, FactFindNetWorthDto netWorth, CancellationToken cancellationToken) =>
-        BasisOf(record, AdviceSnapshots.Write(netWorth), await PortfolioItemsAsync(cancellationToken));
+        AdviceRecord record, DateOnly givenOn, FactFindNetWorthDto netWorth, CancellationToken cancellationToken) =>
+        BasisOf(record, givenOn, AdviceSnapshots.Write(netWorth), await PortfolioItemsAsync(cancellationToken));
 
     private AdviceBasis BasisOf(
-        AdviceRecord record, string? netWorthJson, IReadOnlyDictionary<int, AdvicePortfolioDto>? items)
+        AdviceRecord record, DateOnly? givenOn, string? netWorthJson, IReadOnlyDictionary<int, AdvicePortfolioDto>? items)
     {
         var version = FactFindOf(record)?.WorkingVersion;
         var assessment = AssessmentOf(record);
@@ -141,7 +161,10 @@ internal sealed class AdviceMoment
                         : entry.Value.MatchFor(assessment.Profile.Name, _riskProfiles),
                     items is null ? null : AdviceSnapshots.Write(items[entry.Key]))),
             NetWorthJson = netWorthJson,
-            ReplacedStands = record.ReplacesAdviceRecordId is not { } replaced || _replacedThatStand.Contains(replaced)
+            ReplacedStands = record.ReplacesAdviceRecordId is not { } replaced || _replacedThatStand.Contains(replaced),
+            AdviceNeedsDisclosure = DisclosureSettings.AdviceNeedsDisclosure,
+            Disclosure = DisclosureOf(record).NatureAndScope,
+            DisclosureOnTheDay = givenOn is { } day ? DisclosureOf(record, day).NatureAndScope : null
         };
     }
 

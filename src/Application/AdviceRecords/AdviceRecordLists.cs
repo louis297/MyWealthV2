@@ -15,6 +15,9 @@ public interface IAdviceRecordListQuery
 
     string? ProfileMatch { get; }
 
+    /// <summary>Advice-disclosure R31: the state of the first stage of the Customer's disclosure.</summary>
+    string? Disclosure { get; }
+
     int Page { get; }
 
     int PageSize { get; }
@@ -37,6 +40,9 @@ public abstract class AdviceRecordListQueryValidator<T> : AbstractValidator<T>
         RuleFor(query => query.ProfileMatch)
             .Must(match => match is null || AdviceRecordDocuments.Name<ProfileMatch>(match) is not null)
             .WithMessage("ProfileMatch must be Named, NotNamed, NotStated or NoProfile.");
+        RuleFor(query => query.Disclosure)
+            .Must(state => state is null || AdviceRecordDocuments.Name<StageState>(state) is not null)
+            .WithMessage("Disclosure must be Complete or Incomplete.");
     }
 }
 
@@ -85,6 +91,7 @@ internal static class AdviceRecordLists
             row.GivenByName,
             Recommendations = row.Recommendations.Count,
             Matches = row.Recommendations.Select(line => line.ProfileMatch).ToList(),
+            row.DisclosureState,
             Decision = row.Decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id)
                 .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault(),
             Replaced = row.Status == AdviceRecordStatus.Given
@@ -93,20 +100,24 @@ internal static class AdviceRecordLists
             row.UpdatedAt
         }).ToListAsync(cancellationToken);
         var ids = rows.Where(row => row.Status == AdviceRecordStatus.InPreparation).Select(row => row.Id).ToList();
-        var now = await MatchesNowAsync(db, db.AdviceRecords.Where(row => ids.Contains(row.Id)), cancellationToken);
-        return rows.Select(row => new AdviceRecordLineDto(
-            row.PublicId,
-            row.Customer,
-            row.Status.ToString(),
-            row.Title,
-            row.GivenOn,
-            row.GivenByName,
-            row.Recommendations,
-            (now.GetValueOrDefault(row.Id) ?? row.Matches).OfType<ProfileMatch>().Distinct().Order()
-                .Select(match => match.ToString()).ToList(),
-            row.Decision?.ToString(),
-            row.Replaced,
-            row.UpdatedAt)).ToList();
+        var now = await NowAsync(db, db.AdviceRecords.Where(row => ids.Contains(row.Id)), cancellationToken);
+        return rows.Select(row =>
+        {
+            var ofNow = now.GetValueOrDefault(row.Id);
+            return new AdviceRecordLineDto(
+                row.PublicId,
+                row.Customer,
+                row.Status.ToString(),
+                row.Title,
+                row.GivenOn,
+                row.GivenByName,
+                row.Recommendations,
+                (ofNow?.Matches ?? row.Matches).OfType<ProfileMatch>().Distinct().Order().Select(match => match.ToString()).ToList(),
+                (ofNow?.Disclosure ?? row.DisclosureState)?.ToString(),
+                row.Decision?.ToString(),
+                row.Replaced,
+                row.UpdatedAt);
+        }).ToList();
     }
 
     private static async Task<IQueryable<AdviceRecord>> FilteredAsync(
@@ -128,28 +139,41 @@ internal static class AdviceRecordLists
                 .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault() == outcome);
         }
 
-        if (AdviceRecordDocuments.Name<ProfileMatch>(request.ProfileMatch) is { } wanted)
+        var wantedMatch = AdviceRecordDocuments.Name<ProfileMatch>(request.ProfileMatch);
+        var wantedState = AdviceRecordDocuments.Name<StageState>(request.Disclosure);
+        if (wantedMatch is null && wantedState is null)
         {
-            // R24: nothing stores the match of a record in preparation, so those are compared at the read.
-            var ids = (await MatchesNowAsync(
-                    db, query.Where(row => row.Status == AdviceRecordStatus.InPreparation), cancellationToken))
-                .Where(entry => entry.Value.Contains(wanted))
-                .Select(entry => entry.Key)
-                .ToList();
-            query = query.Where(row => row.Recommendations.Any(line => line.ProfileMatch == wanted) || ids.Contains(row.Id));
+            return query;
+        }
+
+        // R24: nothing stores the match or the disclosure of a record in preparation, so those are compared at the read.
+        var now = await NowAsync(
+            db, query.Where(row => row.Status == AdviceRecordStatus.InPreparation), cancellationToken);
+        if (wantedMatch is { } match)
+        {
+            var ids = Ids(entry => entry.Matches.Contains(match));
+            query = query.Where(row => row.Recommendations.Any(line => line.ProfileMatch == match) || ids.Contains(row.Id));
+        }
+
+        if (wantedState is { } state)
+        {
+            var ids = Ids(entry => entry.Disclosure == state);
+            query = query.Where(row => row.DisclosureState == state || ids.Contains(row.Id));
         }
 
         return query;
+
+        List<int> Ids(Func<RestsNow, bool> holds) => now.Where(entry => holds(entry.Value)).Select(entry => entry.Key).ToList();
     }
 
-    /// <summary>R24: the profile matches of the moment of records in preparation, by internal id.</summary>
-    private static async Task<Dictionary<int, List<ProfileMatch?>>> MatchesNowAsync(
+    /// <summary>R24: what a line of a record in preparation says as things are now.</summary>
+    private sealed record RestsNow(IReadOnlyList<ProfileMatch?> Matches, StageState Disclosure);
+
+    /// <summary>R24: the same of each of <paramref name="records"/>, which are in preparation, by internal id.</summary>
+    private static async Task<Dictionary<int, RestsNow>> NowAsync(
         IApplicationDbContext db, IQueryable<AdviceRecord> records, CancellationToken cancellationToken)
     {
-        var rows = await records.AsNoTracking()
-            .Include(row => row.Recommendations)
-            .Where(row => row.Recommendations.Any())
-            .ToListAsync(cancellationToken);
+        var rows = await records.AsNoTracking().Include(row => row.Recommendations).ToListAsync(cancellationToken);
         if (rows.Count == 0)
         {
             return [];
@@ -161,7 +185,7 @@ internal static class AdviceRecordLists
             row =>
             {
                 var basis = moment.BasisOf(row);
-                return row.Recommendations.Select(line => line.MatchIn(basis)).ToList();
+                return new RestsNow(row.Recommendations.Select(line => line.MatchIn(basis)).ToList(), basis.Disclosure);
             });
     }
 }

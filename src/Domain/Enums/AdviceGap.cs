@@ -15,5 +15,9 @@ public enum AdviceGap
     DepartureReason = 8,
     Account = 9,
     Portfolio = 10,
-    Goals = 11
+    Goals = 11,
+
+    /// <summary>Advice-disclosure R32: the firm gives advice only after its disclosure, and the first stage is not complete. The
+    /// last name of the record.</summary>
+    Disclosure = 12
 }

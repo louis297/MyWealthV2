@@ -1,6 +1,7 @@
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Disclosure;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Interest.TaxProfiles;
@@ -31,7 +32,25 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyRiskProfile, "me/risk-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
             .RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyAdviserStatement, "me/adviser-statement").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyDisclosures, "me/disclosures").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyDisclosureLine, "me/disclosures/{disclosureId:guid}").RequireAuthorization(Policies.UsersMe);
     }
+
+    [EndpointSummary("List my disclosures")]
+    [EndpointDescription("What the signed-in Customer was given of the firm's disclosure, the latest day first. Not a withdrawn line, and no state. Any other role gets 404.")]
+    public static async Task<Ok<MyDisclosuresDto>> GetMyDisclosures(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyDisclosuresQuery()));
+
+    [EndpointSummary("Get one of my disclosures")]
+    [EndpointDescription("What the signed-in Customer was given on one day, in the words of the version they were given, with the advisory fee schedules of that day. Not the firm's notes and not who recorded it. A withdrawn line, another customer's and an unknown one are a 404.")]
+    public static async Task<Ok<MyDisclosureDto>> GetMyDisclosureLine(ISender sender, Guid disclosureId) =>
+        TypedResults.Ok(await sender.Send(new GetMyDisclosureLineQuery(disclosureId)));
+
+    [EndpointSummary("Get my adviser statement")]
+    [EndpointDescription("What the firm states about the signed-in Adviser for its disclosure, with the list of versions. Not who wrote it. Any other role gets 404.")]
+    public static async Task<Ok<MyAdviserStatementDto>> GetMyAdviserStatement(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyAdviserStatementQuery()));
 
     [EndpointSummary("Get my risk profile")]
     [EndpointDescription("The signed-in Customer's current risk profile assessment and one line for each assessment in force. Not who recorded them, and not a withdrawn one. Any other role gets 404.")]
@@ -55,7 +74,7 @@ public class Users : IEndpointGroup
 
     [EndpointSummary("List the advice I was given")]
     [EndpointDescription("The given advice records of the signed-in Customer, the one given last at the top, all on one page. Not a record in preparation and not a withdrawn one. Any other role gets 404.")]
-    public static async Task<Ok<PagedList<AdviceRecordLineDto>>> GetMyAdviceRecords(ISender sender) =>
+    public static async Task<Ok<PagedList<MyAdviceRecordLineDto>>> GetMyAdviceRecords(ISender sender) =>
         TypedResults.Ok(await sender.Send(new GetMyAdviceRecordsQuery()));
 
     [EndpointSummary("Get advice I was given")]

@@ -10,17 +10,25 @@ namespace MyWealthV2.Application.AdviceRecords;
 /// <summary>Advice-records R40: <c>GET /users/me/advice-records</c>, the advice the caller was given when the caller is a
 /// Customer; any other role → 404. The envelope of the other lists with every line on its one page.</summary>
 [Authorize(Policy = Policies.UsersMe)]
-public sealed record GetMyAdviceRecordsQuery : IRequest<PagedList<AdviceRecordLineDto>>;
+public sealed record GetMyAdviceRecordsQuery : IRequest<PagedList<MyAdviceRecordLineDto>>;
 
 public class GetMyAdviceRecordsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
-    : IRequestHandler<GetMyAdviceRecordsQuery, PagedList<AdviceRecordLineDto>>
+    : IRequestHandler<GetMyAdviceRecordsQuery, PagedList<MyAdviceRecordLineDto>>
 {
-    public async Task<PagedList<AdviceRecordLineDto>> Handle(GetMyAdviceRecordsQuery request, CancellationToken cancellationToken)
+    public async Task<PagedList<MyAdviceRecordLineDto>> Handle(GetMyAdviceRecordsQuery request, CancellationToken cancellationToken)
     {
         var customer = MyAdviceRecords.Caller(currentUser);
         var lines = await AdviceRecordLists.LinesAsync(
             db, AdviceRecordLists.Sorted(MyAdviceRecords.Of(db, customer)).AsNoTracking(), cancellationToken);
-        return new PagedList<AdviceRecordLineDto> { Items = lines, Page = 1, PageSize = lines.Count, TotalCount = lines.Count };
+        return new PagedList<MyAdviceRecordLineDto>
+        {
+            Items = lines.Select(line => new MyAdviceRecordLineDto(
+                line.Id, line.Customer, line.Status, line.Title, line.GivenOn, line.GivenBy, line.Recommendations, line.ProfileMatches,
+                line.Decision, line.Replaced, line.UpdatedAt)).ToList(),
+            Page = 1,
+            PageSize = lines.Count,
+            TotalCount = lines.Count
+        };
     }
 }
 

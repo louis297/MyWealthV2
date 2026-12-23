@@ -23,6 +23,7 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
         builder.Property(record => record.Conflicts).HasMaxLength(AdviceRecordContent.TextMaxLength);
         builder.Property(record => record.ExtraCare).HasMaxLength(AdviceRecordContent.TextMaxLength);
         builder.Property(record => record.GivenChannel).HasConversion<byte?>();
+        builder.Property(record => record.DisclosureState).HasConversion<byte?>();
         builder.Property(record => record.GivenByName).HasMaxLength(200);
         builder.Property(record => record.AdviserName).HasMaxLength(200);
         builder.Property(record => record.ProfileName).HasMaxLength(RiskQuestionnaireContent.ProfileNameMaxLength);

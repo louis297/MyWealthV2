@@ -35,6 +35,7 @@ public class AdviceRecordTests
         (record.FactFindVersionId, record.AssessmentId, record.ProfileName, record.ProfileDescription)
             .ShouldBe((501, 601, "Growth", "Accepts large falls."));
         record.NetWorthJson.ShouldBe("{net}");
+        record.DisclosureState.ShouldBe(StageState.Complete, "advice-disclosure R34: that of the day, not of the moment");
         record.RecommendationsInOrder()
             .Select(row => (row.PortfolioId, row.PortfolioJson, row.ProfileMatch, row.HeldPortfolioId, row.HeldPortfolioName))
             .ShouldBe(
@@ -232,7 +233,9 @@ public class AdviceRecordTests
                 [PortfolioId] = new("Growth 80/20", true, SuitedProfileMatch.NotStated, "{growth}"),
                 [OtherPortfolioId] = new("Balanced model", true, SuitedProfileMatch.Named, "{balanced}")
             },
-            NetWorthJson = "{net}"
+            NetWorthJson = "{net}",
+            Disclosure = StageState.Incomplete,
+            DisclosureOnTheDay = StageState.Complete
         };
     }
 }

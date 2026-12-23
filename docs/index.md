@@ -38,10 +38,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
+| 2026-12-23 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
+| 2026-12-23 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-23 | [Advice records](features/advice-records.md) | accepted | features |
+| 2026-12-23 | [Advisers](features/advisers.md) | accepted | features |
+| 2026-12-23 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-23 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-23 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-23 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-23 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-23 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Fact finds](features/fact-finds.md) | accepted | features |
@@ -49,14 +54,18 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-23 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-23 | [Orders and settlement](features/orders.md) | accepted | features |
+| 2026-12-23 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-23 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-23 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-23 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-23 | [Rebalance through orders](features/rebalances.md) | accepted | features |
+| 2026-12-23 | [Report batches](features/report-batches.md) | accepted | features |
+| 2026-12-23 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-23 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-23 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-23 | [Risk profiles](features/risk-profiles.md) | accepted | features |
 | 2026-12-23 | [Tenants](features/tenants.md) | accepted | features |
+| 2026-12-23 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-23 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-23 | [Future plans](future-plans.md) | note | . |
 | 2026-12-23 | [Glossary](glossary.md) | accepted | . |
@@ -88,7 +97,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-17 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-17 | [Accounts](features/accounts.md) | accepted | features |
-| 2026-12-17 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-17 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
@@ -98,7 +106,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-17 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-17 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-17 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-17 | [TenantAdmins](features/tenant-admins.md) | accepted | features |
 | 2026-12-17 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-17 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
@@ -131,10 +138,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
-| 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
@@ -142,9 +147,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
-| 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
-| 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
-| 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |

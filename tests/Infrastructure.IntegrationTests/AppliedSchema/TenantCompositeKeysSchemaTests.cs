@@ -993,6 +993,24 @@ public class TenantCompositeKeysSchemaTests
         ("FK_Orders_AdviceRecords_TenantId_AdviceRecordId", "AdviceRecords", AdviceRows() + OrderRow() + """
             UPDATE [Orders] SET [AdviceRecordId] = @{p}_advice WHERE [Id] = SCOPE_IDENTITY();
             """),
+        ("FK_DisclosureStatementSections_DisclosureStatementVersions_TenantId_VersionId", "DisclosureStatementVersions", DisclosureRows() + """
+            INSERT INTO [DisclosureStatementSections] ([TenantId], [VersionId], [Section], [Text], [ChangedIn])
+            VALUES (@a_tenant, @{p}_statement, 0, N'We give advice on our own model portfolios.', 1);
+            """),
+        ("FK_AdviserStatementVersions_Users_TenantId_AdviserId", "Users", AdviserStatementRow(adviser: "@{p}_adviser")),
+        ("FK_AdviserStatementVersions_Users_TenantId_WrittenByUserId", "Users", AdviserStatementRow(writtenBy: "@{p}_adviser")),
+        ("FK_DisclosureLines_Users_TenantId_CustomerId", "Users", DisclosureRows() + DisclosureLineRow(customer: "@{p}_customer")),
+        ("FK_DisclosureLines_Users_TenantId_RecordedByUserId", "Users", DisclosureRows() + DisclosureLineRow(recordedBy: "@{p}_adviser")),
+        ("FK_DisclosureLines_Users_TenantId_AcknowledgedByUserId", "Users",
+            DisclosureRows() + DisclosureLineRow(acknowledgedBy: "@{p}_adviser")),
+        ("FK_DisclosureLines_Users_TenantId_WithdrawnByUserId", "Users", DisclosureRows() + DisclosureLineRow(withdrawnBy: "@{p}_adviser")),
+        ("FK_DisclosureLines_DisclosureStatementVersions_TenantId_StatementVersionId", "DisclosureStatementVersions",
+            DisclosureRows() + DisclosureLineRow(statement: "@{p}_statement")),
+        ("FK_DisclosureLines_AdviserStatementVersions_TenantId_AdviserStatementVersionId", "AdviserStatementVersions",
+            DisclosureRows() + DisclosureLineRow(adviserStatement: "@{p}_adviserstatement")),
+        ("FK_DisclosureLineSections_DisclosureLines_TenantId_LineId", "DisclosureLines", DisclosureRows() + """
+            INSERT INTO [DisclosureLineSections] ([LineId], [Section], [TenantId]) VALUES (@{p}_disclosure, 0, @a_tenant);
+            """),
         ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
             INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
@@ -1672,6 +1690,51 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary>Version 1 of the disclosure statement of each tenant (<c>@{prefix}_statement</c>) and of the statement of its
+    /// Adviser (<c>@{prefix}_adviserstatement</c>), and a disclosure line of its Customer (<c>@{prefix}_disclosure</c>; script
+    /// 0099).</summary>
+    private static string DisclosureRows()
+    {
+        const string own = """
+            INSERT INTO [DisclosureStatementVersions] ([TenantId], [Number], [Created], [CreatedBy])
+            VALUES (@a_tenant, 1, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @a_statement int = SCOPE_IDENTITY();
+
+            """;
+        var rows = own + AdviserStatementRow() + "DECLARE @a_adviserstatement int = SCOPE_IDENTITY();\n"
+            + DisclosureLineRow() + "DECLARE @a_disclosure int = SCOPE_IDENTITY();\n";
+        return rows + rows.Replace("@a_", "@b_", StringComparison.Ordinal);
+    }
+
+    private static string AdviserStatementRow(string adviser = "@a_adviser", string writtenBy = "@a_adviser") => $"""
+        INSERT INTO [AdviserStatementVersions]
+            ([TenantId], [AdviserId], [Number], [FinancialAdviser], [ChangedIn], [WrittenByUserId], [WrittenByName], [WrittenAt],
+             [Created], [CreatedBy])
+        VALUES (@a_tenant, {adviser}, 1, 1, 1, {writtenBy}, N'Adviser', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A disclosure line, with the acknowledgement and the withdrawal that its CHECKs ask for.</summary>
+    private static string DisclosureLineRow(
+        string customer = "@a_customer",
+        string statement = "@a_statement",
+        string adviserStatement = "NULL",
+        string recordedBy = "@a_adviser",
+        string acknowledgedBy = "NULL",
+        string withdrawnBy = "NULL") => $"""
+        INSERT INTO [DisclosureLines]
+            ([PublicId], [TenantId], [CustomerId], [GivenOn], [Channel], [InWriting], [StatementVersionId],
+             [AdviserStatementVersionId], [AdviserName], [RecordedByUserId], [RecordedByName], [RecordedAt],
+             [AcknowledgedOn], [AcknowledgedChannel], [AcknowledgedByUserId], [AcknowledgedByName], [AcknowledgedAt],
+             [WithdrawnByUserId], [WithdrawnByName], [WithdrawnAt], [WithdrawalNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, '2026-12-23', 3, 1, {statement},
+                {adviserStatement}, {(adviserStatement == "NULL" ? "NULL" : "N'Adviser'")}, {recordedBy}, N'Adviser', SYSDATETIMEOFFSET(),
+                {(acknowledgedBy == "NULL" ? "NULL, NULL, NULL, NULL, NULL" : $"'2026-12-24', 3, {acknowledgedBy}, N'Adviser', SYSDATETIMEOFFSET()")},
+                {(withdrawnBy == "NULL" ? "NULL, NULL, NULL, NULL" : $"{withdrawnBy}, N'Adviser', SYSDATETIMEOFFSET(), N'Twice.'")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
     /// <summary>An advice record: 0 in preparation, 1 given or 2 withdrawn, with what its CHECKs ask for.</summary>
     private static string AdviceRecordRow(
         int status = 0,
@@ -2100,7 +2163,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

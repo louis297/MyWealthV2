@@ -23,17 +23,18 @@ public class CustomerAdviceRecords : IEndpointGroup
     }
 
     [EndpointSummary("List the advice records of a customer")]
-    [EndpointDescription("Those in preparation first, the one written last at the top, then the others by when they were given. Filters status, decision (an outcome or None) and profileMatch.")]
+    [EndpointDescription("Those in preparation first, the one written last at the top, then the others by when they were given. Filters status, decision (an outcome or None), profileMatch and disclosure (Complete or Incomplete).")]
     public static async Task<Ok<PagedList<AdviceRecordLineDto>>> GetCustomerAdviceRecords(
         ISender sender,
         Guid customerId,
         string? status = null,
         string? decision = null,
         string? profileMatch = null,
+        string? disclosure = null,
         int page = 1,
         int pageSize = 20) =>
         TypedResults.Ok(await sender.Send(
-            new GetCustomerAdviceRecordsQuery(customerId, status, decision, profileMatch, page, pageSize)));
+            new GetCustomerAdviceRecordsQuery(customerId, status, decision, profileMatch, disclosure, page, pageSize)));
 
     [EndpointSummary("Open an advice record of a customer")]
     [EndpointDescription("A record in preparation: a working paper, and not advice yet. Only the title is required. The platform recommends nothing: a person names every portfolio and writes every text.")]

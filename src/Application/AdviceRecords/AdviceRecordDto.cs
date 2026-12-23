@@ -20,6 +20,7 @@ public sealed record AdviceRecordDto(
     IReadOnlyList<AdviceRecommendationDto> Recommendations,
     string? OtherAdvice,
     AdviceConductDto? Conduct,
+    AdviceRecordDisclosureDto? Disclosure,
     IReadOnlyList<string> Missing,
     AdviceGivenDto? Given,
     AdviceDecisionDto? Decision,
@@ -44,6 +45,10 @@ public sealed record AdviceRiskProfileDto(
 
 /// <summary>R15: the firm's part, which the Customer does not read.</summary>
 public sealed record AdviceConductDto(string? Conflicts, string? ExtraCare);
+
+/// <summary>Advice-disclosure R31: whether the Customer was given the first stage of the firm's disclosure: of the moment while
+/// the record is in preparation, of the day of the advice once it is given. The Customer does not read it.</summary>
+public sealed record AdviceRecordDisclosureDto(string NatureAndScope);
 
 /// <summary>R11 to R13, R22: a recommendation. <see cref="Account"/> is <c>null</c> for a new account.</summary>
 public sealed record AdviceRecommendationDto(

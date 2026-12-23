@@ -57,7 +57,9 @@ internal static class AdviceContents
         bool open = true,
         bool active = true,
         bool replacedStands = true,
-        int[]? goals = null) => new()
+        int[]? goals = null,
+        bool needsDisclosure = false,
+        StageState disclosure = StageState.Incomplete) => new()
     {
         FactFindVersionId = 501,
         Goals = goals ?? [GoalId, OtherGoalId],
@@ -72,6 +74,8 @@ internal static class AdviceContents
             [PortfolioId] = new("Growth 80/20", active, match),
             [OtherPortfolioId] = new("Balanced model", true, SuitedProfileMatch.Named)
         },
-        ReplacedStands = replacedStands
+        ReplacedStands = replacedStands,
+        AdviceNeedsDisclosure = needsDisclosure,
+        Disclosure = disclosure
     };
 }

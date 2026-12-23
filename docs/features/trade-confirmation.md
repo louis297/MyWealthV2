@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-09
+last_updated: 2026-12-23
 related:
   - ../roadmaps/reports-roadmap.md
   - ../future-plans.md
@@ -161,7 +161,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R4 | **Two domain events.** `OrderFillPosted` is raised by the `Order` when one of its fills becomes `Posted` (orders R31). `OrderFillBroken` is raised by the `Order` when a fill that is `Posted` becomes `Broken`, with the outcome `Reversed` or `NotApplied` (trade-settlement R29, R30). A `Pending` fill that is broken (`NotPosted`) raises nothing, and neither does a later try or a resolution by hand. Each event carries four values and no entity: `TenantId`, the PublicId of the order, the PublicId of the fill, and `OccurredAt`, the platform time. Each is stored in the outbox in the database transaction that changed the fill (outbox R1), with its Tenant in the column. |
-| R5 | **The event side of a report.** A report that the platform makes from a domain event has an **event side** beside its request side (§7), as a report that takes a batch has a batch side (report-batches R4). In this slice: `customer-trade-confirmation`. The handlers of a report's events are in its folder; the outbox delivers to them on the `worker` (outbox R2). No handler runs on `webapi`. |
+| R5 | **The event side of a report.** A report that the platform makes from a domain event has an **event side** beside its request side (§7), as a report that takes a batch has a batch side (report-batches R4). In this slice: `customer-trade-confirmation`. The handlers of a report's events are in its folder; the outbox delivers to them on the `worker` (outbox R2). No handler runs on `webapi`. Since [advice-document.md](advice-document.md) (R8; accepted 2026-12-23, not landed) the event side also says whether the report reads the choice of a Customer: this report does. |
 | R6 | **Storing the execution.** A handler works out the Customer, the snapshot and the event key of the document (R10–R13) and hands them to one service, which stores an execution only when all of these hold at that moment: the report is active, is granted to the Tenant of the event and allows the trigger `event`; and, when the handler asks for it, the report is turned on for the Customer as an automatic report (R28). Otherwise it stores nothing and the event is done: nothing records that a document was not made, as nothing records a schedule that did not run for a revoked grant (reports §7.1). The execution has the trigger kind `Event`, no person, no schedule, `CreatedBy` `system`, the snapshot and the event key. Its job is then queued as the job of a request is (`ReportJob.Execute`, reports R10). |
 | R7 | **Event key, and once.** An execution made for an event stores an **event key**: a text of at most 100 characters that names the document within its report. For this report it is the PublicId of the fill, a colon and the document: `{fillId}:Confirmation` or `{fillId}:Cancellation`. Among the executions of one Tenant and one report that are not `Failed`, an event key is unique; the database enforces it. When the service of R6 finds an execution with the key that is not `Failed`, it stores nothing; when that execution is still `Queued` it queues its job again, in case the first delivery stopped between the two. So an event that is delivered twice makes one document (outbox R3). A `Failed` execution does not hold the key, which is what lets a person have the document made again (R27). |
 | R8 | **The trigger kind `Event`.** An execution has it if and only if it has an event key. The schema has allowed the value since the first script of reports; no execution has had it. The execution item returns it as `triggerKind`. |
@@ -218,7 +218,7 @@ The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points: i
 
 | ID | Rule |
 | --- | --- |
-| R28 | **A report made by an event is an automatic report** (roadmap P11; report-batches R35). The choice of on or off per Customer and report, its default of off, who writes it and who reads it are those of report-batches R31 to R33. What changes: the reports that have a choice are those that take a batch **or have an event side**. So `GET /users/customers/{id}/automatic-reports` also lists `customer-trade-confirmation` when it is active and granted, and `PUT /users/customers/{id}/automatic-reports/{reportId}` takes its id. No field is added. |
+| R28 | **A report made by an event is an automatic report** (roadmap P11; report-batches R35). The choice of on or off per Customer and report, its default of off, who writes it and who reads it are those of report-batches R31 to R33. What changes: the reports that have a choice are those that take a batch **or have an event side**. So `GET /users/customers/{id}/automatic-reports` also lists `customer-trade-confirmation` when it is active and granted, and `PUT /users/customers/{id}/automatic-reports/{reportId}` takes its id. No field is added. Since [advice-document.md](advice-document.md) (R8; accepted 2026-12-23, not landed) this holds for a report whose event side reads the choice. The advice document, the second report made by an event, reads none and has no choice. |
 | R29 | **When the choice counts.** It is read when the event of a fill is handled, which is seconds after the fill was posted (§9.1), and not again. Turning the report on makes no confirmation for a trade that was posted before; turning it off stops none that is queued, and stops no cancellation notice (R12). |
 
 ### 4.8 The portals
@@ -288,7 +288,7 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Port | `IEventReportRequests` (new, beside `IBatchReportRequests`) | — | The event side of a report's request side. It marks the report as made by an event (R5, R28) and has `EnsureCanRetryAsync(execution)`, the report's own check before a retry (R27) |
+| Port | `IEventReportRequests` (new, beside `IBatchReportRequests`) | — | The event side of a report's request side. It marks the report as made by an event (R5, R28) and has `EnsureCanRetryAsync(execution)`, the report's own check before a retry (R27). With [advice-document.md](advice-document.md) (accepted 2026-12-23, not landed) it also says whether the report reads the choice of a Customer, and `ReportEventExecutions.QueueAsync` takes the person for an execution that a person asks for |
 | Service | `ReportEventExecutions.QueueAsync(tenantId, reportCode, customerId, snapshot, eventKey, readChoice)` (new) | The execution, or none | R6, R7. The one place an execution is made for an event. It names the Tenant itself, so that a handler can call it |
 | Handler | `QueueTradeConfirmation` (new, on `OrderFillPosted`) | — | R10, R13 |
 | Handler | `QueueTradeCancellation` (new, on `OrderFillBroken`) | — | R12, R13 |
@@ -576,3 +576,13 @@ Each doc was changed in place when this spec was accepted (2026-12-09), except t
 ## 14. Sources
 
 None. No regulation and no market rule was read for this spec, so the two documents claim to be nothing under one (R24; roadmap P5). What the roadmap's §2 has from regulation 229Q(1)(a) and regulation 210(2) is about the transactions listed in a report of a period, which is the Customer Statement ([customer-statement.md](customer-statement.md) §4.8), not about a document per trade.
+
+---
+
+## 15. History
+
+What changed in this file after it landed. The text of each change is in git.
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-23 | [advice-document.md](advice-document.md) | R5, R28, §7: the event side of a report says whether it reads the choice of a Customer, and the trade confirmation does; the service that stores an execution for an event takes a person. No rule of a confirmation changed. Accepted, not landed |
