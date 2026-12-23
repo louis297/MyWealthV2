@@ -34,6 +34,8 @@ public static class ReportServices
         services.AddScoped<IReportGenerator, BankReconciliationReportGenerator>();
 
         services.AddScoped<IReportRequests, CustomerAdviceDocumentReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerAdviceDocumentReportGenerator>();
+        services.AddScoped<AdviceDocumentSourceReader>();
 
         services.AddScoped<IReportRequests, CustomerFifReportRequests>();
         services.AddScoped<IReportGenerator, CustomerFifReportGenerator>();
