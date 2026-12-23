@@ -1,3 +1,5 @@
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -61,10 +63,11 @@ public class DisablePortfolioCommandHandler(
                 }
 
                 assignment.Remove(AssignmentRemovalKind.PortfolioDisabled, PortfolioCaller.IdOf(currentUser), now);
+                await AdviceReviewClosings.AssignmentEndedAsync(db, assignment, AdviceReviewCaller.Of(currentUser), now, token);
             }
 
             portfolio.Disable();
-            await db.SaveChangesAsync(token);
+            await AdviceRecordWrites.SaveAsync(db, token);
         }, cancellationToken);
     }
 }

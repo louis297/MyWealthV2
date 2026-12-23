@@ -1,8 +1,9 @@
-using System.Text.Json.Serialization;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
+using System.Text.Json.Serialization;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
@@ -34,7 +35,9 @@ public class WithdrawAdviceRecordCommandHandler(IApplicationDbContext db, ICurre
         AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(Domain.Enums.AdviceRecordStatus.Given, "withdrawn"));
 
         var by = currentUser.Person!;
-        record.Withdraw(new AdvicePerson(by.Id, by.Name), time.GetUtcNow(), request.Note);
+        var at = time.GetUtcNow();
+        record.Withdraw(new AdvicePerson(by.Id, by.Name), at, request.Note);
+        await AdviceReviewClosings.RecordEndedAsync(db, record, AdviceReviewCaller.Of(currentUser), at, cancellationToken);
         await AdviceRecordWrites.SaveAsync(db, cancellationToken);
     }
 }

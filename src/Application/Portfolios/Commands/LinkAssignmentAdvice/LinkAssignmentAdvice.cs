@@ -1,11 +1,13 @@
-using System.Text.Json.Serialization;
 using FluentValidation.Results;
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using System.Text.Json.Serialization;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -78,9 +80,10 @@ public class LinkAssignmentAdviceCommandHandler(IApplicationDbContext db, ICurre
                 named = await AdviceLinkReader.NamedAsync(db, account, recommendationId, token);
             }
 
-            assignment.LinkAdvice(
-                new AdviceLinkEntry(named?.Id, request.AdviceNote, new AdvicePerson(by.Id, by.Name)), time.GetUtcNow());
-            await db.SaveChangesAsync(token);
+            var now = time.GetUtcNow();
+            assignment.LinkAdvice(new AdviceLinkEntry(named?.Id, request.AdviceNote, new AdvicePerson(by.Id, by.Name)), now);
+            await AdviceReviewClosings.AdviceLinkedAsync(db, assignment, AdviceReviewCaller.Of(currentUser), now, token);
+            await AdviceRecordWrites.SaveAsync(db, token);
         }, cancellationToken);
     }
 }

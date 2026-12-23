@@ -162,14 +162,11 @@ public class AdviceReviewReason : BaseAuditableEntity
     }
 
     /// <summary>R27: a person added an advice line to the assignment it is about.</summary>
-    public void CloseByAdviceLinked(AdviceReviewCloser by, DateTimeOffset at)
-    {
-    }
+    public void CloseByAdviceLinked(AdviceReviewCloser by, DateTimeOffset at) =>
+        Close(AdviceReviewClosedHow.AdviceLinked, by, at);
 
     /// <summary>R28: the record was withdrawn, or the assignment removed.</summary>
-    public void CloseAsEnded(AdviceReviewCloser by, DateTimeOffset at)
-    {
-    }
+    public void CloseAsEnded(AdviceReviewCloser by, DateTimeOffset at) => Close(AdviceReviewClosedHow.Ended, by, at);
 
     /// <summary>R29: a no-new-advice decision names it. Only <see cref="NoNewAdviceDecision.Decide"/> calls it.</summary>
     internal void CloseByDecision(NoNewAdviceDecision decision, AdviceReviewCloser by, DateTimeOffset at)

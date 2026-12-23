@@ -26,6 +26,48 @@ internal static class AdviceReviewClosings
         return reasons.Count;
     }
 
+    /// <summary>R27: a line that a person adds to <paramref name="assignment"/> closes the reasons about it.</summary>
+    public static async Task<int> AdviceLinkedAsync(
+        IApplicationDbContext db,
+        AccountPortfolioAssignment assignment,
+        AdviceReviewCloser by,
+        DateTimeOffset at,
+        CancellationToken cancellationToken)
+    {
+        var reasons = await AboutAsync(db, assignment, cancellationToken);
+        reasons.ForEach(reason => reason.CloseByAdviceLinked(by, at));
+        return reasons.Count;
+    }
+
+    /// <summary>R28: the removal of <paramref name="assignment"/> closes the reasons about it.</summary>
+    public static async Task<int> AssignmentEndedAsync(
+        IApplicationDbContext db,
+        AccountPortfolioAssignment assignment,
+        AdviceReviewCloser by,
+        DateTimeOffset at,
+        CancellationToken cancellationToken)
+    {
+        var reasons = await AboutAsync(db, assignment, cancellationToken);
+        reasons.ForEach(reason => reason.CloseAsEnded(by, at));
+        return reasons.Count;
+    }
+
+    /// <summary>R28: the withdrawal of <paramref name="record"/> closes the reasons about it, and none that only names it
+    /// (R19).</summary>
+    public static async Task<int> RecordEndedAsync(
+        IApplicationDbContext db, AdviceRecord record, AdviceReviewCloser by, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var reasons = await Open(db, record.TenantId)
+            .Where(reason => reason.AdviceRecordId == record.Id && reason.Kind != AdviceReviewReasonKind.AdviceNotInForce)
+            .ToListAsync(cancellationToken);
+        reasons.ForEach(reason => reason.CloseAsEnded(by, at));
+        return reasons.Count;
+    }
+
+    private static Task<List<AdviceReviewReason>> AboutAsync(
+        IApplicationDbContext db, AccountPortfolioAssignment assignment, CancellationToken cancellationToken) =>
+        Open(db, assignment.TenantId).Where(reason => reason.AssignmentId == assignment.Id).ToListAsync(cancellationToken);
+
     private static IQueryable<AdviceReviewReason> Open(IApplicationDbContext db, int tenantId) =>
         db.AdviceReviewReasons.Where(reason =>
             reason.TenantId == tenantId && reason.Status == AdviceReviewReasonStatus.Open);

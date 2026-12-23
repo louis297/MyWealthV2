@@ -1,4 +1,6 @@
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Rebalances;
@@ -34,8 +36,10 @@ public class UnassignPortfolioCommandHandler(
                 await RebalanceCancellation.CancelAsync(db, open, byUserId: null, note: null, time.GetUtcNow(), token);
             }
 
-            assignment.Remove(AssignmentRemovalKind.Unassigned, PortfolioCaller.IdOf(currentUser), time.GetUtcNow());
-            await db.SaveChangesAsync(token);
+            var now = time.GetUtcNow();
+            assignment.Remove(AssignmentRemovalKind.Unassigned, PortfolioCaller.IdOf(currentUser), now);
+            await AdviceReviewClosings.AssignmentEndedAsync(db, assignment, AdviceReviewCaller.Of(currentUser), now, token);
+            await AdviceRecordWrites.SaveAsync(db, token);
         }, cancellationToken);
     }
 }
