@@ -221,6 +221,65 @@ public class AdviceDocumentAccessTests : TestBase
         }
     }
 
+    // R32.
+    [Test]
+    public async Task TheCustomer_DownloadsTheFileOfTheirAdvice_UntilTheRecordIsWithdrawn()
+    {
+        var world = await GrantedAsync();
+        var (execution, record) = await MadeAsync(world);
+
+        var mine = await MineAsync(world.CustomerToken.AccessToken, record);
+
+        mine.StatusCode.ShouldBe(HttpStatusCode.OK, await mine.Content.ReadAsStringAsync());
+        mine.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        mine.Content.Headers.ContentDisposition!.FileName.ShouldBe($"advice-{record.ToString("D")[..8]}.pdf");
+        var content = await mine.Content.ReadAsByteArrayAsync();
+        content.Take(4).ShouldBe("%PDF"u8.ToArray());
+        content.ShouldBe(await (await DownloadAsync(world.AdviserToken.AccessToken, execution)).Content.ReadAsByteArrayAsync());
+
+        await WithdrawAsync(world, record);
+        await MineAsync(world.CustomerToken.AccessToken, record).ShouldBeAsync(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task TheCustomersRoute_FindsNothing_WithoutAFile_ForARecordTheyDoNotRead_AndForAnyOtherCaller()
+    {
+        var world = await GrantedAsync();
+        var south = await NominatedWorld.CreateAsync("South Advisory", "south-advisory");
+        var token = world.CustomerToken.AccessToken;
+        var preparing = await AdviceHttp.OpenAsync(world.AdviserToken.AccessToken, world.Customer.PublicId, AdviceHttp.TitleOnly());
+        var record = await GivenAsync(world);
+        await MineAsync(null, record).ShouldBeAsync(HttpStatusCode.Unauthorized);
+        foreach (var id in new[] { record, preparing, Guid.NewGuid() })
+        {
+            await MineAsync(token, id).ShouldBeAsync(HttpStatusCode.NotFound);
+        }
+
+        await TradeConfirmationHttp.DeliverEventsAsync();
+        var execution = (await ExecutionsAsync(world.Tenant.Id)).Single().PublicId;
+        foreach (var status in new[] { "Queued", "Running", "Failed" })
+        {
+            await BatchHttp.SetExecutionStatusAsync(execution, status);
+            await MineAsync(token, record).ShouldBeAsync(HttpStatusCode.NotFound, status);
+        }
+
+        await BatchHttp.SetExecutionStatusAsync(execution, "Queued");
+        await RunAsync(execution);
+        await MineAsync(token, record).ShouldBeAsync(HttpStatusCode.OK);
+        var (_, officer) = await ComplianceFixture.OfficerAsync(world.Tenant);
+        foreach (var other in new[]
+                 {
+                     world.OtherCustomerToken.AccessToken, south.CustomerToken.AccessToken, world.AdviserToken.AccessToken,
+                     world.TenantAdmin.AccessToken, officer
+                 })
+        {
+            await MineAsync(other, record).ShouldBeAsync(HttpStatusCode.NotFound);
+        }
+    }
+
+    private static Task<HttpResponseMessage> MineAsync(string? token, Guid record) =>
+        AdviceHttp.Send(HttpMethod.Get, $"/users/me/advice-records/{record}/document", token);
+
     /// <summary>A given record whose document is made.</summary>
     private static async Task<(Guid Execution, Guid Record)> MadeAsync(NominatedWorld world)
     {
