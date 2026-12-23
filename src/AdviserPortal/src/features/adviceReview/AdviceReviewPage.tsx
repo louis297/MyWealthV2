@@ -235,7 +235,7 @@ function OpenReasons({ customerId, reasons }: { customerId: string; reasons: Adv
           })}
         </Rows>
       )}
-      {mayWrite ? (
+      {mayWrite && reasons.length > 0 ? (
         <Muted>
           If you give the customer new advice, also advice to keep what they have, write an advice record that replaces the
           earlier one: giving it closes the reasons about the earlier advice. If an account should name other advice, link it
@@ -297,7 +297,7 @@ function Past<T>({
 function Kept({ customerId, decision }: { customerId: string; decision: NoNewAdviceDecision }) {
   const { factFindVersion, assessment } = decision;
   return (
-    <>
+    <span className="flex flex-wrap gap-x-3">
       {factFindVersion ? (
         <Link to={factFindVersionRoute(customerId, factFindVersion)} className={recordLinkClass}>
           {`Fact find: version ${factFindVersion}`}
@@ -312,7 +312,7 @@ function Kept({ customerId, decision }: { customerId: string; decision: NoNewAdv
       ) : (
         "No risk profile."
       )}
-    </>
+    </span>
   );
 }
 

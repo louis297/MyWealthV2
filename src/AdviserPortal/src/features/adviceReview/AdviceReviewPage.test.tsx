@@ -94,6 +94,7 @@ describe("the Review page (adviser-portal-advice-records AR35)", () => {
     expect((await section("Advice that is looked at")).getByText("No advice record of this customer is looked at.")).toBeInTheDocument();
     expect((await section("Risk profile")).getByText("No risk profile.")).toBeInTheDocument();
     expect((await section("Open reasons")).getByText("No open reason.")).toBeInTheDocument();
+    expect(screen.queryByText(/^If you give the customer new advice/)).not.toBeInTheDocument();
   });
 
   it("lists the records that are looked at with their days, and the risk profile with its day", async () => {
