@@ -5,7 +5,8 @@ using Shouldly;
 
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
-/// <summary>Advice-records §6: the four tables of an advice record and the mark on a fact find version (script 0097).</summary>
+/// <summary>Advice-records §6: the four tables of an advice record and the mark on a fact find version (script 0097). The two
+/// tables of its projections are script 0101 (goal-projections §6).</summary>
 [Parallelizable]
 public class AdviceRecordsSchemaTests
 {
@@ -45,9 +46,9 @@ public class AdviceRecordsSchemaTests
     /// <summary>§6: each FK column that no key leads with has an index. A composite tenant key is served by an index on its
     /// second column.</summary>
     [Test]
-    public async Task EveryForeignKeyColumnOfTheFourTables_LeadsAnIndex()
+    public async Task EveryForeignKeyColumnOfTheTables_LeadsAnIndex()
     {
-        (await RunAsync("SELECT COUNT(*) FROM sys.tables WHERE [name] LIKE N'Advice%';")).ShouldBe(4);
+        (await RunAsync("SELECT COUNT(*) FROM sys.tables WHERE [name] LIKE N'Advice%';")).ShouldBe(6);
         (await RunAsync("""
             SELECT STRING_AGG(CONCAT(t.[name], N'.', c.[name]), N', ')
             FROM sys.foreign_key_columns fk
