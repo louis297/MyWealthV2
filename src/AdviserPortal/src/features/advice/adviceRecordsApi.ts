@@ -1,5 +1,5 @@
-import type { Amount, FactFind, FactFindParts } from "@/features/advice/adviceApi";
-import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import type { FactFind, FactFindParts } from "@/features/advice/adviceApi";
+import type { Amount, PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
@@ -164,9 +164,10 @@ export type AdviceRecord = {
   rowVersion: string;
 };
 
-/** adviser-portal-advice-records AR4: what a record in preparation still needs, of itself and of each recommendation. */
+/** adviser-portal-advice-records AR4, AR31: what a record in preparation still needs, of itself, of each recommendation and of
+ * each projection. */
 export function lacksSomething(record: AdviceRecord) {
-  return record.missing.length > 0 || record.recommendations.some((recommendation) => recommendation.missing.length > 0);
+  return record.missing.length > 0 || [...record.recommendations, ...record.projections].some((part) => part.missing.length > 0);
 }
 
 /** advice-records R17, R18: the document of a create, and with `rowVersion` that of a save. */
@@ -182,6 +183,7 @@ export type AdviceRecordDocument = {
     portfolioId: string | null;
     goalIds: string[];
   })[];
+  projections: ProjectionInputs[];
   otherAdvice: string | null;
   conduct: AdviceConduct | null;
 };
@@ -306,6 +308,17 @@ export const adviceRecordsApi = api.injectEndpoints({
       query: (args) => ({ url: `${recordPath(args)}/document`, method: "POST" }),
       invalidatesTags: ["AdviceRecord"],
     }),
+    getProjectionAssumptions: builder.query<ProjectionAssumptions, string>({
+      query: (tenantId) => `/tenants/${tenantId}/projection-assumptions`,
+    }),
+    /** Stores nothing: what a projection gives now (goal-projections R26). */
+    previewGoalProjection: builder.mutation<GoalProjection, { customerId: string; body: ProjectionInputs }>({
+      query: ({ customerId, body }) => ({
+        url: `/users/customers/${customerId}/goal-projections/preview`,
+        method: "POST",
+        body,
+      }),
+    }),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -328,4 +341,6 @@ export const {
   useWithdrawAdviceRecordMutation,
   useMakeAdviceDocumentMutation,
   useGetFactFindVersionQuery,
+  useGetProjectionAssumptionsQuery,
+  usePreviewGoalProjectionMutation,
 } = adviceRecordsApi;

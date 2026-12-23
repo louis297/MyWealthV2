@@ -153,12 +153,11 @@ describe("the projections in the form of a record (adviser-portal-advice-records
     expect(screen.queryByRole("group", { name: "Projection 2" })).not.toBeInTheDocument();
   });
 
-  it("offers no projection without a goal, and says when the customer has no risk profile (AR29)", async () => {
-    const { router } = renderRecords(admin(), newPath, recordWorld([], { factFind: noFactFind() }));
+  it("offers no projection without a goal, and says so (AR29)", async () => {
+    renderRecords(admin(), newPath, recordWorld([], { factFind: noFactFind() }));
 
     expect(await screen.findByText("A projection is of a goal, and the fact find has none.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add a projection" })).not.toBeInTheDocument();
-    router.dispose();
   });
 
   it("says that the customer has no risk profile above the returns (AR29)", async () => {
@@ -189,6 +188,7 @@ describe("the projections in the form of a record (adviser-portal-advice-records
     renderRecords(admin(), newPath, recordWorld([]), onWrite(() => problem(400, { title: "Validation", errors: { Projections: [message] } })));
 
     await addProjection();
+    type("Title", "A plan");
     type("Added each year", "100", projection(1));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -200,6 +200,7 @@ describe("the projections in the form of a record (adviser-portal-advice-records
     const { requests } = renderRecords(admin(), newPath, recordWorld([]));
 
     await addProjection();
+    type("Title", "A plan");
     type("Other money that counts", "a lot", projection(1));
     expect(projection(1).getByText("Enter a number.")).toBeInTheDocument();
     expect(projection(1).getByRole("button", { name: "Work it out" })).toBeDisabled();
@@ -363,13 +364,12 @@ describe("the projections on the page of a record (adviser-portal-advice-records
       goal: { ...goalProjection().goal, id: homeGoalId, name: "A house" },
       result: { ...projectionResult, assumptions: { ...projectionResult.assumptions, version: 4, basis: null } },
     });
-    const { router } = renderRecords(admin(), recordRoute(givenId), recordWorld([givenRecord({ projections: [goalProjection(), four] })]));
+    renderRecords(admin(), recordRoute(givenId), recordWorld([givenRecord({ projections: [goalProjection(), four] })]));
 
     expect((await block()).getAllByText(/^The assumptions are those of your firm, version/).map((line) => line.textContent)).toEqual([
       "The assumptions are those of your firm, version 3.",
       "The assumptions are those of your firm, version 4.",
     ]);
-    router.dispose();
   });
 
   it("shows the block to a ComplianceOfficer, and none for a record with no projection", async () => {
