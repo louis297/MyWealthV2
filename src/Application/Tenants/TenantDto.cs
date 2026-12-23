@@ -43,6 +43,9 @@ public sealed class TenantDto
     /// <summary>The advice settings (advice-assignments R12), for every caller who reads the item.</summary>
     public required TenantAdviceDto Advice { get; init; }
 
+    /// <summary>The advice review settings (advice-review R34, R42), for every caller who reads the item.</summary>
+    public required TenantAdviceReviewDto AdviceReview { get; init; }
+
     /// <summary>The disclosure setting (advice-disclosure R30), for every caller who reads the item.</summary>
     public required TenantDisclosureDto Disclosure { get; init; }
 
@@ -85,6 +88,7 @@ public sealed class TenantDto
         IdentityChecks = IdentityChecksRule.ToDto(tenant.IdentityCheckConnection, identityCheckConnections),
         Review = ReviewRule.ToDto(tenant.Review),
         Advice = AdviceRule.ToDto(tenant.Advice),
+        AdviceReview = AdviceReviewRule.ToDto(tenant.AdviceReview),
         Disclosure = DisclosureRule.ToDto(tenant.Disclosure),
         Monitoring = readsMonitoring ? MonitoringSettingsRule.ToDto(tenant.Monitoring) : null,
         RecordKeeping = RecordKeepingRule.ToDto(tenant.RecordKeeping),

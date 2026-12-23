@@ -126,7 +126,20 @@ public class Tenant : BaseAuditableEntity
     public bool AdviceReviewAssignedWithoutAdvice { get; private set; }
 
     /// <summary>Advice-review R34: the advice review settings of the firm.</summary>
-    public AdviceReviewSettings AdviceReview => AdviceReviewSettings.Create(null, null, []);
+    public AdviceReviewSettings AdviceReview => AdviceReviewSettings.Create(
+        AdviceReviewMonths,
+        RiskProfileReviewMonths,
+        [.. AdviceReviewSettings.NamedKinds.Where(NamesInAdviceReview)]);
+
+    private bool NamesInAdviceReview(AdviceReviewReasonKind kind) => kind switch
+    {
+        AdviceReviewReasonKind.FactFindChanged => AdviceReviewFactFindChanged,
+        AdviceReviewReasonKind.RiskProfileChanged => AdviceReviewRiskProfileChanged,
+        AdviceReviewReasonKind.SuitedProfilesChanged => AdviceReviewSuitedProfilesChanged,
+        AdviceReviewReasonKind.PortfolioWeightsChanged => AdviceReviewPortfolioWeightsChanged,
+        AdviceReviewReasonKind.AssignedWithoutAdvice => AdviceReviewAssignedWithoutAdvice,
+        _ => false
+    };
 
     /// <summary>Account-monitoring R30: the stored monitoring settings, in a table of their own; none for a Tenant whose
     /// row was written outside the Domain and the script.</summary>
@@ -169,6 +182,7 @@ public class Tenant : BaseAuditableEntity
         tenant.SetScreening(ScreeningSettings.Starting);
         tenant.SetReview(ReviewSettings.Starting);
         tenant.SetAdvice(AdviceSettings.Starting);
+        tenant.SetAdviceReview(AdviceReviewSettings.Starting);
         tenant.SetMonitoring(MonitoringSettings.Starting);
         tenant.SetRecordKeeping(RecordKeepingSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
@@ -343,6 +357,13 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Advice-review R34: the two numbers and the names, replaced together. It starts no check and raises no event.</summary>
     public void SetAdviceReview(AdviceReviewSettings settings)
     {
+        AdviceReviewMonths = settings.ReviewMonths;
+        RiskProfileReviewMonths = settings.RiskProfileMonths;
+        AdviceReviewFactFindChanged = settings.Names(AdviceReviewReasonKind.FactFindChanged);
+        AdviceReviewRiskProfileChanged = settings.Names(AdviceReviewReasonKind.RiskProfileChanged);
+        AdviceReviewSuitedProfilesChanged = settings.Names(AdviceReviewReasonKind.SuitedProfilesChanged);
+        AdviceReviewPortfolioWeightsChanged = settings.Names(AdviceReviewReasonKind.PortfolioWeightsChanged);
+        AdviceReviewAssignedWithoutAdvice = settings.Names(AdviceReviewReasonKind.AssignedWithoutAdvice);
     }
 
     /// <summary>
