@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports;
 using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument.EventHandlers;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation.EventHandlers;
 using MyWealthV2.Domain.Events;
@@ -46,6 +47,17 @@ public class WorkerOutboxHandlersTests
             .ShouldBe([typeof(QueueTradeCancellation)]);
         scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
             .Find(CustomerTradeConfirmationReportRequests.ReportCode).ShouldBeOfType<CustomerTradeConfirmationReportGenerator>();
+    }
+
+    // Advice-document R6.
+    [Test]
+    public void TheWorker_ResolvesTheHandlerOfAGivenAdviceRecord()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<AdviceRecordGiven>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueAdviceDocument)]);
     }
 
     [Test]
