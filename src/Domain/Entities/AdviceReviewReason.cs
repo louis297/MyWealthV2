@@ -109,13 +109,15 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R18: an assignment that names no advice. Fact key: the assignment.</summary>
     public static AdviceReviewReason RaiseAssignedWithoutAdvice(
         int tenantId, int customerId, int assignmentId, string detailJson, DateTimeOffset at) =>
-        new();
+        Raise(tenantId, customerId, AdviceReviewReasonKind.AssignedWithoutAdvice, Key(assignmentId), detailJson, at,
+            assignmentId: assignmentId);
 
     /// <summary>R19: an assignment on advice that was replaced or withdrawn. About the assignment; the record is information. Fact
     /// key: the assignment and the record.</summary>
     public static AdviceReviewReason RaiseAdviceNotInForce(
         int tenantId, int customerId, int adviceRecordId, int assignmentId, string detailJson, DateTimeOffset at) =>
-        new();
+        Raise(tenantId, customerId, AdviceReviewReasonKind.AdviceNotInForce, Key(assignmentId, adviceRecordId), detailJson, at,
+            adviceRecordId, assignmentId);
 
     /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
     /// About the Customer. No fact key: each is written.</summary>

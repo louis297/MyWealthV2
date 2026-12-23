@@ -11,3 +11,7 @@ internal sealed record RiskProfileChangedDetail(string? From, string? To, Guid? 
 internal sealed record RiskProfileAgeDetail(Guid Assessment, DateOnly StatedOn, DateOnly DueOn);
 
 internal sealed record AssessmentWithdrawnDetail(Guid Assessment);
+
+internal sealed record PortfolioDetail(ReasonPortfolio Portfolio);
+
+internal sealed record ReasonPortfolio(Guid Id, string Name);

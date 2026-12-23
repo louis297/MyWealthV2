@@ -1,5 +1,6 @@
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -7,7 +8,7 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.AdviceReviews;
 
 /// <summary>
-/// Advice-review R5 to R7, R11 to R15, R22: the advice review check of one Customer. It works out each kind the Customer has a
+/// Advice-review R5 to R7, R11 to R15, R18, R19, R22: the advice review check of one Customer. It works out each kind the Customer has a
 /// fact for, writes each reason that is new by its fact key, and the time of the check, in one transaction. It reads local
 /// tables only, closes nothing, and changes no record, fact find, assessment, portfolio or assignment. The worker and a person
 /// both run it.
@@ -52,7 +53,8 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .. Scheduled(tenantId, customerId, records, today, now),
             .. await FactFindAsync(tenantId, customerId, records, settings, now, cancellationToken),
             .. RiskProfile(tenantId, customerId, records, assessment, settings, today, now),
-            .. await WithdrawnAsync(tenantId, customerId, records, now, cancellationToken)
+            .. await WithdrawnAsync(tenantId, customerId, records, now, cancellationToken),
+            .. await AssignmentsAsync(tenantId, customerId, settings, now, cancellationToken)
         ];
 
         // R7: once per fact, open or closed, for good.
@@ -172,5 +174,64 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .Select(record => AdviceReviewReason.RaiseAssessmentWithdrawn(
                 tenantId, customerId, record.Id, record.AssessmentId!.Value,
                 AdviceSnapshots.Write(new AssessmentWithdrawnDetail(withdrawn[record.AssessmentId.Value])), now));
+    }
+
+    /// <summary>R18, R19: the Active assignments of the Custodial accounts of the Customer, by the status of the advice link of
+    /// each (advice-assignments R10).</summary>
+    private async Task<IReadOnlyList<AdviceReviewReason>> AssignmentsAsync(
+        int tenantId, int customerId, AdviceReviewSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var assignments = await db.AccountPortfolioAssignments.AsNoTracking()
+            .Include(assignment => assignment.AdviceLines)
+            .Where(assignment => assignment.TenantId == tenantId
+                                 && assignment.Status == AssignmentStatus.Active
+                                 && db.Accounts.Any(account => account.Id == assignment.AccountId
+                                                               && account.CustomerId == customerId
+                                                               && account.CustodyMode == CustodyMode.Custodial))
+            .OrderBy(assignment => assignment.Id)
+            .ToListAsync(cancellationToken);
+        if (assignments.Count == 0)
+        {
+            return [];
+        }
+
+        var links = assignments.ToDictionary(row => row.Id, row => row.AdviceLinesLatestFirst().FirstOrDefault());
+        var linked = await AdviceLinkReader.OfAsync(db, links.Values.OfType<AssignmentAdviceLink>(), cancellationToken);
+        var recordIds = await db.AdviceRecords.AsNoTracking()
+            .SelectMany(record => record.Recommendations)
+            .Where(row => linked.Keys.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => row.AdviceRecordId, cancellationToken);
+        var portfolioIds = assignments.Select(assignment => assignment.PortfolioId).Distinct().ToList();
+        var portfolios = await db.Portfolios.AsNoTracking()
+            .Where(portfolio => portfolioIds.Contains(portfolio.Id))
+            .ToDictionaryAsync(
+                portfolio => portfolio.Id, portfolio => new ReasonPortfolio(portfolio.PublicId, portfolio.Name), cancellationToken);
+
+        var found = new List<AdviceReviewReason>();
+        foreach (var assignment in assignments)
+        {
+            var portfolio = portfolios[assignment.PortfolioId];
+            if (links[assignment.Id] is not { } link)
+            {
+                // R18: a line that is a note alone says why the account follows no advice, and raises nothing.
+                if (settings.Names(AdviceReviewReasonKind.AssignedWithoutAdvice))
+                {
+                    found.Add(AdviceReviewReason.RaiseAssignedWithoutAdvice(
+                        tenantId, customerId, assignment.Id, AdviceSnapshots.Write(new PortfolioDetail(portfolio)), now));
+                }
+
+                continue;
+            }
+
+            var named = AdviceLinkReader.RecommendationOf(link, linked);
+            if (assignment.AdviceStatus(named?.State) == AdviceLinkStatus.NotInForce)
+            {
+                found.Add(AdviceReviewReason.RaiseAdviceNotInForce(
+                    tenantId, customerId, recordIds[named!.Id], assignment.Id,
+                    AdviceSnapshots.Write(new PortfolioDetail(portfolio)), now));
+            }
+        }
+
+        return found;
     }
 }
