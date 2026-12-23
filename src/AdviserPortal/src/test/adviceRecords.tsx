@@ -120,6 +120,7 @@ export function givenRecord(overrides: Partial<AdviceRecord> = {}): AdviceRecord
     decision: null,
     decisions: [],
     withdrawn: null,
+    document: null,
     updatedBy: alex,
     updatedAt: "2026-12-29T03:12:00Z",
     rowVersion: "AAAAAAAAC1E=",

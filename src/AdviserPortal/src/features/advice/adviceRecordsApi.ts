@@ -99,6 +99,8 @@ export type AdviceRecord = {
   decision: AdviceDecision | null;
   decisions: AdviceDecision[];
   withdrawn: { by: PersonRef; at: string; note: string } | null;
+  /** advice-document R31: the execution that made the file of the record, or is making it; `null` when there is none. */
+  document: { executionId: string; status: string } | null;
   updatedBy: PersonRef | null;
   updatedAt: string;
   rowVersion: string;
