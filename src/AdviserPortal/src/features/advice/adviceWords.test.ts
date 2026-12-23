@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // adviser-portal-advice-records AR24: the same for the advice records and the Assign control, with one tone: what a
 // record in preparation still needs, which a person can finish (page pass "Tones").
 
-const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}", "../portfolios/AssignmentAdvice.tsx"], {
+const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}", "../portfolios/AssignmentAdvice.tsx", "../adviceReview/*.{ts,tsx}", "!../adviceReview/*.test.{ts,tsx}"], {
   query: "?raw",
   import: "default",
   eager: true,
@@ -25,7 +25,7 @@ function found(pattern: RegExp) {
 describe("the words of the tab Advice (adviser-portal-advice AV17)", () => {
   it("reads the sources of the feature", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(8);
-    for (const file of ["./AssessmentFormPage.tsx", "./AdviceRecordFormPage.tsx", "../portfolios/AssignmentAdvice.tsx"]) {
+    for (const file of ["./AssessmentFormPage.tsx", "./AdviceRecordFormPage.tsx", "../portfolios/AssignmentAdvice.tsx", "../adviceReview/adviceReviewLabels.ts"]) {
       expect(Object.keys(sources)).toContain(file);
     }
   });
@@ -48,7 +48,9 @@ describe("the words of the tab Advice (adviser-portal-advice AV17)", () => {
   });
 
   it("draws nothing in a tone of attention or of success but what a record still needs", () => {
-    expect(found(toned).filter((match) => !match.startsWith("./AdviceRecordPage.tsx: "))).toEqual([]);
+    // advice-review §9: a Customer who is due and an open reason wait for a person of the firm, so they have a tone too.
+    const mayBeToned = ["./AdviceRecordPage.tsx: ", "../adviceReview/"];
+    expect(found(toned).filter((match) => !mayBeToned.some((start) => match.startsWith(start)))).toEqual([]);
     expect(sources["./AdviceRecordPage.tsx"].match(/data-tone=/g)).toEqual(["data-tone="]);
   });
 

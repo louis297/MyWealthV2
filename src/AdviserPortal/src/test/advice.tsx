@@ -1,3 +1,4 @@
+import type { AdviceReviewRead } from "@/features/adviceReview/adviceReviewApi";
 import type { Assessment, FactFind, RiskProfile, RiskQuestionnaire } from "@/features/advice/adviceApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { customer, customerId, customerRoutes, renderPortal } from "@/test/dueDiligence";
@@ -15,6 +16,19 @@ export const officer = () =>
 export const advicePath = `/customers/${customerId}/advice`;
 export const factFindPath = `/users/customers/${customerId}/fact-find`;
 export const riskProfilePath = `/users/customers/${customerId}/risk-profile`;
+
+export const adviceReviewPath = `/users/customers/${customerId}/advice-review`;
+
+/** advice-review R37: a Customer with no reason and no advice that is looked at. */
+export const nothingToReview: AdviceReviewRead = {
+  due: false,
+  dueSince: null,
+  checkedAt: null,
+  lastDecisionAt: null,
+  reasons: [],
+  records: [],
+  riskProfile: null,
+};
 
 export const retireGoalId = "5c1e8a34-2f6b-4d09-b7a1-9e3d6c2f8a10";
 export const homeGoalId = "0d7f3b92-6a18-4c55-8e2d-41b9c7a6f310";
@@ -227,6 +241,8 @@ export type AdviceWorld = {
   riskProfile: RiskProfile;
   assessments: Assessment[];
   questionnaire: RiskQuestionnaire;
+  /** What the review of the advice reads; a Customer with nothing when it is left out. */
+  review?: AdviceReviewRead;
 };
 
 export function adviceWorld(overrides: Partial<AdviceWorld> = {}): AdviceWorld {
@@ -254,6 +270,9 @@ export function adviceReads(w: AdviceWorld): Handler {
     }
     if (path === riskProfilePath) {
       return json(w.riskProfile);
+    }
+    if (path === adviceReviewPath) {
+      return json(w.review ?? nothingToReview);
     }
     const read = path.match(/\/risk-profile\/assessments\/([^/]+)$/)?.[1];
     if (read) {

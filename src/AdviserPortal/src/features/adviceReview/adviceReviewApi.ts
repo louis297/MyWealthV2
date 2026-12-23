@@ -42,6 +42,31 @@ export type AdviceReviewReason = {
   customer?: PersonRef;
 };
 
+/** advice-review R33, R37: a record that is looked at. */
+export type ReviewedRecord = { id: string; title: string; givenOn: string; lastReviewedOn: string; nextReviewOn: string | null };
+
+/** advice-review R37: `GET …/advice-review`. `reasons` are the open ones, the oldest first. */
+export type AdviceReviewRead = {
+  due: boolean;
+  dueSince: string | null;
+  checkedAt: string | null;
+  lastDecisionAt: string | null;
+  reasons: AdviceReviewReason[];
+  records: ReviewedRecord[];
+  riskProfile: { assessmentId: string; profile: string; statedOn: string; reviewOn: string | null } | null;
+};
+
+/** advice-review R39: a no-new-advice decision, with what it kept (R31). */
+export type NoNewAdviceDecision = {
+  id: string;
+  by: { id: string | null; name: string };
+  at: string;
+  note: string;
+  reasons: string[];
+  factFindVersion: number | null;
+  assessment: string | null;
+};
+
 /** advice-review R40: the filters of the list of the firm's reasons, as sent. */
 export type AdviceReviewReasonsArgs = { status?: string; kind?: string; page?: number; pageSize?: number };
 

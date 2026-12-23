@@ -7,10 +7,10 @@ describe("the page of a version of the fact find (customer-portal-advice C119, C
     const versions = { "2": factFind({ version: 2, needs: null }) };
     const { requests } = renderAdvice("/advice/fact-find/2", adviceWorld({ versions }));
 
-    const heading = await screen.findByRole("heading", { level: 1, name: "What you had told us when the advice was given" });
+    const heading = await screen.findByRole("heading", { level: 1, name: "What you had told us then" });
     const main = heading.closest("main") as HTMLElement;
     expect(within(main).getAllByRole("heading").map((item) => item.textContent)).toEqual([
-      "What you had told us when the advice was given",
+      "What you had told us then",
       "Your money",
       "What you need",
       "What you have invested in before",

@@ -1,5 +1,5 @@
-import type { AdviceReviewReason } from "@/features/adviceReview/adviceReviewApi";
-import { adviser, customerId } from "@/test/advice";
+import type { AdviceReviewRead, AdviceReviewReason, NoNewAdviceDecision } from "@/features/adviceReview/adviceReviewApi";
+import { adviser, assessmentId, customerId } from "@/test/advice";
 import { balancedId, givenId, recommendationId, savingsAccountId } from "@/test/adviceRecords";
 
 // The answers of advice-review §8.1, for the pages of adviser-portal-advice-records "The review of advice".
@@ -65,3 +65,35 @@ export function suitedReason(overrides: Partial<AdviceReviewReason> = {}): Advic
 }
 
 export const jordan = { id: customerId, name: "Jordan Lee" };
+
+/** The review of a Customer who is due for every kind of subject: a record, an account, both, and the Customer. */
+export function adviceReviewRead(overrides: Partial<AdviceReviewRead> = {}): AdviceReviewRead {
+  return {
+    due: true,
+    dueSince: "2027-05-03T16:00:00Z",
+    checkedAt: "2027-05-05T16:00:00Z",
+    lastDecisionAt: null,
+    reasons: [adviceReason(), adviceHandReason(), accountReason(), suitedReason()],
+    records: [{ ...givenRef, lastReviewedOn: "2026-12-29", nextReviewOn: "2027-12-29" }],
+    riskProfile: { assessmentId, profile: "Growth", statedOn: "2026-12-23", reviewOn: "2029-12-23" },
+    ...overrides,
+  };
+}
+
+/** The same Customer with no open reason. */
+export function adviceNotDue(overrides: Partial<AdviceReviewRead> = {}): AdviceReviewRead {
+  return adviceReviewRead({ due: false, dueSince: null, reasons: [], ...overrides });
+}
+
+export function noNewAdvice(overrides: Partial<NoNewAdviceDecision> = {}): NoNewAdviceDecision {
+  return {
+    id: adviceDecisionId,
+    by: alex,
+    at: "2027-05-18T01:10:00Z",
+    note: "Sample data: an invented review.",
+    reasons: [adviceReason().id, adviceHandReason().id],
+    factFindVersion: 2,
+    assessment: assessmentId,
+    ...overrides,
+  };
+}

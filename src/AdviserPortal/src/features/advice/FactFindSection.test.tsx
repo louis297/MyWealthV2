@@ -137,7 +137,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     renderAdvice(admin(), advicePath, adviceWorld({ factFind: factFind({ version: 4, kept: true, versions }) }));
 
     const part = within(await section());
-    expect(await part.findByText("Advice rests on this version. The next change starts version 5.")).toBeInTheDocument();
+    expect(await part.findByText("Advice or a review of advice rests on this version. The next change starts version 5.")).toBeInTheDocument();
     expect(part.getAllByRole("link", { name: /^Version / }).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Version 3", `${advicePath}/fact-find/versions/3`],
       ["Version 1", `${advicePath}/fact-find/versions/1`],
@@ -148,7 +148,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     renderAdvice(admin());
 
     await screen.findByText("Every part holds something.");
-    expect(screen.queryByText(/Advice rests on this version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/rests on this version/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Earlier versions/)).not.toBeInTheDocument();
   });
 

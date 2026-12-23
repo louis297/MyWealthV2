@@ -12,6 +12,7 @@ import {
   riskProfilePath,
 } from "@/test/advice";
 import { accountPageRoute } from "@/test/accountPage";
+import { adviceReviewRead } from "@/test/adviceReview";
 import { accepted, givenId, givenRecord, openId, openRecord, recordReads, recordRoute, recordWorld, savingsAccountId } from "@/test/adviceRecords";
 import { chooseOption } from "@/test/chooseOption";
 import { customerRoutes, renderPortal } from "@/test/dueDiligence";
@@ -125,9 +126,13 @@ describe("what stays in the browser of the tab Advice (adviser-portal-advice AV1
       understanding: "She drew the fall on paper.",
       withdrawal: "Given to her cousin by mistake.",
       note: "Agreed over lunch on Tuesday.",
+      reviewReason: "Their brother wants a share of it.",
+      noNewAdvice: "Went through it at their kitchen table.",
     };
     const account = { id: savingsAccountId, customerId, customerName: "Tan Wei", name: "Savings", type: "Brokerage", custodyMode: "Custodial", currency: "NZD", status: "Open", isActive: true, cashBalance: 0, reservedCash: 0, availableCash: 0, withdrawableCash: 0, rowVersion: "AAAA", closure: null, depositReference: null };
-    const reads = recordReads(recordWorld([openRecord(), givenRecord({ decision: accepted, decisions: [accepted] })]));
+    const reads = recordReads(
+      recordWorld([openRecord(), givenRecord({ decision: accepted, decisions: [accepted] })], { review: adviceReviewRead() }),
+    );
     const { router } = renderPortal(admin(), [...customerRoutes, accountPageRoute], recordRoute(openId, "/edit"), (request) => {
       const path = new URL(request.url).pathname.replace(/^\/api/, "");
       if (request.method === "PUT") {
@@ -174,6 +179,17 @@ describe("what stays in the browser of the tab Advice (adviser-portal-advice AV1
     fireEvent.change(link.getByLabelText("Note"), { target: { value: typed.note } });
     fireEvent.click(link.getByRole("button", { name: "Link" }));
     await link.findByText("Refused.");
+
+    // The two notes of the review of advice (advice-review R51).
+    await router.navigate(`${advicePath}/review`);
+    fireEvent.click(await screen.findByRole("button", { name: "Raise a reason" }));
+    const raise = within(await screen.findByRole("dialog"));
+    fireEvent.change(raise.getByLabelText("Note"), { target: { value: typed.reviewReason } });
+    fireEvent.click(raise.getByRole("button", { name: "Raise a reason" }));
+    await screen.findByText("Refused.");
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: typed.noNewAdvice } });
+    fireEvent.click(screen.getByRole("button", { name: "Record no new advice" }));
+    await waitFor(() => expect(screen.getAllByText("Refused.")).toHaveLength(2));
 
     const kept = keptBy(router);
     const read = givenRecord();
