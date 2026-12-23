@@ -15,5 +15,10 @@ public static class AdviceDocumentRule
     /// <summary>Why a record of <paramref name="status"/> gets no document now, or null when it gets one. Its newest document has
     /// <paramref name="documentStatus"/>, null for none. A replaced record is a given one (R13), and a document that failed is no
     /// document (R9).</summary>
-    public static string? Refusal(AdviceRecordStatus status, string? documentStatus) => null;
+    public static string? Refusal(AdviceRecordStatus status, string? documentStatus) => status switch
+    {
+        AdviceRecordStatus.InPreparation => NotGivenMessage,
+        AdviceRecordStatus.Withdrawn => WithdrawnMessage,
+        _ => documentStatus is null or "Failed" ? null : ExistsMessage
+    };
 }
