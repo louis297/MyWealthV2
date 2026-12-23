@@ -73,6 +73,22 @@ public class AdviceReviewReasonTests
     }
 
     [Test]
+    public void ChangedSuitedProfiles_AreAboutTheRecordAndTheAssignment_AndKeyedWithTheNamesOfToday()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseSuitedProfilesChanged(Tenant, Customer, 20, 40, 50, "names", Detail, At),
+            AdviceReviewReasonKind.SuitedProfilesChanged, "40:50:names", 20, 40);
+    }
+
+    [Test]
+    public void ChangedWeights_AreAboutTheRecordAndTheAssignment_AndKeyedWithTheLinesOfToday()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaisePortfolioWeightsChanged(Tenant, Customer, 20, 40, 50, "lines", Detail, At),
+            AdviceReviewReasonKind.PortfolioWeightsChanged, "40:50:lines", 20, 40);
+    }
+
+    [Test]
     public void AnAssignmentWithoutAdvice_IsAboutTheAssignment_AndKeyedByIt()
     {
         ShouldBeOfTheCheck(

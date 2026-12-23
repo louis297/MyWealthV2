@@ -106,6 +106,20 @@ public class AdviceReviewReason : BaseAuditableEntity
         Raise(tenantId, customerId, AdviceReviewReasonKind.AssessmentWithdrawn, Key(adviceRecordId, assessmentId), detailJson, at,
             adviceRecordId);
 
+    /// <summary>R16: the firm states other suited profiles for the portfolio than the recommendation keeps. Fact key: the
+    /// assignment, the recommendation and the names of today, as <paramref name="namesKey"/>.</summary>
+    public static AdviceReviewReason RaiseSuitedProfilesChanged(
+        int tenantId, int customerId, int adviceRecordId, int assignmentId, int recommendationId, string namesKey,
+        string detailJson, DateTimeOffset at) =>
+        new();
+
+    /// <summary>R17: the target lines of the portfolio are not those the recommendation keeps. Fact key: the assignment, the
+    /// recommendation and the lines of today, as <paramref name="linesKey"/>.</summary>
+    public static AdviceReviewReason RaisePortfolioWeightsChanged(
+        int tenantId, int customerId, int adviceRecordId, int assignmentId, int recommendationId, string linesKey,
+        string detailJson, DateTimeOffset at) =>
+        new();
+
     /// <summary>R18: an assignment that names no advice. Fact key: the assignment.</summary>
     public static AdviceReviewReason RaiseAssignedWithoutAdvice(
         int tenantId, int customerId, int assignmentId, string detailJson, DateTimeOffset at) =>
