@@ -43,7 +43,8 @@ public class AdviceRequestAccessTests
         Case(typeof(PreviewRiskOutcomeQuery), [Policies.TenantsManage, Policies.AdviceManage], [UserRole.SystemAdmin, .. Writers]),
         Case(typeof(WriteRiskQuestionnaireCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
         Case(typeof(GetProjectionAssumptionsQuery), [Policies.TenantsManage, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
-        Case(typeof(WriteProjectionAssumptionsCommand), [Policies.TenantsManage], [UserRole.SystemAdmin])
+        Case(typeof(WriteProjectionAssumptionsCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
+        Case(typeof(PreviewGoalProjectionQuery), [Policies.AdviceManage], Writers)
     ];
 
     [TestCaseSource(nameof(Requests))]
