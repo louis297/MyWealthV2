@@ -15,6 +15,9 @@ public sealed record AdviceNeed(AdviceGap Gap, AdviceRefusal Refusal)
     public const string ReplacesMessage =
         "Replaces must be an advice record that is still given and that no other given advice record replaces.";
 
+    /// <summary>Advice-disclosure R32: for the read. A give answers <c>disclosure_required</c> with the part that fails.</summary>
+    public const string DisclosureMessage = "This firm gives advice only after its disclosure.";
+
     public const string ReasonsMessage = "Reasons of a recommendation is required before the advice record is given.";
 
     public const string RisksMessage = "Risks of a recommendation is required before the advice record is given.";

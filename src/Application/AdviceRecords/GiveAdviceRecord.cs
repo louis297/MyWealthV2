@@ -1,9 +1,11 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -61,6 +63,13 @@ public class GiveAdviceRecordCommandHandler(
             var moment = await AdviceMoment.ReadAsync(db, record.TenantId, [record], token);
             var givenOn = AdviceRecordDocuments.Day(request.GivenOn)!.Value;
             AdviceRecordWrites.ThrowIfAny([.. record.GiveRefusals(moment.BasisOf(record), givenOn)]);
+
+            // Advice-disclosure R32: after every other check of a give, and on the day of the advice.
+            if (DisclosureGate.Check(
+                    moment.DisclosureSettings, moment.DisclosureOf(record, givenOn), moment.DisclosureOf(record)) is { } failure)
+            {
+                throw new DisclosureRequiredException(failure);
+            }
 
             var netWorth = await NetWorthReader.ReadAsync(
                 db, marketData, fxRates, currencies, time, record.TenantId, customer.Id, assignedAdviserId: null, token);

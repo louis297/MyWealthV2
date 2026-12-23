@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -145,6 +146,11 @@ public class AdviceRecord : BaseAuditableEntity
             AdviceNeed.ChangeFromEarlierMessage);
         AddIf(
             ReplacesAdviceRecordId is not null && !basis.ReplacedStands, AdviceGap.Replaces, "Replaces", AdviceNeed.ReplacesMessage);
+        AddIf(
+            basis.AdviceNeedsDisclosure && basis.Disclosure == StageState.Incomplete,
+            AdviceGap.Disclosure,
+            "Disclosure",
+            AdviceNeed.DisclosureMessage);
         return needs;
 
         void AddIf(bool missing, AdviceGap gap, string field, string message)
@@ -157,7 +163,8 @@ public class AdviceRecord : BaseAuditableEntity
     }
 
     /// <summary>R19, R21, R25, R26: why the record cannot be given on <paramref name="givenOn"/>, each reason once; empty when it
-    /// can.</summary>
+    /// can. <see cref="AdviceGap.Disclosure"/> is not one of them: the disclosure is that of <paramref name="givenOn"/> and not of
+    /// the moment, and <see cref="DisclosureGate"/> says what fails (advice-disclosure R32).</summary>
     public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn)
     {
         if (StatusRefusal(AdviceRecordStatus.InPreparation, "given") is { } status)
@@ -166,6 +173,7 @@ public class AdviceRecord : BaseAuditableEntity
         }
 
         var refusals = Needs(basis)
+            .Where(need => need.Gap != AdviceGap.Disclosure)
             .Concat(RecommendationsInOrder().SelectMany(row => row.Needs(basis)))
             .Select(need => need.Refusal);
         return (givenOn < ScopeExplainedOn ? refusals.Prepend(new AdviceRefusal(nameof(GivenOn), GivenOnMessage)) : refusals)

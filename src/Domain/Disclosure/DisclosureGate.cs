@@ -29,5 +29,34 @@ public sealed record DisclosureGateFailure(DisclosureGatePart Part, IReadOnlyLis
 public static class DisclosureGate
 {
     /// <summary>Null when the give is taken, else the part that fails.</summary>
-    public static DisclosureGateFailure? Check(DisclosureSettings settings, DisclosureState onTheDay, DisclosureState now) => null;
+    public static DisclosureGateFailure? Check(DisclosureSettings settings, DisclosureState onTheDay, DisclosureState now)
+    {
+        if (!settings.AdviceNeedsDisclosure || onTheDay.NatureAndScope == StageState.Complete)
+        {
+            return null;
+        }
+
+        if (now.NatureAndScope == StageState.Complete)
+        {
+            return Failure(DisclosureGatePart.GivenLater);
+        }
+
+        var sections = onTheDay.Of(DisclosureStage.NatureAndScope);
+        if (sections.Count == 0)
+        {
+            return Failure(DisclosureGatePart.NoStatement);
+        }
+
+        var open = sections.Where(entry => entry.State != SectionState.Given).Select(entry => entry.Section).ToArray();
+        if (open.Length > 0)
+        {
+            return Failure(DisclosureGatePart.Sections, open);
+        }
+
+        return Failure(onTheDay.Adviser.State == AdviserStatementState.NoStatement
+            ? DisclosureGatePart.NoAdviserStatement
+            : DisclosureGatePart.AdviserStatement);
+
+        static DisclosureGateFailure Failure(DisclosureGatePart part, params DisclosureSection[] sections) => new(part, sections);
+    }
 }

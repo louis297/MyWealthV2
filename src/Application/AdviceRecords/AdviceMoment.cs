@@ -36,7 +36,8 @@ internal sealed class AdviceMoment
         Dictionary<int, Portfolio> portfolios,
         IReadOnlyList<string> riskProfiles,
         HashSet<int> replacedThatStand,
-        DisclosureMoment disclosures)
+        DisclosureMoment disclosures,
+        DisclosureSettings disclosureSettings)
     {
         _db = db;
         _tenantId = tenantId;
@@ -47,6 +48,7 @@ internal sealed class AdviceMoment
         _riskProfiles = riskProfiles;
         _replacedThatStand = replacedThatStand;
         _disclosures = disclosures;
+        DisclosureSettings = disclosureSettings;
     }
 
     public static async Task<AdviceMoment> ReadAsync(
@@ -108,8 +110,15 @@ internal sealed class AdviceMoment
         return new AdviceMoment(
             db, tenantId, factFinds, assessments, accounts, portfolios,
             await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken), [.. stand],
-            await DisclosureMoment.ReadAsync(db, tenantId, customerIds, cancellationToken));
+            await DisclosureMoment.ReadAsync(db, tenantId, customerIds, cancellationToken),
+            new DisclosureSettings(await db.Tenants.AsNoTracking()
+                .Where(tenant => tenant.Id == tenantId)
+                .Select(tenant => tenant.AdviceNeedsDisclosure)
+                .SingleAsync(cancellationToken)));
     }
+
+    /// <summary>Advice-disclosure R30: the setting of the Tenant.</summary>
+    public DisclosureSettings DisclosureSettings { get; }
 
     /// <summary>The fact find of the Customer of <paramref name="record"/>, or null.</summary>
     public FactFind? FactFindOf(AdviceRecord record) => _factFinds.GetValueOrDefault(record.CustomerId);
@@ -153,6 +162,7 @@ internal sealed class AdviceMoment
                     items is null ? null : AdviceSnapshots.Write(items[entry.Key]))),
             NetWorthJson = netWorthJson,
             ReplacedStands = record.ReplacesAdviceRecordId is not { } replaced || _replacedThatStand.Contains(replaced),
+            AdviceNeedsDisclosure = DisclosureSettings.AdviceNeedsDisclosure,
             Disclosure = DisclosureOf(record).NatureAndScope,
             DisclosureOnTheDay = givenOn is { } day ? DisclosureOf(record, day).NatureAndScope : null
         };
