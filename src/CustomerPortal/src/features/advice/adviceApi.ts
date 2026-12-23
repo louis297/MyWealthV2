@@ -101,6 +101,8 @@ export type MyAdviceRecord = {
   given: { on: string; channel: string; by: string; adviser: string } | null;
   decision: MyDecision | null;
   decisions: MyDecision[];
+  /** advice-document R32: when the file of the record was made; `null` while there is none. */
+  document: { madeAt: string } | null;
 };
 
 /** customer-portal-advice "API calls": the six reads of the pages of advice. There is no write (C121). */

@@ -158,6 +158,7 @@ export function adviceRecord(overrides: Partial<MyAdviceRecord> = {}): MyAdviceR
     given: { on: "2026-12-28", channel: "VideoCall", by: "Alex Adviser", adviser: "Blair Adviser" },
     decision: null,
     decisions: [],
+    document: null,
     ...overrides,
   };
 }
@@ -232,8 +233,9 @@ function answer(path: string, world: AdviceWorld): unknown {
   return null;
 }
 
-/** The app at a path, with the answers of a world and every request it sent, as "GET /path". */
-export function renderAdvice(path: string, world = adviceWorld()) {
+/** The app at a path, with the answers of a world, those of `files` by their path before them, and every request it sent, as
+ * "GET /path". */
+export function renderAdvice(path: string, world = adviceWorld(), files: Record<string, () => Response> = {}) {
   const requests: string[] = [];
   vi.stubGlobal("location", { origin: "http://localhost:3000", pathname: path, search: "", href: `http://localhost:3000${path}`, assign: vi.fn() });
   vi.stubGlobal(
@@ -242,6 +244,9 @@ export function renderAdvice(path: string, world = adviceWorld()) {
       const request = input instanceof Request ? input : new Request(new URL(String(input), "http://localhost:3000"), init);
       const called = new URL(request.url).pathname.replace(/^\/api/, "");
       requests.push(`${request.method} ${called}`);
+      if (files[called]) {
+        return files[called]();
+      }
       const body = answer(called, world);
       return body === null ? new Response("", { status: 404 }) : json(body);
     }),
