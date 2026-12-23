@@ -42,3 +42,27 @@ public class DisclosureStatementSectionConfiguration : IEntityTypeConfiguration<
         builder.HasIndex(section => new { section.VersionId, section.Section }).IsUnique();
     }
 }
+
+/// <summary>Advice-disclosure §6: the versions of what a firm states about an Adviser (script 0099). A row is never
+/// updated.</summary>
+public class AdviserStatementVersionConfiguration : IEntityTypeConfiguration<AdviserStatementVersion>
+{
+    public void Configure(EntityTypeBuilder<AdviserStatementVersion> builder)
+    {
+        builder.ToTable("AdviserStatementVersions");
+        builder.Property(version => version.Reliability).HasMaxLength(AdviserStatementContent.ReliabilityMaxLength);
+        builder.Property(version => version.WrittenByName).HasMaxLength(200).IsRequired();
+        builder.Property(version => version.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.HasIndex(version => new { version.AdviserId, version.Number }).IsUnique();
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(version => version.AdviserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviserStatementVersions_Users_TenantId_AdviserId");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(version => version.WrittenByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviserStatementVersions_Users_TenantId_WrittenByUserId");
+    }
+}

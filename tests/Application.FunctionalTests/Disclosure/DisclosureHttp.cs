@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.Disclosure;
@@ -23,6 +24,10 @@ internal static class DisclosureHttp
     public static string StatementPath(Guid tenantId) => $"/tenants/{tenantId}/disclosure-statement";
 
     public static string StatementPath(Guid tenantId, int number) => $"{StatementPath(tenantId)}/versions/{number}";
+
+    public static string AdviserPath(Guid adviserId) => $"/users/advisers/{adviserId}/adviser-statement";
+
+    public static string AdviserPath(Guid adviserId, int number) => $"{AdviserPath(adviserId)}/versions/{number}";
 
     public static Task<HttpResponseMessage> Send(HttpMethod method, string path, string? accessToken, object? body = null) =>
         AccountHttp.Send(method, path, accessToken, body);
@@ -72,6 +77,25 @@ internal static class DisclosureHttp
             .ShouldBeAsync(HttpStatusCode.NoContent);
     }
 
+    public static JsonObject AdviserBody(
+        int? replaces, bool financialAdviser = true, string? reliability = null, bool material = true) => new()
+    {
+        ["replaces"] = replaces,
+        ["financialAdviser"] = financialAdviser,
+        ["reliability"] = reliability,
+        ["material"] = material
+    };
+
+    public static Task<HttpResponseMessage> PutAdviserAsync(string? accessToken, Guid adviserId, JsonObject body) =>
+        Send(HttpMethod.Put, AdviserPath(adviserId), accessToken, body);
+
+    /// <summary>Writes a version of what the firm states about an Adviser.</summary>
+    public static Task WriteAdviserAsync(
+        string accessToken, Guid adviserId, int replaces, bool financialAdviser = true, string? reliability = null,
+        bool material = true) =>
+        PutAdviserAsync(accessToken, adviserId, AdviserBody(replaces, financialAdviser, reliability, material))
+            .ShouldBeAsync(HttpStatusCode.NoContent);
+
     public static string[] Names(JsonElement item) => item.EnumerateObject().Select(property => property.Name).ToArray();
 
     /// <summary>The value of <paramref name="field"/> of each entry of a list.</summary>
@@ -88,6 +112,18 @@ internal static class DisclosureHttp
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.Set<T>().IgnoreQueryFilters().CountAsync(row => EF.Property<int>(row, "TenantId") == tenantId);
+    }
+
+    public static Task RenameAsync(Guid personId, string name) => ChangeAsync(personId, person => person.ChangeName(name));
+
+    public static Task DisableAsync(Guid personId) => ChangeAsync(personId, person => person.Disable());
+
+    private static async Task ChangeAsync(Guid personId, Action<User> change)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        change(await db.DomainUsers.IgnoreQueryFilters().SingleAsync(user => user.PublicId == personId));
+        await db.SaveChangesAsync();
     }
 
     public static async Task ShouldBeStaleAsync(this Task<HttpResponseMessage> request)

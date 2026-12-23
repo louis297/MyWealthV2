@@ -1,6 +1,7 @@
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Disclosure;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Interest.TaxProfiles;
@@ -31,7 +32,13 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyRiskProfile, "me/risk-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
             .RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyAdviserStatement, "me/adviser-statement").RequireAuthorization(Policies.UsersMe);
     }
+
+    [EndpointSummary("Get my adviser statement")]
+    [EndpointDescription("What the firm states about the signed-in Adviser for its disclosure, with the list of versions. Not who wrote it. Any other role gets 404.")]
+    public static async Task<Ok<MyAdviserStatementDto>> GetMyAdviserStatement(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyAdviserStatementQuery()));
 
     [EndpointSummary("Get my risk profile")]
     [EndpointDescription("The signed-in Customer's current risk profile assessment and one line for each assessment in force. Not who recorded them, and not a withdrawn one. Any other role gets 404.")]

@@ -29,4 +29,13 @@ internal static class DisclosureStatements
 
     public static (DisclosureSection, int)[] ChangedIn(this DisclosureStatementVersion version) =>
         version.SectionsInOrder().Select(row => (row.Section, row.ChangedIn)).ToArray();
+
+    /// <summary>A person of the Tenant, a Customer with an Adviser.</summary>
+    public static User Person(UserRole role, int id)
+    {
+        var person = User.Create(
+            role, "Alex Adviser", $"person-{id}@firm.example", $"identity-{id}", TenantId, role == UserRole.Customer ? 21 : null);
+        person.Id = id;
+        return person;
+    }
 }
