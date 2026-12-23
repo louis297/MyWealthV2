@@ -373,7 +373,7 @@ function RecordForm({
                   customerId={customerId}
                   number={index + 1}
                   item={item}
-                  read={record?.projections.find((stored) => stored.goal.id === item.goalId)}
+                  stored={record?.projections.flatMap((stored) => stored.accounts) ?? []}
                   others={draft.projections.filter((other) => other.key !== item.key)}
                   choices={choices.projections}
                   onChange={(patch) => changeProjection(item.key, patch)}

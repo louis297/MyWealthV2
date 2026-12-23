@@ -63,7 +63,7 @@ export function ProjectionFields({
   customerId,
   number,
   item,
-  read,
+  stored,
   others,
   choices,
   onChange,
@@ -72,8 +72,8 @@ export function ProjectionFields({
   customerId: string;
   number: number;
   item: ProjectionDraft;
-  /** The projection as it was read, for what is no longer offered. */
-  read: GoalProjection | undefined;
+  /** The accounts of the record as it was read, for the name of one that is no longer offered. */
+  stored: GoalProjection["accounts"];
   /** The other projections of the form: a goal and an account are in one of them only. */
   others: ProjectionDraft[];
   choices: ProjectionChoices;
@@ -104,7 +104,7 @@ export function ProjectionFields({
   const accounts = choices.accounts
     .filter((account) => account.currency === item.currency && !others.some((other) => other.accountIds.includes(account.id)))
     .map(({ id: accountId, name }) => ({ id: accountId, label: name }));
-  const closed = (read?.accounts ?? [])
+  const closed = stored
     .filter((account) => item.accountIds.includes(account.id) && !choices.accounts.some((open) => open.id === account.id))
     .map(({ id: accountId, name }) => ({ id: accountId, label: `${name} (no longer open)` }));
   const hasReturn = choices.returns.some((entry) => entry.profile === item.returnProfile);
