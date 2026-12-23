@@ -1,11 +1,14 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.AdviceRecords;
 using MyWealthV2.Application.FunctionalTests.AdvisoryFees;
 using MyWealthV2.Application.FunctionalTests.Disclosure;
 using MyWealthV2.Application.FunctionalTests.FactFinds;
+using MyWealthV2.Application.FunctionalTests.GoalProjections;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.RiskProfiles;
 using MyWealthV2.Domain.Entities;
@@ -81,6 +84,35 @@ public class AdviceDocumentGenerationTests : TestBase
             "This is the disclosure statement of North Advisory, version 1.");
         text.ShouldNotContain("LATER");
         SnapshotOf((await ExecutionsAsync(world.Tenant.Id)).Single()).AdviceRecordId.ShouldBe(record);
+    }
+
+    // Goal-projections R35, R36: the figures that the give kept, whatever changed before the file was made.
+    [Test]
+    public async Task AProjection_IsPrintedAsTheGiveKeptIt()
+    {
+        var world = await GrantedAsync();
+        var (token, customer) = (world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        var goal = await GoalProjectionHttp.RetireAsync(token, customer);
+        var record = await AdviceHttp.OpenAsync(
+            token, customer, AdviceHttp.Body().With("projections", new JsonArray(GoalProjectionHttp.Projection(goal))));
+        await AdviceHttp.GiveAsync(token, customer, record);
+        await TradeConfirmationHttp.DeliverEventsAsync();
+        var written = await AdviceHttp.Send(
+            HttpMethod.Put, GoalProjectionHttp.AssumptionsPath(world.Tenant.PublicId),
+            (await AccountHttp.SignInSystemAdmin()).AccessToken,
+            GoalProjectionHttp.AssumptionsBody().With("inflationPercent", 9).With("basis", "A LATER BASIS"));
+        written.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await GoalProjectionHttp.SaveGoalsAsync(
+            token, customer, GoalProjectionHttp.Goal("A LATER GOAL", GoalProjectionHttp.InYears(3), id: goal));
+
+        var text = await RunSoleAsync(world);
+
+        ShouldHoldInOrder(text,
+            "What this advice rests on", "What this may lead to", "These are estimates, not promises.",
+            $"Retire at 65, by {GoalProjectionHttp.InYears(25)}", "About 326,000 NZD on that day, in today's money.",
+            "about 270 NZD a week", "Starting amount 50,000.00 NZD", "Assumed inflation 2 % a year",
+            "The assumptions are those of North Advisory, version 1.", "New Zealand Superannuation", "About this document");
+        text.ShouldNotContain("LATER");
     }
 
     // R15 (e), (f): on the given day the firm had written neither statement.
