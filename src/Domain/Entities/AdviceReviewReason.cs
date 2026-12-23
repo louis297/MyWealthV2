@@ -157,6 +157,8 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R26: the give of an advice record closes it.</summary>
     public void CloseByNewAdvice(int adviceRecordId, AdviceReviewCloser by, DateTimeOffset at)
     {
+        Close(AdviceReviewClosedHow.NewAdvice, by, at);
+        ClosedByAdviceRecordId = adviceRecordId;
     }
 
     /// <summary>R29: a no-new-advice decision names it. Only <see cref="NoNewAdviceDecision.Decide"/> calls it.</summary>

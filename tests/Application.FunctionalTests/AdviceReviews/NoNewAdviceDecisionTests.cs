@@ -137,7 +137,9 @@ public class NoNewAdviceDecisionTests : TestBase
             "Name a reason, or give the customer advice first.");
         (await DecisionsAsync()).ShouldBe(0);
 
+        // R26: this give closes the reason above, so the open one that the decision does not name is raised after it.
         await GivenAsync(world, portfolio, Today);
+        await RaiseAsync(token, customer);
         await DecideAsync(token, customer);
         (await AdviceHttp.LinesAsync(token, DecisionsPath(customer))).ShouldHaveSingleItem().GetProperty("reasons").GetArrayLength().ShouldBe(0);
         (await ReviewAsync(token, customer)).GetProperty("due").GetBoolean().ShouldBeTrue();
