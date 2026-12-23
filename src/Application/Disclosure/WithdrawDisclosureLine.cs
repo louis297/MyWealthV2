@@ -1,6 +1,10 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
+using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.Disclosure;
 
@@ -31,9 +35,29 @@ public class WithdrawDisclosureLineCommand : IRequest
         $"{nameof(WithdrawDisclosureLineCommand)} {{ CustomerId = {CustomerId}, DisclosureId = {DisclosureId} }}";
 }
 
+public class WithdrawDisclosureLineCommandValidator : AbstractValidator<WithdrawDisclosureLineCommand>
+{
+    public WithdrawDisclosureLineCommandValidator()
+    {
+        RuleFor(command => command.Note)
+            .Must(note => DisclosureStatementContent.Normalise(note) is { Length: <= DisclosureLineContent.NoteMaxLength })
+            .WithMessage(DisclosureLine.WithdrawalNoteMessage);
+    }
+}
+
 public class WithdrawDisclosureLineCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<WithdrawDisclosureLineCommand>
 {
-    public Task Handle(WithdrawDisclosureLineCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db} {currentUser} {time}");
+    public async Task Handle(WithdrawDisclosureLineCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var by = new AdvicePerson(currentUser.Person!.Id, currentUser.Person.Name);
+        await DisclosureLineWrites.ChangeAsync(
+            db,
+            customer,
+            request.DisclosureId,
+            line => line.StatusRefusal(),
+            line => line.Withdraw(request.Note, by, time.GetUtcNow()),
+            cancellationToken);
+    }
 }

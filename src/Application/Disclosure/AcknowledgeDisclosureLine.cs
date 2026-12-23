@@ -1,6 +1,12 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Disclosure;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Disclosure;
 
@@ -37,9 +43,38 @@ public class AcknowledgeDisclosureLineCommand : IRequest
         $"{nameof(AcknowledgeDisclosureLineCommand)} {{ CustomerId = {CustomerId}, DisclosureId = {DisclosureId} }}";
 }
 
+public class AcknowledgeDisclosureLineCommandValidator : AbstractValidator<AcknowledgeDisclosureLineCommand>
+{
+    public AcknowledgeDisclosureLineCommandValidator(TimeProvider time)
+    {
+        // Every message names the field and the rule, never the value sent (R40).
+        RuleFor(command => command.AcknowledgedOn)
+            .Must(sent => AdviceRecordDocuments.Day(sent) is { } day && day <= AdviceRecordDocuments.LatestDay(time))
+            .WithMessage(DisclosureLine.AcknowledgedOnMessage);
+        RuleFor(command => command.Channel)
+            .Must(channel => AdviceRecordDocuments.Name<AdviceChannel>(channel) is not null)
+            .WithMessage(DisclosureLineContent.ChannelMessage);
+        RuleFor(command => command.Note)
+            .Must(note => DisclosureStatementContent.Normalise(note) is null or { Length: <= DisclosureLineContent.NoteMaxLength })
+            .WithMessage(DisclosureLineContent.NoteMessage);
+    }
+}
+
 public class AcknowledgeDisclosureLineCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<AcknowledgeDisclosureLineCommand>
 {
-    public Task Handle(AcknowledgeDisclosureLineCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{db} {currentUser} {time}");
+    public async Task Handle(AcknowledgeDisclosureLineCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var by = new AdvicePerson(currentUser.Person!.Id, currentUser.Person.Name);
+        var on = AdviceRecordDocuments.Day(request.AcknowledgedOn)!.Value;
+        var channel = AdviceRecordDocuments.Name<AdviceChannel>(request.Channel)!.Value;
+        await DisclosureLineWrites.ChangeAsync(
+            db,
+            customer,
+            request.DisclosureId,
+            line => line.AcknowledgementRefusal(on),
+            line => line.Acknowledge(on, channel, request.Note, by, time.GetUtcNow()),
+            cancellationToken);
+    }
 }

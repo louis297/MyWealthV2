@@ -144,19 +144,58 @@ public class DisclosureLine : BaseAuditableEntity
     }
 
     /// <summary>R21, R22: why nothing can be added to the line, or null.</summary>
-    public DisclosureRefusal? StatusRefusal() => null;
+    public DisclosureRefusal? StatusRefusal() => IsInForce ? null : new DisclosureRefusal("Status", WithdrawnMessage);
 
     /// <summary>R21: why no acknowledgement of <paramref name="on"/> can be recorded, or null.</summary>
-    public DisclosureRefusal? AcknowledgementRefusal(DateOnly on) => null;
+    public DisclosureRefusal? AcknowledgementRefusal(DateOnly on) =>
+        StatusRefusal()
+        ?? (AcknowledgedOn is not null ? new DisclosureRefusal("Acknowledgement", AcknowledgementMessage) : null)
+        ?? (on < GivenOn ? new DisclosureRefusal(nameof(AcknowledgedOn), AcknowledgedOnMessage) : null);
 
     /// <summary>R21: adds that the Customer said they received it, once. A refusal throws a <see cref="DomainException"/>.</summary>
     public void Acknowledge(DateOnly on, AdviceChannel channel, string? note, AdvicePerson by, DateTimeOffset at)
     {
+        if (AcknowledgementRefusal(on) is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if (on > DisclosureDays.Of(at).AddDays(1))
+        {
+            throw new DomainException(AcknowledgedOnMessage);
+        }
+
+        var trimmed = DisclosureStatementContent.Normalise(note);
+        if (trimmed is { Length: > DisclosureLineContent.NoteMaxLength })
+        {
+            throw new DomainException(DisclosureLineContent.NoteMessage);
+        }
+
+        AcknowledgedOn = on;
+        AcknowledgedChannel = channel;
+        AcknowledgementNote = trimmed;
+        AcknowledgedByUserId = by.Id;
+        AcknowledgedByName = by.Name;
+        AcknowledgedAt = at;
     }
 
     /// <summary>R22: marks the line as recorded by mistake. It keeps everything it holds.</summary>
     public void Withdraw(string? note, AdvicePerson by, DateTimeOffset at)
     {
+        if (StatusRefusal() is { } refusal)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        if (DisclosureStatementContent.Normalise(note) is not { Length: <= DisclosureLineContent.NoteMaxLength } trimmed)
+        {
+            throw new DomainException(WithdrawalNoteMessage);
+        }
+
+        WithdrawnByUserId = by.Id;
+        WithdrawnByName = by.Name;
+        WithdrawnAt = at;
+        WithdrawalNote = trimmed;
     }
 
     /// <summary>The sections that were given, in the order of R6.</summary>
