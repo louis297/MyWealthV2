@@ -313,9 +313,7 @@ public class Tenant : BaseAuditableEntity
     }
 
     /// <summary>Advice-disclosure R30: replaces the setting. It changes no advice record and no line, and raises no event.</summary>
-    public void SetDisclosure(DisclosureSettings settings)
-    {
-    }
+    public void SetDisclosure(DisclosureSettings settings) => AdviceNeedsDisclosure = settings.AdviceNeedsDisclosure;
 
     /// <summary>
     /// Period-close R7, R8, R9: moves the close date to <paramref name="closedThrough"/>, a date or none, and returns

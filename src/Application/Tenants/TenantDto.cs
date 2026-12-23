@@ -43,6 +43,9 @@ public sealed class TenantDto
     /// <summary>The advice settings (advice-assignments R12), for every caller who reads the item.</summary>
     public required TenantAdviceDto Advice { get; init; }
 
+    /// <summary>The disclosure setting (advice-disclosure R30), for every caller who reads the item.</summary>
+    public required TenantDisclosureDto Disclosure { get; init; }
+
     /// <summary>The monitoring settings (account-monitoring R30, R33): only for a caller who holds <c>tenants.manage</c> or
     /// <c>monitoring-alerts.manage</c>; left out for any other.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -82,6 +85,7 @@ public sealed class TenantDto
         IdentityChecks = IdentityChecksRule.ToDto(tenant.IdentityCheckConnection, identityCheckConnections),
         Review = ReviewRule.ToDto(tenant.Review),
         Advice = AdviceRule.ToDto(tenant.Advice),
+        Disclosure = DisclosureRule.ToDto(tenant.Disclosure),
         Monitoring = readsMonitoring ? MonitoringSettingsRule.ToDto(tenant.Monitoring) : null,
         RecordKeeping = RecordKeepingRule.ToDto(tenant.RecordKeeping),
         Compliance = ComplianceRule.ToDto(tenant),
