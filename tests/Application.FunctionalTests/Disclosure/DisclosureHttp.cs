@@ -189,6 +189,10 @@ internal static class DisclosureHttp
 
     public static Task DisableAsync(Guid personId) => ChangeAsync(personId, person => person.Disable());
 
+    /// <summary>Assigns the Customer to another Adviser.</summary>
+    public static Task ReassignAsync(Guid customerId, int adviserId) =>
+        ChangeAsync(customerId, person => person.ReassignAdviser(adviserId));
+
     public static async Task<Guid> PublicIdAsync(int personId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();

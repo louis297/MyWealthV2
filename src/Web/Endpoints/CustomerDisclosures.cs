@@ -12,12 +12,18 @@ public class CustomerDisclosures : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        groupBuilder.MapGet(GetCustomerDisclosures).RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapPost(RecordDisclosureLine).RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapGet(GetCustomerDisclosureLine, "{disclosureId:guid}").RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapPost(AcknowledgeDisclosureLine, "{disclosureId:guid}/acknowledgement")
             .RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(WithdrawDisclosureLine, "{disclosureId:guid}/withdraw").RequireAuthorization(Policies.AdviceManage);
     }
+
+    [EndpointSummary("Get what a customer was given of the firm's disclosure")]
+    [EndpointDescription("Worked out at the read from the versions of the firm's statement, the statement of the customer's adviser and the lines in force: each section reads NotGiven, Given or Changed, and each of the two stages Complete or Incomplete. Complete says that lines name every part at a version that counts, not that the disclosure meets the law. With every line, withdrawn ones too.")]
+    public static async Task<Ok<CustomerDisclosuresDto>> GetCustomerDisclosures(ISender sender, Guid customerId) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerDisclosuresQuery(customerId)));
 
     [EndpointSummary("Record that a customer was given disclosure")]
     [EndpointDescription("The day, how, whether in writing, and what: some sections of one version of the firm's disclosure statement, the statement of one adviser, or both. The platform sends nothing. A line never changes; a wrong one is withdrawn. A TenantAdmin of the tenant or the customer's Adviser.")]
