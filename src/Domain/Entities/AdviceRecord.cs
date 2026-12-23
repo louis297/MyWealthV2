@@ -86,6 +86,10 @@ public class AdviceRecord : BaseAuditableEntity
 
     public string? NetWorthJson { get; private set; }
 
+    /// <summary>Advice-disclosure R34: the state of the first stage of the Customer's disclosure on the day of the advice. Null
+    /// while the record is in preparation, and on a record that was given before the platform kept it.</summary>
+    public StageState? DisclosureState { get; private set; }
+
     /// <summary>R35: who said that the record was given by mistake, with the name as it was then; it and the next three are null
     /// until then.</summary>
     public int? WithdrawnByUserId { get; private set; }

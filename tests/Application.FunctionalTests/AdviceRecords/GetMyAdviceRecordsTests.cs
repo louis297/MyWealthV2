@@ -53,7 +53,9 @@ public class GetMyAdviceRecordsTests : TestBase
         mine.GetRawText().ShouldNotContain(world.Adviser.PublicId.ToString());
 
         var line = (await LinesAsync(world.CustomerToken.AccessToken, Mine)).ShouldHaveSingleItem();
-        line.GetRawText().ShouldBe((await LinesAsync(token, Path(customer))).Single().GetRawText());
+        var staffLine = (await LinesAsync(token, Path(customer))).Single();
+        Names(staffLine).ShouldContain("disclosure");
+        ShouldBeWithout(line, staffLine, "disclosure");
     }
 
     [Test]

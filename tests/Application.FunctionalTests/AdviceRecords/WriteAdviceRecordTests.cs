@@ -73,8 +73,8 @@ public class WriteAdviceRecordTests : TestBase
         Names(item).ShouldBe(
         [
             "id", "status", "title", "scope", "replaces", "replacedBy", "changeFromEarlier", "factFind", "riskProfile", "netWorth",
-            "recommendations", "otherAdvice", "conduct", "missing", "given", "decision", "decisions", "withdrawn", "updatedBy",
-            "updatedAt", "rowVersion"
+            "recommendations", "otherAdvice", "conduct", "disclosure", "missing", "given", "decision", "decisions", "withdrawn",
+            "updatedBy", "updatedAt", "rowVersion"
         ]);
         TextOf(item, "status").ShouldBe("InPreparation");
         TextOf(item, "title").ShouldBe(Title);

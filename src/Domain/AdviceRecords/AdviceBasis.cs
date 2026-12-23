@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Enums;
+
 namespace MyWealthV2.Domain.AdviceRecords;
 
 /// <summary>
@@ -27,6 +29,12 @@ public sealed class AdviceBasis
 
     /// <summary>R27: the net worth of the Customer as its read gives it, as JSON. Asked for by the give only.</summary>
     public string? NetWorthJson { get; init; }
+
+    /// <summary>Advice-disclosure R27: the state of the first stage of the Customer's disclosure at this moment.</summary>
+    public StageState Disclosure { get; init; } = StageState.Incomplete;
+
+    /// <summary>Advice-disclosure R34: the same as of the day of the advice. Asked for by the give only.</summary>
+    public StageState? DisclosureOnTheDay { get; init; }
 }
 
 /// <summary>Risk-profiles R27: the current assessment with the name and the description of the profile set.</summary>
