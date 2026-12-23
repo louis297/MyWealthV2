@@ -39,6 +39,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-23 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
+| 2026-12-23 | [Advice document](features/advice-document.md) | review | features |
 | 2026-12-23 | [Advice records](features/advice-records.md) | accepted | features |
 | 2026-12-23 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-23 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
