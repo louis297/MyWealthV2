@@ -14,14 +14,16 @@ public class AdviceRecords : IEndpointGroup
         groupBuilder.MapGet(GetAdviceRecords).RequireAuthorization(Policies.AdviceRead);
 
     [EndpointSummary("List the advice records of the firm")]
-    [EndpointDescription("The records of the Customers the caller sees: those in preparation first, the one written last at the top, then the others by when they were given. Filters status, decision (an outcome or None), profileMatch and customerId.")]
+    [EndpointDescription("The records of the Customers the caller sees: those in preparation first, the one written last at the top, then the others by when they were given. Filters status, decision (an outcome or None), profileMatch, disclosure (Complete or Incomplete) and customerId.")]
     public static async Task<Ok<PagedList<AdviceRecordLineDto>>> GetAdviceRecords(
         ISender sender,
         string? status = null,
         string? decision = null,
         string? profileMatch = null,
+        string? disclosure = null,
         Guid? customerId = null,
         int page = 1,
         int pageSize = 20) =>
-        TypedResults.Ok(await sender.Send(new GetAdviceRecordsQuery(status, decision, profileMatch, customerId, page, pageSize)));
+        TypedResults.Ok(await sender.Send(
+            new GetAdviceRecordsQuery(status, decision, profileMatch, disclosure, customerId, page, pageSize)));
 }

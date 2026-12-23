@@ -64,7 +64,7 @@ public class GiveAdviceRecordCommandHandler(
 
             var netWorth = await NetWorthReader.ReadAsync(
                 db, marketData, fxRates, currencies, time, record.TenantId, customer.Id, assignedAdviserId: null, token);
-            var basis = await moment.KeptBasisAsync(record, FactFindNetWorthDto.From(netWorth), token);
+            var basis = await moment.KeptBasisAsync(record, givenOn, FactFindNetWorthDto.From(netWorth), token);
             var by = currentUser.Person!;
             var adviser = await db.Users.AsNoTracking().IgnoreQueryFilters()
                 .Where(user => user.Id == customer.AdviserId)

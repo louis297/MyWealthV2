@@ -74,7 +74,7 @@ public class Users : IEndpointGroup
 
     [EndpointSummary("List the advice I was given")]
     [EndpointDescription("The given advice records of the signed-in Customer, the one given last at the top, all on one page. Not a record in preparation and not a withdrawn one. Any other role gets 404.")]
-    public static async Task<Ok<PagedList<AdviceRecordLineDto>>> GetMyAdviceRecords(ISender sender) =>
+    public static async Task<Ok<PagedList<MyAdviceRecordLineDto>>> GetMyAdviceRecords(ISender sender) =>
         TypedResults.Ok(await sender.Send(new GetMyAdviceRecordsQuery()));
 
     [EndpointSummary("Get advice I was given")]

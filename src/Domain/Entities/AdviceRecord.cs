@@ -196,6 +196,7 @@ public class AdviceRecord : BaseAuditableEntity
         ProfileName = basis.Profile?.Name;
         ProfileDescription = basis.Profile?.Description;
         NetWorthJson = basis.NetWorthJson;
+        DisclosureState = basis.DisclosureOnTheDay;
         foreach (var recommendation in _recommendations)
         {
             recommendation.Keep(basis);

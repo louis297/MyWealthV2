@@ -12,6 +12,7 @@ public sealed record GetAdviceRecordsQuery(
     string? Status = null,
     string? Decision = null,
     string? ProfileMatch = null,
+    string? Disclosure = null,
     Guid? CustomerId = null,
     int Page = 1,
     int PageSize = 20)

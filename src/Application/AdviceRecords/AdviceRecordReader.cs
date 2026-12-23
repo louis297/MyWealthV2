@@ -61,6 +61,7 @@ internal static class AdviceRecordReader
             record.RecommendationsInOrder().Select(Recommendation).ToList(),
             record.OtherAdvice,
             record is { Conflicts: null, ExtraCare: null } ? null : new AdviceConductDto(record.Conflicts, record.ExtraCare),
+            rests.Disclosure is { } disclosure ? new AdviceRecordDisclosureDto(disclosure.ToString()) : null,
             rests.Missing,
             Given(record, people),
             decisions.FirstOrDefault(),
@@ -107,6 +108,7 @@ internal static class AdviceRecordReader
         AdviceFactFindDto? FactFind,
         AdviceRiskProfileDto? RiskProfile,
         FactFindNetWorthDto? NetWorth,
+        StageState? Disclosure,
         IReadOnlyList<string> Missing,
         IReadOnlyDictionary<int, AdviceGoalDto> Goals,
         Func<AdviceRecommendation, RecommendationRests> Of);
@@ -130,6 +132,7 @@ internal static class AdviceRecordReader
                     assessment.PublicId, assessment.StatedOn, assessment.Profile.Name, assessment.Profile.Description,
                     assessment.IsWithdrawn),
             null,
+            basis.Disclosure,
             Names(record.Needs(basis)),
             await GoalsAsync(db, record, factFind?.Versions ?? [], cancellationToken),
             row => new RecommendationRests(
@@ -166,6 +169,7 @@ internal static class AdviceRecordReader
                 : new AdviceRiskProfileDto(
                     assessment.PublicId, assessment.StatedOn, record.ProfileName!, record.ProfileDescription, assessment.Withdrawn),
             AdviceSnapshots.Read<FactFindNetWorthDto>(record.NetWorthJson!),
+            record.DisclosureState,
             [],
             await GoalsAsync(db, record, version is null ? [] : [version], cancellationToken),
             row => new RecommendationRests(
