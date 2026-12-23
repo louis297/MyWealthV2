@@ -1,6 +1,7 @@
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Portfolios;
+using MyWealthV2.Application.RiskProfiles;
 using MyWealthV2.Domain.AdviceReviews;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -8,7 +9,7 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.AdviceReviews;
 
 /// <summary>
-/// Advice-review R5 to R7, R11 to R15, R18, R19, R22: the advice review check of one Customer. It works out each kind the Customer has a
+/// Advice-review R5 to R7, R11 to R19, R22: the advice review check of one Customer. It works out each kind the Customer has a
 /// fact for, writes each reason that is new by its fact key, and the time of the check, in one transaction. It reads local
 /// tables only, closes nothing, and changes no record, fact find, assessment, portfolio or assignment. The worker and a person
 /// both run it.
@@ -176,7 +177,7 @@ public class AdviceReviewChecks(IApplicationDbContext db)
                 AdviceSnapshots.Write(new AssessmentWithdrawnDetail(withdrawn[record.AssessmentId.Value])), now));
     }
 
-    /// <summary>R18, R19: the Active assignments of the Custodial accounts of the Customer, by the status of the advice link of
+    /// <summary>R16 to R19: the Active assignments of the Custodial accounts of the Customer, by the status of the advice link of
     /// each (advice-assignments R10).</summary>
     private async Task<IReadOnlyList<AdviceReviewReason>> AssignmentsAsync(
         int tenantId, int customerId, AdviceReviewSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
@@ -197,41 +198,103 @@ public class AdviceReviewChecks(IApplicationDbContext db)
 
         var links = assignments.ToDictionary(row => row.Id, row => row.AdviceLinesLatestFirst().FirstOrDefault());
         var linked = await AdviceLinkReader.OfAsync(db, links.Values.OfType<AssignmentAdviceLink>(), cancellationToken);
-        var recordIds = await db.AdviceRecords.AsNoTracking()
+        var kept = await db.AdviceRecords.AsNoTracking()
             .SelectMany(record => record.Recommendations)
             .Where(row => linked.Keys.Contains(row.Id))
-            .ToDictionaryAsync(row => row.Id, row => row.AdviceRecordId, cancellationToken);
-        var portfolioIds = assignments.Select(assignment => assignment.PortfolioId).Distinct().ToList();
-        var portfolios = await db.Portfolios.AsNoTracking()
-            .Where(portfolio => portfolioIds.Contains(portfolio.Id))
-            .ToDictionaryAsync(
-                portfolio => portfolio.Id, portfolio => new ReasonPortfolio(portfolio.PublicId, portfolio.Name), cancellationToken);
+            .Select(row => new { row.Id, row.PublicId, row.AdviceRecordId, row.PortfolioJson })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var portfolios = await PortfoliosAsync(assignments, cancellationToken);
 
         var found = new List<AdviceReviewReason>();
         foreach (var assignment in assignments)
         {
-            var portfolio = portfolios[assignment.PortfolioId];
+            var today = portfolios[assignment.PortfolioId];
             if (links[assignment.Id] is not { } link)
             {
                 // R18: a line that is a note alone says why the account follows no advice, and raises nothing.
                 if (settings.Names(AdviceReviewReasonKind.AssignedWithoutAdvice))
                 {
                     found.Add(AdviceReviewReason.RaiseAssignedWithoutAdvice(
-                        tenantId, customerId, assignment.Id, AdviceSnapshots.Write(new PortfolioDetail(portfolio)), now));
+                        tenantId, customerId, assignment.Id, AdviceSnapshots.Write(new PortfolioDetail(today.Portfolio)), now));
                 }
 
                 continue;
             }
 
             var named = AdviceLinkReader.RecommendationOf(link, linked);
-            if (assignment.AdviceStatus(named?.State) == AdviceLinkStatus.NotInForce)
+            switch (assignment.AdviceStatus(named?.State))
             {
-                found.Add(AdviceReviewReason.RaiseAdviceNotInForce(
-                    tenantId, customerId, recordIds[named!.Id], assignment.Id,
-                    AdviceSnapshots.Write(new PortfolioDetail(portfolio)), now));
+                case AdviceLinkStatus.NotInForce:
+                    found.Add(AdviceReviewReason.RaiseAdviceNotInForce(
+                        tenantId, customerId, kept[named!.Id].AdviceRecordId, assignment.Id,
+                        AdviceSnapshots.Write(new PortfolioDetail(today.Portfolio)), now));
+                    break;
+                case AdviceLinkStatus.Follows when kept[named!.Id] is { PortfolioJson: { } json } recommendation:
+                    var before = AdviceSnapshots.Read<AdvicePortfolioDto>(json);
+                    var names = before.SuitedProfiles.Select(profile => profile.Name).ToList();
+                    if (settings.Names(AdviceReviewReasonKind.SuitedProfilesChanged)
+                        && PortfolioComparison.NamesDiffer(names, today.SuitedProfiles))
+                    {
+                        found.Add(AdviceReviewReason.RaiseSuitedProfilesChanged(
+                            tenantId, customerId, recommendation.AdviceRecordId, assignment.Id, recommendation.Id,
+                            PortfolioComparison.KeyOf(today.SuitedProfiles),
+                            AdviceSnapshots.Write(new SuitedProfilesChangedDetail(
+                                recommendation.PublicId, today.Portfolio, names, today.SuitedProfiles)),
+                            now));
+                    }
+
+                    if (settings.Names(AdviceReviewReasonKind.PortfolioWeightsChanged)
+                        && PortfolioComparison.LinesDiffer(
+                            before.Lines.Select(line => new ComparedLine(line.InstrumentId, line.TargetWeight)), today.Lines))
+                    {
+                        found.Add(AdviceReviewReason.RaisePortfolioWeightsChanged(
+                            tenantId, customerId, recommendation.AdviceRecordId, assignment.Id, recommendation.Id,
+                            PortfolioComparison.KeyOf(today.Lines),
+                            AdviceSnapshots.Write(new PortfolioWeightsChangedDetail(recommendation.PublicId, today.Portfolio)),
+                            now));
+                    }
+
+                    break;
             }
         }
 
         return found;
+    }
+
+    private sealed record PortfolioOfToday(
+        ReasonPortfolio Portfolio, IReadOnlyList<string> SuitedProfiles, IReadOnlyList<ComparedLine> Lines);
+
+    /// <summary>The portfolios the assignments follow, as they are now.</summary>
+    private async Task<Dictionary<int, PortfolioOfToday>> PortfoliosAsync(
+        IReadOnlyList<AccountPortfolioAssignment> assignments, CancellationToken cancellationToken)
+    {
+        var ids = assignments.Select(assignment => assignment.PortfolioId).Distinct().ToList();
+        var rows = await db.Portfolios.AsNoTracking()
+            .Where(portfolio => ids.Contains(portfolio.Id))
+            .Select(portfolio => new
+            {
+                portfolio.Id,
+                portfolio.PublicId,
+                portfolio.Name,
+                Profiles = portfolio.SuitedProfiles.Select(profile => profile.Name).ToList(),
+                Lines = portfolio.Lines.Select(line => new { line.InstrumentId, line.TargetWeight }).ToList()
+            })
+            .ToListAsync(cancellationToken);
+        var instrumentIds = rows.SelectMany(row => row.Lines).Select(line => line.InstrumentId).Distinct().ToList();
+        var instruments = await db.Instruments.AsNoTracking()
+            .Where(instrument => instrumentIds.Contains(instrument.Id))
+            .ToDictionaryAsync(instrument => instrument.Id, instrument => instrument.PublicId, cancellationToken);
+
+        // In the order of the read of a portfolio: the firm's list, then the names that left it.
+        var list = (await CurrentRiskProfiles.NamesAsync(db, assignments[0].TenantId, cancellationToken)).ToList();
+        return rows.ToDictionary(row => row.Id, row => new PortfolioOfToday(
+            new ReasonPortfolio(row.PublicId, row.Name),
+            row.Profiles
+                .OrderBy(name => list.FindIndex(entry => string.Equals(entry, name, StringComparison.OrdinalIgnoreCase)) is >= 0 and var place
+                    ? place
+                    : int.MaxValue)
+                .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            row.Lines.Select(line => new ComparedLine(instruments[line.InstrumentId], line.TargetWeight)).ToList()));
     }
 }
