@@ -42,6 +42,8 @@ public interface IApplicationDbContext
 
     DbSet<AssignmentAdviceLink> AssignmentAdviceLinks { get; }
 
+    DbSet<DisclosureStatementVersion> DisclosureStatementVersions { get; }
+
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
     DbSet<IdentityDocument> IdentityDocuments { get; }

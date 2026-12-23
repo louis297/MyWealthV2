@@ -88,6 +88,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<AssignmentAdviceLink> AssignmentAdviceLinks => Set<AssignmentAdviceLink>();
 
+    public DbSet<DisclosureStatementVersion> DisclosureStatementVersions => Set<DisclosureStatementVersion>();
+
     public DbSet<DueDiligenceRecord> DueDiligenceRecords => Set<DueDiligenceRecord>();
     public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
     public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();
