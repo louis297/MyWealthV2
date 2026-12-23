@@ -183,6 +183,16 @@ describe("the projections in the form of a record (adviser-portal-advice-records
     expect(projection(1).getByLabelText("Assume the return of")).toHaveTextContent("Balanced: no return assumed");
   });
 
+  it("keeps an account that was closed in sight when another goal is chosen, since a save still sends it (AR29)", async () => {
+    const stored = goalProjection({ accounts: [{ id: givenId, name: "Closed since", value: 0, complete: true }], missing: ["Account"], result: null });
+    renderRecords(admin(), editPath, recordWorld([openRecord({ projections: [stored] })]));
+
+    await screen.findByRole("button", { name: "Save" });
+    await chooseOption("Goal", "Help with a first home for a niece, no target date", projection(1));
+
+    expect(projection(1).getByRole("checkbox", { name: "Closed since (no longer open)" })).toBeChecked();
+  });
+
   it("shows a refusal over the section and keeps what was typed (AR29)", async () => {
     const message = "ReturnProfile of a projection is required.";
     renderRecords(admin(), newPath, recordWorld([]), onWrite(() => problem(400, { title: "Validation", errors: { Projections: [message] } })));
