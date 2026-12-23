@@ -45,6 +45,45 @@ public class AdviceDocumentPdfTests
         text.Replace(" ", "", StringComparison.Ordinal).ShouldContain($"For:{name}");
     }
 
+    /// <summary>§4.4: a heading stands on the page of what it is over, wherever the text before it ends.</summary>
+    [TestCaseSource(nameof(AfterTheHeadings))]
+    public void AHeading_IsNeverLeftAloneAtTheFootOfAPage(AdviceDocumentBlock after)
+    {
+        var alone = new List<string>();
+        for (var lines = 25; lines <= 50; lines++)
+        {
+            var before = Enumerable.Range(1, lines).Select(line => new AdviceDocumentText($"Before {line}."));
+            var content = Build() with
+            {
+                Parts =
+                [
+                    new("Filler", [.. before, new AdviceDocumentHeading("Inside"), after]),
+                    new("Partly", [new AdviceDocumentHeading("Second"), new AdviceDocumentLabel("Label"), after])
+                ]
+            };
+
+            var pages = Pages(AdviceDocumentPdf.Render(content));
+
+            alone.AddRange(pages.SelectMany((text, page) => new[] { "Inside", "Partly", "Second", "Label" }
+                .Where(heading => text.Contains(heading, StringComparison.Ordinal)
+                                  && !text[text.IndexOf(heading, StringComparison.Ordinal)..].Contains("Follows", StringComparison.Ordinal))
+                .Select(heading => $"{heading} after {lines} lines, page {page + 1}")));
+        }
+
+        alone.ShouldBeEmpty();
+    }
+
+    private static IEnumerable<TestCaseData> AfterTheHeadings()
+    {
+        yield return new TestCaseData(new AdviceDocumentText("Follows.")).SetArgDisplayNames("a sentence");
+        yield return new TestCaseData(new AdviceDocumentText(string.Concat(Enumerable.Repeat("Follows for some lines. ", 60))))
+            .SetArgDisplayNames("a long text");
+        yield return new TestCaseData(new AdviceDocumentTable(
+                [new("Kind", 1), new("Amount", 1, Figures: true)],
+                Enumerable.Range(1, 12).Select(row => (IReadOnlyList<string>)["Follows", $"{row}.00 NZD"]).ToList()))
+            .SetArgDisplayNames("a table");
+    }
+
     private static List<string> Pages(byte[] pdf)
     {
         using var document = PdfDocument.Open(pdf);
