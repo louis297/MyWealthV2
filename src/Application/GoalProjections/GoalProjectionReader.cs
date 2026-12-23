@@ -1,6 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
-using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Valuations;
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.GoalProjections;
@@ -33,13 +33,38 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
         }
 
         var assumptions = await CurrentProjectionAssumptions.ReadAsync(db, record.TenantId, cancellationToken);
-        var projections = await WorkOutAsync(
-            record.TenantId, record.CustomerId, record.ProjectionsInOrder().Select(Named).ToList(), assumptions, cancellationToken);
-        return projections.Select(projection => projection.Item()).ToList();
-
-        static NamedProjection Named(AdviceProjection row) =>
-            new(row, row.GoalId, row.Accounts.Select(account => account.AccountId).ToList());
+        return (await WorkOutAsync(record, assumptions, cancellationToken)).Select(projection => projection.Item()).ToList();
     }
+
+    /// <summary>R30: the projections of a record that is to be given, by the internal id of the goal. The caller holds the lock on
+    /// the Tenant and saves: a Tenant that has written no assumptions gets version 1 as a row, which the record will name
+    /// (R5).</summary>
+    internal async Task<IReadOnlyDictionary<int, AdviceProjectionBasis>> ForGiveAsync(
+        AdviceRecord record, CancellationToken cancellationToken)
+    {
+        if (record.Projections.Count == 0)
+        {
+            return new Dictionary<int, AdviceProjectionBasis>();
+        }
+
+        var assumptions = await CurrentProjectionAssumptions.ForWriteAsync(db, record.TenantId, cancellationToken);
+        return (await WorkOutAsync(record, assumptions, cancellationToken)).ToDictionary(
+            projection => projection.Named.GoalId,
+            projection => new AdviceProjectionBasis(
+                projection.Outcome,
+                projection.Named.AccountIds.Zip(projection.Accounts).ToDictionary(pair => pair.First, pair => pair.Second.Projected)));
+    }
+
+    private Task<IReadOnlyList<WorkedOut>> WorkOutAsync(
+        AdviceRecord record, ProjectionAssumptionsVersion assumptions, CancellationToken cancellationToken) =>
+        WorkOutAsync(
+            record.TenantId,
+            record.CustomerId,
+            record.ProjectionsInOrder()
+                .Select(row => new NamedProjection(row, row.GoalId, row.Accounts.Select(account => account.AccountId).ToList()))
+                .ToList(),
+            assumptions,
+            cancellationToken);
 
     /// <summary>What a projection names, with the internal ids.</summary>
     private sealed record NamedProjection(IGoalProjectionTerms Terms, int GoalId, IReadOnlyList<int> AccountIds);
@@ -59,8 +84,7 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
         public GoalProjectionDto Item() => new(
             Goal.Item,
             Named.Terms.Currency!,
-            Accounts.Select(account => account.Item).OrderBy(account => account.Name, StringComparer.Ordinal).ThenBy(account => account.Id)
-                .ToList(),
+            GoalProjectionAccountDto.InOrder(Accounts.Select(account => account.Item)),
             Named.Terms.OtherAmount,
             Named.Terms.ContributionPerYear,
             ReturnProfile,
@@ -117,12 +141,7 @@ public sealed class GoalProjectionReader(IApplicationDbContext db, IValueAccount
                 var version = versions.Find(row => row.Goals.Any(statement => statement.GoalId == goal.Id));
                 var statement = version?.Goals.Single(row => row.GoalId == goal.Id);
                 return new GoalRead(
-                    new GoalProjectionGoalDto(
-                        goal.PublicId,
-                        statement?.Name,
-                        statement?.Amount is { } amount ? new FactFindAmountDto(amount.Amount, amount.Currency) : null,
-                        statement?.TargetDate),
-                    version is not null && version == versions[0]);
+                    GoalProjectionGoalDto.From(goal.PublicId, statement), version is not null && version == versions[0]);
             });
     }
 

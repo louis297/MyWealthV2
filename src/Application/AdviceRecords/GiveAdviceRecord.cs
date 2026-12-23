@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Disclosure;
@@ -44,6 +45,7 @@ public class GiveAdviceRecordCommandHandler(
     IMarketData marketData,
     IFxRate fxRates,
     ICurrencyCatalog currencies,
+    GoalProjectionReader goalProjections,
     TimeProvider time)
     : IRequestHandler<GiveAdviceRecordCommand>
 {
@@ -62,7 +64,8 @@ public class GiveAdviceRecordCommandHandler(
                 .SingleOrDefaultAsync(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId, token);
             var moment = await AdviceMoment.ReadAsync(db, record.TenantId, [record], token);
             var givenOn = AdviceRecordDocuments.Day(request.GivenOn)!.Value;
-            AdviceRecordWrites.ThrowIfAny([.. record.GiveRefusals(moment.BasisOf(record), givenOn)]);
+            var projections = await goalProjections.ForGiveAsync(record, token);
+            AdviceRecordWrites.ThrowIfAny([.. record.GiveRefusals(moment.BasisOf(record, projections), givenOn)]);
 
             // Advice-disclosure R32: after every other check of a give, and on the day of the advice.
             if (DisclosureGate.Check(
@@ -73,7 +76,7 @@ public class GiveAdviceRecordCommandHandler(
 
             var netWorth = await NetWorthReader.ReadAsync(
                 db, marketData, fxRates, currencies, time, record.TenantId, customer.Id, assignedAdviserId: null, token);
-            var basis = await moment.KeptBasisAsync(record, givenOn, FactFindNetWorthDto.From(netWorth), token);
+            var basis = await moment.KeptBasisAsync(record, givenOn, FactFindNetWorthDto.From(netWorth), projections, token);
             var by = currentUser.Person!;
             var adviser = await db.Users.AsNoTracking().IgnoreQueryFilters()
                 .Where(user => user.Id == customer.AdviserId)

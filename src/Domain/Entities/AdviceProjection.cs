@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Domain.Entities;
@@ -71,7 +72,30 @@ public class AdviceProjection : BaseAuditableEntity, IGoalProjectionTerms
     /// <summary>R13: the accounts that count, in no order.</summary>
     public IReadOnlyList<AdviceProjectionAccount> Accounts => _accounts;
 
-    /// <summary>R27: takes inputs that <see cref="AdviceRecords.AdviceRecordContent.Refusals"/> found to be storable and whose
+    /// <summary>R31: keeps the figures of <paramref name="basis"/> with what they were worked out from.</summary>
+    internal void Keep(AdviceProjectionBasis basis)
+    {
+        var result = basis.Outcome.Result!;
+        AsOf = result.AsOf;
+        Years = result.Years;
+        AssumptionsVersion = result.Assumptions;
+        ReturnPercent = result.ReturnPercent;
+        InflationPercent = result.Assumptions.InflationPercent;
+        ContributionGrowthPercent = result.Assumptions.ContributionGrowthPercent;
+        SpendingReturnPercent = result.Assumptions.SpendingReturnPercent;
+        StartingAmount = result.StartingAmount;
+        StartingComplete = result.StartingComplete;
+        Projected = result.Projected;
+        Comparison = result.Comparison;
+        Difference = result.Difference;
+        Weekly = result.Weekly;
+        foreach (var account in _accounts)
+        {
+            account.Keep(basis.Accounts[account.AccountId]);
+        }
+    }
+
+    /// <summary>R27: takes inputs that <see cref="AdviceRecordContent.Refusals"/> found to be storable and whose
     /// names <paramref name="references"/> holds.</summary>
     internal static AdviceProjection Create(
         AdviceRecord record, int position, GoalProjectionInputs inputs, GoalProjectionReferences references)

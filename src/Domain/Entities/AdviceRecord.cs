@@ -170,8 +170,8 @@ public class AdviceRecord : BaseAuditableEntity
         }
     }
 
-    /// <summary>R19, R21, R25, R26: why the record cannot be given on <paramref name="givenOn"/>, each reason once; empty when it
-    /// can. <see cref="AdviceGap.Disclosure"/> is not one of them: the disclosure is that of <paramref name="givenOn"/> and not of
+    /// <summary>R19, R21, R25, R26 and goal-projections R30: why the record cannot be given on <paramref name="givenOn"/>, each
+    /// reason once; empty when it can. <see cref="AdviceGap.Disclosure"/> is not one of them: the disclosure is that of <paramref name="givenOn"/> and not of
     /// the moment, and <see cref="DisclosureGate"/> says what fails (advice-disclosure R32).</summary>
     public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn)
     {
@@ -183,7 +183,10 @@ public class AdviceRecord : BaseAuditableEntity
         var refusals = Needs(basis)
             .Where(need => need.Gap != AdviceGap.Disclosure)
             .Concat(RecommendationsInOrder().SelectMany(row => row.Needs(basis)))
-            .Select(need => need.Refusal);
+            .Select(need => need.Refusal)
+            .Concat(_projections
+                .Where(row => basis.Projections[row.GoalId].Outcome.Missing.Count > 0)
+                .Select(_ => new AdviceRefusal(nameof(Projections), AdviceNeed.ProjectionMessage)));
         return (givenOn < ScopeExplainedOn ? refusals.Prepend(new AdviceRefusal(nameof(GivenOn), GivenOnMessage)) : refusals)
             .Distinct()
             .ToList();
@@ -216,6 +219,11 @@ public class AdviceRecord : BaseAuditableEntity
         foreach (var recommendation in _recommendations)
         {
             recommendation.Keep(basis);
+        }
+
+        foreach (var projection in _projections)
+        {
+            projection.Keep(basis.Projections[projection.GoalId]);
         }
 
         AddDomainEvent(new AdviceRecordGiven(TenantId, PublicId, givenAt));
