@@ -13,9 +13,31 @@ public class AdviceReviewReasonTests
 {
     private const int Tenant = 1;
     private const int Customer = 10;
+    private const string Detail = """{"a":1}""";
 
     private static readonly DateTimeOffset At = new(2027, 3, 10, 16, 30, 5, TimeSpan.Zero);
     private static readonly AdvicePerson Adviser = new(5, "Alex Adviser");
+
+    /// <summary>R5, R7: what every reason of the check has, and what its kind is about.</summary>
+    private static void ShouldBeOfTheCheck(
+        AdviceReviewReason reason, AdviceReviewReasonKind kind, string key, int? record, int? assignment)
+    {
+        (reason.TenantId, reason.CustomerId, reason.Kind, reason.FactKey, reason.DetailJson)
+            .ShouldBe((Tenant, Customer, kind, key, Detail));
+        (reason.AdviceRecordId, reason.AssignmentId).ShouldBe((record, assignment));
+        (reason.RaisedAt, reason.Status, reason.ClosedHow).ShouldBe((At, AdviceReviewReasonStatus.Open, null));
+        (reason.RaisedByUserId, reason.RaisedByName, reason.Note).ShouldBe((null, null, null));
+        reason.PublicId.ShouldNotBe(Guid.Empty);
+        reason.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AScheduledReview_IsAboutTheRecord_AndKeyedByItAndTheDay()
+    {
+        ShouldBeOfTheCheck(
+            AdviceReviewReason.RaiseScheduledReview(Tenant, Customer, 20, new DateOnly(2028, 3, 11), Detail, At),
+            AdviceReviewReasonKind.ScheduledReview, "20:2028-03-11", 20, null);
+    }
 
     [Test]
     public void AReasonOfAPerson_IsAboutTheCustomer_WithThePersonAndTheTrimmedNote_AndNoKey()

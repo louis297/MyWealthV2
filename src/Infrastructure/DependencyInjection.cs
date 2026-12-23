@@ -140,6 +140,8 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Application.AccountMonitoring.RunMonitoringChecks>();
         builder.Services.AddScoped<MyWealthV2.Infrastructure.AccountMonitoring.AccountMonitoringJob>();
         builder.Services.AddScoped<MyWealthV2.Infrastructure.DueDiligence.DueDiligenceReviewJob>();
+        // Advice-review R22: the check, on demand here and by the job on the worker.
+        builder.Services.AddScoped<MyWealthV2.Application.AdviceReviews.AdviceReviewChecks>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IStoreAccountValuations, MyWealthV2.Application.Valuations.Runs.StoreAccountValuations>();
         builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.IAccountAdvisoryFee, MyWealthV2.Application.AdvisoryFees.AccountAdvisoryFee>();
         builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.Runs.IRunAdvisoryFees, MyWealthV2.Application.AdvisoryFees.Runs.RunAdvisoryFees>();

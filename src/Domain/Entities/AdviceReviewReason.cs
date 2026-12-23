@@ -74,6 +74,11 @@ public class AdviceReviewReason : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>R11: the day the firm set for the next review of a record has come. Fact key: the record and the day.</summary>
+    public static AdviceReviewReason RaiseScheduledReview(
+        int tenantId, int customerId, int adviceRecordId, DateOnly dueOn, string detailJson, DateTimeOffset at) =>
+        new();
+
     /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
     /// About the Customer. No fact key: each is written.</summary>
     public static AdviceReviewReason RaiseByPerson(

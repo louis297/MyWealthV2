@@ -18,6 +18,7 @@ public class AdviceReviews : IEndpointGroup
         groupBuilder.MapGet(GetAdviceReview, Base).RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapGet(GetCustomerAdviceReviewReasons, $"{Base}/reasons").RequireAuthorization(Policies.AdviceRead);
         groupBuilder.MapPost(RaiseAdviceReviewReason, $"{Base}/reasons").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(CheckAdviceReview, $"{Base}/check").RequireAuthorization(Policies.AdviceManage);
     }
 
     [EndpointSummary("Get the review of a customer's advice")]
@@ -43,5 +44,16 @@ public class AdviceReviews : IEndpointGroup
         command.CustomerId = customerId;
         var id = await sender.Send(command);
         return TypedResults.Created($"{RoutePrefix}/{customerId}/advice-review/reasons", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Check the advice of a customer for review reasons now")]
+    [EndpointDescription("Runs the advice review check of the Customer in the request, as the daily job does, and writes each reason it finds once. Takes no field.")]
+    public static async Task<NoContent> CheckAdviceReview(
+        ISender sender, Guid customerId, CheckAdviceReviewCommand? command = null)
+    {
+        command ??= new CheckAdviceReviewCommand();
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }

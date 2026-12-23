@@ -55,3 +55,19 @@ public class AdviceReviewReasonConfiguration : IEntityTypeConfiguration<AdviceRe
             .HasConstraintName("FK_AdviceReviewReasons_AdviceRecords_TenantId_ClosedByAdviceRecordId");
     }
 }
+
+/// <summary>Advice-review §6: when the platform last looked at the advice of a Customer (script 0102).</summary>
+public class AdviceReviewCheckConfiguration : IEntityTypeConfiguration<AdviceReviewCheck>
+{
+    public void Configure(EntityTypeBuilder<AdviceReviewCheck> builder)
+    {
+        builder.ToTable("AdviceReviewChecks");
+        builder.HasKey(check => check.CustomerId);
+        builder.Property(check => check.CustomerId).ValueGeneratedNever();
+        builder.HasOne<User>()
+            .WithOne()
+            .HasForeignKey<AdviceReviewCheck>(check => check.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_AdviceReviewChecks_Users_TenantId_CustomerId");
+    }
+}

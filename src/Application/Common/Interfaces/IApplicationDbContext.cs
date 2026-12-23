@@ -134,6 +134,8 @@ public interface IApplicationDbContext
 
     DbSet<AdviceReviewReason> AdviceReviewReasons { get; }
 
+    DbSet<AdviceReviewCheck> AdviceReviewChecks { get; }
+
     DbSet<MonitoringAlert> MonitoringAlerts { get; }
 
     DbSet<MonitoringCheckState> MonitoringCheckStates { get; }

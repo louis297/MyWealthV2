@@ -172,6 +172,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<AdviceReviewReason> AdviceReviewReasons => Set<AdviceReviewReason>();
 
+    public DbSet<AdviceReviewCheck> AdviceReviewChecks => Set<AdviceReviewCheck>();
+
     public DbSet<MonitoringAlert> MonitoringAlerts => Set<MonitoringAlert>();
 
     public DbSet<MonitoringCheckState> MonitoringCheckStates => Set<MonitoringCheckState>();
