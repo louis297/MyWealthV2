@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -44,6 +45,9 @@ internal static class AdviceRecordReader
         var accounts = await AccountsAsync(db, record, cancellationToken);
         var people = await PeopleAsync(db, record, cancellationToken);
         var decisions = record.DecisionsLatestFirst().Select(Decision).ToList();
+        var document = record.Status == AdviceRecordStatus.InPreparation
+            ? null
+            : await AdviceDocuments.OfRecordAsync(db, record.TenantId, record.PublicId, cancellationToken);
 
         return new AdviceRecordDto(
             record.PublicId,
@@ -69,7 +73,7 @@ internal static class AdviceRecordReader
             record is { WithdrawnByUserId: { } by, WithdrawnByName: { } byName, WithdrawnAt: { } at, WithdrawalNote: { } note }
                 ? new AdviceWithdrawalDto(new PersonRefDto(people[by].Id, byName), at, note)
                 : null,
-            null,
+            document?.ToDto(),
             people.GetValueOrDefault(record.UpdatedByUserId),
             record.UpdatedAt,
             Convert.ToBase64String(record.RowVersion));

@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -25,6 +26,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
         var item = await AdviceRecordReader.ItemAsync(db, record, cancellationToken);
         var replacesStands = await MyAdviceRecords.Of(db, customer)
             .AnyAsync(row => row.Id == record.ReplacesAdviceRecordId, cancellationToken);
+        var document = await AdviceDocuments.OfRecordAsync(db, record.TenantId, record.PublicId, cancellationToken);
         return new MyAdviceRecordDto(
             item.Id,
             item.Status,
@@ -45,7 +47,7 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
                 : null,
             item.Decision is { } decision ? Decision(decision) : null,
             item.Decisions.Select(Decision).ToList(),
-            null,
+            document?.ToMyDto(),
             item.UpdatedAt);
     }
 

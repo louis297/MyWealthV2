@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -20,11 +21,13 @@ public class GetMyAdviceRecordsQueryHandler(IApplicationDbContext db, ICurrentUs
         var customer = MyAdviceRecords.Caller(currentUser);
         var lines = await AdviceRecordLists.LinesAsync(
             db, AdviceRecordLists.Sorted(MyAdviceRecords.Of(db, customer)).AsNoTracking(), cancellationToken);
+        var documents = await AdviceDocuments.ForRecordsAsync(
+            db, customer.TenantId!.Value, lines.Select(line => line.Id).ToList(), cancellationToken);
         return new PagedList<MyAdviceRecordLineDto>
         {
             Items = lines.Select(line => new MyAdviceRecordLineDto(
                 line.Id, line.Customer, line.Status, line.Title, line.GivenOn, line.GivenBy, line.Recommendations, line.ProfileMatches,
-                line.Decision, line.Replaced, null, line.UpdatedAt)).ToList(),
+                line.Decision, line.Replaced, documents.GetValueOrDefault(line.Id)?.ToMyDto(), line.UpdatedAt)).ToList(),
             Page = 1,
             PageSize = lines.Count,
             TotalCount = lines.Count
