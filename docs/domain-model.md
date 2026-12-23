@@ -1123,7 +1123,7 @@ Invariants: an Instrument has at most one row per category, each percentage is a
 | `AdviceRecordContent` | Value | What a write carries. `Refusals()` holds the shape with every message |
 | `AdviceRecommendation` | Entity, child | `PublicId`, `Position`, the account or none (a new account), `Action`, the portfolio or none, the goals it serves, six texts (reasons, benefits, risks, alternatives, what changes, the reason for a departure); after the give `ProfileMatch`, the portfolio as it was, and the portfolio the account followed |
 | `AdviceDecision` | Entity, child | `Outcome`, `DecidedOn`, `Channel`, `Understanding`, `Note`, who recorded it with the name, when. Never changed |
-| `AdviceBasis` | Value | What the give is handed, read by Application in its transaction: the working version of the fact find or none, the current assessment with its profile or none, the net worth, and for each recommendation the account's status and Active assignment, the portfolio as its read gives it and the answer of `Portfolio.MatchFor` |
+| `AdviceBasis` | Value | What the give is handed, read by Application in its transaction: the working version of the fact find or none, the current assessment with its profile or none, the net worth, and for each recommendation the account's status and Active assignment, the portfolio as its read gives it and the answer of `Portfolio.MatchFor` With goal projections (accepted 2026-12-23, not landed) also what each projection gave (§8.47) |
 | `AdviceRecordStatus` | Enum | `InPreparation`, `Given`, `Withdrawn` |
 | `AdviceAction` | Enum | `Assign`, `Keep`, `Change`, `Remove` |
 | `ProfileMatch` | Enum | `Named`, `NotNamed`, `NotStated`, `NoProfile`. `ProfileMatches.Of(match, hasProfile)` maps a `SuitedProfileMatch` |
@@ -1173,6 +1173,25 @@ Feature spec: [features/advice-disclosure.md](features/advice-disclosure.md) §5
 | `AdviceRecord.DisclosureState` | Member (§8.45) | The state of the first stage as of the given day, set by the give and never changed; `null` in preparation. `Needs(basis)` returns `AdviceGap.Disclosure` when the setting is on and the stage is `Incomplete` |
 
 Invariants: no version of either kind is changed or deleted, and `ChangedIn` is from 1 to the number of its version; a line and its Customer are of one Tenant, it has a section or an adviser statement, and its sections have a text in its version; `WrittenOffered` is set exactly when `InWriting` is `false`; nothing of a line changes after it is recorded, an acknowledgement is set at most once on a line in force and not before `GivenOn`, and a line is withdrawn at most once; `DisclosureStates.Of` and `DisclosureGate.Check` read what they are given and nothing else. That a version is of the Tenant, that a named Adviser is of the Tenant and that `GivenOn` is not before a version was written are held by Application. No domain event.
+
+
+### 8.47 Goal projections (accepted 2026-12-23, not landed — goal-projections slice)
+
+Feature spec: [features/goal-projections.md](features/goal-projections.md) §5. What the money that a person counts towards a goal of a Customer may be worth on the goal's day, in today's money, and what a firm assumes to work it out.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `ProjectionAssumptionsVersion` | Aggregate, per Tenant and number | `Number` from 1, `Basis`, `InflationPercent`, `ContributionGrowthPercent`, `SpendingReturnPercent`, its returns. `Starting(tenantId)` is version 1 with the values of the starting assumptions; `Write(tenantId, number, content)`. Never changed |
+| `ProjectionAssumptionReturn` | Entity, child | `Position`, `ProfileName`, `ReturnPercent`: the return of a year that the firm assumes for a risk profile, by its name |
+| `ProjectionAssumptionsContent` | Value | What a write carries. `Refusals(currentProfiles)` holds the shape with every message |
+| `GoalProjectionInputs` | Value | The goal, the currency, the accounts that count, the other money, what is added each year, the profile whose return is assumed, the years of spending. `Refusals()` holds the shape with every message |
+| `GoalProjection` | Static | `Years(asOf, targetDate)`, and `WorkOut(…)`: the result, or the gaps that stop it. The formulas of clauses 6 and 7 of Schedule 7A in decimal arithmetic. A pure function |
+| `GoalProjectionResult` | Value | `AsOf`, `Years`, the starting amount and whether it is complete, the version and the four percentages used, `Projected`, `Comparison`, `Difference`, `Weekly` |
+| `ProjectionComparison` | Enum | `NoAmount`, `OtherCurrency`, `Reaches`, `Short` |
+| `ProjectionGap` | Enum | `Goal`, `TargetDate`, `Account`, `Return`, `StartingAmount` |
+| `AdviceProjection` | Entity, child of `AdviceRecord` (§8.45) | `Position`, the inputs with its accounts; after the give the value of each account and the result. `AdviceRecord.Write` takes the projections, `GiveRefusals` refuses one with a gap, `Give` keeps each result |
+
+Invariants: a version of the assumptions never changes and has a return for a profile at most once; a record names a goal in at most one projection and an account in at most one; a projection of a record in preparation keeps no result, and one of a record that is `Given` or `Withdrawn` keeps one that never changes; a kept result has 1 to 100 years, a starting amount of 0 or more, and a difference exactly when it was compared. No domain event.
 
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
@@ -1334,3 +1353,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-23 | The advice document (§6, §8.45, §11): the domain event `AdviceRecordGiven`, raised by `AdviceRecord.Give`, with values only; a thirteenth catalog row `customer-advice-document`, scope `Customer`, made by an event only; the event side of a report says whether it reads the choice of a Customer. No entity and no member of an entity. Accepted, not landed ([features/advice-document.md](features/advice-document.md)) |
 | 2026-12-23 | Disclosure for advice landed (§8.46; [features/advice-disclosure.md](features/advice-disclosure.md)) as written, with `AdviserStatementContent`, `DisclosureLineContent` and `DisclosureGateFailure` |
 | 2026-12-23 | The advice document landed (§6, §8.45, §11; [features/advice-document.md](features/advice-document.md)) as written |
+| 2026-12-23 | Goal projections (§8.47): `ProjectionAssumptionsVersion` with its returns, `GoalProjectionInputs`, `GoalProjection`, `GoalProjectionResult`, `ProjectionComparison`, `ProjectionGap`; §8.45: `AdviceProjection`, a child of `AdviceRecord`, and what `AdviceBasis` carries. Accepted, not landed. No event ([features/goal-projections.md](features/goal-projections.md)) |

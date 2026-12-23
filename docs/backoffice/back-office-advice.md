@@ -53,7 +53,7 @@ Backend prerequisites:
 
 - A draft of a questionnaire, a copy from another Tenant, an import from a file (risk-profiles §2).
 - A TenantAdmin who writes the questionnaire or the setting (roadmap Q6). The Adviser Portal reads both.
-- The assumptions of a projection (AD9), the disclosure texts (AD7) and the review interval of advice (AD10), which will be groups of this page when their specs exist.
+- The disclosure texts (AD7) and the review interval of advice (AD10), which will be groups of this page when their specs exist. The assumptions of a projection (AD9) are the group "Projection assumptions" ([goal-projections.md](../features/goal-projections.md) R37; accepted 2026-12-23, not landed).
 - The advice records and the assignments of a Tenant. A SystemAdmin holds no advice permission (advice-records R2).
 - Any check of whether a questionnaire is a good one (risk-profiles R11).
 
@@ -68,6 +68,8 @@ Routes in **bold** are new.
 | **`/tenants/{id}/advice`** | SystemAdmin | The advice settings and the questionnaire of the Tenant. Reached from the tenant detail page |
 | **`/tenants/{id}/advice/risk-questionnaire/new`** | SystemAdmin | The form of a new version |
 | **`/tenants/{id}/advice/risk-questionnaire/versions/{number}`** | SystemAdmin | One version, read only |
+| **`/tenants/{id}/advice/projection-assumptions/new`** | SystemAdmin | The form of a new version of the projection assumptions (accepted 2026-12-23, not landed) |
+| **`/tenants/{id}/advice/projection-assumptions/versions/{number}`** | SystemAdmin | One version of them, read only (accepted 2026-12-23, not landed) |
 | `/tenants/{id}` | SystemAdmin | Gains the button "Advice" beside "Due diligence" |
 | `/tenants/new` | SystemAdmin | Gains one sentence under the form |
 
@@ -100,6 +102,21 @@ Read only on this page.
 - "The lowest possible score is <a> and the highest is <b>."
 - "Earlier versions": a link per number below the current one, to its page. With none the line is left out.
 - The button "Write a new version".
+
+### Projection assumptions
+
+[goal-projections.md](../features/goal-projections.md) R37; accepted 2026-12-23, not landed. The third group, under "Risk questionnaire", read only on this page, from `GET /tenants/{id}/projection-assumptions`.
+
+- "Version <n>", with "written <instant>" or, for version 1, "the starting values that come with the platform". For version 1, while it is the current one, a notice: "This firm still has the starting assumptions. They are the rates that the regulations set for the yearly projection of a KiwiSaver member, and the firm should state its own."
+- The `basis`, left out when it is `null`.
+- "Inflation", "Growth of what a customer adds each year" and "Return while a sum is spent", each as "<x> % a year".
+- "Return a year, after fees and tax": a table with one row for each profile of the firm's current list, in its order, with its percentage or "No return: no projection can assume this profile"; under them a row for each return whose profile is not on the list, with "No longer a risk profile of the firm".
+- "Earlier versions": a link per number below the current one, to its page. With none the line is left out.
+- The button "Write a new version".
+
+**The form**, `/tenants/{id}/advice/projection-assumptions/new`, starts with the content of the current version: "Where the firm takes its figures from" (`basis`, at most 500 characters, with the hint "A customer reads this under a projection."), the three percentages, and one row for each profile of the current list with a percentage that may be left empty. A return whose profile is no longer on the list is not carried over, and the form names it. The page checks that the three percentages are there, that each percentage is from 0 to 20 with at most 2 decimal places, and that at least one profile has a return; every other check is the server's, and a 400 is shown at its field. "Save" sends the whole document with `replaces`. After a 204 the page Advice says "Version <n> is now the firm's projection assumptions. The projections of advice that was given are not changed." A 409 is shown as the questionnaire form shows it.
+
+**The page of a version**, `…/projection-assumptions/versions/{number}`: the block above for one version, with the heading "Version <n> of the projection assumptions of <tenant>" and, when it is not the current one, "This version is no longer the current one. The projections that used it still read by it." No action.
 
 ### The page of a version
 
@@ -158,6 +175,9 @@ The questionnaire block of the page Advice, read from `GET …/versions/{number}
 | BO-A14 | The tenant detail shows the button "Advice", and the new tenant form its sentence. |
 | BO-A15 | A caller who is not a SystemAdmin is shown `/forbidden` on the three routes. |
 | BO-A16 | No page of this cut holds the words "valid", "validated", "suitable" or "compliant". |
+| BO-A17 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R37). The page Advice shows the group "Projection assumptions" with the version, its origin, the notice of the starting values while version 1 is current, the basis, the three percentages and the table of returns, with a profile that has no return and a return whose profile left the list, and links to the earlier versions. |
+| BO-A18 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R9, R37). The form starts with the content of the current version, has a row for each profile of the current list, and sends the whole document with `replaces`. Its own checks stop a send; a 400 is shown at its field and a 409 with its sentence; after a 204 the page Advice names the new version. |
+| BO-A19 | Accepted 2026-12-23, not landed ([goal-projections.md](../features/goal-projections.md) R37). The page of a version shows it with no action and says when it is no longer the current one. BO-A15 and BO-A16 hold for the two new pages. |
 
 ---
 
@@ -220,7 +240,7 @@ Each point states the recommendation, which the sections above are written by, a
 - A TenantAdmin who writes the questionnaire (roadmap Q6).
 - A draft, and a try-out of a version by an Adviser before it is in force.
 - How many assessments answered each version, on the page of a version.
-- The later groups of this page: disclosure (AD7), the assumptions of a projection (AD9), the review of advice (AD10).
+- The later groups of this page: disclosure (AD7), the review of advice (AD10). The assumptions of a projection (AD9) have their spec and the rows BO-A17 to BO-A19 (accepted 2026-12-23, not landed).
 
 ---
 
@@ -251,3 +271,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Written, for review. Nine points wait for confirmation |
 | 2026-12-23 | Accepted. The nine points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-23 | Landed. BO-A6 and BO-A10 as built: the notice only while version 1 is current, and a score on every answer that counts. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new |
+| 2026-12-23 | [goal-projections.md](../features/goal-projections.md): "Routes" gains two pages, "The page Advice" the group "Projection assumptions" with its form and the page of a version, and the acceptance table the rows BO-A17 to BO-A19. Accepted, not landed |

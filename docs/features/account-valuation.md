@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-05
+last_updated: 2026-12-23
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -500,3 +500,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R8, R13: a closed day of an External account is stored, and the read can then differ from it only by a late price or rate row. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R9, R10: the row of a closed day is the newest that is not late. R13: a closed day no longer changes with a late row |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R6: a return read from the stored valuations has the same understatement, and says so. §2 Out and "Still open": income not posted stays out |
+| 2026-12-23 | [goal-projections.md](goal-projections.md) | A new caller of the valuation of the day: a goal projection reads `total` and `complete` of each account that a person counts (its R13). No rule changed. Accepted, not landed |
