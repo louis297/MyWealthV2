@@ -61,9 +61,54 @@ public static class AdviceText
     public static string Origin(RiskQuestionnaireItem item) => item switch
     {
         { Starting: true } => "the example that comes with the platform",
-        { CreatedAt: { } at } => $"written {at.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)}",
+        { CreatedAt: { } at } => WrittenAt(at),
         _ => ""
     };
+
+    public const string StartingAssumptionsNotice =
+        "This firm still has the starting assumptions. They are the rates that the regulations set for the yearly projection of a KiwiSaver member, and the firm should state its own.";
+
+    public const string AssumptionsNoLongerCurrent =
+        "This version is no longer the current one. The projections that used it still read by it.";
+
+    public const string Inflation = "Inflation";
+
+    public const string ContributionGrowth = "Growth of what a customer adds each year";
+
+    public const string SpendingReturn = "Return while a sum is spent";
+
+    public const string Returns = "Return a year, after fees and tax";
+
+    public const string NoReturn = "No return: no projection can assume this profile";
+
+    public const string LeftTheList = "No longer a risk profile of the firm";
+
+    public const string Basis = "Where the firm takes its figures from";
+
+    public const string BasisHint = "A customer reads this under a projection.";
+
+    public const string ReturnsNote = "A profile with no percentage has no return, and no projection can assume it.";
+
+    public static string AssumptionsWritten(int version) =>
+        $"Version {version} is now the firm's projection assumptions. The projections of advice that was given are not changed.";
+
+    /// <summary>BO-A17: "written 2026-12-23 02:13 UTC", or the words of the starting values.</summary>
+    public static string Origin(ProjectionAssumptionsItem item) => item switch
+    {
+        { Starting: true } => "the starting values that come with the platform",
+        { CreatedAt: { } at } => WrittenAt(at),
+        _ => ""
+    };
+
+    public static string NotCarriedOver(IReadOnlyList<string> profiles) => profiles.Count == 1
+        ? $"Not carried over, because the profile is no longer on the firm's list: {profiles[0]}."
+        : $"Not carried over, because the profiles are no longer on the firm's list: {string.Join(", ", profiles)}.";
+
+    /// <summary>"3.25 %", without trailing zeros.</summary>
+    public static string Percent(decimal percent) => $"{percent.ToString("0.##", CultureInfo.InvariantCulture)} %";
+
+    private static string WrittenAt(DateTimeOffset at) =>
+        $"written {at.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)}";
 
     /// <summary>The kind of a question in words (risk-profiles R10).</summary>
     public static string Kind(string kind) => kind switch

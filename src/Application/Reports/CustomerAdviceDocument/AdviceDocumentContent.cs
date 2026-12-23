@@ -19,7 +19,7 @@ public sealed record AdviceDocumentContent(
     string CustomerName,
     string FooterTitle);
 
-/// <summary>One of the seven parts. A part with nothing to print is left out with its heading.</summary>
+/// <summary>One of the parts. A part with nothing to print is left out with its heading.</summary>
 public sealed record AdviceDocumentPart(string Heading, IReadOnlyList<AdviceDocumentBlock> Blocks);
 
 public abstract record AdviceDocumentBlock;

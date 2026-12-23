@@ -2,6 +2,7 @@ using System.Reflection;
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Portfolios.Commands.LinkAssignmentAdvice;
 using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolioAssignments;
 using MyWealthV2.Application.RiskProfiles;
@@ -40,7 +41,10 @@ public class AdviceRequestAccessTests
         Case(typeof(WithdrawRiskProfileAssessmentCommand), [Policies.AdviceManage], Writers),
         Case(typeof(GetRiskQuestionnaireQuery), [Policies.TenantsManage, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
         Case(typeof(PreviewRiskOutcomeQuery), [Policies.TenantsManage, Policies.AdviceManage], [UserRole.SystemAdmin, .. Writers]),
-        Case(typeof(WriteRiskQuestionnaireCommand), [Policies.TenantsManage], [UserRole.SystemAdmin])
+        Case(typeof(WriteRiskQuestionnaireCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
+        Case(typeof(GetProjectionAssumptionsQuery), [Policies.TenantsManage, Policies.AdviceRead], [UserRole.SystemAdmin, .. Readers]),
+        Case(typeof(WriteProjectionAssumptionsCommand), [Policies.TenantsManage], [UserRole.SystemAdmin]),
+        Case(typeof(PreviewGoalProjectionQuery), [Policies.AdviceManage], Writers)
     ];
 
     [TestCaseSource(nameof(Requests))]

@@ -1,4 +1,5 @@
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 namespace MyWealthV2.Application.AdviceRecords;
@@ -17,6 +18,7 @@ public sealed record MyAdviceRecordDto(
     MyAdviceRiskProfileDto? RiskProfile,
     FactFindNetWorthDto? NetWorth,
     IReadOnlyList<MyAdviceRecommendationDto> Recommendations,
+    IReadOnlyList<MyAdviceProjectionDto> Projections,
     string? OtherAdvice,
     MyAdviceGivenDto? Given,
     MyAdviceDecisionDto? Decision,
@@ -42,6 +44,17 @@ public sealed record MyAdviceRecommendationDto(
     string? WhatChanges,
     string? DepartureReason,
     string? ProfileMatch);
+
+/// <summary>Goal-projections R33: a projection as it was given, so with nothing that it still needs.</summary>
+public sealed record MyAdviceProjectionDto(
+    GoalProjectionGoalDto Goal,
+    string Currency,
+    IReadOnlyList<GoalProjectionAccountDto> Accounts,
+    decimal? OtherAmount,
+    decimal? ContributionPerYear,
+    string ReturnProfile,
+    int? SpendingYears,
+    GoalProjectionResultDto? Result);
 
 public sealed record MyAdviceGivenDto(DateOnly On, string Channel, DateTimeOffset At, string By, string Adviser);
 

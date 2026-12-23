@@ -8,7 +8,7 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
-@if (item is not null && settings is not null && questionnaire is not null)
+@if (item is not null && settings is not null && questionnaire is not null && assumptions is not null)
 {
     <MudText Typo="Typo.h4">Advice</MudText>
     <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
@@ -17,6 +17,11 @@
     {
         @* BO-A13: where the form of a new version returns to. *@
         <MudAlert Severity="Severity.Success" Class="mb-4">@AdviceText.Written(questionnaire.Version)</MudAlert>
+    }
+    @if (WrittenAssumptions == assumptions.Version)
+    {
+        @* BO-A18: the same for the projection assumptions. *@
+        <MudAlert Severity="Severity.Success" Class="mb-4">@AdviceText.AssumptionsWritten(assumptions.Version)</MudAlert>
     }
 
     @* Assignments (advice-assignments R12, BO-A2 to BO-A4). *@
@@ -77,18 +82,41 @@
         }
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/risk-questionnaire/new")">Write a new version</MudButton>
     </MudPaper>
+
+    @* Projection assumptions (goal-projections R37, BO-A17). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="projection-assumptions">
+        <MudText Typo="Typo.h5" Class="mb-2">Projection assumptions</MudText>
+        <ProjectionAssumptionsBlock Item="assumptions" Profiles="@questionnaire.Profiles.Select(profile => profile.Name).ToList()" IsCurrent="true" />
+        @if (assumptions.Version > 1)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Earlier versions:
+                @for (var number = assumptions.Version - 1; number >= 1; number--)
+                {
+                    var earlier = number;
+                    <MudLink Href="@($"/tenants/{Id}/advice/projection-assumptions/versions/{earlier}")" Typo="Typo.body2" Class="ml-2">@($"Version {earlier}")</MudLink>
+                }
+            </MudText>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/projection-assumptions/new")">Write a new version</MudButton>
+    </MudPaper>
 }
 
 @code {
     [Parameter]
     public Guid Id { get; set; }
 
-    /// <summary>The number of the version that was just written.</summary>
+    /// <summary>The number of the version of the questionnaire that was just written.</summary>
     [SupplyParameterFromQuery(Name = "written")]
     public int? Written { get; set; }
 
+    /// <summary>The number of the version of the projection assumptions that was just written.</summary>
+    [SupplyParameterFromQuery(Name = "assumptions")]
+    public int? WrittenAssumptions { get; set; }
+
     private TenantItem? item;
     private RiskQuestionnaireItem? questionnaire;
+    private ProjectionAssumptionsItem? assumptions;
     private AdviceSettingsForm? settings;
     private string? error;
     private string? settingsError;
@@ -102,6 +130,7 @@
         {
             item = await Api.GetTenantAsync(Id);
             questionnaire = await Api.GetRiskQuestionnaireAsync(Id);
+            assumptions = await Api.GetProjectionAssumptionsAsync(Id);
             settings = AdviceSettingsForm.From(item.Advice);
         }
         catch (PlatformApiException exception)

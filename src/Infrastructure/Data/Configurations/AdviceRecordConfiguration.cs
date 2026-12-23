@@ -82,6 +82,9 @@ public class AdviceRecordConfiguration : IEntityTypeConfiguration<AdviceRecord>
         builder.Navigation(record => record.Recommendations)
             .HasField("_recommendations")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(record => record.Projections)
+            .HasField("_projections")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(record => record.Decisions)
             .WithOne()
             .HasForeignKey(line => line.AdviceRecordId)

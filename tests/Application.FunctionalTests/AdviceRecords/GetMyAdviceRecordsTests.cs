@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.FactFinds;
+using MyWealthV2.Application.FunctionalTests.GoalProjections;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.RiskProfiles;
 using MyWealthV2.Application.FunctionalTests.Users.ComplianceOfficers;
@@ -22,11 +23,12 @@ public class GetMyAdviceRecordsTests : TestBase
         var world = await NominatedWorld.CreateAsync();
         var token = world.AdviserToken.AccessToken;
         var customer = world.Customer.PublicId;
-        await FactFindHttp.SaveAsync(token, customer, FactFindHttp.FullBody());
+        var goal = FactFindHttp.GoalsOf(await FactFindHttp.SaveAsync(token, customer, FactFindHttp.FullBody()))[0].Id;
         await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
         var (account, portfolio) = (await AccountAsync(world), await PortfolioAsync(token, "Growth 80/20"));
         await StatePurposeAsync(token, portfolio, "Growth");
-        var record = await OpenAsync(token, customer, Body(Recommendation("Assign", account, portfolio)));
+        var record = await OpenAsync(token, customer, Body(Recommendation("Assign", account, portfolio))
+            .With("projections", new JsonArray(GoalProjectionHttp.Projection(goal, account))));
         await GiveAsync(token, customer, record);
         await ActAsync(token, customer, record, "decisions", DecisionBody(note: "Start in January.")).ShouldBeAsync(HttpStatusCode.NoContent);
         var staff = await GetAsync(token, customer, record);
@@ -36,15 +38,18 @@ public class GetMyAdviceRecordsTests : TestBase
         Names(mine).ShouldBe(
         [
             "id", "status", "title", "scope", "replaces", "replacedBy", "changeFromEarlier", "factFind", "riskProfile", "netWorth",
-            "recommendations", "otherAdvice", "given", "decision", "decisions", "document", "updatedAt"
+            "recommendations", "projections", "otherAdvice", "given", "decision", "decisions", "document", "updatedAt"
         ]);
-        foreach (var field in Names(mine).Except(["riskProfile", "recommendations", "given", "decision", "decisions"]))
+        foreach (var field in Names(mine).Except(["riskProfile", "recommendations", "projections", "given", "decision", "decisions"]))
         {
             mine.GetProperty(field).GetRawText().ShouldBe(staff.GetProperty(field).GetRawText(), field);
         }
 
         ShouldBeWithout(mine.GetProperty("riskProfile"), staff.GetProperty("riskProfile"), "withdrawn");
         ShouldBeWithout(RecommendationsOf(mine).Single(), RecommendationsOf(staff).Single(), "missing");
+        mine.GetProperty("projections").GetArrayLength().ShouldBe(1);
+        ShouldBeWithout(mine.GetProperty("projections")[0], staff.GetProperty("projections")[0], "missing");
+        mine.GetProperty("projections")[0].GetProperty("result").GetProperty("projected").GetDecimal().ShouldBeGreaterThan(0m);
         ShouldBeWithout(mine.GetProperty("decision"), staff.GetProperty("decision"), "understanding", "recordedBy");
         ShouldBeWithout(mine.GetProperty("decisions")[0], staff.GetProperty("decisions")[0], "understanding", "recordedBy");
         var given = mine.GetProperty("given");

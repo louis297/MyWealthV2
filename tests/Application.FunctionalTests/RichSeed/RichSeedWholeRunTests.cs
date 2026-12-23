@@ -99,6 +99,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedTradingChecks.Run_PlacesAnOrderByHand_AndCancelsAnother();
 
         await RichSeedAdviceRecordChecks.Run_LeavesAnAdviceRecordInEachState_GivenByTheAdviserOfItsCustomer();
+        await RichSeedAdviceRecordChecks.Run_KeepsAProjectionOnTheGivenDeparture_AndWorksOneOutOnTheRecordInPreparation();
         await RichSeedAdviceRecordChecks.Run_LinksOneAssignmentToItsAdvice_AndLeavesOneWithANote_AndTheOthersWithNone();
 
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();

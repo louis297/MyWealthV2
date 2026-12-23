@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.GoalProjections;
+
 namespace MyWealthV2.Domain.AdviceRecords;
 
 /// <summary>
@@ -11,7 +13,8 @@ public sealed class AdviceRecordContent(
     string? changeFromEarlier = null,
     IReadOnlyList<AdviceRecommendationEntry>? recommendations = null,
     string? otherAdvice = null,
-    AdviceConduct? conduct = null)
+    AdviceConduct? conduct = null,
+    IReadOnlyList<GoalProjectionInputs>? projections = null)
 {
     public const int TitleMaxLength = 100;
 
@@ -56,6 +59,15 @@ public sealed class AdviceRecordContent(
     public const string GoalsMessage =
         "GoalIds of a recommendation must be at most 20 goals of the customer's fact find, each at most once.";
 
+    /// <summary>Goal-projections R27.</summary>
+    public const int MaxProjections = 20;
+
+    public const string ProjectionsLimitMessage = "Projections must hold at most 20 entries.";
+
+    public const string ProjectionGoalTwiceMessage = "GoalId may be named by at most one projection of a record.";
+
+    public const string ProjectionAccountTwiceMessage = "AccountIds may name an account in at most one projection of a record.";
+
     public const string OtherAdviceMessage = "OtherAdvice must be at most 4000 characters.";
 
     public const string ConflictsMessage = "Conduct.Conflicts must be at most 2000 characters.";
@@ -84,6 +96,9 @@ public sealed class AdviceRecordContent(
 
     public AdviceConduct? Conduct { get; } = conduct;
 
+    /// <summary>Goal-projections R27: the projections, each for one goal.</summary>
+    public IReadOnlyList<GoalProjectionInputs> Projections { get; } = projections ?? [];
+
     /// <summary>R12: the refusal of the text <paramref name="field"/> of a recommendation.</summary>
     public static string RecommendationTextMessage(string field) => $"{field} of a recommendation must be at most 2000 characters.";
 
@@ -107,6 +122,7 @@ public sealed class AdviceRecordContent(
         AddIf(IsTooLong(Conduct?.Conflicts), nameof(Conduct), ConflictsMessage);
         AddIf(IsTooLong(Conduct?.ExtraCare), nameof(Conduct), ExtraCareMessage);
         AddRecommendationRefusals();
+        AddProjectionRefusals();
         return refusals.Distinct().ToList();
 
         void AddRecommendationRefusals()
@@ -134,6 +150,20 @@ public sealed class AdviceRecordContent(
                 {
                     AddIf(IsTooLong(text), nameof(Recommendations), RecommendationTextMessage(field));
                 }
+            }
+        }
+
+        void AddProjectionRefusals()
+        {
+            AddIf(Projections.Count > MaxProjections, nameof(Projections), ProjectionsLimitMessage);
+            AddIf(HasTwice(Projections.Select(inputs => inputs.GoalId)), nameof(Projections), ProjectionGoalTwiceMessage);
+            AddIf(
+                HasTwice(Projections.SelectMany(inputs => inputs.AccountIds.Distinct()).Select(id => (Guid?)id)),
+                nameof(Projections),
+                ProjectionAccountTwiceMessage);
+            foreach (var refusal in Projections.SelectMany(inputs => inputs.Refusals()))
+            {
+                AddIf(true, nameof(Projections), refusal.Message);
             }
         }
 
@@ -205,12 +235,13 @@ public sealed class AdviceRecommendationEntry(AdviceAction? action, Guid? accoun
 }
 
 /// <summary>What the ids of an <see cref="AdviceRecordContent"/> name, looked up and checked by the caller: the accounts of the
-/// Customer, the portfolios of the Tenant, the goals of the fact find and the replaced record.</summary>
+/// Customer, the portfolios of the Tenant, the goals of the fact find, the replaced record and what the projections name.</summary>
 public sealed class AdviceReferences(
     IReadOnlyDictionary<Guid, int>? accounts = null,
     IReadOnlyDictionary<Guid, int>? portfolios = null,
     IReadOnlyDictionary<Guid, int>? goals = null,
-    int? replacesId = null)
+    int? replacesId = null,
+    GoalProjectionReferences? projections = null)
 {
     private static readonly IReadOnlyDictionary<Guid, int> Nothing = new Dictionary<Guid, int>();
 
@@ -221,4 +252,7 @@ public sealed class AdviceReferences(
     public IReadOnlyDictionary<Guid, int> Goals { get; } = goals ?? Nothing;
 
     public int? ReplacesId { get; } = replacesId;
+
+    /// <summary>Goal-projections R28: what the projections name, or null when the content has none.</summary>
+    public GoalProjectionReferences? Projections { get; } = projections;
 }

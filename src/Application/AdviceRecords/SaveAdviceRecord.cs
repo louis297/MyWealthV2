@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.AdviceRecords;
@@ -24,16 +25,18 @@ public class SaveAdviceRecordCommand : AdviceRecordCommand, IAdviceRecordDocumen
     public string? OtherAdvice { get; init; }
 
     public AdviceConductBody? Conduct { get; init; }
+
+    public List<GoalProjectionBody?>? Projections { get; init; }
 }
 
 public class SaveAdviceRecordCommandValidator : AdviceRecordCommandValidator<SaveAdviceRecordCommand>
 {
-    public SaveAdviceRecordCommandValidator(TimeProvider time)
+    public SaveAdviceRecordCommandValidator(TimeProvider time, ICurrencyCatalog catalog)
     {
         // Every message names the field and the rule, never the value sent (R46).
         RuleFor(command => command).Custom((command, context) =>
         {
-            foreach (var refusal in AdviceRecordDocuments.Refusals(command, time))
+            foreach (var refusal in AdviceRecordDocuments.Refusals(command, time, catalog))
             {
                 context.AddFailure(refusal.Field, refusal.Message);
             }

@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
@@ -20,6 +21,7 @@ public sealed record AdviceRecordDto(
     AdviceRiskProfileDto? RiskProfile,
     FactFindNetWorthDto? NetWorth,
     IReadOnlyList<AdviceRecommendationDto> Recommendations,
+    IReadOnlyList<GoalProjectionDto> Projections,
     string? OtherAdvice,
     AdviceConductDto? Conduct,
     AdviceRecordDisclosureDto? Disclosure,

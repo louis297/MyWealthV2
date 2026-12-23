@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Portfolios.Queries.GetAccountPortfolioAssignments;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
@@ -44,6 +45,40 @@ internal static class RichSeedAdviceRecordChecks
         records.Where(record => record.Withdrawn is not null).ShouldHaveSingleItem().Status.ShouldBe("Withdrawn");
         records.Count.ShouldBe(5);
         records.Where(record => record.Given is not null).ShouldAllBe(record => record.Given!.By.Id == record.Given.Adviser.Id);
+    }
+
+    // goal-projections R40: both are of the one Customer of these records whose fact find names goals.
+    internal static async Task Run_KeepsAProjectionOnTheGivenDeparture_AndWorksOneOutOnTheRecordInPreparation()
+    {
+        var records = (await RecordsAsync()).Where(record => record.Projections.Count > 0).ToList();
+        var lines = (await SendAsync(new GetAdviceRecordsQuery(PageSize: 100))).Items;
+        Guid CustomerOf(AdviceRecordDto record) => lines.Single(line => line.Id == record.Id).Customer.Id;
+
+        var given = records.Where(record => record.Status == "Given").ShouldHaveSingleItem();
+        given.Recommendations.ShouldHaveSingleItem().ProfileMatch.ShouldBe(nameof(ProfileMatch.NotNamed));
+        var retirement = given.Projections.ShouldHaveSingleItem();
+        (retirement.Goal.Name, retirement.ReturnProfile, retirement.SpendingYears).ShouldBe(("Retire at 65", "Balanced", 25));
+        var account = retirement.Accounts.ShouldHaveSingleItem();
+        account.Value.ShouldBeGreaterThan(0m);
+        var factFind = await SendAsync(new GetCustomerFactFindQuery(CustomerOf(given)));
+        retirement.ContributionPerYear.ShouldBe(factFind.Situation!.SavingsPerYear!.Amount);
+        var kept = retirement.Result.ShouldNotBeNull();
+        kept.StartingAmount.ShouldBe(account.Value);
+        kept.Projected.ShouldBeGreaterThan(0m);
+        kept.Weekly.ShouldNotBeNull().ShouldBeGreaterThan(0m);
+
+        var open = records.Where(record => record.Status == nameof(AdviceRecordStatus.InPreparation)).ShouldHaveSingleItem();
+        CustomerOf(open).ShouldBe(CustomerOf(given));
+        var travel = open.Projections.ShouldHaveSingleItem();
+        travel.Missing.ShouldBeEmpty();
+        (travel.Goal.Name, travel.OtherAmount, travel.SpendingYears).ShouldBe(("A year of travel", 25_000m, null));
+        travel.Accounts.ShouldBeEmpty();
+        var now = travel.Result.ShouldNotBeNull();
+        (now.Comparison, now.Weekly).ShouldBe((nameof(ProjectionComparison.Short), null));
+
+        records.Count.ShouldBe(2);
+        // Every seeded Tenant keeps the starting assumptions.
+        (kept.Assumptions.Version, now.Assumptions.Version).ShouldBe((1, 1));
     }
 
     internal static async Task Run_LinksOneAssignmentToItsAdvice_AndLeavesOneWithANote_AndTheOthersWithNone()

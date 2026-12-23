@@ -4,11 +4,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
 import { AdviceRecordActions } from "@/features/advice/AdviceRecordActions";
 import { AdviceRecordDocument } from "@/features/advice/AdviceRecordDocument";
-import { channelLabel, gapLabel, outcomeLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
+import { channelLabel, gapLabel, outcomeLabel, projectionGapLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
 import { type AdviceDecision, type AdviceRecord, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
 import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
+import { projectionName, ProjectionsBlock } from "@/features/advice/GoalProjections";
 import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
 import { recordName } from "@/features/advice/recordWrite";
+import { lowerFirst } from "@/features/dueDiligence/formFields";
 import { isNotFound } from "@/features/dueDiligence/problems";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -19,6 +21,12 @@ function StillNeeded({ record }: { record: AdviceRecord }) {
     ...record.recommendations.flatMap((recommendation, index) =>
       recommendation.missing.map(
         (gap) => `Recommendation ${index + 1}, ${recommendationName(recommendation)}: ${gapLabel(gap)}`,
+      ),
+    ),
+    ...record.projections.flatMap((projection, index) =>
+      projection.missing.map(
+        (gap) =>
+          `Projection ${index + 1}, ${projection.goal.name ?? lowerFirst(projectionName(projection))}: ${projectionGapLabel(gap)}`,
       ),
     ),
   ];
@@ -216,6 +224,7 @@ export function AdviceRecordPage() {
           />
         ))}
       </Part>
+      <ProjectionsBlock record={record} />
       {record.otherAdvice || (record.replaces && record.changeFromEarlier) ? (
         <Card>
           <CardContent className="flex flex-col gap-4">

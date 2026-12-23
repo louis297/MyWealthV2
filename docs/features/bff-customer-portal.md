@@ -366,3 +366,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-23 | [advice-document.md](advice-document.md) | Route table: the file of the advice document of an own record, under the existing `/users` prefix. An execution of that report answers 404 to a Customer under `/reports`. R20 does not change. Accepted, not landed |
 | 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | Landed as written. No rule changed |
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
+| 2026-12-23 | [goal-projections.md](goal-projections.md) | Route table: nothing new for a Customer. `projections` is on the item of an own advice record, which the table has. The preview is under `/users/customers` and answers 403 to a Customer, and `/tenants` is not proxied. R20 does not change. Accepted, not landed |
+| 2026-12-23 | [goal-projections.md](goal-projections.md) | Landed. No route is new |

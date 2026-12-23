@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useAppSelector } from "@/app/hooks";
 import { ConflictNotice, FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,8 +15,11 @@ import {
   useCreateAdviceRecordMutation,
   useGetAdviceRecordQuery,
   useGetCustomerAdviceRecordsQuery,
+  useGetProjectionAssumptionsQuery,
   useSaveAdviceRecordMutation,
 } from "@/features/advice/adviceRecordsApi";
+import { type ProjectionChoices, ProjectionFields } from "@/features/advice/ProjectionFields";
+import { hasOnlyNumbers, maxProjections, newProjection, type ProjectionDraft } from "@/features/advice/projectionWrite";
 import {
   changesPortfolio,
   documentOf,
@@ -34,7 +38,7 @@ import { FieldMessages, isConflict, isNotFound, noProblems, type Problems, probl
 import { type Portfolio, useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
 
 /** The keys of `errors` the form has a place for (advice-records §8.2). */
-const fieldNames = ["Title", "Scope", "Replaces", "ChangeFromEarlier", "Recommendations", "OtherAdvice", "Conduct"];
+const fieldNames = ["Title", "Scope", "Replaces", "ChangeFromEarlier", "Recommendations", "Projections", "OtherAdvice", "Conduct"];
 
 const titleMaxLength = 100;
 const textMaxLength = 2000;
@@ -47,6 +51,7 @@ type Choices = {
   goals: FactFindGoal[];
   profile: string | null;
   given: AdviceRecordLine[];
+  projections: ProjectionChoices;
 };
 
 /** AR13: a portfolio by its name with what the firm states for it. It says nothing about the customer's own profile. */
@@ -194,6 +199,7 @@ function RecordForm({
   choices: Choices;
 }) {
   const navigate = useNavigate();
+  const reportingCurrency = useAppSelector((state) => state.session.tenant?.reportingCurrency ?? "");
   const [create, creating] = useCreateAdviceRecordMutation();
   const [save, saving] = useSaveAdviceRecordMutation();
   const [draft, setDraft] = useState<RecordDraft>(() => (record ? draftOfRecord(record) : emptyRecord(replaces)));
@@ -211,9 +217,21 @@ function RecordForm({
     }));
   }
 
+  function changeProjection(key: number, patch: Partial<ProjectionDraft>) {
+    setDraft((previous) => ({
+      ...previous,
+      projections: previous.projections.map((item) => (item.key === key ? { ...item, ...patch } : item)),
+    }));
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setConflict(false);
+    if (!draft.projections.every(hasOnlyNumbers)) {
+      // An amount that is no number has no place in the document: sent as nothing, it would be lost without a word.
+      setProblems({ fields: { Projections: ["A projection holds something that is not a number."] }, general: [] });
+      return;
+    }
     setProblems(noProblems);
     const body = documentOf(
       draft,
@@ -346,6 +364,36 @@ function RecordForm({
                 </div>
               ) : null}
             </div>
+            <div className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium">Projections</h3>
+              <FieldMessages messages={errors.Projections} />
+              {draft.projections.map((item, index) => (
+                <ProjectionFields
+                  key={item.key}
+                  customerId={customerId}
+                  number={index + 1}
+                  item={item}
+                  stored={record?.projections.flatMap((stored) => stored.accounts) ?? []}
+                  others={draft.projections.filter((other) => other.key !== item.key)}
+                  choices={choices.projections}
+                  onChange={(patch) => changeProjection(item.key, patch)}
+                  onRemove={() => change({ projections: draft.projections.filter((other) => other.key !== item.key) })}
+                />
+              ))}
+              {choices.goals.length === 0 ? <Muted>A projection is of a goal, and the fact find has none.</Muted> : null}
+              {draft.projections.length < Math.min(maxProjections, choices.goals.length) ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => change({ projections: [...draft.projections, newProjection(reportingCurrency)] })}
+                  >
+                    Add a projection
+                  </Button>
+                </div>
+              ) : null}
+            </div>
             <TextAreaField
               id="record-other"
               label="Other advice"
@@ -398,13 +446,16 @@ function RecordForm({
 /** Reads what the form offers, and for an edit the record, each once more than any page before it did. */
 function RecordFormReads({ customerId, recordId }: { customerId: string; recordId?: string }) {
   const [params] = useSearchParams();
+  const tenantId = useAppSelector((state) => state.session.currentUser?.tenantId ?? "");
   const fresh = { refetchOnMountOrArgChange: true };
   const record = useGetAdviceRecordQuery({ customerId, recordId: recordId ?? "" }, { ...fresh, skip: !recordId });
   const given = useGetCustomerAdviceRecordsQuery({ customerId, status: "Given" }, fresh);
   const factFind = useGetFactFindQuery(customerId, fresh);
   const riskProfile = useGetRiskProfileQuery(customerId, fresh);
-  const accounts = useGetAccountsQuery({ customerId, status: "Open", custodyMode: "Custodial", pageSize: 100 });
+  // A recommendation is for a Custodial account; a projection counts either custody mode (goal-projections R13).
+  const accounts = useGetAccountsQuery({ customerId, status: "Open", pageSize: 100 });
   const portfolios = useGetPortfoliosQuery({ pageSize: 100 });
+  const assumptions = useGetProjectionAssumptionsQuery(tenantId, { ...fresh, skip: !tenantId });
   const [started, setStarted] = useState(false);
 
   if (recordId && record.data && record.data.status !== "InPreparation") {
@@ -413,37 +464,55 @@ function RecordFormReads({ customerId, recordId }: { customerId: string; recordI
   if (recordId && !record.data && isNotFound(record.error)) {
     return <Muted>Not found</Muted>;
   }
-  const reads = [given, factFind, riskProfile, accounts, portfolios, ...(recordId ? [record] : [])];
+  const reads = [given, factFind, riskProfile, accounts, portfolios, assumptions, ...(recordId ? [record] : [])];
   if (reads.some((read) => read.isError && !read.data)) {
     return <Muted>What the form needs could not be read.</Muted>;
   }
   // From the reads this form sent, never from those a page left behind. Once it is open, a read that runs again, after a
   // conflict, does not take the form away.
   const ready = started || reads.every((read) => !read.isFetching);
-  if (!ready || !given.data || !factFind.data || !riskProfile.data || !accounts.data || !portfolios.data || (recordId && !record.data)) {
+  if (
+    !ready ||
+    !given.data ||
+    !factFind.data ||
+    !riskProfile.data ||
+    !accounts.data ||
+    !portfolios.data ||
+    !assumptions.data ||
+    (recordId && !record.data)
+  ) {
     return <Muted>Loading…</Muted>;
   }
   if (!started) {
     setStarted(true);
   }
+  const goals = factFind.data.goals?.items ?? [];
+  const profile = riskProfile.data.current?.profile ?? null;
   return (
     <RecordForm
       customerId={customerId}
       record={record.data ?? null}
       replaces={params.get("replaces") ?? ""}
       choices={{
-        accounts: accounts.data.items,
+        accounts: accounts.data.items.filter((account) => account.custodyMode === "Custodial"),
         portfolios: portfolios.data.items,
-        goals: factFind.data.goals?.items ?? [],
-        profile: riskProfile.data.current?.profile ?? null,
+        goals,
+        profile,
         given: given.data.items,
+        projections: {
+          goals,
+          accounts: accounts.data.items,
+          returns: assumptions.data.returns,
+          profile,
+          savingsPerYear: factFind.data.situation?.savingsPerYear ?? null,
+        },
       }}
     />
   );
 }
 
 /**
- * adviser-portal-advice-records "The form of a record" (AR12 to AR15). It saves the whole document, and works out neither a
+ * adviser-portal-advice-records "The form of a record" (AR12 to AR15, AR29, AR30). It saves the whole document, and works out neither a
  * profile match nor what is still missing: the page that opens next reads both from the server.
  */
 export function AdviceRecordFormPage() {

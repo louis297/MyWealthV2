@@ -12,7 +12,7 @@ public class BackOfficeAdviceWordsTests
     public void NoSourceOfThePages_HoldsAWordThatVouches()
     {
         var sources = Directory.GetFiles(Folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText);
-        foreach (var page in new[] { "TenantAdvice.razor.txt", "TenantRiskQuestionnaireNew.razor.txt", "TenantRiskQuestionnaireVersion.razor.txt", "RiskQuestionnaireBlock.razor.txt", "AdviceText.cs.txt" })
+        foreach (var page in new[] { "TenantAdvice.razor.txt", "TenantRiskQuestionnaireNew.razor.txt", "TenantRiskQuestionnaireVersion.razor.txt", "RiskQuestionnaireBlock.razor.txt", "AdviceText.cs.txt", "TenantProjectionAssumptionsNew.razor.txt", "TenantProjectionAssumptionsVersion.razor.txt", "ProjectionAssumptionsBlock.razor.txt", "ProjectionAssumptionsForm.cs.txt" })
             sources.Keys.ShouldContain(page);
 
         foreach (var (name, source) in sources)

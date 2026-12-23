@@ -8,6 +8,8 @@ import { adviceRecord, adviceWorld, assessment, assessmentId, recommendation, re
 const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
 
 const words = /\b(?:(?:un)?suitable|suitability|(?:in)?appropriate|risk ratings?|score of|valid)\b/gi;
+/** goal-projections R43: words that a projection is never given. */
+const foretelling = /\b(?:forecasts?|predictions?|expected return|on track)\b/gi;
 const tones = /status-(?:progress|attention|done|failed)|\btone=|\bStatusBadge\b|\bErrorNotice\b|\bdestructive\b/g;
 const writes = /builder\.mutation|method:|<form\b|<input\b|<textarea\b|\b(?:TextField|SelectField|CheckField)\b/g;
 
@@ -36,6 +38,8 @@ describe("the pages of advice (customer-portal-advice C121, C122)", () => {
 
   it("holds none of the words and no tone (C122)", () => {
     expect(found(words)).toEqual([]);
+    expect(Object.keys(sources)).toContain("./MyProjections.tsx");
+    expect(found(foretelling)).toEqual([]);
     expect(found(tones)).toEqual([]);
   });
 

@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Domain.UnitTests.AdviceRecords;
 
@@ -35,7 +36,11 @@ internal static class AdviceContents
         new Dictionary<Guid, int> { [AnAccount] = AccountId, [OtherAccount] = OtherAccountId },
         new Dictionary<Guid, int> { [APortfolio] = PortfolioId, [OtherPortfolio] = OtherPortfolioId },
         new Dictionary<Guid, int> { [Goal] = GoalId, [OtherGoal] = OtherGoalId },
-        EarlierId);
+        EarlierId,
+        new GoalProjectionReferences(
+            new Dictionary<Guid, int> { [Goal] = GoalId, [OtherGoal] = OtherGoalId },
+            new Dictionary<Guid, int> { [AnAccount] = AccountId, [OtherAccount] = OtherAccountId },
+            ProjectionAssumptionsVersion.Starting(TenantId)));
 
     public static AdviceRecordContent Of(params AdviceRecommendationEntry[] recommendations) =>
         new(Title, new AdviceScope("An investment plan.", null, Day), recommendations: recommendations);
@@ -43,6 +48,19 @@ internal static class AdviceContents
     public static AdviceRecommendationEntry Entry(
         AdviceAction? action = AdviceAction.Assign, Guid? account = null, Guid? portfolio = null, Guid? id = null, params Guid[] goals) =>
         new(action, account, portfolio, id) { GoalIds = goals, Reasons = "You have the time.", Risks = "It can fall by a third." };
+
+    /// <summary>A record with <paramref name="projections"/> and nothing else to give.</summary>
+    public static AdviceRecordContent Projecting(params GoalProjectionInputs[] projections) => new(Title, projections: projections);
+
+    /// <summary>The projection of goal-projections §1.1.</summary>
+    public static GoalProjectionInputs Projection(
+        Guid? goal,
+        string? currency = "NZD",
+        Guid[]? accounts = null,
+        decimal? other = 50_000m,
+        decimal? added = 6_000m,
+        string? profile = "Growth",
+        int? spending = 25) => new(goal, currency, accounts ?? [], other, added, profile, spending);
 
     public static AdviceRecord Open(AdviceRecordContent content) =>
         AdviceRecord.Open(TenantId, CustomerId, content, References, AdviserId, At);

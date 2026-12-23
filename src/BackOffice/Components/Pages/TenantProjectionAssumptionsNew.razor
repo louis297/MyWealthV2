@@ -1,0 +1,182 @@
+@page "/tenants/{Id:guid}/advice/projection-assumptions/new"
+@inject IPlatformApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>New version of the projection assumptions</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && form is not null)
+{
+    <MudText Typo="Typo.h4">New version of the projection assumptions</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2"><MudLink Href="@AdvicePage">@item.Name</MudLink></MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">@($"It starts with the content of version {form.Replaces}. Saving makes it version {form.Replaces + 1}, the firm's assumptions from then. A version is never changed after it is saved.")</MudText>
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true">
+        <MudStack Spacing="3" Style="max-width: 36rem;">
+            <MudStack Spacing="0">
+                <MudTextField T="string" @bind-Value="form.Basis" Label="@AdviceText.Basis" HelperText="@AdviceText.BasisHint" Variant="Variant.Outlined"
+                              Lines="3" MaxLength="ProjectionAssumptionsForm.BasisLength" UserAttributes="@Attribute("basis")" />
+                @Problem(null, "Basis")
+            </MudStack>
+            <MudStack Spacing="0">
+                <MudNumericField T="decimal?" @bind-Value="form.InflationPercent" Label="@AdviceText.Inflation" Adornment="Adornment.End" AdornmentText="% a year"
+                                 Variant="Variant.Outlined" HideSpinButtons="true" Format="0.##" Immediate="true" UserAttributes="@Attribute("inflation")" />
+                @Problem(ProjectionAssumptionsForm.ProblemOf(form.InflationPercent), "InflationPercent")
+            </MudStack>
+            <MudStack Spacing="0">
+                <MudNumericField T="decimal?" @bind-Value="form.ContributionGrowthPercent" Label="@AdviceText.ContributionGrowth" Adornment="Adornment.End"
+                                 AdornmentText="% a year" Variant="Variant.Outlined" HideSpinButtons="true" Format="0.##" Immediate="true"
+                                 UserAttributes="@Attribute("contribution-growth")" />
+                @Problem(ProjectionAssumptionsForm.ProblemOf(form.ContributionGrowthPercent), "ContributionGrowthPercent")
+            </MudStack>
+            <MudStack Spacing="0">
+                <MudNumericField T="decimal?" @bind-Value="form.SpendingReturnPercent" Label="@AdviceText.SpendingReturn" Adornment="Adornment.End"
+                                 AdornmentText="% a year" Variant="Variant.Outlined" HideSpinButtons="true" Format="0.##" Immediate="true"
+                                 UserAttributes="@Attribute("spending-return")" />
+                @Problem(ProjectionAssumptionsForm.ProblemOf(form.SpendingReturnPercent), "SpendingReturnPercent")
+            </MudStack>
+        </MudStack>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Outlined="true">
+        <MudText Typo="Typo.h6" Class="mb-2">@AdviceText.Returns</MudText>
+        <MudSimpleTable Dense="true" Bordered="true" Class="mb-2" Style="max-width: 36rem;" UserAttributes="@Part("returns")">
+            <thead>
+                <tr><th>Risk profile</th><th style="width: 14rem;">Return</th></tr>
+            </thead>
+            <tbody>
+            @for (var row = 0; row < form.Returns.Count; row++)
+            {
+                var index = row;
+                <tr>
+                    <td>@form.Returns[index].Profile</td>
+                    <td>
+                        <MudNumericField T="decimal?" @bind-Value="form.Returns[index].Percent" Adornment="Adornment.End" AdornmentText="%"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" Format="0.##" Immediate="true"
+                                         UserAttributes="@Attribute($"return-{index}")" />
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+        <MudText Typo="Typo.caption" Class="d-block">@AdviceText.ReturnsNote</MudText>
+        @if (form.NotCarriedOver.Count > 0)
+        {
+            <MudText Typo="Typo.body2" Class="mt-2">@AdviceText.NotCarriedOver(form.NotCarriedOver)</MudText>
+        }
+        @foreach (var problem in checkedOnce ? form.ReturnProblems() : [])
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">@problem</MudText>
+        }
+        @Problem(null, "Returns")
+    </MudPaper>
+
+    <MudStack Spacing="2">
+        @if (stale)
+        {
+            <MudAlert Severity="Severity.Error">@AdviceText.Stale <MudLink Href="@AdvicePage">Advice</MudLink></MudAlert>
+        }
+        @if (saveError is not null)
+        {
+            <MudAlert Severity="Severity.Error">@saveError</MudAlert>
+        }
+        @if ((checkedOnce && form.HasProblem) || serverErrors.Count > 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">@AdviceText.NotReady</MudText>
+        }
+        <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SaveAsync" UserAttributes="@Save("version")">Save</MudButton>
+            <MudButton Variant="Variant.Text" Href="@AdvicePage">Cancel</MudButton>
+        </MudStack>
+    </MudStack>
+}
+
+@code {
+    private static readonly string[] Fields =
+        ["Basis", "InflationPercent", "ContributionGrowthPercent", "SpendingReturnPercent", "Returns"];
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TenantItem? item;
+    private ProjectionAssumptionsForm? form;
+    private Dictionary<string, string> serverErrors = [];
+    private string? error;
+    private string? saveError;
+    private bool checkedOnce;
+    private bool stale;
+    private bool saving;
+
+    private string AdvicePage => $"/tenants/{Id}/advice";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            var profiles = (await Api.GetRiskQuestionnaireAsync(Id)).Profiles.Select(profile => profile.Name).ToList();
+            form = ProjectionAssumptionsForm.From(await Api.GetProjectionAssumptionsAsync(Id), profiles);
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+
+    /// <summary>BO-A18: the checks of the page, then the whole document. A refusal keeps what was typed.</summary>
+    private async Task SaveAsync()
+    {
+        if (form is null || saving)
+        {
+            return;
+        }
+
+        checkedOnce = true;
+        stale = false;
+        saveError = null;
+        serverErrors = [];
+        if (form.HasProblem)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            await Api.WriteProjectionAssumptionsAsync(Id, form.ToBody());
+            Navigation.NavigateTo($"{AdvicePage}?assumptions={form.Replaces + 1}");
+        }
+        catch (PlatformApiException exception)
+        {
+            stale = exception.Status == 409;
+            serverErrors = ValidationErrors.From(exception)
+                .Where(refusal => Fields.Contains(refusal.Key, StringComparer.OrdinalIgnoreCase))
+                .ToDictionary(StringComparer.OrdinalIgnoreCase);
+            saveError = stale || serverErrors.Count > 0 ? null : exception.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>What the page found at a field once Save was pressed, else what the server refused there.</summary>
+    private RenderFragment Problem(string? own, string field) =>
+        @<text>
+            @if (((checkedOnce ? own : null) ?? serverErrors.GetValueOrDefault(field)) is { } problem)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@problem</MudText>
+            }
+        </text>;
+
+    private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
+
+    private static Dictionary<string, object?> Part(string part) => new() { ["data-part"] = part };
+
+    private static Dictionary<string, object?> Save(string save) => new() { ["data-save"] = save };
+}

@@ -36,4 +36,7 @@ public sealed record AdviceNeed(AdviceGap Gap, AdviceRefusal Refusal)
     public const string PortfolioMessage = "PortfolioId of a recommendation must be an active portfolio.";
 
     public const string GoalsMessage = "GoalIds of a recommendation must be goals that the customer's fact find still names.";
+
+    /// <summary>Goal-projections R30: for the give. The read says on each projection what it is missing.</summary>
+    public const string ProjectionMessage = "A projection cannot be worked out. See what it is missing.";
 }

@@ -93,6 +93,7 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
         },
         { ...texts, id: secondRecommendationId, accountId: null, action: "Assign", portfolioId: growthId, goalIds: [], whatChanges: null, departureReason: null },
       ],
+      projections: [],
       otherAdvice: "Keep three months of spending at the bank.",
       conduct: { conflicts: "Our firm earns its advisory fee on what is held here.", extraCare: null },
       rowVersion: "AAAAAAAAC2E=",
@@ -137,6 +138,7 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
           departureReason: null,
         },
       ],
+      projections: [],
       otherAdvice: null,
       conduct: { conflicts: null, extraCare: "We met twice." },
     });
@@ -157,6 +159,7 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
       replaces: null,
       changeFromEarlier: null,
       recommendations: [],
+      projections: [],
       otherAdvice: null,
       conduct: null,
     });

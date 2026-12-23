@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { useGetFactFindQuery, useSaveFactFindMutation } from "@/features/advice/adviceApi";
+import { CurrencySelect } from "@/features/advice/CurrencySelect";
 import { importances, lineKinds } from "@/features/advice/adviceLabels";
 import { adviceRoute, today, WritersOnly } from "@/features/advice/adviceParts";
 import {
@@ -22,7 +23,6 @@ import {
   newLine,
   type PartName,
 } from "@/features/advice/factFindWrite";
-import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { ChoiceBox, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 
@@ -31,21 +31,6 @@ const fieldNames = ["Situation", "Lines", "SavingsPerYear", "Note", "Needs", "Ex
 
 const textMaxLength = 2000;
 const nameMaxLength = 100;
-
-function CurrencySelect({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
-  const currencies = useGetCurrenciesQuery();
-  // A currency that is no longer enabled stays on the row that was read with it; the server says so at the save.
-  const codes = [...new Set([...(currencies.data ?? []).map((currency) => currency.code), ...(value ? [value] : [])])].sort();
-  return (
-    <SelectField id={id} width="short" label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-      {codes.map((code) => (
-        <SelectItem key={code} value={code}>
-          {code}
-        </SelectItem>
-      ))}
-    </SelectField>
-  );
-}
 
 /** One part of the form: the checkbox Asked and, when it is ticked, the day and the fields of the part. */
 function FormPart({

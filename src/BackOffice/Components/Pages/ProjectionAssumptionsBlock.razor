@@ -1,0 +1,58 @@
+@* One version of a firm's projection assumptions, read only (back-office-advice "Projection assumptions", BO-A17, BO-A19). *@
+
+<MudText Typo="Typo.subtitle1" Class="mb-2">@($"Version {Item.Version}, {AdviceText.Origin(Item)}")</MudText>
+@if (Item.Starting && IsCurrent)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@AdviceText.StartingAssumptionsNotice</MudAlert>
+}
+@if (Item.Basis is not null)
+{
+    <MudText Typo="Typo.body2" Class="mb-4" Style="white-space: pre-line;">@Item.Basis</MudText>
+}
+
+<MudSimpleTable Dense="true" Bordered="true" Class="mb-4" Style="max-width: 36rem;" UserAttributes="@Part("percentages")">
+    <tbody>
+        <tr><td>@AdviceText.Inflation</td><td>@AYear(Item.InflationPercent)</td></tr>
+        <tr><td>@AdviceText.ContributionGrowth</td><td>@AYear(Item.ContributionGrowthPercent)</td></tr>
+        <tr><td>@AdviceText.SpendingReturn</td><td>@AYear(Item.SpendingReturnPercent)</td></tr>
+    </tbody>
+</MudSimpleTable>
+
+<MudText Typo="Typo.h6" Class="mb-2">@AdviceText.Returns</MudText>
+<MudSimpleTable Dense="true" Bordered="true" Class="mb-4" Style="max-width: 36rem;" UserAttributes="@Part("returns")">
+    <thead>
+        <tr><th>Risk profile</th><th>Return</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var profile in Profiles)
+    {
+        var entry = ProjectionAssumptionsForm.ReturnFor(Item, profile);
+        <tr><td>@profile</td><td>@(entry is null ? AdviceText.NoReturn : AdviceText.Percent(entry.Percent))</td></tr>
+    }
+    @foreach (var entry in Item.Returns.Where(entry => !Profiles.Contains(entry.Profile, StringComparer.OrdinalIgnoreCase)))
+    {
+        <tr>
+            <td>@entry.Profile</td>
+            <td>@AdviceText.Percent(entry.Percent) <MudText Typo="Typo.caption" Inline="true" Class="ml-2">@AdviceText.LeftTheList</MudText></td>
+        </tr>
+    }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter, EditorRequired]
+    public ProjectionAssumptionsItem Item { get; set; } = null!;
+
+    /// <summary>The names of the firm's current list of risk profiles, in its order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Profiles { get; set; } = [];
+
+    /// <summary>Whether the firm has no later version. The notice of the starting values speaks of today, so an earlier version 1
+    /// does not carry it.</summary>
+    [Parameter]
+    public bool IsCurrent { get; set; }
+
+    private static string AYear(decimal percent) => $"{AdviceText.Percent(percent)} a year";
+
+    private static Dictionary<string, object?> Part(string part) => new() { ["data-part"] = part };
+}

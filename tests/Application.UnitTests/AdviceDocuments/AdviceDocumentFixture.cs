@@ -55,6 +55,7 @@ internal static class AdviceDocumentFixture
         new FactFindNetWorthDto(
             GivenAt, [NetWorthOf("AUD", 1200m), NetWorthOf("NZD", 34000.5m)], new FoldedTotalDto("NZD", 35304.27m, true, []), []),
         [Assign],
+        [],
         "Keep three months of spending at the bank.",
         new AdviceConductDto(Conflicts, ExtraCare),
         new AdviceRecordDisclosureDto("Incomplete"),

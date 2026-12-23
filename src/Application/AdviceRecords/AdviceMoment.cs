@@ -130,16 +130,27 @@ internal sealed class AdviceMoment
     /// <paramref name="day"/>.</summary>
     public DisclosureState DisclosureOf(AdviceRecord record, DateOnly? day = null) => _disclosures.StateOf(record.CustomerId, day);
 
-    public AdviceBasis BasisOf(AdviceRecord record) => BasisOf(record, null, null, null);
+    /// <summary>The basis for a read, and with <paramref name="projections"/> for the checks of a give (goal-projections
+    /// R30).</summary>
+    public AdviceBasis BasisOf(AdviceRecord record, IReadOnlyDictionary<int, AdviceProjectionBasis>? projections = null) =>
+        BasisOf(record, null, null, null, projections);
 
     /// <summary>R27: the basis with what only a give keeps: the net worth and each portfolio as its read gives it, as JSON, and
     /// the state of the disclosure on the day of the advice (advice-disclosure R34).</summary>
     public async Task<AdviceBasis> KeptBasisAsync(
-        AdviceRecord record, DateOnly givenOn, FactFindNetWorthDto netWorth, CancellationToken cancellationToken) =>
-        BasisOf(record, givenOn, AdviceSnapshots.Write(netWorth), await PortfolioItemsAsync(cancellationToken));
+        AdviceRecord record,
+        DateOnly givenOn,
+        FactFindNetWorthDto netWorth,
+        IReadOnlyDictionary<int, AdviceProjectionBasis> projections,
+        CancellationToken cancellationToken) =>
+        BasisOf(record, givenOn, AdviceSnapshots.Write(netWorth), await PortfolioItemsAsync(cancellationToken), projections);
 
     private AdviceBasis BasisOf(
-        AdviceRecord record, DateOnly? givenOn, string? netWorthJson, IReadOnlyDictionary<int, AdvicePortfolioDto>? items)
+        AdviceRecord record,
+        DateOnly? givenOn,
+        string? netWorthJson,
+        IReadOnlyDictionary<int, AdvicePortfolioDto>? items,
+        IReadOnlyDictionary<int, AdviceProjectionBasis>? projections)
     {
         var version = FactFindOf(record)?.WorkingVersion;
         var assessment = AssessmentOf(record);
@@ -164,7 +175,8 @@ internal sealed class AdviceMoment
             ReplacedStands = record.ReplacesAdviceRecordId is not { } replaced || _replacedThatStand.Contains(replaced),
             AdviceNeedsDisclosure = DisclosureSettings.AdviceNeedsDisclosure,
             Disclosure = DisclosureOf(record).NatureAndScope,
-            DisclosureOnTheDay = givenOn is { } day ? DisclosureOf(record, day).NatureAndScope : null
+            DisclosureOnTheDay = givenOn is { } day ? DisclosureOf(record, day).NatureAndScope : null,
+            Projections = projections ?? new Dictionary<int, AdviceProjectionBasis>()
         };
     }
 

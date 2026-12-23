@@ -5,6 +5,7 @@ import type {
   Recommendation,
   RecommendationTexts,
 } from "@/features/advice/adviceRecordsApi";
+import { inputsOf, type ProjectionDraft, projectionOf } from "@/features/advice/projectionWrite";
 import { text } from "@/features/dueDiligence/formFields";
 
 /** advice-records R11: the recommendations a record holds at most. */
@@ -34,6 +35,7 @@ export type RecordDraft = {
   replaces: string;
   changeFromEarlier: string;
   recommendations: RecommendationDraft[];
+  projections: ProjectionDraft[];
   otherAdvice: string;
   conflicts: string;
   extraCare: string;
@@ -67,6 +69,7 @@ export function emptyRecord(replaces = ""): RecordDraft {
     replaces,
     changeFromEarlier: "",
     recommendations: [],
+    projections: [],
     otherAdvice: "",
     conflicts: "",
     extraCare: "",
@@ -97,6 +100,7 @@ export function draftOfRecord(record: AdviceRecord): RecordDraft {
     replaces: record.replaces?.id ?? "",
     changeFromEarlier: record.changeFromEarlier ?? "",
     recommendations: record.recommendations.map(recommendationOf),
+    projections: record.projections.map(projectionOf),
     otherAdvice: record.otherAdvice ?? "",
     conflicts: record.conduct?.conflicts ?? "",
     extraCare: record.conduct?.extraCare ?? "",
@@ -132,6 +136,7 @@ export function documentOf(draft: RecordDraft, goalIds: string[]): AdviceRecordD
       whatChanges: changesPortfolio(item.action) ? text(item.whatChanges) : null,
       departureReason: text(item.departureReason),
     })),
+    projections: draft.projections.map(inputsOf),
     otherAdvice: text(draft.otherAdvice),
     conduct: group({ conflicts: text(draft.conflicts), extraCare: text(draft.extraCare) }),
   };

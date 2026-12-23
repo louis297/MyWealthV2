@@ -9,6 +9,7 @@ import type {
   MyAdviceRecord,
   MyAssessment,
   MyFactFind,
+  MyProjection,
   MyRecommendation,
   MyRiskProfile,
 } from "@/features/advice/adviceApi";
@@ -143,6 +144,38 @@ export function recommendation(overrides: Partial<MyRecommendation> = {}): MyRec
   };
 }
 
+/** The projection of goal-projections §1.1, with a part of the starting amount in an account. */
+export function projection(overrides: Partial<MyProjection> = {}): MyProjection {
+  return {
+    goal: { id: "5c1e8a34-2f6b-4d09-b7a1-9e3d6c2f8a10", name: "Retire at 65", amount: { amount: 400000, currency: "NZD" }, targetDate: "2051-12-28" },
+    currency: "NZD",
+    accounts: [{ id: accountId, name: "Savings", value: 20000, complete: true }],
+    otherAmount: 30000,
+    contributionPerYear: 6000,
+    returnProfile: "Growth",
+    spendingYears: 25,
+    result: {
+      asOf: "2026-12-28",
+      years: 25,
+      startingAmount: 50000,
+      startingComplete: true,
+      assumptions: {
+        version: 3,
+        basis: "Our investment committee's view.",
+        returnPercent: 4.5,
+        inflationPercent: 2,
+        contributionGrowthPercent: 3.5,
+        spendingReturnPercent: 2.5,
+      },
+      projected: 326000,
+      comparison: "Short",
+      difference: -74000,
+      weekly: 270,
+    },
+    ...overrides,
+  };
+}
+
 export function adviceRecord(overrides: Partial<MyAdviceRecord> = {}): MyAdviceRecord {
   return {
     id: recordId,
@@ -154,6 +187,7 @@ export function adviceRecord(overrides: Partial<MyAdviceRecord> = {}): MyAdviceR
     factFind: { version: 1 },
     riskProfile: { profile: "Growth", profileDescription: "Accepts large falls in some years." },
     recommendations: [recommendation()],
+    projections: [],
     otherAdvice: "Keep three months of spending at the bank.",
     given: { on: "2026-12-28", channel: "VideoCall", by: "Alex Adviser", adviser: "Blair Adviser" },
     decision: null,

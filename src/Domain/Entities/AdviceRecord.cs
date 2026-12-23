@@ -22,6 +22,7 @@ public class AdviceRecord : BaseAuditableEntity
     public const string WithdrawalNoteMessage = "Note is required and must be at most 1000 characters.";
 
     private readonly List<AdviceRecommendation> _recommendations = [];
+    private readonly List<AdviceProjection> _projections = [];
     private readonly List<AdviceDecision> _decisions = [];
 
     private AdviceRecord()
@@ -122,6 +123,9 @@ public class AdviceRecord : BaseAuditableEntity
     /// <summary>The stored rows, in no order; a read takes <see cref="RecommendationsInOrder"/>.</summary>
     public IReadOnlyList<AdviceRecommendation> Recommendations => _recommendations;
 
+    /// <summary>The stored rows, in no order; a read takes <see cref="ProjectionsInOrder"/>.</summary>
+    public IReadOnlyList<AdviceProjection> Projections => _projections;
+
     /// <summary>The stored lines, in no order; a read takes <see cref="DecisionsLatestFirst"/>.</summary>
     public IReadOnlyList<AdviceDecision> Decisions => _decisions;
 
@@ -131,6 +135,9 @@ public class AdviceRecord : BaseAuditableEntity
 
     /// <summary>R11: the recommendations in the order they were sent.</summary>
     public IReadOnlyList<AdviceRecommendation> RecommendationsInOrder() => _recommendations.OrderBy(row => row.Position).ToList();
+
+    /// <summary>Goal-projections R27: the projections in the order they were sent.</summary>
+    public IReadOnlyList<AdviceProjection> ProjectionsInOrder() => _projections.OrderBy(row => row.Position).ToList();
 
     /// <summary>R21: what the record itself still needs, in the order of <see cref="AdviceGap"/>. What a recommendation needs is
     /// <see cref="AdviceRecommendation.Needs"/>.</summary>
@@ -163,8 +170,8 @@ public class AdviceRecord : BaseAuditableEntity
         }
     }
 
-    /// <summary>R19, R21, R25, R26: why the record cannot be given on <paramref name="givenOn"/>, each reason once; empty when it
-    /// can. <see cref="AdviceGap.Disclosure"/> is not one of them: the disclosure is that of <paramref name="givenOn"/> and not of
+    /// <summary>R19, R21, R25, R26 and goal-projections R30: why the record cannot be given on <paramref name="givenOn"/>, each
+    /// reason once; empty when it can. <see cref="AdviceGap.Disclosure"/> is not one of them: the disclosure is that of <paramref name="givenOn"/> and not of
     /// the moment, and <see cref="DisclosureGate"/> says what fails (advice-disclosure R32).</summary>
     public IReadOnlyList<AdviceRefusal> GiveRefusals(AdviceBasis basis, DateOnly givenOn)
     {
@@ -176,7 +183,10 @@ public class AdviceRecord : BaseAuditableEntity
         var refusals = Needs(basis)
             .Where(need => need.Gap != AdviceGap.Disclosure)
             .Concat(RecommendationsInOrder().SelectMany(row => row.Needs(basis)))
-            .Select(need => need.Refusal);
+            .Select(need => need.Refusal)
+            .Concat(_projections
+                .Where(row => basis.Projections[row.GoalId].Outcome.Missing.Count > 0)
+                .Select(_ => new AdviceRefusal(nameof(Projections), AdviceNeed.ProjectionMessage)));
         return (givenOn < ScopeExplainedOn ? refusals.Prepend(new AdviceRefusal(nameof(GivenOn), GivenOnMessage)) : refusals)
             .Distinct()
             .ToList();
@@ -209,6 +219,11 @@ public class AdviceRecord : BaseAuditableEntity
         foreach (var recommendation in _recommendations)
         {
             recommendation.Keep(basis);
+        }
+
+        foreach (var projection in _projections)
+        {
+            projection.Keep(basis.Projections[projection.GoalId]);
         }
 
         AddDomainEvent(new AdviceRecordGiven(TenantId, PublicId, givenAt));
@@ -308,12 +323,17 @@ public class AdviceRecord : BaseAuditableEntity
         UpdatedByUserId = updatedByUserId;
         UpdatedAt = updatedAt;
 
-        // New rows each time: a place and an account are unique in a record, and rows changed one at a time could pass
-        // through a state where two of them hold the same.
+        // New rows each time: a place, an account and the goal of a projection are unique in a record, and rows changed one at a
+        // time could pass through a state where two of them hold the same.
         var rows = content.Recommendations
             .Select((entry, position) => AdviceRecommendation.Create(TenantId, position, entry, references))
             .ToList();
+        var projections = content.Projections
+            .Select((inputs, position) => AdviceProjection.Create(this, position, inputs, references.Projections!))
+            .ToList();
         _recommendations.Clear();
         _recommendations.AddRange(rows);
+        _projections.Clear();
+        _projections.AddRange(projections);
     }
 }

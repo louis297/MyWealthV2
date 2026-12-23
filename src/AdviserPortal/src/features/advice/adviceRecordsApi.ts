@@ -1,5 +1,5 @@
 import type { FactFind, FactFindParts } from "@/features/advice/adviceApi";
-import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import type { Amount, PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
@@ -62,6 +62,63 @@ export type Recommendation = RecommendationTexts & {
   missing: string[];
 };
 
+/** goal-projections §8.1: what a person names for a projection, in a record and for the preview. */
+export type ProjectionInputs = {
+  goalId: string | null;
+  currency: string | null;
+  accountIds: string[];
+  otherAmount: number | null;
+  contributionPerYear: number | null;
+  returnProfile: string | null;
+  spendingYears: number | null;
+};
+
+/** goal-projections R26, R32: a projection as it was worked out. `result` is `null` exactly when `missing` names something. */
+export type GoalProjection = {
+  /** `name` is `null` when no version of the fact find names the goal any more. */
+  goal: { id: string; name: string | null; amount: Amount | null; targetDate: string | null };
+  currency: string;
+  accounts: { id: string; name: string; value: number; complete: boolean }[];
+  otherAmount: number | null;
+  contributionPerYear: number | null;
+  returnProfile: string;
+  spendingYears: number | null;
+  missing: string[];
+  result: ProjectionResult | null;
+};
+
+export type ProjectionResult = {
+  asOf: string;
+  years: number;
+  startingAmount: number;
+  startingComplete: boolean;
+  assumptions: {
+    version: number;
+    basis: string | null;
+    returnPercent: number;
+    inflationPercent: number;
+    contributionGrowthPercent: number;
+    spendingReturnPercent: number;
+  };
+  projected: number;
+  comparison: string;
+  difference: number | null;
+  weekly: number | null;
+};
+
+/** goal-projections R10: the current assumptions of the firm, of which the form offers the returns. */
+export type ProjectionAssumptions = {
+  version: number;
+  starting: boolean;
+  createdAt: string | null;
+  basis: string | null;
+  inflationPercent: number;
+  contributionGrowthPercent: number;
+  spendingReturnPercent: number;
+  returns: { profile: string; percent: number; onList: boolean }[];
+  profilesWithoutReturn: string[];
+};
+
 /** advice-records R32: what the Customer decided, as a person of the firm heard it. */
 export type AdviceDecision = {
   outcome: string;
@@ -92,6 +149,7 @@ export type AdviceRecord = {
   } | null;
   netWorth: FactFind["netWorth"] | null;
   recommendations: Recommendation[];
+  projections: GoalProjection[];
   otherAdvice: string | null;
   conduct: AdviceConduct | null;
   missing: string[];
@@ -106,9 +164,10 @@ export type AdviceRecord = {
   rowVersion: string;
 };
 
-/** adviser-portal-advice-records AR4: what a record in preparation still needs, of itself and of each recommendation. */
+/** adviser-portal-advice-records AR4, AR31: what a record in preparation still needs, of itself, of each recommendation and of
+ * each projection. */
 export function lacksSomething(record: AdviceRecord) {
-  return record.missing.length > 0 || record.recommendations.some((recommendation) => recommendation.missing.length > 0);
+  return record.missing.length > 0 || [...record.recommendations, ...record.projections].some((part) => part.missing.length > 0);
 }
 
 /** advice-records R17, R18: the document of a create, and with `rowVersion` that of a save. */
@@ -124,6 +183,7 @@ export type AdviceRecordDocument = {
     portfolioId: string | null;
     goalIds: string[];
   })[];
+  projections: ProjectionInputs[];
   otherAdvice: string | null;
   conduct: AdviceConduct | null;
 };
@@ -248,6 +308,17 @@ export const adviceRecordsApi = api.injectEndpoints({
       query: (args) => ({ url: `${recordPath(args)}/document`, method: "POST" }),
       invalidatesTags: ["AdviceRecord"],
     }),
+    getProjectionAssumptions: builder.query<ProjectionAssumptions, string>({
+      query: (tenantId) => `/tenants/${tenantId}/projection-assumptions`,
+    }),
+    /** Stores nothing: what a projection gives now (goal-projections R26). */
+    previewGoalProjection: builder.mutation<GoalProjection, { customerId: string; body: ProjectionInputs }>({
+      query: ({ customerId, body }) => ({
+        url: `/users/customers/${customerId}/goal-projections/preview`,
+        method: "POST",
+        body,
+      }),
+    }),
     getFactFindVersion: builder.query<FactFindVersion, { customerId: string; number: string }>({
       query: ({ customerId, number }) =>
         `/users/customers/${customerId}/fact-find/versions/${encodeURIComponent(number)}`,
@@ -270,4 +341,6 @@ export const {
   useWithdrawAdviceRecordMutation,
   useMakeAdviceDocumentMutation,
   useGetFactFindVersionQuery,
+  useGetProjectionAssumptionsQuery,
+  usePreviewGoalProjectionMutation,
 } = adviceRecordsApi;

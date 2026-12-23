@@ -257,12 +257,13 @@ public class SaveCustomerFactFindCommandHandler(IApplicationDbContext db, ICurre
             throw new Common.Exceptions.ValidationException([new ValidationFailure(refusal.Field, refusal.Message)]);
         }
 
-        // Advice-records R13: a goal that a recommendation names keeps its row, also when this write drops it.
+        // Advice-records R13, goal-projections R27: a goal that a recommendation or a projection names keeps its row, also when
+        // this write drops it.
         var goals = factFind.Goals.Select(goal => goal.Id).ToList();
         var namedByAdvice = await db.AdviceRecommendationGoals
             .Where(row => goals.Contains(row.GoalId))
             .Select(row => row.GoalId)
-            .Distinct()
+            .Union(db.AdviceProjections.Where(row => goals.Contains(row.GoalId)).Select(row => row.GoalId))
             .ToListAsync(cancellationToken);
         factFind.Record(content, by, at, namedByAdvice);
         if (stored is null)

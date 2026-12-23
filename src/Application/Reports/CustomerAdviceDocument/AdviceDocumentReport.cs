@@ -1,13 +1,14 @@
 using System.Globalization;
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Reports.Charts;
 using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 /// <summary>
-/// Builds the content of an advice document from what was read (advice-document R19 to R29). It forms no figure and adds no word
+/// Builds the content of an advice document from what was read (advice-document R19 to R29, goal-projections R35). It forms no figure and adds no word
 /// of its own about the advice: it prints what a person wrote and what the give kept (R17, R41).
 /// </summary>
 public static class AdviceDocumentReport
@@ -27,6 +28,7 @@ public static class AdviceDocumentReport
             new("What we recommend", page.Recommendations()),
             new("Other advice", Texts(sources.Record.OtherAdvice)),
             new("What this advice rests on", page.RestsOn()),
+            new("What this may lead to", page.Projections()),
             new("What it costs", page.Costs()),
             new($"About {page.Firm}", page.AboutTheFirm()),
             new("About this document", page.AboutTheDocument())
@@ -308,6 +310,132 @@ public static class AdviceDocumentReport
                 yield return new AdviceDocumentText($"Not everything could be converted to {netWorth.Folded.Currency}.");
             }
         }
+
+        /// <summary>Goal-projections R35: each projection as the give kept it, with what it was worked out from.</summary>
+        public List<AdviceDocumentBlock> Projections()
+        {
+            if (Record.Projections.Count == 0)
+            {
+                return [];
+            }
+
+            var blocks = new List<AdviceDocumentBlock>
+            {
+                new AdviceDocumentText(
+                    "These are estimates, not promises. They show what the money named below may come to if every assumption holds.")
+            };
+            var oneVersion = Record.Projections.Select(row => row.Result!.Assumptions.Version).Distinct().Count() == 1;
+            foreach (var row in Record.Projections)
+            {
+                blocks.AddRange(Projection(row, row.Result!));
+                if (!oneVersion || row == Record.Projections[^1])
+                {
+                    blocks.Add(new AdviceDocumentText(
+                        $"The assumptions are those of {Firm}, version {row.Result!.Assumptions.Version}.", Apart: true));
+                    blocks.AddRange(Texts(row.Result.Assumptions.Basis));
+                }
+            }
+
+            blocks.Add(new AdviceDocumentText(
+                $"An assumed return is after fees and tax, as {Firm} estimates them. No fee and no tax is taken off beside it.",
+                Apart: true));
+            blocks.Add(new AdviceDocumentText(
+                "The estimates count only the money named above. They take no account of other savings or income you may have or be "
+                + "entitled to, such as New Zealand Superannuation."));
+            blocks.Add(new AdviceDocumentText(
+                "The assumptions are about the future: what returns and prices will do, and that the amounts shown are added each "
+                + "year. What happens will differ, and the result may be much lower or higher."));
+            return blocks;
+        }
+
+        private IEnumerable<AdviceDocumentBlock> Projection(GoalProjectionDto row, GoalProjectionResultDto result)
+        {
+            yield return new AdviceDocumentHeading($"{row.Goal.Name}, by {Day(row.Goal.TargetDate!.Value)}");
+            yield return new AdviceDocumentText($"About {Estimate(result.Projected, row.Currency)} on that day, in today's money.");
+            if (result.Weekly is { } weekly)
+            {
+                yield return new AdviceDocumentText(
+                    $"Spent over {row.SpendingYears} {(row.SpendingYears == 1 ? "year" : "years")} from then, that would be about "
+                    + $"{Estimate(weekly, row.Currency)} a week, in today's money.");
+            }
+
+            if (Compared(row, result) is { } compared)
+            {
+                yield return new AdviceDocumentText(compared);
+            }
+
+            yield return new AdviceDocumentText($"Worked out on {Day(result.AsOf)} from:", Apart: true);
+            yield return new AdviceDocumentTable(
+                [new("Counted or assumed", 5), new("Figure", 5, Figures: true)], WorkedOutFrom(row, result).ToList());
+        }
+
+        private string? Compared(GoalProjectionDto row, GoalProjectionResultDto result)
+        {
+            var comparison = Enum.Parse<ProjectionComparison>(result.Comparison);
+            if (comparison == ProjectionComparison.NoAmount)
+            {
+                return null;
+            }
+
+            var amount = row.Goal.Amount!;
+            if (comparison == ProjectionComparison.OtherCurrency)
+            {
+                return $"You gave the amount of this goal in {amount.Currency}. It is not compared with this estimate.";
+            }
+
+            var needs = $"You told us this goal needs {Amount(amount.Amount, amount.Currency)} in today's money. The estimate";
+            return result.Difference!.Value switch
+            {
+                0m => $"{needs} equals that.",
+                < 0m and var below => $"{needs} is {Amount(-below, row.Currency)} below that.",
+                var above => $"{needs} is {Amount(above, row.Currency)} above that."
+            };
+        }
+
+        private IEnumerable<IReadOnlyList<string>> WorkedOutFrom(GoalProjectionDto row, GoalProjectionResultDto result)
+        {
+            foreach (var account in row.Accounts)
+            {
+                var value = Amount(account.Value, row.Currency);
+                yield return
+                [
+                    $"In the account {account.Name}",
+                    account.Complete ? value : $"{value}\nThis leaves out holdings that had no price on that day."
+                ];
+            }
+
+            if (row.OtherAmount is > 0m and var other)
+            {
+                yield return ["Other money you count for this goal", Amount(other, row.Currency)];
+            }
+
+            yield return ["Starting amount", Amount(result.StartingAmount, row.Currency)];
+            var assumptions = result.Assumptions;
+            if (row.ContributionPerYear is > 0m and var added)
+            {
+                yield return
+                [
+                    "Added each year",
+                    $"{Amount(added, row.Currency)}, rising by {Percent(assumptions.ContributionGrowthPercent)} a year"
+                ];
+            }
+
+            yield return ["Years", result.Years.ToString(CultureInfo.InvariantCulture)];
+            yield return
+            [
+                "Assumed return",
+                $"{Percent(assumptions.ReturnPercent)} a year, the return {Firm} assumes for the risk profile {row.ReturnProfile}"
+            ];
+            yield return ["Assumed inflation", $"{Percent(assumptions.InflationPercent)} a year"];
+            if (result.Weekly is not null)
+            {
+                yield return ["Assumed return while the money is spent", $"{Percent(assumptions.SpendingReturnPercent)} a year"];
+            }
+        }
+
+        /// <summary>Goal-projections R35: a rounded figure, with no decimal places: they would read as more exact than an estimate
+        /// is.</summary>
+        private static string Estimate(decimal value, string currency) => $"{ReportChart.AmountText(value, 0)} {currency}";
 
         /// <summary>R25.</summary>
         public List<AdviceDocumentBlock> Costs()

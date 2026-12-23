@@ -12,6 +12,8 @@ const sources = import.meta.glob<string>(["./*.{ts,tsx}", "!./*.test.{ts,tsx}", 
 });
 
 const forbidden = /\b(?:(?:un)?suitable|suitability|(?:in)?appropriate|compliant|recommended for|valid|risk ratings?)\b/gi;
+/** goal-projections R43: words that a projection is never given. */
+const foretelling = /\b(?:forecasts?|predictions?|expected return|on track)\b/gi;
 /** A choice or an order of anything by the profiles a portfolio is stated for. */
 const byProfile = /\.(?:filter|sort|toSorted|find|some)\([^\n]*suitedProfiles|suitedProfiles[^\n;]*\.(?:filter|sort|toSorted|find|some|includes)\(/g;
 const toned = /status-(?:progress|attention|done|failed)|tone=["{]+(?!neutral)|\bAttentionText\b/g;
@@ -38,6 +40,11 @@ describe("the words of the tab Advice (adviser-portal-advice AV17)", () => {
 
   it("never says suitable, appropriate, compliant, recommended for, valid or risk rating", () => {
     expect(found(forbidden)).toEqual([]);
+  });
+
+  it("calls a projection a projection or an estimate, never a forecast or an expected return (goal-projections R43)", () => {
+    expect(Object.keys(sources)).toContain("./GoalProjections.tsx");
+    expect(found(foretelling)).toEqual([]);
   });
 
   it("draws nothing in a tone of attention or of success but what a record still needs", () => {

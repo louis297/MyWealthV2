@@ -82,9 +82,13 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<RiskQuestionnaireVersion> RiskQuestionnaireVersions => Set<RiskQuestionnaireVersion>();
     public DbSet<RiskProfileAssessment> RiskProfileAssessments => Set<RiskProfileAssessment>();
 
+    public DbSet<ProjectionAssumptionsVersion> ProjectionAssumptionsVersions => Set<ProjectionAssumptionsVersion>();
+
     public DbSet<AdviceRecord> AdviceRecords => Set<AdviceRecord>();
 
     public DbSet<AdviceRecommendationGoal> AdviceRecommendationGoals => Set<AdviceRecommendationGoal>();
+
+    public DbSet<AdviceProjection> AdviceProjections => Set<AdviceProjection>();
 
     public DbSet<AssignmentAdviceLink> AssignmentAdviceLinks => Set<AssignmentAdviceLink>();
 

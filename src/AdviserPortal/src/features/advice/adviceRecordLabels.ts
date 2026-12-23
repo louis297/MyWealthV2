@@ -104,3 +104,18 @@ const gaps: Record<string, string> = {
 export function gapLabel(gap: string) {
   return gaps[gap] ?? gap;
 }
+
+/** goal-projections R29: what stops the figures of a projection. */
+const projectionGaps: Record<string, string> = {
+  Goal: "The goal is no longer on the fact find",
+  TargetDate: "The goal has no target date from 1 to 100 years ahead",
+  Account: "An account is no longer open",
+  Return: "The firm assumes no return for this risk profile",
+  StartingAmount: "The starting amount is below zero",
+};
+
+export function projectionGapLabel(gap: string) {
+  return projectionGaps[gap] ?? gap;
+}
+
+export const goneGoal = "A goal that is no longer on the fact find";

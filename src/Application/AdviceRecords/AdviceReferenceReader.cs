@@ -1,7 +1,10 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
@@ -33,15 +36,7 @@ internal static class AdviceReferenceReader
         AddIf(portfolios.Count < portfolioIds.Count, nameof(content.Recommendations), AdviceRecordContent.PortfolioMessage);
 
         var goalIds = content.Recommendations.SelectMany(entry => entry.GoalIds).Distinct().ToList();
-        var goals = goalIds.Count == 0
-            ? []
-            : await db.FactFinds.AsNoTracking()
-                .Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId)
-                .SelectMany(row => row.Versions.Where(version => !row.Versions.Any(later => later.Number > version.Number)))
-                .SelectMany(version => version.Goals)
-                .Where(statement => goalIds.Contains(statement.Goal.PublicId))
-                .Select(statement => new { statement.Goal.PublicId, statement.GoalId })
-                .ToDictionaryAsync(goal => goal.PublicId, goal => goal.GoalId, cancellationToken);
+        var goals = await FactFindReader.WorkingGoalIdsAsync(db, customer, goalIds, cancellationToken);
         AddIf(goals.Count < goalIds.Count, nameof(content.Recommendations), AdviceRecordContent.GoalsMessage);
 
         var replaced = content.Replaces is { } replaces
@@ -52,7 +47,16 @@ internal static class AdviceReferenceReader
             : null;
         AddIf(content.Replaces is not null && replaced is null, nameof(content.Replaces), AdviceRecordContent.ReplacesMessage);
 
-        return (new AdviceReferences(accounts, portfolios, goals, replaced), refusals);
+        // Goal-projections R28: every refusal of a projection is at one key.
+        GoalProjectionReferences? projections = null;
+        if (content.Projections.Count > 0)
+        {
+            (projections, var refused) = await GoalProjectionReferenceReader.ReadAsync(
+                db, customer, content.Projections, cancellationToken);
+            refusals.AddRange(refused.Select(refusal => new AdviceRefusal(nameof(content.Projections), refusal.Message)));
+        }
+
+        return (new AdviceReferences(accounts, portfolios, goals, replaced, projections), refusals);
 
         void AddIf(bool refused, string field, string message)
         {

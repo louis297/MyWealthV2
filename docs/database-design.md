@@ -434,6 +434,7 @@ Beyond PK / unique constraints already listed:
 0098_advice_assignments.sql                 -- AssignmentAdviceLinks; AccountPortfolioAssignments.RemovedAt, RemovedBy, RemovalKind; Tenants.AssignmentNeedsAdvice, AdviceMonths; Orders.AdviceRecordId
 0099_advice_disclosure.sql                  -- DisclosureStatementVersions, DisclosureStatementSections, AdviserStatementVersions, DisclosureLines, DisclosureLineSections; Tenants.AdviceNeedsDisclosure; AdviceRecords.DisclosureState
 0100_advice_document.sql                    -- report customer-advice-document (one Reports row)
+0101_goal_projections.sql                   -- ProjectionAssumptionVersions, ProjectionAssumptionReturns, AdviceProjections, AdviceProjectionAccounts
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1076,6 +1077,17 @@ Feature spec: [features/advice-disclosure.md](features/advice-disclosure.md) §6
 
 All FKs RESTRICT. No back-fill: a Tenant without a row has version 0, an Adviser without a row has no adviser statement, a Customer without a row has no line, every Tenant gets 0, and every advice record that exists gets `NULL`. The writer of a disclosure statement is a SystemAdmin, who has no Tenant, so that table has no key to `Users` for the person; the writer of an adviser statement is a TenantAdmin and is a key. The token of a line is on no route: the acknowledgement and the withdrawal use it. These are held by the domain or by Application: that a section of a line has a text in the line's version, that `ChangedIn` follows from the version before, and that `GivenOn` is not before a version was written.
 
+### 11.44 Goal projections (accepted and landed 2026-12-23)
+
+Feature spec: [features/goal-projections.md](features/goal-projections.md) §6. Script `0101_goal_projections.sql`. It adds four tables:
+
+- `ProjectionAssumptionVersions` — `Id`, `TenantId`, `Number int` (CHECK from 1), `Basis nvarchar(500) NULL`, `InflationPercent`, `ContributionGrowthPercent` and `SpendingReturnPercent`, each `decimal(5,2)` (CHECK 0 to 20), audit, which holds the time of the write. Unique `(TenantId, Number)` and `(TenantId, Id)`. No PublicId: a version is reached through its Tenant and its number.
+- `ProjectionAssumptionReturns` — `VersionId`, `TenantId`, `Position int`, `ProfileName nvarchar(50)`, `ReturnPercent decimal(5,2)` (CHECK 0 to 20). PK `(VersionId, Position)`, unique `(VersionId, ProfileName)`, tenant composite FK to the version.
+- `AdviceProjections` — `Id`, `TenantId`, `AdviceRecordId` (tenant composite FK), `Position int`, `GoalId` (tenant composite FK to `FactFindGoals`), `CurrencyCode` (FK to `Currencies`), `OtherAmount` and `ContributionPerYear`, each `decimal(19,4) NULL`, `ReturnProfile nvarchar(50)`, `SpendingYears int NULL` (CHECK 1 to 60); set at the give and null before it: `AsOf date`, `Years int` (CHECK 1 to 100), `AssumptionsVersionId` (tenant composite FK), the four percentages, `StartingAmount decimal(19,4)`, `StartingComplete bit`, `Projected decimal(28,4)`, `Comparison tinyint` (0 `NoAmount`, 1 `OtherCurrency`, 2 `Reaches`, 3 `Short`), `Difference decimal(28,4) NULL`, `Weekly decimal(28,4) NULL`; audit. Unique `(TenantId, Id)`, `(AdviceRecordId, Position)` and `(AdviceRecordId, GoalId)`.
+- `AdviceProjectionAccounts` — `ProjectionId`, `TenantId`, `AdviceRecordId`, `AccountId`, `Value decimal(19,4) NULL` and `Complete bit NULL`, set at the give. PK `(ProjectionId, AccountId)`, unique `(AdviceRecordId, AccountId)`, tenant composite FKs to the projection and to `Accounts`.
+
+All FKs RESTRICT, and each FK column that no key leads with has an index. No back-fill: a Tenant without a row has the starting assumptions as version 1, and an advice record that exists has no projection. The writer of the assumptions is a SystemAdmin, who has no Tenant, so that table has no key to `Users`.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1167,6 +1179,8 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-23 | `0100`, not written yet | The advice document (§14): one `Reports` row, `customer-advice-document`. No table, no column and no back-fill. Accepted, not landed; the number is the next free one when it is built ([features/advice-document.md](features/advice-document.md) §6) |
 | 2026-12-23 | `0099` | Disclosure for advice (§11.43) landed: the script is written as §11.43 says, which had the two values of `DisclosureState` the other way round. The CHECKs of the acknowledgement and of the withdrawal are of the shape of `AdviceRecords`. Each FK column that no key leads with has an index. No back-fill |
 | 2026-12-23 | `0100` | The advice document (§14) landed: the script is written as §14 says. No back-fill |
+| 2026-12-23 | `0101`, not written yet | Goal projections (§11.44): tables `ProjectionAssumptionVersions`, `ProjectionAssumptionReturns`, `AdviceProjections` and `AdviceProjectionAccounts`. No column of a table that exists and no back-fill. Accepted, not landed; the number is the next free one when it is built ([features/goal-projections.md](features/goal-projections.md) §6) |
+| 2026-12-23 | `0101` | Goal projections (§11.44) landed: the script is written as §11.44 says. No back-fill |
 
 ---
 

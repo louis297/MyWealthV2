@@ -37,6 +37,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-23 | [Database design](database-design.md) | draft | . |
 | 2026-12-23 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-23 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-23 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-23 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
 | 2026-12-23 | [Advice document](features/advice-document.md) | accepted | features |
@@ -50,6 +51,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Fact finds](features/fact-finds.md) | accepted | features |
+| 2026-12-23 | [Goal projections](features/goal-projections.md) | accepted | features |
 | 2026-12-23 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-23 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-23 | [Net worth](features/net-worth.md) | accepted | features |
@@ -184,7 +186,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Known issue — some Adviser Portal pages show Loading… for ever on a 404](known-issues/detail-pages-hang-on-404.md) | open | known-issues |
 | 2026-12-06 | [Transaction create routes roadmap](roadmaps/transaction-create-routes-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |
-| 2026-12-05 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-05 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
