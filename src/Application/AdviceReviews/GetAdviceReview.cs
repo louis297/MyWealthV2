@@ -20,14 +20,25 @@ public class GetAdviceReviewQueryHandler(IApplicationDbContext db, ICurrentUser 
             .Where(reason => reason.CustomerId == customer.Id && reason.Status == AdviceReviewReasonStatus.Open)
             .OrderBy(reason => reason.RaisedAt).ThenBy(reason => reason.Id)
             .ToListAsync(cancellationToken);
+        var tenantId = customer.TenantId!.Value;
+        var records = await AdviceReviewReader.RecordsAsync(
+            db, tenantId, customer.Id, await AdviceReviewReader.SettingsAsync(db, tenantId, cancellationToken),
+            latestDecisionAt: null, cancellationToken);
+        var checkedAt = await db.AdviceReviewChecks.AsNoTracking()
+            .Where(check => check.CustomerId == customer.Id)
+            .Select(check => (DateTimeOffset?)check.CheckedAt)
+            .SingleOrDefaultAsync(cancellationToken);
         var view = await AdviceReviewReasonView.CreateAsync(db, open, cancellationToken);
         return new AdviceReviewDto(
             open.Count > 0,
             open.FirstOrDefault()?.RaisedAt,
-            null,
+            checkedAt,
             null,
             open.Select(view.Item).ToList(),
-            [],
+            records
+                .Select(record => new ReviewedAdviceRecordDto(
+                    record.PublicId, record.Title, record.GivenOn, record.LastReviewedOn, record.NextReviewOn))
+                .ToList(),
             null);
     }
 }

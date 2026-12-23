@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Enums;
 
@@ -77,7 +78,8 @@ public class AdviceReviewReason : BaseAuditableEntity
     /// <summary>R11: the day the firm set for the next review of a record has come. Fact key: the record and the day.</summary>
     public static AdviceReviewReason RaiseScheduledReview(
         int tenantId, int customerId, int adviceRecordId, DateOnly dueOn, string detailJson, DateTimeOffset at) =>
-        new();
+        Raise(tenantId, customerId, AdviceReviewReasonKind.ScheduledReview,
+            Key(adviceRecordId, dueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), detailJson, at, adviceRecordId);
 
     /// <summary>R20: a person says why the advice should be looked at again, with a note of 1 to 1,000 characters once trimmed.
     /// About the Customer. No fact key: each is written.</summary>
@@ -95,7 +97,14 @@ public class AdviceReviewReason : BaseAuditableEntity
     public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
 
     private static AdviceReviewReason Raise(
-        int tenantId, int customerId, AdviceReviewReasonKind kind, string? factKey, string? detailJson, DateTimeOffset at) =>
+        int tenantId,
+        int customerId,
+        AdviceReviewReasonKind kind,
+        string? factKey,
+        string? detailJson,
+        DateTimeOffset at,
+        int? adviceRecordId = null,
+        int? assignmentId = null) =>
         new()
         {
             PublicId = Guid.NewGuid(),
@@ -103,8 +112,14 @@ public class AdviceReviewReason : BaseAuditableEntity
             CustomerId = customerId,
             Kind = kind,
             FactKey = factKey,
+            AdviceRecordId = adviceRecordId,
+            AssignmentId = assignmentId,
             DetailJson = detailJson,
             RaisedAt = at,
             Status = AdviceReviewReasonStatus.Open
         };
+
+    /// <summary>R7: a fact key joins internal ids, days and hashes.</summary>
+    private static string Key(params object[] parts) =>
+        string.Join(':', parts.Select(part => Convert.ToString(part, CultureInfo.InvariantCulture)));
 }
