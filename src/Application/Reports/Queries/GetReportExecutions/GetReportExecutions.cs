@@ -10,7 +10,8 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Queries.GetReportExecutions;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister + ","
+                    + Policies.AdviceRead)]
 public record GetReportExecutionsQuery(
     int Page = 1,
     int PageSize = 20,

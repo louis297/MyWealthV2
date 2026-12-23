@@ -3,6 +3,7 @@ import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
 import { AdviceRecordActions } from "@/features/advice/AdviceRecordActions";
+import { AdviceRecordDocument } from "@/features/advice/AdviceRecordDocument";
 import { channelLabel, gapLabel, outcomeLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
 import { type AdviceDecision, type AdviceRecord, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
 import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
@@ -189,6 +190,7 @@ export function AdviceRecordPage() {
       <Heading customerId={id} record={record} />
       {record.status === "InPreparation" ? <StillNeeded record={record} /> : null}
       {mayWrite ? <AdviceRecordActions customerId={id} record={record} /> : null}
+      <AdviceRecordDocument customerId={id} record={record} />
       <Card>
         <CardContent className="flex flex-col gap-4">
           <Part title="Nature and scope">

@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Application.Reports.DueDiligenceRegister;
 
 namespace MyWealthV2.Application.Reports;
@@ -12,7 +13,9 @@ public static class ReportPermissions
     private static readonly IReadOnlyDictionary<string, (string Scope, string Policy)> Own =
         new Dictionary<string, (string Scope, string Policy)>(StringComparer.Ordinal)
         {
-            [DueDiligenceRegisterBinder.Code] = (ReportScopes.Tenant, Policies.DueDiligenceRegister)
+            [DueDiligenceRegisterBinder.Code] = (ReportScopes.Tenant, Policies.DueDiligenceRegister),
+            // Advice-document R2: who reads the advice of a Customer reads its document.
+            [CustomerAdviceDocumentReportRequests.ReportCode] = (ReportScopes.Customer, Policies.AdviceRead)
         };
 
     /// <summary>The permission of a report of its own, or null when it takes the policies of its scope.</summary>

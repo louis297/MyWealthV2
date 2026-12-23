@@ -52,7 +52,7 @@ Nothing on a page of this cut tells a Customer that advice is suitable for them,
 **Out**
 
 - Any write: an answer, a correction, a tick that the Customer read or accepts the advice (AD11). The page says to tell the adviser.
-- The advice document as a file has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted 2026-12-23, not landed): the page of a record links to it (C125).
+- The advice document as a file has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted and landed 2026-12-23): the page of a record links to it (C125).
 - The disclosure the Customer was given (AD7), and a projection of a goal (AD9).
 - On the page of an account: anything when the portfolio of the account follows no advice, differs from the advice named, or rests on advice that is no longer in force. The server tells a Customer none of these (advice-assignments R20), and the page then shows no line.
 - The target weights of the portfolio on the page of an account. The Customer reads the portfolio as it was recommended on the page of the advice record.
@@ -182,7 +182,7 @@ A recommendation: the account by its name as a link to its page, or "A new accou
 
 At the foot of the page: "This is a record of what your adviser told you. If it is not what you were told, tell your adviser or the firm."
 
-The advice document ([advice-document.md](../features/advice-document.md) R36; accepted 2026-12-23, not landed): when `document` of the item is not `null`, the page shows a link "Download this advice (PDF)", which downloads `GET /users/me/advice-records/{recordId}/document`. With `null` the page shows nothing of a document, and the list shows nothing of it.
+The advice document ([advice-document.md](../features/advice-document.md) R36; accepted and landed 2026-12-23): when `document` of the item is not `null`, the page shows a link "Download this advice (PDF)", which downloads `GET /users/me/advice-records/{recordId}/document`. With `null` the page shows nothing of a document, and the list shows nothing of it.
 
 ### The page of an account
 
@@ -215,11 +215,11 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 | C118 | Customer | A record that was replaced, and the one that replaced it | Each names the other with a link. A link is not shown when the read gives `null`. |
 | C119 | Customer | Open the page of a version | The version as the section shows a fact find, under its heading. |
 | C120 | Customer | Open an assessment, a record or a version that the server answers 404 for | "Not found" on that address. |
-| C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than the six `GET`s. |
+| C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than the six `GET`s and the download of C125. |
 | C122 | Customer | Any page of this cut | The words "suitable", "appropriate", "risk rating" and "score of" are not on it, and nothing is drawn in a tone. |
 | C123 | Customer | Any page of this cut | Nothing of a fact find, an answer or a record is in storage, in an address or in the title of the browser tab. |
 | C124 | Customer | The page of an own account held on the platform | With `advice` on the read of its portfolio: the line "Portfolio" with the name of the portfolio as text and the advice record as a link to its page. With `advice` `null`, and with a 404 of that read: no line and no sentence in its place. An account held elsewhere sends no such call. |
-| C125 | Customer | The page of an advice record | Accepted 2026-12-23, not landed ([advice-document.md](../features/advice-document.md) R36). With `document` on the item: the link "Download this advice (PDF)", which downloads the file from the Customer's route of the record. With `null`: nothing of a document. The download is the seventh `GET` of this cut (C121) and keeps nothing in the browser (C123). |
+| C125 | Customer | The page of an advice record | Accepted and landed 2026-12-23 ([advice-document.md](../features/advice-document.md) R36). With `document` on the item: the link "Download this advice (PDF)", which downloads the file from the Customer's route of the record. With `null`: nothing of a document. The download is the seventh `GET` of this cut (C121) and keeps nothing in the browser (C123). |
 
 ---
 
@@ -235,6 +235,7 @@ The portal tests of `src/CustomerPortal` are the executable form of the rows. Th
 | C119, C120 | `features/advice/FactFindVersionPage.test.tsx` |
 | C121 to C123 | `features/advice/adviceReadOnly.test.tsx`, which reads the sources of `features/advice` for writes and words, and opens the four pages for what they call and what stays in the browser |
 | C124 | `features/accounts/AccountPortfolioLine.test.tsx` |
+| C125 | `features/advice/AdviceRecordDocument.test.tsx` |
 
 What the server decides is not proved here: what a Customer may read, which records are listed, what is left out of an item.
 
@@ -313,3 +314,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Accepted. The nine points confirmed, eight as recommended and point 9 as it now reads; "Changes to other docs" made. Not landed |
 | 2026-12-23 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. No row changed |
 | 2026-12-23 | [advice-document.md](../features/advice-document.md): "The page of an advice record" gains the link to the advice document, and the acceptance table the row C125. Accepted, not landed |
+| 2026-12-23 | [advice-document.md](../features/advice-document.md): the link and the row C125 landed |

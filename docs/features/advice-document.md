@@ -53,7 +53,7 @@ It is the second report made by an event, and the first that is made for every C
 
 New: the catalog row `customer-advice-document` (one script); the domain event `AdviceRecordGiven`; two routes (§8); `document` on the item and the lists of an advice record; a line on the page of a record in the Adviser Portal and a link in the Customer Portal; one glossary term. The seeds grant thirteen reports. No table, column, permission, problem code, setting, queue or AppHost resource. No change to the Back Office.
 
-**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" change when it lands. It is built only after [advice-disclosure.md](advice-disclosure.md) has landed.
+**Status is `accepted` (2026-12-23), landed 2026-12-23.** It is a build contract. Where the code and its tests are: §12. The twenty-two points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" changed when it landed. It was built after [advice-disclosure.md](advice-disclosure.md) had landed.
 
 Nothing in this spec claims that an advice document is a document the law asks for, that advice which it prints is suitable, or that a Customer who can download it was given anything (roadmap P1, P6). It prints what people of the firm wrote and what the platform kept.
 
@@ -216,7 +216,7 @@ What the example shows:
 
 ### 4.4 What the PDF prints
 
-The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points, in the body size, the heading sizes, the firm block and the footer of the trade confirmation (trade-confirmation §4.5). It is a document of several pages. The words of each sentence and label are those of this section, and the words for a kind of line, an importance, an action and a channel are those of the Customer Portal ([customer-portal-advice.md](../customer-portal/customer-portal-advice.md), "Dates and words"). `{firm}` is the first line of the firm block. A part whose content is empty is left out with its heading, unless its rule gives a sentence for that case. The pages are drawn with seeded data before the slice lands, and the measures that the drawing settles are written here then (reports-roadmap P9).
+The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points, in the body size, the heading sizes, the firm block and the footer of the trade confirmation (trade-confirmation §4.5). It is a document of several pages. The words of each sentence and label are those of this section, and the words for a kind of line, an importance, an action and a channel are those of the Customer Portal ([customer-portal-advice.md](../customer-portal/customer-portal-advice.md), "Dates and words"). `{firm}` is the first line of the firm block. A part whose content is empty is left out with its heading, unless its rule gives a sentence for that case. The measures were settled on pages drawn from seeded data ([reports-roadmap.md](../roadmaps/reports-roadmap.md) P9): the title is 18 points bold; the heading of a part is 14 points bold with a rule under it; the subject line and the heading inside a part are 12 points bold; the head of a table is 9 points bold; the body is 10 points; the footer is 8.5 points. Lines of a part stand 4 points apart, with 14 points more before a part, 8 before a heading, 4 before a label and 8 before a closing sentence. A heading is never the last line of a page.
 
 | ID | Rule |
 | --- | --- |
@@ -337,7 +337,7 @@ Where each rule lives:
 | --- | --- |
 | When the event is raised (R5) | `AdviceRecord` in Domain |
 | Grant, trigger, key, once (R6, R7) | `ReportEventExecutions`, unchanged but for the person |
-| Whether a record gets a document (R6, R9, R10) | One function, `AdviceDocumentRule.Refusal(record, existing)`, which the handler, the command and the check before a retry call, so the three never disagree |
+| Whether a record gets a document (R6, R9, R10) | One function, `AdviceDocumentRule.Refusal(status, documentStatus)`, which the handler, the command and the check before a retry call, so the three never disagree |
 | What is printed (R19 to R29) | The generator's content record, built from the readers that the routes use: `AdviceRecordReader`, `FactFindReader`, the two fee schedule readers, `DisclosureReader` |
 | Who reads an execution of this report (R2, R33) | The report's own permission, with `CustomerScope` |
 | The Customer's access (R32) | `GetMyAdviceDocument`, which loads the record as `GetMyAdviceRecord` does and then the file |
@@ -418,22 +418,7 @@ No new page, no nav item, and nothing on a Reports page. The Back Office does no
 
 ## 10. Tests
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `AdviceRecords/AdviceRecordTests` | R5: a give raises one `AdviceRecordGiven` with the Tenant, the PublicId and the time; a save, a decision and a withdrawal raise none; a refused give raises none |
-| Application.UnitTests | `AdviceDocuments/AdviceDocumentRuleTests` | R6, R9, R10: a given record with no execution is taken; in preparation, withdrawn, and with an execution that is `Queued`, `Running` or `Succeeded` each give their refusal; with only `Failed` ones it is taken; a replaced record is taken |
-| Application.UnitTests | `AdviceDocuments/AdviceDocumentContentTests` | R19 to R29: the content record for the record of §1.1 has the seven parts with the fields of each; a part with nothing is left out; each of the four sentences of R22, and that a `NotNamed` recommendation has its reason and nothing else; a record with no fact find and with no risk profile gives the two sentences of R24; version 0 of the disclosure statement leaves its sections out; a `Keep`, a `Change` and a `Remove` name the portfolio the account followed; nothing of `conduct` or of a decision is in the content |
-| Infrastructure.IntegrationTests | `AppliedSchema/AdviceDocumentSchemaTests` | §6: the catalog row has the code, the PublicId, the scope `Customer` and the triggers `["event"]`; a second run of the script inserts no second row; no execution exists after the script |
-| Application.FunctionalTests | `AdviceDocuments/AdviceDocumentEventTests` | R3, R5 to R8, R11, R12: a give in a Tenant with the grant stores one outbox message in its transaction, and after the outbox and the report job one `Succeeded` execution with the key and the snapshot; a second delivery stores nothing; a Tenant without the grant, and an inactive report, store nothing and the give is taken; a record withdrawn before the delivery gets none; an event of one Tenant stores no execution in another; no choice of a Customer is read; a record given before the event existed has none |
-| Application.FunctionalTests | `AdviceDocuments/MakeAdviceDocumentTests` | R2, R9, R10: no Bearer → 401 not 302; a Customer, a ComplianceOfficer and a SystemAdmin → 403; another Adviser's Customer and another Tenant's → 404; a record with none → 202 and a file; each refusal of R9 with its message; after a `Failed` execution the route makes a new one; the retry route makes a failed one again and refuses a withdrawn record |
-| Application.FunctionalTests | `AdviceDocuments/AdviceDocumentAccessTests` | R2, R31 to R33: `document` on the item and on a line for each status and `null`; an Adviser, a TenantAdmin and a ComplianceOfficer download through the report route, and an Adviser of another Customer gets 404; the Customer gets 404 on the report routes and no row with `triggerKind=Event`; the Customer's own item has `madeAt` only for a succeeded document; the Customer's route gives the file, and 404 for each case of R32; after a withdrawal the Customer gets 404 and the Adviser still downloads; the automatic reports of a Customer leave the report off, and the `PUT` answers 404 |
-| Application.FunctionalTests | `AdviceDocuments/AdviceDocumentGenerationTests` | R13 to R18, R26: the text of the PDF of §1.1 holds the title, each heading of the seven parts, the portfolio as it was, the fee bands of the given day and the sections of the version of that day; after a new version of the statement, new weights of the portfolio, a new advisory fee schedule and a new fact find version, a document made by R9 for an earlier record prints what the record kept; a generator run for a withdrawn record ends `Failed` with `Refused`; a replaced record names the earlier one in the later document; no disclosure line exists after a document was made (R34) |
-| Application.FunctionalTests | `AdviceDocuments/AdviceDocumentPrivacyTests` | R40: the logs of a give with its handler, of a generation and of the two routes hold no text of the record or of the fact find |
-| Application.FunctionalTests | `ShowcaseSeed/` and the seed tests | R38: thirteen grants on the demo tenant |
-| AdviserPortal (vitest) | `features/advice/AdviceRecordDocument.test.tsx` | R35: the line for each status and for `null`; the button for a holder of `advice.manage` and not for a ComplianceOfficer; the call of R9 and the read after it; a 400 shown at the button; a withdrawn record |
-| CustomerPortal (vitest) | `features/advice/AdviceRecordDocument.test.tsx` | R36: the link with a `document`, nothing with `null`, and the address it downloads from |
-
-The partitions are `AdviceDocuments`, `AdviceRecords` and `Reports`. The new functional fixtures are `[Parallelizable]`. The PDF is looked at on a page before the slice lands, drawn from the rich seed.
+The tests are the executable form of §4; §12 says where each part is tested. The partitions are `AdviceDocuments`, `AdviceRecords` and `Reports`. The new functional fixtures are `[Parallelizable]`.
 
 ---
 
@@ -527,9 +512,18 @@ One glossary term is new, in [glossary.md](../glossary.md): **Advice document**.
 - **Two accepted specs waited to be built, in an order.** [advice-disclosure.md](advice-disclosure.md) first, then this one. It landed on 2026-12-23.
 - **trade-confirmation had no History section.** It was changed by no later spec until this one. It gets a §15.
 - **reports-roadmap has no history table.** Its principle P11 names the advice document in its own row.
-- **The script is `0100` after `0099`**, which is not written yet either; each number is the next free one when it is built.
+- **The script is `0100` after `0099`**, which was not written yet either; each number was the next free one when it is built.
 - **advice-records R47 now names two things that were added to a give**: a setting that is read, from disclosure, and an event that is raised, from this spec. The rule keeps its id.
-- **The page contracts get their rows now.** AR27 and AR28 of the Adviser Portal and C125 of the Customer Portal are marked accepted and not landed, as rows of a landed portal spec.
+- **The page contracts get their rows now.** AR27 and AR28 of the Adviser Portal and C125 of the Customer Portal were marked accepted and not landed, as rows of a landed portal spec, until this one landed.
+
+### Found while building
+
+- **An execution has no field for the time it ended.** `madeAt` of R32 is the time of its last write. An execution that ended is not written again (R14), so the two are the same.
+- **A ComplianceOfficer may now ask for the executions of the scope `Customer`.** `GET /reports/executions?scope=Customer` answered 403 to the role, which held no permission in that scope. With R2 it answers 200, with the executions of this report only. `?scope=Book` is still 403.
+- **A person and a delivery may ask for the same document at one moment.** The unique event key lets one execution in. The person whose execution is not stored gets the 400 of R9, that the document exists or is being made.
+- **Two sentences say that a record was withdrawn.** The route of R9 answers `The advice record was withdrawn.`; the generator and the retry route say `This advice record was withdrawn.`, as R10 and R16 write them.
+- **Four sentences of the PDF close more than the text above them**: the day the scope was explained, the goals a recommendation serves, that fees can change, and the version of the disclosure statement. Each stands 8 points away from the text above it, so that none reads as a part of it.
+- **A heading was left alone at the foot of a page.** The documents of the rich seed showed it. Headings that follow each other are now one item with the start of the block after them, and move to the next page together.
 
 Still open, not this slice:
 
@@ -544,29 +538,28 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour: a red commit, then a green one.
-
-1. The script for the catalog row, and the grants of the seeds (§6, R1, R38)
-2. `AdviceRecordGiven`, raised by a give (R5)
-3. The event side that does not read the choice, and the automatic reports that leave the report off (R8)
-4. The handler: an execution for a give, once, and none for a withdrawn record or a Tenant without the grant (R6, R7)
-5. The content of the document and its PDF (R15 to R29)
-6. The report's own permission on the report routes, with the scope of the Customer routes (R2, R33)
-7. `document` on the reads of a record, for the firm and for the Customer (R30 to R32)
-8. The Customer's route of the file (R32)
-9. A document made by a person, and the check before a retry (R9, R10)
-10. Privacy: no text in a log (R40)
-11. Adviser Portal: the line "Document" (R35)
-12. Customer Portal: the link (R36)
-13. Land the spec: the docs of §13
+| Part | Code | Tests |
+| --- | --- | --- |
+| The catalog row and the grants (§6, R1, R38) | `database/schema/0100_advice_document.sql`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/AdviceDocumentSchemaTests.cs`, `AppliedSchema/DemoTenantSeedTests.cs` |
+| The event of a give (R5) | `src/Domain/Events/AdviceRecordGiven.cs`; `src/Domain/Entities/AdviceRecord.cs` | unit `AdviceRecords/AdviceRecordTests.cs` |
+| The event side that reads no choice (R8) | `src/Application/Reports/IReportRequests.cs` | functional `AdviceDocuments/AdviceDocumentAccessTests.cs` |
+| The handler, the key and the rule (R6, R7, R9, R10) | `src/Application/Reports/CustomerAdviceDocument/EventHandlers/QueueAdviceDocument.cs`, `CustomerAdviceDocumentReportRequests.cs`, `AdviceDocumentRule.cs`, `AdviceDocuments.cs` | unit `AdviceDocuments/AdviceDocumentRuleTests.cs`; functional `AdviceDocuments/AdviceDocumentEventTests.cs`; integration `Data/WorkerOutboxHandlersTests.cs` |
+| The content and the PDF (R13 to R29) | `src/Application/Reports/CustomerAdviceDocument/AdviceDocumentSourceReader.cs`, `AdviceDocumentReport.cs`, `AdviceDocumentContent.cs`, `AdviceDocumentPdf.cs`, `CustomerAdviceDocumentReportGenerator.cs` | unit `AdviceDocuments/AdviceDocumentContentTests.cs`, `AdviceDocumentPdfTests.cs`; functional `AdviceDocuments/AdviceDocumentGenerationTests.cs` |
+| Who reads an execution (R2, R33) | `src/Application/Reports/ReportPermissions.cs`, `ReportExecutionVisibility.cs` | functional `AdviceDocuments/AdviceDocumentAccessTests.cs` |
+| `document` on the reads of a record (R30 to R32) | `src/Application/Reports/CustomerAdviceDocument/AdviceDocuments.cs`; `src/Application/AdviceRecords/` | functional `AdviceDocuments/AdviceDocumentAccessTests.cs` |
+| The Customer's file (R32) | `src/Application/AdviceRecords/GetMyAdviceDocument.cs`; `src/Web/Endpoints/Users.cs` | functional `AdviceDocuments/AdviceDocumentAccessTests.cs` |
+| A document made by a person, and the retry (R9, R10) | `src/Application/AdviceRecords/MakeAdviceDocument.cs`; `src/Application/Reports/ReportEventExecutions.cs`; `src/Web/Endpoints/CustomerAdviceRecords.cs` | functional `AdviceDocuments/MakeAdviceDocumentTests.cs` |
+| Not in a log (R40) | nothing of its own | functional `AdviceDocuments/AdviceDocumentPrivacyTests.cs` |
+| The Adviser Portal (R35) | `src/AdviserPortal/src/features/advice/AdviceRecordDocument.tsx`, `AdviceRecordPage.tsx`, `adviceRecordsApi.ts` | vitest `features/advice/AdviceRecordDocument.test.tsx` |
+| The Customer Portal (R36) | `src/CustomerPortal/src/features/advice/AdviceRecordPage.tsx`, `features/reports/reportDownload.ts` | vitest `features/advice/AdviceRecordDocument.test.tsx`, `adviceReadOnly.test.tsx` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-23). The parts marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-23), and the parts marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -602,3 +595,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The part
 | --- | --- |
 | 2026-12-23 | Written, for review. Twenty-two points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-two points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
+| 2026-12-23 | Landed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |

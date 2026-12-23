@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -83,6 +84,7 @@ internal static class AdviceRecordLists
         {
             row.Id,
             row.PublicId,
+            row.TenantId,
             Customer = db.Users.Where(user => user.Id == row.CustomerId)
                 .Select(user => new PersonRefDto(user.PublicId, user.Name)).Single(),
             row.Status,
@@ -101,6 +103,9 @@ internal static class AdviceRecordLists
         }).ToListAsync(cancellationToken);
         var ids = rows.Where(row => row.Status == AdviceRecordStatus.InPreparation).Select(row => row.Id).ToList();
         var now = await NowAsync(db, db.AdviceRecords.Where(row => ids.Contains(row.Id)), cancellationToken);
+        var given = rows.Where(row => row.Status != AdviceRecordStatus.InPreparation).Select(row => row.PublicId).ToList();
+        var documents = await AdviceDocuments.ForRecordsAsync(
+            db, rows.Select(row => row.TenantId).FirstOrDefault(), given, cancellationToken);
         return rows.Select(row =>
         {
             var ofNow = now.GetValueOrDefault(row.Id);
@@ -116,6 +121,7 @@ internal static class AdviceRecordLists
                 (ofNow?.Disclosure ?? row.DisclosureState)?.ToString(),
                 row.Decision?.ToString(),
                 row.Replaced,
+                documents.GetValueOrDefault(row.PublicId)?.ToDto(),
                 row.UpdatedAt);
         }).ToList();
     }

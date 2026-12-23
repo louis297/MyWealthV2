@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Muted, Page, PageHeading, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import {
   shareText,
 } from "@/features/advice/adviceLabels";
 import { adviceLinkClass, Fold, NoAnswer, Part, Prose } from "@/features/advice/adviceParts";
+import { downloadAdviceDocument } from "@/features/reports/reportDownload";
 
 function RecordLink({ record }: { record: RecordRef }) {
   return (
@@ -188,6 +189,23 @@ function YourDecision({ record }: { record: MyAdviceRecord }) {
   );
 }
 
+/** C125: the advice as a file, once it is made. */
+function DocumentLink({ recordId }: { recordId: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return (
+    <p className="text-sm">
+      <button
+        type="button"
+        className={adviceLinkClass}
+        onClick={() => void downloadAdviceDocument(recordId).then((sent) => setUnavailable(!sent))}
+      >
+        Download this advice (PDF)
+      </button>
+      {unavailable ? <span className="block text-muted-foreground">Download not available.</span> : null}
+    </p>
+  );
+}
+
 /** customer-portal-advice C115 to C118: one piece of advice as it was given, read only. */
 export function AdviceRecordPage() {
   const { recordId = "" } = useParams();
@@ -220,6 +238,7 @@ export function AdviceRecordPage() {
           {` of ${replaces.givenOn}.`}
         </p>
       ) : null}
+      {record.document ? <DocumentLink recordId={record.id} /> : null}
       <Block title="What the advice covers">
         {scope?.text ? <Prose>{scope.text}</Prose> : null}
         <Text title="What it does not cover" text={scope?.limits ?? null} />

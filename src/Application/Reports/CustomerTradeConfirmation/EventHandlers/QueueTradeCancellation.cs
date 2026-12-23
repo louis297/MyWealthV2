@@ -40,6 +40,7 @@ public sealed class QueueTradeCancellation(IApplicationDbContext db, ReportEvent
             snapshot.ToJson(),
             snapshot.EventKey,
             readChoice: false,
+            triggeredByUserId: null,
             cancellationToken);
     }
 }

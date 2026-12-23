@@ -91,6 +91,10 @@ public interface IBatchReportRequests : IScheduledReportRequests
 /// </summary>
 public interface IEventReportRequests : IReportRequests
 {
+    /// <summary>Advice-document R8: whether a handler reads the choice of a Customer before it has the report made. A report
+    /// that says no is made for every Customer, and nobody turns it on or off for one.</summary>
+    bool ReadsChoice { get; }
+
     /// <summary>R27: the report's own check before a failed execution of an event is made again; throws a validation
     /// failure at <c>Status</c> to refuse it.</summary>
     Task EnsureCanRetryAsync(ReportExecution execution, CancellationToken cancellationToken);
@@ -113,7 +117,7 @@ public interface IReportRequestsRegistry
     IEventReportRequests? FindEvent(string code);
 
     /// <summary>Report-batches R31, trade-confirmation R28: a report has a choice per Customer when it takes a batch or
-    /// has an event side.</summary>
+    /// has an event side that reads the choice (advice-document R8).</summary>
     bool HasAutomaticChoice(string code);
 }
 
@@ -128,5 +132,5 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
 
     public IEventReportRequests? FindEvent(string code) => Find(code) as IEventReportRequests;
 
-    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is not null;
+    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is { ReadsChoice: true };
 }

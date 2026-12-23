@@ -29,6 +29,7 @@ public class Users : IEndpointGroup
         groupBuilder.MapGet(GetMyFactFindVersion, "me/fact-find/versions/{number:int}").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyAdviceRecords, "me/advice-records").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyAdviceRecord, "me/advice-records/{adviceRecordId:guid}").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyAdviceDocument, "me/advice-records/{adviceRecordId:guid}/document").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfile, "me/risk-profile").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyRiskProfileAssessment, "me/risk-profile/assessments/{assessmentId:guid}")
             .RequireAuthorization(Policies.UsersMe);
@@ -81,6 +82,14 @@ public class Users : IEndpointGroup
     [EndpointDescription("One given advice record of the signed-in Customer as it was given, with each portfolio as it was recommended. Not the firm's notes about its own conduct, and no id of a person. A record in preparation or withdrawn is a 404. Any other role gets 404.")]
     public static async Task<Ok<MyAdviceRecordDto>> GetMyAdviceRecord(ISender sender, Guid adviceRecordId) =>
         TypedResults.Ok(await sender.Send(new GetMyAdviceRecordQuery(adviceRecordId)));
+
+    [EndpointSummary("Download advice I was given")]
+    [EndpointDescription("The PDF made for one given advice record of the signed-in Customer. A record that the Customer does not read, in preparation, withdrawn or another customer's, and one whose document is not made are a 404. Any other role gets 404.")]
+    public static async Task<IResult> GetMyAdviceDocument(ISender sender, Guid adviceRecordId)
+    {
+        var file = await sender.Send(new GetMyAdviceDocumentQuery(adviceRecordId));
+        return Results.File(file.Content, "application/pdf", file.FileName);
+    }
 
     [EndpointSummary("Get my due diligence particulars")]
     [EndpointDescription("The signed-in Customer's own particulars as the firm holds them, and what is still missing. Not the relationship, who wrote it or the row version. Any other role gets 404.")]

@@ -7,7 +7,8 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 
 namespace MyWealthV2.Application.Reports.Queries.GetReports;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister + ","
+                    + Policies.AdviceRead)]
 public record GetReportsQuery(string? Scope) : IRequest<IReadOnlyList<ReportCatalogDto>>;
 
 public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IReportRequestsRegistry registry)

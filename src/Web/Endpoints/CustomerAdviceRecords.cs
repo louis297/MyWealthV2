@@ -19,6 +19,7 @@ public class CustomerAdviceRecords : IEndpointGroup
         groupBuilder.MapPost(DiscardAdviceRecord, "{adviceRecordId:guid}/discard").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(GiveAdviceRecord, "{adviceRecordId:guid}/give").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(RecordAdviceDecision, "{adviceRecordId:guid}/decisions").RequireAuthorization(Policies.AdviceManage);
+        groupBuilder.MapPost(MakeAdviceDocument, "{adviceRecordId:guid}/document").RequireAuthorization(Policies.AdviceManage);
         groupBuilder.MapPost(WithdrawAdviceRecord, "{adviceRecordId:guid}/withdraw").RequireAuthorization(Policies.AdviceManage);
     }
 
@@ -93,5 +94,14 @@ public class CustomerAdviceRecords : IEndpointGroup
     {
         await sender.Send(command.For(customerId, adviceRecordId));
         return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Make the document of an advice record")]
+    [EndpointDescription("Has the PDF of a given record made, when it has none: it was given before the firm had the report, or its document failed. Takes no field. Returns the id of the execution; the file is there once it succeeded. 400 for a record that is not given or was withdrawn, for one whose document exists or is being made, and in a firm the report is not granted to.")]
+    public static async Task<IResult> MakeAdviceDocument(
+        ISender sender, Guid customerId, Guid adviceRecordId, MakeAdviceDocumentCommand? command = null)
+    {
+        var id = await sender.Send((command ?? new MakeAdviceDocumentCommand()).For(customerId, adviceRecordId));
+        return TypedResults.Accepted($"/reports/executions/{id}", new CreatedIdDto(id));
     }
 }

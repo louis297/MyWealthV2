@@ -36,7 +36,7 @@ public class GetAdviceRecordsTests : TestBase
         Names(line).ShouldBe(
         [
             "id", "customer", "status", "title", "givenOn", "givenBy", "recommendations", "profileMatches", "disclosure",
-            "decision", "replaced", "updatedAt"
+            "decision", "replaced", "document", "updatedAt"
         ]);
         line.GetProperty("id").GetGuid().ShouldBe(record);
         Names(line.GetProperty("customer")).ShouldBe(["id", "name"]);

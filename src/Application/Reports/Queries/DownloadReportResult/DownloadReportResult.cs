@@ -6,7 +6,8 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Reports.Queries.DownloadReportResult;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister + ","
+                    + Policies.AdviceRead)]
 public record DownloadReportResultQuery(Guid Id) : IRequest<ReportPdf>;
 
 public sealed record ReportPdf(byte[] Content);

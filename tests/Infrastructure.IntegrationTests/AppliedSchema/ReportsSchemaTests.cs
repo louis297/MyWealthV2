@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsTwelveReportsAndNoTenantGrants()
+    public async Task Apply_SeedsThirteenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -36,6 +36,14 @@ public class ReportsSchemaTests
                 "One stored custodian reconciliation of a safekeeping account: the custodian's position and the platform's quantity in each instrument, and what explains each difference.",
                 "Tenant",
                 """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("b84d2f17-5c3a-4e69-9a0d-7f1c6e2b3d45"),
+                "customer-advice-document",
+                "Advice Document",
+                "The advice a firm gave a Customer, as a document: what it covers, each recommendation with its reasons and risks, what it rests on, what it costs and the firm's disclosure.",
+                "Customer",
+                """["event"]""",
                 true),
             (
                 Guid.Parse("7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44"),

@@ -28,7 +28,8 @@ public class RegisterPermissionTests : TestBase
 
         (await Codes("/reports", officer)).ShouldBe(["due-diligence-register"]);
         (await Codes("/reports?scope=Tenant", officer)).ShouldBe(["due-diligence-register"]);
-        (await Get("/reports?scope=Customer", officer)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await Codes("/reports?scope=Customer", officer)).ShouldBeEmpty("no report of a Customer that names advice.read is granted");
+        (await Get("/reports?scope=Book", officer)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await Codes("/reports", world.TenantAdmin.AccessToken)).ShouldBe(
             ["customer-performance", "due-diligence-register", "fee-income"], ignoreOrder: true);
         (await Codes("/reports", world.AdviserToken.AccessToken)).ShouldBe(["customer-performance"]);

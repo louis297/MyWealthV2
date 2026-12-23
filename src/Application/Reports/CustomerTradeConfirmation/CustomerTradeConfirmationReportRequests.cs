@@ -18,6 +18,8 @@ public sealed class CustomerTradeConfirmationReportRequests(IApplicationDbContex
 
     public string Code => ReportCode;
 
+    public bool ReadsChoice => true;
+
     /// <summary>Never reached: the catalog row allows only the trigger <c>event</c>, so a request is 404 first (R1).</summary>
     public Task<ReportRequestBinding> BindManualAsync(JsonElement parameters, ReportCaller caller, CancellationToken cancellationToken) =>
         throw new InvalidOperationException("The Trade Confirmation is made by an event only.");

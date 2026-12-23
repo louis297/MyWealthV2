@@ -6,7 +6,8 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.Reports.Queries.GetReportExecution;
 
-[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister)]
+[Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead + "," + Policies.DueDiligenceRegister + ","
+                    + Policies.AdviceRead)]
 public record GetReportExecutionQuery(Guid Id) : IRequest<ReportExecutionDto>;
 
 public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)

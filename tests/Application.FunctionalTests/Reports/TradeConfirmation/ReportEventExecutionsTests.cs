@@ -180,7 +180,7 @@ public class ReportEventExecutionsTests : TestBase
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<ReportEventExecutions>();
-        return await service.QueueAsync(world.Tenant.Id, Code, world.Customer.Id, Snapshot, Key, readChoice, CancellationToken.None);
+        return await service.QueueAsync(world.Tenant.Id, Code, world.Customer.Id, Snapshot, Key, readChoice, null, CancellationToken.None);
     }
 
     internal static async Task<List<ReportExecution>> ExecutionsAsync(int tenantId)

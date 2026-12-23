@@ -44,7 +44,8 @@ public class Reports : IEndpointGroup
             Policies.ReportsCustomerRead,
             Policies.ReportsBookRead,
             Policies.ReportsTenantRead,
-            Policies.DueDiligenceRegister))
+            Policies.DueDiligenceRegister,
+            Policies.AdviceRead))
         .Build();
 
     public static void Map(RouteGroupBuilder groupBuilder)

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Reports.AdviserBalances;
 using MyWealthV2.Application.Reports.BankReconciliation;
 using MyWealthV2.Application.Reports.CustodianReconciliation;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Application.Reports.DueDiligenceRegister;
 using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
@@ -31,6 +32,10 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, BankReconciliationReportRequests>();
         services.AddScoped<IReportGenerator, BankReconciliationReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerAdviceDocumentReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerAdviceDocumentReportGenerator>();
+        services.AddScoped<AdviceDocumentSourceReader>();
 
         services.AddScoped<IReportRequests, CustomerFifReportRequests>();
         services.AddScoped<IReportGenerator, CustomerFifReportGenerator>();

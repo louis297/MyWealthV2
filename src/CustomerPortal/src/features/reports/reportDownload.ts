@@ -1,6 +1,15 @@
 /** Downloads the PDF of an execution that has succeeded. False when the server does not send it. */
-export async function downloadExecution(id: string): Promise<boolean> {
-  const response = await fetch(`/api/reports/executions/${id}/download`, { credentials: "include" });
+export function downloadExecution(id: string): Promise<boolean> {
+  return download(`/reports/executions/${id}/download`, "report.pdf");
+}
+
+/** customer-portal-advice C125: the PDF of one of the customer's own advice records. */
+export function downloadAdviceDocument(recordId: string): Promise<boolean> {
+  return download(`/users/me/advice-records/${recordId}/document`, `advice-${recordId.slice(0, 8)}.pdf`);
+}
+
+async function download(path: string, name: string): Promise<boolean> {
+  const response = await fetch(`/api${path}`, { credentials: "include" });
   if (!response.ok) {
     return false;
   }
@@ -9,7 +18,7 @@ export async function downloadExecution(id: string): Promise<boolean> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "report.pdf";
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   link.remove();

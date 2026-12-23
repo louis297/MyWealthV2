@@ -5,8 +5,8 @@ using Shouldly;
 
 namespace MyWealthV2.Application.UnitTests.Reports;
 
-/// <summary>Compliance-role R13: the Due Diligence Register names a permission of its own; every other report the two
-/// of its scope.</summary>
+/// <summary>Compliance-role R13: the Due Diligence Register and the Advice Document name a permission of their own; every
+/// other report the two of its scope.</summary>
 public class ReportPermissionsTests
 {
     [TestCase(ReportScopes.Tenant)]
@@ -15,6 +15,16 @@ public class ReportPermissionsTests
     {
         ReportPermissions.ReadPolicy("due-diligence-register", scope).ShouldBe(Policies.DueDiligenceRegister);
         ReportPermissions.CreatePolicy("due-diligence-register", scope).ShouldBe(Policies.DueDiligenceRegister);
+    }
+
+    // Advice-document R2.
+    [Test]
+    public void TheAdviceDocument_NamesAdviceRead()
+    {
+        ReportPermissions.ReadPolicy("customer-advice-document", ReportScopes.Customer).ShouldBe(Policies.AdviceRead);
+        ReportPermissions.ReadsSomeOf(ReportScopes.Customer, policy => policy == Policies.AdviceRead).ShouldBeTrue();
+        ReportPermissions.ReadsSomeOf(ReportScopes.Tenant, policy => policy == Policies.AdviceRead).ShouldBeFalse();
+        ReportPermissions.HidesRowsOf("customer-advice-document", policy => policy == Policies.ReportsCustomerRead).ShouldBeTrue();
     }
 
     [TestCase("bank-reconciliation", ReportScopes.Tenant, Policies.ReportsTenantRead, Policies.ReportsTenantCreate)]

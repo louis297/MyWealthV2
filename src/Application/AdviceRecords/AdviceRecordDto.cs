@@ -1,11 +1,13 @@
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.Portfolios;
+using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 namespace MyWealthV2.Application.AdviceRecords;
 
 /// <summary>Advice-records R37, R38: the staff item. While a record is in preparation what it rests on is that of the moment;
-/// once it is given it is what the record keeps.</summary>
+/// once it is given it is what the record keeps. <see cref="Document"/> is the file made for it (advice-document R31), or
+/// <c>null</c>.</summary>
 public sealed record AdviceRecordDto(
     Guid Id,
     string Status,
@@ -26,6 +28,7 @@ public sealed record AdviceRecordDto(
     AdviceDecisionDto? Decision,
     IReadOnlyList<AdviceDecisionDto> Decisions,
     AdviceWithdrawalDto? Withdrawn,
+    AdviceDocumentDto? Document,
     PersonRefDto? UpdatedBy,
     DateTimeOffset UpdatedAt,
     string RowVersion);

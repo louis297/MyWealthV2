@@ -1,12 +1,13 @@
 using MyWealthV2.Domain.AdviceRecords;
+using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Disclosure;
 
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// Advice-records R6, R7: the record of one piece of advice that a person of the firm gave, or is preparing to give, to one
-/// Customer. The platform recommends nothing: a person chose every portfolio, every action and every word (R5). No domain event
-/// (R47).
+/// Customer. The platform recommends nothing: a person chose every portfolio, every action and every word (R5). A give
+/// raises <see cref="AdviceRecordGiven"/>, and no other write raises an event (R47).
 /// </summary>
 public class AdviceRecord : BaseAuditableEntity
 {
@@ -209,6 +210,8 @@ public class AdviceRecord : BaseAuditableEntity
         {
             recommendation.Keep(basis);
         }
+
+        AddDomainEvent(new AdviceRecordGiven(TenantId, PublicId, givenAt));
     }
 
     /// <summary>R19, R32: why no decision of <paramref name="decidedOn"/> can be recorded, or null.</summary>
