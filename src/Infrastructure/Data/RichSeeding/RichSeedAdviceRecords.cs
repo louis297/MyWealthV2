@@ -2,6 +2,8 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.AdviceRecords;
+using MyWealthV2.Application.FactFinds;
+using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.Portfolios.Commands.LinkAssignmentAdvice;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
@@ -15,6 +17,8 @@ namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 /// </summary>
 public static class RichSeedAdviceRecords
 {
+    private const string Currency = "NZD";
+
     public const string AssignmentNote = "Sample data: the customer chose this portfolio and asked for no advice.";
 
     public static async Task RunAsync(
@@ -52,8 +56,10 @@ public static class RichSeedAdviceRecords
             RowVersion = version
         }, cancellationToken);
 
-        // The second is set to Balanced: a departure with its reason, which waits for the Customer's decision.
+        // The second is set to Balanced: a departure with its reason, which waits for the Customer's decision, and a record being
+        // written. It is the one of the three whose fact find names goals, so both hold a projection (goal-projections R40).
         var second = new Writer(services, actor, directory, accounts[1], window.RunDay);
+        var goals = await second.GoalsAsync(2, cancellationToken);
         var departure = await second.OpenAsync(new OpenAdviceRecordCommand
         {
             Title = "A small part of your savings in United States shares",
@@ -64,7 +70,7 @@ public static class RichSeedAdviceRecords
                 {
                     Action = nameof(AdviceAction.Assign),
                     PortfolioId = equities,
-                    GoalIds = await second.GoalsAsync(1, cancellationToken),
+                    GoalIds = [goals[0]],
                     Reasons = "This part of your savings is for retirement, and you hold no shares outside New Zealand.",
                     Benefits = "Higher expected growth on this part, and companies you cannot buy in New Zealand.",
                     Risks = "The value can fall by a third or more in a bad year, and it moves with the United States dollar.",
@@ -72,6 +78,15 @@ public static class RichSeedAdviceRecords
                     DepartureReason = "Your risk profile is Balanced, and our firm states this portfolio for Growth. It would be about a tenth of what you own."
                 }
             ],
+            Projections = await second.ProjectionsAsync(new GoalProjectionBody
+            {
+                GoalId = goals[0],
+                Currency = Currency,
+                AccountIds = [accounts[1].Id],
+                ContributionPerYear = await second.SavingsPerYearAsync(cancellationToken),
+                ReturnProfile = "Balanced",
+                SpendingYears = 25
+            }, cancellationToken),
             OtherAdvice = "Keep three months of spending at the bank before you add to this account.",
             Conduct = new AdviceConductBody
             {
@@ -83,7 +98,30 @@ public static class RichSeedAdviceRecords
         await actor.SendAsync(
             second.Adviser, new LinkAssignmentAdviceCommand { AdviceNote = AssignmentNote }.For(accounts[1].Id), cancellationToken);
 
-        // The third is set to Aggressive: advice, the review that replaces it and says Keep, and a record being written.
+        await second.OpenAsync(new OpenAdviceRecordCommand
+        {
+            Title = "Income from New Zealand companies",
+            Scope = Scope(window.RunDay.AddDays(-1)),
+            Recommendations =
+            [
+                new AdviceRecommendationBody
+                {
+                    Action = nameof(AdviceAction.Assign),
+                    PortfolioId = income,
+                    Reasons = "You asked for some income in New Zealand dollars.",
+                    Risks = "All of it is in the shares of three companies, so the value can fall a long way."
+                }
+            ],
+            Projections = await second.ProjectionsAsync(new GoalProjectionBody
+            {
+                GoalId = goals[1],
+                Currency = Currency,
+                OtherAmount = 25_000m,
+                ReturnProfile = "Growth"
+            }, cancellationToken)
+        }, cancellationToken);
+
+        // The third is set to Aggressive: advice, and the review that replaces it and says Keep.
         var third = new Writer(services, actor, directory, accounts[2], window.RunDay);
         var start = await third.OpenAsync(new OpenAdviceRecordCommand
         {
@@ -134,22 +172,6 @@ public static class RichSeedAdviceRecords
             third.Adviser,
             new LinkAssignmentAdviceCommand { RecommendationId = await third.RecommendationAsync(review, cancellationToken) }.For(accounts[2].Id),
             cancellationToken);
-
-        await third.OpenAsync(new OpenAdviceRecordCommand
-        {
-            Title = "Income from New Zealand companies",
-            Scope = Scope(window.RunDay.AddDays(-1)),
-            Recommendations =
-            [
-                new AdviceRecommendationBody
-                {
-                    Action = nameof(AdviceAction.Assign),
-                    PortfolioId = income,
-                    Reasons = "You asked for some income in New Zealand dollars.",
-                    Risks = "All of it is in the shares of three companies, so the value can fall a long way."
-                }
-            ]
-        }, cancellationToken);
     }
 
     /// <summary>What the Adviser of one Customer writes.</summary>
@@ -200,6 +222,21 @@ public static class RichSeedAdviceRecords
                 .Select(statement => statement.Goal.PublicId)
                 .Take(count)
                 .ToListAsync(cancellationToken));
+
+        public async Task<decimal?> SavingsPerYearAsync(CancellationToken cancellationToken) =>
+            (await actor.SendAsync(Adviser, new GetCustomerFactFindQuery(_customer), cancellationToken)).Situation?.SavingsPerYear?.Amount;
+
+        /// <summary>The projection, or none when the firm assumes no return for its risk profile: a Tenant that wrote its own
+        /// assumptions before the seed may have none, and a record with such a projection cannot be given.</summary>
+        public async Task<List<GoalProjectionBody?>> ProjectionsAsync(GoalProjectionBody projection, CancellationToken cancellationToken)
+        {
+            var tenant = await ReadAsync(db => db.Tenants
+                .Where(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode)
+                .Select(row => row.PublicId)
+                .SingleAsync(cancellationToken));
+            var assumptions = await actor.SendAsync(Adviser, new GetProjectionAssumptionsQuery(tenant), cancellationToken);
+            return assumptions.Returns.Any(row => row.Profile == projection.ReturnProfile) ? [projection] : [];
+        }
 
         private async Task<T> ReadAsync<T>(Func<ApplicationDbContext, Task<T>> read)
         {
