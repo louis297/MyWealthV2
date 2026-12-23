@@ -91,6 +91,10 @@ public interface IBatchReportRequests : IScheduledReportRequests
 /// </summary>
 public interface IEventReportRequests : IReportRequests
 {
+    /// <summary>Advice-document R8: whether a handler reads the choice of a Customer before it has the report made. A report
+    /// that says no is made for every Customer, and nobody turns it on or off for one.</summary>
+    bool ReadsChoice { get; }
+
     /// <summary>R27: the report's own check before a failed execution of an event is made again; throws a validation
     /// failure at <c>Status</c> to refuse it.</summary>
     Task EnsureCanRetryAsync(ReportExecution execution, CancellationToken cancellationToken);
