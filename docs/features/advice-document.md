@@ -43,7 +43,7 @@ related:
 
 # Advice document
 
-Item **AD8** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), step 8 of its §9: "the advice document". It writes the roadmap's **Q18** as rules, and answers the four points of the item's "Also decide". It builds on [advice-records.md](advice-records.md) (AD4; landed 2026-12-23), whose give it listens to, on [advice-disclosure.md](advice-disclosure.md) (AD7; accepted 2026-12-23, not landed), whose texts it prints, and on the report made by an event of [trade-confirmation.md](trade-confirmation.md).
+Item **AD8** of [advice-roadmap.md](../roadmaps/advice-roadmap.md), step 8 of its §9: "the advice document". It writes the roadmap's **Q18** as rules, and answers the four points of the item's "Also decide". It builds on [advice-records.md](advice-records.md) (AD4; landed 2026-12-23), whose give it listens to, on [advice-disclosure.md](advice-disclosure.md) (AD7; accepted and landed 2026-12-23), whose texts it prints, and on the report made by an event of [trade-confirmation.md](trade-confirmation.md).
 
 Today a Customer reads the advice they were given on a page of the Customer Portal. They have nothing to keep: no file that says what the firm advised on that day, what it rested on, what it costs and who the firm is. The firm has the record, and no paper of it.
 
@@ -510,7 +510,7 @@ One glossary term is new, in [glossary.md](../glossary.md): **Advice document**.
 
 ### Found while writing
 
-- **The roadmap says "AD7 and AD9 each add a section when they land".** AD7 is accepted and not landed, so this spec is built after it and holds its part (point 1). AD9 has no spec, and R42 names its place.
+- **The roadmap says "AD7 and AD9 each add a section when they land".** AD7 landed on 2026-12-23, before this spec was built, so this spec holds its part (point 1). AD9 has no spec, and R42 names its place.
 - **The trade confirmation is made by an event and is an automatic report.** Its spec ties the two: "a report made by an event is an automatic report" (trade-confirmation R28). This one is the first that is not, so the event side gains a second answer (R8), and report-batches R31, R32 and R35 are narrowed.
 - **A Customer-scoped execution is visible to its Customer** (reports R5). For this report that would let a Customer keep downloading the document of a withdrawn record. The report's own permission closes the report routes to a Customer, and one route of the record opens the file (point 10).
 - **A ComplianceOfficer holds no `reports.customer.read`.** With `advice.read` as the report's permission the role reads the document of a record that it can read.
@@ -524,7 +524,7 @@ One glossary term is new, in [glossary.md](../glossary.md): **Advice document**.
 
 ### Found at acceptance
 
-- **Two accepted specs wait to be built, in an order.** [advice-disclosure.md](advice-disclosure.md) first, then this one. The README names both as open, in that order.
+- **Two accepted specs waited to be built, in an order.** [advice-disclosure.md](advice-disclosure.md) first, then this one. It landed on 2026-12-23.
 - **trade-confirmation had no History section.** It was changed by no later spec until this one. It gets a §15.
 - **reports-roadmap has no history table.** Its principle P11 names the advice document in its own row.
 - **The script is `0100` after `0099`**, which is not written yet either; each number is the next free one when it is built.

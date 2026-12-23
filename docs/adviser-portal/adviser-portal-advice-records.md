@@ -54,7 +54,7 @@ Backend prerequisites (landed):
 - `adviceRecordId` on `POST /orders` and `adviceRecord` on the order item (advice-assignments R21, R22).
 - `GET /portfolios`, `GET /accounts?customerId=` and `GET /users/customers/{customerId}/risk-profile`, which exist.
 
-Accepted and not landed ([advice-disclosure.md](../features/advice-disclosure.md), 2026-12-23): the item of an advice record will carry `disclosure`, `missing` of a record in preparation may hold `Disclosure` in a Tenant whose disclosure setting is on, and a give may then answer 400 `disclosure_required`. No rule of this spec changes for them. The page has no words for `Disclosure` until the portal spec of the disclosure pages, and "Give" stays disabled while the name is there (AR4, AR7), so that setting stays off for a firm that works in the portal (advice-disclosure §9).
+Accepted and landed ([advice-disclosure.md](../features/advice-disclosure.md), 2026-12-23): the item of an advice record carries `disclosure`, `missing` of a record in preparation may hold `Disclosure` in a Tenant whose disclosure setting is on, and a give may then answer 400 `disclosure_required`. No rule of this spec changes for them. The page has no words for `Disclosure` until the portal spec of the disclosure pages, and "Give" stays disabled while the name is there (AR4, AR7), so that setting stays off for a firm that works in the portal (advice-disclosure §9).
 
 Session stays the BFF cookie. All calls go through `/api`.
 
@@ -433,3 +433,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. No row changed |
 | 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): "Backend prerequisites" names `disclosure` on the item, `Disclosure` in `missing` and `disclosure_required`. No page rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-document.md](../features/advice-document.md): "The page of a record" gains the line "Document", and the acceptance table the rows AR27 and AR28. "Still open" loses the document. Accepted, not landed |
+| 2026-12-23 | [advice-disclosure.md](../features/advice-disclosure.md): the backend named in the rows above landed. No page rule changed |

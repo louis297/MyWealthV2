@@ -1151,25 +1151,25 @@ An assignment that follows advice (accepted and landed 2026-12-23; [features/adv
 Invariants: a line belongs to one assignment and its Tenant, holds a recommendation, a note or both, is added only to an Active assignment and is never changed or removed; an assignment removed since that spec landed has a time and a kind, and an Active one has neither; `AdviceStatus` and `AdviceGate.Check` read what they are given and nothing else. That a recommendation is of the account's Customer, that its record is in force and that a recommendation for a new account serves one account are held by Application. No domain event is added.
 
 
-### 8.46 Disclosure for advice (accepted 2026-12-23, not landed — advice-disclosure slice)
+### 8.46 Disclosure for advice (accepted and landed 2026-12-23 — advice-disclosure slice)
 
 Feature spec: [features/advice-disclosure.md](features/advice-disclosure.md) §5. What a firm tells a Customer about itself and its advice, who was given it, and what follows for an advice record.
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `DisclosureStatementVersion` | Aggregate, per Tenant and number | `Number` from 1, `ChangeNote`, its sections, when it was written. `Write(tenant, number, content, previous, at)` sets `ChangedIn` of each section from the version before. Never changed |
+| `DisclosureStatementVersion` | Aggregate, per Tenant and number | `Number` from 1, `ChangeNote`, its sections, when it was written. `Write(tenantId, content, previous)` takes the next number and sets `ChangedIn` of each section from the version before. Never changed |
 | `DisclosureStatementSection` | Entity, child | `Section`, `Text`, `ChangedIn`, the number of the version that last changed the section materially |
-| `DisclosureStatementContent` | Value | What a write carries: the texts, the sections a person names as materially changed, the change note. `Refusals(previous)` holds the shape with every message |
+| `DisclosureStatementContent` | Value | What a write carries: the texts, the sections a person names as materially changed, the change note. `Refusals()` holds the shape with every message |
 | `AdviserStatementVersion` | Aggregate, per Adviser and number | `FinancialAdviser`, `Reliability`, `ChangedIn`, who wrote it with the name, when. Never changed |
 | `DisclosureLine` | Aggregate, none, one or many per Customer | `GivenOn`, `Channel`, `InWriting`, `WrittenOffered`, the statement version or none with its sections, the adviser statement version or none with the name kept, `Note`, who recorded it with the name, when; the acknowledgement; the withdrawal. `Record`, `Acknowledge`, `Withdraw` |
-| `DisclosureState` | Value | The state of each section, of the adviser statement and of the two stages. `DisclosureStates.Of(statementVersions, adviserVersions, lines, day)` is a pure function |
+| `DisclosureState` | Value | The state of each section, of the adviser statement and of the two stages. `DisclosureStates.Of(statementVersions, adviserVersions, lines, day)` is a pure function, of the moment when it is given no day, and so is `FeeScheduleChangedOn(lines, firstDays)` |
 | `DisclosureSection` | Enum | `Products`, `Limits`, `Reliability`, `Fees`, `Conflicts`, `Complaints`, `Duties`. `StageOf(section)` |
 | `DisclosureStage` | Enum | `NatureAndScope`, `Advice` |
 | `SectionState` | Enum | `NotGiven`, `Given`, `Changed` |
 | `AdviserStatementState` | Enum | `NoStatement`, `NotGiven`, `Given`, `Changed` |
 | `StageState` | Enum | `Complete`, `Incomplete` |
 | `DisclosureSettings` | Value object, on `Tenant` | `AdviceNeedsDisclosure`. `Tenant.Disclosure`, `SetDisclosure`; `Create` gives `false` |
-| `DisclosureGate` | Static | `Check(settings, stateOnTheDay, stateNow)`: nothing, or the part of the gate that failed. A pure function |
+| `DisclosureGate` | Static | `Check(settings, onTheDay, now)`: nothing, or a `DisclosureGateFailure`, the part of the gate that failed with the sections it names. A pure function |
 | `AdviceRecord.DisclosureState` | Member (§8.45) | The state of the first stage as of the given day, set by the give and never changed; `null` in preparation. `Needs(basis)` returns `AdviceGap.Disclosure` when the setting is on and the stage is `Incomplete` |
 
 Invariants: no version of either kind is changed or deleted, and `ChangedIn` is from 1 to the number of its version; a line and its Customer are of one Tenant, it has a section or an adviser statement, and its sections have a text in its version; `WrittenOffered` is set exactly when `InWriting` is `false`; nothing of a line changes after it is recorded, an acknowledgement is set at most once on a line in force and not before `GivenOn`, and a line is withdrawn at most once; `DisclosureStates.Of` and `DisclosureGate.Check` read what they are given and nothing else. That a version is of the Tenant, that a named Adviser is of the Tenant and that `GivenOn` is not before a version was written are held by Application. No domain event.
@@ -1332,3 +1332,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-23 | An assignment that follows advice landed (§8.45; [features/advice-assignments.md](features/advice-assignments.md)) as written, with `RecommendationState`, `AdviceLinkEntry` and `AdviceGateFailure` |
 | 2026-12-23 | Disclosure for advice (§8.46): `DisclosureStatementVersion` with its sections, `AdviserStatementVersion`, `DisclosureLine`, `DisclosureState` with five enums, `DisclosureSettings` on `Tenant`, `DisclosureGate`; §8.45: `AdviceRecord.DisclosureState` and `AdviceGap.Disclosure`. Accepted, not landed. No event ([features/advice-disclosure.md](features/advice-disclosure.md)) |
 | 2026-12-23 | The advice document (§6, §8.45, §11): the domain event `AdviceRecordGiven`, raised by `AdviceRecord.Give`, with values only; a thirteenth catalog row `customer-advice-document`, scope `Customer`, made by an event only; the event side of a report says whether it reads the choice of a Customer. No entity and no member of an entity. Accepted, not landed ([features/advice-document.md](features/advice-document.md)) |
+| 2026-12-23 | Disclosure for advice landed (§8.46; [features/advice-disclosure.md](features/advice-disclosure.md)) as written, with `AdviserStatementContent`, `DisclosureLineContent` and `DisclosureGateFailure` |

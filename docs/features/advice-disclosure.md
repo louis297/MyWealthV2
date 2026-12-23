@@ -57,7 +57,7 @@ It gives no disclosure by itself: the platform sends nothing, and a person recor
 
 New: the tables `DisclosureStatementVersions`, `DisclosureStatementSections`, `AdviserStatementVersions`, `DisclosureLines` and `DisclosureLineSections`, one column on `Tenants` and one on `AdviceRecords` (one script); fourteen routes (§8); fields on the tenant item and on the item and the lists of an advice record; one problem code, `disclosure_required`; four glossary terms. No permission, domain event, outbox event, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-23), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance; the parts marked "with the code" change when it lands. It names the give, the item and the tables of [advice-records.md](advice-records.md), which has landed.
+**Status is `accepted` (2026-12-23), landed 2026-12-23.** It is a build contract. Where the code and its tests are: §12. The twenty-four points of §11 were confirmed as recommended on 2026-12-23. The docs listed in §13 were changed with the acceptance, and the parts marked "with the code" when it landed. What building it found is in §11, "Found while building". It names the give, the item and the tables of [advice-records.md](advice-records.md), which has landed.
 
 Nothing in this spec claims that a text of a disclosure statement holds what the regulations ask for, that a Customer who reads `Complete` was given disclosure in time, or that a firm which turns the setting on meets the Financial Markets Conduct Act 2013 or its regulations (roadmap P1, P6). A state says what people of the firm wrote and recorded.
 
@@ -307,21 +307,21 @@ Policies: none added. `tenants.manage` writes the statement and the setting; `ad
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `DisclosureStatementVersion` | aggregate (new), per Tenant and number | Tenant, `Number`, `ChangeNote`, its sections, when it was written. `Write(tenant, number, content, previous, at)` holds R8 and R9: it sets `ChangedIn` of each section from the version before. Never changed |
+| `DisclosureStatementVersion` | aggregate (new), per Tenant and number | Tenant, `Number`, `ChangeNote`, its sections, when it was written. `Write(tenantId, content, previous)` holds R8 and R9: it takes the next number and sets `ChangedIn` of each section from the version before. Never changed |
 | `DisclosureStatementSection` | entity (new), child | `Section`, `Text`, `ChangedIn` |
-| `DisclosureStatementContent` | value (new) | What a write carries. `Refusals(previous)` holds the shape of R6, R8 and R9 with every message |
+| `DisclosureStatementContent` | value (new) | What a write carries. `Refusals()` holds the shape of R6, R8 and R9 with every message. `AdviserStatementContent` and `DisclosureLineContent` do the same for R13 and for R18 and R19 |
 | `AdviserStatementVersion` | aggregate (new), per Adviser and number | Tenant, the Adviser, `Number`, `FinancialAdviser`, `Reliability`, `ChangedIn`, who wrote it with the name, when. `Write(…)` holds R14. Never changed |
 | `DisclosureLine` | aggregate (new), none, one or many per Customer | Tenant, Customer, `GivenOn`, `Channel`, `InWriting`, `WrittenOffered`, the statement version or none with its sections, the adviser statement version or none with the name kept, `Note`, who recorded it with the name, when; the acknowledgement; the withdrawal. `Record(…)` holds the shape of R18 and R19. `Acknowledge(…)` holds R21. `Withdraw(by, at, note)` holds R22 |
-| `DisclosureState` | value (new) | The state of each section, of the adviser statement and of the two stages. `DisclosureStates.Of(statementVersions, adviserVersions, lines, day)` is R25 to R27 and R29. A pure function |
+| `DisclosureState` | value (new) | The state of each section, of the adviser statement and of the two stages. `DisclosureStates.Of(statementVersions, adviserVersions, lines, day)` is R25 to R27 and R29, and `FeeScheduleChangedOn(lines, firstDays)` is R28. Pure functions |
 | `DisclosureSection` | enum (new) | `Products`, `Limits`, `Reliability`, `Fees`, `Conflicts`, `Complaints`, `Duties`. `StageOf(section)` is R7 |
 | `DisclosureStage` | enum (new) | `NatureAndScope`, `Advice` |
 | `SectionState` | enum (new) | `NotGiven`, `Given`, `Changed` |
 | `AdviserStatementState` | enum (new) | `NoStatement`, `NotGiven`, `Given`, `Changed` |
 | `StageState` | enum (new) | `Complete`, `Incomplete` |
 | `DisclosureSettings` | value object (new), on `Tenant` | `AdviceNeedsDisclosure`. `Tenant.Disclosure` and `SetDisclosure(settings)`; `Tenant.Create` gives `false` |
-| `DisclosureGate` | static (new) | `Check(settings, stateOnTheDay, stateNow)` returns nothing, or the part of R32 that failed. A pure function |
+| `DisclosureGate` | static (new) | `Check(settings, onTheDay, now)` returns nothing, or a `DisclosureGateFailure`: the part of R32 that failed, with the sections it names. A pure function |
 | `DisclosureRequiredException` | problem (new) | `Kind = Rule`, which answers 400, code `disclosure_required` (R32) |
-| `AdviceRecord` | aggregate (existing) | `DisclosureState`, set by the give and never changed. `Give(…)` takes it with the basis. `Needs(basis)` returns `AdviceGap.Disclosure` when the basis says that the setting is on and the stage is `Incomplete` |
+| `AdviceRecord` | aggregate (existing) | `DisclosureState`, set by the give and never changed. `Give(…)` takes it with the basis. `Needs(basis)` returns `AdviceGap.Disclosure` when the basis says that the setting is on and the stage is `Incomplete`. `GiveRefusals` leaves it out: the gate answers for it |
 | `AdviceGap` | enum (existing) | Gains `Disclosure` |
 | `AdviceChannel` | enum (existing) | Unchanged. A line and an acknowledgement use it |
 | `User`, `AdvisoryFeeSchedule` | — | Unchanged |
@@ -402,7 +402,7 @@ Where each rule lives:
 | --- | --- |
 | The shape of a statement, and `changedIn` (R6, R8, R9) | `DisclosureStatementContent.Refusals` and `DisclosureStatementVersion.Write` in Domain; the validator reports what they refuse |
 | The shape of a line (R18, R19) | `DisclosureLine.Record` in Domain. The handler adds what needs a read: the versions, the Adviser, and the days the versions were written |
-| The state (R25 to R29) | `DisclosureStates.Of` in Domain. One reader in Application, `DisclosureReader`, loads the versions of the statement, the versions of the Adviser's statement and the lines in force of a Customer, and hands them over with a day. The read of a Customer's disclosures, the read of an advice record and the give all call it, so the three never disagree |
+| The state (R25 to R29) | `DisclosureStates.Of` in Domain. One reader in Application, `DisclosureMoment`, loads the versions of the statement, the versions of the Advisers' statements and the lines of the Customers asked for, and hands them over with a day. The read of a Customer's disclosures, the read of an advice record and the give all call it, so the three never disagree |
 | The gate (R32) | `DisclosureGate.Check` in Domain, called by `GiveAdviceRecord` with the Tenant's setting, the state as of `givenOn` and the state of the moment. `AdviceBasis` (advice-records §5) gains the two states and the setting, so `Needs` and the give read the same thing |
 | The fee schedules of a day (R12, R28) | The reader that `GET /accounts/{accountId}/advisory-fee-schedule` uses, asked for every currency of the Tenant and one day |
 | The firm's name (R37) | The reader of the firm details that the reports use (customer-statement R29) |
@@ -621,25 +621,7 @@ Until they land:
 
 ## 10. Tests
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `Disclosure/DisclosureStatementVersionTests` | R6, R8, R9: a first version with some sections and with none; `changedIn` of a first text is the version, named or not; a new text that is not named keeps the earlier `changedIn`; a named section with the same text gets the new number; a section that loses its text and gets one again is changed; a name with no text, a name twice, a section twice and a text of 4,001 characters are refused |
-| Domain.UnitTests | `Disclosure/AdviserStatementVersionTests` | R13, R14: version 1 is always changed; `material` `false` keeps `changedIn`; `true` moves it; the bounds of `reliability` |
-| Domain.UnitTests | `Disclosure/DisclosureLineTests` | R18 to R22: a line with sections, with an adviser, with both, with neither; `writtenOffered` with each value of `inWriting`; an acknowledgement once, a second refused, a day before `givenOn` refused; a withdrawal once; no acknowledgement after a withdrawal |
-| Domain.UnitTests | `Disclosure/DisclosureStateTests` | R25 to R29: each of the three states of a section; a line of an older version counts while `changedIn` is not above it; a withdrawn line counts for nothing; a section with no text is not listed; each of the four states of the adviser statement, and a line that names another Adviser; a stage with no text is `Incomplete`; the first stage needs the adviser statement and the second does not; as of a day, a later line and a later version are not seen, and version 0 on that day gives `Incomplete` |
-| Domain.UnitTests | `Disclosure/DisclosureGateTests` | R32: with the setting off nothing fails; with it on, each of the five details, in the order of the rule; complete now and incomplete on the day gives the detail of the day |
-| Domain.UnitTests | `Entities/TenantDisclosureSettingsTests`; `AdviceRecords/AdviceRecordGapsTests` | R30: a new Tenant has `false`. R32: `Disclosure` is in `Needs` only with the setting on and an incomplete stage, and it is the last name |
-| Infrastructure.IntegrationTests | `AppliedSchema/AdviceDisclosureSchemaTests` | §6: a second row of one section in a version is refused; a line with neither version, a line with `WrittenOffered` and `InWriting` 1, a half acknowledgement, an acknowledgement before `GivenOn` and a half withdrawal are refused; a line whose `TenantId` is not its Customer's is refused; every Tenant has 0; `DisclosureState` is null on every advice record that exists, and a value on a record in preparation is refused. `TenantCompositeKeysSchemaTests` covers the new tables |
-| Application.FunctionalTests | `Disclosure/DisclosureStatementTests` | R1, R5, R8 to R12, R35: no Bearer → 401 not 302; a Customer → 403; a TenantAdmin, an Adviser and a ComplianceOfficer read their own Tenant and get 403 on the write and 404 on another Tenant; a SystemAdmin writes versions 1 to 3 of §1.1; version 0 reads as §8.1 says; a stale `replaces` → 409, and two writes at once store one; a version read by its number, and 404 for 0 and for an unknown one; `advisoryFeeSchedules` gives the row that applies today for each currency, and not a pending one |
-| Application.FunctionalTests | `Disclosure/AdviserStatementTests` | R1, R13 to R16: a TenantAdmin writes and reads; an Adviser, a ComplianceOfficer and a SystemAdmin → 403; an Adviser of another Tenant, a TenantAdmin's id and a Customer's id → 404; the versions and `changedIn`; a stale `replaces` → 409; `GET /users/me/adviser-statement` for an Adviser with none and with one, and 404 for the other roles |
-| Application.FunctionalTests | `Disclosure/DisclosureLineTests` | R1, R4, R17 to R23, R37: the two lines of §1.1; each 400 of §8.2 for a line; an Adviser who names another Adviser → 400, and a TenantAdmin who does → 201; a `givenOn` before the day a version was written → 400; an earlier version than the current one is taken; the acknowledgement and its second try; the withdrawal and its second try; another Adviser's Customer and another Tenant's → 404; a ComplianceOfficer reads and gets 403 on the three writes; a Disabled Customer is written as any other; the line reads the texts of its own version after a later version was written |
-| Application.FunctionalTests | `Disclosure/CustomerDisclosuresTests` | R24 to R29, R36: the states of §8.1 after each step of §1.1; a material version makes `Fees` read `Changed` with its `changes`, and a version that is not material changes nothing; a reassignment of the Customer gives `NotGiven` for the adviser statement; an Adviser with no statement gives `NoStatement`; `feeScheduleChangedOn` after a new schedule comes into effect; a withdrawn line is listed and counts for nothing |
-| Application.FunctionalTests | `Disclosure/MyDisclosuresTests` | R38: a Customer reads the lines in force and one of them without the fields of R38; a withdrawn line → 404 and is not listed; another Customer's → 404; a caller of another role → 404; no state in any answer |
-| Application.FunctionalTests | `AdviceRecords/AdviceRecordDisclosureTests` | R31 to R34: `disclosure` on a record in preparation follows the lines; with the setting off a give is taken and keeps `Incomplete`; with it on, `missing` holds `Disclosure` and the give answers `disclosure_required` with each detail; a line dated after `givenOn` does not count; after the lines, the give is taken and keeps `Complete`; a later withdrawal of the line and a later material version leave the given record as it was; a record given before the setting keeps what it has; the filter `disclosure` of both lists; the Customer's own read of a record has no `disclosure`; a record whose own `missing` is not empty answers as before, and not `disclosure_required` |
-| Application.FunctionalTests | `Tenants/TenantDisclosureSettingsTests` | R30: the item carries `false` on create; a write replaces it; a write without `disclosure` leaves it; each wrong shape → 400 `errors.Disclosure`; a write of `advice` alone leaves `disclosure` |
-| Application.FunctionalTests | `Disclosure/DisclosurePrivacyTests` | R40: the logs of a write of an adviser statement, of a line, of an acknowledgement and of a withdrawal, each for a success and for a 400, hold no `reliability` and no note |
-
-The partitions are `Disclosure`, `AdviceRecords` and `Tenants`. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
+The tests are the executable form of §4; §12 says where each part is tested. The partitions are `Disclosure`, `AdviceRecords` and `Tenants`. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -759,6 +741,15 @@ Four glossary terms are new, in [glossary.md](../glossary.md): **Disclosure stat
 - **The page of an advice record names every entry of `missing` in words** (adviser-portal-advice-records AR4). Its "Backend prerequisites" now say that it has none for `Disclosure`, and why the setting stays off until the portal spec.
 - **The roadmap's §1.1 says that the firm details hold nothing about a complaints process.** That row changes with the code.
 
+### Found while building
+
+- **A give has two answers for one gap.** `missing` names `Disclosure` from the state of the moment, and the give looks at the day of the advice. So a record whose `missing` is empty can still be refused, when the disclosure was given after the day a person types, and the detail then says so (R32).
+- **The Customer's list of advice records had the line of the staff lists.** It has a line of its own now, without `disclosure` (R31, R38). Its other fields are as before.
+- **A list of advice records works out what every record in preparation rests on**, also one with no recommendation: the state of the disclosure is on each line. It reads the versions, the statements and the lines once for the page and not once per record.
+- **An acknowledgement and a withdrawal that meet another write of the same line are tried again** on what is stored then. So of several at once one is stored, and the others get the 400 of R21 or R22, never a 409: no token of a line is on a route.
+- **The advisory fee schedules of a day have one reader**, `AdvisoryFeeScheduleReader`, which the read of an account's schedule uses too (R12).
+- **[database-design.md](../database-design.md) §11.43 had the two values of `DisclosureState` the other way round.** They are in the order of §5: 0 `Complete`, 1 `Incomplete`.
+
 Still open, not this slice:
 
 - The pages, in three portal specs (point 1), and the rich seed with them
@@ -777,28 +768,26 @@ Still open, not this slice:
 
 ---
 
-## 12. Suggested commits
+## 12. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour: a red commit, then a green one.
-
-1. The script for the five tables and the two columns (§6)
-2. The disclosure statement: its write, `changedIn`, and its two reads with the fee schedules (R5 to R12, R35)
-3. The adviser statement: its write and its three reads (R13 to R16)
-4. A disclosure line: record, and the read of one line (R17 to R20, R37)
-5. The acknowledgement and the withdrawal (R21, R22)
-6. The state in the domain, and the read of a Customer's disclosures (R24 to R29, R36)
-7. The Customer's own reads (R38)
-8. The disclosure setting of a Tenant on its item and its writes (R30)
-9. `disclosure` on an advice record and on the lists, with the filter, kept at the give (R31, R34)
-10. The gate, `Disclosure` in `missing`, and `disclosure_required` (R32, R33)
-11. Privacy: no `reliability` and no note in a log (R40)
-12. Land the spec: the docs of §13
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script (§6) | `database/schema/0099_advice_disclosure.sql`; `src/Infrastructure/Data/Configurations/DisclosureConfiguration.cs`, `AdviceRecordConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/AdviceDisclosureSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The disclosure statement (R5 to R12, R35) | `src/Domain/Entities/DisclosureStatementVersion.cs`; `src/Domain/Disclosure/DisclosureStatementContent.cs`, `DisclosureSections.cs`; `src/Application/Disclosure/WriteDisclosureStatement.cs`, `GetDisclosureStatement.cs`, `DisclosureReader.cs`; `src/Web/Endpoints/DisclosureStatements.cs` | unit `Disclosure/DisclosureStatementVersionTests.cs`; functional `Disclosure/DisclosureStatementTests.cs` |
+| The adviser statement (R13 to R16) | `src/Domain/Entities/AdviserStatementVersion.cs`; `src/Domain/Disclosure/AdviserStatementContent.cs`; `src/Application/Disclosure/WriteAdviserStatement.cs`, `GetAdviserStatement.cs`; `src/Web/Endpoints/AdviserStatements.cs` | unit `Disclosure/AdviserStatementVersionTests.cs`; functional `Disclosure/AdviserStatementTests.cs` |
+| A line, its acknowledgement and its withdrawal (R17 to R23, R37) | `src/Domain/Entities/DisclosureLine.cs`; `src/Domain/Disclosure/DisclosureLineContent.cs`; `src/Application/Disclosure/RecordDisclosureLine.cs`, `AcknowledgeDisclosureLine.cs`, `WithdrawDisclosureLine.cs`, `DisclosureLineWrites.cs`, `DisclosureLineReader.cs`, `GetCustomerDisclosureLine.cs`; `src/Web/Endpoints/CustomerDisclosures.cs` | unit `Disclosure/DisclosureLineTests.cs`; functional `Disclosure/DisclosureLineTests.cs` |
+| What a Customer has been given (R24 to R29, R36) | `src/Domain/Disclosure/DisclosureStates.cs`, `DisclosureState.cs`; `src/Application/Disclosure/DisclosureMoment.cs`, `GetCustomerDisclosures.cs` | unit `Disclosure/DisclosureStateTests.cs`; functional `Disclosure/CustomerDisclosuresTests.cs` |
+| The Customer's own reads (R38) | `src/Application/Disclosure/GetMyDisclosures.cs`, `MyDisclosureDto.cs`; `src/Web/Endpoints/Users.cs` | functional `Disclosure/MyDisclosuresTests.cs` |
+| The setting (R30) | `src/Domain/Disclosure/DisclosureSettings.cs`; `src/Domain/Entities/Tenant.cs`; `src/Application/Tenants/DisclosureRule.cs` | unit `Entities/TenantDisclosureSettingsTests.cs`; functional `Tenants/TenantDisclosureSettingsTests.cs` |
+| `disclosure` on an advice record, and what a give keeps (R31, R34) | `src/Domain/Entities/AdviceRecord.cs`; `src/Application/AdviceRecords/AdviceMoment.cs`, `AdviceRecordReader.cs`, `AdviceRecordLists.cs`, `GetMyAdviceRecords.cs` | unit `AdviceRecords/AdviceRecordTests.cs`; functional `AdviceRecords/AdviceRecordDisclosureTests.cs` |
+| The gate (R32, R33) | `src/Domain/Disclosure/DisclosureGate.cs`; `src/Application/Common/Exceptions/DisclosureRequiredException.cs`; `src/Application/AdviceRecords/GiveAdviceRecord.cs` | unit `Disclosure/DisclosureGateTests.cs`, `AdviceRecords/AdviceRecordGapsTests.cs`; functional `AdviceRecords/AdviceRecordDisclosureTests.cs` |
+| Not in a log (R40) | the `ToString()` of the five commands | functional `Disclosure/DisclosurePrivacyTests.cs` |
 
 ---
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-23). The parts marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-23), and the parts marked "with the code" when it landed on the same day. Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -834,3 +823,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23). The part
 | 2026-12-23 | Written, for review. Twenty-four points wait for confirmation |
 | 2026-12-23 | Accepted. The twenty-four points of §11 confirmed as recommended; the docs of §13 changed. "Found at acceptance" added to §11 |
 | 2026-12-23 | [advice-document.md](advice-document.md): R43 and "Still open" name the spec of the advice document, which prints the statement as of the given day and writes no disclosure line. No rule changed. Accepted, not landed |
+| 2026-12-23 | Landed. "Found while building" added to §11. §10 says what is tested and §12 where; the test plan and the suggested commits they held are gone |
