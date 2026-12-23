@@ -41,10 +41,14 @@ public static class DemoCatalog
     /// <summary>Due-diligence-file-and-register R32, R52: the twelfth catalog report.</summary>
     public const string DueDiligenceRegisterReportCode = "due-diligence-register";
 
+    /// <summary>Advice-document R1, R38: the thirteenth catalog report.</summary>
+    public const string CustomerAdviceDocumentReportCode = "customer-advice-document";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode,
-            FeeIncomeReportCode, CustodianReconciliationReportCode, DueDiligenceRegisterReportCode];
+            FeeIncomeReportCode, CustodianReconciliationReportCode, DueDiligenceRegisterReportCode,
+            CustomerAdviceDocumentReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(
