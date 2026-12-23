@@ -64,4 +64,46 @@ public class CustomerStatementPdfTests
             pages[number - 1].ShouldContain($"Page {number} of {pages.Count}");
         }
     }
+
+    /// <summary>§11, "Found on the page": a title or an account heading stands on the page of what it is over, wherever the
+    /// text before it ends.</summary>
+    [TestCaseSource(nameof(AfterTheHeadings))]
+    public void AHeading_IsNeverLeftAloneAtTheFootOfAPage(StatementBlock after)
+    {
+        var alone = new List<string>();
+        for (var lines = 15; lines <= 45; lines++)
+        {
+            var before = Enumerable.Range(1, lines).Select(line => new StatementText($"Before {line}."));
+            var content = Build() with
+            {
+                Sections =
+                [
+                    new("Filler", [.. before, new StatementText("Inside", Heading: true), after]),
+                    new("Plainly", [after]),
+                    new("Partly", [new StatementText("Second", Heading: true), after])
+                ]
+            };
+
+            var pages = Pages(CustomerStatementPdf.Render(content));
+
+            alone.AddRange(pages.SelectMany((text, page) => new[] { "Inside", "Plainly", "Partly", "Second" }
+                .Where(heading => text.Contains(heading, StringComparison.Ordinal)
+                                  && !text[text.IndexOf(heading, StringComparison.Ordinal)..].Contains("Follows", StringComparison.Ordinal))
+                .Select(heading => $"{heading} after {lines} lines, page {page + 1}")));
+        }
+
+        alone.ShouldBeEmpty();
+    }
+
+    private static IEnumerable<TestCaseData> AfterTheHeadings()
+    {
+        yield return new TestCaseData(new StatementText("Follows.")).SetArgDisplayNames("a sentence");
+        yield return new TestCaseData(new StatementTable(
+                ["Date", "Amount"], Enumerable.Range(1, 12).Select(row => (IReadOnlyList<string>)["Follows", $"{row}.00"]).ToList()))
+            .SetArgDisplayNames("a table");
+        yield return new TestCaseData(new StatementTable(
+                ["What", "Amount"],
+                Enumerable.Range(1, 6).Select(row => (IReadOnlyList<string>)["Follows\nsecond line\nthird line\nfourth line", $"{row}.00"]).ToList()))
+            .SetArgDisplayNames("a table with rows of four lines");
+    }
 }

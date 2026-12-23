@@ -630,7 +630,7 @@ Two glossary terms are new: **Customer statement** and **Firm details**, in [glo
 Looked at on 2026-12-08, before the landing, as page images: the PDF of §1.1 from the generation tests (three pages), and the statement of the rich-seed Customer with the most entries, from 2026-09-07 to 2026-12-06 (two pages), made by a test that was not kept.
 
 - **Every total of the rich-seed statement is the performance read's.** Value at the start 281,106.50, paid in 19,021.67, investment result 3,564.18, value at the end 303,692.35, a return of 1.3387 % and fees of 0.00, as `GET /users/customers/{id}/performance` gives them for the same two days. Its three checks held (R11), and each quantity held after an entry ends on the quantity of section 3.
-- **A section title was left alone at the foot of a page.** The PDF now keeps 90 points of a page for a title and what follows it, or starts it on the next page.
+- **A section title was left alone at the foot of a page.** The change made for it before the landing had no effect, which was found on 2026-12-23. A title, and the heading of an account, is now one item with the start of what follows it, and both move to the next page when they do not fit.
 - **Short columns of figures touched the next column** ("Held after" ran into "What"). A column is now at least 8 characters wide and each cell keeps 8 points to its right.
 - **The entries of the rich seed's Custodial accounts carry no detail.** The seed enters them by hand on External accounts and then makes the accounts Custodial (rich-demo-seed), so a deposit is "TransferIn" with its memo and a trade has no broker's reference or brokerage. The table "Entries" prints the type and the memo, as R22 says for a combination with no row. A statement of an account the platform runs end to end prints the texts of the table.
 - **The tenants of the tests have no safekeeping account**, so their statements say "The custodian of securities quoted in NZD is not recorded."; the rich seed's says "Securities quoted in NZD are held at Simulator Custody."
@@ -728,3 +728,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R32: the Fee Income Report prints "Tenant: {name}" and no firm details. Accepted, not landed |
 | 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | R29: the name a document prints is also read for a disclosure line. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | Landed as written. No rule changed |
+| 2026-12-23 | A bug fix | §11, "Found on the page": a title or the heading of an account is no longer left alone at the foot of a page. No rule changed |
