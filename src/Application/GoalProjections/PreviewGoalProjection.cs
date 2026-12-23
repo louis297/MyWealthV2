@@ -1,5 +1,8 @@
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Users;
 
 namespace MyWealthV2.Application.GoalProjections;
 
@@ -25,8 +28,33 @@ public class PreviewGoalProjectionQuery : GoalProjectionBody, IRequest<GoalProje
     public override string ToString() => $"{nameof(PreviewGoalProjectionQuery)} {{ CustomerId = {CustomerId} }}";
 }
 
-public class PreviewGoalProjectionQueryHandler : IRequestHandler<PreviewGoalProjectionQuery, GoalProjectionDto>
+public class PreviewGoalProjectionQueryValidator : AbstractValidator<PreviewGoalProjectionQuery>
 {
-    public Task<GoalProjectionDto> Handle(PreviewGoalProjectionQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public PreviewGoalProjectionQueryValidator(ICurrencyCatalog catalog)
+    {
+        // Every message names the field and the rule, never the value sent (R41).
+        RuleFor(query => query).Custom((query, context) =>
+        {
+            foreach (var refusal in GoalProjectionInputChecks.Refusals(query.Inputs(), catalog))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        });
+    }
+}
+
+public class PreviewGoalProjectionQueryHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, GoalProjectionReader projections)
+    : IRequestHandler<PreviewGoalProjectionQuery, GoalProjectionDto>
+{
+    public async Task<GoalProjectionDto> Handle(PreviewGoalProjectionQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var inputs = request.Inputs();
+        var (references, refusals) = await GoalProjectionReferenceReader.ReadAsync(db, customer, [inputs], cancellationToken);
+        return refusals.Count == 0
+            ? await projections.PreviewAsync(customer, inputs, references, cancellationToken)
+            : throw new Common.Exceptions.ValidationException(
+                refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
+    }
 }

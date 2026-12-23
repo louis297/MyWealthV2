@@ -58,6 +58,20 @@ internal static class FactFindReader
             : throw new NotFoundException("Fact find version", number);
     }
 
+    /// <summary>Advice-records R13, goal-projections R11: the internal ids of those of <paramref name="goalIds"/> that the working
+    /// version of the fact find of <paramref name="customer"/> names.</summary>
+    public static async Task<Dictionary<Guid, int>> WorkingGoalIdsAsync(
+        IApplicationDbContext db, User customer, IReadOnlyCollection<Guid> goalIds, CancellationToken cancellationToken) =>
+        goalIds.Count == 0
+            ? []
+            : await db.FactFinds.AsNoTracking()
+                .Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId)
+                .SelectMany(row => row.Versions.Where(version => !row.Versions.Any(later => later.Number > version.Number)))
+                .SelectMany(version => version.Goals)
+                .Where(statement => goalIds.Contains(statement.Goal.PublicId))
+                .Select(statement => new { statement.Goal.PublicId, statement.GoalId })
+                .ToDictionaryAsync(goal => goal.PublicId, goal => goal.GoalId, cancellationToken);
+
     private static async Task<FactFindVersionDto> ItemAsync(
         IApplicationDbContext db, FactFind factFind, FactFindVersion version, CancellationToken cancellationToken)
     {

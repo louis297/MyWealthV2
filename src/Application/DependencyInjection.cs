@@ -24,6 +24,8 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
         });
 
+        builder.Services.AddScoped<MyWealthV2.Application.GoalProjections.GoalProjectionReader>();
+
         // Due-diligence-file-and-register R20: the reader of a file asks the handlers of the routes it prints.
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.File.DueDiligenceFileReader>();
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.Reliance.RelianceFileReader>();

@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.GoalProjections;
 
 namespace MyWealthV2.Application.GoalProjections;
 
@@ -21,4 +23,30 @@ public class GoalProjectionBody
 
     /// <summary>Takes a fraction, so that one is refused at its key.</summary>
     public decimal? SpendingYears { get; init; }
+
+    /// <summary>The inputs as the domain takes them. A number of years that is no whole one is 0, which is refused.</summary>
+    internal GoalProjectionInputs Inputs() => new(
+        GoalId,
+        ProjectionAssumptionsContent.Normalise(Currency)?.ToUpperInvariant(),
+        AccountIds ?? [],
+        OtherAmount,
+        ContributionPerYear,
+        ReturnProfile,
+        SpendingYears is { } years
+            ? years == decimal.Truncate(years) && years is >= 1 and <= GoalProjectionInputs.MaxSpendingYears ? (int)years : 0
+            : null);
+}
+
+/// <summary>What the preview and the writes of an advice record refuse of the inputs before anything is read.</summary>
+internal static class GoalProjectionInputChecks
+{
+    /// <summary>R12 to R18: the refusals of the shape, and a currency that is not enabled. The ids and the profile are looked up
+    /// by the handler (<see cref="GoalProjectionReferenceReader"/>).</summary>
+    public static IEnumerable<GoalProjectionRefusal> Refusals(GoalProjectionInputs inputs, ICurrencyCatalog catalog)
+    {
+        var refusals = inputs.Refusals().AsEnumerable();
+        return inputs.Currency is { } code && !catalog.IsActive(code)
+            ? refusals.Append(new GoalProjectionRefusal(nameof(inputs.Currency), GoalProjectionInputs.CurrencyMessage))
+            : refusals;
+    }
 }

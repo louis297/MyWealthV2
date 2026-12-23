@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.FactFinds;
+
 namespace MyWealthV2.Domain.GoalProjections;
 
 /// <summary>
@@ -64,5 +66,31 @@ public sealed class GoalProjectionInputs(
 
     /// <summary>R12 to R18: everything about the shape that cannot be taken, each key once; empty when it can. Whether an id is
     /// of this Customer, whether a currency is enabled and whether a profile has a return is the caller's.</summary>
-    public IReadOnlyList<GoalProjectionRefusal> Refusals() => [];
+    public IReadOnlyList<GoalProjectionRefusal> Refusals()
+    {
+        var refusals = new List<GoalProjectionRefusal>();
+        AddIf(GoalId is null, nameof(GoalId), GoalMessage);
+        AddIf(ProjectionAssumptionsContent.Normalise(Currency) is null, nameof(Currency), CurrencyMessage);
+        AddIf(
+            AccountIds.Count > MaxAccounts || AccountIds.Distinct().Count() != AccountIds.Count, nameof(AccountIds), AccountsMessage);
+        AddIf(!IsAmount(OtherAmount), nameof(OtherAmount), OtherAmountMessage);
+        AddIf(!IsAmount(ContributionPerYear), nameof(ContributionPerYear), ContributionMessage);
+        AddIf(ProjectionAssumptionsContent.Normalise(ReturnProfile) is null, nameof(ReturnProfile), ReturnProfileMessage);
+        AddIf(SpendingYears is < 1 or > MaxSpendingYears, nameof(SpendingYears), SpendingYearsMessage);
+        AddIf(
+            AccountIds.Count == 0 && OtherAmount is null or 0m && ContributionPerYear is null or 0m, ProjectionField, NothingMessage);
+        return refusals;
+
+        void AddIf(bool refused, string field, string message)
+        {
+            if (refused)
+            {
+                refusals.Add(new GoalProjectionRefusal(field, message));
+            }
+        }
+    }
+
+    /// <summary>R14, R15: none, or 0 or more, below the limit, with at most 4 decimal places.</summary>
+    private static bool IsAmount(decimal? sent) =>
+        sent is not { } amount || (amount >= 0m && amount < FactFindContent.AmountLimit && amount == decimal.Round(amount, 4));
 }

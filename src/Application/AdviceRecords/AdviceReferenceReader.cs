@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -33,15 +34,7 @@ internal static class AdviceReferenceReader
         AddIf(portfolios.Count < portfolioIds.Count, nameof(content.Recommendations), AdviceRecordContent.PortfolioMessage);
 
         var goalIds = content.Recommendations.SelectMany(entry => entry.GoalIds).Distinct().ToList();
-        var goals = goalIds.Count == 0
-            ? []
-            : await db.FactFinds.AsNoTracking()
-                .Where(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId)
-                .SelectMany(row => row.Versions.Where(version => !row.Versions.Any(later => later.Number > version.Number)))
-                .SelectMany(version => version.Goals)
-                .Where(statement => goalIds.Contains(statement.Goal.PublicId))
-                .Select(statement => new { statement.Goal.PublicId, statement.GoalId })
-                .ToDictionaryAsync(goal => goal.PublicId, goal => goal.GoalId, cancellationToken);
+        var goals = await FactFindReader.WorkingGoalIdsAsync(db, customer, goalIds, cancellationToken);
         AddIf(goals.Count < goalIds.Count, nameof(content.Recommendations), AdviceRecordContent.GoalsMessage);
 
         var replaced = content.Replaces is { } replaces
