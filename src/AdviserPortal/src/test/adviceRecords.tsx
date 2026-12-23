@@ -1,4 +1,13 @@
-import type { AdviceDecision, AdvicePortfolio, AdviceRecord, AdviceRecordLine, Recommendation } from "@/features/advice/adviceRecordsApi";
+import type {
+  AdviceDecision,
+  AdvicePortfolio,
+  AdviceRecord,
+  AdviceRecordLine,
+  GoalProjection,
+  ProjectionAssumptions,
+  ProjectionResult,
+  Recommendation,
+} from "@/features/advice/adviceRecordsApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import type { Tenant } from "@/shared/types/tenant";
 import {
@@ -13,6 +22,7 @@ import {
   factFindPath,
   homeGoalId,
   retireGoalId,
+  tenantId,
 } from "@/test/advice";
 import { customerRoutes, renderPortal, tenant } from "@/test/dueDiligence";
 import { json, type Handler } from "@/test/fees";
@@ -29,6 +39,9 @@ export const recommendationId = "b7e1c9a4-3d52-4f06-9a8b-1c2d3e4f5a60";
 export const secondRecommendationId = "e2a6f0c8-71b3-4d95-a4e7-9b8c7d6e5f41";
 export const savingsAccountId = "6f1d2c3b-4a59-4e78-8b6c-7d8e9f0a1b2c";
 export const travelAccountId = "7a2e3d4c-5b6a-4f89-9c7d-8e9f0a1b2c3d";
+/** An External account, and one in another currency: a projection counts either, a recommendation none. */
+export const elsewhereAccountId = "8b3f4e5d-6c7b-4a90-8d8e-9f0a1b2c3d4e";
+export const dollarAccountId = "9c4a5f6e-7d8c-4b01-9e9f-0a1b2c3d4e5f";
 export const growthId = "11111111-aaaa-4000-8000-000000000001";
 export const balancedId = "11111111-aaaa-4000-8000-000000000002";
 export const incomeId = "11111111-aaaa-4000-8000-000000000003";
@@ -83,6 +96,57 @@ export function recommendation(overrides: Partial<Recommendation> = {}): Recomme
   };
 }
 
+export const projectionResult: ProjectionResult = {
+  asOf: "2026-12-29",
+  years: 25,
+  startingAmount: 50000,
+  startingComplete: true,
+  assumptions: {
+    version: 3,
+    basis: "Our investment committee's view.",
+    returnPercent: 4.5,
+    inflationPercent: 2,
+    contributionGrowthPercent: 3.5,
+    spendingReturnPercent: 2.5,
+  },
+  projected: 326000,
+  comparison: "Short",
+  difference: -74000,
+  weekly: 270,
+};
+
+/** The projection of goal-projections §1.1, with a part of the starting amount in an account. */
+export function goalProjection(overrides: Partial<GoalProjection> = {}): GoalProjection {
+  return {
+    goal: { id: retireGoalId, name: "Retire at 65", amount: { amount: 400000, currency: "NZD" }, targetDate: "2051-12-29" },
+    currency: "NZD",
+    accounts: [{ id: savingsAccountId, name: "Savings", value: 20000, complete: true }],
+    otherAmount: 30000,
+    contributionPerYear: 6000,
+    returnProfile: "Growth",
+    spendingYears: 25,
+    missing: [],
+    result: projectionResult,
+    ...overrides,
+  };
+}
+
+/** goal-projections §8.1: Balanced has no return. */
+export const projectionAssumptions: ProjectionAssumptions = {
+  version: 3,
+  starting: false,
+  createdAt: "2026-12-22T02:13:00Z",
+  basis: "Our investment committee's view.",
+  inflationPercent: 2,
+  contributionGrowthPercent: 3.5,
+  spendingReturnPercent: 2.5,
+  returns: [
+    { profile: "Defensive", percent: 1.5, onList: true },
+    { profile: "Growth", percent: 4.5, onList: true },
+  ],
+  profilesWithoutReturn: ["Balanced"],
+};
+
 export const accepted: AdviceDecision = {
   outcome: "Accepted",
   decidedOn: "2026-12-31",
@@ -113,6 +177,7 @@ export function givenRecord(overrides: Partial<AdviceRecord> = {}): AdviceRecord
     },
     netWorth: { asOf: "2026-12-29T03:20:00Z", folded: { currency: "NZD", total: 182500.5, complete: true, currencies: [] } },
     recommendations: [recommendation()],
+    projections: [],
     otherAdvice: "Keep three months of spending at the bank.",
     conduct: { conflicts: "Our firm earns its advisory fee on what is held here.", extraCare: null },
     missing: [],
@@ -228,10 +293,18 @@ export function recordReads(w: RecordWorld): Handler {
         : json({ status: 404, title: "Not Found" }, 404);
     }
     if (path === "/accounts") {
-      return page([
-        { id: savingsAccountId, name: "Savings", customerId, custodyMode: "Custodial", status: "Open" },
-        { id: travelAccountId, name: "Travel", customerId, custodyMode: "Custodial", status: "Open" },
-      ]);
+      const mode = url.searchParams.get("custodyMode");
+      return page(
+        [
+          { id: savingsAccountId, name: "Savings", customerId, custodyMode: "Custodial", currency: "NZD", status: "Open" },
+          { id: travelAccountId, name: "Travel", customerId, custodyMode: "Custodial", currency: "NZD", status: "Open" },
+          { id: elsewhereAccountId, name: "Shares elsewhere", customerId, custodyMode: "External", currency: "NZD", status: "Open" },
+          { id: dollarAccountId, name: "Dollars", customerId, custodyMode: "External", currency: "USD", status: "Open" },
+        ].filter((account) => !mode || account.custodyMode === mode),
+      );
+    }
+    if (path === `/tenants/${tenantId}/projection-assumptions`) {
+      return json(projectionAssumptions);
     }
     if (path === "/portfolios") {
       return page(portfolios);
