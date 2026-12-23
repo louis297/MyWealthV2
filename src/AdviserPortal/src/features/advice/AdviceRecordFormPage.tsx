@@ -33,6 +33,7 @@ import {
   recordName,
   type RecordDraft,
 } from "@/features/advice/recordWrite";
+import { GiveCloses } from "@/features/adviceReview/AdviceReviewLines";
 import { ChoiceBox, Hint, TextAreaField, toggle } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, isNotFound, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 import { type Portfolio, useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
@@ -421,6 +422,7 @@ function RecordForm({
               />
               <FieldMessages messages={errors.Conduct} />
             </fieldset>
+            <GiveCloses customerId={customerId} replaces={draft.replaces || null} />
             <div className="flex flex-col gap-2">
               <FormActions>
                 <Button type="submit" disabled={creating.isLoading || saving.isLoading}>

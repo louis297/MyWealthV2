@@ -2,6 +2,7 @@ import { useGetCustomerQuery } from "@/features/customers/customersApi";
 import { custodialGate, CustodialGateSentence, relationshipEnded, RelationshipEndedSentence } from "@/features/dueDiligence/CustodialGate";
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
+import { AssignmentReasons } from "@/features/adviceReview/AdviceReviewLines";
 import { canAccessAccounts, isComplianceOfficer, roles } from "@/features/session/roles";
 import { complianceOfficerAccountTabs } from "@/features/session/complianceOfficerPages";
 import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
@@ -421,6 +422,7 @@ export function AccountHoldingsTab() {
       {officer && isCustodial(account) ? (
         <Section title="Portfolio and advice">
           <Assignments customerId={account.customerId} accountId={account.id} portfolioLinks={false} />
+          <AssignmentReasons customerId={account.customerId} accountId={account.id} />
         </Section>
       ) : null}
     </div>
@@ -803,6 +805,7 @@ export function AccountSettingsTab() {
           {locked && assignment.data?.advice ? (
             <AdviceLinkLines customerId={data.customerId} advice={assignment.data.advice} />
           ) : null}
+          {locked ? <AssignmentReasons customerId={data.customerId} accountId={data.id} /> : null}
           {assignStatus ? <p>{assignStatus}</p> : null}
           <EarlierAssignments customerId={data.customerId} accountId={data.id} />
         </Section>

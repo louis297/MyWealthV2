@@ -10,6 +10,7 @@ import { AdviceRecordFormPage } from "@/features/advice/AdviceRecordFormPage";
 import { AdviceRecordPage } from "@/features/advice/AdviceRecordPage";
 import { AssessmentFormPage } from "@/features/advice/AssessmentFormPage";
 import { AssessmentPage } from "@/features/advice/AssessmentPage";
+import { AdviceReviewPage } from "@/features/adviceReview/AdviceReviewPage";
 import { CustomerAdviceTab } from "@/features/advice/CustomerAdviceTab";
 import { FactFindFormPage } from "@/features/advice/FactFindFormPage";
 import { FactFindVersionPage } from "@/features/advice/FactFindVersionPage";
@@ -80,6 +81,7 @@ export const customerPageRoutes: RouteObject[] = [
   // adviser-portal-advice "Routes": a ComplianceOfficer reads the tab and the page of an assessment; the two forms say
   // so to the role and send no call.
   { path: "advice", element: <CustomerAdviceTab /> },
+  { path: "advice/review", element: <AdviceReviewPage /> },
   { path: "advice/fact-find/edit", element: <FactFindFormPage /> },
   { path: "advice/fact-find/versions/:number", element: <FactFindVersionPage /> },
   { path: "advice/risk-profile/new", element: <AssessmentFormPage /> },

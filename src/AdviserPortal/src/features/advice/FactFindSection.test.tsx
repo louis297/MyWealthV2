@@ -4,6 +4,7 @@ import {
   admin,
   adviceWorld,
   advicePath,
+  adviceReviewPath,
   adviser,
   customerId,
   factFind,
@@ -30,7 +31,7 @@ async function section() {
 describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
   beforeEach(() => stubBrowser(advicePath));
 
-  it("says who reads the tab, and reads the fact find, the risk profile and the advice records and no other tab's read (AV1)", async () => {
+  it("says who reads the tab, and reads the fact find, the risk profile, the review and the advice records and no other tab's read (AV1)", async () => {
     const { requests } = renderAdvice(admin());
 
     expect(
@@ -43,6 +44,7 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     expect(sent(requests).sort()).toEqual([
       `GET /users/customers/${customerId}`,
       `GET /users/customers/${customerId}/advice-records`,
+      `GET ${adviceReviewPath}`,
       `GET ${factFindPath}`,
       `GET ${riskProfilePath}`,
     ]);

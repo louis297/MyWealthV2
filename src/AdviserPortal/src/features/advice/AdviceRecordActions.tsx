@@ -12,6 +12,7 @@ import {
 } from "@/features/advice/adviceRecordsApi";
 import { DecisionDialog, decisionFields, GiveDialog, giveFields } from "@/features/advice/AdviceRecordDialogs";
 import { adviceRoute, recordRoute } from "@/features/advice/adviceParts";
+import { GiveCloses } from "@/features/adviceReview/AdviceReviewLines";
 import { isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { cn } from "cn";
@@ -110,6 +111,7 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
       </div>
       {step === "give" ? (
         <GiveDialog
+          closes={<GiveCloses customerId={customerId} replaces={record.replaces?.id ?? null} />}
           busy={giving.isLoading}
           problems={problems}
           onConfirm={(body) => void send(() => give({ ...args, body: { ...body, rowVersion } }).unwrap(), giveFields)}

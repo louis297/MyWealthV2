@@ -70,6 +70,21 @@ export type NoNewAdviceDecision = {
 /** advice-review R40: the filters of the list of the firm's reasons, as sent. */
 export type AdviceReviewReasonsArgs = { status?: string; kind?: string; page?: number; pageSize?: number };
 
+function reviewPath(customerId: string) {
+  return `/users/customers/${customerId}/advice-review`;
+}
+
+/** The reads of the review of one Customer. */
+const ofCustomer = (_result: unknown, _error: unknown, { customerId }: { customerId: string }) => [
+  { type: "AdviceReview" as const, id: customerId },
+];
+
+/** A write of the review changes the reads of the Customer, the list of the firm and the count of the nav. */
+const afterReviewWrite = (_result: unknown, _error: unknown, { customerId }: { customerId: string }) => [
+  { type: "AdviceReview" as const, id: customerId },
+  "AdviceReviewReasons" as const,
+];
+
 export const adviceReviewApi = api.injectEndpoints({
   endpoints: (builder) => ({
     /** The list of the firm, and the count of the nav with `status=Open&pageSize=1`. */
@@ -85,7 +100,44 @@ export const adviceReviewApi = api.injectEndpoints({
       },
       providesTags: ["AdviceReviewReasons"],
     }),
+    getAdviceReview: builder.query<AdviceReviewRead, { customerId: string }>({
+      query: ({ customerId }) => reviewPath(customerId),
+      providesTags: ofCustomer,
+    }),
+    getClosedAdviceReasons: builder.query<PagedList<AdviceReviewReason>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${reviewPath(customerId)}/reasons?status=Closed&page=${page}&pageSize=20`,
+      providesTags: ofCustomer,
+    }),
+    getNoNewAdviceDecisions: builder.query<PagedList<NoNewAdviceDecision>, { customerId: string; page: number }>({
+      query: ({ customerId, page }) => `${reviewPath(customerId)}/decisions?page=${page}&pageSize=20`,
+      providesTags: ofCustomer,
+    }),
+    /** R24: writes what the daily check would write. */
+    checkAdviceReview: builder.mutation<void, { customerId: string }>({
+      query: ({ customerId }) => ({ url: `${reviewPath(customerId)}/check`, method: "POST" }),
+      invalidatesTags: afterReviewWrite,
+    }),
+    raiseAdviceReason: builder.mutation<{ id: string }, { customerId: string; note: string }>({
+      query: ({ customerId, note }) => ({ url: `${reviewPath(customerId)}/reasons`, method: "POST", body: { note } }),
+      invalidatesTags: afterReviewWrite,
+    }),
+    /** R29, R31: closes the reasons it names, and keeps the working version of the fact find, which its reads say. */
+    decideNoNewAdvice: builder.mutation<{ id: string }, { customerId: string; reasons: string[]; note: string }>({
+      query: ({ customerId, reasons, note }) => ({ url: `${reviewPath(customerId)}/decisions`, method: "POST", body: { reasons, note } }),
+      invalidatesTags: (result, error, args) => [
+        ...afterReviewWrite(result, error, args),
+        { type: "FactFind" as const, id: args.customerId },
+      ],
+    }),
   }),
 });
 
-export const { useGetAdviceReviewReasonsQuery } = adviceReviewApi;
+export const {
+  useGetAdviceReviewReasonsQuery,
+  useGetAdviceReviewQuery,
+  useGetClosedAdviceReasonsQuery,
+  useGetNoNewAdviceDecisionsQuery,
+  useCheckAdviceReviewMutation,
+  useRaiseAdviceReasonMutation,
+  useDecideNoNewAdviceMutation,
+} = adviceReviewApi;

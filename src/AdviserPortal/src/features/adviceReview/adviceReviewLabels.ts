@@ -44,7 +44,7 @@ export function adviceReasonWords(reason: Pick<AdviceReviewReason, "kind" | "det
       return `The customer's risk profile is ${profiles(detail.to)}. This advice rests on ${profiles(detail.from)}.`;
     case "RiskProfileAge": {
       const months = monthsBetween(detail.statedOn ?? "", detail.dueOn ?? "");
-      return `The customer's answers to the risk questionnaire are from ${detail.statedOn}. Your firm asks again after ${months} ${months === 1 ? "month" : "months"}.`;
+      return `The customer's answers to the risk questionnaire are from ${detail.statedOn}. Your firm asks again after ${countOf(months, "month")}.`;
     }
     case "AssessmentWithdrawn":
       return "The risk profile assessment that this advice rests on was withdrawn.";
@@ -91,4 +91,9 @@ export function adviceClosedWords(kind: string, closed: AdviceReasonClosed): str
     default:
       return closed.how;
   }
+}
+
+/** "1 open reason", "4 open reasons". */
+export function countOf(count: number, thing: string) {
+  return `${count} ${thing}${count === 1 ? "" : "s"}`;
 }

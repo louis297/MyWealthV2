@@ -88,11 +88,14 @@ function StepDialog({
 
 /** adviser-portal-advice-records "Give" (AR7): the one step that cannot be undone, so it says what it fixes. */
 export function GiveDialog({
+  closes,
   busy,
   problems,
   onConfirm,
   onClose,
 }: {
+  /** What the give closes of the review of the advice (AR39). */
+  closes: ReactNode;
   busy: boolean;
   problems: Problems;
   onConfirm: (body: Omit<GiveBody, "rowVersion">) => void;
@@ -128,6 +131,7 @@ export function GiveDialog({
         messages={problems.fields.Channel}
         onChange={setChannel}
       />
+      {closes}
     </StepDialog>
   );
 }

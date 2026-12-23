@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useGetMyFactFindVersionQuery } from "@/features/advice/adviceApi";
 import { NoAnswer, WhatYouToldUs } from "@/features/advice/adviceParts";
 
-/** customer-portal-advice C119: what the Customer had told the firm when a piece of advice was given. */
+/** customer-portal-advice C119: what the Customer had told the firm when a version of the fact find was kept. */
 export function FactFindVersionPage() {
   const { number = "" } = useParams();
   const { data: told, error } = useGetMyFactFindVersionQuery(number);
@@ -15,7 +15,7 @@ export function FactFindVersionPage() {
 
   return (
     <Page>
-      <PageHeading title="What you had told us when the advice was given" />
+      <PageHeading title="What you had told us then" />
       <Card>
         <CardContent className="flex flex-col gap-5">
           <WhatYouToldUs told={told} />

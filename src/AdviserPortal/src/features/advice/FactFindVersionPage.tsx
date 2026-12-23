@@ -22,7 +22,7 @@ export function FactFindVersionPage() {
     <Section title={`Fact find, version ${version.version}`}>
       <p className="text-sm">
         {keptAt
-          ? `Version ${version.version} of the fact find, kept on ${formatInstant(keptAt)} because advice rests on it. It does not change.`
+          ? `Version ${version.version} of the fact find, kept on ${formatInstant(keptAt)} because advice or a review of advice rests on it. It does not change.`
           : `Version ${version.version} of the fact find. No advice rests on it, and it can still change.`}
       </p>
       <Card>

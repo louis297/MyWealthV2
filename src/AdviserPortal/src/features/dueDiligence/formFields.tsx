@@ -60,11 +60,13 @@ export function ChoiceBox({
   id,
   label,
   checked,
+  disabled,
   onChange,
 }: {
   id: string;
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -74,6 +76,7 @@ export function ChoiceBox({
         type="checkbox"
         className="mt-0.5 size-4 shrink-0 accent-primary"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
       <label htmlFor={id}>{label}</label>
