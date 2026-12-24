@@ -46,8 +46,8 @@ describe("the section Fact find (adviser-portal-advice AV1 to AV5)", () => {
     expect(sent(requests).sort()).toEqual([
       `GET /users/customers/${customerId}`,
       `GET /users/customers/${customerId}/advice-records`,
-      `GET ${disclosuresPath}`,
       `GET ${adviceReviewPath}`,
+      `GET ${disclosuresPath}`,
       `GET ${factFindPath}`,
       `GET ${riskProfilePath}`,
     ]);

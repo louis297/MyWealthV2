@@ -91,6 +91,10 @@ const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId
   { type: "AdviserStatement" as const, id: adviserId },
 ];
 
+const ofCustomer = (_result: unknown, _error: unknown, { customerId }: { customerId: string }) => [
+  { type: "CustomerDisclosures" as const, id: customerId },
+];
+
 export const disclosureApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getDisclosureStatement: builder.query<DisclosureStatement, { tenantId: string }>({
@@ -110,6 +114,10 @@ export const disclosureApi = api.injectEndpoints({
     getMyAdviserStatement: builder.query<MyAdviserStatement, void>({
       query: () => "/users/me/adviser-statement",
     }),
+    getCustomerDisclosures: builder.query<CustomerDisclosures, { customerId: string }>({
+      query: ({ customerId }) => `/users/customers/${customerId}/disclosures`,
+      providesTags: ofCustomer,
+    }),
     writeAdviserStatement: builder.mutation<void, { adviserId: string; body: AdviserStatementBody }>({
       query: ({ adviserId, body }) => ({ url: `/users/advisers/${adviserId}/adviser-statement`, method: "PUT", body }),
       // After a refusal the form keeps what it was read from (DS9).
@@ -124,5 +132,6 @@ export const {
   useGetAdviserStatementQuery,
   useGetAdviserStatementVersionQuery,
   useGetMyAdviserStatementQuery,
+  useGetCustomerDisclosuresQuery,
   useWriteAdviserStatementMutation,
 } = disclosureApi;

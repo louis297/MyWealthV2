@@ -78,7 +78,7 @@ export function Section({
   children,
   id,
 }: {
-  title: string;
+  title: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   /** An anchor a link may point to, `#id`. */

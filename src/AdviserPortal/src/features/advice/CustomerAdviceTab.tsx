@@ -3,6 +3,7 @@ import { Muted } from "@/components/portal";
 import { AdviceRecordsSection } from "@/features/advice/AdviceRecordsSection";
 import { FactFindSection } from "@/features/advice/FactFindSection";
 import { AdviceReviewLine } from "@/features/adviceReview/AdviceReviewLines";
+import { DisclosureSection } from "@/features/disclosure/DisclosureSection";
 import { RiskProfileSection } from "@/features/advice/RiskProfileSection";
 
 /**
@@ -20,6 +21,7 @@ export function CustomerAdviceTab() {
       <FactFindSection customerId={id} />
       <RiskProfileSection customerId={id} />
       <AdviceRecordsSection customerId={id} />
+      <DisclosureSection customerId={id} />
     </div>
   );
 }

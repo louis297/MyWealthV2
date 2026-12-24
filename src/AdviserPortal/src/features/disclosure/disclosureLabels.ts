@@ -10,6 +10,9 @@ const sectionLabels: Record<string, string> = {
   Duties: "Duties",
 };
 
+/** The seven sections in the order of a statement (advice-disclosure R6). */
+export const allSections = Object.keys(sectionLabels);
+
 export function sectionLabel(section: string) {
   return sectionLabels[section] ?? section;
 }
@@ -26,6 +29,23 @@ const stageLabels: Record<string, string> = {
 
 export function stageLabel(stage: string) {
   return stageLabels[stage] ?? stage;
+}
+
+const stateLabels: Record<string, string> = {
+  NoStatement: "No statement written",
+  NotGiven: "Not given",
+  Given: "Given",
+  Changed: "Changed since it was given",
+};
+
+/** The state of a section, and of the statement about an Adviser. */
+export function stateLabel(state: string) {
+  return stateLabels[state] ?? state;
+}
+
+/** Whether the read says of a stage that lines name every part of it at a version that counts (advice-disclosure R27). */
+export function allGivenNow(stageState: string) {
+  return stageState === "Complete";
 }
 
 /** advice-disclosure R13: what the firm states of one of its Advisers, in a sentence. */
