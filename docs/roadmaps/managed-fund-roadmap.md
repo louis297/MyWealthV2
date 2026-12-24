@@ -58,6 +58,7 @@ related:
   - ../features/advice-records.md
   - ../features/advice-disclosure.md
   - ../features/managed-funds.md
+  - ../features/fund-valuation.md
   - ../adr/0010-instrument-catalog.md
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../adr/0020-account-custody-mode.md
@@ -69,7 +70,7 @@ related:
 
 # Managed fund roadmap
 
-This document plans what the platform does so that a firm can run a fund of its own: a fund with assets, units that Customers hold, a unit price that the platform works out for each valuation day, applications and redemptions at that price, a management fee inside the price, the tax of the fund attributed to each unit holder, and the documents of a fund. It opens the row "A managed fund of the firm" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §15. Nothing of it is built. Its first item, MF1, has an accepted spec (2026-12-25) that is not landed.
+This document plans what the platform does so that a firm can run a fund of its own: a fund with assets, units that Customers hold, a unit price that the platform works out for each valuation day, applications and redemptions at that price, a management fee inside the price, the tax of the fund attributed to each unit holder, and the documents of a fund. It opens the row "A managed fund of the firm" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §15. Nothing of it is built. Its first item, MF1, has an accepted spec (2026-12-25) that is not landed. Its second, MF2, has a spec in review (2026-12-25).
 
 Today the platform holds and trades the Instruments of a catalog for a Customer, in the Customer's own account. Every price comes from a market data connection; the platform works out none. A fund is a second kind of product: many people own one pool of assets together, and each owns a share of it that only the fund's own arithmetic can price. This plan adds the pool, the share, the price, and the two things that follow from a pool: what happens when the price was wrong, and whose tax the fund's income is.
 
@@ -277,7 +278,8 @@ MF1 to MF12 have an order (§9). MF13 to MF21 are candidates: each is worth doin
 - **Changes:** a run on the `worker` after the valuation run; a read of a fund.
 - **Depends on:** MF1.
 - **Also decide:** Q6 (it reads the stored valuations, two days after the day); Q7 (which days are valuation days, with no list of holidays); what an incomplete valuation of an account does (recommended: no net asset value is final without a person, Q10); whether a trade that is filled and not yet settled needs a line (the ledger books on the trade date, so recommended: no).
-- **Reads before the spec:** the principles the regulator's sheet summarises, in full (§11.1).
+- **Reads before the spec:** the principles the regulator's sheet summarises, in full (§11.1). Read on 2026-12-25 for the spec, with the minimum standards of the regulator's licensing guide (§11, S12 and S13).
+- **Spec:** [fund-valuation.md](../features/fund-valuation.md) (`review`, 2026-12-25). What it proposes: a fund valuation, one stored record per fund and day of the net asset value in the base currency, with its lines, never changed; a line per fund account that reads the stored valuation of the day as stored, and a line per dividend entitlement from its ex day until its `Dividend` is booked, at the gross less the foreign tax; each line folded at the rate row of the day; a liability side with no line yet; an incomplete day stored with its mark and never worked out again, and a fund that waits for a missing stored valuation of an account; a second step of the valuation run and no job of its own; two reads that take `managed-funds.read`, and no write. It writes Q6 as rules. It refines Q7: a fund valuation for every calendar day, and the valuation days as a setting that MF3 adds with the price. It counts no interest that the bank has not paid, since the platform has no source for it. No page and no seed. Its twenty points wait for confirmation, Q6 and Q7 among them.
 
 ### MF3. The unit, the register and the unit price
 
@@ -443,7 +445,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | MF1 the fund and its accounts | — | [features/managed-funds.md](../features/managed-funds.md), [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) | accepted (2026-12-25); not landed. Its twenty-six points confirmed as recommended. It opens a fund in three steps, not one: the fund, its bank accounts by a SystemAdmin, its accounts |
-| 2 | MF2 the net asset value of a day | The understatement of valuation-roadmap Q8, for a fund | — | not started |
+| 2 | MF2 the net asset value of a day | The understatement of valuation-roadmap Q8, for a fund, for a dividend that has gone ex | [features/fund-valuation.md](../features/fund-valuation.md) | spec in review (2026-12-25). It refines Q7: a net asset value for every calendar day, and the valuation days with MF3 |
 | 3 | MF3 the unit, the register and the unit price | "unit pricing, a register of units" of function-plan §7; reports-roadmap F3 for a unit | — | not started |
 | 4 | MF4 applications and redemptions | — | — | not started |
 | 5 | MF5 the management fee | — | — | not started |
@@ -497,6 +499,8 @@ Read on 2026-12-25. Local copies are in the folder `laws/` at the root of the wo
 | S9 | FMA page "Managed investment scheme manager", updated 1 July 2026 | The start: what a scheme is, who must comply, the overall obligations |
 | S10 | FMA, information sheet "Reporting SIPO limit breaks", February 2015 | To the section on immediate reporting |
 | S11 | Investment News NZ, "Industry scans unit price check thresholds", as saved on 2026-12-25; the page gives no date | In full. A news article that quotes the newsletter of a fund administrator; not an official source |
+| S12 | International Organization of Securities Commissions, "Principles for the Valuation of Collective Investment Schemes", final report, May 2013 | Added on 2026-12-25, after this plan was written, for the spec of MF2: chapters 1 to 4 and appendices A to C. The feedback statement not read. §2 still gives the principles as S6 words them |
+| S13 | FMA, "Licensing Application Guide, Part B3: Managed investment scheme (MIS) manager", version 5, March 2024 | Added on 2026-12-25 for the spec of MF2: pages 25 and 26, the minimum standards for asset valuations and for pricing |
 
 ### 11.1 What was not read
 
@@ -504,8 +508,8 @@ Each row is in the "Missing" list of `laws/INDEX.md` or in its list of things to
 
 | What | Why it is needed | State |
 | --- | --- | --- |
-| International Organization of Securities Commissions, "Principles for the Valuation of Collective Investment Schemes", May 2013 | S6 gives the eleven principles in one line each. MF2 and MF3 rest on them, and MF7 on principle 5 | Not attempted |
-| FMA licensing guide for managers of managed investment schemes: the minimum standards for asset valuation, pricing and outsourcing | S6 says the principles "are reflected in our MIS licensing criteria". The standards are the nearest thing to a rule for MF2 and MF3 | Not attempted |
+| International Organization of Securities Commissions, "Principles for the Valuation of Collective Investment Schemes", May 2013 | S6 gives the eleven principles in one line each. MF2 and MF3 rest on them, and MF7 on principle 5 | Held since 2026-12-25 (S12). Read for the spec of MF2: chapters 1 to 4 and appendices A to C. MF3 and MF7 read their principles again |
+| FMA licensing guide for managers of managed investment schemes: the minimum standards for asset valuation, pricing and outsourcing | S6 says the principles "are reflected in our MIS licensing criteria". The standards are the nearest thing to a rule for MF2 and MF3 | Held since 2026-12-25 (S13). Read for the spec of MF2: pages 25 and 26, the minimum standards for asset valuations and for pricing. The pages on custody, scheme administration and outsourcing not read |
 | Any framework or methodology notice of the FMA under subpart 4 of Part 9 of the Act, for pricing errors, limit breaks, the fund update or the risk indicator | The Act and the Regulations defer to one "if any" in six places read. Whether one exists decides whether the threshold of Q11 is a setting or a rule | Not looked for. S10 said in 2015 that none was needed for limit breaks |
 | Guidance on what makes a pricing error material, from supervisors or the industry: the draft that S11 reports, or what became of it | Q11 rests its 0.30% on a news article about a draft | A web search on 2026-12-25 found the article only |
 | The FMA's guidance notes on governance under Part 4 of the Act and on statements of investment policy and objectives, and its guide on liquidity risk management | MF12; candidate MF16. S10 names the first two | Not attempted |

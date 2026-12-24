@@ -45,6 +45,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-25 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
+| 2026-12-25 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | review | features |
 | 2026-12-25 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
