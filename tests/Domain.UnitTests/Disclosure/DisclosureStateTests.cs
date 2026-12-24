@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Entities;
@@ -172,6 +173,35 @@ public class DisclosureStateTests
         StageOn(new DateOnly(2027, 3, 10)).ShouldBe(StageState.Incomplete);
 
         StageState StageOn(DateOnly day) => DisclosureStates.Of([V1, V2], [Alex1], [given], day).NatureAndScope;
+    }
+
+    [Test]
+    public void AVersionWrittenOnAMorningInNewZealand_IsNotOneOfTheDayBefore()
+    {
+        // 09:00 on 10 March in New Zealand, and 20:00 on 9 March in UTC.
+        var morning = new DateTimeOffset(2027, 3, 9, 20, 0, 0, TimeSpan.Zero);
+        var given = Line(V1, FirstStage, Alex1, new DateOnly(2026, 12, 23));
+        var v2 = WrittenAt(Write(V1, Six, Fees), morning);
+        var alex2 = Adviser(21, Alex1, morning);
+
+        var before = DisclosureStates.Of([V1, v2], [Alex1, alex2], [given], new DateOnly(2027, 3, 9));
+        (before.Statement, before.Adviser.Statement, before.NatureAndScope).ShouldBe((V1, Alex1, StageState.Complete));
+
+        var onTheDay = DisclosureStates.Of([V1, v2], [Alex1, alex2], [given], new DateOnly(2027, 3, 10));
+        (onTheDay.Statement, onTheDay.Adviser.Statement, onTheDay.NatureAndScope).ShouldBe((v2, alex2, StageState.Incomplete));
+    }
+
+    [TestCase("2027-03-10T10:59:59Z", "2027-03-10")]
+    [TestCase("2027-03-10T11:00:00Z", "2027-03-11")]
+    [TestCase("2027-07-10T11:59:59Z", "2027-07-10")]
+    [TestCase("2027-07-10T12:00:00Z", "2027-07-11")]
+    public void TheDayOfAVersion_ChangesAtMidnightInNewZealand(string writtenAt, string day)
+    {
+        var version = WrittenAt(Write(null, Six), DateTimeOffset.Parse(writtenAt, CultureInfo.InvariantCulture));
+        var first = DateOnly.Parse(day, CultureInfo.InvariantCulture);
+
+        DisclosureStates.Of([version], [], [], first.AddDays(-1)).Statement.ShouldBeNull();
+        DisclosureStates.Of([version], [], [], first).Statement.ShouldBe(version);
     }
 
     [Test]
