@@ -147,7 +147,8 @@ public class WriteAdviceRecordTests : TestBase
         rows[0].GetProperty("goals").GetArrayLength().ShouldBe(0);
         Names(rows[0].GetProperty("portfolio")).ShouldBe(
         [
-            "id", "name", "baseCurrency", "description", "objective", "suitedProfiles", "purposeStatedAt", "lines", "assetMix"
+            "id", "name", "baseCurrency", "description", "objective", "suitedProfiles", "purposeStatedAt", "purposeStatedBy", "lines",
+            "assetMix"
         ]);
         rows[0].GetProperty("portfolio").GetProperty("id").GetGuid().ShouldBe(growth);
         rows[0].GetProperty("portfolio").GetProperty("lines").GetArrayLength().ShouldBe(1);

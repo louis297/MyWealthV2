@@ -48,7 +48,14 @@ public class GetMyAdviceRecordsTests : TestBase
         }
 
         ShouldBeWithout(mine.GetProperty("riskProfile"), staff.GetProperty("riskProfile"), "withdrawn");
-        ShouldBeWithout(RecommendationsOf(mine).Single(), RecommendationsOf(staff).Single(), "missing");
+        var (row, staffRow) = (RecommendationsOf(mine).Single(), RecommendationsOf(staff).Single());
+        Names(row).ShouldBe(Names(staffRow).Except(["missing"]));
+        foreach (var field in Names(row).Except(["portfolio"]))
+        {
+            row.GetProperty(field).GetRawText().ShouldBe(staffRow.GetProperty(field).GetRawText(), field);
+        }
+
+        ShouldBeWithout(row.GetProperty("portfolio"), staffRow.GetProperty("portfolio"), "purposeStatedBy");
         mine.GetProperty("projections").GetArrayLength().ShouldBe(1);
         ShouldBeWithout(mine.GetProperty("projections")[0], staff.GetProperty("projections")[0], "missing");
         mine.GetProperty("projections")[0].GetProperty("result").GetProperty("projected").GetDecimal().ShouldBeGreaterThan(0m);

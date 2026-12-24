@@ -334,7 +334,7 @@ public class AdviceDocumentContentTests
     {
         var text = string.Join('\n', AllText(Build()));
 
-        foreach (var hidden in new[] { Conflicts, ExtraCare, DecisionNote, "Incomplete", "Accepted", "withdrawn", "suitable" })
+        foreach (var hidden in new[] { Conflicts, ExtraCare, DecisionNote, StatedBy, "Incomplete", "Accepted", "withdrawn", "suitable" })
         {
             text.ShouldNotContain(hidden, Case.Insensitive);
         }

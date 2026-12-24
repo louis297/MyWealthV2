@@ -82,7 +82,7 @@ public sealed record AdviceHeldPortfolioDto(Guid Id, string Name);
 public sealed record AdviceGoalDto(Guid Id, string? Name);
 
 /// <summary>R27: a portfolio as its read gives it (portfolio-purpose R26), without what an assignment works with. This is also
-/// the shape a given record keeps.</summary>
+/// the shape a given record keeps. One that was given before the person was kept has none.</summary>
 public sealed record AdvicePortfolioDto(
     Guid Id,
     string Name,
@@ -91,6 +91,7 @@ public sealed record AdvicePortfolioDto(
     string? Objective,
     IReadOnlyList<SuitedProfileDto> SuitedProfiles,
     DateTimeOffset? PurposeStatedAt,
+    PurposeStatedByDto? PurposeStatedBy,
     IReadOnlyList<PortfolioLineDto> Lines,
     AssetMixDto AssetMix)
 {
@@ -102,6 +103,7 @@ public sealed record AdvicePortfolioDto(
         portfolio.Objective,
         portfolio.SuitedProfiles,
         portfolio.PurposeStatedAt,
+        null,
         portfolio.Lines,
         portfolio.AssetMix);
 }

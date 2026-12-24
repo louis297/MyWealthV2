@@ -217,6 +217,38 @@ public class GiveAdviceRecordTests : TestBase
         ]);
     }
 
+    /// <summary>Portfolio-purpose R20, R29: an Adviser may state the profile, give the advice and take the profile off again, and is
+    /// asked for no reason. The record says for good who stated it and when.</summary>
+    [Test]
+    public async Task AGivenRecord_KeepsWhoStatedWhatThePortfolioSuits_WhenTheStatementIsTakenBack()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var (token, admin) = (world.AdviserToken.AccessToken, world.TenantAdmin.AccessToken);
+        var customer = world.Customer.PublicId;
+        await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
+        var portfolio = await PortfolioAsync(admin, "Balanced model");
+        await StatePurposeAsync(admin, portfolio, "Balanced");
+        await StatePurposeAsync(token, portfolio, "Balanced", "Growth");
+        var record = await OpenAsync(token, customer, Body(Recommendation("Assign", null, portfolio)));
+        var given = RecommendationsOf(await GiveAsync(token, customer, record))[0].GetProperty("portfolio");
+
+        await StatePurposeAsync(admin, portfolio, "Balanced");
+
+        var row = RecommendationsOf(await GetAsync(admin, customer, record))[0];
+        TextOf(row, "profileMatch").ShouldBe("Named");
+        row.GetProperty("portfolio").GetRawText().ShouldBe(given.GetRawText());
+        given.GetProperty("purposeStatedAt").ValueKind.ShouldBe(JsonValueKind.String);
+        var by = given.GetProperty("purposeStatedBy");
+        by.ValueKind.ShouldBe(JsonValueKind.Object);
+        (by.GetProperty("id").GetGuid(), TextOf(by, "name")).ShouldBe((world.Adviser.PublicId, world.Adviser.Name));
+
+        // A record that was given before the person was kept has no such field in its JSON.
+        await InDatabaseAsync(db => db.Database.ExecuteSqlAsync(
+            $"UPDATE AdviceRecommendations SET PortfolioJson = JSON_MODIFY(PortfolioJson, '$.purposeStatedBy', NULL)"));
+        RecommendationsOf(await GetAsync(admin, customer, record))[0].GetProperty("portfolio").GetProperty("purposeStatedBy")
+            .ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
     [Test]
     public async Task AGive_KeepsThePortfoliosTheAccountsFollow_AndMovesNothing()
     {
