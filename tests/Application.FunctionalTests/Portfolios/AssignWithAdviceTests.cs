@@ -160,6 +160,22 @@ public class AssignWithAdviceTests : TestBase
     }
 
     [Test]
+    public async Task TwoAccountsThatNameOneRecommendationForANewAccountAtOnce_LeaveItToOneOfThem()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var portfolio = await PortfolioAsync(token, "Growth 80/20");
+        var (_, recommendation) = await GivenAsync(token, world.Customer.PublicId, "Assign", null, portfolio);
+        var accounts = new[] { await AccountAsync(world), await AccountAsync(world, name: "Holiday savings") };
+
+        var answers = await Task.WhenAll(accounts.Select(account => AssignAsync(token, account, portfolio, recommendation)));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+        await ShouldBeRefusedAsync(
+            answers.Single(answer => answer.StatusCode != HttpStatusCode.OK), "RecommendationId", RecommendationMessage);
+    }
+
+    [Test]
     public async Task NamingAdvice_TakesItsPermission_AfterTheAccount_AndBeforeTheChecksOfToday()
     {
         var world = await NominatedWorld.CreateAsync();
