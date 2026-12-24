@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-09
+last_updated: 2026-12-25
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -26,6 +26,7 @@ related:
   - period-close.md
   - outside-date-booking.md
   - closed-day-valuations.md
+  - managed-funds.md
 ---
 
 # Valuation run
@@ -155,14 +156,14 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** New permissions: `valuation-runs.read` (TenantAdmin, SystemAdmin) and `valuation-runs.start` (SystemAdmin). `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` take `accounts.read` with the Account's scope, as `GET /accounts/{id}/valuation` (account-valuation R1). Missing / dead Bearer → 401, never 302. Policy fail → 403. A disabled current tenant → 403. A TenantAdmin never names a tenant: a `tenantId` in a query or body → 400. A SystemAdmin on the `/valuation-runs` routes must name one (R22, R24). An Account or run of another Tenant, of an unassigned Customer or of another Customer, or a missing id → 404. `{id}` is a PublicId. |
+| R1 | **Access.** New permissions: `valuation-runs.read` (TenantAdmin, SystemAdmin) and `valuation-runs.start` (SystemAdmin). `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` take `accounts.read` with the Account's scope, as `GET /accounts/{id}/valuation` (account-valuation R1). The scope of a fund account is its own: a caller who holds `managed-funds.read` and whose Tenant is the fund's, or a SystemAdmin; for every other caller it is an account that is not theirs → 404 ([managed-funds.md](managed-funds.md) R13, R34; accepted 2026-12-25, not landed). Missing / dead Bearer → 401, never 302. Policy fail → 403. A disabled current tenant → 403. A TenantAdmin never names a tenant: a `tenantId` in a query or body → 400. A SystemAdmin on the `/valuation-runs` routes must name one (R22, R24). An Account or run of another Tenant, of an unassigned Customer or of another Customer, or a missing id → 404. `{id}` is a PublicId. |
 
 ### 4.2 Which days and which accounts
 
 | ID | Rule |
 | --- | --- |
-| R2 | **Custodial accounts, and External accounts for closed days** (roadmap Q6). The run values the Accounts of a Tenant, whatever the status of the Account, of its Customer or of the Tenant. An External account is stored only for its closed days ([closed-day-valuations](closed-day-valuations.md) R3, accepted 2026-11-30): on an External account the caller sets `bookedAt` (custody-modes R11), so a stored day of an open day could stop matching the ledger (account-valuation R8); a closed day no longer changes, and the close date cannot move back past a stored day (closed-day-valuations R15). On a Custodial account the position of a day can change while it is an open day of the Account, which is after the last final day, so never for a day that is stored ([outside-date-booking](outside-date-booking.md) R27, R32, accepted 2026-11-30). |
-| R3 | **The days of an account.** The **first day** is the UTC date of `Accounts.Created`. The **last day** is the through date of the run (R6) for an Account that is Open, closing or Open again after a reopen. For a Closed account it is the earlier of the through date and the UTC date of `CompletedAt` of its latest completed account closure (account-closure R9, R17): the day its cash was written off and it was closed. A reopened account is valued again from the day after its `valuedThrough`, so the days it was Closed are stored, empty. The first and the last day of an External account are closed-day-valuations R4 and R5: from the earlier of its creation day and its first Transaction, through the earlier of `D` and the close date, and for a Closed one not after the day of its last Transaction. |
+| R2 | **Custodial accounts, and External accounts for closed days** (roadmap Q6). The run values the Accounts of a Tenant, whatever the status of the Account, of its Customer or of the Tenant. A fund account is an Account of the Tenant with a managed fund as its owner: it is valued as any Custodial account, from the day it was opened, and its `valuedThrough` moves as on any account ([managed-funds.md](managed-funds.md) R34; accepted 2026-12-25, not landed). An External account is stored only for its closed days ([closed-day-valuations](closed-day-valuations.md) R3, accepted 2026-11-30): on an External account the caller sets `bookedAt` (custody-modes R11), so a stored day of an open day could stop matching the ledger (account-valuation R8); a closed day no longer changes, and the close date cannot move back past a stored day (closed-day-valuations R15). On a Custodial account the position of a day can change while it is an open day of the Account, which is after the last final day, so never for a day that is stored ([outside-date-booking](outside-date-booking.md) R27, R32, accepted 2026-11-30). |
+| R3 | **The days of an account.** The **first day** is the UTC date of `Accounts.Created`. The **last day** is the through date of the run (R6) for an Account that is Open, closing or Open again after a reopen. For a Closed account it is the earlier of the through date and the UTC date of `CompletedAt` of its latest completed account closure (account-closure R9, R17): the day its cash was written off and it was closed. A reopened account is valued again from the day after its `valuedThrough`, so the days it was Closed are stored, empty. A fund account closes by the plain close and has no account closure: while it is Closed its last day is still the through date, and its days are stored, empty ([managed-funds.md](managed-funds.md) R14, R34; accepted 2026-12-25, not landed). The first and the last day of an External account are closed-day-valuations R4 and R5: from the earlier of its creation day and its first Transaction, through the earlier of `D` and the close date, and for a Closed one not after the day of its last Transaction. |
 | R4 | **The last final day.** The last final day is the platform's UTC date minus 2 days (`ValuationRules.LastFinalDay`): the latest day whose price and rate rows are final (market-data-history R4). No run stores a day after it. A stored day was valued after two daily runs of `instrument-price-sync` and of `fx-rate-history-sync` had the chance to store its rows, and after `corporate-action-apply` posted the entitlements those rows set off (corporate-actions R23). This refines roadmap Q5, which valued yesterday (§11 point 1). |
 | R5 | **Valued through.** Each Custodial account has `valuedThrough`: the last day a valuation is stored for, `null` before the first. The days of an account are stored in order, without a gap: the next day stored is the day after `valuedThrough`, or the first day when it is `null`. `valuedThrough` only moves forward, one day with each stored valuation. On an External account it is never after the close date of its Tenant (closed-day-valuations R6). |
 
@@ -574,3 +575,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R25: the performance of a Customer is a fourth reader. R26: it reads the sum of a day for one Customer (note) |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | R25: the Customer statement is a reader of the stored valuation of two days per account, with its lines (note). Accepted, not landed |
 | 2026-12-08 | [report-batches.md](report-batches.md) | R13: a report batch by hand is a reader of the runs' through dates (note). Accepted, not landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R1: a fund account is read within its own scope. R2: a fund account is valued as any Custodial account, from the day it was opened. R3: a Closed fund account has no account closure and is still valued, with empty days. Accepted, not landed |

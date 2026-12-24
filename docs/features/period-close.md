@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - closed-day-valuations.md
   - ../roadmaps/ledger-replay-roadmap.md
@@ -42,6 +42,7 @@ related:
   - ../glossary.md
   - outside-date-booking.md
   - transaction-create-routes.md
+  - managed-funds.md
 ---
 
 # Period close
@@ -239,7 +240,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R4 | **Close date.** Each Tenant has a **close date**, `closedThrough`: a date, or none. With none, nothing is closed. A new Tenant has none, and so does every Tenant that exists when this slice is deployed. |
-| R5 | **Closed period.** The closed period is every instant before the end of the close date: before `LedgerDay.End(closedThrough)`, 00:00 UTC of the day after it. The **open period** is every instant from there on. A Transaction is **booked in the closed period** when its `bookedAt` is before that instant. A valuation day `d` ([account-valuation](account-valuation.md) R2) is **closed** when `d ≤ closedThrough`. The date holds for the whole Tenant: every Account of both custody modes, of every Customer and of any status. There is no close per Account, per Customer or per custody mode. |
+| R5 | **Closed period.** The closed period is every instant before the end of the close date: before `LedgerDay.End(closedThrough)`, 00:00 UTC of the day after it. The **open period** is every instant from there on. A Transaction is **booked in the closed period** when its `bookedAt` is before that instant. A valuation day `d` ([account-valuation](account-valuation.md) R2) is **closed** when `d ≤ closedThrough`. The date holds for the whole Tenant: every Account of both custody modes, of every Customer and of every managed fund, and of any status. There is no close per Account, per Customer, per managed fund or per custody mode: the close date of a Tenant holds for its fund accounts ([managed-funds.md](managed-funds.md) R36; accepted 2026-12-25, not landed). |
 | R6 | **The unit is a UTC date.** Any date can be a close date; it need not be a month end or the end of a tax year. A tax year `Y` is **closed** when all of it is in the closed period: `TaxYear.End(Y)`, 11:00 UTC on 31 March `Y` (tax-year-events R3), is not after the end of the closed period. That is so when `closedThrough` is 31 March `Y` or later. Closing through 31 March `Y` also closes the first 13 hours of tax year `Y + 1` (example 2). This rule is a definition. The tax year read uses it: `ClosedPeriod.CoversTaxYear` ([closed-tax-year.md](closed-tax-year.md) R3). |
 | R7 | **Not later than the last final day.** A close date is at most the last final day, the platform's UTC date minus 2 days ([valuation-run](valuation-run.md) R4, `ValuationRules.LastFinalDay`). A later date → 400 (R8). So a closed day is a day whose price and rate rows are final, and the closed period ends at least one full day before the platform time. There is no lower bound: a close date may be earlier than the first Transaction of the Tenant. |
 
@@ -662,3 +663,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R25: a price or a rate row inserted later is no longer in "Not guaranteed". R32: the reads of a closed day. §2 Out, "Found while writing" and "Still open": closed by that spec |
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R11: a reopening still tries nothing by itself. R22: a TenantAdmin can have the break tried again after a reopening. §2 Out: closed by that spec |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14, §2, §7, §11: the create routes under `/transactions` in place of `POST /transactions` and "the four create routes" |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R5: the close date holds for the Accounts of every Customer and of every managed fund. Accepted, not landed |

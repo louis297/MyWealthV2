@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-14
+last_updated: 2026-12-25
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -34,6 +34,7 @@ related:
   - dividends.md
   - outside-date-booking.md
   - transaction-create-routes.md
+  - managed-funds.md
 ---
 
 # Migration batches
@@ -161,7 +162,7 @@ The rule that distinguishes this slice: a migration batch posts all of its entri
 | R4 | **Entries.** One entry per Account: `accountId` (Account PublicId), optional `externalReference` (trimmed, 1–100: the account's number at the previous provider), optional `cash` (`> 0`, at most 4 decimal places) and `holdings`, a list of `{ instrumentId, quantity, cost }` with `quantity` `> 0` (at most 8 decimal places) and `cost` `≥ 0` (at most 4). An entry has `cash`, at least one holding, or both. An Account appears at most once in a batch and an Instrument at most once in an entry. The body sends no currency: cash is in the Account's currency (posting R8) and cost in the instrument's quote currency (holdings R10). A batch has at most 500 entries and 5 000 holdings. |
 | R5 | **Control totals.** `controlTotals` is `{ accountCount, cash, quantity, cost }`: the number of accounts; `cash` as a list of `{ currency, amount }`; `quantity` as a list of `{ instrumentId, quantity }`; `cost` as a list of `{ currency, amount }`. Each list has at most one row per currency or instrument, and every figure is `≥ 0`. A person types them from the previous provider's closing statement. The platform never derives them from the entries, and the Adviser Portal never fills them in (D81). |
 | R6 | **Create and replace.** `POST /migration-batches` with the header, the control totals and the entries → 201 `{ "id" }`, status `Draft`. The entries may be empty, so a batch can be started with its header. `PUT /migration-batches/{id}` with the same body and `rowVersion` replaces the header, the control totals and every entry → 204; `Draft` only (else 400 `errors.Status`, `Only a draft migration batch can be changed.`); missing `rowVersion` → 400, stale → 409 `stale_row_version`. Funding lines are not part of the body and stay. No `Idempotency-Key`: a repeated create makes a second `Draft`, which writes nothing to the ledger and can be cancelled. |
-| R7 | **What a save checks.** Create and replace check the shape of R3–R5, and that every `accountId` and `instrumentId` names an Account or an Instrument of the Tenant. One that does not → 400 with `errors` keyed by its place in the body (`Entries[3].AccountId`, `ControlTotals.Quantity[0].InstrumentId`) and the message `Not found in this tenant.` A batch names many ids, so a 404 could not say which one; an id of another Tenant gets the same answer as a missing one. No other rule refuses a save: everything else is a validation issue (R9), so a `Draft` can be saved while it is still wrong. |
+| R7 | **What a save checks.** Create and replace check the shape of R3–R5, and that every `accountId` and `instrumentId` names an Account or an Instrument of the Tenant. One that does not → 400 with `errors` keyed by its place in the body (`Entries[3].AccountId`, `ControlTotals.Quantity[0].InstrumentId`) and the message `Not found in this tenant.` A batch names many ids, so a 404 could not say which one; an id of another Tenant gets the same answer as a missing one. So does the id of a fund account: a migration batch brings the Accounts of Customers onto the platform, and a line that names a fund account is refused as one that names no Account of the Tenant, for every caller ([managed-funds.md](managed-funds.md) R31; accepted 2026-12-25, not landed). No other rule refuses a save: everything else is a validation issue (R9), so a `Draft` can be saved while it is still wrong. |
 
 | Status | Means | Can change | Next |
 | --- | --- | --- | --- |
@@ -633,3 +634,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [account-performance.md](account-performance.md) | R22: the two Transactions are external flows, a holding at its market value (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R26, §7, §8: a hand `Opening` / `OpeningHoldings` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/opening` and `/opening-holdings` |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R9: the issue `CustomerRestricted`, after `CustomerDisabled`. Accepted, not landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R7: a line that names a fund account is refused as one that names no Account of the Tenant. Accepted, not landed |

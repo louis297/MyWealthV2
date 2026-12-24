@@ -1,6 +1,6 @@
 ---
 title: "Managed funds"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-25
@@ -64,7 +64,7 @@ related:
 
 # Managed funds
 
-Item **MF1** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 1 of its §9: "the fund and its accounts". It writes the roadmap's **Q2**, **Q3**, **Q20** and **Q25** as rules, **Q4** and **Q24** as far as this item needs them, and the points of the item's "Also decide". The decision on who owns an Account is [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) (`proposed`).
+Item **MF1** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 1 of its §9: "the fund and its accounts". It writes the roadmap's **Q2**, **Q3**, **Q20** and **Q25** as rules, **Q4** and **Q24** as far as this item needs them, and the points of the item's "Also decide". The decision on who owns an Account is [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) (`accepted`).
 
 Today every Account belongs to a Customer ([accounts.md](accounts.md) R5). The firm owns nothing on the platform: its client money account and its safekeeping account are records of where the assets of its Customers are held. A fund has nowhere to hold its cash and its holdings.
 
@@ -74,7 +74,7 @@ It is the pool and nothing more. A fund has no units and no price (MF2, MF3), no
 
 New: the table `ManagedFunds` and columns on four tables (one script); the permissions `managed-funds.read` and `managed-funds.manage`; the routes under `/managed-funds` and under `/tenants/{tenantId}/managed-funds/{fundId}`; one filter on `GET /accounts`; one statement line method and one unmatched reason; five glossary terms. No problem code, domain event, outbox event, port, job, AppHost resource or setting. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review`.** It is not a build contract. The twenty-six points of §11 wait for confirmation, and with them the answers Q2, Q3, Q4, Q20, Q24 and Q25 of the roadmap, none of which is confirmed. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty-six points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q2, Q3, Q4, Q20, Q24 and Q25 of the roadmap. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec says that a fund on the platform is a registered scheme, that the firm is licensed to manage one, or that a firm which uses the platform meets the law (roadmap P9). §11 names what was read.
 
@@ -257,7 +257,7 @@ What the example shows:
 | R28 | **Dividends.** When a dividend goes ex, a fund account that holds the Instrument gets a `Pending` entitlement with its entitled quantity and its source amounts, as every account (dividends R13, R14). A holding of a fund in an Instrument is on the fund's account in the quote currency and nowhere else (a buy needs the quote currency, orders R9, and nothing else brings a holding onto a fund account, R31), so **a fund has at most one entitlement per dividend**, and the receipt of the fund's dividend belongs to that entitlement. (a) The entitlement of a fund account never reinvests (dividends R18): its `reinvestDividends` is `false` and `PUT /accounts/{id}/dividend-reinvestment` → 400 `errors.AccountId`, `Dividends are not reinvested on a fund account.` (b) The **expected amount** of a dividend, its one receipt, its election and "paid" (dividends R15, R20 to R31) are about the Customers' pool: they read the entitlements of the Accounts of Customers and the client money account only. A dividend that no Account of a Customer is entitled to expects no payment there. (c) **The fund's receipt.** A credit line of a fund bank account with no `returnOf` and kind `Transfer`, whose reference text equals the party action id of a `Feed` dividend of the Tenant quoted in the line's currency (compared as dividends R24), is a dividend receipt and never a deposit. When the dividend is `Effective`, the fund has a `Pending` entitlement of it with no receipt, and the line's amount is within 2 minor units of that entitlement's `grossAmount − foreignTax`, the line becomes `Matched` with method `Dividend` and the corporate action, and the entitlement stores the line and its amount. Otherwise the line is `Unmatched` with `DividendMismatch`. A TenantAdmin with `corporate-actions.manage` matches a line of a fund bank account to a dividend by hand (dividends R26) on the same conditions without the amount; with no such entitlement → 400 `errors.CorporateActionId`, `This fund has no dividend entitlement that waits for its payment.` A matched receipt stays (dividends R27). (d) **Posting.** The apply step posts the `Pending` entitlement of a fund account once it has its receipt, whatever the state of the Customers' payment, and the Customers' entitlements once the dividend is paid, whatever the state of the fund's (dividends R36). The dividend is `Applied` when no entitlement of any pool is `Pending`. The entitlement item gains `receivedAmount` and `statementLineId`, `null` except on a fund account's entitlement. |
 | R29 | **No New Zealand tax is withheld on a fund account** (roadmap MF1, "Also decide"). A fund has no tax profile, and the platform never treats it as a Customer who gave none. A `Dividend` on a fund account has the gross as its `Principal` leg and the foreign tax as its `ForeignWithholding` leg, as on any account, and no `Rwt` and no `Nrwt` leg: `newZealandTax` is 0 whatever the `taxSource` (dividends R33, R34). The imputation credit stays on the dividend detail as stored; the income of the fund (MF8) reads it. An `Interest` on a fund account has no `Tax` leg (R23). The Act excludes from resident passive income a dividend and interest derived by a person who has RWT-exempt status, and a portfolio investment entity is among those who may apply for it (§11). Whether a fund has that status is the firm's to know and to tell whoever pays the fund: this slice stores no tax status of a fund, and MF8 adds what the tax of a fund needs. Tax that somebody outside withheld before the money reached the fund's bank account is not seen by the platform, as today. |
 | R30 | **Adjustments and reversals.** An adjustment request may name a fund account, from a caller with `transactions.adjust` and `managed-funds.manage`, and is approved by another TenantAdmin as any adjustment is (adjustment-review R16); it is how a break of a fund's reconciliation is corrected (bank-reconciliation R15). Every flow undoes its own writes on a fund account as on any Custodial account: the undo of a matched deposit, the reversal of a broken trade, the correction of a corporate action. No Transaction on a fund account has source `Manual` except a conversion, which a TenantAdmin reverses by hand within the rules of its type. |
-| R31 | **What a fund account refuses.** Each row is refused for every caller, a SystemAdmin too, with nothing written. |
+| R31 | **What a fund account refuses.** Each row is refused for every caller who may call the route and has the account in scope, with nothing written. A caller without the route's permission gets the 403 of that route first, a SystemAdmin too. |
 
 | Route | Answer on a fund account |
 | --- | --- |
@@ -275,7 +275,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R32 | **Bank reconciliation, one per bank account of a pool.** A bank reconciliation of bank account A compares the statement balance of A with the cash of **every Custodial account of A's pool** in A's currency (bank-reconciliation R8), and its items, its reserved cash, its payments in flight and its open settlements read that pool only (bank-reconciliation R9 to R14 and the items that later specs added). For a client money account that is every Custodial account of a Customer; a fund account is never in it. For a fund bank account it is the fund's one account in that currency. An item `OtherClientMoneyAccount` names another bank account of the same pool; no item ever names a bank account of another pool. The daily job runs for every active fund bank account as for every active client money account, and "Run now" takes either (R33). The item kinds that are about the firm and its Customers (`InterestCredited`, `TaxWithheld`, `AdvisoryFees`, `TradeFees`) do not arise in a run of a fund bank account, because nothing writes their legs on a fund account. |
-| R33 | **Custodian reconciliation, one per safekeeping account of a pool.** The platform side of a run for safekeeping account S is the sum of every security leg on **every Custodial account of S's pool**, per Instrument quoted in S's currency (in-kind-transfers R51, R58). The daily job runs for every active fund safekeeping account. On the routes of both reconciliations, of the statement lines, of the trade settlements and of the custody movements, a fund's record is named apart: a body or a filter takes `fundBankAccountId` in the place of `clientMoneyAccountId`, or `fundSafekeepingAccountId` in the place of `safekeepingAccountId`, exactly one of the two (both → 400); an item that names its bank account or its safekeeping account carries the id in the field of its kind, with the other `null`, and `managedFundId` and `managedFundName`, `null` in the Customers' pool. The lists return the rows of both kinds. The permissions of these routes do not change: they are held by a TenantAdmin, who holds `managed-funds.manage` too. The Bank Reconciliation Report and the Custodian Reconciliation Report take the same two parameters and print the fund's name in the header. |
+| R33 | **Custodian reconciliation, one per safekeeping account of a pool.** The platform side of a run for safekeeping account S is the sum of every security leg on **every Custodial account of S's pool**, per Instrument quoted in S's currency (in-kind-transfers R51, R58). The daily job runs for every active fund safekeeping account. On the routes of both reconciliations, of the statement lines, of the trade settlements and of the custody movements, a fund's record is named apart: a body or a filter takes `fundBankAccountId` in the place of `clientMoneyAccountId`, or `fundSafekeepingAccountId` in the place of `safekeepingAccountId`, exactly one of the two (both → 400); an item that names its bank account or its safekeeping account carries the id in the field of its kind, with the other `null`, and `managedFundId` and `managedFundName`, `null` in the Customers' pool. Where an item names the account as an object (`clientMoneyAccount`, `safekeepingAccount`), the object of a fund's record is `fundBankAccount` or `fundSafekeepingAccount`, with the same fields and the other object `null`. Both ids sent → 400 at `errors.FundBankAccountId` or `errors.FundSafekeepingAccountId`. The lists return the rows of both kinds. The permissions of these routes do not change: they are held by a TenantAdmin, who holds `managed-funds.manage` too. The Bank Reconciliation Report and the Custodian Reconciliation Report take the same two parameters and print the fund's name in the header. |
 
 ### 4.7 Counted once
 
@@ -305,7 +305,7 @@ What the example shows:
 | --- | --- |
 | R37 | **Nothing else changes.** No Account of a Customer, no client money account and no safekeeping account is changed by this slice, and no route answers differently for a Tenant with no fund. The simulator does not change: its bank accounts and its custodian accounts are keyed by an account number and know no Tenant (deposit-matching R38). No job is added: the bank statement job, the custodian job, the two reconciliation jobs, the valuation run and the corporate action jobs read a fund's rows because they read the tables. No domain event is added, and `AccountOpened`, `AccountClosed` and `AccountReopened` are raised for a fund account as for any. |
 
-Policies: `managed-funds.read`, `managed-funds.manage`. Grants per role go in the role permission table, [api-design.md](../api-design.md) §3.1, when this spec is accepted.
+Policies: `managed-funds.read`, `managed-funds.manage`. Grants per role are in the role permission table, [api-design.md](../api-design.md) §3.1.
 
 ---
 
@@ -554,7 +554,7 @@ No Simulator.Tests: the simulator does not change. No portal test: no page chang
 
 ## 11. Locked in this spec
 
-New ADR: [adr/0023-accounts-of-a-managed-fund.md](../adr/0023-accounts-of-a-managed-fund.md), `proposed`, accepted with this spec. [ADR 0020](../adr/0020-account-custody-mode.md) does not change; it gets a dated link when this spec is accepted.
+New ADR: [adr/0023-accounts-of-a-managed-fund.md](../adr/0023-accounts-of-a-managed-fund.md), accepted with this spec (2026-12-25). [ADR 0020](../adr/0020-account-custody-mode.md) does not change; it has a dated link to ADR 0023 at its end.
 
 | Item | Lock |
 | --- | --- |
@@ -587,9 +587,9 @@ Read on 2026-12-25 from the local copies (roadmap §11, S1 to S4). The platform 
 
 Not read for this spec: the Act's rules on related party benefits (section 173 and what follows it) and regulation 100, which bear on any fee the firm would take from a fund (R24); section 159 and regulations 87 and 88 on the custodian's reports and its assurance engagement; sections RE 28 to RE 31 and 32F to 32L on how the status is given and ends; subpart HM, which MF8 and MF9 read; Schedule 1 clause 3 of the Act (roadmap Q4). No amendment made after the versions of the local copies was checked.
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. Points 1 to 6 are answers of the roadmap's §8, which are not confirmed.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-six were confirmed as recommended on 2026-12-25, with the acceptance. Points 1 to 6 are answers of the roadmap's §8, confirmed with them for this item.
 
 1. **The fund is a record of its own, not a Customer** (R3; roadmap Q2; ADR 0023). Recommended: as the roadmap. Alternative: a Customer of the kind `Trust`, which needs no change to the model and then needs an exception in the advisory fee, funds under management, net worth, the due diligence gate and the custody of its cash.
 2. **The fund has a bank account and an account at a custodian of its own** (R17, R18; roadmap Q3). Recommended: as the roadmap, with section 157 as the reason. Alternative: the fund's cash in the client money account and its securities in the firm's safekeeping account, with no second reconciliation; it mixes scheme property with client money.
@@ -618,7 +618,7 @@ Each point states the recommendation, written into the rules above, and the alte
 25. **The performance read of a fund account works as for any Custodial account** (R14). Recommended: it is the return of one account in its currency, read from the stored valuations, and it costs nothing. It is not the return of the fund, which MF11 reads from the unit prices (roadmap Q21). Alternative: a status of its own with no figure, so that nobody takes it for the fund's return.
 26. **One spec for MF1.** Recommended: one, because the owner of an Account, the pools and the sums cannot be accepted apart: an Account that a fund owns and that the advisory fee still charges is wrong on the day it lands. It is large: fifteen suggested commits (§13), and it reads every accepted spec of §12 again. Alternative: two specs, the fund with its accounts and the sums first (R1 to R20, R34 to R36), then the flows (R21 to R33); between the two a fund account would exist that nothing can pay into.
 
-Five glossary terms are new, in [glossary.md](../glossary.md) as "In review": **Managed fund**, **Fund account**, **Custody pool**, **Fund bank account** and **Fund safekeeping account**.
+Five glossary terms are new, in [glossary.md](../glossary.md): **Managed fund**, **Fund account**, **Custody pool**, **Fund bank account** and **Fund safekeeping account**.
 
 ### Found while writing
 
@@ -630,11 +630,29 @@ Five glossary terms are new, in [glossary.md](../glossary.md) as "In review": **
 - **The glossary says that on a Custodial account "the assets are held by the platform".** That was never exact (the firm's bank and its custodian hold them), and for a fund account it is wrong in a way that matters. §12 changes the entry.
 - **A ComplianceOfficer holds no `orders.read`, no `corporate-actions.read` and no reconciliation permission.** "A ComplianceOfficer reads" (roadmap Q20) therefore means the fund, its accounts, their Transactions, holdings and valuations in this slice. Reading a fund's orders is for the item that needs it.
 - **MF2 has no source yet for "interest accrued".** The roadmap lists it among what a fund is owed. With R23 the platform learns of interest when the bank pays it. MF2 decides whether that is enough.
-- **The roadmap's worked example opens a fund "with an account in NZD and one in USD" in one step.** Here it is three: the fund, its bank accounts by a SystemAdmin, its accounts. The roadmap row is corrected when this spec is accepted.
+- **The roadmap's worked example opens a fund "with an account in NZD and one in USD" in one step.** Here it is three: the fund, its bank accounts by a SystemAdmin, its accounts. The roadmap row was corrected with the acceptance.
 - **A deposit to a fund account issues no units.** In this slice there are none. From MF3 on, money that enters a fund outside an application would raise the price for every unit holder. MF4 must say what a plain deposit is then.
 - **The firm is a related party of its own fund.** Every benefit it takes from the fund is caught by rules that were not read (roadmap §11.1). R24 takes none.
 - **Regulation 86(3) asks the custodian to reconcile records of money daily.** The platform's daily bank reconciliation of a fund bank account is the manager's check. It is not the custodian's reconciliation and does not stand in for it.
 - **`function-plan.md` §5 item 13 and §5.2 speak of Accounts "of one Customer".** They stay true for the Accounts they speak of. Checked, not changed.
+
+### Found at acceptance
+
+Found on 2026-12-25 while the docs of §12 were changed. Each is written into the doc it belongs to.
+
+- **More rules changed than §12 lists.** [account-closure.md](account-closure.md) R22 said that the plain close of an Open Custodial account is refused "for every caller"; it now says "of a Customer". [deposit-matching.md](deposit-matching.md) R13 said that every credit line of kind `Interest` is ignored. [dividends.md](dividends.md) R25 and R49: the rounding allowance and the `payment` and `election` of a dividend are those of the Customers' pool. [dividends.md](dividends.md) R28 and [in-kind-transfers.md](in-kind-transfers.md) R17: the new shares of a reinvested dividend come only on a safekeeping account of the Customers' pool. [in-kind-transfers.md](in-kind-transfers.md) R19 and R22, [withdrawals.md](withdrawals.md) R19, [bank-reconciliation.md](bank-reconciliation.md) R20, [custodian-reconciliation-report.md](custodian-reconciliation-report.md) R5, the matrix rows `FxConversion` and `Interest` of [custody-modes.md](custody-modes.md) §4.2, and [accounts.md](accounts.md) R19, R22 and §8. None adds a rule to this spec.
+- **R31 said "refused for every caller, a SystemAdmin too".** A SystemAdmin holds no `account-closures.request` and gets 403 before the account is read. R31 now says that the 403 of a route comes first.
+- **R33 did not name the field of an item that carries its account as an object.** The trade settlement item and the two overviews do. R33 now names `fundBankAccount` and `fundSafekeepingAccount`, and the `errors` key of the 400.
+- **A fund account that is Closed is still valued.** [valuation-run.md](valuation-run.md) R3 ends the days of a Closed account on the day its account closure completed. A fund account closes by the plain close and has no account closure, so it is valued through every run, with empty days. R3 says so; it is what R34 means by "as any Account".
+- **A dividend that only a managed fund holds never becomes "paid".** It expects no payment on a client money account, its `payment.expectedAmount` reads 0, and it becomes `Applied` when the fund account's entitlement is posted (R28). No rule changed.
+- **The two new enum values have the next free numbers of today.** `Interest` = 8 and `NoFundAccount` = 16 in [deposit-matching.md](deposit-matching.md) R18. [database-design.md](../database-design.md) gives no number before the script is written. If another script takes one first, deposit-matching follows.
+- **The new sections.** [domain-model.md](../domain-model.md) §8.49 and [database-design.md](../database-design.md) §11.46. The script is `0104` if no other script is written first.
+- **The sections of [domain-model.md](../domain-model.md) that §12 names** are the client money account (§8.8), the bank reconciliation (§8.12), corporate actions (§8.15) and the safekeeping account (§8.20). Deposit matching is §8.9 and the Transaction is §8.6; both got a pointer, since §5 changes their types.
+- **[fx-conversions.md](fx-conversions.md) and [internal-transfers.md](internal-transfers.md) still say "the same Customer" outside the rules §12 names** (the opening text, the summary, the lock table). True for the Accounts of Customers they speak of; the rule carries the owner.
+- **The header of the two reconciliation reports** prints "Managed fund: {name}" after the Tenant line ([custodian-reconciliation-report.md](custodian-reconciliation-report.md) R11). R33 said only that the name is printed.
+- **The form of a report in the Adviser Portal fills its select from an overview** that now returns a fund's rows too. Left for MF6, as §9 says of every page.
+- **The pointer in [advisory-fee-accrual.md](advisory-fee-accrual.md) R4 says the management fee has no spec.** It changes when MF5 gets one.
+- **[simulator.md](simulator.md), [rich-demo-seed.md](rich-demo-seed.md), [customers.md](customers.md) and [due-diligence-decision.md](due-diligence-decision.md)** were read for a rule that names every Custodial account of a Tenant. None does in a way a fund account changes. Not changed.
 
 Still open, not this slice:
 
@@ -652,7 +670,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code". Where a row says "the pool", the rule gets the reading of R19: the accounts, the bank account or the safekeeping account of one custody pool.
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed. Where a row says "the pool", the rule gets the reading of R19: the accounts, the bank account or the safekeeping account of one custody pool.
 
 | Doc | Change |
 | --- | --- |
@@ -722,3 +740,12 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 13. A fund's dividend: its receipt, its posting, no New Zealand tax, no reinvestment (R28, R29).
 14. Adjustments, and what a fund account refuses (R30, R31).
 15. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+
+---
+
+## 14. History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-25 | Written, for review. Twenty-six points wait for confirmation |
+| 2026-12-25 | Accepted. The twenty-six points of §11 confirmed as recommended; ADR 0023 accepted; the docs of §12 changed. "Found at acceptance" added to §11 |

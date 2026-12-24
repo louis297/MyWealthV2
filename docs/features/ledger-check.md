@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-30
+last_updated: 2026-12-25
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../future-plans.md
@@ -33,6 +33,7 @@ related:
   - period-close.md
   - outside-date-booking.md
   - tenant-admin-ledger-reads.md
+  - managed-funds.md
 ---
 
 # Holding walk and ledger check
@@ -237,7 +238,7 @@ Faults of R11, in the order they are tested at a step:
 
 | ID | Rule |
 | --- | --- |
-| R17 | **What is checked.** For one Tenant: every `(Account, Instrument)` with at least one security leg, also one with no `Holdings` row today; and every Account with at least one cash leg. Accounts of any status and of both custody modes, with the same two functions (roadmap Q12). |
+| R17 | **What is checked.** For one Tenant: every `(Account, Instrument)` with at least one security leg, also one with no `Holdings` row today; and every Account with at least one cash leg. Accounts of any status and of both custody modes, with the same two functions (roadmap Q12). A fund account is covered as any Account of the Tenant. In the read, the `account` object of a fund account has `customerId` `null` and carries `managedFundId` and `managedFundName`, which are `null` on an Account of a Customer; the read never fails and never drops a line because an Account has no Customer ([managed-funds.md](managed-funds.md) R15, R36; accepted 2026-12-25, not landed). |
 | R18 | **Three figures of a holding.** `legs`: the sum of the quantity and of the cost of every security leg of the holding, a reversed pair included; this is what `HoldingProjection` builds the row from (holdings R14). `projection`: the `Holdings` row, or none. `walk`: the quantity and the cost at the end of the holding walk; the cost is `null` when the walk has a fault. |
 | R19 | **Status of a holding.** The first row of the table below that applies. `costDifference` is the cost of `legs` less the cost of `walk`: what the stored cost is too high by, negative when it is too low, and `null` on a fault. It can be 0 while legs differ, when two legs are wrong by opposite amounts. `differingLegs` counts the legs that differ (R9). |
 | R20 | **The projection is compared too.** `projectionAgrees` is `true` when the row's quantity and cost equal those of `legs`, or when there is no row and the quantity of `legs` is 0. holdings R14 says it always holds; `false` would be a defect of the projection and not of the order. It is apart from the status. |
@@ -578,3 +579,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R21: the order of writing can differ on a Custodial account, and the cost still agrees |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R23: a fault in a closed and stored period stays. No rule changes |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R1, R24, story 6, §8, §8.2, §9, "Locked" and "Still open": the route takes `ledger-check.read`, and a TenantAdmin reads the check of the caller's own Tenant. R23: the person who closes runs the check first |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R17: a fund account is covered; the `account` object names the managed fund where it names a Customer. Accepted, not landed |

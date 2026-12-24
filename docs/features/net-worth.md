@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -23,6 +23,7 @@ related:
   - net-worth-breakdown-fold.md
   - fact-finds.md
   - advice-records.md
+  - managed-funds.md
 ---
 
 # Net worth
@@ -89,13 +90,13 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant’s id is allowed. |
 | R2 | Path and JSON `id` are `PublicId`. Internal ints never appear. |
-| R3 | Reads are `GET /net-worth` (firm / adviser scope) and `GET /users/customers/{id}/net-worth` (one Customer). The Customer route sits under the existing people namespace. A second read sits there with the same scope: `GET /users/customers/{customerId}/tax-years/{taxYear}` ([tax-year-events.md](tax-year-events.md) R1). A third: `GET /users/customers/{id}/performance` ([customer-performance.md](customer-performance.md) R1). The fields `asOf`, `currencies`, `folded` and `byCustodyMode` of the Customer read are also returned inside the two reads of a fact find, as `netWorth`, worked out by the same code for the Customer of that read ([fact-finds.md](fact-finds.md) R22; accepted and landed 2026-12-22). A given advice record keeps the same four fields as they were at the moment it was given, written once, and its reads return that copy as `netWorth` ([advice-records.md](advice-records.md) R27; accepted and landed 2026-12-23). |
+| R3 | Reads are `GET /net-worth` (firm / adviser scope) and `GET /users/customers/{id}/net-worth` (one Customer). The Customer route sits under the existing people namespace. A second read sits there with the same scope: `GET /users/customers/{customerId}/tax-years/{taxYear}` ([tax-year-events.md](tax-year-events.md) R1). A third: `GET /users/customers/{id}/performance` ([customer-performance.md](customer-performance.md) R1). The fields `asOf`, `currencies`, `folded` and `byCustodyMode` of the Customer read are also returned inside the two reads of a fact find, as `netWorth`, worked out by the same code for the Customer of that read ([fact-finds.md](fact-finds.md) R22; accepted and landed 2026-12-22). A given advice record keeps the same four fields as they were at the moment it was given, written once, and its reads return that copy as `netWorth` ([advice-records.md](advice-records.md) R27; accepted and landed 2026-12-23). Every one of these reads counts the Accounts of the Customers in its scope and no other Account: a fund account is in none of them ([managed-funds.md](managed-funds.md) R35; accepted 2026-12-25, not landed). |
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin may pass `tenantId` on the firm read, same as other ledger lists. The Customer read uses the customer PublicId only. |
 | R5 | Closed accounts are excluded. Open accounts only. |
 | R6 | Results are arrays per currency: the amounts of `currencies` and of every breakdown stay in their own currency. Same-currency FX is not applied. Beside them, the top-level `folded` is the `net` of each entry of `currencies` folded into the Tenant's reporting currency at today's rates ([valuation-history.md](valuation-history.md) R14, R15); each entry of `byCustomer`, `byAccountType` and `byCustodyMode` also has `folded`, and each item of `topHoldings` has `folded` `{ status, fx, value }`, with the same rate row for a currency everywhere in the read ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R3–R9). |
 | R7 | Cash = existing computed cash balance (SUM of posted cash legs). Holding market value = quantity × `IMarketData` price in quote currency. No price → market value 0, and the holding is still listed. Quantity ≤ 0 is omitted. |
 | R8 | Phase 2 has no Credit. Liabilities array is empty. Do not invent a negative-cash rule. |
-| R9 | Adviser sees only assigned Customers. TenantAdmin sees the firm. SystemAdmin sees the chosen tenant. |
+| R9 | Adviser sees only assigned Customers. TenantAdmin sees the firm: the Accounts of every Customer of the Tenant. SystemAdmin sees the same of the chosen tenant. A fund account belongs to no Customer and is in no net worth, in no breakdown and in no top holding, whoever asks ([managed-funds.md](managed-funds.md) R35; accepted 2026-12-25, not landed). |
 | R10 | Current point-in-time only. No `asOf` parameter. No stored snapshot. |
 
 ---
@@ -247,3 +248,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-22 | [fact-finds.md](fact-finds.md) | Landed as written. No rule changed |
 | 2026-12-23 | [advice-records.md](advice-records.md) | R3: the four fields of the Customer read are also kept by a given advice record. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-records.md](advice-records.md): landed as written. No rule changed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R3, R9: the reads count the Accounts of Customers; a TenantAdmin sees the Accounts of every Customer of the Tenant; a fund account is in no net worth. Accepted, not landed |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - internal-transfers.md
   - leg-accounts.md
@@ -27,6 +27,7 @@ related:
   - account-closure.md
   - period-close.md
   - transaction-create-routes.md
+  - managed-funds.md
 ---
 
 # FX conversions
@@ -94,7 +95,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 | R4 | **Currencies.** The sell currency is `fromAccount.Currency`. The buy currency is `toAccount.Currency`. They must differ (else 400; same-currency moves use `POST /transactions/transfer`). |
 | R5 | **Different Accounts.** `fromAccountId = toAccountId` → 400. (Implied by R4, still checked and reported on its own.) |
 | R6 | **Same tenant and scope.** Both Accounts are in the command's tenant; another tenant's Account, a missing Account, or (Adviser) an Account of an unassigned Customer → 404 for the whole command. Nothing is written. |
-| R7 | **Same Customer.** Both Accounts belong to the same Customer. Two different Customers → 400, checked after R6 (an Account the caller cannot see is still 404). The Customer must not be Disabled (else 400 `disabled` / `target=user`). |
+| R7 | **Same owner.** Both Accounts belong to the same owner: the same Customer, or the same managed fund. Two different Customers → 400, checked after R6 (an Account the caller cannot see is still 404). The Customer must not be Disabled (else 400 `disabled` / `target=user`). A conversion between two fund accounts of the same managed fund is taken from a caller who also holds `managed-funds.manage`; a fund account has no Customer, so the Disabled check does not apply to it. A conversion between a fund account and any other Account, a Customer's or another fund's, → 400 `errors.ToAccountId` with the message `A conversion stays between two accounts of one owner.` ([managed-funds.md](managed-funds.md) R13, R26; accepted 2026-12-25, not landed) |
 | R8 | **Account types and state.** Any Phase-2 type (Bank, Cash, Brokerage, Other) on either side. Both Accounts must be Open (else 400). Same rule on reverse. Both Accounts have the same custody mode, else 400 `errors.ToAccountId`, on create and on the quote (custody-modes R8); the factory takes both custody modes and refuses different ones. A closing account (an account closure `InProgress`) on either side, and the reverse of one with a leg on a closing account, → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key, directly after the Closed-account check (account-closure R12). From a Custodial account the sell amount must come from its withdrawable cash, on create and on the quote: after the conversion, available cash must not be below unsettled cash, else 400 with the message `Cash from sales that have not settled cannot leave the account: 500.00 USD settles later.` (orders R45). |
 | R9 | **Rate.** The server reads `IFxRate.GetRateDetail(sellCurrency, buyCurrency, bookedAt)` ([fx-rates.md](fx-rates.md) port, which also returns the as-of date and source): the latest `FxRates` row for that directed pair with `AsOfDate ≤` the UTC date of `bookedAt` ([utc-instants](../fixes/utc-instants.md)), the same date rule as buy-sell R10. The rate is "buy currency per 1 sell currency". The directed pair is read as stored; the inverse pair is not used. No row → 400. The caller never sends a rate to use. Between two Custodial Accounts the instant is the server's (custody-modes R12). Between two External Accounts this rule, R10 and R12 do not apply: the rate is `Round(buyAmount ÷ sellAmount, 8, AwayFromZero)` and no `FxRates` row is read (external-caller-numbers R17). |
 | R10 | **Staleness.** If the UTC date of `bookedAt` minus the rate's `AsOfDate` is more than 4 calendar days → 400. The same limit applies to the quote. |
@@ -108,7 +109,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 | R18 | **Converting back.** Converting back at today's rate is a new `FxConversion` in the other direction, not a reverse. |
 | R19 | **Idempotency.** `Idempotency-Key` is required on `POST /transactions/fx` (ADR 0015). Missing → 400. Replay with the same hash → original `201 { id }`; same key with a different hash → 409. The request path is part of the hash. A replay returns the original id even if the rate has since changed. |
 | R20 | **Quote.** `POST /transactions/fx/quote` takes the create body without `expectedRate`, `memo`, `reference` (present → 400); `bookedAt` is optional and defaults to now. It runs R1, R3–R11 and returns the rate, its as-of date and both amounts. It does not check the cash `SUM`, does not lock, does not write, and takes no `Idempotency-Key`. A quote is not stored and does not hold the rate. A `bookedAt` with no offset, or later than the server clock plus 5 minutes → 400. Between two External Accounts the quote → 400 `errors.FromAccountId` (external-caller-numbers R19); a `bookedAt` in the closed period of the Tenant is refused first, with the 400 `errors.BookedAt` of an entry, from a plain read of the close date and no lock ([period-close](period-close.md) R14). |
-| R21 | **Read.** Get and list follow leg-accounts R7. Both Accounts belong to one Customer, so a caller who can see the conversion sees both legs. The item carries `fx` (R22). |
+| R21 | **Read.** Get and list follow leg-accounts R7. Both Accounts belong to one owner, a Customer or a managed fund, so a caller who can see the conversion sees both legs ([managed-funds.md](managed-funds.md) R13, R26; accepted 2026-12-25, not landed). The item carries `fx` (R22). |
 | R22 | **Item `fx`.** The transaction item has an optional `fx` object `{ baseCurrency, quoteCurrency, rate, rateAsOfDate }` when the Transaction has an FX detail row; otherwise `fx` is `null`. `RateSource` is not on the wire. |
 | R23 | **List `type` filter.** `type=FxConversion` works with the existing filter (internal-transfers R15). |
 | R24 | **Portfolios.** A conversion is cash-only, so it is allowed on an Account with an Active portfolio assignment, on either side. It does not enqueue or trigger a rebalance (portfolios R19: a later rebalance invests the cash). Amend portfolios R18 so that its list of allowed cash types names `InternalTransfer` and `FxConversion`. |
@@ -350,3 +351,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R15, R20: the from side and the quote count the unpaid advisory fee; the to side never |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R25: to the return of a Customer a conversion between two of their Custodial accounts is an internal movement (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R2: the refusal on `POST /transactions` is removed with that route; §8.2 and §11 follow |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R7, R21: the same owner, a Customer or a managed fund; a conversion between two fund accounts of one fund, and the refusal of one between two owners. Accepted, not landed |

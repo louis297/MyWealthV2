@@ -4,10 +4,11 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-03
-last_updated: 2026-12-03
+last_updated: 2026-12-25
 related:
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - accounts.md
+  - managed-funds.md
   - customers.md
   - account-custody-mode.md
   - deposit-matching.md
@@ -115,12 +116,12 @@ Row 1 shows the new order: the two accounts named "ASX shares" are in the order 
 | ID | Rule |
 | --- | --- |
 | R1 | **Access.** No permission and no route is added. `GET /accounts` and `GET /accounts/{id}` keep `accounts.read`, the scope of each caller and their answers: 401 never 302, 403 on the policy, 404 for an account outside the scope (accounts R1, R17, R18). |
-| R2 | **`customerName` on the item.** The account item gains `customerName`: the `Name` of the Account's Customer as it is stored at the read. It is on every item of `GET /accounts` and on `GET /accounts/{id}`. It is never `null` and never empty: an Account has one Customer (accounts R5), and a name is required of a person. It is beside `customerId`, which stays. |
+| R2 | **`customerName` on the item.** The account item gains `customerName`: the `Name` of the Account's Customer as it is stored at the read. It is on every item of `GET /accounts` and on `GET /accounts/{id}`. On an Account of a Customer it is never `null` and never empty: such an Account has one Customer (accounts R5), and a name is required of a person. It is beside `customerId`, which stays. A fund account has no Customer: its `customerId` and `customerName` are `null`, and it is in the list only when the caller sends `managedFundId`, so no item of the list without that filter has a `null` name ([managed-funds.md](managed-funds.md) R14, R15; accepted 2026-12-25, not landed). |
 | R3 | **It is read from the Customer, not stored.** Nothing is written to the Account. A Customer who is renamed has the new name on the next read. A Disabled Customer's name is sent as any other: the accounts of a Disabled Customer are still listed (accounts R6). |
 | R4 | **Who gets it.** Every caller who gets the item: a TenantAdmin, an Adviser for an assigned Customer, a SystemAdmin, and a Customer, whose own name it then is. No caller gets the name of a Customer whose account the caller cannot read. It is not a body field: no create and no update takes it (accounts R14). |
-| R5 | **`search`.** After trimming, an account matches when its name contains the text, or its Customer's name contains the text, or its id equals the text when the text is a GUID. The match of a name is by the collation of the column, which ignores case, as today. An empty text is no filter. The search is applied inside the scope of the caller (R1): a text that matches only the name of a Customer outside the scope finds nothing. It does not match the Customer's email or id. |
+| R5 | **`search`.** After trimming, an account matches when its name contains the text, or its Customer's name contains the text, or its id equals the text when the text is a GUID. The match of a name is by the collation of the column, which ignores case, as today. An empty text is no filter. The search is applied inside the scope of the caller (R1): a text that matches only the name of a Customer outside the scope finds nothing. It does not match the Customer's email or id. The list without `managedFundId` holds no fund account, so the search finds none there ([managed-funds.md](managed-funds.md) R14; accepted 2026-12-25, not landed). |
 | R6 | **`status`.** Optional. `Open` or `Closed`, the exact enum name of `AccountStatus`: the list then holds the accounts with that status. Omitted: every status, as today. Any other value, an empty one too → 400 `errors.Status` with "Status must be Open or Closed." It is combined with every other filter by "and". `enabledOnly` stays, and `enabledOnly=true` gives what `status=Open` gives (accounts R11); the two sent together are both applied, so `enabledOnly=true&status=Closed` is an empty list and not a 400. |
-| R7 | **Order.** The list is sorted by the account's name, then by the Customer's name, then by type, then by the order the accounts were opened in (the internal id, which is not sent). The order is complete: no two accounts are equal in it, so a page holds the same rows on every call while the data does not change. Before, the order was the name, then the type. |
+| R7 | **Order.** The list is sorted by the account's name, then by the Customer's name, then by type, then by the order the accounts were opened in (the internal id, which is not sent). The order is complete: no two accounts are equal in it, so a page holds the same rows on every call while the data does not change. Before, the order was the name, then the type. This is the order of the list of the Accounts of Customers, and it does not change. With `managedFundId` the list holds the accounts of one managed fund, sorted by currency; a fund has at most one account per currency, so that order is complete too ([managed-funds.md](managed-funds.md) R11, R14; accepted 2026-12-25, not landed). |
 | R8 | **Count and pages.** `totalCount` counts the rows after every filter, as today. `page` and `pageSize` are unchanged. |
 | R9 | **Existing clients.** A client that ignores `customerName` and sends no `status` reads every field it read before. It gets the list in the order of R7, which differs from before only between accounts of the same name. The forms that list the accounts of one Customer (`customerId=`) get them by name and then by type, as before. |
 | R10 | **A read only.** It writes nothing and stores nothing. The list already joins the Customer for the scope of an Adviser, so the name costs no query. |
@@ -307,3 +308,12 @@ Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI6 and its row of §8: accepted. §2 "Accounts list" |
 | [features/README.md](README.md), [adviser-portal/README.md](../adviser-portal/README.md), [README.md](../README.md) | Status: accepted |
 
+---
+
+## 13. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/accounts-list-filters.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R2: `customerName` is never `null` on an Account of a Customer; a fund account is in the list only with `managedFundId`. R5, R7: unchanged for the list without that filter; the order of a fund's accounts. Accepted, not landed |

@@ -39,6 +39,7 @@ related:
   - dividends.md
   - portfolio-purpose.md
   - risk-profiles.md
+  - managed-funds.md
 ---
 
 # Portfolios
@@ -122,7 +123,7 @@ An assignment may name the advice it follows: a recommendation of an advice reco
 | R1 | Missing / dead Bearer → 401, never 302. Wrong role → 403. |
 | R2 | Path `{id}` and JSON `id` are PublicId. Internal ints never appear. |
 | R3 | Customer receives 403 on every portfolio write (create, update, assign, unassign, rebalance). |
-| R4 | Only an Open **Custodial** account may be assigned a portfolio. An External account of any type, or a Closed account → 400 `account_not_eligible` (custody-modes R14). The same test applies to a rebalance (custody-modes R15). Three more refusals of assign, each 400 `account_not_eligible` with its own message: a closing account (account-closure R13), an account with a live order (orders R49: `Cancel the account's open orders before assigning a portfolio.`), an account with an open in-kind transfer (in-kind-transfers R24: `Complete or cancel the account's open transfers of securities before assigning a portfolio.`). |
+| R4 | Only an Open **Custodial** account may be assigned a portfolio. An External account of any type, or a Closed account → 400 `account_not_eligible` (custody-modes R14). The same test applies to a rebalance (custody-modes R15). Three more refusals of assign, each 400 `account_not_eligible` with its own message: a closing account (account-closure R13), an account with a live order (orders R49: `Cancel the account's open orders before assigning a portfolio.`), an account with an open in-kind transfer (in-kind-transfers R24: `Complete or cancel the account's open transfers of securities before assigning a portfolio.`). A fund account is Custodial and is not eligible: `POST /accounts/{id}/portfolio` and `POST /accounts/{id}/rebalance` on it → 400 `account_not_eligible` with the message `A fund account cannot follow a portfolio.`, for every caller. A portfolio, its Book and the rebalance job read the Accounts of Customers only, so no fund account is in any of them ([managed-funds.md](managed-funds.md) R31, R35; accepted 2026-12-25, not landed). |
 | R5 | An account may have at most one Active `AccountPortfolioAssignment`. Assigning a new portfolio first marks the previous Active assignment `Removed`. Assign on an Account whose rebalance is in progress → 400 `rebalance_in_progress`, nothing written; a `Proposed` rebalance is cancelled with reason `Unassigned` and a new proposal is made for the new portfolio (rebalances R23). |
 | R6 | Portfolio has a mandatory `BaseCurrency` (enabled catalog code). Immutable after create. |
 | R7 | Portfolio lines: each `TargetWeight` > 0 and ≤ 100; sum of weights = 100 (R20). Instrument must be active and belong to the same tenant. |
@@ -448,3 +449,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [advice-review.md](advice-review.md) | Landed as written. No rule changed |
 | 2026-12-24 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | R33: an assign and the disabling of a portfolio check under locks. Found by the review of the advice items; the gap was older than them |
 | 2026-12-25 | [portfolio-purpose.md](portfolio-purpose.md) | R28, the members, the script and the item: a portfolio keeps who stated its purpose. Accepted and landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R4: a fund account is not eligible for a portfolio. Accepted, not landed |

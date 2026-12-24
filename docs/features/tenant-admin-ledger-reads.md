@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-11-30
+last_updated: 2026-12-25
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../future-plans.md
@@ -26,6 +26,7 @@ related:
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../api-design.md
   - ../glossary.md
+  - managed-funds.md
 ---
 
 # Ledger check and ledger replay records for a TenantAdmin
@@ -162,7 +163,7 @@ What the examples show:
 | R1 | **Two permissions.** `ledger-check.read` and `ledger-replays.read` are added, each granted to SystemAdmin and TenantAdmin. `GET /tenants/{tenantId}/ledger-check` takes `ledger-check.read` in place of `tenants.manage` (ledger-check R1). `GET /ledger-replays` and `GET /ledger-replays/{id}` take `ledger-replays.read` in place of `tenants.manage` (ledger-replay R1). `POST /ledger-replays` keeps `tenants.manage`. Missing / dead Bearer → 401, never 302. An Adviser and a Customer → 403 on all four routes. A TenantAdmin → 403 on the POST. |
 | R2 | **A SystemAdmin's calls do not change.** Every request a SystemAdmin sends today gets the answer it gets today: the check of any Tenant by the id in the path, a disabled one too (ledger-check R1, R24); the list with a required `tenantId` and the record of any Tenant by its id (ledger-replay R1, R37, R38). The Back Office needs no change. |
 | R3 | **A TenantAdmin reads the caller's own Tenant.** The Tenant is the one of the caller's token. An id of another Tenant, wherever it is sent, is answered as an id that does not exist: 404, not 403 (R6, R7, R9, R10). A TenantAdmin of a disabled Tenant gets 403 on every route, as on every other route of `webapi` ([identity-auth](identity-auth.md) §4.5). |
-| R4 | **The whole Tenant.** A TenantAdmin reads every Account of the Tenant: of every Customer, of both custody modes and of any status, as the check walks them (ledger-check R17). There is no scope by Customer or by Adviser. |
+| R4 | **The whole Tenant.** A TenantAdmin reads every Account of the Tenant: of every Customer and of every managed fund, of both custody modes and of any status, as the check walks them (ledger-check R17). There is no scope by Customer or by Adviser. A line of a fund account names the managed fund where it names a Customer ([managed-funds.md](managed-funds.md) R15, R36; accepted 2026-12-25, not landed). |
 | R5 | **What stays.** Every rule of [ledger-check](ledger-check.md) R2 to R27 and of [ledger-replay](ledger-replay.md) R2 to R39 holds, but who may read. The three reads write nothing, take no lock, raise no domain event and take no `Idempotency-Key`. The check is still worked out on each call, in one database transaction at `SNAPSHOT`, and nothing is stored (ledger-check R23, R26). |
 
 ### 4.2 The ledger check for a TenantAdmin
@@ -409,3 +410,13 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-12-01). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/tenant-admin-ledger-reads.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R4: the reads cover the fund accounts of the Tenant, and a line names the managed fund. Accepted, not landed |

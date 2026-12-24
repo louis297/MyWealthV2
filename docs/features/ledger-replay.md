@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-30
+last_updated: 2026-12-25
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -36,6 +36,7 @@ related:
   - period-close.md
   - outside-date-booking.md
   - tenant-admin-ledger-reads.md
+  - managed-funds.md
 ---
 
 # Ledger replay: rebuild and repair
@@ -253,7 +254,7 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R27 | **Route.** `POST /ledger-replays` with `{ tenantId, accountId, instrumentId }` → 200 with the result of R33. `tenantId` is required (R1); the other two are optional. The scope is every holding of the Tenant; with `accountId`, every holding of that Account; with both, one holding. `instrumentId` without `accountId` → 400 `errors.AccountId` (`accountId is required with instrumentId.`). An id that is not a GUID → 400 at its field. An Account or an Instrument that is missing, or does not belong to the Tenant of `tenantId`, → 404. A scope with no security leg is not an error: `checked` is 0. |
+| R27 | **Route.** `POST /ledger-replays` with `{ tenantId, accountId, instrumentId }` → 200 with the result of R33. `tenantId` is required (R1); the other two are optional. The scope is every holding of the Tenant; with `accountId`, every holding of that Account; with both, one holding. `instrumentId` without `accountId` → 400 `errors.AccountId` (`accountId is required with instrumentId.`). An id that is not a GUID → 400 at its field. An Account or an Instrument that is missing, or does not belong to the Tenant of `tenantId`, → 404. A scope with no security leg is not an error: `checked` is 0. The holdings of a fund account are in the scope as those of any Account of the Tenant, and `accountId` may name a fund account. In the result and in a ledger replay record, the `account` object of a fund account names the managed fund where it names a Customer (ledger-check R17) ([managed-funds.md](managed-funds.md) R15, R36; accepted 2026-12-25, not landed). |
 | R28 | **Candidates.** The command reads the ledger check of the scope (ledger-check R17, R26: one read at `SNAPSHOT`). A **candidate** is a holding that the check does not answer `Agrees` for, or whose `projectionAgrees` is `false`. `checked` is the number of holdings that read walked. A holding that is not a candidate is not locked and not read again. |
 | R29 | **One database transaction per Account.** For each Account with a candidate, in ascending internal Account id: one database transaction that locks the Account row and runs R15 for each of its candidates, in ascending internal Instrument id, with cause `Repair` and the caller as the person. |
 | R30 | **Each Account on its own.** The repair is all-or-nothing per Account, not per request. When the database transaction of one Account fails, the request fails and the Accounts before it stay rebuilt. Every Account is left consistent (R14), and a repeat continues with what is left. |
@@ -679,3 +680,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R1, R37, R38, story 7, §2 Out, §8, §8.2, §9, "Locked" and "Still open": the two reads take `ledger-replays.read`, and a TenantAdmin reads the records of the caller's own Tenant with no `tenantId`. The POST keeps `tenants.manage` |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R27: a fund account is in the scope of a ledger replay and a ledger repair; the `account` object names the managed fund. Accepted, not landed |

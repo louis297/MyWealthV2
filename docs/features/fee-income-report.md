@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-10
-last_updated: 2026-12-10
+last_updated: 2026-12-25
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/advisory-fee-roadmap.md
@@ -35,6 +35,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - managed-funds.md
 ---
 
 # Fee income report
@@ -225,7 +226,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R2 | **The accounts.** The Custodial accounts of the Customers in the scope now, whatever the status of the Account or of the Customer: the accounts of the movement of funds under management (funds-under-management-report R2). An External account is never counted. A closed account stays: its charges, its collections and its trade fees are income of the period they fell in. |
+| R2 | **The accounts.** The Custodial accounts of the Customers in the scope now, whatever the status of the Account or of the Customer: the accounts of the movement of funds under management (funds-under-management-report R2). An External account is never counted. A fund account is a Custodial account of no Customer and is never counted: fee income and the Fee Income Report have no line for a managed fund ([managed-funds.md](managed-funds.md) R35; accepted 2026-12-25, not landed). A closed account stays: its charges, its collections and its trade fees are income of the period they fell in. |
 | R3 | **The period.** `from` and `to` are days (`yyyy-MM-dd`), inclusive, both required: 400 `errors.From`, `From is required.`; 400 `errors.To`, `To is required.` Not a date → 400 `errors.From` / `errors.To`. `to` after the last final day (valuation-run R4) → 400 `errors.To`, `Fee income can be read only up to the day before yesterday.` `from` after `to` → 400 `errors.From`. More than 366 days → 400 `errors.From`, `A period covers at most 366 days.` There is no earliest date. The period is kept as it was asked for. `dayCount` is the number of days from `from` to `to`. The **opening day** is the day before `from`; the closing day is `to`. |
 
 ### 4.3 What is counted, and on which day
@@ -265,7 +266,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R17 | **`collectedToDate`, `tradeFeesToDate`, `takenToDate`.** On each entry of `currencies`: the sums of R7 over every leg on the accounts of R2 in that currency booked on or before `to`, from the first day there is one. They are what the platform has taken from Customers' cash as fees. That cash was not paid out: it is in the firm's client money account until the firm moves it to its own account, which the firm does by hand (advisory-fee-roadmap D9). The platform keeps no record of such a transfer: the bank's debit line is a statement line that a TenantAdmin ignores with a note (advisory-fee-collection R31; trade-settlement R25). So the read gives what was taken and does not say what is still there. For the firm, `collectedToDate` of a currency is what a bank reconciliation that ran at the end of `to` would list as the known difference `AdvisoryFees` of that currency's client money account. `tradeFeesToDate` is the same reconciliation's `TradeFees` plus the trade fees it lists under another kind, `Trades` or `OtherClientMoneyAccount` (trade-settlement R23). These three are not folded and are in no entry of `byAdviser` or `byCustomer`. |
+| R17 | **`collectedToDate`, `tradeFeesToDate`, `takenToDate`.** On each entry of `currencies`: the sums of R7 over every leg on the accounts of R2 in that currency booked on or before `to`, from the first day there is one. They are what the platform has taken from Customers' cash as fees. That cash was not paid out: it is in the firm's client money account until the firm moves it to its own account, which the firm does by hand (advisory-fee-roadmap D9). The platform keeps no record of such a transfer: the bank's debit line is a statement line that a TenantAdmin ignores with a note (advisory-fee-collection R31; trade-settlement R25). So the read gives what was taken and does not say what is still there. For the firm, `collectedToDate` of a currency is what a bank reconciliation that ran at the end of `to` would list as the known difference `AdvisoryFees` of that currency's client money account. `tradeFeesToDate` is the same reconciliation's `TradeFees` plus the trade fees it lists under another kind, `Trades` or `OtherClientMoneyAccount` (trade-settlement R23). A fund bank account is no client money account: nothing writes a fee leg on a fund account, a bank reconciliation of a fund bank account has neither item, and the three figures have no part for a managed fund ([managed-funds.md](managed-funds.md) R24, R32, R35; accepted 2026-12-25, not landed). These three are not folded and are in no entry of `byAdviser` or `byCustomer`. |
 
 ### 4.8 Completeness and the item
 
@@ -715,3 +716,13 @@ Each doc was changed in place when this spec was accepted (2026-12-10), except t
 | Content (R29, R31–R40) | `FeeIncomeReport.cs`, `FeeIncomeContent.cs` | unit `FeeIncomeReportTests.cs`, `FeeIncomeReportSectionsTests.cs` (with `FeeReportFixture.cs`) |
 | PDF and generation (R27, R28, R30) | `FeeIncomePdf.cs`, `FeeIncomeReportGenerator.cs`; `src/Application/Reports/CustomerPerformance/CustomerPerformancePdf.cs` (the shared layout) | unit `FeeIncomePdfTests.cs`, `Reports/ReportFontsTests.cs`; functional `Reports/FeeIncome/GenerateFeeIncomeReportTests.cs` |
 | Adviser Portal (R41, R42) | `src/AdviserPortal/src/features/reports/FundsUnderManagementGenerate.tsx` (the form of both reports of the firm), `ReportsPage.tsx`, `ReportSchedules.tsx` | `src/features/reports/ReportsPage.test.tsx` (D130) |
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/fee-income-report.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R2, R17: a fund account is never counted; fee income and the three figures to date have no line for a managed fund. Accepted, not landed |
