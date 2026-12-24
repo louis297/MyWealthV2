@@ -168,7 +168,7 @@ The tab Advice sends one read more than today, `GET C/disclosures`. The reads of
 
 The names of the sections are those of the Back Office ([back-office-disclosure.md](../backoffice/back-office-disclosure.md), "Words"). The headings a Customer reads are those of the advice document (advice-document R27).
 
-No word of this cut has a tone of its own. A state of a section, of the adviser statement and of a stage is plain text: each says what the lines hold, and none says that something is wrong. The entry of `Disclosure` in "Before this record can be given" is in the tone of that list, as every other entry is. The words "complete", "incomplete", "compliant", "valid" and "in time" are on no page of this cut (DS31).
+No word of this cut has a tone of its own. A state of a section, of the adviser statement and of a stage is plain text: each says what the lines hold, and none says that something is wrong. The entry of `Disclosure` in "Before this record can be given" is in the tone of that list, as every other entry is. The words "complete", "incomplete", "compliant", "valid" and "in time" are on no page of this cut, but where the sentence under the section Disclosure says that the count does not mean "in time" (DS31).
 
 ---
 
@@ -436,7 +436,7 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves the three Customer
 | DS28 | The dialog "Give" shows the sentence of the setting while it is on, and the sentence of an incomplete first stage while it is off and the item reads `Incomplete`. A 400 `disclosure_required` shows the title and the detail of the problem with the link, keeps the dialog and what was typed, and reads the record again. |
 | DS29 | `/advice-records` has the filter Disclosure with its three choices, kept in the address and sent as `disclosure`, and shows its sentence while it is set. The table has the columns it had. |
 | DS30 | A ComplianceOfficer sees the statement, the section, the page of a Customer's disclosure, the page of a line, the line on a record and the filter, with no action anywhere, and the form route shows the sentence for the role and sends no call. The role is sent no call under `/users/advisers`. |
-| DS31 | No page of this cut holds the words "complete", "incomplete", "compliant", "valid" or "in time", and no state is drawn in a tone. No page ticks a section for the person. |
+| DS31 | No page of this cut holds the words "complete", "incomplete", "compliant", "valid" or "in time", but in the one sentence under the section Disclosure that says what the count does not mean, and no state is drawn in a tone. No page ticks a section for the person. |
 | DS32 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for the reliability events of an Adviser and for the note of a line, of an acknowledgement and of a withdrawal: nothing of them is in storage, in an address, in the console or in the title of the browser tab. |
 | DS33 | The server part: the rich seed (S1), by its test. |
 
