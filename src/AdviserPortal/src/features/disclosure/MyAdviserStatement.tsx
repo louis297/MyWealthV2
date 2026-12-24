@@ -1,6 +1,6 @@
-import { DetailGrid, DetailItem, Muted } from "@/components/portal";
+import { Muted } from "@/components/portal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Prose } from "@/features/advice/adviceParts";
+import { ReliabilityEvents } from "@/features/disclosure/AdviserStatementParts";
 import { type MyAdviserStatement as Statement, useGetMyAdviserStatementQuery } from "@/features/disclosure/disclosureApi";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -18,11 +18,7 @@ function Lines({ statement }: { statement: Statement }) {
       {statement.reliability === null ? (
         <p className="text-sm">Your firm states no reliability event for you.</p>
       ) : (
-        <DetailGrid>
-          <DetailItem label="Reliability events">
-            <Prose>{statement.reliability}</Prose>
-          </DetailItem>
-        </DetailGrid>
+        <ReliabilityEvents>{statement.reliability}</ReliabilityEvents>
       )}
       <p className="text-xs text-muted-foreground">{`Version ${statement.version}, written ${formatInstant(statement.writtenAt ?? "")}`}</p>
     </>

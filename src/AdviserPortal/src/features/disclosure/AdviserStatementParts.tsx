@@ -1,4 +1,3 @@
-import { DetailGrid, DetailItem } from "@/components/portal";
 import { Prose } from "@/features/advice/adviceParts";
 import type { AdviserStatementValues } from "@/features/disclosure/disclosureApi";
 import { financialAdviserSentence, noEventSentence } from "@/features/disclosure/disclosureLabels";
@@ -9,6 +8,16 @@ export function adviserStatementRoute(adviserId: string, rest: string) {
   return `/advisers/${adviserId}/statement/${rest}`;
 }
 
+/** The reliability events as they were typed, over the whole width. */
+export function ReliabilityEvents({ children }: { children: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-xs text-muted-foreground">Reliability events</p>
+      <Prose>{children}</Prose>
+    </div>
+  );
+}
+
 /** The two things a firm states about an Adviser: in the words of a sentence, and the events as they were typed. */
 export function StatementValues({ name, values }: { name: string; values: AdviserStatementValues }) {
   return (
@@ -17,11 +26,7 @@ export function StatementValues({ name, values }: { name: string; values: Advise
       {values.reliability === null ? (
         <p className="text-sm">{noEventSentence(name)}</p>
       ) : (
-        <DetailGrid>
-          <DetailItem label="Reliability events">
-            <Prose>{values.reliability}</Prose>
-          </DetailItem>
-        </DetailGrid>
+        <ReliabilityEvents>{values.reliability}</ReliabilityEvents>
       )}
     </>
   );

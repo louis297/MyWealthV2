@@ -84,23 +84,23 @@ function Tick({
   const id = useId();
   return (
     <div data-tick className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-sm">
-        <span className="flex items-start gap-2">
-          <input
-            id={id}
-            type="checkbox"
-            className="mt-0.5 size-4 shrink-0 accent-primary"
-            checked={checked}
-            aria-describedby={beside ? `${id}-beside` : undefined}
-            onChange={(event) => onChange(event.target.checked)}
-          />
+      <div className="flex items-start gap-2 text-sm">
+        <input
+          id={id}
+          type="checkbox"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
+          checked={checked}
+          aria-describedby={beside ? `${id}-beside` : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
           <label htmlFor={id}>{label}</label>
-        </span>
-        {beside ? (
-          <span id={`${id}-beside`} className="text-muted-foreground">
-            {beside}
-          </span>
-        ) : null}
+          {beside ? (
+            <span id={`${id}-beside`} className="text-muted-foreground">
+              {beside}
+            </span>
+          ) : null}
+        </div>
       </div>
       <div className="flex flex-col gap-2 pl-6">{children}</div>
     </div>
@@ -348,6 +348,7 @@ function LineForm({ customerId, read, current }: { customerId: string; read: Cus
                 <SelectField
                   id="disclosure-statement-version"
                   label="Version of your firm's statement"
+                  width="long"
                   value={String(draft.statementVersion)}
                   onChange={(event) => change({ statementVersion: Number(event.target.value) })}
                 >

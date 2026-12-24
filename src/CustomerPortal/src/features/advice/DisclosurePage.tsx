@@ -79,7 +79,13 @@ export function DisclosurePage() {
   const how = `${line.firm} gave you this ${channelLabel(line.channel)}`;
   return (
     <Page>
-      <PageHeading title={`What you were given on ${line.givenOn}`} />
+      <PageHeading
+        title={
+          <>
+            What you were given on <span className="whitespace-nowrap">{line.givenOn}</span>
+          </>
+        }
+      />
       <div className="flex max-w-prose flex-col gap-2 text-sm break-words">
         <p>{line.inWriting ? `${how}, in writing.` : `${how}.`}</p>
         {line.inWriting ? null : (
