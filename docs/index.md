@@ -25,6 +25,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-25 | [Advice records](features/advice-records.md) | accepted | features |
 | 2026-12-25 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-25 | [Managed funds](features/managed-funds.md) | review | features |
 | 2026-12-25 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-25 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-25 | [Feature Specs](features/README.md) | draft | features |

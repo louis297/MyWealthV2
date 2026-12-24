@@ -270,6 +270,16 @@ The row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7.
 
 ---
 
+## Business domain — a managed fund of the firm (opened 2026-12-25)
+
+The row "A managed fund of the firm" of [function-plan.md](../function-plan.md) §7. Its plan is [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) (`note`): twelve items in an order, MF1 to MF12, and nine candidates. Its answers are not confirmed. MF1 has a spec in review (2026-12-25), with [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) (`proposed`). This table grows one row per item.
+
+| Spec | Status | Who | Ships | Why it stays its own slice |
+| --- | --- | --- | --- | --- |
+| [managed-funds](managed-funds.md) | review (2026-12-25) | TenantAdmin opens and works on a fund and its accounts (`managed-funds.manage`, new); TenantAdmin, ComplianceOfficer and SystemAdmin read (`managed-funds.read`, new); SystemAdmin sets a fund's bank account and its account at a custodian (`tenants.manage`, unchanged); Adviser and Customer none | Managed fund roadmap step 1 (MF1). The managed fund of a Tenant: a record with a name, a base currency, a start day and the names of its supervisor and its custodian as text. An Account belongs to a Customer or to a managed fund; a fund account is a `Custodial` `Brokerage` account, one per fund and currency, opened on the fund. The Custodial accounts of a Tenant fall into custody pools, the Customers' pool and one per fund, each with its own bank account and its own account at a custodian per currency; nothing crosses a pool. A fund account takes deposits from its bank account, the bank's interest, orders, fills, settlement, corporate actions, dividends with a receipt of their own, a conversion inside the fund and adjustments, with no New Zealand tax withheld and no trade fee; it refuses a withdrawal, an account closure, a portfolio, an in-kind transfer, a migration and a transfer of cash. A bank reconciliation and a custodian reconciliation per pool. A fund account is valued every day and is in no figure about Customers. `/managed-funds`, `/tenants/{tenantId}/managed-funds/{fundId}/bank-accounts` and `…/safekeeping-accounts`, and `GET /accounts?managedFundId=`. One script: one table, columns on four. No problem code, event, port, job, page or seed | Every later item of the roadmap needs a pool of assets with a value. Who owns an Account is decided once, with an ADR; the net asset value, the units, dealing and the fee are items of their own |
+
+---
+
 ## Ledger — custody modes (opened 2026-11-17)
 
 Decision in [ADR 0020](../adr/0020-account-custody-mode.md) (accepted 2026-11-17): every Account is `External` or `Custodial`. The work is cut into slices; the list is in [function-plan.md](../function-plan.md) §5 item 9. All five slices have a spec.

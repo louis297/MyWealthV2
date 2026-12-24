@@ -57,11 +57,13 @@ related:
   - ../features/due-diligence-decision.md
   - ../features/advice-records.md
   - ../features/advice-disclosure.md
+  - ../features/managed-funds.md
   - ../adr/0010-instrument-catalog.md
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../adr/0020-account-custody-mode.md
   - ../adr/0021-outside-parties-behind-ports.md
   - ../adr/0022-derived-cost-restated-in-place.md
+  - ../adr/0023-accounts-of-a-managed-fund.md
   - ../known-issues/eodhd-nz-jp-coverage.md
 ---
 
@@ -266,6 +268,7 @@ MF1 to MF12 have an order (§9). MF13 to MF21 are candidates: each is worth doin
 - **Depends on:** nothing.
 - **Also decide:** Q2 (a fund is a record of its own, not a Customer); Q3 (its own bank and safekeeping records); Q4 (which fund the plan is written for); Q20 (who works on a fund); Q25 (several funds per Tenant, one class each); what tax is withheld from a dividend or interest paid to a fund before MF8 (recommended: none, and the spec reads the rules on RWT-exempt status, §11.1); whether a fund's account has a custody mode of its own or is `Custodial` with another owner (recommended: `Custodial`, since the flows are the same and ADR 0020 names what the platform holds and trades).
 - **Amends:** accounts, custody-modes, client-money-accounts, in-kind-transfers, bank-reconciliation, valuation-run, valuation-history, advisory-fee-accrual, net-worth, api-design, domain-model, database-design, glossary; function-plan §7; ADR 0020, or a new ADR.
+- **Spec:** [managed-funds.md](../features/managed-funds.md) (`review`, 2026-12-25), with [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) (`proposed`). What it proposes: a fund as a record of a Tenant with a name, a base currency, a start day and two names as text; an Account that belongs to a Customer or to a fund; a fund account as a `Custodial` account, one per fund and currency; the Custodial accounts of a Tenant in custody pools, the Customers' pool and one per fund, each with its own bank account and its own account at a custodian per currency, which for a fund are stored beside the client money accounts and the safekeeping accounts; no New Zealand tax withheld on a fund account and no trade fee on a fund's order; a fund's dividend with a receipt of its own; a fund account in no figure about Customers. It finds more to amend than this item lists: deposit-matching, orders, trade-settlement, corporate-actions, dividends, interest-run, fx-conversions and the ledger reads among them (its §12). Cash cannot leave a fund in it, and no seed gets a fund. Its twenty-six points wait for confirmation, Q2, Q3, Q4, Q20, Q24 and Q25 among them.
 
 ### MF2. The net asset value of a day
 
@@ -439,7 +442,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | MF1 the fund and its accounts | — | — | not started |
+| 1 | MF1 the fund and its accounts | — | [features/managed-funds.md](../features/managed-funds.md), [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) | spec in review (2026-12-25). It opens a fund in three steps, not one: the fund, its bank accounts by a SystemAdmin, its accounts |
 | 2 | MF2 the net asset value of a day | The understatement of valuation-roadmap Q8, for a fund | — | not started |
 | 3 | MF3 the unit, the register and the unit price | "unit pricing, a register of units" of function-plan §7; reports-roadmap F3 for a unit | — | not started |
 | 4 | MF4 applications and redemptions | — | — | not started |
