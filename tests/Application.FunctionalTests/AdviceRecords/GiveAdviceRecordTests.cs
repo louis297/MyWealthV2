@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Application.FunctionalTests.Disclosure;
 using MyWealthV2.Application.FunctionalTests.FactFinds;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.RiskProfiles;
@@ -150,6 +151,39 @@ public class GiveAdviceRecordTests : TestBase
         stale["rowVersion"] = StaleRowVersion;
         await ActAsync(token, customer, record, "give", stale).ShouldBeAsync(HttpStatusCode.Conflict);
         TextOf(await GetAsync(token, customer, record), "status").ShouldBe("InPreparation");
+    }
+
+    [Test]
+    public async Task TheAdviserOfAGive_IsOneOfTheFirm_AndAnAdviserNamesOnlyThemself()
+    {
+        const string message = "AdviserId must be an Adviser of the firm. An Adviser names only themself.";
+        var world = await NominatedWorld.CreateAsync();
+        var south = await NominatedWorld.CreateAsync("South Advisory", "south-advisory");
+        var (admin, adviser) = (world.TenantAdmin.AccessToken, world.AdviserToken.AccessToken);
+        var customer = world.Customer.PublicId;
+        var bob = await DisclosureHttp.PublicIdAsync(world.OtherCustomer.AdviserId!.Value);
+        // R25: it is looked at before what the record still needs, which here is nearly everything.
+        var record = await OpenAsync(admin, customer, TitleOnly());
+        var before = (await GetAsync(admin, customer, record)).GetRawText();
+
+        foreach (var (token, named) in new[]
+                 {
+                     (admin, south.Adviser.PublicId), (admin, customer), (admin, Guid.NewGuid()), (adviser, bob),
+                     (adviser, south.Adviser.PublicId)
+                 })
+        {
+            await ShouldBeRefusedAsync(
+                await ActAsync(token, customer, record, "give", GiveBody(adviserId: named)), "AdviserId", message);
+        }
+
+        (await GetAsync(admin, customer, record)).GetRawText().ShouldBe(before);
+        await SaveAsync(admin, customer, record, Body());
+        var item = await GiveAsync(adviser, customer, record, adviserId: world.Adviser.PublicId);
+        item.GetProperty("given").GetProperty("adviser").GetProperty("id").GetGuid().ShouldBe(world.Adviser.PublicId);
+        await ShouldBeRefusedAsync(
+            await ActAsync(admin, customer, record, "give", GiveBody(adviserId: south.Adviser.PublicId)),
+            "Status",
+            "The advice record is Given and cannot be given.");
     }
 
     [Test]

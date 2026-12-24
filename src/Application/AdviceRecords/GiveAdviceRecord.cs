@@ -23,6 +23,9 @@ public class GiveAdviceRecordCommand : AdviceRecordCommand
     public string? GivenOn { get; init; }
 
     public string? Channel { get; init; }
+
+    /// <summary>R25: the Adviser who gave the advice, when that is not the Adviser of the Customer now.</summary>
+    public Guid? AdviserId { get; init; }
 }
 
 public class GiveAdviceRecordCommandValidator : AdviceRecordCommandValidator<GiveAdviceRecordCommand>
