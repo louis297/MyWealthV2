@@ -1,6 +1,6 @@
 ---
 title: Back Office — Disclosure statement and the disclosure setting
-status: review
+status: accepted
 language: en
 created: 2026-12-24
 updated: 2026-12-24
@@ -30,7 +30,7 @@ This cut adds a group **Disclosure** to the page Advice of a Tenant ([back-offic
 
 It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists.
 
-**Status is `review`** (2026-12-24). It is not a build contract. The ten points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are a plan until it is accepted.
+**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The ten points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted.
 
 Nothing on a page of this cut says that a text holds what the regulations ask for, that a statement is finished, or that a firm which turns the setting on meets a rule (advice-disclosure R11, R41). The page checks the length of what is typed and says what the platform does with it. The words are the firm's own: the platform writes none, and a Tenant starts with none (advice-disclosure R3).
 
@@ -231,9 +231,9 @@ Each is a red commit and a green commit.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All ten were confirmed on 2026-12-24, as recommended.
 
 1. **A file of its own, and a group of the page Advice.** Recommended: [back-office-advice.md](back-office-advice.md) names disclosure as a later group of its page, and the Feature Spec asks for portal specs of their own. The page and its routes stay in that file; this file owns the group. Alternative: rows BO-A23 onward in that file, as the review of advice and the projection assumptions were added.
 2. **One group "Disclosure", last on the page, with the statement first and the setting under it.** Recommended: the setting means something only for a firm that has a statement, and its question reads the statement. Alternative: the setting as a third settings group under "Review of advice", and the statement as a block at the foot, which keeps the settings together and parts the two.
@@ -268,7 +268,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted; the rows marked "with the code" when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
 
 | Doc | Change |
 | --- | --- |
@@ -289,3 +289,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-24 | Written, for review. Ten points wait for confirmation |
+| 2026-12-24 | Accepted. The ten points confirmed, as recommended; "Changes to other docs" made. Not landed |

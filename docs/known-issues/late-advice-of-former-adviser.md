@@ -34,6 +34,8 @@ The record also keeps Bob as the customer's Adviser (advice-records R27), and th
 | The advice of a former Adviser cannot be recorded with its true day | The gate reads the statement of the Adviser of today |
 | With the setting off, the record keeps the disclosure state `Incomplete` for good | The same; the state is kept at the give and never worked out again (advice-disclosure R34) |
 
+What the pages show ([adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md); accepted 2026-12-24, not landed): the page of a Customer's disclosure says that the statement is that of the Adviser of today, and the form of a line offers that statement and no other. A give that is refused shows the server's sentence. No page offers a way round it.
+
 ## Workaround
 
 Record all advice before a customer is assigned to another Adviser. When that was missed, assign the customer back, record the advice, and assign them again.

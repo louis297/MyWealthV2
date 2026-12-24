@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Disclosure
-status: review
+status: accepted
 language: en
 created: 2026-12-24
 updated: 2026-12-24
@@ -31,7 +31,7 @@ This cut adds a fourth section to the page Advice, with one row for each time th
 
 It needs **no server change**. Both calls are under the prefix `/users`, which the BFF of this portal proxies (bff-customer-portal R20).
 
-**Status is `review`** (2026-12-24). It is not a build contract. The eight points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are a plan until it is accepted. It is built after [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), whose pages record the lines that this cut shows.
+**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The eight points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), whose pages record the lines that this cut shows.
 
 Nothing on a page of this cut tells a Customer that they have or have not been given everything, that the firm's information changed, or that a disclosure meets a rule (advice-disclosure R38, R41). A page shows what a person of the firm recorded as given, in the firm's words, and says whom to tell when it is wrong. Opening a page gives the Customer nothing in the firm's records: no read writes a disclosure line (advice-disclosure R3).
 
@@ -188,9 +188,9 @@ Each is a red commit and a green commit.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All eight were confirmed on 2026-12-24, as recommended.
 
 1. **A fourth section of the page Advice, and a page per line. No nav item.** Recommended: [customer-portal-advice.md](customer-portal-advice.md) names disclosure as a later part of that page, and the firm's disclosure is about its advice. Alternative: a section of Profile, or a nav item "About the firm".
 2. **The headings of the sections are those of the advice document.** Recommended: a Customer finds the same headings in the file they download and on the page (advice-document R27). Alternative: headings of the portal's own, in "your adviser's firm" form, such as "What the firm gives advice on".
@@ -224,7 +224,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted; the rows marked "with the code" when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
 
 | Doc | Change |
 | --- | --- |
@@ -245,3 +245,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-24 | Written, for review. Eight points wait for confirmation |
+| 2026-12-24 | Accepted. The eight points confirmed, as recommended; "Changes to other docs" made. Not landed |

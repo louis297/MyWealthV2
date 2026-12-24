@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -95,7 +95,7 @@ A TenantAdmin creates an Adviser in **their** tenant (`name`, `email`, `password
 | R16 | List is current tenant, `Role=Adviser` only. Every item includes `status` and `isActive`. `enabledOnly` omitted/`false` = every Status; `true` = `IsActive = 1`; any other value 400. `page` default 1, `pageSize` default 20 max 100. Optional `search`: Name / Email contains (CI) or person PublicId exact. Sort name then email. No `tenantId=` or `status=` query. |
 | R17 | **Cross-tenant 404**: another tenant’s Adviser PublicId → GET/PUT/disable/enable 404, same as missing. Same-tenant PublicId whose Role is not Adviser (TenantAdmin / Customer) → 404. Two-tenant fixture required. A person of the role `ComplianceOfficer` is not in this collection, and its PublicId → 404 here: compliance officers have routes of their own, `/users/compliance-officers`, which a SystemAdmin calls ([compliance-role.md](compliance-role.md) R5, R6; accepted 2026-12-17, landed 2026-12-17). |
 | R18 | Do not seed a demo Adviser. Tests create people. |
-| R19 | **Adviser statement** (accepted and landed 2026-12-23). An Adviser has an adviser statement, owned by another spec: whether the person is a financial adviser who gives advice on behalf of the firm, and each reliability event that happened to the person, in versions that never change. `GET /users/advisers/{id}/adviser-statement` returns the current version, `GET …/adviser-statement/versions/{number}` one version, and `PUT …/adviser-statement` writes a new one with `replaces` and `material`. All three take `advisers.manage` and have the scope of R17. An Adviser reads their own on `GET /users/me/adviser-statement` (`users.me`). An Adviser for whom none was written has version 0. A statement is written for an Adviser of any status, and disable and enable do not touch it. The Adviser item, the list and every rule above are unchanged. Field rules: [advice-disclosure.md](advice-disclosure.md) R13 to R16. |
+| R19 | **Adviser statement** (accepted and landed 2026-12-23). An Adviser has an adviser statement, owned by another spec: whether the person is a financial adviser who gives advice on behalf of the firm, and each reliability event that happened to the person, in versions that never change. `GET /users/advisers/{id}/adviser-statement` returns the current version, `GET …/adviser-statement/versions/{number}` one version, and `PUT …/adviser-statement` writes a new one with `replaces` and `material`. All three take `advisers.manage` and have the scope of R17. An Adviser reads their own on `GET /users/me/adviser-statement` (`users.me`). An Adviser for whom none was written has version 0. A statement is written for an Adviser of any status, and disable and enable do not touch it. The Adviser item, the list and every rule above are unchanged. Field rules: [advice-disclosure.md](advice-disclosure.md) R13 to R16. A TenantAdmin reads and writes it on the page of the Adviser in the Adviser Portal, and an Adviser reads their own on Profile ([adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md); accepted 2026-12-24, not landed). |
 
 ---
 
@@ -292,3 +292,4 @@ Locked 2026-09-14:
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R17: landed as written. No rule changed |
 | 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | A new rule, R19, for the adviser statement of an Adviser, and a sentence in §8. The item and the list do not change. Accepted, not landed |
 | 2026-12-23 | [advice-disclosure.md](advice-disclosure.md) | Landed as written. No rule changed |
+| 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) | R19: the pages that read and write the adviser statement. No rule changed. Accepted, not landed |

@@ -53,7 +53,7 @@ Backend prerequisites:
 
 - A draft of a questionnaire, a copy from another Tenant, an import from a file (risk-profiles §2).
 - A TenantAdmin who writes the questionnaire or the setting (roadmap Q6). The Adviser Portal reads both.
-- The disclosure texts (AD7), which will be a group of this page when their spec exists. The review of advice (AD10) is the group "Review of advice" ([advice-review.md](../features/advice-review.md) R47; accepted and landed 2026-12-24). The assumptions of a projection (AD9) are the group "Projection assumptions" ([goal-projections.md](../features/goal-projections.md) R37; accepted and landed 2026-12-23).
+- The disclosure statement of the firm and the disclosure setting (AD7): the group Disclosure of this page, drawn by [back-office-disclosure.md](back-office-disclosure.md) (accepted 2026-12-24, not landed). The review of advice (AD10) is the group "Review of advice" ([advice-review.md](../features/advice-review.md) R47; accepted and landed 2026-12-24). The assumptions of a projection (AD9) are the group "Projection assumptions" ([goal-projections.md](../features/goal-projections.md) R37; accepted and landed 2026-12-23).
 - The advice records and the assignments of a Tenant. A SystemAdmin holds no advice permission (advice-records R2).
 - Any check of whether a questionnaire is a good one (risk-profiles R11).
 
@@ -70,6 +70,7 @@ Routes in **bold** are new.
 | **`/tenants/{id}/advice/risk-questionnaire/versions/{number}`** | SystemAdmin | One version, read only |
 | **`/tenants/{id}/advice/projection-assumptions/new`** | SystemAdmin | The form of a new version of the projection assumptions (accepted and landed 2026-12-23) |
 | **`/tenants/{id}/advice/projection-assumptions/versions/{number}`** | SystemAdmin | One version of them, read only (accepted and landed 2026-12-23) |
+| **`/tenants/{id}/advice/disclosure-statement/new`** and **`/tenants/{id}/advice/disclosure-statement/versions/{number}`** | SystemAdmin | The form of a new version of the disclosure statement, and one version, read only. Both are of [back-office-disclosure.md](back-office-disclosure.md) (accepted 2026-12-24, not landed) |
 | `/tenants/{id}` | SystemAdmin | Gains the button "Advice" beside "Due diligence" |
 | `/tenants/new` | SystemAdmin | Gains one sentence under the form |
 
@@ -79,7 +80,7 @@ Another role that reaches a new page is shown `/forbidden`, as for every Back Of
 
 ## The page Advice
 
-It opens with `GET /tenants/{id}` and `GET /tenants/{id}/risk-questionnaire`. The heading is "Advice" with the name of the Tenant as a link to `/tenants/{id}`. A Tenant that is not found shows the failure, as the tenant detail page does.
+It opens with `GET /tenants/{id}` and `GET /tenants/{id}/risk-questionnaire`. The last group on the page is Disclosure, with a read of its own, `GET /tenants/{id}/disclosure-statement`; [back-office-disclosure.md](back-office-disclosure.md) draws it (accepted 2026-12-24, not landed). The heading is "Advice" with the name of the Tenant as a link to `/tenants/{id}`. A Tenant that is not found shows the failure, as the tenant detail page does.
 
 ### Assignments
 
@@ -265,7 +266,7 @@ Each point states the recommendation, which the sections above are written by, a
 - A TenantAdmin who writes the questionnaire (roadmap Q6).
 - A draft, and a try-out of a version by an Adviser before it is in force.
 - How many assessments answered each version, on the page of a version.
-- The later group of this page: disclosure (AD7). The review of advice (AD10) has its spec and the rows BO-A20 to BO-A22 ([advice-review.md](../features/advice-review.md); accepted and landed 2026-12-24). The assumptions of a projection (AD9) have their spec and the rows BO-A17 to BO-A19 (accepted and landed 2026-12-23).
+- Disclosure (AD7) has its spec and the rows BO-DS1 to BO-DS18 ([back-office-disclosure.md](back-office-disclosure.md); accepted 2026-12-24, not landed). The review of advice (AD10) has its spec and the rows BO-A20 to BO-A22 ([advice-review.md](../features/advice-review.md); accepted and landed 2026-12-24). The assumptions of a projection (AD9) have their spec and the rows BO-A17 to BO-A19 (accepted and landed 2026-12-23).
 
 ---
 
@@ -300,3 +301,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): BO-A17 to BO-A19 landed as written |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): the group "Review of advice" under "Assignments", with its fields, its question and its sentences; BO-A20 to BO-A22; "Out" and "Still open". Accepted, not landed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): BO-A20 to BO-A22 landed as written |
+| 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md): "Routes" gains two pages, "The page Advice" the group Disclosure, last on the page, which that file draws; "Out" and "Still open". No row of this file changed. Accepted, not landed |

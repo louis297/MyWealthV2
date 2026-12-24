@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Disclosure
-status: review
+status: accepted
 language: en
 created: 2026-12-24
 updated: 2026-12-24
@@ -49,7 +49,7 @@ This cut adds five things.
 
 It needs **one server change**, in "Server part": the rich seed gives its firm a disclosure statement, its Advisers adviser statements and some of its Customers disclosure lines. No route, table, permission, problem code or BFF prefix: every call is under `/tenants` and `/users`, which the BFF proxies (advice-disclosure §8).
 
-**Status is `review`** (2026-12-24). It is not a build contract. The sixteen points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are a plan until it is accepted. It is built after [back-office-disclosure.md](../backoffice/back-office-disclosure.md).
+**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The sixteen points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It is built after [back-office-disclosure.md](../backoffice/back-office-disclosure.md).
 
 Nothing on a page of this cut says that a disclosure is complete in law, was given in time, or holds what the regulations ask for (advice-disclosure R41; roadmap P1, P6). A page says what the firm wrote, what a person recorded as given, and what the platform counts from that. The portal gives a Customer nothing: a person gives, and records that they did (advice-disclosure R3).
 
@@ -482,9 +482,9 @@ Each is a red commit and a green commit.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Each point states the recommendation, which the sections above are written by, and the alternative. All sixteen were confirmed on 2026-12-24, as recommended.
 
 1. **The firm's statement is a nav item in Firm setup, read only.** Recommended: the platform sends nothing, so an Adviser needs the texts to give them, and a ComplianceOfficer reads what the firm states. It is the firm's document, beside Fees and Advisers. Alternative: no nav item, and the texts only where a line is recorded, behind "Read the text".
 2. **The adviser statement is a section of the page of an Adviser, with a form and a page of a version.** Recommended: a TenantAdmin writes every other field of an Adviser there (advisers R1). Alternative: a tab on the Advisers page with the statements of all Advisers in one table, which needs a read per Adviser.
@@ -533,7 +533,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted; the rows marked "with the code" when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
 
 | Doc | Change |
 | --- | --- |
@@ -564,3 +564,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-24 | Written, for review. Sixteen points wait for confirmation |
+| 2026-12-24 | Accepted. The sixteen points confirmed, as recommended; "Changes to other docs" made. Not landed |
