@@ -1,5 +1,7 @@
 extern alias BackOfficeHost;
 
+using System.Net;
+using System.Text.RegularExpressions;
 using BackOfficeHost::MyWealthV2.BackOffice;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
@@ -8,14 +10,208 @@ namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 /// (docs/backoffice/back-office-disclosure.md BO-DS1 to BO-DS18).</summary>
 public partial class BackOfficePageTests
 {
+    /// <summary>A Tenant with one version of its disclosure statement and no advisory fee schedule. <see cref="OwnAdviceTenantId"/>
+    /// has three versions, and every other Tenant none.</summary>
+    private static readonly Guid OneDisclosureVersionTenantId = Guid.Parse("adadadad-0000-0000-0000-000000000002");
+
+    private const string NoStatement =
+        "This firm has no disclosure statement. The platform writes none: the words are the firm's own. Until a version is written, the people of the firm have nothing to record as given.";
+
+    private const string FirstStage = "Given when the nature and scope of the advice is known";
+
+    private const string SecondStage = "Given with the advice";
+
+    private const string NoSectionText = "No text. The firm states nothing here.";
+
+    /// <summary>BO-DS1, BO-DS18: one read more than before, and the group under the projection assumptions.</summary>
+    [Test]
+    public async Task TenantAdvice_ReadsTheDisclosureStatementOnce_AndShowsItsGroupLast()
+    {
+        var reads = _api.DisclosureStatementReads.Count;
+
+        var body = await GetAdviceAsync(OwnAdviceTenantId);
+
+        _api.DisclosureStatementReads.Skip(reads).ShouldBe([(OwnAdviceTenantId, null)]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Last().Groups[1].Value.ShouldBe("disclosure");
+        Text(Group(body, "disclosure")).ShouldContain("Disclosure");
+    }
+
+    /// <summary>BO-DS2: the version, and the seven sections in their order under the two headings of their stages.</summary>
+    [Test]
+    public async Task TenantAdvice_ShowsTheDisclosureStatement_SectionBySection()
+    {
+        var group = Group(await GetAdviceAsync(OwnAdviceTenantId), "disclosure");
+
+        var text = Text(group);
+        text.ShouldContain("Version 3, written 2027-03-10 02:15 UTC");
+        text.ShouldNotContain("What this version changed:");
+        DisclosureSections(group).ShouldBe(["Products", "Limits", "Reliability", "Fees", "Conflicts", "Complaints", "Duties"]);
+        InOrder(text, FirstStage, "Products and providers", "Limits of the advice", "Reliability events of the firm", "Fees",
+            "Conflicts of interest and incentives", SecondStage, "Complaints and dispute resolution", "Duties");
+
+        var products = DisclosureSection(group, "Products");
+        products.ShouldContain(DisclosureStatementDocuments.Products);
+        products.ShouldContain("white-space: pre-line");
+        Text(products).ShouldContain("Last changed materially in version 1");
+        Text(DisclosureSection(group, "Fees")).ShouldContain("Last changed materially in version 2");
+        var reliability = Text(DisclosureSection(group, "Reliability"));
+        reliability.ShouldContain(NoSectionText);
+        reliability.ShouldNotContain("Last changed materially");
+        text.ShouldNotContain("Changed materially in this version");
+    }
+
+    /// <summary>BO-DS3.</summary>
+    [Test]
+    public async Task TenantAdvice_WithNoDisclosureStatement_SaysSo_AndOffersToWriteOne()
+    {
+        var group = Group(await GetAdviceAsync(TenantId), "disclosure");
+
+        Text(group).ShouldContain(NoStatement);
+        DisclosureSections(group).ShouldBeEmpty();
+        group.ShouldNotContain("data-part=\"disclosure-versions\"");
+        Text(group).ShouldNotContain("Advisory fee schedules today");
+        Text(group).ShouldNotContain("Version 0");
+        Text(group).ShouldContain("Write a new version");
+        Regex.IsMatch(group, $"<a[^>]*href=\"/tenants/{TenantId}/advice/disclosure-statement/new\"").ShouldBeTrue();
+    }
+
+    /// <summary>BO-DS4: the fee schedules of the read under the text of the fees, and nowhere else.</summary>
+    [Test]
+    public async Task TenantAdvice_ShowsTheAdvisoryFeeSchedulesOfToday_UnderTheFees()
+    {
+        const string readNote =
+            "The rates are read from the firm's fee schedules and are never typed here. Every read of this section shows the rates of its day beside it.";
+
+        var three = Group(await GetAdviceAsync(OwnAdviceTenantId), "disclosure");
+        var one = Group(await GetAdviceAsync(OneDisclosureVersionTenantId), "disclosure");
+
+        var fees = DisclosureSection(three, "Fees");
+        InOrder(Text(fees), "Advisory fee schedules today", "NZD, from 2026-01-18", "USD, from 2026-07-01", readNote);
+        Rows(fees, "disclosure-rates-NZD").ShouldBe([["0", "1 %"], ["500,000", "0.75 %"]]);
+        Rows(fees, "disclosure-rates-USD").ShouldBe([["0", "1.25 %"]]);
+        Text(DisclosureSection(three, "Conflicts")).ShouldNotContain("fee schedules");
+        var none = Text(DisclosureSection(one, "Fees"));
+        none.ShouldContain("The firm has no advisory fee schedule today.");
+        none.ShouldContain(readNote);
+    }
+
+    /// <summary>BO-DS5.</summary>
+    [Test]
+    public async Task TenantAdvice_ListsEveryVersionOfTheStatement_TheLatestFirst()
+    {
+        var three = Group(await GetAdviceAsync(OwnAdviceTenantId), "disclosure");
+        var one = Group(await GetAdviceAsync(OneDisclosureVersionTenantId), "disclosure");
+
+        Rows(three, "disclosure-versions").ShouldBe(
+        [
+            ["Version 3", "2027-03-10 02:15 UTC", "Nothing", "—"],
+            ["Version 2", "2027-03-10 01:50 UTC", "Fees", DisclosureStatementDocuments.FeesNote],
+            [
+                "Version 1", "2026-12-21 03:00 UTC",
+                "Products and providers, Limits of the advice, Fees, Conflicts of interest and incentives, Complaints and dispute resolution, Duties", "—"
+            ]
+        ]);
+        DisclosureLinks(three).ShouldBe(["3: Version 3", "2: Version 2", "1: Version 1"]);
+        DisclosureLinks(one).ShouldBe(["1: Version 1"]);
+    }
+
+    /// <summary>BO-DS9: an earlier version, read only.</summary>
+    [Test]
+    public async Task DisclosureStatementVersion_ThatIsNotCurrent_SaysSo_AndWhatItChanged_WithNoRatesAndNoAction()
+    {
+        var reads = _api.DisclosureStatementReads.Count;
+
+        var body = await GetDisclosureAsync(OwnAdviceTenantId, "versions/2");
+
+        _api.DisclosureStatementReads.Skip(reads).ShouldBe([(OwnAdviceTenantId, 2), (OwnAdviceTenantId, null)], ignoreOrder: true);
+        var text = Text(body);
+        text.ShouldContain("Version 2 of the disclosure statement of North Advisory");
+        text.ShouldContain("This version is no longer the current one. The disclosure lines that name it still read by it.");
+        text.ShouldContain("Version 2, written 2027-03-10 01:50 UTC");
+        text.ShouldContain($"What this version changed: {DisclosureStatementDocuments.FeesNote}");
+        var page = Group(body, "disclosure");
+        DisclosureSections(page).Count.ShouldBe(7);
+        Text(DisclosureSection(page, "Fees")).ShouldContain("Changed materially in this version");
+        Text(DisclosureSection(page, "Products")).ShouldNotContain("Changed materially in this version");
+        Text(DisclosureSection(page, "Reliability")).ShouldNotContain("Changed materially in this version");
+        Text(page).ShouldNotContain("fee schedule");
+        page.ShouldNotContain("data-save=");
+        page.ShouldNotContain("disclosure-statement/new");
+    }
+
+    [Test]
+    public async Task DisclosureStatementVersion_ThatIsCurrent_DoesNotSayItIsOver()
+    {
+        var text = Text(await GetDisclosureAsync(OwnAdviceTenantId, "versions/3"));
+
+        text.ShouldContain("Version 3 of the disclosure statement of North Advisory");
+        text.ShouldNotContain("no longer the current one");
+        text.ShouldNotContain("Changed materially in this version");
+        text.ShouldNotContain("fee schedule");
+    }
+
+    [Test]
+    public async Task DisclosureStatementVersion_ThatTheTenantDoesNotHave_ShowsTheFailure()
+    {
+        var body = await GetDisclosureAsync(OwnAdviceTenantId, "versions/8");
+
+        body.ShouldContain("Version not found.");
+        body.ShouldNotContain("data-group=");
+    }
+
+    private async Task<string> GetDisclosureAsync(Guid tenantId, string page) =>
+        WebUtility.HtmlDecode(await GetAsync($"/tenants/{tenantId}/advice/disclosure-statement/{page}"));
+
+    /// <summary>The names of the sections in the order they are drawn.</summary>
+    private static List<string> DisclosureSections(string markup) =>
+        Regex.Matches(markup, "data-section=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToList();
+
+    /// <summary>The markup of one section, up to the next one or the list of versions.</summary>
+    private static string DisclosureSection(string markup, string section)
+    {
+        var start = markup.IndexOf($"data-section=\"{section}\"", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"no section {section}");
+        var end = Regex.Match(markup[(start + 1)..], "data-section=|data-stage=|data-part=\"disclosure-versions\"");
+        return end.Success ? markup.Substring(start, end.Index + 1) : markup[start..];
+    }
+
+    private static IEnumerable<string> DisclosureLinks(string markup) =>
+        Regex.Matches(markup, "<a[^>]*disclosure-statement/versions/(\\d+)\"[^>]*>(.*?)</a>", RegexOptions.Singleline)
+            .Select(match => $"{match.Groups[1].Value}: {Text(match.Groups[2].Value).Trim()}");
+
+    private static void InOrder(string text, params string[] parts)
+    {
+        var from = 0;
+        foreach (var part in parts)
+        {
+            var at = text.IndexOf(part, from, StringComparison.Ordinal);
+            at.ShouldBeGreaterThanOrEqualTo(0, $"'{part}' is not in its place");
+            from = at + part.Length;
+        }
+    }
+
     private sealed partial class StubApi
     {
-        public Task<DisclosureStatementItem> GetDisclosureStatementAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new DisclosureStatementItem(0, null, null, []));
+        /// <summary>Each read of a disclosure statement, with the number asked for or null for the current one.</summary>
+        public List<(Guid TenantId, int? Number)> DisclosureStatementReads { get; } = [];
+
+        public Task<DisclosureStatementItem> GetDisclosureStatementAsync(Guid tenantId, CancellationToken cancellationToken = default)
+        {
+            DisclosureStatementReads.Add((tenantId, null));
+            return Task.FromResult(
+                tenantId == OwnAdviceTenantId ? DisclosureStatementDocuments.Third()
+                : tenantId == OneDisclosureVersionTenantId ? DisclosureStatementDocuments.First()
+                : DisclosureStatementDocuments.None());
+        }
 
         public Task<DisclosureStatementItem> GetDisclosureStatementVersionAsync(
-            Guid tenantId, int number, CancellationToken cancellationToken = default) =>
-            throw new PlatformApiException(404, "Version not found.");
+            Guid tenantId, int number, CancellationToken cancellationToken = default)
+        {
+            DisclosureStatementReads.Add((tenantId, number));
+            return tenantId == OwnAdviceTenantId && number is >= 1 and <= 3
+                ? Task.FromResult(DisclosureStatementDocuments.Version(number))
+                : throw new PlatformApiException(404, "Version not found.");
+        }
 
         public Task WriteDisclosureStatementAsync(
             Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default) => Task.CompletedTask;

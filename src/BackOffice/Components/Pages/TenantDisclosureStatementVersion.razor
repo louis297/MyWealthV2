@@ -1,0 +1,11 @@
+@page "/tenants/{Id:guid}/advice/disclosure-statement/versions/{Number:int}"
+
+<PageTitle>Disclosure statement</PageTitle>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [Parameter]
+    public int Number { get; set; }
+}

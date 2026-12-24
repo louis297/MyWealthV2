@@ -29,7 +29,7 @@ public partial class BackOfficePageTests
         _api.RiskQuestionnaireReads.Skip(questionnaires).ShouldContain((TenantId, null));
         body.ShouldContain(">Advice<");
         Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>North Advisory</a>").ShouldBeTrue();
-        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "review-of-advice", "risk-questionnaire", "projection-assumptions"]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "review-of-advice", "risk-questionnaire", "projection-assumptions", "disclosure"]);
         body.ShouldNotContain("is now the firm's questionnaire");
     }
 
