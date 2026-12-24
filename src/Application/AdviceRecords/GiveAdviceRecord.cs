@@ -6,6 +6,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.GoalProjections;
 using MyWealthV2.Application.NetWorth;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Entities;
@@ -63,10 +64,14 @@ public class GiveAdviceRecordCommandHandler(
             var (customer, record) = await AdviceRecordWrites.LoadAsync(db, currentUser, request, token);
             AdviceRecordWrites.ThrowIfAny(record.StatusRefusal(AdviceRecordStatus.InPreparation, "given"));
 
+            var named = request.AdviserId is { } adviserId
+                ? await NamedAdviser.ReadAsync(db, currentUser, adviserId, token)
+                : null;
+
             // The fact find first and tracked: a write of it that comes after this read makes the save a 409.
             var factFind = await db.FactFinds.Include(row => row.Versions)
                 .SingleOrDefaultAsync(row => row.CustomerId == customer.Id && row.TenantId == customer.TenantId, token);
-            var moment = await AdviceMoment.ReadAsync(db, record.TenantId, [record], token);
+            var moment = await AdviceMoment.ReadAsync(db, record.TenantId, [record], token, named?.Id);
             var givenOn = AdviceRecordDocuments.Day(request.GivenOn)!.Value;
             var projections = await goalProjections.ForGiveAsync(record, token);
             AdviceRecordWrites.ThrowIfAny([.. record.GiveRefusals(moment.BasisOf(record, projections), givenOn)]);
@@ -82,10 +87,12 @@ public class GiveAdviceRecordCommandHandler(
                 db, marketData, fxRates, currencies, time, record.TenantId, customer.Id, assignedAdviserId: null, token);
             var basis = await moment.KeptBasisAsync(record, givenOn, FactFindNetWorthDto.From(netWorth), projections, token);
             var by = currentUser.Person!;
-            var adviser = await db.Users.AsNoTracking().IgnoreQueryFilters()
-                .Where(user => user.Id == customer.AdviserId)
-                .Select(user => new AdvicePerson(user.Id, user.Name))
-                .SingleAsync(token);
+            var adviser = named is not null
+                ? new AdvicePerson(named.Id, named.Name)
+                : await db.Users.AsNoTracking().IgnoreQueryFilters()
+                    .Where(user => user.Id == customer.AdviserId)
+                    .Select(user => new AdvicePerson(user.Id, user.Name))
+                    .SingleAsync(token);
             var at = time.GetUtcNow();
             record.Give(
                 basis,

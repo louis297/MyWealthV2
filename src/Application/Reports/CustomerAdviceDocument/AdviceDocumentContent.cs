@@ -65,5 +65,5 @@ public sealed record AdviceDocumentStatement(int Version, IReadOnlyList<AdviceDo
 
 public sealed record AdviceDocumentSection(DisclosureSection Section, string Text);
 
-/// <summary>R27: what the firm stated about the Customer's Adviser as of the given day.</summary>
+/// <summary>R27: what the firm stated about the Adviser that the record keeps as of the given day.</summary>
 public sealed record AdviceDocumentAdviser(string Name, bool FinancialAdviser, string? Reliability);

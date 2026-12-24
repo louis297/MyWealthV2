@@ -183,7 +183,7 @@ public class GiveAdviceRecordTests : TestBase
         await ShouldBeRefusedAsync(
             await ActAsync(admin, customer, record, "give", GiveBody(adviserId: south.Adviser.PublicId)),
             "Status",
-            "The advice record is Given and cannot be given.");
+            "The advice record is given and cannot be given.");
     }
 
     [Test]

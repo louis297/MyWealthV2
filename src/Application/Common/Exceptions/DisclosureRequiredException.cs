@@ -18,9 +18,9 @@ public sealed class DisclosureRequiredException(DisclosureGateFailure failure)
         DisclosureGatePart.NoStatement => "The firm had no disclosure statement on the day of the advice.",
         DisclosureGatePart.Sections =>
             $"The customer has not been given these sections, or they have changed since: {string.Join(", ", failure.Sections)}.",
-        DisclosureGatePart.NoAdviserStatement => "The customer's adviser has no adviser statement.",
+        DisclosureGatePart.NoAdviserStatement => "The adviser who gave the advice has no adviser statement.",
         DisclosureGatePart.AdviserStatement =>
-            "The customer has not been given the statement of their adviser, or it has changed since.",
+            "The customer has not been given the statement of the adviser who gave the advice, or it has changed since.",
         _ => throw new ArgumentOutOfRangeException(nameof(failure), failure.Part, null)
     };
 }

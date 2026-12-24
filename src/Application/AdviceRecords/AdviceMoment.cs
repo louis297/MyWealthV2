@@ -51,8 +51,14 @@ internal sealed class AdviceMoment
         DisclosureSettings = disclosureSettings;
     }
 
+    /// <summary>With <paramref name="adviserId"/>, that a give names, the disclosure is looked at for that Adviser and not for the
+    /// one of the Customer now (advice-disclosure R26).</summary>
     public static async Task<AdviceMoment> ReadAsync(
-        IApplicationDbContext db, int tenantId, IReadOnlyCollection<AdviceRecord> records, CancellationToken cancellationToken)
+        IApplicationDbContext db,
+        int tenantId,
+        IReadOnlyCollection<AdviceRecord> records,
+        CancellationToken cancellationToken,
+        int? adviserId = null)
     {
         var customerIds = records.Select(record => record.CustomerId).Distinct().ToList();
         var recommendations = records.SelectMany(record => record.Recommendations).ToList();
@@ -110,7 +116,7 @@ internal sealed class AdviceMoment
         return new AdviceMoment(
             db, tenantId, factFinds, assessments, accounts, portfolios,
             await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken), [.. stand],
-            await DisclosureMoment.ReadAsync(db, tenantId, customerIds, cancellationToken),
+            await DisclosureMoment.ReadAsync(db, tenantId, customerIds, cancellationToken, adviserId),
             new DisclosureSettings(await db.Tenants.AsNoTracking()
                 .Where(tenant => tenant.Id == tenantId)
                 .Select(tenant => tenant.AdviceNeedsDisclosure)

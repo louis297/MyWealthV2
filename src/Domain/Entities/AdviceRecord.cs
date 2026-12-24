@@ -72,7 +72,7 @@ public class AdviceRecord : BaseAuditableEntity
 
     public string? GivenByName { get; private set; }
 
-    /// <summary>R27: the Adviser of the Customer at the give.</summary>
+    /// <summary>R27: the Adviser the give names, else the Adviser of the Customer at the give.</summary>
     public int? AdviserUserId { get; private set; }
 
     public string? AdviserName { get; private set; }
