@@ -26,10 +26,14 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-25 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-25 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-25 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-25 | [Future plans](future-plans.md) | note | . |
 | 2026-12-25 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-25 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-25 | [Known issue — the departure reason of advice can be avoided](known-issues/resolved/departure-reason-can-be-avoided.md) | resolved | known-issues/resolved |
+| 2026-12-25 | [Documentation](README.md) | draft | . |
 | 2026-12-25 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
+| 2026-12-25 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
@@ -63,12 +67,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Risk profiles](features/risk-profiles.md) | accepted | features |
 | 2026-12-24 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-24 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |
-| 2026-12-24 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-24 | [Future plans](future-plans.md) | note | . |
 | 2026-12-24 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/resolved/disclosure-compared-by-utc-day.md) | resolved | known-issues/resolved |
 | 2026-12-24 | [Known issue — advice of a former adviser meets the disclosure of the new one](known-issues/resolved/late-advice-of-former-adviser.md) | resolved | known-issues/resolved |
-| 2026-12-24 | [Documentation](README.md) | draft | . |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
