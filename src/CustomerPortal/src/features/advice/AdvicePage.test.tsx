@@ -53,10 +53,25 @@ describe("the page Advice (customer-portal-advice C109 to C112, C114)", () => {
       "What you told us",
       "Your risk profile",
       "Advice you were given",
+      "What the firm told you about itself",
     ]);
     const main = screen.getByRole("heading", { level: 1, name: "Advice" }).closest("main") as HTMLElement;
     expect(within(main).queryByText(/Last changed/)).toBeNull();
     expect(within(main).queryByText("Earlier:")).toBeNull();
+  });
+
+  it("sends one read for each of its four sections (customer-portal-disclosure C127, C136)", async () => {
+    const { requests } = renderAdvice("/advice");
+
+    await screen.findByRole("link", { name: "Investing your savings" });
+    await waitFor(() =>
+      expect(requests.filter((request) => request !== "GET /users/me").sort()).toEqual([
+        "GET /users/me/advice-records",
+        "GET /users/me/disclosures",
+        "GET /users/me/fact-find",
+        "GET /users/me/risk-profile",
+      ]),
+    );
   });
 
   it("shows each part of what the customer told the firm with its day (C110)", async () => {

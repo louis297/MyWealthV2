@@ -135,6 +135,35 @@ export type MyAdviceRecord = {
   document: { madeAt: string } | null;
 };
 
+/** advice-disclosure R38: a line of the list of what the Customer was given about the firm, without its texts. */
+export type MyDisclosureLine = {
+  id: string;
+  givenOn: string;
+  channel: string;
+  inWriting: boolean;
+  statementVersion: number | null;
+  sections: string[];
+  adviser: { name: string; version: number } | null;
+  acknowledgedOn: string | null;
+};
+
+/** The firm's advisory fee rates of one currency, as they were on the day of a line (advice-disclosure R12). */
+export type FeeRatesOfDay = { currency: string; effectiveFrom: string; bands: { from: number; ratePercent: number }[] };
+
+/** advice-disclosure R38: one line, in the words of the versions that were given. */
+export type MyDisclosure = {
+  id: string;
+  givenOn: string;
+  channel: string;
+  inWriting: boolean;
+  firm: string;
+  statement: { version: number; sections: { section: string; stage: string; text: string }[] } | null;
+  /** Only on a line that names the section Fees. */
+  advisoryFeeSchedules?: FeeRatesOfDay[];
+  adviser: { name: string; version: number; financialAdviser: boolean; reliability: string | null } | null;
+  acknowledgement: { on: string; channel: string } | null;
+};
+
 /** customer-portal-advice "API calls": the six reads of the pages of advice. The seventh, the file of a record
  * (C125), is a download of `reportDownload`. There is no write (C121). */
 export const adviceApi = api.injectEndpoints({
