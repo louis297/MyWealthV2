@@ -15,6 +15,11 @@ export function assessmentRoute(customerId: string, assessmentId: string) {
   return adviceRoute(customerId, `/risk-profile/assessments/${assessmentId}`);
 }
 
+/** The form that records an assessment; with `again`, the withdrawn assessment whose answers it starts from (AV19). */
+export function newAssessmentRoute(customerId: string, again?: string) {
+  return adviceRoute(customerId, `/risk-profile/new${again ? `?from=${again}` : ""}`);
+}
+
 export function recordRoute(customerId: string, recordId: string) {
   return adviceRoute(customerId, `/records/${recordId}`);
 }

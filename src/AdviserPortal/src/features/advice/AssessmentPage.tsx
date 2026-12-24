@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Assessment, useGetAssessmentQuery, useWithdrawAssessmentMutation } from "@/features/advice/adviceApi";
 import { assessmentState, countsFor, questionKindLabel } from "@/features/advice/adviceLabels";
-import { adviceRoute, Part, Prose, useMayWriteAdvice } from "@/features/advice/adviceParts";
+import { adviceRoute, newAssessmentRoute, Part, Prose, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { AssessmentLines } from "@/features/advice/RiskProfileSection";
 import { isNotFound, problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { formatInstant } from "@/shared/time/instant";
+import { cn } from "cn";
 
 function AnswersTable({ answers }: { answers: Assessment["answers"] }) {
   return (
@@ -38,8 +39,8 @@ function AnswersTable({ answers }: { answers: Assessment["answers"] }) {
 }
 
 /**
- * adviser-portal-advice "The page of one assessment" (AV14): the answers a Customer gave, what they give by the firm's
- * table, what a person set, and the withdrawal.
+ * adviser-portal-advice "The page of one assessment" (AV14, AV19): the answers a Customer gave, what they give by the
+ * firm's table, what a person set, and the withdrawal. A withdrawn one is recorded again from here.
  */
 export function AssessmentPage() {
   const { id = "", assessmentId = "" } = useParams();
@@ -74,11 +75,15 @@ export function AssessmentPage() {
     <Section
       title={`Assessment of ${assessment.statedOn}`}
       actions={
-        mayWrite && !withdrawn ? (
+        !mayWrite ? null : withdrawn ? (
+          <Link to={newAssessmentRoute(id, assessment.id)} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Record again
+          </Link>
+        ) : (
           <Button type="button" variant="outline" size="sm" onClick={() => ask(true)}>
             Withdraw
           </Button>
-        ) : null
+        )
       }
     >
       <p className="text-sm text-muted-foreground">{assessmentState(assessment)}</p>

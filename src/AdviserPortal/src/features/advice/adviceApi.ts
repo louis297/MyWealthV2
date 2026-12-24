@@ -184,6 +184,10 @@ export const adviceApi = api.injectEndpoints({
       query: ({ customerId, assessmentId }) => `${customerPath(customerId)}/risk-profile/assessments/${assessmentId}`,
       providesTags: (_result, _error, args) => [{ type: "RiskProfile", id: args.customerId }],
     }),
+    /** risk-profiles R14: one version of the questionnaire, for an assessment of it that is recorded again. A version never changes. */
+    getRiskQuestionnaireVersion: builder.query<RiskQuestionnaire, { tenantId: string; number: number }>({
+      query: ({ tenantId, number }) => `/tenants/${tenantId}/risk-questionnaire/versions/${number}`,
+    }),
     /** Stores nothing: what a set of answers gives (risk-profiles R19). */
     previewRiskOutcome: builder.mutation<RiskOutcome, { tenantId: string; version: number; answers: AnswerChoice[] }>({
       query: ({ tenantId, version, answers }) => ({
@@ -217,6 +221,7 @@ export const {
   useSaveFactFindMutation,
   useGetRiskProfileQuery,
   useGetAssessmentQuery,
+  useGetRiskQuestionnaireVersionQuery,
   usePreviewRiskOutcomeMutation,
   useRecordAssessmentMutation,
   useWithdrawAssessmentMutation,
