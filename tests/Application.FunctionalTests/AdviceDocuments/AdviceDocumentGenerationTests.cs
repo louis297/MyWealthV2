@@ -142,7 +142,7 @@ public class AdviceDocumentGenerationTests : TestBase
         var world = await FirmAsync();
         var (token, customer) = (world.TenantAdmin.AccessToken, world.Customer.PublicId);
         var record = await AdviceHttp.OpenAsync(token, customer, AdviceHttp.Body());
-        await AdviceHttp.GiveAsync(token, customer, record, givenOn: DateTime.UtcNow.ToString("yyyy-MM-dd"));
+        await AdviceHttp.GiveAsync(token, customer, record, givenOn: $"{DisclosureHttp.Today:yyyy-MM-dd}");
         await TradeConfirmationHttp.DeliverEventsAsync();
         await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, sections: ["Limits"], materialChanges: ["Limits"]);
         await DisclosureHttp.WriteAdviserAsync(token, world.Adviser.PublicId, 1, reliability: "A LATER EVENT");

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.Disclosure;
@@ -101,8 +102,12 @@ internal static class DisclosureHttp
         PutAdviserAsync(accessToken, adviserId, AdviserBody(replaces, financialAdviser, reliability, material))
             .ShouldBeAsync(HttpStatusCode.NoContent);
 
-    /// <summary>The current UTC day, on which the versions of a test are written.</summary>
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    /// <summary>The current day in New Zealand, on which the versions of a test are written. It is the UTC day or the day after,
+    /// so a line may always name it.</summary>
+    public static DateOnly Today => DateOnly.FromDateTime(NewZealandTime.Local(DateTimeOffset.UtcNow)!.Value);
+
+    /// <summary>The latest day a person may type, the day after the current UTC day.</summary>
+    public static DateOnly LatestDay => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
 
     /// <summary>A line of <paramref name="sections"/> of a version, and of the statement of an Adviser when one is named.</summary>
     public static JsonObject LineBody(
