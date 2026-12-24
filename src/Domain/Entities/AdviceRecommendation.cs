@@ -71,7 +71,9 @@ public class AdviceRecommendation : BaseAuditableEntity
     public ProfileMatch? MatchIn(AdviceBasis basis) => ProfileMatches.Of(
         PortfolioIn(basis) is { } portfolio ? basis.Portfolios[portfolio].Match : null, basis.Profile is not null);
 
-    /// <summary>R21, R23, R26: what the recommendation still needs, in the order of <see cref="AdviceGap"/>.</summary>
+    /// <summary>R21, R23, R26: what the recommendation still needs, in the order of <see cref="AdviceGap"/>. A portfolio for which
+    /// the firm states no risk profile needs a reason as a departure does: the person who advises may also be the one who states
+    /// it.</summary>
     public IReadOnlyList<AdviceNeed> Needs(AdviceBasis basis)
     {
         var needs = new List<AdviceNeed>();
@@ -82,7 +84,7 @@ public class AdviceRecommendation : BaseAuditableEntity
             AdviceGap.WhatChanges,
             AdviceNeed.WhatChangesMessage);
         AddIf(
-            MatchIn(basis) == Enums.ProfileMatch.NotNamed && DepartureReason is null,
+            MatchIn(basis) is Enums.ProfileMatch.NotNamed or Enums.ProfileMatch.NotStated && DepartureReason is null,
             AdviceGap.DepartureReason,
             AdviceNeed.DepartureReasonMessage);
         if (AccountId is { } account && AccountRefusal(basis.Accounts[account]) is { } message)
