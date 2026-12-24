@@ -97,6 +97,15 @@ export function draftOf(factFind: FactFind, currency: string): FactFindDraft {
   };
 }
 
+/** What was typed, for a save over `factFind`: a goal that `factFind` no longer holds is a new one (fact-finds R17). */
+export function draftOver(draft: FactFindDraft, factFind: FactFind): FactFindDraft {
+  const known = new Set(factFind.goals?.items.map((goal) => goal.id));
+  return {
+    ...draft,
+    goals: { ...draft.goals, items: draft.goals.items.map((goal) => (goal.id && !known.has(goal.id) ? { ...goal, id: undefined } : goal)) },
+  };
+}
+
 /** Whether a part holds something a person wrote, so that unticking it asks first. */
 export function holdsSomething(draft: FactFindDraft, part: PartName): boolean {
   switch (part) {

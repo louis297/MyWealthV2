@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { ConflictNotice, FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -24,6 +24,7 @@ import {
   changesPortfolio,
   documentOf,
   draftOfRecord,
+  draftOver,
   emptyRecord,
   maxRecommendations,
   namesPortfolio,
@@ -33,6 +34,7 @@ import {
   recordName,
   type RecordDraft,
 } from "@/features/advice/recordWrite";
+import { SavedByAnother } from "@/features/advice/SavedByAnother";
 import { GiveCloses } from "@/features/adviceReview/AdviceReviewLines";
 import { ChoiceBox, Hint, TextAreaField, toggle } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, isNotFound, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
@@ -189,13 +191,15 @@ function RecommendationFields({
 
 function RecordForm({
   customerId,
-  record,
+  latest,
+  read,
   replaces,
   choices,
 }: {
   customerId: string;
-  /** None for a new record. */
-  record: AdviceRecord | null;
+  /** The record as it was read last; none for a new record. */
+  latest: AdviceRecord | null;
+  read: { isFetching: boolean; isError: boolean; refetch: () => unknown };
   replaces: string;
   choices: Choices;
 }) {
@@ -203,6 +207,9 @@ function RecordForm({
   const reportingCurrency = useAppSelector((state) => state.session.tenant?.reportingCurrency ?? "");
   const [create, creating] = useCreateAdviceRecordMutation();
   const [save, saving] = useSaveAdviceRecordMutation();
+  // The version the person writes on. A later read takes its place only when they say so, so a save never carries the row
+  // version of something they were not told about.
+  const [record, setRecord] = useState(latest);
   const [draft, setDraft] = useState<RecordDraft>(() => (record ? draftOfRecord(record) : emptyRecord(replaces)));
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [conflict, setConflict] = useState(false);
@@ -225,9 +232,21 @@ function RecordForm({
     }));
   }
 
+  /** AR15: after a 409, the version to write on is the other one, with what was typed or with what it holds. */
+  function choose(next: (saved: AdviceRecord) => RecordDraft) {
+    if (latest) {
+      setRecord(latest);
+      setDraft(next(latest));
+      setProblems(noProblems);
+      setConflict(false);
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    setConflict(false);
+    if (conflict) {
+      return;
+    }
     if (!draft.projections.every(hasOnlyNumbers)) {
       // An amount that is no number has no place in the document: sent as nothing, it would be lost without a word.
       setProblems({ fields: { Projections: ["A projection holds something that is not a number."] }, general: [] });
@@ -263,7 +282,9 @@ function RecordForm({
   const errors = problems.fields;
   return (
     <>
-      {conflict ? <ConflictNotice /> : null}
+      {conflict ? (
+        <SavedByAnother read={read} onLoad={() => choose(draftOfRecord)} onKeep={() => choose((saved) => draftOver(draft, saved))} />
+      ) : null}
       <Messages messages={problems.general} />
       <Card>
         <CardContent>
@@ -425,7 +446,7 @@ function RecordForm({
             <GiveCloses customerId={customerId} replaces={draft.replaces || null} />
             <div className="flex flex-col gap-2">
               <FormActions>
-                <Button type="submit" disabled={creating.isLoading || saving.isLoading}>
+                <Button type="submit" disabled={conflict || creating.isLoading || saving.isLoading}>
                   Save
                 </Button>
                 <Button
@@ -493,7 +514,8 @@ function RecordFormReads({ customerId, recordId }: { customerId: string; recordI
   return (
     <RecordForm
       customerId={customerId}
-      record={record.data ?? null}
+      latest={record.data ?? null}
+      read={record}
       replaces={params.get("replaces") ?? ""}
       choices={{
         accounts: accounts.data.items.filter((account) => account.custodyMode === "Custodial"),

@@ -107,6 +107,15 @@ export function draftOfRecord(record: AdviceRecord): RecordDraft {
   };
 }
 
+/** What was typed, for a save over `record`: a recommendation that `record` no longer holds is a new one (advice-records R18). */
+export function draftOver(draft: RecordDraft, record: AdviceRecord): RecordDraft {
+  const known = new Set(record.recommendations.map((item) => item.id));
+  return {
+    ...draft,
+    recommendations: draft.recommendations.map((item) => (item.id && !known.has(item.id) ? { ...item, id: undefined } : item)),
+  };
+}
+
 /** A group of texts, or `null` when none of them holds anything. */
 function group<T extends object>(parts: T): T | null {
   return Object.values(parts).some((part) => part !== null) ? parts : null;
