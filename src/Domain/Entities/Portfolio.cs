@@ -46,6 +46,12 @@ public class Portfolio : BaseAuditableEntity
     /// <summary>Portfolio-purpose R20: the last write of the purpose, one that cleared it too. Null until the first.</summary>
     public DateTimeOffset? PurposeStatedAt { get; private set; }
 
+    /// <summary>Portfolio-purpose R20: the person of the last write of the purpose. Null for a SystemAdmin, who has no Tenant.</summary>
+    public int? PurposeStatedByUserId => null;
+
+    /// <summary>Portfolio-purpose R20: the name of that person as it was then. Null while nobody is known.</summary>
+    public string? PurposeStatedByName => null;
+
     public static Portfolio Create(
         int tenantId,
         string name,
@@ -139,7 +145,8 @@ public class Portfolio : BaseAuditableEntity
     /// Portfolio-purpose R13, R14, R17, R20: replaces the description, the objective and the suited profiles with what the
     /// caller states. That each name is on the firm's current list is held by the caller, which reads it. Raises no event (R19).
     /// </summary>
-    public void StatePurpose(string? description, string? objective, IReadOnlyList<string> suitedProfiles, DateTimeOffset at)
+    public void StatePurpose(
+        string? description, string? objective, IReadOnlyList<string> suitedProfiles, DateTimeOffset at, PurposeAuthor? by = null)
     {
         if (PurposeRefusals(description, objective, suitedProfiles) is [var first, ..])
         {

@@ -18,7 +18,7 @@ public class PortfoliosSchemaTests
             "Id", "PublicId", "TenantId", "Name", "BaseCurrency", "IsActive",
             "DriftAbsolute", "DriftRelative", "MinimumTrade", "CashResidualPercent",
             "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion",
-            "Description", "Objective", "PurposeStatedAt"
+            "Description", "Objective", "PurposeStatedAt", "PurposeStatedByUserId", "PurposeStatedByName"
         ]);
         (await Columns(db, "PortfolioLines")).ShouldBe([
             "Id", "PortfolioId", "InstrumentId", "TargetWeight", "SortOrder", "TenantId"
@@ -30,7 +30,7 @@ public class PortfoliosSchemaTests
             "RemovedAt", "RemovedBy", "RemovalKind"
         ]);
 
-        (await ForeignKeyTargets(db, "Portfolios")).ShouldBe(["Currencies", "Tenants"], ignoreOrder: true);
+        (await ForeignKeyTargets(db, "Portfolios")).ShouldBe(["Currencies", "Tenants", "Users"], ignoreOrder: true);
         (await ForeignKeyTargets(db, "PortfolioLines")).ShouldBe(["Instruments", "Portfolios", "Tenants"], ignoreOrder: true);
         (await ForeignKeyTargets(db, "AccountPortfolioAssignments")).ShouldBe(
             ["Accounts", "Portfolios", "Tenants"], ignoreOrder: true);
