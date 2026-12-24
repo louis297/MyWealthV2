@@ -62,6 +62,39 @@ public class LinkAssignmentAdviceTests : TestBase
     }
 
     [Test]
+    public async Task ALineOnTheWrongAccount_IsPutRightThere_AndTheOtherAccountThenNamesTheRecommendation()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var portfolio = await PortfolioAsync(token, "Growth 80/20");
+        var wrong = await AccountAsync(world);
+        var right = await AccountAsync(world, name: "Holiday savings");
+        await FollowAsync(wrong, portfolio);
+        await FollowAsync(right, portfolio);
+        var (_, recommendation) = await GivenAsync(token, customer, "Assign", null, portfolio);
+        await LinkAsync(token, wrong, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        await ShouldBeRefusedAsync(await LinkAsync(token, right, recommendation), "RecommendationId", RecommendationMessage);
+
+        // A note alone on the account that holds it lets the recommendation go. The line that was wrong stays.
+        await LinkAsync(token, wrong, adviceNote: Note).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, right, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, right)).ShouldBe("Follows");
+        (await StatusAsync(token, wrong)).ShouldBe("NoAdvice");
+        var lines = (await ReadAsync(await Send(HttpMethod.Get, $"{PathOf(wrong)}/assignments", token)))
+            .EnumerateArray().Single().GetProperty("adviceLines").EnumerateArray().ToList();
+        lines.Count.ShouldBe(2);
+        lines[1].GetProperty("recommendationId").GetGuid().ShouldBe(recommendation);
+        await ShouldBeRefusedAsync(await LinkAsync(token, wrong, recommendation), "RecommendationId", RecommendationMessage);
+
+        // So does a line that names another recommendation.
+        var (_, keep) = await GivenAsync(token, customer, "Keep", right, null);
+        await LinkAsync(token, right, keep).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, wrong, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, wrong)).ShouldBe("Follows");
+    }
+
+    [Test]
     public async Task ALineThatCannotBeAdded_IsRefusedAtItsField()
     {
         var world = await NominatedWorld.CreateAsync();

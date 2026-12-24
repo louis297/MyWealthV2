@@ -138,7 +138,7 @@ public class AssignWithAdviceTests : TestBase
     }
 
     [Test]
-    public async Task ARecommendationForANewAccount_ServesTheFirstAccountThatNamesIt()
+    public async Task ARecommendationForANewAccount_ServesOneAccountAtATime()
     {
         var world = await NominatedWorld.CreateAsync();
         var token = world.AdviserToken.AccessToken;
@@ -151,12 +151,12 @@ public class AssignWithAdviceTests : TestBase
         await ShouldBeRefusedAsync(
             await AssignAsync(token, second, portfolio, recommendation), "RecommendationId", RecommendationMessage);
 
-        // It stays with the account, also after the assignment ends.
+        // An assignment that ended holds nothing: the other account names the recommendation, and holds it from then.
         await Send(HttpMethod.Delete, PathOf(first), token).ShouldBeAsync(HttpStatusCode.NoContent);
+        await AssignAsync(token, second, portfolio, recommendation).ShouldBeAsync(HttpStatusCode.OK);
+        (await StatusAsync(token, second)).ShouldBe("Follows");
         await ShouldBeRefusedAsync(
-            await AssignAsync(token, second, portfolio, recommendation), "RecommendationId", RecommendationMessage);
-        await AssignAsync(token, first, portfolio, recommendation).ShouldBeAsync(HttpStatusCode.OK);
-        (await StatusAsync(token, first)).ShouldBe("Follows");
+            await AssignAsync(token, first, portfolio, recommendation), "RecommendationId", RecommendationMessage);
     }
 
     [Test]
