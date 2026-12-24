@@ -25,7 +25,8 @@ public class GetAdviceRecordsTests : TestBase
         var (growth, unstated) = (await PortfolioAsync(token, "Growth 80/20"), await PortfolioAsync(token, "Unstated"));
         await StatePurposeAsync(token, growth, "Growth");
         var record = await OpenAsync(token, customer, Body(
-            Recommendation("Assign", null, unstated), Recommendation("Assign", null, growth), Recommendation("Assign", null, growth)));
+            Departure(Recommendation("Assign", null, unstated)), Recommendation("Assign", null, growth),
+            Recommendation("Assign", null, growth)));
         await GiveAsync(token, customer, record);
         await ActAsync(token, customer, record, "decisions", DecisionBody("Declined")).ShouldBeAsync(HttpStatusCode.NoContent);
         await ActAsync(token, customer, record, "decisions", DecisionBody()).ShouldBeAsync(HttpStatusCode.NoContent);
@@ -96,8 +97,7 @@ public class GetAdviceRecordsTests : TestBase
         var (growth, balanced) = (await PortfolioAsync(token, "Growth 80/20"), await PortfolioAsync(token, "Balanced model"));
         await StatePurposeAsync(token, growth, "Growth");
         await StatePurposeAsync(token, balanced, "Balanced");
-        var departure = Recommendation("Assign", null, balanced);
-        departure["departureReason"] = "The money is needed in four years.";
+        var departure = Departure(Recommendation("Assign", null, balanced));
         var draft = await OpenAsync(token, customer, Named("Draft", Recommendation("Assign", null, balanced)));
         var accepted = await OpenAsync(token, customer, Named("Accepted", Recommendation("Assign", null, growth), departure));
         var undecided = await OpenAsync(token, customer, Named("Undecided", Recommendation("Assign", null, growth)));
