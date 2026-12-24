@@ -184,7 +184,7 @@ describe("What your firm states about you (adviser-portal-disclosure DS11)", () 
     const statement = await card();
     expect(await statement.findByText("You are a financial adviser and give advice on behalf of your firm.")).toBeInTheDocument();
     expect(statement.getByText("Reliability events")).toBeInTheDocument();
-    expect(statement.getByText("A finding of 2026-02-03.")).toBeInTheDocument();
+    expect(statement.getByText("A finding of 2026-02-03.").closest(".break-all")).toBeNull();
     expect(statement.getByText(`Version 2, written ${formatInstant("2027-03-10T01:50:00Z")}`)).toBeInTheDocument();
     expect(
       statement.getByText(

@@ -84,6 +84,8 @@ describe("the form of a disclosure line to start with (adviser-portal-disclosure
     expect(answer(writtenQuestion, "Yes")).not.toBeChecked();
     expect(answer(writtenQuestion, "No")).not.toBeChecked();
     expect(screen.getByLabelText(versionField)).toHaveTextContent(`Version 3, written ${formatInstant(thirdWrittenAt)}`);
+    // Wide enough for the version and the minute it was written (adviser-portal-control-widths).
+    expect(screen.getByLabelText(versionField).closest("[data-slot=field]")).toHaveAttribute("data-width", "long");
     expect(screen.getAllByRole("checkbox")).toHaveLength(7);
     for (const tick of screen.getAllByRole("checkbox")) {
       expect(tick).not.toBeChecked();

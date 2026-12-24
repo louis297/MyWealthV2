@@ -16,6 +16,12 @@ async function open(line = disclosure()) {
 const headings = (main: HTMLElement) => within(main).getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
 
 describe("how it was given (customer-portal-disclosure C130)", () => {
+  it("keeps the day of the heading on one line", async () => {
+    const main = await open();
+
+    expect(within(within(main).getByRole("heading", { level: 1 })).getByText("2026-12-23")).toHaveClass("whitespace-nowrap");
+  });
+
   it("names the firm and the channel, and says in writing", async () => {
     const main = await open();
 

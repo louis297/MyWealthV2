@@ -52,7 +52,10 @@ describe("the section Adviser statement (adviser-portal-disclosure DS6, DS7)", (
     expect(await statement.findByText(`Version 2, written ${formatInstant(secondWrittenAt)} by Pat Admin`)).toBeInTheDocument();
     expect(statement.getByText(isAdviser)).toBeInTheDocument();
     expect(statement.getByText("Reliability events")).toBeInTheDocument();
-    expect(statement.getByText(/A finding of the Disciplinary Committee/).textContent).toBe(event);
+    const events = statement.getByText(/A finding of the Disciplinary Committee/);
+    expect(events.textContent).toBe(event);
+    // A text of words breaks between them, and not as an id does.
+    expect(events.closest(".break-all")).toBeNull();
     expect(statement.getByText("Last changed materially in version 2")).toBeInTheDocument();
     expect(statement.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       `Version 2, written ${formatInstant(secondWrittenAt)}. A material change.`,
