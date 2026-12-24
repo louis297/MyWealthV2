@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.RiskProfiles;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -28,7 +29,8 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
         var instruments = await LineInstrumentsAsync(db, portfolio.Lines.Select(line => line.InstrumentId), cancellationToken);
         await LoadSuitedProfilesAsync(db, [portfolio.Id], cancellationToken);
         var riskProfiles = await CurrentRiskProfiles.NamesAsync(db, portfolio.TenantId, cancellationToken);
-        return PortfolioDto.From(portfolio, tenant, instruments, riskProfiles);
+        var authors = await PurposeAuthorsAsync(db, [portfolio], cancellationToken);
+        return PortfolioDto.From(portfolio, tenant, instruments, riskProfiles, authors);
     }
 
     /// <summary>Portfolio-purpose R26: completes the tracked portfolios with their suited profiles. A query of its own: one with
@@ -36,6 +38,19 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
     internal static Task LoadSuitedProfilesAsync(
         IApplicationDbContext db, IReadOnlyList<int> portfolioIds, CancellationToken cancellationToken) =>
         db.PortfolioSuitedProfiles.Where(row => portfolioIds.Contains(row.PortfolioId)).LoadAsync(cancellationToken);
+
+    /// <summary>Portfolio-purpose R20: the PublicId of each person who stated the purpose of one of the portfolios, by their
+    /// internal id. The names are on the portfolios, as they were then.</summary>
+    internal static async Task<Dictionary<int, Guid>> PurposeAuthorsAsync(
+        IApplicationDbContext db, IEnumerable<Portfolio> portfolios, CancellationToken cancellationToken)
+    {
+        var ids = portfolios.Select(portfolio => portfolio.PurposeStatedByUserId).OfType<int>().Distinct().ToList();
+        return ids.Count == 0
+            ? []
+            : await db.Users.AsNoTracking()
+                .Where(user => ids.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.PublicId, cancellationToken);
+    }
 
     /// <summary>The Instruments of the lines, disabled ones too (names-not-ids S2).</summary>
     internal static async Task<Dictionary<int, PortfolioLineInstrument>> LineInstrumentsAsync(

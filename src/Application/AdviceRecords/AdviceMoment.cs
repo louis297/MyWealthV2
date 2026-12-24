@@ -197,8 +197,9 @@ internal sealed class AdviceMoment
         var tenant = await _db.Tenants.AsNoTracking().SingleAsync(row => row.Id == _tenantId, cancellationToken);
         var instruments = await GetPortfolioByIdQueryHandler.LineInstrumentsAsync(
             _db, _portfolios.Values.SelectMany(portfolio => portfolio.Lines).Select(line => line.InstrumentId), cancellationToken);
+        var authors = await GetPortfolioByIdQueryHandler.PurposeAuthorsAsync(_db, _portfolios.Values, cancellationToken);
         return _portfolios.ToDictionary(
             entry => entry.Key,
-            entry => AdvicePortfolioDto.From(PortfolioDto.From(entry.Value, tenant, instruments, _riskProfiles)));
+            entry => AdvicePortfolioDto.From(PortfolioDto.From(entry.Value, tenant, instruments, _riskProfiles, authors)));
     }
 }

@@ -103,7 +103,8 @@ public class SetPortfolioPurposeCommandHandler(IApplicationDbContext db, ICurren
         var profiles = await PortfolioPurposeProfiles.OfTheListAsync(
             db, portfolio.TenantId, request.SuitedProfiles!, cancellationToken);
         var before = portfolio.SuitedProfiles.ToList();
-        portfolio.StatePurpose(request.Description, request.Objective, profiles, time.GetUtcNow());
+        portfolio.StatePurpose(
+            request.Description, request.Objective, profiles, time.GetUtcNow(), PortfolioCaller.AuthorOf(currentUser));
         db.PortfolioSuitedProfiles.RemoveRange(before.Except(portfolio.SuitedProfiles));
 
         // The portfolio row is always written, so its rowVersion moves even when only a name changed.

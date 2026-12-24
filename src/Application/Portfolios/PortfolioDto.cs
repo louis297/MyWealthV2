@@ -89,11 +89,13 @@ public sealed class PortfolioDto
     public required AssetMixDto AssetMix { get; init; }
 
     /// <param name="riskProfiles">The current list of risk profiles of the portfolio's Tenant, in its order.</param>
+    /// <param name="authors">The PublicId of each person who stated a purpose, by their internal id.</param>
     public static PortfolioDto From(
         Portfolio portfolio,
         Tenant tenant,
         IReadOnlyDictionary<int, PortfolioLineInstrument> instruments,
-        IReadOnlyList<string> riskProfiles) => new()
+        IReadOnlyList<string> riskProfiles,
+        IReadOnlyDictionary<int, Guid> authors) => new()
     {
         Id = portfolio.PublicId,
         TenantId = tenant.PublicId,
@@ -121,7 +123,9 @@ public sealed class PortfolioDto
         Objective = portfolio.Objective,
         SuitedProfiles = Suited(portfolio, riskProfiles),
         PurposeStatedAt = portfolio.PurposeStatedAt,
-        PurposeStatedBy = null,
+        PurposeStatedBy = portfolio.PurposeStatedByName is { } author
+            ? new PurposeStatedByDto(portfolio.PurposeStatedByUserId is { } userId ? authors[userId] : null, author)
+            : null,
         AssetMix = AssetMixDto.From(Domain.ValueObjects.AssetMix.Of(portfolio.Lines
             .Select(line => (line.TargetWeight, instruments[line.InstrumentId].AssetCategories))
             .ToList()))
