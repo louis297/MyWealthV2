@@ -188,6 +188,17 @@ export function lacksSomething(record: AdviceRecord) {
   return record.missing.length > 0 || [...record.recommendations, ...record.projections].some((part) => part.missing.length > 0);
 }
 
+/** The name of what the firm's setting asks for in `missing` (advice-disclosure R32). */
+export const disclosureGap = "Disclosure";
+
+/**
+ * Whether anything but the disclosure stops a give. `missing` says how the disclosure is now, and the give looks at the day of
+ * the advice, so with nothing else missing a person may try (adviser-portal-disclosure DS27).
+ */
+export function lacksMoreThanDisclosure(record: AdviceRecord) {
+  return lacksSomething({ ...record, missing: record.missing.filter((gap) => gap !== disclosureGap) });
+}
+
 /** advice-records R17, R18: the document of a create, and with `rowVersion` that of a save. */
 export type AdviceRecordDocument = {
   title: string | null;
@@ -226,7 +237,7 @@ export type FactFindVersion = FactFindParts & {
   versions: { number: number; keptAt: string | null }[];
 };
 
-export type AdviceRecordFilters = { status?: string; decision?: string; profileMatch?: string; page?: number };
+export type AdviceRecordFilters = { status?: string; decision?: string; profileMatch?: string; disclosure?: string; page?: number };
 
 type RecordArgs = { customerId: string; recordId: string };
 
@@ -274,9 +285,9 @@ export const adviceRecordsApi = api.injectEndpoints({
       providesTags: ["AdviceRecord"],
     }),
     getAdviceRecords: builder.query<PagedList<AdviceRecordLine>, AdviceRecordFilters>({
-      query: ({ status, decision, profileMatch, page }) => {
+      query: ({ status, decision, profileMatch, disclosure, page }) => {
         const params = new URLSearchParams();
-        for (const [name, value] of Object.entries({ status, decision, profileMatch })) {
+        for (const [name, value] of Object.entries({ status, decision, profileMatch, disclosure })) {
           if (value) {
             params.set(name, value);
           }

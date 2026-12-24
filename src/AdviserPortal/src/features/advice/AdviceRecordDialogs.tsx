@@ -44,6 +44,7 @@ export function ChoiceSelect({
 
 export function StepDialog({
   title,
+  notice,
   sentence,
   confirmLabel,
   busy,
@@ -53,6 +54,8 @@ export function StepDialog({
   onClose,
 }: {
   title: string;
+  /** What a person has to know first, over the sentence of the step. */
+  notice?: string;
   sentence?: string;
   confirmLabel: string;
   busy: boolean;
@@ -67,6 +70,7 @@ export function StepDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          {notice ? <p className="text-sm">{notice}</p> : null}
           {sentence ? <DialogDescription>{sentence}</DialogDescription> : null}
         </DialogHeader>
         <div className="flex flex-col gap-3">
@@ -89,6 +93,8 @@ export function StepDialog({
 /** adviser-portal-advice-records "Give" (AR7): the one step that cannot be undone, so it says what it fixes. */
 export function GiveDialog({
   closes,
+  disclosure,
+  refusedFor,
   busy,
   problems,
   onConfirm,
@@ -96,6 +102,10 @@ export function GiveDialog({
 }: {
   /** What the give closes of the review of the advice (AR39). */
   closes: ReactNode;
+  /** What the firm asks of its disclosure, or what the record keeps of it (adviser-portal-disclosure DS28). */
+  disclosure?: string;
+  /** What the last refusal was about, for a refusal that a page can answer. */
+  refusedFor?: ReactNode;
   busy: boolean;
   problems: Problems;
   onConfirm: (body: Omit<GiveBody, "rowVersion">) => void;
@@ -107,6 +117,7 @@ export function GiveDialog({
   return (
     <StepDialog
       title="Give this advice"
+      notice={disclosure}
       sentence="After this nobody can change the record, you included. The platform keeps the fact find, the risk profile and each portfolio as they are now. The customer can read the record in their portal."
       confirmLabel="Give"
       busy={busy}
@@ -132,6 +143,7 @@ export function GiveDialog({
         onChange={setChannel}
       />
       {closes}
+      {refusedFor}
     </StepDialog>
   );
 }
