@@ -67,4 +67,10 @@
         <None Include="..\..\src\BackOffice\Components\Pages\RiskTryOut.cs" Link="back-office-advice\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The sources whose words BackOfficeDisclosureWordsTests reads (back-office-disclosure BO-DS17). -->
+        <None Include="..\..\src\BackOffice\Components\Pages\*Disclosure*" Link="back-office-disclosure\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\..\src\BackOffice\Components\Pages\TenantAdvice.razor" Link="back-office-disclosure\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>
