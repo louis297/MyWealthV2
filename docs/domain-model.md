@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-24
+updated: 2026-12-25
 related:
   - README.md
   - glossary.md
@@ -1107,7 +1107,9 @@ Invariants: a version belongs to one Tenant, its number is used once there and t
 | `Instrument.SetAssetCategories(rows, note)` | Method | Replaces every row and the note. Raises no event |
 | `PortfolioSuitedProfile` | Entity, child of `Portfolio` | `TenantId`, `PortfolioId`, `Name`: a risk profile of the firm's list, kept as a name |
 | `Portfolio.Description`, `Objective`, `SuitedProfiles`, `PurposeStatedAt` | Members | The purpose, and the time of its last write |
-| `Portfolio.StatePurpose(description, objective, names, at)` | Method | Replaces the three. Raises no event. `Create` takes a purpose too |
+| `Portfolio.PurposeStatedByUserId`, `PurposeStatedByName` | Members | The person of that write, with the name as it was then (accepted and landed 2026-12-25). The id is null for a SystemAdmin, who has no Tenant; both are null while nobody is known |
+| `PurposeAuthor` | Value object | `UserId` or null, `Name`: who states a purpose |
+| `Portfolio.StatePurpose(description, objective, names, at, by)` | Method | Replaces the three, the time and the person. Raises no event. `Create` takes a purpose too |
 | `Portfolio.MatchFor(profileName, currentList)` | Method | → `SuitedProfileMatch`: `NotStated` when no suited profile is on the current list, `Named` when the profile is among them, `NotNamed` otherwise. Nothing calls it before the advice record |
 | `SuitedProfileMatch` | Enum | `NotStated`, `Named`, `NotNamed` |
 | `AssetMix` | Value object | `Shares` (category and share), `NotCategorised`, `GrowthShare` (`decimal?`). `AssetMix.Of(lines)` takes each target weight with the rows of its Instrument |
@@ -1133,7 +1135,7 @@ Invariants: an Instrument has at most one row per category, each percentage is a
 | `AdviceGap` | Enum | What a record still needs before it is given, on the record and on a recommendation |
 | `FactFind`, `FactFindVersion` | Aggregate, entity (§8.42) | `FactFindVersion.KeptAt`. `FactFind.Keep(at)` marks the working version; `FactFind.Record` starts a new version with the same content when the working version is kept |
 
-Invariants: an advice record and its Customer are of one Tenant. A record in preparation keeps nothing of a give and has no decision and no withdrawal. A record that is `Given` or `Withdrawn` has a given day, a channel, a time, a person and an Adviser with their names, a scope with a text and a day that is not after the given day, and a recommendation or other advice; each of its recommendations has reasons and risks, a `Change` and a `Remove` say what changes, a recommendation with the match `NotNamed` has a departure reason, and a recommendation with a portfolio has a profile match and the portfolio as it was. An `Assign` and a `Change` have a portfolio and a `Remove` has none; a recommendation for a new account is an `Assign`; a record names an account at most once. The content of a record that is not in preparation never changes, and its decisions only grow. A record is withdrawn at most once, from `Given`. A record replaces at most one record, of the same Customer. A kept version of a fact find never changes, and a fact find has at most one version that is not kept. `Needs` and `ProfileMatches.Of` read what they are given and nothing else. Whether a given record is replaced is worked out at a read and is not stored. That a named account is the Customer's, that a portfolio is the Tenant's and that a replaced record is in force are held by Application. No domain event.
+Invariants: an advice record and its Customer are of one Tenant. A record in preparation keeps nothing of a give and has no decision and no withdrawal. A record that is `Given` or `Withdrawn` has a given day, a channel, a time, a person and an Adviser with their names, a scope with a text and a day that is not after the given day, and a recommendation or other advice; each of its recommendations has reasons and risks, a `Change` and a `Remove` say what changes, a recommendation with the match `NotNamed` has a departure reason, and so has one with `NotStated` that was given after that rule (accepted and landed 2026-12-25), and a recommendation with a portfolio has a profile match and the portfolio as it was. An `Assign` and a `Change` have a portfolio and a `Remove` has none; a recommendation for a new account is an `Assign`; a record names an account at most once. The content of a record that is not in preparation never changes, and its decisions only grow. A record is withdrawn at most once, from `Given`. A record replaces at most one record, of the same Customer. A kept version of a fact find never changes, and a fact find has at most one version that is not kept. `Needs` and `ProfileMatches.Of` read what they are given and nothing else. Whether a given record is replaced is worked out at a read and is not stored. That a named account is the Customer's, that a portfolio is the Tenant's and that a replaced record is in force are held by Application. No domain event.
 
 
 An assignment that follows advice (accepted and landed 2026-12-23; [features/advice-assignments.md](features/advice-assignments.md) §5) adds to this section, to the `AccountPortfolioAssignment` of the portfolios slice, to the order of §8.16 and to the Tenant:
@@ -1381,3 +1383,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-24 | §8.48: a closed advice review reason that does not count for its fact, and a no-new-advice decision that does not close a reason of an assignment which still holds ([features/advice-review.md](features/advice-review.md) R7, R29) |
 | 2026-12-24 | §8.46: `DisclosureDays`. A version of a disclosure statement or of an adviser statement counts from the day in New Zealand on which it was written, and no longer from the UTC day ([features/advice-disclosure.md](features/advice-disclosure.md) R18, R29) |
 | 2026-12-24 | §8.43: `RiskQuestionnaireVersion.TakesAnswersOf`, an earlier version takes answers up to the day in New Zealand on which the next was written ([features/risk-profiles.md](features/risk-profiles.md) R21). §8.45: a recommendation for a new account serves one account at a time ([features/advice-assignments.md](features/advice-assignments.md) R6, R7) |
+| 2026-12-25 | §8.44: `Portfolio` keeps the person who stated its purpose, `PurposeAuthor`. The advice record: a recommendation with the match `NotStated` needs a reason, as one with `NotNamed` does ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20, [features/advice-records.md](features/advice-records.md) R23) |

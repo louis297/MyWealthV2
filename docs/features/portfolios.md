@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -146,7 +146,7 @@ An assignment may name the advice it follows: a recommendation of an advice reco
 | R25 | Nothing trades without a confirmation: `POST /rebalances/{id}/confirm` is required before any order (rebalances R13). Assign and weight change need no confirm flag of their own. |
 | R26 | **Portfolio purpose** (accepted and landed 2026-12-23). A portfolio may state a description, an investment objective and its suited profiles, which are risk profiles of the firm's current list (risk-profiles R5). Each is optional. `PUT /portfolios/{id}/purpose` (`portfolios.manage`) takes `{ description, objective, suitedProfiles, rowVersion }`, replaces the three and answers 204, never 202: it proposes no rebalance, enqueues no job and changes no assignment, also on a portfolio with Active assignments. It raises no domain event. A suited profile is kept as a name, and a name that later leaves the firm's list stays on the portfolio. No assign, rebalance or order reads a purpose ([portfolio-purpose.md](portfolio-purpose.md) R3, R12–R21). |
 | R27 | **The purpose at create and at update** (accepted and landed 2026-12-23). `POST /portfolios` takes `description`, `objective` and `suitedProfiles` beside what it takes today, each optional. `PUT /portfolios/{id}` does not take them: a body that names one of the three → 400 at that field. A body without them leaves the purpose as it is, and a weight change does not change it ([portfolio-purpose.md](portfolio-purpose.md) R18, R19). |
-| R28 | **The purpose and the asset mix on the item** (accepted and landed 2026-12-23). The item of `GET /portfolios` and `GET /portfolios/{id}` carries `description`, `objective`, `suitedProfiles` (each `{ name, onList }`), `purposeStatedAt` and `assetMix`: the share of the target weights in each asset category, the share that is not categorised, and the growth share, which is `null` while a part is not categorised. Each line carries the `assetCategories` of its Instrument. The mix is worked out at each read and stored nowhere. The platform compares it with nothing. `GET /accounts/{id}/portfolio` does not change ([portfolio-purpose.md](portfolio-purpose.md) R22–R27). |
+| R28 | **The purpose and the asset mix on the item** (accepted and landed 2026-12-23). The item of `GET /portfolios` and `GET /portfolios/{id}` carries `description`, `objective`, `suitedProfiles` (each `{ name, onList }`), `purposeStatedAt`, `purposeStatedBy` (who stated the purpose; accepted and landed 2026-12-25) and `assetMix`: the share of the target weights in each asset category, the share that is not categorised, and the growth share, which is `null` while a part is not categorised. Each line carries the `assetCategories` of its Instrument. The mix is worked out at each read and stored nowhere. The platform compares it with nothing. `GET /accounts/{id}/portfolio` does not change ([portfolio-purpose.md](portfolio-purpose.md) R22–R27). |
 | R29 | **Advice at the assign** (accepted and landed 2026-12-23). `POST /accounts/{id}/portfolio` takes `recommendationId` and `adviceNote` beside `portfolioId`, both optional: the recommendation of an advice record that the assignment follows, and a note that says why it follows none or differs. Naming either takes `advice.manage` as well, else 403. The recommendation must be of a record in force of the account's Customer, for this account or for a new one, else 400 `errors.RecommendationId`. With neither field the assign is taken and answers as before. These checks come after the checks of R4 and R5, and a refusal writes nothing ([advice-assignments.md](advice-assignments.md) R1, R5 to R8). |
 | R30 | **Only on advice** (accepted and landed 2026-12-23). While the Tenant's setting `advice.assignmentNeedsAdvice` is `true`, an assign is taken only when it names a recommendation for the account and the portfolio, of a record in force, given within `advice.adviceMonths` and accepted by the Customer; else 400 `advice_required`, and nothing is written. The setting is `false` to start. It is on the assign only: R12, R15, R22 and every rebalance are as they are, and no Active assignment is removed by it ([advice-assignments.md](advice-assignments.md) R12 to R15). |
 | R31 | **The advice link** (accepted and landed 2026-12-23). `POST /accounts/{id}/portfolio/advice` (`advice.manage`) adds a line, a recommendation, a note or both, to the Active assignment of an account: 204. It proposes no rebalance and changes no assignment. `GET /accounts/{id}/portfolio` gains `assignmentId`, `assignedAt` and, for a caller who holds `advice.read`, `advice`, with the status of the link: `Follows`, `Differs`, `NotInForce` or `NoAdvice`. A Customer reads a short form on an own account, the name of the portfolio and the advice record it follows, only while the link reads `Follows`. A change of the weights or the purpose of a portfolio changes no link ([advice-assignments.md](advice-assignments.md) R4, R9 to R11, R18, R20). |
@@ -203,7 +203,7 @@ Where it lives: `PortfolioBook` (`src/Application/Portfolios`), used by `Rebalan
 | `AccountPortfolioAssignment.RemovedAt`, `RemovedBy`, `RemovalKind`; its advice lines; `LinkAdvice`, `AdviceStatus`, `Remove(kind, by, at)` | Members | Owned by [advice-assignments.md](advice-assignments.md) §5 (accepted and landed 2026-12-23) |
 | `AssignmentAdviceLink` | Entity, child of an assignment | One line of the advice link: a recommendation, a note or both. Owned by [advice-assignments.md](advice-assignments.md) §5 |
 | `AssignmentRemovalKind`, `AdviceLinkStatus` | Enums | How an assignment was removed; the four statuses of an advice link. Owned by [advice-assignments.md](advice-assignments.md) §5 |
-| `Portfolio.Description`, `Objective`, `SuitedProfiles`, `PurposeStatedAt`; `StatePurpose`, `MatchFor` | Members | Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 (accepted and landed 2026-12-23). `StatePurpose` raises no event |
+| `Portfolio.Description`, `Objective`, `SuitedProfiles`, `PurposeStatedAt`, `PurposeStatedByUserId`, `PurposeStatedByName`; `StatePurpose`, `MatchFor` | Members | Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 (accepted and landed 2026-12-23). `StatePurpose` raises no event |
 | `PortfolioSuitedProfile` | Entity, child of `Portfolio` | One suited profile, as a name. Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 |
 | `AssetMix`, `SuitedProfileMatch` | Value object, enum | What the target lines hold by asset category; the three answers of `MatchFor`. Owned by [portfolio-purpose.md](portfolio-purpose.md) §5 |
 | `PortfolioCreated` / `PortfolioAssigned` / `PortfolioUnassigned` / `PortfolioWeightsChanged` | Event | Raised on the corresponding commands. Weight change is the trigger for the job. |
@@ -227,7 +227,7 @@ Keep [domain-model.md](../domain-model.md) in the same change as this file.
 | `PortfolioLines` | One row per target line. `SortOrder` is the request order; the last line absorbs rounding. `TenantId` copied from the Portfolio (`0027`) | PK, FK PortfolioId, FK InstrumentId, unique (PortfolioId, InstrumentId) |
 | `AccountPortfolioAssignments` | TenantId, AccountId, PortfolioId, Status, AssignedAt, AssignedBy | PK, FK AccountId, FK PortfolioId, filtered unique index on AccountId where Status = Active; unique `(TenantId, Id)` (`0053`) |
 
-Script `0096_portfolio_purpose.sql` ([portfolio-purpose.md](portfolio-purpose.md) §6; accepted and landed 2026-12-23) adds `Description`, `Objective` and `PurposeStatedAt` to `Portfolios` and the table `PortfolioSuitedProfiles` (TenantId, PortfolioId, Name; unique `(PortfolioId, Name)`; tenant composite FK to `Portfolios`).
+Script `0096_portfolio_purpose.sql` ([portfolio-purpose.md](portfolio-purpose.md) §6; accepted and landed 2026-12-23) adds `Description`, `Objective` and `PurposeStatedAt` to `Portfolios` and the table `PortfolioSuitedProfiles` (TenantId, PortfolioId, Name; unique `(PortfolioId, Name)`; tenant composite FK to `Portfolios`). Script `0103_portfolio_purpose_stated_by.sql` (accepted and landed 2026-12-25) adds `PurposeStatedByUserId` and `PurposeStatedByName`.
 
 The script of [advice-assignments.md](advice-assignments.md) (§6; accepted and landed 2026-12-23) adds `RemovedAt`, `RemovedBy` and `RemovalKind` to `AccountPortfolioAssignments` and the table `AssignmentAdviceLinks` (TenantId, AssignmentId, RecommendationId, Note, who added it and when; tenant composite FKs to the assignment and to `AdviceRecommendations`).
 
@@ -328,7 +328,7 @@ Assign:
 
 With [advice-assignments.md](advice-assignments.md) (accepted and landed 2026-12-23) the assign also takes `recommendationId` and `adviceNote`, both optional (R29), and `GET /accounts/{id}/portfolio` carries `assignmentId`, `assignedAt` and `advice` (R31); the bodies are in its §8.1.
 
-The purpose (accepted and landed 2026-12-23; [portfolio-purpose.md](portfolio-purpose.md) §8.1). Create also takes `description`, `objective` and `suitedProfiles`, each optional, and update refuses them (R27). The response carries them with `purposeStatedAt` and `assetMix`, and each line carries `assetCategories` (R28):
+The purpose (accepted and landed 2026-12-23; [portfolio-purpose.md](portfolio-purpose.md) §8.1). Create also takes `description`, `objective` and `suitedProfiles`, each optional, and update refuses them (R27). The response carries them with `purposeStatedAt`, `purposeStatedBy` and `assetMix`, and each line carries `assetCategories` (R28):
 
 ```json
 {
@@ -336,6 +336,7 @@ The purpose (accepted and landed 2026-12-23; [portfolio-purpose.md](portfolio-pu
   "objective": "Moderate growth over ten years or more.",
   "suitedProfiles": [ { "name": "Balanced", "onList": true } ],
   "purposeStatedAt": "2026-12-23T02:10:00Z",
+  "purposeStatedBy": { "id": "<user publicId>", "name": "Alex Adviser" },
   "assetMix": {
     "categories": [ { "category": "AustralasianEquities", "share": 22.5 } ],
     "notCategorised": 0,
@@ -446,3 +447,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [advice-review.md](advice-review.md) | R12: a change of the target lines may raise an advice review reason, while the firm names it. An unassign, the assign of another portfolio and the disabling of a portfolio close the advice review reasons of the assignment they remove (its R28). No rule changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md) | Landed as written. No rule changed |
 | 2026-12-24 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | R33: an assign and the disabling of a portfolio check under locks. Found by the review of the advice items; the gap was older than them |
+| 2026-12-25 | [portfolio-purpose.md](portfolio-purpose.md) | R28, the members, the script and the item: a portfolio keeps who stated its purpose. Accepted and landed |
