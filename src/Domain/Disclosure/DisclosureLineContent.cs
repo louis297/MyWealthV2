@@ -13,7 +13,7 @@ public sealed record DisclosureLineContent
     public const int NoteMaxLength = 1000;
 
     public const string GivenOnMessage =
-        "GivenOn is required and must be a date from 1900-01-01 to the day after the current UTC day, and not before the UTC day a named version was written.";
+        "GivenOn is required and must be a date from 1900-01-01 to the day after the current UTC day, and not before the New Zealand day a named version was written.";
 
     public const string ChannelMessage = "Channel is required and must be InPerson, Phone, VideoCall, Email, Post or Other.";
 
