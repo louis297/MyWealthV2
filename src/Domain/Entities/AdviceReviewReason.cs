@@ -8,7 +8,7 @@ namespace MyWealthV2.Domain.Entities;
 /// <summary>
 /// Advice-review R5 to R7: a stored line that says why the advice of a Customer should be looked at again. It belongs to the
 /// Customer and is about an advice record, an assignment of an account, both or neither. The advice review check raises the
-/// first nine kinds, each with a fact key that a Customer has once for good; a person raises
+/// first nine kinds, each with a fact key that a Customer has once; a person raises
 /// <see cref="AdviceReviewReasonKind.RaisedByPerson"/> with a note. Never deleted: only its status and what closed it change.
 /// It is no review reason of a due diligence record, and it raises no domain event (R52).
 /// </summary>
@@ -23,6 +23,8 @@ public class AdviceReviewReason : BaseAuditableEntity
     public const int ClosedByMaxLength = 450;
 
     public const string NoteMessage = "Note is required and must be at most 1000 characters.";
+
+    private const string AfterMark = ":after:";
 
     private AdviceReviewReason()
     {
@@ -153,7 +155,8 @@ public class AdviceReviewReason : BaseAuditableEntity
 
     /// <summary>R7: gives this new reason a key of its own, which names the closed reason <paramref name="earlierId"/> of the same
     /// fact: that one does not count any more.</summary>
-    public void Follow(int earlierId) => throw new NotImplementedException();
+    public void Follow(int earlierId) =>
+        FactKey = Key(FactKey!.Split(AfterMark)[0] + AfterMark + earlierId.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
     public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };

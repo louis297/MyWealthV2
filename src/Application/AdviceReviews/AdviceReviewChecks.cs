@@ -60,7 +60,16 @@ public class AdviceReviewChecks(IApplicationDbContext db)
 
         var earlier = await db.AdviceReviewReasons.AsNoTracking()
             .Where(reason => reason.CustomerId == customerId && reason.FactKey != null)
-            .Select(reason => new { reason.Kind, reason.FactKey, reason.AdviceRecordId, reason.Status })
+            .Select(reason => new
+            {
+                reason.Id,
+                reason.Kind,
+                reason.FactKey,
+                reason.AdviceRecordId,
+                reason.Status,
+                ClosedByWithdrawnAdvice = db.AdviceRecords.Any(record =>
+                    record.Id == reason.ClosedByAdviceRecordId && record.Status == AdviceRecordStatus.Withdrawn)
+            })
             .ToListAsync(cancellationToken);
 
         // R11: one review of a record at a time, also when the months of the firm give another day now.
@@ -69,11 +78,30 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .Select(reason => reason.AdviceRecordId)
             .ToHashSet();
 
-        // R7: once per fact, open or closed, for good.
-        var keys = earlier.Select(reason => (reason.Kind, reason.FactKey!)).ToHashSet();
+        // R7: once per fact, open or closed. Two closed reasons do not count: one whose closing advice was withdrawn, and an
+        // AdviceNotInForce, which nothing closes while it holds. What is found after such a one has a key that names it.
+        var keys = earlier.ToDictionary(
+            reason => (reason.Kind, reason.FactKey!),
+            reason => reason.Status == AdviceReviewReasonStatus.Closed
+                      && (reason.ClosedByWithdrawnAdvice || reason.Kind == AdviceReviewReasonKind.AdviceNotInForce)
+                ? reason.Id
+                : (int?)null);
         var written = found
             .Where(reason => reason.Kind != AdviceReviewReasonKind.ScheduledReview || !underReview.Contains(reason.AdviceRecordId))
-            .Where(reason => keys.Add((reason.Kind, reason.FactKey!)))
+            .Where(reason =>
+            {
+                while (keys.TryGetValue((reason.Kind, reason.FactKey!), out var noLongerCounts))
+                {
+                    if (noLongerCounts is not { } id)
+                    {
+                        return false;
+                    }
+
+                    reason.Follow(id);
+                }
+
+                return true;
+            })
             .ToList();
         foreach (var reason in written)
         {
