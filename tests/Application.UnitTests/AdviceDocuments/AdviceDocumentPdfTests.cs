@@ -45,6 +45,23 @@ public class AdviceDocumentPdfTests
         text.Replace(" ", "", StringComparison.Ordinal).ShouldContain($"For:{name}");
     }
 
+    /// <summary>A person pastes a list from Word or a message with an emoji; a given record is never changed, so its document has
+    /// to take the text as it is.</summary>
+    [Test]
+    public void ATextWithCharactersThatNoFontHas_IsPrintedWithTheRestOfItWhole()
+    {
+        const string reasons = "\uF0B7 You can wait. \U0001F642 \u2611 Fees are lower. \uAE40\uBBFC\uC900 agrees. The end.";
+        var record = Record with { Recommendations = [Assign with { Reasons = reasons }] };
+
+        var pages = Pages(Should.NotThrow(() => AdviceDocumentPdf.Render(Build(Sources with { Record = record }))));
+
+        var text = string.Join(' ', pages);
+        foreach (var part in new[] { "You can wait.", "Fees are lower.", "agrees. The end." })
+        {
+            text.ShouldContain(part);
+        }
+    }
+
     /// <summary>§4.4: a heading stands on the page of what it is over, wherever the text before it ends.</summary>
     [TestCaseSource(nameof(AfterTheHeadings))]
     public void AHeading_IsNeverLeftAloneAtTheFootOfAPage(AdviceDocumentBlock after)

@@ -38,6 +38,22 @@ public class ReportFontsTests
         text.ShouldContain(Name);
     }
 
+    /// <summary>Reports §9.3: a character that no font of the reports has does not stop a report.</summary>
+    [TestCase("\u2611", TestName = "{m}(a ticked box)")]
+    [TestCase("\U0001F642", TestName = "{m}(an emoji)")]
+    [TestCase("\uAE40\uBBFC\uC900", TestName = "{m}(a Korean name)")]
+    [TestCase("\uF0B7", TestName = "{m}(a bullet of Word)")]
+    public void ACharacterThatNoFontHas_LeavesTheReportAndTheRestOfItsTextWhole(string characters)
+    {
+        var pdf = Should.NotThrow(() =>
+            CustomerStatementPdf.Render(StatementFixture.Build() with { CustomerName = $"Before {characters} {Name} after" }));
+
+        using var document = PdfDocument.Open(pdf);
+        var text = string.Concat(document.GetPages().Select(page => page.Text)).Replace(" ", "", StringComparison.Ordinal);
+        text.ShouldContain("Before");
+        text.ShouldContain($"{Name}after");
+    }
+
     [Test]
     public void TheFundsUnderManagementReport_PrintsAPaymentOfACustomerWithACjkName()
     {
