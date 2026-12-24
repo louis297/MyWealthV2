@@ -370,6 +370,7 @@ The page of a record and the list are those of [adviser-portal-advice-records.md
 - While the setting is on: "Your firm gives advice only after its disclosure. The platform looks at the disclosure as it was on the day you enter."
 - While the setting is off and `disclosure` of the item reads `Incomplete`: "The disclosure of the first stage is not all given now. Your firm does not ask for it before a give. The record keeps whether it was all given on the day you enter."
 - A 400 `disclosure_required` shows the title and the detail of the problem in the dialog, with the link "Disclosure", keeps the dialog open with what was typed, and reads the record again (AR7).
+- The statement that counts is that of the Adviser who gave the advice. A TenantAdmin chooses that person in the dialog, and an Adviser is told that the record keeps them ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR41; accepted 2026-12-24, not landed).
 
 **The list of the firm's records**, `/advice-records`, gains a fourth filter, Disclosure (All, All given, Not all given), kept in the address and sent as `disclosure=Complete` or `disclosure=Incomplete`. While it is set, under the filters: "Given and withdrawn records by what they kept on the day of the advice; records in preparation by how it is now." The table gains no column. The section Advice records of the tab does not change.
 
@@ -566,3 +567,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | Accepted. The sixteen points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. DS31 and "Words": the words "in time" may stand in the one sentence that says what the count does not mean. No other row changed |
 | 2026-12-24 | "Found while writing" and S1: a version is compared by the New Zealand day of its write, and a line of the seed is of that day (advice-disclosure R18, R29). No row changed |
+| 2026-12-24 | The dialog "Give": the statement that counts is that of the Adviser who gave the advice ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR41). No row changed. Accepted, not landed |
