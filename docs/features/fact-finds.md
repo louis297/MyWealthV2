@@ -298,7 +298,7 @@ Each is worked out at the read from the working version and is not stored.
 
 | ID | Rule |
 | --- | --- |
-| R29 | **Nowhere else.** The content of a fact find is returned by the three routes of this spec and by nothing else: no list, no report, no export, no file, no other item. No domain event and no outbox event is raised by a write, so nothing carries it to another process, and nothing of it leaves the platform. |
+| R29 | **Nowhere else.** The content of a fact find is returned by the three routes of this spec, by the read of one version (advice-records R41), and through advice that rests on it: an advice record keeps the goals it serves (advice-records R13, goal-projections R36), and its advice document prints the version it names (advice-document R15). Nothing else gives it: no list, no other report and no export. No domain event and no outbox event is raised by a write, so nothing carries it to another process. |
 | R30 | **Not in a log.** No log line, validation message or problem detail carries a value of §4.3 to §4.5. A validation message names the field and the rule, never the value that was sent. The request log names the command, the caller and the Customer, and none of the values of the body. A test proves it for a write that succeeds and for one that fails. |
 | R31 | **No event, no job.** A write raises no domain event. No job runs for a fact find. |
 | R32 | **Who and when.** A version keeps who last wrote it and when (`updatedBy`, `updatedAt`). What a write replaced is not kept: the working version is a working paper, and what advice rested on is what must be kept as it was (roadmap P2), which starts in AD4. |
@@ -696,3 +696,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [goal-projections.md](goal-projections.md): landed. No rule changed |
 | 2026-12-24 | [advice-review.md](advice-review.md): R5, a version that a no-new-advice decision looked at is kept too. §2 "Out" and "Still open": the review of advice has a spec, and a write after advice may raise a reason. No rule of a write or a read changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
+| 2026-12-24 | R29 names what else gives the content of a fact find since the advice record and the advice document landed. No behaviour changed |
