@@ -705,6 +705,7 @@ Still open, not this slice:
 - A filter of the portfolios by a suited profile (point 20)
 - A ComplianceOfficer who reads portfolios
 - Asset categories by day, and a history of purposes (point 17)
+- Who stated a purpose, on a read and on a given advice record. An Adviser who gives advice may also state what the portfolio suits, and then no departure reason is asked: [departure-reason-can-be-avoided.md](../known-issues/departure-reason-can-be-avoided.md) (open, 2026-12-24)
 - The Back Office page of a questionnaire names the portfolios whose suited profile a new version drops, before it saves: [back-office-advice.md](../backoffice/back-office-advice.md) (BO-A12; accepted and landed 2026-12-23)
 
 ---
@@ -776,3 +777,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-23 | [goal-projections.md](goal-projections.md): landed. No rule changed |
 | 2026-12-24 | [advice-review.md](advice-review.md): R14 and R29, a change of the suited profiles may raise an advice review reason for the accounts that follow the portfolio on advice, and the check compares the kept copy with the portfolio of today. §2 "Out" and "Still open". No rule of a purpose, a category or an asset mix changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
+| 2026-12-24 | "Still open": who stated a purpose is on no read, and the known issue that follows from it ([departure-reason-can-be-avoided.md](../known-issues/departure-reason-can-be-avoided.md)). No rule changed |

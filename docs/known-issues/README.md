@@ -26,6 +26,7 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | [A dead-lettered outbox event is silent](outbox-dead-letter-silent.md) | open | After five failures a message is never delivered and nothing says so: a trade document is never made, and no execution records it. |
 | [A fill in another currency stores no FX detail](order-fill-no-fx-detail.md) | open | `PostOrderFills` passes no applied rate, so a converted sale keeps no rate and its trade confirmation prints none. |
 | [A failed report is not explained or told to anyone](report-failures-not-shown.md) | open | The reason of a failure is on a batch item only; a failed scheduled run, batch item or trade document is told to nobody (reports roadmap F1). |
+| [The departure reason of advice can be avoided](departure-reason-can-be-avoided.md) | open | An Adviser states what a portfolio suits, so the person who advises can add the Customer's profile, or state none, and no departure reason is asked. The record keeps the suited profiles and the time of the statement, not the person. Fix proposed, not decided: keep who stated the purpose, on the portfolio and on the given record. |
 | [The request log prints the values of a request declared as a record](request-log-prints-record-requests.md) | open | Three pipeline behaviours log the request with `ToString()`: a class prints its type name, a record prints every property. 121 of 246 requests are records. No password or account number is logged today; the search text of the people lists is. |
 
 ## Resolved

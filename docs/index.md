@@ -23,6 +23,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-24 | [API design](api-design.md) | accepted | . |
@@ -60,6 +61,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-24 | [Future plans](future-plans.md) | note | . |
 | 2026-12-24 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-24 | [Known issue — the departure reason of advice can be avoided](known-issues/departure-reason-can-be-avoided.md) | open | known-issues |
 | 2026-12-24 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-24 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/resolved/disclosure-compared-by-utc-day.md) | resolved | known-issues/resolved |
@@ -68,7 +70,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
-| 2026-12-23 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
