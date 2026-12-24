@@ -164,6 +164,28 @@ public class AdviceRecordDisclosureTests : TestBase
         ItemSays(await GiveAsync(token, customer, record, Day(-2))).ShouldBe("Complete");
     }
 
+    // R29: the day of a write is the day in New Zealand, also on a morning there, when it is still the day before in UTC.
+    [Test]
+    public async Task AVersionWrittenOnTheMorningAfterTheAdvice_DoesNotRefuseIt()
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        await WrittenEarlierAsync(world);
+        await RequireAsync(world);
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DiscloseAsync(world, DisclosureHttp.Today.AddDays(-5));
+        var dayBefore = await OpenNamedAsync(world, world.Customer, "The day before the new version");
+        var sameDay = await OpenNamedAsync(world, world.Customer, "The day of the new version");
+        await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, materialChanges: ["Fees"]);
+        await DisclosureHttp.WrittenAtAsync(world.Tenant.Id, 2, DisclosureHttp.MorningOf(DisclosureHttp.Today.AddDays(-2)));
+
+        ItemSays(await GiveAsync(token, customer, dayBefore, Day(-3))).ShouldBe("Complete");
+
+        await ShouldBeRequiredAsync(
+            await ActAsync(token, customer, sameDay, "give", GiveBody(Day(-2))),
+            "The customer has not been given these sections, or they have changed since: Fees.");
+    }
+
     [Test]
     public async Task TheGate_ComesAfterTheChecksOfToday_AndTouchesNothingElse()
     {

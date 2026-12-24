@@ -3,7 +3,7 @@ title: Fix - UTC instants on the wire, in storage and for business dates
 status: accepted
 language: en
 created: 2026-11-14
-updated: 2026-12-06
+updated: 2026-12-24
 related:
   - ../api-design.md
   - ../database-design.md
@@ -34,7 +34,7 @@ Status: accepted (2026-11-14). Build contract. Landed: B1–B4 (`webapi` convert
 1. **The server works in UTC only.** Every instant it reads from a request is converted to UTC (offset `+00:00`) before Application sees it. Every instant it stores has offset `+00:00`.
 2. **An instant without an offset is rejected.** A request instant must carry `Z` or an explicit offset. A value with no offset, a date-only value, or a value that is not an ISO 8601 date and time → 400 with `errors.<Field>` (for example `errors.BookedAt`) and the message `Send an ISO 8601 date and time with Z or an offset, for example 2026-11-14T03:13:00Z.` Nothing is written. A JSON `null` is not an instant; the field's own required rule still answers it.
 3. **The API returns every instant in UTC with `Z`.** Format `yyyy-MM-ddTHH:mm:ssZ`, with up to seven fraction digits only when they are not zero (`2026-11-14T03:13:00Z`, `2026-11-14T03:13:00.5Z`). This applies to `bookedAt`, `created`, `asOf`, `lastRebalanceAt` and every other `DateTimeOffset` in a response.
-4. **The business date is the UTC calendar date.** Where a rule needs "the date of" an instant, it uses the UTC date. That covers [fx-conversions](../features/fx-conversions.md) R9 and R10, [buy-sell](../features/buy-sell.md) R10, the `asOf` date of `IFxRate.GetRate` / `GetRateDetail` ([fx-rates](../features/fx-rates.md)) and of `IMarketData.TryGetPrice` ([instrument-prices](../features/instrument-prices.md) R6). [Reports](../features/reports.md) already filter by UTC day; that stays.
+4. **The business date is the UTC calendar date.** Where a rule needs "the date of" an instant, it uses the UTC date. That covers [fx-conversions](../features/fx-conversions.md) R9 and R10, [buy-sell](../features/buy-sell.md) R10, the `asOf` date of `IFxRate.GetRate` / `GetRateDetail` ([fx-rates](../features/fx-rates.md)) and of `IMarketData.TryGetPrice` ([instrument-prices](../features/instrument-prices.md) R6). [Reports](../features/reports.md) already filter by UTC day; that stays. One rule is an exception since 2026-12-24: the day on which a version of a disclosure statement or of an adviser statement was written is the day in New Zealand, since it is compared with a day that a person typed ([advice-disclosure](../features/advice-disclosure.md) R18, R29).
 5. **Date-only values are not instants.** `rateAsOfDate`, `AsOfDate`, report `from` / `to` and similar `date` values stay `yyyy-MM-dd` strings. They carry no time zone and are not converted.
 6. **The portals convert at the edge.** A portal converts a `datetime-local` value from browser local time to a UTC ISO string before it sends it, and shows an instant from the API in browser local time. It never parses a date-only value as a `Date`.
 7. **Existing rows keep their instant.** Script `0029` rewrites every `Transactions.BookedAt` with a non-zero offset to the same instant at `+00:00`.

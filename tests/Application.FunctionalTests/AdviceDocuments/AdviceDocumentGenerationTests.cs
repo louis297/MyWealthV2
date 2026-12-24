@@ -135,6 +135,23 @@ public class AdviceDocumentGenerationTests : TestBase
         text.ShouldContain("No risk profile was recorded for you when this advice was given.");
     }
 
+    // R15 (e), (f): the day of a write is the day in New Zealand (advice-disclosure R29), also when the give is recorded later.
+    [Test]
+    public async Task AStatementWrittenOnTheMorningAfterTheGivenDay_IsNotPrinted()
+    {
+        var world = await FirmAsync();
+        var morning = DisclosureHttp.MorningOf(GivenOn.AddDays(1));
+        await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, sections: ["Limits"], materialChanges: ["Limits"]);
+        await DisclosureHttp.WrittenAtAsync(world.Tenant.Id, 2, morning);
+        await DisclosureHttp.WriteAdviserAsync(world.TenantAdmin.AccessToken, world.Adviser.PublicId, 1, reliability: "A LATER EVENT");
+        await DisclosureHttp.AdviserWrittenAtAsync(world.Adviser.Id, 2, morning);
+
+        var text = await MadeAsync(world, await GivenAsync(world));
+
+        text.ShouldContain("This is the disclosure statement of North Advisory, version 1.");
+        text.ShouldNotContain("LATER");
+    }
+
     // R15 (e), (f), R18: a version of the given day itself, written after the give, is not what the Customer was given.
     [Test]
     public async Task AStatementWrittenAfterTheGive_OnTheSameDay_IsNotPrinted()
@@ -142,7 +159,7 @@ public class AdviceDocumentGenerationTests : TestBase
         var world = await FirmAsync();
         var (token, customer) = (world.TenantAdmin.AccessToken, world.Customer.PublicId);
         var record = await AdviceHttp.OpenAsync(token, customer, AdviceHttp.Body());
-        await AdviceHttp.GiveAsync(token, customer, record, givenOn: DateTime.UtcNow.ToString("yyyy-MM-dd"));
+        await AdviceHttp.GiveAsync(token, customer, record, givenOn: $"{DisclosureHttp.Today:yyyy-MM-dd}");
         await TradeConfirmationHttp.DeliverEventsAsync();
         await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, sections: ["Limits"], materialChanges: ["Limits"]);
         await DisclosureHttp.WriteAdviserAsync(token, world.Adviser.PublicId, 1, reliability: "A LATER EVENT");

@@ -124,6 +124,20 @@ public class DisclosureLineTests
     }
 
     [Test]
+    public void TheDayOfAVersionWrittenOnAMorning_IsTheDayInNewZealand()
+    {
+        // 09:00 on 22 December in New Zealand, and 20:00 on 21 December in UTC.
+        var morning = new DateTimeOffset(2026, 12, 21, 20, 0, 0, TimeSpan.Zero);
+        var statement = WrittenAt(Write(null, Six), morning);
+        var adviser = Adviser(21, null, morning);
+        var early = First with { GivenOn = new DateOnly(2026, 12, 21) };
+
+        Against(early with { NamesAdviser = false, AdviserVersion = null }, statement, null).ShouldBe(["GivenOn"]);
+        Against(early with { Sections = [], StatementVersion = null }, null, adviser).ShouldBe(["GivenOn"]);
+        Against(First with { GivenOn = new DateOnly(2026, 12, 22) }, statement, adviser).ShouldBeEmpty();
+    }
+
+    [Test]
     public void WhatIsRefused_IsNeverALine()
     {
         Should.Throw<DomainException>(() => Record(First with { Channel = null })).Message
@@ -204,7 +218,7 @@ public class DisclosureLineTests
     private static DisclosureStatementVersion Statement(int tenantId = TenantId)
     {
         var version = DisclosureStatementVersion.Write(tenantId, Of(Six), null);
-        version.Created = new DateTimeOffset(2026, 12, 21, 23, 59, 0, TimeSpan.Zero);
+        version.Created = new DateTimeOffset(2026, 12, 21, 10, 59, 0, TimeSpan.Zero);
         return version;
     }
 

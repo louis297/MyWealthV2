@@ -27,7 +27,6 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | [A fill in another currency stores no FX detail](order-fill-no-fx-detail.md) | open | `PostOrderFills` passes no applied rate, so a converted sale keeps no rate and its trade confirmation prints none. |
 | [A failed report is not explained or told to anyone](report-failures-not-shown.md) | open | The reason of a failure is on a batch item only; a failed scheduled run, batch item or trade document is told to nobody (reports roadmap F1). |
 | [The request log prints the values of a request declared as a record](request-log-prints-record-requests.md) | open | Three pipeline behaviours log the request with `ToString()`: a class prints its type name, a record prints every property. 121 of 246 requests are records. No password or account number is logged today; the search text of the people lists is. |
-| [A disclosure version is compared by its UTC day](disclosure-compared-by-utc-day.md) | open | A version written on a New Zealand morning counts as one of the day before, so advice of that day, recorded late, can be refused or keep `Incomplete`. The fix needs a time zone of the Tenant. |
 | [Advice of a former adviser meets the disclosure of the new one](late-advice-of-former-adviser.md) | open | The state looks at the Adviser of today, so advice recorded after a change of Adviser is refused or keeps `Incomplete`. The fix needs the Adviser of the given day. |
 
 ## Resolved
@@ -36,3 +35,4 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | --- | --- | --- |
 | [Two hosts run the schema applicator without a lock](resolved/schema-applicator-two-hosts.md) | resolved | Fixed on 2026-12-07: the applicator holds a SQL Server application lock while it applies, so the second host waits and then finds nothing pending. |
 | [Gaps in the Development seed](resolved/development-seed-gaps.md) | resolved | All four gaps were fixed on 2026-12-07. The last two by [market-data-on-demand](../features/market-data-on-demand.md): a second run of the rich seed tops up the prices and rates it invented, and `worker --sync-market-data` stores the real prices and the rate history of a new database at once. |
+| [A disclosure version is compared by its UTC day](resolved/disclosure-compared-by-utc-day.md) | resolved | Fixed on 2026-12-24: a version counts from the day in New Zealand on which it was written, by the Domain rule New Zealand time. One written on the day of the advice still counts for it. |

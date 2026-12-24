@@ -235,14 +235,14 @@ public class DisclosureLineTests : TestBase
         var id = await RecordAsync(world.AdviserToken.AccessToken, customer, LineBody(["Fees"]));
         var body = new JsonObject
         {
-            ["acknowledgedOn"] = $"{Today.AddDays(1):yyyy-MM-dd}", ["channel"] = "Phone", ["note"] = " Received, thank you. "
+            ["acknowledgedOn"] = $"{LatestDay:yyyy-MM-dd}", ["channel"] = "Phone", ["note"] = " Received, thank you. "
         };
 
         await ActAsync(admin, customer, id, "acknowledgement", body).ShouldBeAsync(HttpStatusCode.NoContent);
 
         var acknowledgement = (await GetAsync(admin, LinePath(customer, id))).GetProperty("acknowledgement");
         Names(acknowledgement).ShouldBe(["on", "channel", "note", "recordedBy", "recordedAt"]);
-        acknowledgement.GetProperty("on").GetString().ShouldBe($"{Today.AddDays(1):yyyy-MM-dd}");
+        acknowledgement.GetProperty("on").GetString().ShouldBe($"{LatestDay:yyyy-MM-dd}");
         acknowledgement.GetProperty("channel").GetString().ShouldBe("Phone");
         acknowledgement.GetProperty("note").GetString().ShouldBe("Received, thank you.");
         acknowledgement.GetProperty("recordedBy").GetProperty("name").GetString().ShouldNotBe(world.Adviser.Name);

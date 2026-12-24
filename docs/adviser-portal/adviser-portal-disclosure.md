@@ -26,7 +26,7 @@ related:
   - ../features/advisory-fee-accrual.md
   - ../features/rich-demo-seed.md
   - ../features/bff-adviser-portal.md
-  - ../known-issues/disclosure-compared-by-utc-day.md
+  - ../known-issues/resolved/disclosure-compared-by-utc-day.md
   - ../known-issues/late-advice-of-former-adviser.md
   - ../backoffice/back-office-disclosure.md
   - ../customer-portal/customer-portal-disclosure.md
@@ -396,7 +396,7 @@ So the first Customer has a withdrawn line and reads `NotGiven` everywhere; the 
 
 The step is `RichSeedDisclosure`. A top-up run writes none of it (rich-demo-seed R4). `TestSeed` and the demo seed do not change.
 
-Every line of the seed is of the run day, since a line cannot name a version before the day it was written (advice-disclosure R18). The advice records of rich-demo-seed R40 were given on earlier days, so each of them keeps `Incomplete`.
+Every line of the seed is of the run day, which here is the day in New Zealand at the moment the line is recorded, since a line cannot name a version before the day it was written (advice-disclosure R18, R29). The advice records of rich-demo-seed R40 were given on earlier days, so each of them keeps `Incomplete`.
 
 Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves the three Customers in their states, two versions of the statement and a statement for each Adviser, and a second run changes nothing.
 
@@ -506,7 +506,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 - **Before this cut the firm's setting cannot be used in the portal.** `Disclosure` in `missing` has no words, and "Give" stays disabled (advice-disclosure §9). This cut is what makes the setting usable.
 - **`missing` and the give look at two days.** The name `Disclosure` is worked out for the moment of the read, and the give for its `givenOn` (advice-disclosure R32). Point 12 follows from it. The other way round holds too: a record whose list is empty is refused when the disclosure was given after the day a person enters, and the dialog shows the detail.
-- **A version is compared by the UTC day of its write** ([known-issues/disclosure-compared-by-utc-day.md](../known-issues/disclosure-compared-by-utc-day.md)). A version written in the morning in New Zealand counts as one of the day before. The pages show the instant in local time and say nothing of it; a refusal shows the server's sentence.
+- **A version is compared by the New Zealand day of its write**, since 2026-12-24 (advice-disclosure R29). It was the UTC day when this file was written ([known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md)). The pages show the instant in local time, so for a reader in New Zealand the day on the page is the day that counts.
 - **Advice of a former Adviser is measured against the statement of the new one** ([known-issues/late-advice-of-former-adviser.md](../known-issues/late-advice-of-former-adviser.md)). The block of the Adviser says that it is the Adviser of today. The page cannot offer a way round it.
 - **A ComplianceOfficer reads the reliability events of an Adviser on a Customer's page, and has no page of an Adviser.** The role holds `advice.read` and not `advisers.manage` (advice-disclosure R1).
 - **An Adviser reads the reliability events of a colleague only on a line that an earlier Adviser of their Customer recorded** (advice-disclosure, "Found while writing").
@@ -550,7 +550,7 @@ Made on 2026-12-24, when this file was accepted. The parts marked "with the code
 | [features/rich-demo-seed.md](../features/rich-demo-seed.md) | A new rule for the disclosure (S1), and its row in §9. History row |
 | [features/compliance-role.md](../features/compliance-role.md) | R23: `/disclosure-statement`, the page of a Customer's disclosure and the page of a line for the role. History row |
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the pages of this file call the routes of the disclosure statement, the adviser statement and the disclosure lines. The allow-list does not change. History row |
-| [known-issues/disclosure-compared-by-utc-day.md](../known-issues/disclosure-compared-by-utc-day.md), [known-issues/late-advice-of-former-adviser.md](../known-issues/late-advice-of-former-adviser.md) | What the pages show in each case |
+| [known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md), [known-issues/late-advice-of-former-adviser.md](../known-issues/late-advice-of-former-adviser.md) | What the pages show in each case |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | AD7 and §9 row 7: the three portal specs and their state. With the code: §1.1 and §3, a firm records its disclosure on pages |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
 
@@ -565,3 +565,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | Written, for review. Sixteen points wait for confirmation |
 | 2026-12-24 | Accepted. The sixteen points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. DS31 and "Words": the words "in time" may stand in the one sentence that says what the count does not mean. No other row changed |
+| 2026-12-24 | "Found while writing" and S1: a version is compared by the New Zealand day of its write, and a line of the seed is of that day (advice-disclosure R18, R29). No row changed |

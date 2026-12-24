@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.Disclosure;
@@ -101,8 +102,12 @@ internal static class DisclosureHttp
         PutAdviserAsync(accessToken, adviserId, AdviserBody(replaces, financialAdviser, reliability, material))
             .ShouldBeAsync(HttpStatusCode.NoContent);
 
-    /// <summary>The current UTC day, on which the versions of a test are written.</summary>
-    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    /// <summary>The current day in New Zealand, on which the versions of a test are written. It is the UTC day or the day after,
+    /// so a line may always name it.</summary>
+    public static DateOnly Today => DateOnly.FromDateTime(NewZealandTime.Local(DateTimeOffset.UtcNow)!.Value);
+
+    /// <summary>The latest day a person may type, the day after the current UTC day.</summary>
+    public static DateOnly LatestDay => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
 
     /// <summary>A line of <paramref name="sections"/> of a version, and of the statement of an Adviser when one is named.</summary>
     public static JsonObject LineBody(
@@ -161,12 +166,20 @@ internal static class DisclosureHttp
         return await db.Set<T>().IgnoreQueryFilters().CountAsync(row => EF.Property<int>(row, "TenantId") == tenantId);
     }
 
+    /// <summary>08:00 or 09:00 on <paramref name="day"/> in New Zealand, which is 20:00 on the day before in UTC.</summary>
+    public static DateTimeOffset MorningOf(DateOnly day) => new(day.AddDays(-1).ToDateTime(new TimeOnly(20, 0)), TimeSpan.Zero);
+
+    /// <summary>15:00 or 16:00 on <paramref name="day"/> in New Zealand, which is the same day in UTC.</summary>
+    private static DateTimeOffset AfternoonOf(DateOnly day) => new(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
+
     /// <summary>Moves the day a version of the statement was written, straight in the database, as if time had passed.</summary>
-    public static async Task WrittenOnAsync(int tenantId, int number, DateOnly day)
+    public static Task WrittenOnAsync(int tenantId, int number, DateOnly day) => WrittenAtAsync(tenantId, number, AfternoonOf(day));
+
+    /// <summary>The same, to a moment.</summary>
+    public static async Task WrittenAtAsync(int tenantId, int number, DateTimeOffset at)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
         (await db.DisclosureStatementVersions.IgnoreQueryFilters()
                 .Where(version => version.TenantId == tenantId && version.Number == number)
                 .ExecuteUpdateAsync(update => update.SetProperty(version => version.Created, at)))
@@ -174,11 +187,14 @@ internal static class DisclosureHttp
     }
 
     /// <summary>The same for the statement of an Adviser.</summary>
-    public static async Task AdviserWrittenOnAsync(int adviserId, int number, DateOnly day)
+    public static Task AdviserWrittenOnAsync(int adviserId, int number, DateOnly day) =>
+        AdviserWrittenAtAsync(adviserId, number, AfternoonOf(day));
+
+    /// <summary>The same, to a moment.</summary>
+    public static async Task AdviserWrittenAtAsync(int adviserId, int number, DateTimeOffset at)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
         (await db.AdviserStatementVersions.IgnoreQueryFilters()
                 .Where(version => version.AdviserId == adviserId && version.Number == number)
                 .ExecuteUpdateAsync(update => update.SetProperty(version => version.WrittenAt, at)))

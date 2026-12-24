@@ -111,7 +111,7 @@ public class DisclosureLine : BaseAuditableEntity
             throw new DomainException("A disclosure line is of a Customer.");
         }
 
-        if (content.Refusals(DisclosureDays.Of(at).AddDays(1)).Concat(content.RefusalsAgainst(statement, adviserStatement))
+        if (content.Refusals(DisclosureDays.LatestTypedDay(at)).Concat(content.RefusalsAgainst(statement, adviserStatement))
                 .FirstOrDefault() is { } refusal)
         {
             throw new DomainException(refusal.Message);
@@ -160,7 +160,7 @@ public class DisclosureLine : BaseAuditableEntity
             throw new DomainException(refusal.Message);
         }
 
-        if (on > DisclosureDays.Of(at).AddDays(1))
+        if (on > DisclosureDays.LatestTypedDay(at))
         {
             throw new DomainException(AcknowledgedOnMessage);
         }

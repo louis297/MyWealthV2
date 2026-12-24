@@ -43,18 +43,25 @@ internal static class DisclosureStatements
     public static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(new TimeOnly(3, 0)), TimeSpan.Zero);
 
     /// <summary>The version as it was written on <paramref name="day"/>.</summary>
-    public static DisclosureStatementVersion On(DisclosureStatementVersion version, DateOnly day)
+    public static DisclosureStatementVersion On(DisclosureStatementVersion version, DateOnly day) => WrittenAt(version, At(day));
+
+    /// <summary>The version as it was written at <paramref name="at"/>.</summary>
+    public static DisclosureStatementVersion WrittenAt(DisclosureStatementVersion version, DateTimeOffset at)
     {
-        version.Created = At(day);
+        version.Created = at;
         return version;
     }
 
     /// <summary>A version of what the firm states about an Adviser.</summary>
     public static AdviserStatementVersion Adviser(
-        int id, AdviserStatementVersion? previous, DateOnly day, bool material = true) =>
+        int id, AdviserStatementVersion? previous, DateOnly day, bool material = true) => Adviser(id, previous, At(day), material);
+
+    /// <summary>The same, written at <paramref name="at"/>.</summary>
+    public static AdviserStatementVersion Adviser(
+        int id, AdviserStatementVersion? previous, DateTimeOffset at, bool material = true) =>
         AdviserStatementVersion.Write(
             Person(UserRole.Adviser, id), new AdviserStatementContent(true, null, material), previous,
-            new AdvicePerson(3, "Tess Admin"), At(day));
+            new AdvicePerson(3, "Tess Admin"), at);
 
     /// <summary>A line in force of a Customer, given and recorded on <paramref name="day"/>.</summary>
     public static DisclosureLine Line(

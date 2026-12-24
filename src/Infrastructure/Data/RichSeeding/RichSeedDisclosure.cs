@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Disclosure;
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
 
@@ -150,11 +151,12 @@ public static class RichSeedDisclosure
             actor.SendAsync(_adviser, new WithdrawDisclosureLineCommand { Note = WithdrawalNote }.For(_customer, line), cancellationToken);
 
         /// <summary>
-        /// The day a line is recorded, and not the day the run began: a run that goes past midnight writes the statement on the
-        /// next day, and no line may name a version before the day it was written (advice-disclosure R18).
+        /// The day in New Zealand on which a line is recorded, and not the day the run began: a run that goes past midnight there
+        /// writes the statement on the next day, and no line may name a version before the day it was written (advice-disclosure
+        /// R18).
         /// </summary>
         private string Today() =>
-            DateOnly.FromDateTime(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime)
+            DisclosureDays.Of(services.GetRequiredService<TimeProvider>().GetUtcNow())
                 .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 }

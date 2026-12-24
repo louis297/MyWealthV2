@@ -252,7 +252,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **The read of one version carries no `versions` and no fee schedules.** So the page of a version reads the current statement too, for the number of the current one, and shows no rates.
 - **`materialChanges` of the list of versions is worked out from `changedIn`.** A first text is in it although nobody ticked it, which is why the form shows that tick.
 - **A SystemAdmin reads the advisory fee schedules here and nowhere else in the Back Office.** The section "Advisory fee runs" names the currencies only ([back-office-advisory-fees.md](back-office-advisory-fees.md)).
-- **The time of a write is shown in UTC**, as every time of this host (back-office BO18). The platform compares a version by the UTC day of its write ([known-issues/disclosure-compared-by-utc-day.md](../known-issues/disclosure-compared-by-utc-day.md)), so the day on the page is the day that counts. A version written in the morning in New Zealand is one of the day before. The page says nothing of it; the known issue has the workaround.
+- **The time of a write is shown in UTC**, as every time of this host (back-office BO18). The platform compares a version by the New Zealand day of its write since 2026-12-24 (advice-disclosure R29; [known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md)). So for a version written before 12:00 or 13:00 in New Zealand, the day on the page is the day before the one that counts. The page says nothing of it.
 
 ---
 
@@ -290,3 +290,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | Written, for review. Ten points wait for confirmation |
 | 2026-12-24 | Accepted. The ten points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. "Found while writing": the time of a write is shown in UTC, not in local time. No row changed |
+| 2026-12-24 | "Found while writing": the platform compares a version by the New Zealand day of its write, and the page shows the time in UTC. No row changed |
