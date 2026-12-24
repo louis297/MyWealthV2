@@ -102,7 +102,7 @@ Days are shown as the portal shows a day, in the words of [customer-portal-advic
 
 The headings of the sections are those the advice document prints (advice-document R27), so that a Customer finds the same headings in the file and on the page. "We" and "our" in them are the firm, as in its texts. `<firm>` is `firm` of the line, the name a document prints for the Tenant.
 
-No word of this cut has a tone. The words "not given", "changed", "complete", "incomplete", "missing", "required" and "up to date" are on no page of this cut (C137).
+No word of this cut has a tone. The words "not given", "changed", "complete", "incomplete", "missing", "required" and "up to date" are on no page of this cut, but for two fixed sentences of the page of a line that use them and say no state of this Customer: that of `inWriting` `false`, and the one at the foot of the page (C137).
 
 ---
 
@@ -157,7 +157,7 @@ The page shows nothing of `writtenOffered`.
 | C134 | Customer | The page of a line with an acknowledgement, and one with none | The sentence with the day and the channel; with none, no block and no sentence in its place. |
 | C135 | Customer | Open a line that the server answers 404 for: a withdrawn one, another Customer's, an unknown id | "Not found" on that address. |
 | C136 | Customer | Any page of this cut | No form, no button that writes, and no call other than the two `GET`s. The page Advice sends four reads. C121 of [customer-portal-advice.md](customer-portal-advice.md) then counts eight `GET`s and the download. |
-| C137 | Customer | Any page of this cut | The words "not given", "changed", "complete", "incomplete", "missing", "required" and "up to date" are not on it, and nothing is drawn in a tone. |
+| C137 | Customer | Any page of this cut | The words "not given", "changed", "complete", "incomplete", "missing", "required" and "up to date" are not on it outside the two fixed sentences of the page of a line that "Dates and words" names, and nothing is drawn in a tone. |
 | C138 | Customer | Any page of this cut | Nothing of a line, a text or a reliability event is in storage, in the title of the browser tab or in an address; an address holds the id of the line (C123). |
 | C139 | Customer | The page of an advice record, of an account, the Dashboard and Profile | Nothing of disclosure is shown, and none of them sends a call of this cut. |
 
