@@ -57,6 +57,9 @@ public partial class BackOfficePageTests
         var reliability = Text(DisclosureSection(group, "Reliability"));
         reliability.ShouldContain(NoSectionText);
         reliability.ShouldNotContain("Last changed materially");
+        // Grey, and not the second colour of the theme, which is pink: a section with no text is no fault.
+        DisclosureSection(group, "Reliability").ShouldContain("mud-text-secondary");
+        DisclosureSection(group, "Reliability").ShouldNotContain("mud-secondary-text");
         text.ShouldNotContain("Changed materially in this version");
     }
 
@@ -112,6 +115,8 @@ public partial class BackOfficePageTests
             ]
         ]);
         DisclosureLinks(three).ShouldBe(["3: Version 3", "2: Version 2", "1: Version 1"]);
+        // The number of a version and the minute it was written are each read on one line.
+        Regex.Matches(three, "<td style=\"white-space: nowrap;\">").Count.ShouldBe(6);
         DisclosureLinks(one).ShouldBe(["1: Version 1"]);
     }
 
