@@ -9,6 +9,7 @@ import {
   useEnableAdviserMutation,
   useGetAdviserQuery,
 } from "@/features/advisers/advisersApi";
+import { AdviserStatementSection } from "@/features/disclosure/AdviserStatementSection";
 import { cn } from "cn";
 import { personStatusTone } from "@/shared/status/personStatus";
 
@@ -122,6 +123,7 @@ export function AdviserDetailPage() {
           </DetailGrid>
         </CardContent>
       </Card>
+      <AdviserStatementSection adviser={data} />
     </Page>
   );
 }

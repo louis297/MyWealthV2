@@ -52,7 +52,7 @@ import { CreateInternalTransferPage } from "@/features/transactions/CreateIntern
 import { CreateTransactionPage } from "@/features/transactions/CreateTransactionPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
-import { disclosureStatementRoute } from "@/features/disclosure/disclosureRoutes";
+import { adviserStatementRoutes, disclosureStatementRoute } from "@/features/disclosure/disclosureRoutes";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ForbiddenPage } from "@/features/session/ForbiddenPage";
 import { HomePage } from "@/features/session/HomePage";
@@ -494,6 +494,7 @@ export const appRoutes: RouteObject[] = [
               { path: "new", element: <CreateAdviserPage /> },
               { path: ":id", element: <AdviserDetailPage /> },
               { path: ":id/edit", element: <EditAdviserPage /> },
+              ...adviserStatementRoutes,
             ],
           },
         ],

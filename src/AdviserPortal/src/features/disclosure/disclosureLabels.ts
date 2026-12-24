@@ -28,6 +28,17 @@ export function stageLabel(stage: string) {
   return stageLabels[stage] ?? stage;
 }
 
+/** advice-disclosure R13: what the firm states of one of its Advisers, in a sentence. */
+export function financialAdviserSentence(name: string, financialAdviser: boolean) {
+  return financialAdviser
+    ? `${name} is a financial adviser and gives advice on behalf of your firm.`
+    : `Your firm states that ${name} is not a financial adviser who gives advice on its behalf.`;
+}
+
+export function noEventSentence(name: string) {
+  return `Your firm states no reliability event for ${name}.`;
+}
+
 /** The entries of each stage, the stages and the entries in the order of the read. */
 export function byStage<T extends { stage: string }>(entries: T[]): { stage: string; entries: T[] }[] {
   return [...new Set(entries.map((entry) => entry.stage))].map((stage) => ({

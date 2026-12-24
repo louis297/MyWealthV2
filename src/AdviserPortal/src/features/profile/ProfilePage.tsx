@@ -3,7 +3,9 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { DetailGrid, DetailItem, FormActions, Muted, Page, PageHeading, RecordId, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MyAdviserStatement } from "@/features/disclosure/MyAdviserStatement";
 import { useUpdateMeMutation, useUpdateMePasswordMutation } from "@/features/profile/profileApi";
+import { roles } from "@/features/session/roles";
 import { startLogin } from "@/features/session/session";
 import { clearSession } from "@/features/session/sessionSlice";
 import { personStatusTone } from "@/shared/status/personStatus";
@@ -53,6 +55,7 @@ export function ProfilePage() {
           </DetailGrid>
         </CardContent>
       </Card>
+      {profile.role === roles.adviser ? <MyAdviserStatement /> : null}
       <Card>
         <CardHeader>
           <CardTitle>Name</CardTitle>

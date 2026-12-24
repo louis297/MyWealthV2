@@ -37,6 +37,13 @@ export type AdviserStatement = AdviserStatementVersion & { versions: AdviserStat
 /** advice-disclosure R15: an Adviser's own read, which does not say who wrote it. */
 export type MyAdviserStatement = Omit<AdviserStatement, "writtenBy">;
 
+/** advice-disclosure R13, R14: the whole statement of a new version, with the number of the one it replaces. */
+export type AdviserStatementBody = { replaces: number; financialAdviser: boolean; reliability: string | null; material: boolean };
+
+const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId: string }) => [
+  { type: "AdviserStatement" as const, id: adviserId },
+];
+
 export const disclosureApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getDisclosureStatement: builder.query<DisclosureStatement, { tenantId: string }>({
@@ -45,7 +52,30 @@ export const disclosureApi = api.injectEndpoints({
     getDisclosureStatementVersion: builder.query<StatementVersion, { tenantId: string; number: string | number }>({
       query: ({ tenantId, number }) => `/tenants/${tenantId}/disclosure-statement/versions/${number}`,
     }),
+    getAdviserStatement: builder.query<AdviserStatement, { adviserId: string }>({
+      query: ({ adviserId }) => `/users/advisers/${adviserId}/adviser-statement`,
+      providesTags: ofAdviser,
+    }),
+    getAdviserStatementVersion: builder.query<AdviserStatementVersion, { adviserId: string; number: string | number }>({
+      query: ({ adviserId, number }) => `/users/advisers/${adviserId}/adviser-statement/versions/${number}`,
+    }),
+    /** For an Adviser only: another role gets a 404. */
+    getMyAdviserStatement: builder.query<MyAdviserStatement, void>({
+      query: () => "/users/me/adviser-statement",
+    }),
+    writeAdviserStatement: builder.mutation<void, { adviserId: string; body: AdviserStatementBody }>({
+      query: ({ adviserId, body }) => ({ url: `/users/advisers/${adviserId}/adviser-statement`, method: "PUT", body }),
+      // After a refusal the form keeps what it was read from (DS9).
+      invalidatesTags: (result, error, args) => (error ? [] : ofAdviser(result, error, args)),
+    }),
   }),
 });
 
-export const { useGetDisclosureStatementQuery, useGetDisclosureStatementVersionQuery } = disclosureApi;
+export const {
+  useGetDisclosureStatementQuery,
+  useGetDisclosureStatementVersionQuery,
+  useGetAdviserStatementQuery,
+  useGetAdviserStatementVersionQuery,
+  useGetMyAdviserStatementQuery,
+  useWriteAdviserStatementMutation,
+} = disclosureApi;
