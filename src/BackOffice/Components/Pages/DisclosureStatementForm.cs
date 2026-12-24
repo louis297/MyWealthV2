@@ -79,6 +79,13 @@ public sealed class DisclosureStatementForm
 
     public static DisclosureStatementForm From(DisclosureStatementItem current) => new(current);
 
+    /// <summary>BO-DS13: what the write does, as far as it applies. <paramref name="adviceNeedsDisclosure"/> is the setting of the
+    /// Tenant.</summary>
+    public IReadOnlyList<string> Step(bool adviceNeedsDisclosure) => [];
+
+    /// <summary>BO-DS14: each section that has a text, and the ticked ones.</summary>
+    public DisclosureStatementInput ToBody() => new(0, [], [], "");
+
     /// <summary>A text as it is compared: without the spaces around it, and with one kind of line end, since a browser changes
     /// them.</summary>
     internal static string Normalise(string? text) => (text ?? "").ReplaceLineEndings("\n").Trim();

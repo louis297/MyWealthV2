@@ -247,6 +247,31 @@ public partial class BackOfficePageTests
         return match.Groups[1].Value;
     }
 
+    /// <summary>BO-DS14: where the form returns to after a 204, for the version that is the current one.</summary>
+    [Test]
+    public async Task TenantAdvice_AfterTheWrite_SaysWhichVersionIsNowTheStatement()
+    {
+        const string sentence = "Version 3 is now the firm's disclosure statement. No disclosure line is changed.";
+
+        WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice?disclosure=3")).ShouldContain(sentence);
+        WebUtility.HtmlDecode(await GetAsync($"/tenants/{OwnAdviceTenantId}/advice?disclosure=2")).ShouldNotContain("is now the firm's disclosure statement");
+        (await GetAdviceAsync(OwnAdviceTenantId)).ShouldNotContain("is now the firm's disclosure statement");
+    }
+
+    /// <summary>BO-DS13: the step is shown only after Save, and a page that was just opened writes nothing.</summary>
+    [Test]
+    public async Task DisclosureStatementNew_OpensWithoutTheStep_AndWritesNothing()
+    {
+        var writes = _api.DisclosureStatementWrites.Count;
+
+        var body = await GetDisclosureAsync(OwnAdviceTenantId, "new");
+
+        SaveButton(body, "check").ShouldNotContain(" disabled");
+        body.ShouldNotContain("data-part=\"step\"");
+        body.ShouldNotContain("Save this version");
+        _api.DisclosureStatementWrites.Count.ShouldBe(writes);
+    }
+
     private async Task<string> GetDisclosureAsync(Guid tenantId, string page) =>
         WebUtility.HtmlDecode(await GetAsync($"/tenants/{tenantId}/advice/disclosure-statement/{page}"));
 
@@ -301,8 +326,14 @@ public partial class BackOfficePageTests
                 : throw new PlatformApiException(404, "Version not found.");
         }
 
+        public List<(Guid TenantId, DisclosureStatementInput Statement)> DisclosureStatementWrites { get; } = [];
+
         public Task WriteDisclosureStatementAsync(
-            Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default) => Task.CompletedTask;
+            Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default)
+        {
+            DisclosureStatementWrites.Add((tenantId, statement));
+            return Task.CompletedTask;
+        }
 
         public Task UpdateTenantDisclosureAsync(
             Guid id, string name, string rowVersion, DisclosureSettingsItem disclosure, CancellationToken cancellationToken = default) =>

@@ -53,6 +53,8 @@ public static class DisclosureText
 
     public const string NothingChanged = "Nothing is changed.";
 
+    public const string Stale = "";
+
     /// <summary>What a section is for, over its text in the form (advice-disclosure R6).</summary>
     public static string Purpose(string section) => section switch
     {
