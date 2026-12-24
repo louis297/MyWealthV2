@@ -3,7 +3,7 @@ title: Adviser Portal — Advice records and the advice of an assignment
 status: accepted
 language: en
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-25
 related:
   - README.md
   - frontend-conventions.md
@@ -155,7 +155,7 @@ Routes in **bold** are new.
 | `profileMatch` `NoProfile` | "The customer has no risk profile. Nothing was compared." |
 | `channel` | "In person", "Phone", "Video call", "Email", "Post", "Other" |
 | `outcome` | "Accepted", "Declined", "Accepted in part" |
-| `missing` of a record and of a recommendation | "The nature and scope", "The day the scope was explained", "A recommendation or other advice", "What this changes of the earlier advice", "The earlier advice is no longer in force"; "The reasons", "The risks", "What the change means", "The reason for the departure", "The account no longer fits this action", "The portfolio is not active", "A goal is no longer on the fact find". `Disclosure`, last: "The disclosure of the first stage is not all given now", a link to the page of the Customer's disclosure ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24) |
+| `missing` of a record and of a recommendation | "The nature and scope", "The day the scope was explained", "A recommendation or other advice", "What this changes of the earlier advice", "The earlier advice is no longer in force"; "The reasons", "The risks", "What the change means", "The reason for a portfolio that your firm does not state for the risk profile", "The account no longer fits this action", "The portfolio is not active", "A goal is no longer on the fact find". `Disclosure`, last: "The disclosure of the first stage is not all given now", a link to the page of the Customer's disclosure ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24) |
 | Status of an advice link: `Follows`, `Differs`, `NotInForce`, `NoAdvice` | "Follows the advice named", "Differs from the advice named", "The advice named is no longer in force", "No advice named" |
 | Kind of a removal: `Unassigned`, `Replaced`, `PortfolioDisabled` | "Taken off", "Replaced by another portfolio", "The portfolio was disabled" |
 
@@ -191,8 +191,8 @@ The section Fact find of the tab gains, from `kept` and `versions`: "Advice or a
 A card of a recommendation:
 
 - Heading: the account by its name, or "A new account"; the action in words; the portfolio by its name.
-- The sentence of its profile match. For `NotNamed`, the reason for the departure under it, or the words of the gap.
-- The portfolio as the read gives it, folded shut to start: its description, its investment objective, "Your firm states it for: <names>", the target lines as a table (Instrument, Weight, Asset category) and the asset mix with the growth share, in the words of [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P21 and P22. Over it, for a given record: "As it was when the advice was given." and a link "The portfolio today".
+- The sentence of its profile match. Under it the reason, or the words of the gap: for `NotNamed` under the label "Why it is a departure", and for `NotStated` under "Why this portfolio, with no risk profile stated" (advice-records R23; accepted 2026-12-25).
+- The portfolio as the read gives it, folded shut to start: its description, its investment objective, "Your firm states it for: <names>", the target lines as a table (Instrument, Weight, Asset category) and the asset mix with the growth share, in the words of [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P21 and P22. Over it, for a given record: "As it was when the advice was given." and a link "The portfolio today". Under the names: "Stated <time> by <name>", in the words of P21, so that a reader sees who said what the portfolio suits, and when (accepted 2026-12-25).
 - For `Keep`, `Change` and `Remove`: "The account follows <name>." from `heldPortfolio`.
 - "Serves the goals: <names>."
 - The texts under their labels: "Why", "What it may bring", "What can go wrong", "What else was considered", "What the change means". An empty one that is never asked for is left out; an empty one that is asked for shows the words of its gap.
@@ -242,7 +242,7 @@ A recommendation in the form:
 - "What to do": the four actions. With "A new account" only "Assign this portfolio" is offered. The select "Portfolio" is shown for "Assign" and "Change".
 - "Portfolio": the active portfolios of the Tenant, by name, each with "States: <its suited profiles>" or "States no risk profile" beside the name. Above the select: "The customer's risk profile: <profile>." or "The customer has no risk profile." The portfolios are not filtered and not ordered by the profile, and none is chosen to start (advice-records R5; point 6).
 - "Serves the goals": a checkbox for each goal of the working version of the fact find.
-- The six texts under the labels of the card. "What the change means" is shown for "Change" and "Take the portfolio off". "The reason for the departure" is always shown, with the hint "Asked for when your firm does not state the portfolio for the customer's risk profile."
+- The six texts under the labels of the card. "What the change means" is shown for "Change" and "Take the portfolio off". "Why this portfolio, when your firm does not state it for the risk profile" is always shown, with the hint "Asked for when your firm states the portfolio for other risk profiles, or for none." (accepted 2026-12-25)
 - A recommendation that was read keeps its `id`.
 
 A projection in the form ([goal-projections.md](../features/goal-projections.md) R38; accepted and landed 2026-12-23):
@@ -347,8 +347,8 @@ Accepted and landed 2026-12-24 ([advice-review.md](../features/advice-review.md)
 | AR2 | The section Fact find shows the sentence of a kept version while `kept` is `true`, and a link for each earlier kept version. The page of a version shows the version with its sentence and no action. Both sentences say "advice or a review of advice" ([advice-review.md](../features/advice-review.md) R45; accepted and landed 2026-12-24). |
 | AR3 | The page of a record shows the heading, the scope, what it rests on, the recommendations, the other advice and the firm's notes with their sentence. For a record in preparation it says that what it rests on is as it is now. |
 | AR4 | A record in preparation shows "Before this record can be given" with the words of every name of `missing` of the record and of each recommendation, and "Nothing is missing" with none, with the sentence that says what that does not mean. The entry of `Disclosure` is a link ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS26; accepted and landed 2026-12-24). |
-| AR5 | A card shows the sentence of its profile match in the words of "Words". For `NotNamed` it shows the reason, or the words of the gap. No match is drawn in a tone. |
-| AR6 | A card shows the portfolio folded shut, and opened as the read gives it. For a given record it says "As it was when the advice was given." and links to the portfolio of today. |
+| AR5 | A card shows the sentence of its profile match in the words of "Words". For `NotNamed` and `NotStated` (accepted 2026-12-25) it shows the reason, or the words of the gap, each under its own label. No match is drawn in a tone. |
+| AR6 | A card shows the portfolio folded shut, and opened as the read gives it, with who stated what it is for and when (accepted 2026-12-25). For a given record it says "As it was when the advice was given." and links to the portfolio of today. |
 | AR7 | "Give" is disabled while anything is missing. Its dialog sends `givenOn`, `channel` and `rowVersion`, and `adviserId` when a TenantAdmin chose an Adviser (AR41), shows its three sentences, and reads the record again after a 204 and after a 400. "Give" is enabled when `Disclosure` is the only name in `missing`, and the dialog shows a refusal `disclosure_required` ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS27, DS28; accepted and landed 2026-12-24). |
 | AR8 | "Discard" asks first, sends the discard and returns to the tab. "Edit", "Discard" and "Give" are shown only in preparation. |
 | AR9 | "Record the customer's decision" sends the five fields and `rowVersion`; the note is required for "Accepted in part". The page shows the last line as the decision and the others under "Earlier entries". |
@@ -514,3 +514,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md): the line Disclosure, the words of `Disclosure` as a link, the give under the setting and the fourth filter landed as written |
 | 2026-12-24 | [advice-records.md](../features/advice-records.md) R25: "Calls", "Actions", AR7 and AR41, the Adviser who gave the advice in the dialog "Give". Accepted and landed |
 | 2026-12-24 | [advice-assignments.md](../features/advice-assignments.md) R6, R7: "The advice of an assignment" and AR17, the control offers no recommendation for a new account of a record that has a recommendation for the account; a recommendation that another account holds is refused with a sentence that says what to do there. Found by the review of the advice items. Accepted and landed |
+| 2026-12-25 | [advice-records.md](../features/advice-records.md) R23, R27: "Words", the card, the form, AR5 and AR6: a reason is asked for and shown for `NotStated` too, and the portfolio says who stated what it is for. Accepted, not landed |

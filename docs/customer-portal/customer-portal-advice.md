@@ -3,7 +3,7 @@ title: Customer Portal — Advice
 status: accepted
 language: en
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-25
 related:
   - README.md
   - customer-portal.md
@@ -112,7 +112,7 @@ Days are shown as the portal shows a day, instants in the Customer's local time 
 | An account of `null` | "A new account" |
 | `profileMatch` `Named` | "Your adviser's firm lists this portfolio for your risk profile (<profile>)." |
 | `profileMatch` `NotNamed` | "Your adviser's firm does not list this portfolio for your risk profile (<profile>). Your adviser's reason:" and the reason |
-| `profileMatch` `NotStated` | "Your adviser's firm lists no risk profile for this portfolio." |
+| `profileMatch` `NotStated` | "Your adviser's firm lists no risk profile for this portfolio.", then "Your adviser's reason:" and the reason; the first sentence alone for a record that keeps no reason, which was given before one was asked for (advice-records R23; accepted 2026-12-25) |
 | `profileMatch` `NoProfile` | "No risk profile was recorded for you when this advice was given." |
 | `channel` | "in person", "by phone", "by video call", "by email", "by post", "another way" |
 | `outcome` | "You accepted this advice.", "You declined this advice.", "You accepted part of this advice." |
@@ -213,7 +213,7 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 | C113 | Customer | Open the page of an assessment | The questions with the answers chosen, the sum in one sentence, the limit with its questions, the reason and the note. No score beside an answer. |
 | C114 | Customer with given records | `/advice` | A row per record with its title, day, the name of who gave it, and the decision in words or "No decision recorded yet."; "Replaced by later advice" where `replaced` is `true`. |
 | C115 | Customer | Open the page of a record | The heading, what it covers with its limits and the day, what it was based on, the recommendations, the other advice and the decision, as written. |
-| C116 | Customer | A recommendation | The account, the action and the portfolio in words; the sentence of its profile match, with the reason for `NotNamed`; the texts that hold something. |
+| C116 | Customer | A recommendation | The account, the action and the portfolio in words; the sentence of its profile match, with the reason for `NotNamed` and `NotStated` (accepted 2026-12-25); the texts that hold something. |
 | C117 | Customer | Open "The portfolio as it was recommended to you" | The description, the objective, the lines and the mix from the record, with its sentence. The page calls no portfolio route. |
 | C118 | Customer | A record that was replaced, and the one that replaced it | Each names the other with a link. A link is not shown when the read gives `null`. |
 | C119 | Customer | Open the page of a version | The version as the section shows a fact find, under the heading "What you had told us then" ([advice-review.md](../features/advice-review.md) R48; accepted and landed 2026-12-24). |
@@ -325,3 +325,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): the heading and C119 landed as written |
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md): "Current slice" and C109, a fourth section of `/advice` that that file draws; C121, eight `GET`s and the download; "Out" and "Still open". Accepted, not landed |
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md): the fourth section of `/advice`, C109 and C121 landed as written |
+| 2026-12-25 | [advice-records.md](../features/advice-records.md) R23: "Dates and words" and C116, the reason is shown for `NotStated` too. Accepted, not landed |
