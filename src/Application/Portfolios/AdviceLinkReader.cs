@@ -20,8 +20,9 @@ internal static class AdviceLinkReader
         int Id, RecommendationState State, LinkedRecommendationDto Recommendation, LinkedAdviceRecordDto Record);
 
     /// <summary>R6, R7: the recommendation a person may name for <paramref name="account"/>, else 400 with one message for every
-    /// reason, so that it tells nothing about a record the caller may not read. The transaction of the caller holds the lock on
-    /// the Tenant, so that two accounts do not take the same recommendation for a new account.</summary>
+    /// reason, so that it tells nothing about a record the caller may not read. A recommendation for a new account is held by
+    /// another account while the advice link of its Active assignment, which is its last line, names it. The transaction of the
+    /// caller holds the lock on the Tenant, so that two accounts do not take the same recommendation for a new account.</summary>
     public static async Task<Linked> NamedAsync(
         IApplicationDbContext db, Account account, Guid recommendationId, CancellationToken cancellationToken)
     {
@@ -36,7 +37,12 @@ internal static class AdviceLinkReader
                           || (row.AccountId == null
                               && !db.AccountPortfolioAssignments.Any(assignment =>
                                   assignment.AccountId != account.Id
-                                  && assignment.AdviceLines.Any(line => line.RecommendationId == row.Id))))
+                                  && assignment.Status == AssignmentStatus.Active
+                                  && assignment.AdviceLines
+                                      .OrderByDescending(line => line.LinkedAt)
+                                      .ThenByDescending(line => line.Id)
+                                      .Select(line => line.RecommendationId)
+                                      .FirstOrDefault() == row.Id)))
             .Select(row => (int?)row.Id)
             .SingleOrDefaultAsync(cancellationToken);
         return id is { } found
