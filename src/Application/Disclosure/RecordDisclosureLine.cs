@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using FluentValidation.Results;
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -83,14 +82,14 @@ public class RecordDisclosureLineCommandValidator : AbstractValidator<RecordDisc
 public class RecordDisclosureLineCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<RecordDisclosureLineCommand, Guid>
 {
-    public const string AdviserIdMessage = "AdviserId must be an Adviser of the firm. An Adviser names only themself.";
-
     public async Task<Guid> Handle(RecordDisclosureLineCommand request, CancellationToken cancellationToken)
     {
         var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
         var by = currentUser.Person!;
         var content = request.Content();
-        var adviser = request.AdviserId is { } adviserId ? await AdviserAsync(adviserId, cancellationToken) : null;
+        var adviser = request.AdviserId is { } adviserId
+            ? await NamedAdviser.ReadAsync(db, currentUser, adviserId, cancellationToken)
+            : null;
 
         // Tracked, since the line points at them. A version never changes, so no lock is needed.
         var statement = await db.DisclosureStatementVersions.Include(version => version.Sections).SingleOrDefaultAsync(
@@ -109,19 +108,5 @@ public class RecordDisclosureLineCommandHandler(IApplicationDbContext db, ICurre
         db.DisclosureLines.Add(line);
         await db.SaveChangesAsync(cancellationToken);
         return line.PublicId;
-    }
-
-    /// <summary>R18: an Adviser of the Tenant, of any status; an Adviser names only themself.</summary>
-    private async Task<User> AdviserAsync(Guid adviserId, CancellationToken cancellationToken)
-    {
-        var adviser = await db.Users.AsNoTracking().SingleOrDefaultAsync(
-            row => row.PublicId == adviserId && row.Role == UserRole.Adviser && row.TenantId == currentUser.TenantId,
-            cancellationToken);
-        if (adviser is null || (currentUser.Role == UserRole.Adviser && adviser.Id != currentUser.Person!.Id))
-        {
-            throw new Common.Exceptions.ValidationException([new ValidationFailure(nameof(RecordDisclosureLineCommand.AdviserId), AdviserIdMessage)]);
-        }
-
-        return adviser;
     }
 }

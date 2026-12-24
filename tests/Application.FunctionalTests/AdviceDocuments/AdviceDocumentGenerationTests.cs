@@ -86,6 +86,27 @@ public class AdviceDocumentGenerationTests : TestBase
         SnapshotOf((await ExecutionsAsync(world.Tenant.Id)).Single()).AdviceRecordId.ShouldBe(record);
     }
 
+    // Advice-records R25, R27: the Customer had another Adviser when the record was given.
+    [Test]
+    public async Task ARecordThatNamesAFormerAdviser_PrintsThemAndTheirStatement()
+    {
+        var world = await FirmAsync();
+        var (token, customer) = (world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        var bob = world.OtherCustomer.AdviserId!.Value;
+        await DisclosureHttp.WriteAdviserAsync(token, await DisclosureHttp.PublicIdAsync(bob), 0);
+        await DisclosureHttp.AdviserWrittenOnAsync(bob, 1, GivenOn.AddDays(-2));
+        var record = await AdviceHttp.OpenAsync(token, customer, AdviceHttp.Body());
+        await DisclosureHttp.ReassignAsync(customer, bob);
+        await AdviceHttp.GiveAsync(token, customer, record, adviserId: world.Adviser.PublicId);
+
+        var text = await MadeAsync(world, record);
+
+        ShouldHoldInOrder(text,
+            $"Your adviser: {world.Adviser.Name}",
+            $"{world.Adviser.Name} is a financial adviser and gives advice on behalf of North Advisory.");
+        text.ShouldNotContain("Bob Adviser");
+    }
+
     // Goal-projections R35, R36: the figures that the give kept, whatever changed before the file was made.
     [Test]
     public async Task AProjection_IsPrintedAsTheGiveKeptIt()

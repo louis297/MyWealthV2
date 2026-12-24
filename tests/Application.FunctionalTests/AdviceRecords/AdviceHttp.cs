@@ -77,16 +77,27 @@ internal static class AdviceHttp
 
     /// <summary>Gives the record and returns the item after it.</summary>
     public static async Task<JsonElement> GiveAsync(
-        string accessToken, Guid customerId, Guid recordId, string givenOn = "2026-12-22", string channel = "Email")
+        string accessToken, Guid customerId, Guid recordId, string givenOn = "2026-12-22", string channel = "Email",
+        Guid? adviserId = null)
     {
-        await ActAsync(accessToken, customerId, recordId, "give", GiveBody(givenOn, channel)).ShouldBeAsync(HttpStatusCode.NoContent);
+        await ActAsync(accessToken, customerId, recordId, "give", GiveBody(givenOn, channel, adviserId))
+            .ShouldBeAsync(HttpStatusCode.NoContent);
         var item = await GetAsync(accessToken, customerId, recordId);
         TextOf(item, "status").ShouldBe("Given");
         return item;
     }
 
-    public static JsonObject GiveBody(string? givenOn = "2026-12-22", string? channel = "Email") =>
-        new() { ["givenOn"] = givenOn, ["channel"] = channel };
+    /// <summary>The body of a give. It has no <c>adviserId</c> when none is named, as a caller that knows of none sends it.</summary>
+    public static JsonObject GiveBody(string? givenOn = "2026-12-22", string? channel = "Email", Guid? adviserId = null)
+    {
+        var body = new JsonObject { ["givenOn"] = givenOn, ["channel"] = channel };
+        if (adviserId is not null)
+        {
+            body["adviserId"] = adviserId;
+        }
+
+        return body;
+    }
 
     public static JsonObject DecisionBody(string? outcome = "Accepted", string? note = null, string? decidedOn = "2026-12-22") => new()
     {

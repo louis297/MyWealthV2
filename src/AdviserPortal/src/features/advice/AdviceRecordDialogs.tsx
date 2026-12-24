@@ -1,16 +1,20 @@
 import { useId, useState, type ReactNode } from "react";
-import { SelectField, TextField } from "@/components/portal";
+import { useAppSelector } from "@/app/hooks";
+import { Muted, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SelectItem } from "@/components/ui/select";
 import { type Choice, channels, outcomes } from "@/features/advice/adviceRecordLabels";
 import type { DecisionBody, GiveBody } from "@/features/advice/adviceRecordsApi";
 import { today } from "@/features/advice/adviceParts";
+import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
+import { useGetCustomerQuery } from "@/features/customers/customersApi";
 import { text, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, type Problems } from "@/features/dueDiligence/problems";
+import { canAccessAdvisers } from "@/features/session/roles";
 
 /** The keys of `errors` each dialog has a field for (advice-records §8.2). */
-export const giveFields = ["GivenOn", "Channel"];
+export const giveFields = ["GivenOn", "Channel", "AdviserId"];
 export const decisionFields = ["Outcome", "DecidedOn", "Channel", "Understanding", "Note"];
 
 export function ChoiceSelect({
@@ -90,8 +94,51 @@ export function StepDialog({
   );
 }
 
+/**
+ * adviser-portal-advice-records "Who gave the advice" (AR41): the Adviser whom the record keeps. `""` is the one to whom the
+ * customer is assigned today. Only a TenantAdmin names another, and only they read the Advisers of the firm.
+ */
+function AdviserOfTheAdvice({
+  customerId,
+  value,
+  messages,
+  onChange,
+}: {
+  customerId: string;
+  value: string;
+  messages?: string[];
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const mayName = canAccessAdvisers(useAppSelector((state) => state.session.currentUser?.role));
+  const { data: customer } = useGetCustomerQuery(customerId, { skip: !mayName });
+  const { data: advisers } = useGetAdvisersQuery({ page: 1, pageSize: 100 }, { skip: !mayName });
+  if (!mayName) {
+    return (
+      <Muted>
+        The record keeps you as the adviser. If another adviser gave this advice, a firm administrator gives the record and names them.
+      </Muted>
+    );
+  }
+  const others = (advisers?.items ?? []).filter((adviser) => adviser.id !== customer?.adviserId);
+  return (
+    <ChoiceSelect
+      id={id}
+      label="Adviser who gave the advice"
+      value={value}
+      choices={[
+        { value: "", label: "The customer's adviser today" },
+        ...others.map(({ id: other, name, status }) => ({ value: other, label: status === "disabled" ? `${name} (disabled)` : name })),
+      ]}
+      messages={messages}
+      onChange={onChange}
+    />
+  );
+}
+
 /** adviser-portal-advice-records "Give" (AR7): the one step that cannot be undone, so it says what it fixes. */
 export function GiveDialog({
+  customerId,
   closes,
   disclosure,
   refusedFor,
@@ -100,6 +147,7 @@ export function GiveDialog({
   onConfirm,
   onClose,
 }: {
+  customerId: string;
   /** What the give closes of the review of the advice (AR39). */
   closes: ReactNode;
   /** What the firm asks of its disclosure, or what the record keeps of it (adviser-portal-disclosure DS28). */
@@ -114,6 +162,7 @@ export function GiveDialog({
   const id = useId();
   const [givenOn, setGivenOn] = useState(today);
   const [channel, setChannel] = useState("");
+  const [adviserId, setAdviserId] = useState("");
   return (
     <StepDialog
       title="Give this advice"
@@ -122,7 +171,7 @@ export function GiveDialog({
       confirmLabel="Give"
       busy={busy}
       general={problems.general}
-      onConfirm={() => onConfirm({ givenOn: text(givenOn), channel: text(channel) })}
+      onConfirm={() => onConfirm({ givenOn: text(givenOn), channel: text(channel), ...(adviserId ? { adviserId } : {}) })}
       onClose={onClose}
     >
       <TextField
@@ -141,6 +190,12 @@ export function GiveDialog({
         choices={channels}
         messages={problems.fields.Channel}
         onChange={setChannel}
+      />
+      <AdviserOfTheAdvice
+        customerId={customerId}
+        value={adviserId}
+        messages={problems.fields.AdviserId}
+        onChange={setAdviserId}
       />
       {closes}
       {refusedFor}

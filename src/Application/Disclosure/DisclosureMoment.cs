@@ -28,13 +28,18 @@ internal sealed class DisclosureMoment
         _advisers = advisers;
     }
 
-    /// <summary>R26: the Adviser of each Customer is the one of the moment.</summary>
+    /// <summary>R26: the Adviser of each Customer is the one of the moment, or <paramref name="adviserId"/> when a give names the
+    /// Adviser who gave the advice.</summary>
     public static async Task<DisclosureMoment> ReadAsync(
-        IApplicationDbContext db, int tenantId, IReadOnlyCollection<int> customerIds, CancellationToken cancellationToken)
+        IApplicationDbContext db,
+        int tenantId,
+        IReadOnlyCollection<int> customerIds,
+        CancellationToken cancellationToken,
+        int? adviserId = null)
     {
         var advisers = await db.Users.AsNoTracking()
             .Where(user => user.TenantId == tenantId && customerIds.Contains(user.Id))
-            .ToDictionaryAsync(user => user.Id, user => user.AdviserId, cancellationToken);
+            .ToDictionaryAsync(user => user.Id, user => adviserId ?? user.AdviserId, cancellationToken);
         var adviserIds = advisers.Values.OfType<int>().Distinct().ToList();
         var adviserVersions = await db.AdviserStatementVersions.AsNoTracking()
             .Where(version => version.TenantId == tenantId && adviserIds.Contains(version.AdviserId))

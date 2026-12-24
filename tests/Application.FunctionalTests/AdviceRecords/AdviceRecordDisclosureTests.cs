@@ -16,6 +16,9 @@ namespace MyWealthV2.Application.FunctionalTests.AdviceRecords;
 public class AdviceRecordDisclosureTests : TestBase
 {
     private const string Firm = "/advice-records";
+    private const string StatementNotGiven =
+        "The customer has not been given the statement of the adviser who gave the advice, or it has changed since.";
+
     private static readonly string[] FirstStage = ["Products", "Limits", "Fees", "Conflicts"];
 
     [Test]
@@ -125,10 +128,10 @@ public class AdviceRecordDisclosureTests : TestBase
             "The customer has not been given these sections, or they have changed since: Products, Limits, Fees, Conflicts.");
 
         await DisclosureHttp.RecordAsync(token, customer, DisclosureHttp.LineBody(FirstStage));
-        await ShouldFailAsync("The customer's adviser has no adviser statement.");
+        await ShouldFailAsync("The adviser who gave the advice has no adviser statement.");
 
         await DisclosureHttp.WriteAdviserAsync(world.TenantAdmin.AccessToken, world.Adviser.PublicId, 0);
-        await ShouldFailAsync("The customer has not been given the statement of their adviser, or it has changed since.");
+        await ShouldFailAsync(StatementNotGiven);
 
         await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, materialChanges: ["Fees"]);
         await ShouldFailAsync("The customer has not been given these sections, or they have changed since: Fees.");
@@ -186,6 +189,84 @@ public class AdviceRecordDisclosureTests : TestBase
             "The customer has not been given these sections, or they have changed since: Fees.");
     }
 
+    // R26, R32: the Customer has another Adviser since the advice was given. The first Adviser may have left the firm.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AdviceOfAFormerAdviser_IsMeasuredAgainstTheirStatement_WhenTheGiveNamesThem(bool hasLeft)
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        await WrittenEarlierAsync(world);
+        await RequireAsync(world);
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DiscloseAsync(world, DisclosureHttp.Today.AddDays(-5));
+        var record = await OpenNamedAsync(world, world.Customer, "Before the reassignment");
+        await MoveToBobAsync(world);
+        if (hasLeft)
+        {
+            await DisclosureHttp.DisableAsync(world.Adviser.PublicId);
+        }
+
+        Missing(await GetAsync(admin, customer, record)).ShouldBe(["Disclosure"]);
+        await ShouldBeRequiredAsync(await ActAsync(admin, customer, record, "give", GiveBody(Day(-3))), StatementNotGiven);
+
+        var item = await GiveAsync(admin, customer, record, Day(-3), adviserId: world.Adviser.PublicId);
+
+        ItemSays(item).ShouldBe("Complete");
+        ShouldKeepAdviser(item, world.Adviser.PublicId, world.Adviser.Name);
+    }
+
+    [Test]
+    public async Task WithTheSettingOff_ARecordKeepsTheStateOfTheAdviserWhoIsNamed()
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        await WrittenEarlierAsync(world);
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DiscloseAsync(world, DisclosureHttp.Today.AddDays(-5));
+        var unnamed = await OpenNamedAsync(world, world.Customer, "Names nobody");
+        var named = await OpenNamedAsync(world, world.Customer, "Names the former adviser");
+        var bob = await MoveToBobAsync(world);
+
+        var ofBob = await GiveAsync(admin, customer, unnamed, Day(-3));
+        var ofAnn = await GiveAsync(admin, customer, named, Day(-3), adviserId: world.Adviser.PublicId);
+
+        ItemSays(ofBob).ShouldBe("Incomplete");
+        ShouldKeepAdviser(ofBob, bob, "Bob Adviser");
+        ItemSays(ofAnn).ShouldBe("Complete");
+        ShouldKeepAdviser(ofAnn, world.Adviser.PublicId, world.Adviser.Name);
+    }
+
+    [Test]
+    public async Task AnAdviserWhoIsNamed_NeedsAStatementThatTheCustomerWasGivenInTime()
+    {
+        var world = await DisclosureHttp.WrittenAsync();
+        await WrittenEarlierAsync(world);
+        await RequireAsync(world);
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DiscloseAsync(world, DisclosureHttp.Today.AddDays(-5));
+        var record = await OpenNamedAsync(world, world.Customer, "Of a colleague");
+        var bob = await DisclosureHttp.PublicIdAsync(world.OtherCustomer.AdviserId!.Value);
+
+        await ShouldFailAsync("The adviser who gave the advice has no adviser statement.");
+
+        await DisclosureHttp.WriteAdviserAsync(admin, bob, 0);
+        await DisclosureHttp.AdviserWrittenOnAsync(world.OtherCustomer.AdviserId!.Value, 1, DisclosureHttp.Today.AddDays(-9));
+        await ShouldFailAsync(StatementNotGiven);
+
+        await DisclosureHttp.RecordAsync(
+            admin, customer, DisclosureHttp.LineBody([], null, bob, 1, DisclosureHttp.Today.AddDays(-1)));
+        await ShouldFailAsync("The disclosure was given after the day of the advice.");
+
+        var item = await GiveAsync(admin, customer, record, Day(-1), adviserId: bob);
+        ItemSays(item).ShouldBe("Complete");
+        ShouldKeepAdviser(item, bob, "Bob Adviser");
+
+        async Task ShouldFailAsync(string part) => await ShouldBeRequiredAsync(
+            await ActAsync(admin, customer, record, "give", GiveBody(Day(-2), adviserId: bob)), part);
+    }
+
     [Test]
     public async Task TheGate_ComesAfterTheChecksOfToday_AndTouchesNothingElse()
     {
@@ -221,6 +302,22 @@ public class AdviceRecordDisclosureTests : TestBase
         tenant.SetDisclosure(new DisclosureSettings(true));
         await db.SaveChangesAsync();
     });
+
+    /// <summary>Assigns the Customer to Bob, who has a statement that the Customer was not given, and returns Bob's id.</summary>
+    private static async Task<Guid> MoveToBobAsync(NominatedWorld world)
+    {
+        var (id, bob) = (world.OtherCustomer.AdviserId!.Value, await DisclosureHttp.PublicIdAsync(world.OtherCustomer.AdviserId!.Value));
+        await DisclosureHttp.WriteAdviserAsync(world.TenantAdmin.AccessToken, bob, 0);
+        await DisclosureHttp.AdviserWrittenOnAsync(id, 1, DisclosureHttp.Today.AddDays(-9));
+        await DisclosureHttp.ReassignAsync(world.Customer.PublicId, id);
+        return bob;
+    }
+
+    private static void ShouldKeepAdviser(JsonElement item, Guid id, string name)
+    {
+        var adviser = item.GetProperty("given").GetProperty("adviser");
+        (adviser.GetProperty("id").GetGuid(), TextOf(adviser, "name")).ShouldBe((id, name));
+    }
 
     private static async Task ShouldBeRequiredAsync(HttpResponseMessage response, string part)
     {

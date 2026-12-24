@@ -87,7 +87,7 @@ public sealed class AdviceDocumentSourceReader(IApplicationDbContext db, ICurren
                 version.SectionsInOrder().Select(section => new AdviceDocumentSection(section.Section, section.Text)).ToList())
             : null;
 
-    /// <summary>R15 (f): what the firm had stated at the give about the person the record keeps as the Customer's Adviser, with
+    /// <summary>R15 (f): what the firm had stated at the give about the person the record keeps as the Adviser, with
     /// the name the record keeps.</summary>
     private async Task<AdviceDocumentAdviser?> AdviserAsync(AdviceRecord record, CancellationToken cancellationToken)
     {

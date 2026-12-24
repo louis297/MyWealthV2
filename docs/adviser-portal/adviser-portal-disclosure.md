@@ -27,7 +27,7 @@ related:
   - ../features/rich-demo-seed.md
   - ../features/bff-adviser-portal.md
   - ../known-issues/resolved/disclosure-compared-by-utc-day.md
-  - ../known-issues/late-advice-of-former-adviser.md
+  - ../known-issues/resolved/late-advice-of-former-adviser.md
   - ../backoffice/back-office-disclosure.md
   - ../customer-portal/customer-portal-disclosure.md
   - ../glossary.md
@@ -370,6 +370,7 @@ The page of a record and the list are those of [adviser-portal-advice-records.md
 - While the setting is on: "Your firm gives advice only after its disclosure. The platform looks at the disclosure as it was on the day you enter."
 - While the setting is off and `disclosure` of the item reads `Incomplete`: "The disclosure of the first stage is not all given now. Your firm does not ask for it before a give. The record keeps whether it was all given on the day you enter."
 - A 400 `disclosure_required` shows the title and the detail of the problem in the dialog, with the link "Disclosure", keeps the dialog open with what was typed, and reads the record again (AR7).
+- The statement that counts is that of the Adviser who gave the advice. A TenantAdmin chooses that person in the dialog, and an Adviser is told that the record keeps them ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR41; accepted and landed 2026-12-24).
 
 **The list of the firm's records**, `/advice-records`, gains a fourth filter, Disclosure (All, All given, Not all given), kept in the address and sent as `disclosure=Complete` or `disclosure=Incomplete`. While it is set, under the filters: "Given and withdrawn records by what they kept on the day of the advice; records in preparation by how it is now." The table gains no column. The section Advice records of the tab does not change.
 
@@ -507,7 +508,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **Before this cut the firm's setting cannot be used in the portal.** `Disclosure` in `missing` has no words, and "Give" stays disabled (advice-disclosure §9). This cut is what makes the setting usable.
 - **`missing` and the give look at two days.** The name `Disclosure` is worked out for the moment of the read, and the give for its `givenOn` (advice-disclosure R32). Point 12 follows from it. The other way round holds too: a record whose list is empty is refused when the disclosure was given after the day a person enters, and the dialog shows the detail.
 - **A version is compared by the New Zealand day of its write**, since 2026-12-24 (advice-disclosure R29). It was the UTC day when this file was written ([known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md)). The pages show the instant in local time, so for a reader in New Zealand the day on the page is the day that counts.
-- **Advice of a former Adviser is measured against the statement of the new one** ([known-issues/late-advice-of-former-adviser.md](../known-issues/late-advice-of-former-adviser.md)). The block of the Adviser says that it is the Adviser of today. The page cannot offer a way round it.
+- **Advice of a former Adviser is measured against that person's statement when the give names them**, since 2026-12-24 ([known-issues/resolved/late-advice-of-former-adviser.md](../known-issues/resolved/late-advice-of-former-adviser.md)). It was measured against the statement of the new Adviser when this file was written. The block of the Adviser on the page of a Customer's disclosure still says that it is the Adviser of today, and the form of a line offers that statement and no other (point 9).
 - **A ComplianceOfficer reads the reliability events of an Adviser on a Customer's page, and has no page of an Adviser.** The role holds `advice.read` and not `advisers.manage` (advice-disclosure R1).
 - **An Adviser reads the reliability events of a colleague only on a line that an earlier Adviser of their Customer recorded** (advice-disclosure, "Found while writing").
 - **An Adviser cannot read the versions of another Adviser's statement.** The form reads the versions of the Customer's Adviser with the call of the role: for an Adviser that person is the caller.
@@ -526,7 +527,6 @@ Each point states the recommendation, which the sections above are written by, a
 - A file with a line (advice-disclosure §2).
 - A line that names another Adviser than the Customer's (point 9).
 - An adviser statement for a TenantAdmin (advice-disclosure point 9), and who may advise (AD15).
-- The two known issues above: the day a version counts for, and advice of a former Adviser.
 
 ---
 
@@ -550,7 +550,7 @@ Made on 2026-12-24, when this file was accepted. The parts marked "with the code
 | [features/rich-demo-seed.md](../features/rich-demo-seed.md) | A new rule for the disclosure (S1), and its row in §9. History row |
 | [features/compliance-role.md](../features/compliance-role.md) | R23: `/disclosure-statement`, the page of a Customer's disclosure and the page of a line for the role. History row |
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the pages of this file call the routes of the disclosure statement, the adviser statement and the disclosure lines. The allow-list does not change. History row |
-| [known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md), [known-issues/late-advice-of-former-adviser.md](../known-issues/late-advice-of-former-adviser.md) | What the pages show in each case |
+| [known-issues/resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md), [known-issues/resolved/late-advice-of-former-adviser.md](../known-issues/resolved/late-advice-of-former-adviser.md) | What the pages show in each case |
 | [advice-roadmap.md](../roadmaps/advice-roadmap.md) | AD7 and §9 row 7: the three portal specs and their state. With the code: §1.1 and §3, a firm records its disclosure on pages |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
 
@@ -566,3 +566,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | Accepted. The sixteen points confirmed, as recommended; "Changes to other docs" made. Not landed |
 | 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. DS31 and "Words": the words "in time" may stand in the one sentence that says what the count does not mean. No other row changed |
 | 2026-12-24 | "Found while writing" and S1: a version is compared by the New Zealand day of its write, and a line of the seed is of that day (advice-disclosure R18, R29). No row changed |
+| 2026-12-24 | The dialog "Give": the statement that counts is that of the Adviser who gave the advice ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR41). No row changed. Accepted and landed |
