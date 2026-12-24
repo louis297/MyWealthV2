@@ -3,9 +3,11 @@ using FluentValidation.Results;
 using MyWealthV2.Application.AdviceRecords;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -61,6 +63,7 @@ public class DecideNoNewAdviceCommandHandler(IApplicationDbContext db, ICurrentU
         var factFind = await db.FactFinds.Include(row => row.Versions)
             .SingleOrDefaultAsync(row => row.CustomerId == customer.Id && row.TenantId == tenantId, cancellationToken);
         var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customer.Id, cancellationToken);
+        var notInForce = await NotInForceAsync(reasons, cancellationToken);
         var by = currentUser.Person!;
         var at = time.GetUtcNow();
         NoNewAdviceDecision decision;
@@ -73,7 +76,7 @@ public class DecideNoNewAdviceCommandHandler(IApplicationDbContext db, ICurrentU
                 AdviceReviewCaller.Of(currentUser),
                 request.Note,
                 at,
-                reasons.Select(reason => (reason, false)).ToList(),
+                reasons.Select(reason => (reason, reason.AssignmentId is { } id && notInForce.Contains(id))).ToList(),
                 await AdviceReviewReader.LookedAt(db, tenantId, customer.Id).AnyAsync(cancellationToken),
                 factFind?.WorkingVersion.Id,
                 assessment?.Id);
@@ -94,6 +97,32 @@ public class DecideNoNewAdviceCommandHandler(IApplicationDbContext db, ICurrentU
         db.AdviceReviewDecisions.Add(decision);
         await AdviceRecordWrites.SaveAsync(db, cancellationToken);
         return decision.PublicId;
+    }
+
+    /// <summary>R29: the assignments of the <see cref="AdviceReviewReasonKind.AdviceNotInForce"/> among
+    /// <paramref name="reasons"/> whose advice link still reads <c>NotInForce</c> (advice-assignments R10).</summary>
+    private async Task<IReadOnlySet<int>> NotInForceAsync(
+        IEnumerable<AdviceReviewReason> reasons, CancellationToken cancellationToken)
+    {
+        var ids = reasons.Where(reason => reason.Kind == AdviceReviewReasonKind.AdviceNotInForce)
+            .Select(reason => reason.AssignmentId!.Value)
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0)
+        {
+            return new HashSet<int>();
+        }
+
+        var assignments = await db.AccountPortfolioAssignments.AsNoTracking()
+            .Include(assignment => assignment.AdviceLines)
+            .Where(assignment => ids.Contains(assignment.Id))
+            .ToListAsync(cancellationToken);
+        var links = assignments.ToDictionary(row => row.Id, row => row.AdviceLinesLatestFirst().FirstOrDefault());
+        var linked = await AdviceLinkReader.OfAsync(db, links.Values.OfType<AssignmentAdviceLink>(), cancellationToken);
+        return assignments
+            .Where(row => row.AdviceStatus(AdviceLinkReader.RecommendationOf(links[row.Id], linked)?.State) == AdviceLinkStatus.NotInForce)
+            .Select(row => row.Id)
+            .ToHashSet();
     }
 
     private static ValidationException Refused(string message) =>

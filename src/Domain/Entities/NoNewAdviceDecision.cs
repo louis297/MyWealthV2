@@ -49,7 +49,7 @@ public class NoNewAdviceDecision : BaseAuditableEntity
     public int? AssessmentId { get; private set; }
 
     /// <summary>R29: the decision of <paramref name="by"/>, which closes each of <paramref name="reasons"/> as
-    /// <paramref name="closer"/>. With no reason it is taken only for a Customer who
+    /// <paramref name="closer"/>; an assignment on advice that is still not in force is refused. With no reason it is taken only for a Customer who
     /// <paramref name="hasAdviceLookedAt"/> (R6).</summary>
     public static NoNewAdviceDecision Decide(
         int tenantId,
@@ -69,6 +69,12 @@ public class NoNewAdviceDecision : BaseAuditableEntity
                 entry.Reason.CustomerId != customerId || entry.Reason.Status != AdviceReviewReasonStatus.Open))
         {
             throw new DomainException(ReasonsMessage);
+        }
+
+        // R29: a line on the account answers it, and nothing raises it again while the same line stands.
+        if (reasons.Any(entry => entry.Reason.Kind == AdviceReviewReasonKind.AdviceNotInForce && entry.StillNotInForce))
+        {
+            throw new DomainException(StillNotInForceMessage);
         }
 
         if (reasons.Count == 0 && !hasAdviceLookedAt)
