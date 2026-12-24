@@ -159,6 +159,23 @@ public partial class BackOfficePageTests
         body.ShouldNotContain("data-group=");
     }
 
+    /// <summary>BO-DS1, BO-DS3, BO-DS6: the setting under the statement, for a firm with none too.</summary>
+    [Test]
+    public async Task TenantAdvice_ShowsTheDisclosureSetting_FromTheItem_UnderTheStatement()
+    {
+        var starting = Group(await GetAdviceAsync(TenantId), "disclosure");
+        var own = Group(await GetAdviceAsync(OwnAdviceTenantId), "disclosure");
+
+        Field(starting, "advice-needs-disclosure").ShouldNotContain(" checked");
+        Field(own, "advice-needs-disclosure").ShouldContain(" checked");
+        InOrder(Text(starting), "Write a new version", "Give advice only after disclosure");
+        InOrder(Text(own), "Versions", "Write a new version", "Give advice only after disclosure",
+            "While this is on, an advice record is given only when the customer was given, on or before the day of the advice, every section of the first stage that has a text and the statement about their adviser, and none of them has changed materially since. Advice records that were given are not touched. Nothing else is stopped: not an assignment, a rebalance or an order. The sections given with the advice and an acknowledgement are not asked for.");
+        SaveButton(starting, "disclosure").ShouldNotContain(" disabled");
+        starting.ShouldNotContain("disclosure-confirm");
+        Text(starting).ShouldNotContain("Turn this on for");
+    }
+
     private async Task<string> GetDisclosureAsync(Guid tenantId, string page) =>
         WebUtility.HtmlDecode(await GetAsync($"/tenants/{tenantId}/advice/disclosure-statement/{page}"));
 

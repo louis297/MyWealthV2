@@ -6,6 +6,9 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 /// that a text holds what a rule asks for, and none stands in the place of a text of the firm (BO-DS17).</summary>
 public static class DisclosureText
 {
+    /// <summary>The member of <c>errors</c> of the setting (advice-disclosure R30).</summary>
+    public const string SettingMember = "";
+
     public const string NoStatement =
         "This firm has no disclosure statement. The platform writes none: the words are the firm's own. Until a version is written, the people of the firm have nothing to record as given.";
 

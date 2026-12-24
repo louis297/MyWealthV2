@@ -56,6 +56,20 @@ public class BackOfficeValidationErrorsTests
             .ShouldBe(new SaveRefusal(null, "This tenant changed. Reload the page."));
     }
 
+    /// <summary>Back-office-disclosure BO-DS8: a refused disclosure setting is shown at the setting with the server's sentence, and
+    /// a 409 above the groups.</summary>
+    [Test]
+    public void RefusedDisclosureSetting_GoesToTheSetting_AndAStaleTenantAboveTheGroups()
+    {
+        var refused = new PlatformApiException(400, """{"status":400,"errors":{"Disclosure":["AdviceNeedsDisclosure is required."]}}""");
+        var stale = new PlatformApiException(409, """{"status":409,"code":"stale_row_version"}""");
+
+        DueDiligenceSave.Refusal(refused, DisclosureText.SettingMember)
+            .ShouldBe(new SaveRefusal("AdviceNeedsDisclosure is required.", null));
+        DueDiligenceSave.Refusal(stale, DisclosureText.SettingMember)
+            .ShouldBe(new SaveRefusal(null, "This tenant changed. Reload the page."));
+    }
+
     [TestCase(400, """{"title":"Tenant is disabled","code":"disabled","target":"tenant"}""")]
     [TestCase(409, """{"title":"Stale","code":"stale_row_version","errors":{"RowVersion":["stale"]}}""")]
     [TestCase(400, "not json")]
