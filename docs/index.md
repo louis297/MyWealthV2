@@ -14,6 +14,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-25 | [ADR 0023: An Account may belong to a managed fund, and Custodial accounts fall into custody pools](adr/0023-accounts-of-a-managed-fund.md) | proposed | adr |
+| 2026-12-25 | [Architecture decision records](adr/README.md) | draft | adr |
 | 2026-12-25 | [Adviser Portal — Advice records and the advice of an assignment](adviser-portal/adviser-portal-advice-records.md) | accepted | adviser-portal |
 | 2026-12-25 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
 | 2026-12-25 | [API design](api-design.md) | accepted | . |
@@ -228,7 +230,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-30 | [Known issue — Custodial accounts still rely on hand entry, and some writes are missing](known-issues/custodial-account-gaps.md) | open | known-issues |
 | 2026-11-29 | [ADR 0011: Ledger direction and reversals](adr/0011-ledger-cash-holdings-reversal.md) | accepted | adr |
 | 2026-11-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
-| 2026-11-29 | [Architecture decision records](adr/README.md) | draft | adr |
 | 2026-11-27 | [Fix — Domain event dispatch timing and reliability](fixes/domain-event-dispatch.md) | deprecated | fixes |
 | 2026-11-26 | [Account custody mode](features/account-custody-mode.md) | accepted | features |
 | 2026-11-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
