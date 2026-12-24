@@ -16,6 +16,7 @@ import {
   LandmarkIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
+  MegaphoneIcon,
   PackageIcon,
   PackageSearchIcon,
   PencilLineIcon,
@@ -235,6 +236,8 @@ export const navGroups: NavGroup[] = [
         also: ["/interest/runs"],
       },
       { to: "/advisers", label: "Advisers", icon: UserRoundCogIcon, visible: canAccessAdvisers },
+      // adviser-portal-disclosure DS1: the firm's own statement, read only, with no count: nothing in it waits for a person.
+      { to: "/disclosure-statement", label: "Disclosure statement", icon: MegaphoneIcon, visible: canReadAdvice },
       { to: "/migration-batches", label: "Migration batches", icon: ImportIcon, visible: canManageMigrationBatches },
     ],
   },

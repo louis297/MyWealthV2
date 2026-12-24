@@ -874,8 +874,8 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 31],
-    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 17],
+    ["TenantAdmin", user(), 32],
+    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 18],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);
 
