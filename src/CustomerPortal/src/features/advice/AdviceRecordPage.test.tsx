@@ -133,10 +133,18 @@ describe("a recommendation (customer-portal-advice C116)", () => {
     expect(screen.getByText("Your adviser's reason: It is a tenth of what you own.")).toBeInTheDocument();
   });
 
-  it("says that the firm lists no profile for the portfolio", async () => {
-    openWith({ profileMatch: "NotStated" });
+  it("says that the firm lists no profile for the portfolio, with the reason", async () => {
+    openWith({ profileMatch: "NotStated", departureReason: "It is a tenth of what you own." });
 
     expect(await screen.findByText("Your adviser's firm lists no risk profile for this portfolio.")).toBeInTheDocument();
+    expect(screen.getByText("Your adviser's reason: It is a tenth of what you own.")).toBeInTheDocument();
+  });
+
+  it("says that alone for a record that was given before a reason was asked for", async () => {
+    openWith({ profileMatch: "NotStated", departureReason: null });
+
+    expect(await screen.findByText("Your adviser's firm lists no risk profile for this portfolio.")).toBeInTheDocument();
+    expect(screen.queryByText(/Your adviser's reason/)).toBeNull();
   });
 
   it("says that no profile was recorded", async () => {
