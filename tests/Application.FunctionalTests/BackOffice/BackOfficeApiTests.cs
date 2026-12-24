@@ -389,6 +389,96 @@ public class BackOfficeApiTests
             """{"replaces":2,"basis":null,"inflationPercent":2,"contributionGrowthPercent":3,"spendingReturnPercent":2.5,"returns":[{"profile":"Low","percent":2.25}]}""");
     }
 
+    /// <summary>Back-office-disclosure BO-DS6: the disclosure setting is read from the item and sent alone.</summary>
+    [Test]
+    public async Task DisclosureSetting_IsReadFromTheItem_AndSentAlone()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1",
+             "disclosure":{"adviceNeedsDisclosure":true}}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.UpdateTenantDisclosureAsync(TenantId, "North", "rv1", new DisclosureSettingsItem(false));
+
+        item.Disclosure.ShouldBe(new DisclosureSettingsItem(true));
+        api.Requests.Count.ShouldBe(2);
+        AssertRequest(api.Requests[1], "PUT", $"/tenants/{TenantId}");
+        var body = Body(api.Requests[1]);
+        body.EnumerateObject().Select(member => member.Name).ShouldBe(["name", "rowVersion", "disclosure"], ignoreOrder: true);
+        body.GetProperty("name").GetString().ShouldBe("North");
+        body.GetProperty("rowVersion").GetString().ShouldBe("rv1");
+        body.GetProperty("disclosure").GetRawText().ShouldBe("""{"adviceNeedsDisclosure":false}""");
+    }
+
+    /// <summary>Back-office-disclosure BO-DS8: no other write of a tenant says anything of its disclosure setting.</summary>
+    [Test]
+    public async Task OtherWritesOfATenant_SendNoDisclosure()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        await platform.UpdateTenantAdviceAsync(TenantId, "North", "rv1", new AdviceSettingsItem(true, 12));
+        await platform.UpdateTenantAdviceReviewAsync(TenantId, "North", "rv1", new AdviceReviewSettingsItem(12, 36, []));
+
+        api.Requests.Count.ShouldBe(2);
+        api.Requests.ShouldAllBe(request => !Body(request).EnumerateObject().Any(member => member.Name == "disclosure"));
+    }
+
+    /// <summary>Back-office-disclosure BO-DS1 to BO-DS5, BO-DS9, BO-DS14: the current statement with its fee schedules and its
+    /// versions, one version with neither, and a write of the whole document.</summary>
+    [Test]
+    public async Task DisclosureStatement_IsReadAndWritten()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":2,"writtenAt":"2027-03-10T01:50:00Z","changeNote":"The fee rises.",
+             "sections":[{"section":"Products","stage":"NatureAndScope","text":"Our own portfolios.","changedIn":1},
+                         {"section":"Fees","stage":"NatureAndScope","text":"No fee for the advice.","changedIn":2},
+                         {"section":"Duties","stage":"Advice","text":null,"changedIn":null}],
+             "advisoryFeeSchedules":[{"currency":"NZD","effectiveFrom":"2026-01-18","bands":[{"from":0,"ratePercent":1.0},{"from":500000,"ratePercent":0.75}]}],
+             "versions":[{"version":2,"writtenAt":"2027-03-10T01:50:00Z","materialChanges":["Fees"],"changeNote":"The fee rises."},
+                         {"version":1,"writtenAt":"2026-12-21T03:00:00Z","materialChanges":["Products","Fees"],"changeNote":null}]}
+            """);
+        api.Enqueue(HttpStatusCode.OK, """
+            {"version":1,"writtenAt":"2026-12-21T03:00:00Z","changeNote":null,
+             "sections":[{"section":"Products","stage":"NatureAndScope","text":"Our own portfolios.","changedIn":1}]}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var current = await platform.GetDisclosureStatementAsync(TenantId);
+        var first = await platform.GetDisclosureStatementVersionAsync(TenantId, 1);
+        await platform.WriteDisclosureStatementAsync(
+            TenantId, new DisclosureStatementInput(2, [new DisclosureSectionInput("Products", "Our own portfolios.")], ["Products"], null));
+
+        api.Requests.Count.ShouldBe(3);
+        AssertRequest(api.Requests[0], "GET", $"/tenants/{TenantId}/disclosure-statement");
+        AssertRequest(api.Requests[1], "GET", $"/tenants/{TenantId}/disclosure-statement/versions/1");
+        AssertRequest(api.Requests[2], "PUT", $"/tenants/{TenantId}/disclosure-statement");
+        (current.Version, current.WrittenAt, current.ChangeNote)
+            .ShouldBe((2, new DateTimeOffset(2027, 3, 10, 1, 50, 0, TimeSpan.Zero), "The fee rises."));
+        current.Sections.ShouldBe(
+        [
+            new DisclosureSectionItem("Products", "NatureAndScope", "Our own portfolios.", 1),
+            new DisclosureSectionItem("Fees", "NatureAndScope", "No fee for the advice.", 2),
+            new DisclosureSectionItem("Duties", "Advice", null, null)
+        ]);
+        var schedule = current.AdvisoryFeeSchedules!.ShouldHaveSingleItem();
+        (schedule.Currency, schedule.EffectiveFrom).ShouldBe(("NZD", new DateOnly(2026, 1, 18)));
+        schedule.Bands.ShouldBe([new DisclosureFeeBandItem(0m, 1m), new DisclosureFeeBandItem(500_000m, 0.75m)]);
+        current.Versions!.Select(version => (version.Version, string.Join(",", version.MaterialChanges), version.ChangeNote))
+            .ShouldBe([(2, "Fees", "The fee rises."), (1, "Products,Fees", null)]);
+        (first.Version, first.AdvisoryFeeSchedules, first.Versions).ShouldBe((1, null, null));
+        api.Requests[2].Body.ShouldBe(
+            """{"replaces":2,"sections":[{"section":"Products","text":"Our own portfolios."}],"materialChanges":["Products"],"changeNote":null}""");
+    }
+
     /// <summary>Back-office-advice BO-A12: every portfolio of the tenant, page after page, with its suited
     /// profiles.</summary>
     [Test]

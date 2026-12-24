@@ -96,6 +96,10 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(new { name, rowVersion, adviceReview }, Json), cancellationToken);
 
+    public Task UpdateTenantDisclosureAsync(
+        Guid id, string name, string rowVersion, DisclosureSettingsItem disclosure, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         ReadAsync<RiskQuestionnaireItem>(HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire", json: null, cancellationToken);
 
@@ -122,6 +126,18 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Put, $"/tenants/{tenantId}/projection-assumptions", JsonSerializer.Serialize(assumptions, Json), cancellationToken);
+
+    public Task<DisclosureStatementItem> GetDisclosureStatementAsync(
+        Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new DisclosureStatementItem(0, null, null, []));
+
+    public Task<DisclosureStatementItem> GetDisclosureStatementVersionAsync(
+        Guid tenantId, int number, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new DisclosureStatementItem(0, null, null, []));
+
+    public Task WriteDisclosureStatementAsync(
+        Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 
     public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
