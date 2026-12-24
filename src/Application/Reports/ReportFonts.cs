@@ -6,10 +6,11 @@ namespace MyWealthV2.Application.Reports;
 
 /// <summary>
 /// The fonts of every PDF report: Lato, which QuestPDF carries, and behind it Noto Sans SC Regular and Bold (the subset
-/// fonts of Noto CJK, SIL Open Font License 1.1, <c>Reports/Fonts</c>), embedded in this assembly, for a name or a memo in Chinese or Japanese characters. QuestPDF
-/// refuses text with a glyph none of its fonts has, so without it a report that prints such a name is not made. Korean
-/// Hangul is in neither font. The font is registered once per process, from the assembly, so that <c>webapi</c>,
-/// <c>worker</c> and the tests draw the same glyphs whatever is installed on the machine.
+/// fonts of Noto CJK, SIL Open Font License 1.1, <c>Reports/Fonts</c>), embedded in this assembly, for a name or a memo in Chinese or Japanese characters. A character
+/// that neither has, such as Korean Hangul, an emoji or the bullet of a list from Word, prints as a small box with a question mark: by default
+/// QuestPDF would refuse the whole text, and one pasted character would stop the report for good. The font is registered once
+/// per process, from the assembly, so that <c>webapi</c>, <c>worker</c> and the tests draw the same glyphs whatever is
+/// installed on the machine.
 /// </summary>
 public static class ReportFonts
 {
@@ -28,6 +29,7 @@ public static class ReportFonts
             FontManager.RegisterFontFromStream(font);
         }
 
+        QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
         return true;
     }, LazyThreadSafetyMode.ExecutionAndPublication);
 
