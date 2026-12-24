@@ -109,7 +109,7 @@ Unchanged. A ComplianceOfficer opens the tab and the page of an assessment; they
 | --- | --- | --- |
 | `GET C/fact-find` | The tab; the form | The whole item, with `missing`, `totals` and `netWorth` |
 | `PUT C/fact-find` | "Save" of the form | The whole document, with the `rowVersion` of the read |
-| `GET C/risk-profile` | The tab | `current`, `assessments`, `currentQuestionnaireVersion` |
+| `GET C/risk-profile` | The tab; the page of an assessment, for a person who may write | `current`, `assessments`, `currentQuestionnaireVersion`. The page reads it for the sentences of the dialog "Withdraw" (AV20) |
 | `GET C/risk-profile/assessments/{assessmentId}` | The page of an assessment | |
 | `GET T/risk-questionnaire` | The form of an assessment | The current version |
 | `GET C/risk-profile/assessments/{assessmentId}`, then `GET T/risk-questionnaire/versions/{number}` | The form with `?from=` | The withdrawn assessment and the version it answered; the current version is not read |
@@ -231,6 +231,15 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 "Withdraw" opens a dialog with a required note and the sentences "Withdraw an assessment that was recorded by mistake: for the wrong customer, with a wrong answer, or twice. It stays on the file as withdrawn, and the customer no longer reads it. A withdrawal cannot be taken back." It sends the withdrawal, then reads the assessment again. A 400 `errors.Status` shows the server's sentence in the dialog, and any other failure "The request failed."; the dialog and the note stay (AV14).
 
+Under those sentences the dialog says what the withdrawal leads to (AV20), from the assessments of the Customer in the order of the read, which is the order the current one is taken in (risk-profiles R27, R29):
+
+- For the current assessment, when another one is in force: "After this, the customer's risk profile is <profile>, from the assessment of <day>.", with the first assessment of the read that is in force and is not this one.
+- For the current assessment, when no other is in force: "After this, the customer has no risk profile."
+- For an assessment that is not the current one: "The customer's risk profile does not change: it does not come from this assessment."
+- Always: 'To correct it, withdraw it and then choose "Record again": the form opens with these answers.'
+
+While the assessments are not read, the dialog shows the last sentence alone. The sentences say what the server will work out; they stop nothing.
+
 ---
 
 ## Server part
@@ -272,6 +281,7 @@ Tests: `RichSeeding/RichSeedAdvicePlanTests` of `Application.UnitTests` for what
 | AV17 | No page of this cut holds the words "suitable", "appropriate", "valid" or "risk rating", and no part, departure or mark is drawn in a tone of attention. |
 | AV18 | The server part: the rich seed (S1), by its test. |
 | AV19 | The page of a withdrawn assessment offers "Record again" to a person who may write. The form then reads that assessment and the version it answered, opens with its day, its answers and its note and with no profile set, says which assessment it records again, and sends the number of that version to the preview and to the record. A 400 `errors.QuestionnaireVersion` shows the sentence about the day and no button for new questions; "Cancel" returns to the page of the withdrawn assessment; an assessment in force gets the sentence and no form. |
+| AV20 | The dialog "Withdraw" says what the risk profile of the Customer is after the withdrawal: the profile and the day of the next assessment in force, that the Customer has none, or that it does not change for an assessment that is not the current one; and how to record the assessment again. A ComplianceOfficer, who has no dialog, sends no read for it. |
 
 ---
 
@@ -287,6 +297,7 @@ The portal tests of `src/AdviserPortal` are the executable form of the rows.
 | AV10–AV13 | `features/advice/AssessmentFormPage.test.tsx`, with the starting questionnaire and with a written one |
 | AV14 | `features/advice/AssessmentPage.test.tsx` |
 | AV19 | `features/advice/AssessmentPage.test.tsx`, `AssessmentFormPage.test.tsx` |
+| AV20 | `features/advice/AssessmentPage.test.tsx` |
 | AV15 | `app/complianceOfficer.test.tsx` |
 | AV16 | `features/advice/AdviceBrowser.test.tsx` |
 | AV17 | `features/advice/adviceWords.test.ts`, which reads the sources of `features/advice` for the words and the tones |
@@ -375,4 +386,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | "The form of the fact find" and AV7: after a 409 the person chooses which version to write on. AV14: the dialog stays open when its request failed. Found by the review of the advice items |
 | 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md): "The tab Advice", a fourth section, Disclosure, drawn by that file. AV1 and "Calls": the tab sends the read of the disclosure too. Accepted, not landed |
 | 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md): the fourth section landed as written |
-| 2026-12-24 | [risk-profiles.md](../features/risk-profiles.md) R19, R21: "Routes", "Calls", "The form that records an assessment", "The page of one assessment" and AV19: a withdrawn assessment is recorded again from its page, on the version of the questionnaire it answered, with its day, its answers and its note. Found by the review of the advice items. Accepted and landed |
+| 2026-12-24 | [risk-profiles.md](../features/risk-profiles.md) R19, R21: "Routes", "Calls", "The form that records an assessment", "The page of one assessment" and AV19: a withdrawn assessment is recorded again from its page, on the version of the questionnaire it answered, with its day, its answers and its note. "The page of one assessment" and AV20: the dialog "Withdraw" says what the risk profile is after the withdrawal. Found by the review of the advice items. Accepted and landed |
