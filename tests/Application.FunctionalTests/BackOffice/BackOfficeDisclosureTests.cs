@@ -176,6 +176,77 @@ public partial class BackOfficePageTests
         Text(starting).ShouldNotContain("Turn this on for");
     }
 
+    /// <summary>BO-DS10, BO-DS11: the form opens with the texts of the current version and nothing ticked, each section with its name
+    /// and its line.</summary>
+    [Test]
+    public async Task DisclosureStatementNew_OpensWithTheTextsOfTheCurrentVersion()
+    {
+        var reads = _api.DisclosureStatementReads.Count;
+
+        var body = await GetDisclosureAsync(OwnAdviceTenantId, "new");
+
+        _api.DisclosureStatementReads.Skip(reads).ShouldBe([(OwnAdviceTenantId, null)]);
+        var text = Text(body);
+        InOrder(text, "New version of the disclosure statement", "North Advisory",
+            "These are the firm's own words, and a customer reads them as they are written here. The platform does not check what a text says. The line under each section says what the section is for, as the platform reads the regulations. It is no advice about what a firm must write.",
+            FirstStage,
+            "Products and providers", "The types of financial advice products the firm gives advice about. When it advises on the products of particular providers only: that it does, and who they are.",
+            "Limits of the advice", "The material limits or restrictions on the nature and scope of the advice.",
+            "Reliability events of the firm", "Each reliability event that happened to the firm, with its date. Leave it empty when the firm states none.",
+            "Fees", "The fees, expenses and other amounts a customer will or may pay for the advice: when, how much or how it is worked out, the terms of payment, and that acting on the advice will or may cost fees. Do not type the advisory fee rates: they are read from the fee schedules.",
+            "Conflicts of interest and incentives", "Each conflict of interest and the steps taken to manage it. Each commission or other incentive: when it is given, by whom and to whom, its amount or value, and the steps taken.",
+            SecondStage,
+            "Complaints and dispute resolution", "How to complain, an overview of the firm's complaints process, and its dispute resolution scheme with its name, its contact details and that it is free and independent.",
+            "Duties", "The duties that bind the firm and the people who advise for it.",
+            "What this version changes", "In words that a person of the firm could say to a customer. An adviser sees it beside each section that reads as changed.");
+        DisclosureSections(body).ShouldBe(["Products", "Limits", "Reliability", "Fees", "Conflicts", "Complaints", "Duties"]);
+        TextArea(body, "text-Products").ShouldBe(DisclosureStatementDocuments.Products);
+        TextArea(body, "text-Fees").ShouldBe(DisclosureStatementDocuments.NewFees);
+        TextArea(body, "text-Reliability").ShouldBeEmpty();
+        TextArea(body, "change-note").ShouldBeEmpty();
+        foreach (var section in DisclosureSections(body))
+        {
+            var checkbox = Field(body, $"material-{section}");
+            checkbox.ShouldNotContain(" checked");
+            checkbox.Contains(" disabled").ShouldBe(section == "Reliability", section);
+        }
+
+        Regex.Count(text, "Tick a section when a customer who was given it before should be given it again.").ShouldBe(1);
+        Text(DisclosureSection(body, "Products")).ShouldContain("when what the text points at has changed, such as the fee schedule.");
+        Text(DisclosureSection(body, "Reliability")).ShouldContain("4,000 characters left");
+        text.ShouldContain("1,000 characters left");
+        text.ShouldNotContain("A first text always counts as a change.");
+        text.ShouldNotContain("Nothing is changed.");
+    }
+
+    [Test]
+    public async Task DisclosureStatementNew_ForAFirmWithNone_OpensEmpty()
+    {
+        var body = await GetDisclosureAsync(TenantId, "new");
+
+        foreach (var section in new[] { "Products", "Limits", "Reliability", "Fees", "Conflicts", "Complaints", "Duties" })
+        {
+            TextArea(body, $"text-{section}").ShouldBeEmpty();
+            Field(body, $"material-{section}").ShouldContain(" disabled");
+        }
+    }
+
+    [Test]
+    public async Task DisclosureStatementNew_OfATenantNotFound_ShowsTheFailure()
+    {
+        var body = await GetDisclosureAsync(UnknownDueDiligenceTenantId, "new");
+
+        body.ShouldContain("Tenant not found.");
+        body.ShouldNotContain("data-field=");
+    }
+
+    private static string TextArea(string markup, string field)
+    {
+        var match = Regex.Match(markup, $"<textarea[^>]*data-field=\"{field}\"[^>]*>(.*?)</textarea>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue($"no text area {field}");
+        return match.Groups[1].Value;
+    }
+
     private async Task<string> GetDisclosureAsync(Guid tenantId, string page) =>
         WebUtility.HtmlDecode(await GetAsync($"/tenants/{tenantId}/advice/disclosure-statement/{page}"));
 

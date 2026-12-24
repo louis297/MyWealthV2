@@ -35,6 +35,9 @@ public static class DisclosureText
     public const string NoLongerCurrent =
         "This version is no longer the current one. The disclosure lines that name it still read by it.";
 
+    /// <summary>How many characters are left, or how many are too many.</summary>
+    public static string Left(int left) => "";
+
     /// <summary>BO-DS7: asked before a Save that turns the setting on.</summary>
     public static string TurnOnQuestion(string tenant) =>
         $"Turn this on for {tenant}? From then the people of the firm can give an advice record only after the firm's disclosure. Check with the firm that it records its disclosure on the platform, and that each of its advisers has an adviser statement: a TenantAdmin of the firm writes those in the Adviser Portal, and the Back Office does not read them.";
