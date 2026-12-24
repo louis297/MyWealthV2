@@ -162,6 +162,26 @@ public class SaveCustomerFactFindTests : TestBase
     }
 
     [Test]
+    public async Task TwoLaterWritesAtOnce_WithOneRowVersion_StoreOne_AndTheOtherGets409()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var id = world.Customer.PublicId;
+        var body = FullBody();
+        body.Remove("goals");
+        body["rowVersion"] = RowVersionOf(await SaveAsync(token, id, body));
+        body["situation"]!["lines"]!.AsArray().Add(Line("Asset", "Boat", 12000m));
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => PutAsync(token, id, (JsonObject)body.DeepClone())));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
+        foreach (var refused in answers.Where(answer => answer.StatusCode != HttpStatusCode.NoContent))
+        {
+            await ShouldBeStale(refused);
+        }
+    }
+
+    [Test]
     public async Task ARefusedValue_Returns400_AtEachKey_AndStoresNothing()
     {
         var world = await NominatedWorld.CreateAsync();

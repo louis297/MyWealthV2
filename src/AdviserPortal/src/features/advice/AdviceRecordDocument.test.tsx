@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdviceRecord } from "@/features/advice/adviceRecordsApi";
 import { admin, advicePath, adviser, officer } from "@/test/advice";
 import { givenId, givenRecord, openId, openRecord, recordRoute, recordsPath, recordWorld, renderRecords, withdrawnRecord, withdrawnRecordId } from "@/test/adviceRecords";
@@ -30,6 +30,53 @@ describe("the document of an advice record (adviser-portal-advice-records AR27, 
     const shown = await part();
     expect(shown.getByText(words)).toBeInTheDocument();
     expect(shown.queryAllByRole("button", { name: "Make the document" })).toHaveLength(button ? 1 : 0);
+  });
+
+  describe("while the platform makes it", () => {
+    const at = Date.parse(givenRecord().given!.at);
+    const readsOf = (requests: Request[]) => requestsTo(requests, "GET", `${recordsPath}/${givenId}`).length;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(at + 1_000);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("says so just after the give, before the server knows of a file, and reads again until it is there", async () => {
+      const world = recordWorld([givenRecord({ document: null })]);
+      const { requests } = renderRecords(admin(), recordRoute(givenId), world);
+
+      const shown = await part();
+      expect(shown.getByText("Being made")).toBeInTheDocument();
+      expect(shown.queryByRole("button")).not.toBeInTheDocument();
+
+      world.records = [givenRecord({ document: documentOf("Running") })];
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(readsOf(requests)).toBe(2);
+      expect(shown.getByText("Being made")).toBeInTheDocument();
+
+      world.records = [givenRecord({ document: documentOf("Succeeded") })];
+      await act(() => vi.advanceTimersByTimeAsync(5_100));
+      expect(shown.getByRole("button", { name: "Advice document (PDF)" })).toBeInTheDocument();
+
+      const before = readsOf(requests);
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(readsOf(requests)).toBe(before);
+    });
+
+    it("says that there is none, with the button, two minutes after the give, and stops reading", async () => {
+      const { requests } = renderRecords(admin(), recordRoute(givenId), recordWorld([givenRecord({ document: null })]));
+
+      const shown = await part();
+      expect(shown.getByText("Being made")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(125_000));
+
+      expect(shown.getByText(none)).toBeInTheDocument();
+      expect(shown.getByRole("button", { name: "Make the document" })).toBeInTheDocument();
+      const before = readsOf(requests);
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(readsOf(requests)).toBe(before);
+    });
   });
 
   it.each([documentOf("Failed"), null])("has no button for a ComplianceOfficer", async (document) => {

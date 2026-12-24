@@ -284,9 +284,10 @@ public class SaveCustomerFactFindCommandHandler(IApplicationDbContext db, ICurre
         {
             throw new ConcurrencyException();
         }
-        catch (Common.Exceptions.ValidationException) when (stored is null)
+        catch (Common.Exceptions.ValidationException)
         {
-            // Another first write won the race on the Customer's one fact find (R4).
+            // Another write won the race: on the Customer's one fact find (R4), or on the place of a line or a goal, whose row is
+            // written before the fact find's own token is compared (R26).
             throw new ConcurrencyException();
         }
     }

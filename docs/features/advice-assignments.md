@@ -574,7 +574,7 @@ Two glossary terms are new, in [glossary.md](../glossary.md): **Advice link (of 
 ### Found while building
 
 - **An assign by a SystemAdmin failed before this slice.** The proposal kept the SystemAdmin as the person who proposed it, and that column takes only a person of the Tenant, so the assign and `POST /accounts/{id}/rebalance` answered 500. A proposal of a SystemAdmin now names nobody (rebalances §8.1).
-- **Two locks, in one order.** An assign and a link lock the account, and then the Tenant when they name a recommendation, so that two accounts cannot take the same recommendation for a new account at the same moment (R7). Nothing that locks the Tenant first locks an account.
+- **The locks, in one order.** An assign locks the portfolio first (portfolios R33, 2026-12-24). An assign and a link lock the account, and then the Tenant when they name a recommendation, so that two accounts cannot take the same recommendation for a new account at the same moment (R7). Nothing that locks the Tenant first locks an account.
 - **An `adviceNote` of any value needs `advice.manage`**, an empty one too. Leaving the field out is how a caller names nothing.
 - **`replaced` is `false` for a withdrawn record**, as in the lists of the advice records: a record that is not `Given` is not replaced. Its status says why it is not in force.
 - **The name of a recommended portfolio is that of today**, as is that of the assigned one. The advice record keeps the name it had when it was given.

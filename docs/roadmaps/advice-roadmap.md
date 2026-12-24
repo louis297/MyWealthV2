@@ -49,7 +49,7 @@ related:
 
 # Advice roadmap
 
-This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §14. Its ten items in an order, the fact find (AD1), the risk profile (AD2), what a portfolio is for (AD3), the advice record (AD4), an assignment that follows advice (AD5), the pages of those five (AD6), disclosure (AD7), the advice document (AD8), the projection of a goal (AD9) and the review of advice (AD10), are built. Of its eight candidates none is.
+This document plans what the platform keeps so that a firm can show what it advised a Customer to do and why the advice suited that Customer. It opens the row "Advice documents / SoA" of [function-plan.md](../function-plan.md) §7 and what was the direction §14 of [future-plans.md](../future-plans.md) until every item of its order had landed. Its ten items in an order, the fact find (AD1), the risk profile (AD2), what a portfolio is for (AD3), the advice record (AD4), an assignment that follows advice (AD5), the pages of those five (AD6), disclosure (AD7), the advice document (AD8), the projection of a goal (AD9) and the review of advice (AD10), are built. Of its eight candidates none is.
 
 Today an Adviser assigns a model portfolio to a Custodial account, and the platform trades the account towards it. Nothing says what the Customer wants the money for, how much risk the Customer can bear, why this portfolio and not another, or what the Customer was told. A firm that gives financial advice must be able to show all of that later, for each Customer. This plan adds the record of what the firm learned about a Customer for its advice, the risk profile, the advice itself with its reasons, what the Customer was given, and the look at the advice again while the Customer stays.
 
@@ -422,7 +422,7 @@ Each step depends only on earlier steps.
 | 7 | AD7 disclosure | — | [features/advice-disclosure.md](../features/advice-disclosure.md) | accepted (2026-12-23); landed 2026-12-23. Its twenty-four points confirmed as recommended. It refines the item in four places (its points 1 to 4). Its pages need portal specs |
 | 8 | AD8 the advice document | "Advice documents / SoA" of function-plan §7, as a document | [features/advice-document.md](../features/advice-document.md) | accepted (2026-12-23); landed 2026-12-23. Its twenty-two points confirmed as recommended. It refines the plan in three places (its points 3, 15 and 16) |
 | 9 | AD9 the projection of a goal | — | [features/goal-projections.md](../features/goal-projections.md) | accepted (2026-12-23); landed 2026-12-23. Its twenty-six points confirmed as recommended. It refines the plan in three places (its points 10, 15 and 18) |
-| 10 | AD10 review of advice | future-plans §14 | [features/advice-review.md](../features/advice-review.md) | accepted (2026-12-24); landed 2026-12-24. Its twenty-eight points confirmed as recommended. It refines the item in three places (its points 6, 11, 12 and 14) |
+| 10 | AD10 review of advice | §14 of future-plans, as it was | [features/advice-review.md](../features/advice-review.md) | accepted (2026-12-24); landed 2026-12-24. Its twenty-eight points confirmed as recommended. It refines the item in three places (its points 6, 11, 12 and 14) |
 
 AD2 can run beside AD1. AD9 can run at any point after AD2. AD7 can change places with AD8. The candidates get a step when one is chosen.
 

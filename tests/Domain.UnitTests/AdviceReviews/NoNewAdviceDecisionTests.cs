@@ -26,8 +26,11 @@ public class NoNewAdviceDecisionTests
         AdviceReviewReason.RaiseByPerson(Tenant, customer, Alex, "Raised.", At.AddDays(-1));
 
     private static NoNewAdviceDecision Decide(
-        IReadOnlyCollection<AdviceReviewReason> reasons, string? note = "Nothing changed.", bool hasAdviceLookedAt = true) =>
-        NoNewAdviceDecision.Decide(Tenant, Customer, Alex, Closer, note, At, reasons, hasAdviceLookedAt, 30, 40);
+        IReadOnlyCollection<AdviceReviewReason> reasons, string? note = "Nothing changed.", bool hasAdviceLookedAt = true,
+        AdviceReviewReason? stillNotInForce = null) =>
+        NoNewAdviceDecision.Decide(
+            Tenant, Customer, Alex, Closer, note, At,
+            reasons.Select(reason => (reason, ReferenceEquals(reason, stillNotInForce))).ToList(), hasAdviceLookedAt, 30, 40);
 
     [Test]
     public void ADecision_KeepsThePerson_TheNote_AndWhatTheyHadInFrontOfThem_AndClosesItsReasons()
@@ -71,6 +74,20 @@ public class NoNewAdviceDecisionTests
         open.Status.ShouldBe(AdviceReviewReasonStatus.Open);
         Decide([.. Enumerable.Range(0, 49).Select(_ => ByHand()), open]);
         open.Status.ShouldBe(AdviceReviewReasonStatus.Closed);
+    }
+
+    [Test]
+    public void AnAccountOnAdviceThatIsStillNotInForce_IsRefused_AndClosesNothing()
+    {
+        var account = AdviceReviewReason.RaiseAdviceNotInForce(Tenant, Customer, 20, 50, "{}", At.AddDays(-1));
+        var other = Scheduled();
+
+        Should.Throw<DomainException>(() => Decide([other, account], stillNotInForce: account)).Message.ShouldBe(
+            "An account that follows advice no longer in force is settled on the account: link it to advice in force, or say there why it follows none.");
+
+        (other.Status, account.Status).ShouldBe((AdviceReviewReasonStatus.Open, AdviceReviewReasonStatus.Open));
+        Decide([other, account]);
+        account.Status.ShouldBe(AdviceReviewReasonStatus.Closed);
     }
 
     [Test]

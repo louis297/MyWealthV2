@@ -29,6 +29,10 @@ import { sent } from "@/test/dueDiligence";
 
 const newPath = `${advicePath}/records/new`;
 const editPath = recordRoute(openId, "/edit");
+const savedByAnother =
+  "Someone saved this while you were writing, so yours is not saved. Load what they saved and lose what you typed, or keep yours: the next save then replaces theirs.";
+const loadTheirs = "Load what they saved";
+const keepMine = "Keep mine";
 const savings = { id: savingsAccountId, name: "Savings", currency: "NZD" };
 
 const onCreate = (answer: () => Response) => (request: Request) =>
@@ -285,33 +289,92 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
     expect(router.state.location.pathname).toBe(newPath);
   });
 
-  it("shows the conflict notice on a 409, keeps what was typed and saves with the new row version (AR15)", async () => {
-    const world = recordWorld([openRecord()]);
-    let refused = false;
-    const { requests, router } = renderRecords(admin(), editPath, world, onSave(() => {
-      if (refused) {
-        return new Response(null, { status: 204 });
-      }
-      refused = true;
-      world.records = [openRecord({ title: "Written by another", rowVersion: "AAAAAAAAC9E=" })];
-      return problem(409, { title: "Conflict", code: "stale_row_version" });
-    }));
+  describe("a 409 of the save (AR15)", () => {
+    /** The form with "Mine" typed and refused once: another person saved a title and no recommendation in the meantime. */
+    async function refusedOnce() {
+      const world = recordWorld([openRecord()]);
+      let refused = false;
+      const rendered = renderRecords(admin(), editPath, world, onSave(() => {
+        if (refused) {
+          return new Response(null, { status: 204 });
+        }
+        refused = true;
+        world.records = [openRecord({ title: "Written by another", recommendations: [], rowVersion: "AAAAAAAAC9E=" })];
+        return problem(409, { title: "Conflict", code: "stale_row_version" });
+      }));
+      await screen.findByRole("button", { name: "Save" });
+      type("Title", "Mine");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByText(savedByAnother)).toBeInTheDocument();
+      return rendered;
+    }
 
-    await screen.findByRole("button", { name: "Save" });
-    type("Title", "Mine");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("This row changed. Reload and try again.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Title")).toHaveValue("Mine");
-    await waitFor(() => expect(requestsTo(requests, "GET", `${recordsPath}/${openId}`)).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const bodiesOf = (requests: Request[]) =>
+      Promise.all(requestsTo(requests, "PUT", `${recordsPath}/${openId}`).map((request) => request.json()));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(recordRoute(openId)));
-    const bodies = await Promise.all(requestsTo(requests, "PUT", `${recordsPath}/${openId}`).map((request) => request.json()));
-    expect(bodies.map((body) => [body.title, body.rowVersion])).toEqual([
-      ["Mine", "AAAAAAAAC2E="],
-      ["Mine", "AAAAAAAAC9E="],
-    ]);
+    it("keeps what was typed and saves nothing until the person has chosen", async () => {
+      const { requests } = await refusedOnce();
+
+      expect(screen.getByLabelText("Title")).toHaveValue("Mine");
+      await waitFor(() => expect(screen.getByRole("button", { name: loadTheirs })).toBeEnabled());
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+      fireEvent.submit(screen.getByLabelText("Title").closest("form") as HTMLFormElement);
+      expect(requestsTo(requests, "PUT", `${recordsPath}/${openId}`)).toHaveLength(1);
+    });
+
+    it("writes over the other version after Keep mine, with the row version of that one and no id that it lacks", async () => {
+      const { requests, router } = await refusedOnce();
+
+      await waitFor(() => expect(screen.getByRole("button", { name: keepMine })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: keepMine }));
+      expect(screen.queryByText(savedByAnother)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Title")).toHaveValue("Mine");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(recordRoute(openId)));
+      const [first, second] = await bodiesOf(requests);
+      expect([first.title, first.rowVersion, second.title, second.rowVersion]).toEqual(["Mine", "AAAAAAAAC2E=", "Mine", "AAAAAAAAC9E="]);
+      expect(first.recommendations[0]).toHaveProperty("id");
+      expect(second.recommendations).toHaveLength(first.recommendations.length);
+      expect(second.recommendations[0]).not.toHaveProperty("id");
+    });
+
+    it("puts the other version in the form after Load, and saves that with what is typed next", async () => {
+      const { requests, router } = await refusedOnce();
+
+      await waitFor(() => expect(screen.getByRole("button", { name: loadTheirs })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: loadTheirs }));
+      expect(screen.getByLabelText("Title")).toHaveValue("Written by another");
+      expect(screen.queryByText("Recommendation 1")).not.toBeInTheDocument();
+      expect(screen.queryByText(savedByAnother)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(recordRoute(openId)));
+      const [, second] = await bodiesOf(requests);
+      expect([second.title, second.rowVersion, second.recommendations]).toEqual(["Written by another", "AAAAAAAAC9E=", []]);
+    });
+
+    it("offers to read again when the other version could not be read", async () => {
+      let answers = false;
+      let refused = false;
+      const { requests } = renderRecords(admin(), editPath, recordWorld([openRecord()]), (request) => {
+        if (request.method === "PUT") {
+          refused = true;
+          return problem(409, { title: "Conflict", code: "stale_row_version" });
+        }
+        return refused && !answers && request.url.endsWith(`${recordsPath}/${openId}`) ? problem(500, { title: "Error" }) : undefined;
+      });
+      await screen.findByRole("button", { name: "Save" });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      const again = await screen.findByRole("button", { name: "Read it again" });
+      expect(screen.queryByRole("button", { name: keepMine })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+      answers = true;
+      fireEvent.click(again);
+      expect(await screen.findByRole("button", { name: keepMine })).toBeEnabled();
+      expect(requestsTo(requests, "PUT", `${recordsPath}/${openId}`)).toHaveLength(1);
+    });
   });
 
   it("shows the sentence and no form for a record that was given (AR15)", async () => {

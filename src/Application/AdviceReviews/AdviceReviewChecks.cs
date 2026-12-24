@@ -45,29 +45,64 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .SingleAsync(cancellationToken);
         var settings = await AdviceReviewReader.SettingsAsync(db, tenantId, cancellationToken);
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var records = await AdviceReviewReader.RecordsAsync(
-            db, tenantId, customerId, settings,
-            await AdviceReviewReader.LatestDecisionAtAsync(db, tenantId, customerId, cancellationToken),
-            cancellationToken);
+        var decision = await AdviceReviewReader.LatestDecisionAsync(db, tenantId, customerId, cancellationToken);
+        var records = await AdviceReviewReader.RecordsAsync(db, tenantId, customerId, settings, decision, cancellationToken);
         var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customerId, cancellationToken);
 
         List<AdviceReviewReason> found =
         [
             .. Scheduled(tenantId, customerId, records, today, now),
-            .. await FactFindAsync(tenantId, customerId, records, settings, now, cancellationToken),
-            .. RiskProfile(tenantId, customerId, records, assessment, settings, today, now),
+            .. await FactFindAsync(tenantId, customerId, records, decision, settings, now, cancellationToken),
+            .. RiskProfile(tenantId, customerId, records, decision, assessment, settings, today, now),
             .. await WithdrawnAsync(tenantId, customerId, records, now, cancellationToken),
             .. await AssignmentsAsync(tenantId, customerId, settings, now, cancellationToken)
         ];
 
-        // R7: once per fact, open or closed, for good.
-        var keys = (await db.AdviceReviewReasons.AsNoTracking()
-                .Where(reason => reason.CustomerId == customerId && reason.FactKey != null)
-                .Select(reason => new { reason.Kind, reason.FactKey })
-                .ToListAsync(cancellationToken))
-            .Select(reason => (reason.Kind, reason.FactKey!))
+        var earlier = await db.AdviceReviewReasons.AsNoTracking()
+            .Where(reason => reason.CustomerId == customerId && reason.FactKey != null)
+            .Select(reason => new
+            {
+                reason.Id,
+                reason.Kind,
+                reason.FactKey,
+                reason.AdviceRecordId,
+                reason.Status,
+                ClosedByWithdrawnAdvice = db.AdviceRecords.Any(record =>
+                    record.Id == reason.ClosedByAdviceRecordId && record.Status == AdviceRecordStatus.Withdrawn)
+            })
+            .ToListAsync(cancellationToken);
+
+        // R11: one review of a record at a time, also when the months of the firm give another day now.
+        var underReview = earlier
+            .Where(reason => reason.Kind == AdviceReviewReasonKind.ScheduledReview && reason.Status == AdviceReviewReasonStatus.Open)
+            .Select(reason => reason.AdviceRecordId)
             .ToHashSet();
-        var written = found.Where(reason => keys.Add((reason.Kind, reason.FactKey!))).ToList();
+
+        // R7: once per fact, open or closed. Two closed reasons do not count: one whose closing advice was withdrawn, and an
+        // AdviceNotInForce, which nothing closes while it holds. What is found after such a one has a key that names it.
+        var keys = earlier.ToDictionary(
+            reason => (reason.Kind, reason.FactKey!),
+            reason => reason.Status == AdviceReviewReasonStatus.Closed
+                      && (reason.ClosedByWithdrawnAdvice || reason.Kind == AdviceReviewReasonKind.AdviceNotInForce)
+                ? reason.Id
+                : (int?)null);
+        var written = found
+            .Where(reason => reason.Kind != AdviceReviewReasonKind.ScheduledReview || !underReview.Contains(reason.AdviceRecordId))
+            .Where(reason =>
+            {
+                while (keys.TryGetValue((reason.Kind, reason.FactKey!), out var noLongerCounts))
+                {
+                    if (noLongerCounts is not { } id)
+                    {
+                        return false;
+                    }
+
+                    reason.Follow(id);
+                }
+
+                return true;
+            })
+            .ToList();
         foreach (var reason in written)
         {
             reason.CreatedBy = Common.Security.SystemActor.Name;
@@ -98,11 +133,12 @@ public class AdviceReviewChecks(IApplicationDbContext db)
                 AdviceSnapshots.Write(new ScheduledReviewDetail(record.NextReviewOn.Value)), now));
 
     /// <summary>R12: the working version of the fact find is a later one than a record rests on, or the record rests on none and
-    /// the Customer has a fact find now.</summary>
+    /// the Customer has a fact find now; and nobody decided on that version since the give.</summary>
     private async Task<IEnumerable<AdviceReviewReason>> FactFindAsync(
         int tenantId,
         int customerId,
         IReadOnlyList<LookedAtRecord> records,
+        LatestDecision? decision,
         AdviceReviewSettings settings,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -122,7 +158,9 @@ public class AdviceReviewChecks(IApplicationDbContext db)
         }
 
         var working = versions.Values.Max();
+        var workingIsDecidedOn = decision?.FactFindVersionId is { } seen && versions[seen] == working;
         return records
+            .Where(record => !(workingIsDecidedOn && decision!.LookedAt(record)))
             .Select(record => (Record: record, From: record.FactFindVersionId is { } kept ? versions[kept] : (int?)null))
             .Where(entry => entry.From is null || entry.From < working)
             .Select(entry => AdviceReviewReason.RaiseFactFindChanged(
@@ -130,12 +168,13 @@ public class AdviceReviewChecks(IApplicationDbContext db)
                 AdviceSnapshots.Write(new FactFindChangedDetail(entry.From, working)), now));
     }
 
-    /// <summary>R13: the risk profile is another one than a record rests on. R14: the answers are older than the firm
-    /// allows.</summary>
+    /// <summary>R13: the risk profile is another one than a record rests on, and than the one a person decided on since the give.
+    /// R14: the answers are older than the firm allows.</summary>
     private static IEnumerable<AdviceReviewReason> RiskProfile(
         int tenantId,
         int customerId,
         IReadOnlyList<LookedAtRecord> records,
+        LatestDecision? decision,
         CurrentAssessment? assessment,
         AdviceReviewSettings settings,
         DateOnly today,
@@ -144,7 +183,8 @@ public class AdviceReviewChecks(IApplicationDbContext db)
         if (settings.Names(AdviceReviewReasonKind.RiskProfileChanged))
         {
             foreach (var record in records.Where(record =>
-                         !string.Equals(record.ProfileName, assessment?.Profile, StringComparison.OrdinalIgnoreCase)))
+                         !IsProfileOfToday(record.ProfileName)
+                         && !(decision is not null && decision.LookedAt(record) && IsProfileOfToday(decision.ProfileName))))
             {
                 yield return AdviceReviewReason.RaiseRiskProfileChanged(
                     tenantId, customerId, record.Id, assessment?.Id,
@@ -162,6 +202,8 @@ public class AdviceReviewChecks(IApplicationDbContext db)
                 tenantId, customerId, assessment.Id,
                 AdviceSnapshots.Write(new RiskProfileAgeDetail(assessment.PublicId, assessment.StatedOn, dueOn)), now);
         }
+
+        bool IsProfileOfToday(string? name) => string.Equals(name, assessment?.Profile, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>R15: the assessment a record rests on was withdrawn. No setting turns it off.</summary>

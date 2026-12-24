@@ -48,6 +48,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-24 | [Future plans](future-plans.md) | note | . |
 | 2026-12-24 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/disclosure-compared-by-utc-day.md) | open | known-issues |
+| 2026-12-24 | [Known issue — advice of a former adviser meets the disclosure of the new one](known-issues/late-advice-of-former-adviser.md) | open | known-issues |
+| 2026-12-24 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-24 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-24 | [Documentation](README.md) | draft | . |
 | 2026-12-24 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
@@ -131,7 +134,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
-| 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |

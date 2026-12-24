@@ -3,7 +3,7 @@ title: Known issues
 status: draft
 language: en
 created: 2026-11-08
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Known issues
@@ -27,6 +27,8 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | [A fill in another currency stores no FX detail](order-fill-no-fx-detail.md) | open | `PostOrderFills` passes no applied rate, so a converted sale keeps no rate and its trade confirmation prints none. |
 | [A failed report is not explained or told to anyone](report-failures-not-shown.md) | open | The reason of a failure is on a batch item only; a failed scheduled run, batch item or trade document is told to nobody (reports roadmap F1). |
 | [The request log prints the values of a request declared as a record](request-log-prints-record-requests.md) | open | Three pipeline behaviours log the request with `ToString()`: a class prints its type name, a record prints every property. 121 of 246 requests are records. No password or account number is logged today; the search text of the people lists is. |
+| [A disclosure version is compared by its UTC day](disclosure-compared-by-utc-day.md) | open | A version written on a New Zealand morning counts as one of the day before, so advice of that day, recorded late, can be refused or keep `Incomplete`. The fix needs a time zone of the Tenant. |
+| [Advice of a former adviser meets the disclosure of the new one](late-advice-of-former-adviser.md) | open | The state looks at the Adviser of today, so advice recorded after a change of Adviser is refused or keeps `Incomplete`. The fix needs the Adviser of the given day. |
 
 ## Resolved
 

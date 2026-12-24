@@ -11,11 +11,20 @@ internal sealed record LookedAtRecord(
     Guid PublicId,
     string Title,
     DateOnly GivenOn,
+    DateTimeOffset GivenAt,
     int? FactFindVersionId,
     int? AssessmentId,
     string? ProfileName,
     DateOnly LastReviewedOn,
     DateOnly? NextReviewOn);
+
+/// <summary>Advice-review R31, R33: when the last no-new-advice decision of a Customer was taken, and what the person had in front
+/// of them: the version of the fact find and the name of the risk profile, each null for none.</summary>
+internal sealed record LatestDecision(DateTimeOffset At, int? FactFindVersionId, string? ProfileName)
+{
+    /// <summary>R12, R13: whether the person looked at <paramref name="record"/>, which was given before.</summary>
+    public bool LookedAt(LookedAtRecord record) => At > record.GivenAt;
+}
 
 /// <summary>Risk-profiles R27: the current assessment of a Customer.</summary>
 internal sealed record CurrentAssessment(int Id, Guid PublicId, string Profile, DateOnly StatedOn);
@@ -24,7 +33,8 @@ internal sealed record CurrentAssessment(int Id, Guid PublicId, string Profile, 
 internal static class AdviceReviewReader
 {
     /// <summary>R6: the given records of the Customer that no later given record replaces and whose latest decision is not
-    /// <c>Declined</c>.</summary>
+    /// <c>Declined</c>. A declined one that replaces an earlier record is looked at: with neither of the two, nobody would look at
+    /// the advice of the Customer again.</summary>
     public static IQueryable<AdviceRecord> LookedAt(IApplicationDbContext db, int tenantId, int customerId) =>
         db.AdviceRecords.AsNoTracking().Where(record =>
             record.TenantId == tenantId
@@ -32,8 +42,9 @@ internal static class AdviceReviewReader
             && record.Status == AdviceRecordStatus.Given
             && !db.AdviceRecords.Any(later =>
                 later.ReplacesAdviceRecordId == record.Id && later.Status == AdviceRecordStatus.Given)
-            && record.Decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id)
-                .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault() != AdviceOutcome.Declined);
+            && (record.ReplacesAdviceRecordId != null
+                || record.Decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id)
+                    .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault() != AdviceOutcome.Declined));
 
     /// <summary>R11, R33, R37: those records with their days by <paramref name="settings"/>, the one given last first.</summary>
     public static async Task<IReadOnlyList<LookedAtRecord>> RecordsAsync(
@@ -41,10 +52,10 @@ internal static class AdviceReviewReader
         int tenantId,
         int customerId,
         AdviceReviewSettings settings,
-        DateTimeOffset? latestDecisionAt,
+        LatestDecision? latestDecision,
         CancellationToken cancellationToken)
     {
-        var decidedOn = latestDecisionAt is { } at ? DateOnly.FromDateTime(at.UtcDateTime) : (DateOnly?)null;
+        var decidedOn = latestDecision is { At: var at } ? DateOnly.FromDateTime(at.UtcDateTime) : (DateOnly?)null;
         var rows = await LookedAt(db, tenantId, customerId)
             .OrderByDescending(record => record.GivenOn)
             .ThenByDescending(record => record.GivenAt)
@@ -55,6 +66,7 @@ internal static class AdviceReviewReader
                 record.PublicId,
                 record.Title,
                 GivenOn = record.GivenOn!.Value,
+                GivenAt = record.GivenAt!.Value,
                 record.FactFindVersionId,
                 record.AssessmentId,
                 record.ProfileName
@@ -65,8 +77,8 @@ internal static class AdviceReviewReader
             {
                 var lastReviewedOn = AdviceReviewSchedule.LastReviewedOn(row.GivenOn, decidedOn);
                 return new LookedAtRecord(
-                    row.Id, row.PublicId, row.Title, row.GivenOn, row.FactFindVersionId, row.AssessmentId, row.ProfileName,
-                    lastReviewedOn, AdviceReviewSchedule.NextOn(lastReviewedOn, settings.ReviewMonths));
+                    row.Id, row.PublicId, row.Title, row.GivenOn, row.GivenAt, row.FactFindVersionId, row.AssessmentId,
+                    row.ProfileName, lastReviewedOn, AdviceReviewSchedule.NextOn(lastReviewedOn, settings.ReviewMonths));
             })
             .ToList();
     }
@@ -76,12 +88,19 @@ internal static class AdviceReviewReader
         IApplicationDbContext db, int tenantId, CancellationToken cancellationToken) =>
         (await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken)).AdviceReview;
 
-    /// <summary>R33: when the last no-new-advice decision of the Customer was taken, or null.</summary>
-    public static Task<DateTimeOffset?> LatestDecisionAtAsync(
+    /// <summary>R31, R33: the last no-new-advice decision of the Customer, or null. The name of the profile stays when the
+    /// assessment was withdrawn since.</summary>
+    public static Task<LatestDecision?> LatestDecisionAsync(
         IApplicationDbContext db, int tenantId, int customerId, CancellationToken cancellationToken) =>
         db.AdviceReviewDecisions.AsNoTracking()
             .Where(decision => decision.TenantId == tenantId && decision.CustomerId == customerId)
-            .MaxAsync(decision => (DateTimeOffset?)decision.DecidedAt, cancellationToken);
+            .OrderByDescending(decision => decision.DecidedAt).ThenByDescending(decision => decision.Id)
+            .Select(decision => new LatestDecision(
+                decision.DecidedAt,
+                decision.FactFindVersionId,
+                db.RiskProfileAssessments.Where(row => row.Id == decision.AssessmentId)
+                    .Select(row => row.Profile.Name).FirstOrDefault()))
+            .FirstOrDefaultAsync(cancellationToken);
 
     /// <summary>Risk-profiles R27: the assessment in force with the latest stated day, then the last recorded; or null.</summary>
     public static Task<CurrentAssessment?> AssessmentAsync(

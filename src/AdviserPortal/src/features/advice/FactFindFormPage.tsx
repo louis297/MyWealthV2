@@ -1,17 +1,18 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { ConflictNotice, FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Muted, Section, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
-import { useGetFactFindQuery, useSaveFactFindMutation } from "@/features/advice/adviceApi";
+import { type FactFind, useGetFactFindQuery, useSaveFactFindMutation } from "@/features/advice/adviceApi";
 import { CurrencySelect } from "@/features/advice/CurrencySelect";
 import { importances, lineKinds } from "@/features/advice/adviceLabels";
 import { adviceRoute, today, WritersOnly } from "@/features/advice/adviceParts";
 import {
   bodyOf,
   draftOf,
+  draftOver,
   emptyDraft,
   type FactFindDraft,
   type GoalDraft,
@@ -23,6 +24,7 @@ import {
   newLine,
   type PartName,
 } from "@/features/advice/factFindWrite";
+import { SavedByAnother } from "@/features/advice/SavedByAnother";
 import { ChoiceBox, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 
@@ -142,12 +144,16 @@ function FactFindForm({ customerId }: { customerId: string }) {
   const currency = useAppSelector((state) => state.session.tenant?.reportingCurrency ?? "");
   const read = useGetFactFindQuery(customerId, { skip: !customerId, refetchOnMountOrArgChange: true });
   const [save, saving] = useSaveFactFindMutation();
+  // The version the person writes on. A later read takes its place only when they say so, so a save never carries the row
+  // version of something they were not told about.
+  const [factFind, setFactFind] = useState<FactFind | null>(null);
   const [draft, setDraft] = useState<FactFindDraft | null>(null);
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [conflict, setConflict] = useState(false);
 
   // From the read this form sent, never from the one the tab left behind: the row version of the save is its own.
   if (read.data && !read.isFetching && draft === null) {
+    setFactFind(read.data);
     setDraft(draftOf(read.data, currency));
   }
 
@@ -182,15 +188,24 @@ function FactFindForm({ customerId }: { customerId: string }) {
     change("goals", { items: goals.items.map((goal) => (goal.key === key ? { ...goal, ...patch } : goal)) });
   }
 
+  /** AV7: after a 409, the version to write on is the other one, with what was typed or with what it holds. */
+  function choose(next: (saved: FactFind) => FactFindDraft) {
+    if (read.data) {
+      setFactFind(read.data);
+      setDraft(next(read.data));
+      setProblems(noProblems);
+      setConflict(false);
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!read.data || !draft) {
+    if (!factFind || !draft || conflict) {
       return;
     }
-    setConflict(false);
     setProblems(noProblems);
     try {
-      await save({ customerId, body: bodyOf(read.data, draft) }).unwrap();
+      await save({ customerId, body: bodyOf(factFind, draft) }).unwrap();
       void navigate(adviceRoute(customerId));
     } catch (error: unknown) {
       if (isConflict(error)) {
@@ -205,7 +220,13 @@ function FactFindForm({ customerId }: { customerId: string }) {
   const errors = problems.fields;
   return (
     <Section title="Edit the fact find">
-      {conflict ? <ConflictNotice /> : null}
+      {conflict ? (
+        <SavedByAnother
+          read={read}
+          onLoad={() => choose((saved) => draftOf(saved, currency))}
+          onKeep={() => choose((saved) => draftOver(draft, saved))}
+        />
+      ) : null}
       <Messages messages={problems.general} />
       <Card>
         <CardContent>
@@ -326,7 +347,7 @@ function FactFindForm({ customerId }: { customerId: string }) {
               ) : null}
             </FormPart>
             <FormActions>
-              <Button type="submit" disabled={saving.isLoading}>
+              <Button type="submit" disabled={conflict || saving.isLoading}>
                 Save
               </Button>
               <Button type="button" variant="outline" onClick={() => void navigate(adviceRoute(customerId))}>

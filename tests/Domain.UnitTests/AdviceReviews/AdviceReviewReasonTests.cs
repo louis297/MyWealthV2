@@ -41,6 +41,17 @@ public class AdviceReviewReasonTests
     }
 
     [Test]
+    public void AReasonOfAFactThatCameBack_NamesTheLastReasonThatNoLongerCounts_InItsKey()
+    {
+        var reason = AdviceReviewReason.RaiseScheduledReview(Tenant, Customer, 20, new DateOnly(2028, 3, 11), Detail, At);
+
+        Should.NotThrow(() => reason.Follow(7));
+        reason.FactKey.ShouldBe("20:2028-03-11:after:7");
+        reason.Follow(9);
+        reason.FactKey.ShouldBe("20:2028-03-11:after:9");
+    }
+
+    [Test]
     public void AChangedFactFind_IsAboutTheRecord_AndKeyedByItAndTheWorkingVersion()
     {
         ShouldBeOfTheCheck(

@@ -271,6 +271,43 @@ describe("the form No new advice (adviser-portal-advice-records AR37)", () => {
     await waitFor(() => expect(requestsTo(requests, "GET", factFindPath)).toHaveLength(2));
   });
 
+  it("does not tick an account on advice no longer in force, and says where that one is settled", async () => {
+    const notInForce = accountReason({ id: "n1", kind: "AdviceNotInForce", adviceRecord: adviceReason().adviceRecord });
+    const { requests } = renderReview(
+      adviceReviewRead({ reasons: [adviceReason(), notInForce] }),
+      answers("decisions", () =>
+        problem(400, { title: "Validation", errors: { Reasons: ["An account that follows advice no longer in force."] } }),
+      ),
+    );
+
+    const form = await section("No new advice");
+    const [review, account] = form.getAllByRole("checkbox");
+    expect(review).toBeChecked();
+    expect(account).not.toBeChecked();
+    expect(
+      form.getByText(
+        "An account that follows advice no longer in force is settled on the account: link it to advice in force, or say there why it follows none.",
+      ),
+    ).toBeInTheDocument();
+
+    // A person may tick it: the link may read something else by now, and the server says when it does not.
+    fireEvent.click(account);
+    expect(account).toBeChecked();
+    fireEvent.change(form.getByLabelText(noteLabel), { target: { value: "Sample data: nothing to change." } });
+    fireEvent.click(form.getByRole("button", record));
+    expect(await form.findByText("An account that follows advice no longer in force.")).toBeInTheDocument();
+    expect(await sentBody(requests, "POST", `${adviceReviewPath}/decisions`)).toEqual({
+      reasons: [adviceReason().id, "n1"],
+      note: "Sample data: nothing to change.",
+    });
+  });
+
+  it("says nothing about accounts while no such reason is open", async () => {
+    renderReview();
+
+    expect((await section("No new advice")).queryByText(/is settled on the account/)).not.toBeInTheDocument();
+  });
+
   it("asks for the note before it sends", async () => {
     const { requests } = renderReview();
 

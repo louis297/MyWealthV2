@@ -1,10 +1,10 @@
 import { type FormEvent, useId, useState } from "react";
-import { Messages, Section } from "@/components/portal";
+import { Messages, Muted, Section } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { type AdviceReviewRead, type AdviceReviewReason, useDecideNoNewAdviceMutation } from "@/features/adviceReview/adviceReviewApi";
 import { adviceReasonWords } from "@/features/adviceReview/adviceReviewLabels";
-import { ChoiceBox, TextAreaField, toggle } from "@/features/dueDiligence/formFields";
+import { ChoiceBox, TextAreaField } from "@/features/dueDiligence/formFields";
 import { FieldMessages, isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 
 /** advice-review R29: a decision names at most 50 reasons, with a note of at most 2,000 characters. */
@@ -23,13 +23,14 @@ function listedWords(reason: AdviceReviewReason) {
 export function NoNewAdviceForm({ customerId, review }: { customerId: string; review: AdviceReviewRead }) {
   const id = useId();
   const [decide, deciding] = useDecideNoNewAdviceMutation();
-  // The reasons a person took the tick from; every other open reason is ticked, also one that a later read brings.
-  const [left, setLeft] = useState<string[]>([]);
+  // What a person ticked or took the tick from. Every other open reason is ticked, also one that a later read brings, but an
+  // account on advice no longer in force: a line on the account answers that one (advice-review R29).
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState("");
   const [problems, setProblems] = useState<Problems>(noProblems);
   const ticked = review.reasons
+    .filter((reason) => chosen[reason.id] ?? reason.kind !== "AdviceNotInForce")
     .map((reason) => reason.id)
-    .filter((reasonId) => !left.includes(reasonId))
     .slice(0, maxReasons);
 
   async function onSubmit(event: FormEvent) {
@@ -43,7 +44,7 @@ export function NoNewAdviceForm({ customerId, review }: { customerId: string; re
     try {
       await decide({ customerId, reasons: ticked, note: written }).unwrap();
       setNote("");
-      setLeft([]);
+      setChosen({});
     } catch (error: unknown) {
       setProblems(
         isConflict(error)
@@ -76,10 +77,16 @@ export function NoNewAdviceForm({ customerId, review }: { customerId: string; re
                       label={listedWords(reason)}
                       checked={checked}
                       disabled={!checked && ticked.length >= maxReasons}
-                      onChange={(on) => setLeft(toggle(left, reason.id, !on))}
+                      onChange={(on) => setChosen({ ...chosen, [reason.id]: on })}
                     />
                   );
                 })}
+                {review.reasons.some((reason) => reason.kind === "AdviceNotInForce") ? (
+                  <Muted>
+                    An account that follows advice no longer in force is settled on the account: link it to advice in force, or
+                    say there why it follows none.
+                  </Muted>
+                ) : null}
               </fieldset>
             )}
             <FieldMessages messages={problems.fields.Reasons} />

@@ -21,7 +21,8 @@ export function isNotFound(error: unknown) {
 
 /**
  * Splits a problem into the messages of the fields `fieldNames` names and the rest. `errors.Status` and any other key
- * is a sentence of the form; a problem with no `errors` gives its `detail`.
+ * is a sentence of the form; a problem with no `errors` gives its `detail`. A failure that says nothing, such as a call that
+ * got no answer, gives a sentence too: what failed is never silent.
  */
 export function problemsOf(error: unknown, fieldNames: string[] = []): Problems {
   const fields: Record<string, string[]> = {};
@@ -41,7 +42,7 @@ export function problemsOf(error: unknown, fieldNames: string[] = []): Problems 
   if (!data?.errors && data?.detail) {
     general.push(data.detail);
   }
-  if (!data?.errors && !data?.detail && general.length === 0 && statusOf(error) !== undefined) {
+  if (general.length === 0 && Object.keys(fields).length === 0) {
     general.push(data?.title ?? "The request failed.");
   }
   return { fields, general };

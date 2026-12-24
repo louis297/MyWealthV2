@@ -19,6 +19,9 @@ public class NoNewAdviceDecision : BaseAuditableEntity
 
     public const string NothingToReviewMessage = "Name a reason, or give the customer advice first.";
 
+    public const string StillNotInForceMessage =
+        "An account that follows advice no longer in force is settled on the account: link it to advice in force, or say there why it follows none.";
+
     public const string NoteMessage = "Note is required and must be at most 2000 characters.";
 
     private NoNewAdviceDecision()
@@ -46,7 +49,7 @@ public class NoNewAdviceDecision : BaseAuditableEntity
     public int? AssessmentId { get; private set; }
 
     /// <summary>R29: the decision of <paramref name="by"/>, which closes each of <paramref name="reasons"/> as
-    /// <paramref name="closer"/>. With no reason it is taken only for a Customer who
+    /// <paramref name="closer"/>; an assignment on advice that is still not in force is refused. With no reason it is taken only for a Customer who
     /// <paramref name="hasAdviceLookedAt"/> (R6).</summary>
     public static NoNewAdviceDecision Decide(
         int tenantId,
@@ -55,16 +58,23 @@ public class NoNewAdviceDecision : BaseAuditableEntity
         AdviceReviewCloser closer,
         string? note,
         DateTimeOffset at,
-        IReadOnlyCollection<AdviceReviewReason> reasons,
+        IReadOnlyCollection<(AdviceReviewReason Reason, bool StillNotInForce)> reasons,
         bool hasAdviceLookedAt,
         int? factFindVersionId,
         int? assessmentId)
     {
         if (reasons.Count > MaxReasons
-            || reasons.Distinct().Count() != reasons.Count
-            || reasons.Any(reason => reason.CustomerId != customerId || reason.Status != AdviceReviewReasonStatus.Open))
+            || reasons.Select(entry => entry.Reason).Distinct().Count() != reasons.Count
+            || reasons.Any(entry =>
+                entry.Reason.CustomerId != customerId || entry.Reason.Status != AdviceReviewReasonStatus.Open))
         {
             throw new DomainException(ReasonsMessage);
+        }
+
+        // R29: a line on the account answers it, and nothing raises it again while the same line stands.
+        if (reasons.Any(entry => entry.Reason.Kind == AdviceReviewReasonKind.AdviceNotInForce && entry.StillNotInForce))
+        {
+            throw new DomainException(StillNotInForceMessage);
         }
 
         if (reasons.Count == 0 && !hasAdviceLookedAt)
@@ -89,7 +99,7 @@ public class NoNewAdviceDecision : BaseAuditableEntity
             FactFindVersionId = factFindVersionId,
             AssessmentId = assessmentId
         };
-        foreach (var reason in reasons)
+        foreach (var (reason, _) in reasons)
         {
             reason.CloseByDecision(decision, closer, at);
         }

@@ -23,9 +23,9 @@ public class GetAdviceReviewQueryHandler(IApplicationDbContext db, ICurrentUser 
             .ToListAsync(cancellationToken);
         var tenantId = customer.TenantId!.Value;
         var settings = await AdviceReviewReader.SettingsAsync(db, tenantId, cancellationToken);
-        var lastDecisionAt = await AdviceReviewReader.LatestDecisionAtAsync(db, tenantId, customer.Id, cancellationToken);
+        var lastDecision = await AdviceReviewReader.LatestDecisionAsync(db, tenantId, customer.Id, cancellationToken);
         var records = await AdviceReviewReader.RecordsAsync(
-            db, tenantId, customer.Id, settings, lastDecisionAt, cancellationToken);
+            db, tenantId, customer.Id, settings, lastDecision, cancellationToken);
         var assessment = await AdviceReviewReader.AssessmentAsync(db, tenantId, customer.Id, cancellationToken);
         var checkedAt = await db.AdviceReviewChecks.AsNoTracking()
             .Where(check => check.CustomerId == customer.Id)
@@ -36,7 +36,7 @@ public class GetAdviceReviewQueryHandler(IApplicationDbContext db, ICurrentUser 
             open.Count > 0,
             open.FirstOrDefault()?.RaisedAt,
             checkedAt,
-            lastDecisionAt,
+            lastDecision?.At,
             open.Select(view.Item).ToList(),
             records
                 .Select(record => new ReviewedAdviceRecordDto(

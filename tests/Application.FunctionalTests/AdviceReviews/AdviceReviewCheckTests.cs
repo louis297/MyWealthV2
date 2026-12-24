@@ -75,6 +75,27 @@ public partial class AdviceReviewCheckTests : TestBase
         (await RowsAsync()).ShouldBe(1);
     }
 
+    /// <summary>R11, R36: other months give another day, which says nothing new while the first review is still to be made.</summary>
+    [Test]
+    public async Task ARecordWithAnOpenScheduledReview_GetsNoSecondOne_WhenTheFirmChangesItsMonths()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        await AdviceReviewDb.SetAsync(world.Tenant, 6, null);
+        await GivenAsync(world);
+        var due = (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(6)))).ShouldHaveSingleItem();
+
+        await AdviceReviewDb.SetAsync(world.Tenant, 3, null);
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(7)))).ShouldBeEmpty();
+
+        // Once it is closed, the next day is a new fact.
+        await CreatedAsync(await AdviceHttp.Send(
+            HttpMethod.Post, DecisionsPath(world.Customer.PublicId), token,
+            new { reasons = new[] { due.PublicId }, note = "The goal and the time to it are as before." }));
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(7)))).ShouldHaveSingleItem().Kind
+            .ShouldBe(AdviceReviewReasonKind.ScheduledReview);
+    }
+
     [Test]
     public async Task ACheckOnDemand_WritesItsTime_AlsoWhenItFindsNothing_AndForACustomerWithNoAdvice()
     {
@@ -141,6 +162,27 @@ public partial class AdviceReviewCheckTests : TestBase
         Task DecideAsync(Guid record, string outcome) =>
             AdviceHttp.ActAsync(token, customer, record, "decisions", AdviceHttp.DecisionBody(outcome, decidedOn: Day(Today)))
                 .ShouldBeAsync(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>R6: the Customer stays with what they had, and the earlier record is replaced, so without the declined one nothing
+    /// would be left to look at.</summary>
+    [Test]
+    public async Task ADeclinedRecord_ThatReplacesAnEarlierOne_IsLookedAt_FromItsOwnGivenDay()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var earlier = await GivenAsync(world, "Earlier");
+        var declined = await GivenAsync(world, "Declined", earlier);
+        await AdviceHttp.ActAsync(token, customer, declined, "decisions", AdviceHttp.DecisionBody("Declined", decidedOn: Day(Today)))
+            .ShouldBeAsync(HttpStatusCode.NoContent);
+
+        var record = (await ReviewAsync(token, customer)).GetProperty("records").EnumerateArray().ShouldHaveSingleItem();
+
+        IdOf(record).ShouldBe(declined);
+        AdviceHttp.TextOf(record, "nextReviewOn").ShouldBe(Day(Today.AddMonths(12)));
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(12)))).ShouldHaveSingleItem().Kind
+            .ShouldBe(AdviceReviewReasonKind.ScheduledReview);
     }
 
     [Test]

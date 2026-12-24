@@ -145,6 +145,36 @@ public class NoNewAdviceDecisionTests : TestBase
         (await ReviewAsync(token, customer)).GetProperty("due").GetBoolean().ShouldBeTrue();
     }
 
+    /// <summary>R29: a line on the account answers such a reason, so a person cannot close it from the review while it holds.</summary>
+    [Test]
+    public async Task ADecision_DoesNotCloseAnAccountOnAdviceNoLongerInForce_UntilTheLinkReadsSomethingElse()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var account = await AdviceHttp.AccountAsync(world);
+        await AdviceHttp.FollowAsync(account, await AdviceHttp.PortfolioAsync(world.TenantAdmin.AccessToken, "Growth 80/20"));
+        var (first, recommendation) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null);
+        await AssignmentAdviceHttp.LinkAsync(token, account, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        var (later, _) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null, replaces: first);
+        await AdviceHttp.Send(HttpMethod.Post, CheckPath(customer), token, new { }).ShouldBeAsync(HttpStatusCode.NoContent);
+        var notInForce = IdOf((await ReviewAsync(token, customer)).GetProperty("reasons").EnumerateArray().ShouldHaveSingleItem());
+        var byHand = await RaiseAsync(token, customer);
+
+        await AdviceHttp.ShouldBeRefusedAsync(
+            await PostAsync(token, customer, new { reasons = new[] { byHand, notInForce }, note = DecisionNote }), "Reasons",
+            "An account that follows advice no longer in force is settled on the account: link it to advice in force, or say there why it follows none.");
+
+        (await ReviewAsync(token, customer)).GetProperty("reasons").GetArrayLength().ShouldBe(2);
+        (await DecisionsAsync()).ShouldBe(0);
+        await DecideAsync(token, customer, byHand);
+
+        // The first record is in force again, and the account follows it.
+        await AssignmentAdviceHttp.WithdrawAsync(token, customer, later);
+        await DecideAsync(token, customer, notInForce);
+        (await ReviewAsync(token, customer)).GetProperty("due").GetBoolean().ShouldBeFalse();
+    }
+
     [Test]
     public async Task ADecision_KeepsTheFactFindVersionAndTheAssessment_AndTheNextWriteStartsAnother()
     {

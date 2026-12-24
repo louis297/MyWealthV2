@@ -186,27 +186,13 @@ Question to settle when this opens: whether a valuation-only record for property
 
 ---
 
-## 14. Advice
-
-Record what a firm advises a Customer to do, and why the advice suits the Customer.
-
-Today: an Adviser assigns a model portfolio to a Custodial account, and nothing says why it suits the Customer ([features/portfolios.md](features/portfolios.md)). The due diligence record holds the purpose of the relationship, the source of funds and the activity the firm expects, for the anti-money laundering law. It holds no goal, no risk tolerance and no financial situation, and the KYC roadmap leaves suitability to a direction of its own ([kyc-roadmap.md](roadmaps/kyc-roadmap.md) §7). No advice document existed when this was recorded; the plan below says what is built since.
-
-Recorded in discussion (2026-12-22) as one of three candidates, with §15 and §16, for the next large direction after the KYC roadmap, and the one that was planned. Its plan is [advice-roadmap.md](roadmaps/advice-roadmap.md) (`note`, 2026-12-22): ten items in an order, from the fact find of a Customer to the review of advice, and eight candidates. The answers of its §8 were confirmed on 2026-12-22. Its first item, AD1, the fact find, was accepted and landed on 2026-12-22 ([features/fact-finds.md](features/fact-finds.md)). Its second, AD2, the risk profile, was accepted and landed on 2026-12-22 ([features/risk-profiles.md](features/risk-profiles.md)). Its third, AD3, what a portfolio is for, was accepted and landed on 2026-12-23 ([features/portfolio-purpose.md](features/portfolio-purpose.md)). Its fourth, AD4, the advice record, was accepted and landed on 2026-12-23 ([features/advice-records.md](features/advice-records.md)). Its fifth, AD5, an assignment that follows advice, was accepted and landed on 2026-12-23 ([features/advice-assignments.md](features/advice-assignments.md)). Its sixth, AD6, the pages, has four portal specs, accepted and landed on 2026-12-23: two for the Adviser Portal, one for the Customer Portal and one for the Back Office. Its seventh, AD7, disclosure, was accepted and landed on 2026-12-23 ([features/advice-disclosure.md](features/advice-disclosure.md)). Its eighth, AD8, the advice document, was accepted and landed on 2026-12-23 ([features/advice-document.md](features/advice-document.md)). Its ninth, AD9, the projection of a goal, was accepted and landed on 2026-12-23 ([features/goal-projections.md](features/goal-projections.md)). Its tenth and last, AD10, the review of advice, was accepted and landed on 2026-12-24 ([features/advice-review.md](features/advice-review.md)). Every item of the order is built; the candidates have no spec.
-
-The plan owns the items, the questions and the sources. The Financial Markets Conduct Act 2013, which the first version could not read, was read on 2026-12-22; what it adds to the answers is in its §8.1.
-
-This section stays until the direction lands.
-
----
-
 ## 15. A managed fund of the firm
 
 The firm runs a fund of its own: Customers hold units, and the platform works out the unit price.
 
 Today: the platform trades and holds the Instruments of the catalog for a Customer. The price of an Instrument comes from a market data connection; the platform works out no price. A fund that a Customer holds is an Instrument like any other, with a published unit price ([fif-roadmap.md](roadmaps/fif-roadmap.md) §2). The tax of a portfolio investment entity (PIE) is not built; listed PIE dividends are out of [features/dividends.md](features/dividends.md).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §16, for the next large direction. §14 was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It needs a roadmap of its own.
+Recorded in discussion (2026-12-22) as one of three candidates, with advice (§14, landed since) and §16, for the next large direction. Advice was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It needs a roadmap of its own.
 
 What it may hold:
 
@@ -236,7 +222,7 @@ A benchmark beside a return, what each holding added to a return, and risk figur
 
 Today: the time-weighted and the money-weighted return of a Custodial account and of a Customer, after and before advisory fees, with the Performance Report and the pages ([performance-roadmap.md](roadmaps/performance-roadmap.md), all four items landed 2026-12-06). Its §7 lists what it left out; the rows marked "Later" are this section.
 
-Recorded in discussion (2026-12-22) as one of three candidates, with §14 and §15, for the next direction. §14 was planned first; this one is not chosen. It is the smallest of the three: a few slices, which may be new items of the performance roadmap.
+Recorded in discussion (2026-12-22) as one of three candidates, with advice (§14, landed since) and §15, for the next direction. Advice was planned first; this one is not chosen. It is the smallest of the three: a few slices, which may be new items of the performance roadmap.
 
 What it may hold:
 
@@ -268,3 +254,4 @@ These directions have landed. A citation of one of these sections in another doc
 | 3 | FX conversion trades | 2026-11-11 | [features/fx-conversions.md](features/fx-conversions.md). What it left open: §11 |
 | 4 | Type-specific transaction create routes | 2026-12-06 | [features/transaction-create-routes.md](features/transaction-create-routes.md) |
 | 9 | Custody modes, with the Custodial flows and ledger replay | 2026-11-17 to 2026-12-01 | [function-plan.md](function-plan.md) §5 items 9 to 11. What it left open: §12, §13 |
+| 14 | Advice: what a firm advises a Customer to do, and why the advice suits the Customer | 2026-12-22 to 2026-12-24 | [function-plan.md](function-plan.md) §3, the row "Advice". What it left open: the candidates AD11 to AD18 of [advice-roadmap.md](roadmaps/advice-roadmap.md) |

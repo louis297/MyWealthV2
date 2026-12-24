@@ -1,12 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.FactFinds;
 using MyWealthV2.Application.FunctionalTests.GoalProjections;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.FunctionalTests.RiskProfiles;
 using MyWealthV2.Application.FunctionalTests.Users.ComplianceOfficers;
+using MyWealthV2.Domain.AdviceRecords;
 using static MyWealthV2.Application.FunctionalTests.AdviceRecords.AdviceHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.AdviceRecords;
@@ -108,7 +110,13 @@ public class GetMyAdviceRecordsTests : TestBase
         (await LinesAsync(world.CustomerToken.AccessToken, Mine)).Select(line => line.GetProperty("replaced").GetBoolean())
             .ShouldBe([false, true]);
 
-        await WithdrawAsync(token, customer, first);
+        // R35 refuses this withdrawal since 2026-12-24; a pair from before that day can have it.
+        await InDatabaseAsync(async db =>
+        {
+            var earlier = await db.AdviceRecords.IgnoreQueryFilters().SingleAsync(row => row.PublicId == first);
+            earlier.Withdraw(new AdvicePerson(world.Adviser.Id, world.Adviser.Name), DateTimeOffset.UtcNow, "Recorded twice.");
+            await db.SaveChangesAsync();
+        });
 
         var later = await MineAsync(second);
         later.GetProperty("replaces").ValueKind.ShouldBe(JsonValueKind.Null);

@@ -50,8 +50,8 @@ public sealed class AdviceDocumentSourceReader(IApplicationDbContext db, ICurren
             (await DisclosureReader.FeeRatesAsync(db, tenantId, givenOn, cancellationToken))
                 .Select(rates => new AdviceDocumentFees(rates.Currency, rates.Bands)).ToList(),
             await TradeFeesAsync(tenantId, givenOn, cancellationToken),
-            await StatementAsync(tenantId, givenOn, cancellationToken),
-            await AdviserAsync(record, givenOn, cancellationToken),
+            await StatementAsync(record, cancellationToken),
+            await AdviserAsync(record, cancellationToken),
             currencies.List().ToDictionary(currency => currency.Code, currency => currency.DecimalPlaces, StringComparer.Ordinal));
     }
 
@@ -73,18 +73,23 @@ public sealed class AdviceDocumentSourceReader(IApplicationDbContext db, ICurren
             schedule.Cap))
         .ToList();
 
-    /// <summary>R15 (e): the version that is looked at as of <paramref name="day"/> (advice-disclosure R29).</summary>
-    private async Task<AdviceDocumentStatement?> StatementAsync(int tenantId, DateOnly day, CancellationToken cancellationToken) =>
-        (await DisclosureReader.StatementVersionsAsync(db, tenantId, cancellationToken))
-        .LastOrDefault(version => DisclosureDays.Of(version.WrittenAt) <= day) is { } version
+    /// <summary>R15 (e), (f): whether what was written at <paramref name="writtenAt"/> is looked at as of the given day
+    /// (advice-disclosure R29) and was there when the record was given.</summary>
+    private static bool StoodAtTheGive(AdviceRecord record, DateTimeOffset writtenAt) =>
+        DisclosureDays.Of(writtenAt) <= record.GivenOn && writtenAt <= record.GivenAt;
+
+    /// <summary>R15 (e): the version of the disclosure statement that stood at the give.</summary>
+    private async Task<AdviceDocumentStatement?> StatementAsync(AdviceRecord record, CancellationToken cancellationToken) =>
+        (await DisclosureReader.StatementVersionsAsync(db, record.TenantId, cancellationToken))
+        .LastOrDefault(version => StoodAtTheGive(record, version.WrittenAt)) is { } version
             ? new AdviceDocumentStatement(
                 version.Number,
                 version.SectionsInOrder().Select(section => new AdviceDocumentSection(section.Section, section.Text)).ToList())
             : null;
 
-    /// <summary>R15 (f): what the firm stated by <paramref name="day"/> about the person the record keeps as the Customer's
-    /// Adviser, with the name the record keeps.</summary>
-    private async Task<AdviceDocumentAdviser?> AdviserAsync(AdviceRecord record, DateOnly day, CancellationToken cancellationToken)
+    /// <summary>R15 (f): what the firm had stated at the give about the person the record keeps as the Customer's Adviser, with
+    /// the name the record keeps.</summary>
+    private async Task<AdviceDocumentAdviser?> AdviserAsync(AdviceRecord record, CancellationToken cancellationToken)
     {
         var adviser = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(
@@ -92,7 +97,7 @@ public sealed class AdviceDocumentSourceReader(IApplicationDbContext db, ICurren
                 cancellationToken);
         return adviser is not null
                && (await DisclosureReader.AdviserVersionsAsync(db, adviser, cancellationToken))
-               .LastOrDefault(version => DisclosureDays.Of(version.WrittenAt) <= day) is { } version
+               .LastOrDefault(version => StoodAtTheGive(record, version.WrittenAt)) is { } version
             ? new AdviceDocumentAdviser(record.AdviserName!, version.FinancialAdviser, version.Reliability)
             : null;
     }

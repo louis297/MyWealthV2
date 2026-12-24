@@ -18,6 +18,8 @@ import { chooseOption } from "@/test/chooseOption";
 import { customerRoutes, renderPortal } from "@/test/dueDiligence";
 import { json, problem, requestsTo, stubBrowser } from "@/test/fees";
 
+const savedByAnother = /^Someone saved this while you were writing/;
+
 /** adviser-portal-due-diligence "What stays in the browser", for a fact find and an assessment (AV16). */
 describe("what stays in the browser of the tab Advice (adviser-portal-advice AV16)", () => {
   const consoleCalls: unknown[][] = [];
@@ -70,7 +72,7 @@ describe("what stays in the browser of the tab Advice (adviser-portal-advice AV1
     const situation = await screen.findByLabelText("Anything else about their situation", {}, { timeout: 5000 });
     fireEvent.change(situation, { target: { value: typedFact } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("This row changed. Reload and try again.");
+    await screen.findByText(savedByAnother);
 
     await router.navigate(`${advicePath}/risk-profile/new`);
     fireEvent.click(await screen.findByRole("radio", { name: "That its value does not go down" }));
@@ -152,7 +154,7 @@ describe("what stays in the browser of the tab Advice (adviser-portal-advice AV1
 
     fireEvent.change(await screen.findByLabelText("Why"), { target: { value: typed.reasons } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("This row changed. Reload and try again.");
+    await screen.findByText(savedByAnother);
 
     await router.navigate(recordRoute(givenId));
     fireEvent.click(await screen.findByRole("button", { name: "Record the customer's decision" }));
