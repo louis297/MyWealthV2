@@ -75,6 +75,27 @@ public partial class AdviceReviewCheckTests : TestBase
         (await RowsAsync()).ShouldBe(1);
     }
 
+    /// <summary>R11, R36: other months give another day, which says nothing new while the first review is still to be made.</summary>
+    [Test]
+    public async Task ARecordWithAnOpenScheduledReview_GetsNoSecondOne_WhenTheFirmChangesItsMonths()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        await AdviceReviewDb.SetAsync(world.Tenant, 6, null);
+        await GivenAsync(world);
+        var due = (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(6)))).ShouldHaveSingleItem();
+
+        await AdviceReviewDb.SetAsync(world.Tenant, 3, null);
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(7)))).ShouldBeEmpty();
+
+        // Once it is closed, the next day is a new fact.
+        await CreatedAsync(await AdviceHttp.Send(
+            HttpMethod.Post, DecisionsPath(world.Customer.PublicId), token,
+            new { reasons = new[] { due.PublicId }, note = "The goal and the time to it are as before." }));
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(7)))).ShouldHaveSingleItem().Kind
+            .ShouldBe(AdviceReviewReasonKind.ScheduledReview);
+    }
+
     [Test]
     public async Task ACheckOnDemand_WritesItsTime_AlsoWhenItFindsNothing_AndForACustomerWithNoAdvice()
     {
