@@ -3,45 +3,83 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 /// <summary>A section of the form with its text and its checkbox (BO-DS10 to BO-DS12).</summary>
 public sealed class DisclosureSectionRow(DisclosureSectionItem current)
 {
+    private readonly string _stored = DisclosureStatementForm.Normalise(current.Text);
+
+    private bool _ticked;
+
     public string Section { get; } = current.Section;
 
     public string Stage { get; } = current.Stage;
 
-    public string Text { get; set; } = "";
+    public string Text { get; set; } = current.Text ?? "";
 
-    public bool IsFirstText => false;
+    public bool HasText => Content.Length > 0;
 
-    public bool CanTick => false;
+    /// <summary>BO-DS11: a section that has no text in the current version and has one here.</summary>
+    public bool IsFirstText => HasText && _stored.Length == 0;
 
-    public bool Ticked { get; set; }
+    /// <summary>Whether a person decides on the checkbox: the section has a text now and has one here.</summary>
+    public bool CanTick => HasText && _stored.Length > 0;
 
-    public int Left => 0;
+    /// <summary>What a person ticked is kept while the text is away.</summary>
+    public bool Ticked
+    {
+        get => IsFirstText || (CanTick && _ticked);
+        set
+        {
+            if (CanTick)
+            {
+                _ticked = value;
+            }
+        }
+    }
 
-    public bool IsTooLong => false;
+    public bool IsAnother => Content != _stored;
+
+    public bool LosesItsText => _stored.Length > 0 && !HasText;
+
+    public int Left => DisclosureStatementForm.TextLength - Text.Trim().Length;
+
+    public bool IsTooLong => Left < 0;
+
+    private string Content => DisclosureStatementForm.Normalise(Text);
 }
 
-/// <summary>Back-office-disclosure "The form of a new version" (BO-DS10 to BO-DS14): the document of a new version and the checks
+/// <summary>Back-office-disclosure "The form of a new version" (BO-DS10 to BO-DS12): the document of a new version and the checks
 /// the page makes itself.</summary>
 public sealed class DisclosureStatementForm
 {
-    public const int TextLength = 0;
+    public const int TextLength = 4000;
 
-    public const int NoteLength = 0;
+    public const int NoteLength = 1000;
 
-    private DisclosureStatementForm(DisclosureStatementItem current) =>
+    private DisclosureStatementForm(DisclosureStatementItem current)
+    {
+        Replaces = current.Version;
         Rows = current.Sections.Select(section => new DisclosureSectionRow(section)).ToList();
+    }
 
-    public int Replaces => -1;
+    /// <summary>The number of the version the form started from, 0 while the firm has none.</summary>
+    public int Replaces { get; }
 
+    /// <summary>The seven sections in the order of the read.</summary>
     public IReadOnlyList<DisclosureSectionRow> Rows { get; }
 
     public string ChangeNote { get; set; } = "";
 
-    public int NoteLeft => 0;
+    public int NoteLeft => NoteLength - ChangeNote.Trim().Length;
 
-    public bool IsChanged => false;
+    /// <summary>BO-DS12: a text is another or a checkbox is ticked. The note alone is no change.</summary>
+    public bool IsChanged => Rows.Any(row => row.IsAnother || row.Ticked);
 
-    public bool CanGoOn => false;
+    public bool HasProblem => NoteLeft < 0 || Rows.Any(row => row.IsTooLong);
+
+    /// <summary>Whether Save shows the step.</summary>
+    public bool CanGoOn => IsChanged && !HasProblem;
 
     public static DisclosureStatementForm From(DisclosureStatementItem current) => new(current);
+
+    /// <summary>A text as it is compared: without the spaces around it, and with one kind of line end, since a browser changes
+    /// them.</summary>
+    internal static string Normalise(string? text) => (text ?? "").ReplaceLineEndings("\n").Trim();
 }

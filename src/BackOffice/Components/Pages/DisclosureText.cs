@@ -35,8 +35,44 @@ public static class DisclosureText
     public const string NoLongerCurrent =
         "This version is no longer the current one. The disclosure lines that name it still read by it.";
 
-    /// <summary>How many characters are left, or how many are too many.</summary>
-    public static string Left(int left) => "";
+    /// <summary>Over the form of a new version.</summary>
+    public const string FormNote =
+        "These are the firm's own words, and a customer reads them as they are written here. The platform does not check what a text says. The line under each section says what the section is for, as the platform reads the regulations. It is no advice about what a firm must write.";
+
+    public const string ChangesMaterially = "This version changes this section materially";
+
+    public const string FirstText = "A first text always counts as a change.";
+
+    public const string TickHint =
+        "Tick a section when a customer who was given it before should be given it again. A correction of a spelling needs no tick. A section may be ticked although its text is the same, when what the text points at has changed, such as the fee schedule.";
+
+    public const string ChangeNote = "What this version changes";
+
+    public const string ChangeNoteHint =
+        "In words that a person of the firm could say to a customer. An adviser sees it beside each section that reads as changed.";
+
+    public const string NothingChanged = "Nothing is changed.";
+
+    /// <summary>What a section is for, over its text in the form (advice-disclosure R6).</summary>
+    public static string Purpose(string section) => section switch
+    {
+        "Products" => "The types of financial advice products the firm gives advice about. When it advises on the products of particular providers only: that it does, and who they are.",
+        "Limits" => "The material limits or restrictions on the nature and scope of the advice.",
+        "Reliability" => "Each reliability event that happened to the firm, with its date. Leave it empty when the firm states none.",
+        DisclosureSectionItem.Fees => "The fees, expenses and other amounts a customer will or may pay for the advice: when, how much or how it is worked out, the terms of payment, and that acting on the advice will or may cost fees. Do not type the advisory fee rates: they are read from the fee schedules.",
+        "Conflicts" => "Each conflict of interest and the steps taken to manage it. Each commission or other incentive: when it is given, by whom and to whom, its amount or value, and the steps taken.",
+        "Complaints" => "How to complain, an overview of the firm's complaints process, and its dispute resolution scheme with its name, its contact details and that it is free and independent.",
+        "Duties" => "The duties that bind the firm and the people who advise for it.",
+        _ => ""
+    };
+
+    /// <summary>"3,900 characters left", or how many are too many.</summary>
+    public static string Left(int left)
+    {
+        var count = Math.Abs(left).ToString("#,##0", CultureInfo.InvariantCulture);
+        var characters = Math.Abs(left) == 1 ? "character" : "characters";
+        return left < 0 ? $"{count} {characters} too many" : $"{count} {characters} left";
+    }
 
     /// <summary>BO-DS7: asked before a Save that turns the setting on.</summary>
     public static string TurnOnQuestion(string tenant) =>
