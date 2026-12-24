@@ -1089,7 +1089,7 @@ Invariants: a Customer has at most one fact find, of the Customer's Tenant; a fa
 | `RiskQuestionnaireQuestion` | Entity, child of a version | `Number`, `Kind`, `Text`, its answers |
 | `RiskQuestionnaireAnswer` | Entity, child of a question | `Number`, `Text`, `Score` (`int?`), the profile that is its ceiling, or none |
 | `RiskOutcome` | Value object | `Score`, `ScoreProfile`, `Ceiling`, `CeilingFrom`, `WorkedOutProfile` |
-| `RiskProfileAssessment` | Aggregate, none, one or many per Customer | Tenant, Customer, the version, the chosen answers, `StatedOn`, the outcome as it was worked out, the profile set, `Reason`, `Note`, who recorded it and when, the withdrawal, `RowVersion`. `Record(…)` creates it whole; `Withdraw(by, at, note)` is its one change. `Departure()` and `AboveCeiling()` are the marks |
+| `RiskProfileAssessment` | Aggregate, none, one or many per Customer | Tenant, Customer, the version, the chosen answers, `StatedOn`, the outcome as it was worked out, the profile set, `Reason`, `Note`, who recorded it and when, the withdrawal, `RowVersion`. `Record(…)` creates it whole; `Withdraw(by, at, note)` is its one change. `Departure()` and `AboveCeiling()` are the marks. `RiskQuestionnaireVersion.TakesAnswersOf(statedOn, replacedAt)` says whether answers of a day go to an earlier version: up to the day in New Zealand on which the version after it was written (risk-profiles R21; 2026-12-24) |
 | `RiskQuestionKind` | Enum | `Tolerance`, `Capacity` |
 | `RiskProfileDeparture` | Enum | `None`, `Lower`, `Higher` |
 
@@ -1380,3 +1380,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-24 | Review of advice landed (§4.1, §8.48; [features/advice-review.md](features/advice-review.md)) |
 | 2026-12-24 | §8.48: a closed advice review reason that does not count for its fact, and a no-new-advice decision that does not close a reason of an assignment which still holds ([features/advice-review.md](features/advice-review.md) R7, R29) |
 | 2026-12-24 | §8.46: `DisclosureDays`. A version of a disclosure statement or of an adviser statement counts from the day in New Zealand on which it was written, and no longer from the UTC day ([features/advice-disclosure.md](features/advice-disclosure.md) R18, R29) |
+| 2026-12-24 | §8.43: `RiskQuestionnaireVersion.TakesAnswersOf`, an earlier version takes answers up to the day in New Zealand on which the next was written ([features/risk-profiles.md](features/risk-profiles.md) R21). §8.45: a recommendation for a new account serves one account at a time ([features/advice-assignments.md](features/advice-assignments.md) R6, R7) |
