@@ -16,6 +16,8 @@ export type AdviceRecordLine = {
   recommendations: number;
   profileMatches: string[];
   decision: string | null;
+  /** advice-disclosure R35: the state of the first stage, kept by the give or as it is now; `null` when it was not kept. */
+  disclosure: string | null;
   replaced: boolean;
   updatedAt: string;
 };
@@ -153,6 +155,8 @@ export type AdviceRecord = {
   otherAdvice: string | null;
   conduct: AdviceConduct | null;
   missing: string[];
+  /** advice-disclosure R34, R35: the state of the first stage, kept by the give or as it is now; `null` when it was not kept. */
+  disclosure: { natureAndScope: string } | null;
   given: { on: string; channel: string; at: string; by: PersonRef; adviser: PersonRef } | null;
   decision: AdviceDecision | null;
   decisions: AdviceDecision[];

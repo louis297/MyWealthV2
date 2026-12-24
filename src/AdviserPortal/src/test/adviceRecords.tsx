@@ -181,6 +181,7 @@ export function givenRecord(overrides: Partial<AdviceRecord> = {}): AdviceRecord
     otherAdvice: "Keep three months of spending at the bank.",
     conduct: { conflicts: "Our firm earns its advisory fee on what is held here.", extraCare: null },
     missing: [],
+    disclosure: { natureAndScope: "Complete" },
     given: { on: "2026-12-29", channel: "Email", at: "2026-12-29T03:20:00Z", by: alex, adviser: blair },
     decision: null,
     decisions: [],
@@ -253,6 +254,7 @@ export function lineOf(record: AdviceRecord): AdviceRecordLine {
     recommendations: record.recommendations.length,
     profileMatches: [...new Set(record.recommendations.flatMap((item) => (item.profileMatch ? [item.profileMatch] : [])))],
     decision: record.decision?.outcome ?? null,
+    disclosure: record.disclosure?.natureAndScope ?? null,
     replaced: record.replacedBy !== null,
     updatedAt: record.updatedAt,
   };
