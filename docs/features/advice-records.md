@@ -665,7 +665,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are four portal specs of AD6, all accepted and landed 2026-12-23: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second added the prefix `/advice-records` to the Adviser Portal BFF. The Customer reads their own records on the page Advice of the Customer Portal. The page of a record shows `disclosure`, and has words for `Disclosure` in `missing`, from [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) (accepted 2026-12-24, not landed).
+None in this slice. The pages are four portal specs of AD6, all accepted and landed 2026-12-23: [adviser-portal-advice.md](../adviser-portal/adviser-portal-advice.md) (the tab Advice with the fact find and the risk profile), [adviser-portal-advice-records.md](../adviser-portal/adviser-portal-advice-records.md) (the advice records and the advice of an assignment), [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) (what the Customer reads) and [back-office-advice.md](../backoffice/back-office-advice.md) (the risk questionnaire and the advice settings of a Tenant). The second added the prefix `/advice-records` to the Adviser Portal BFF. The Customer reads their own records on the page Advice of the Customer Portal. The page of a record shows `disclosure`, and has words for `Disclosure` in `missing`, from [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) (accepted and landed 2026-12-24).
 
 ### 9.1 Seeds and hosting
 
@@ -903,3 +903,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
 | 2026-12-24 | R34, R35 and §7: a record that is replaced cannot be withdrawn, and a withdrawal takes the lock of the give. Found by the review of the advice items |
 | 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md): §9, the page of a record shows `disclosure` and has words for `Disclosure`. No rule changed. Accepted, not landed |
+| 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md): §9, the pages landed. No rule changed |

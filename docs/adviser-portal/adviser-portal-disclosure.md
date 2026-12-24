@@ -37,7 +37,7 @@ related:
 
 Portal cut for the disclosure of a firm as its people work with it: they read the firm's disclosure statement, a TenantAdmin writes the adviser statement of each Adviser, and the Customer's Adviser records each time a Customer was given disclosure. It is the second of the three portal specs for the pages of item **AD7** of [advice-roadmap.md](../roadmaps/advice-roadmap.md); the first is [back-office-disclosure.md](../backoffice/back-office-disclosure.md) and the third [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md). It consumes [features/advice-disclosure.md](../features/advice-disclosure.md), accepted and landed (2026-12-23), whose point 1 left the pages to portal specs. Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `DS` in the Adviser Portal.
 
-Today an adviser statement and a disclosure line are written over the API only. The page of an advice record shows nothing of disclosure, and in a Tenant whose disclosure setting is on it cannot give a record: it has no words for what is missing.
+Before this cut an adviser statement and a disclosure line were written over the API only. The page of an advice record showed nothing of disclosure, and in a Tenant whose disclosure setting is on it could not give a record: it had no words for what is missing.
 
 This cut adds five things.
 
@@ -49,7 +49,7 @@ This cut adds five things.
 
 It needs **one server change**, in "Server part": the rich seed gives its firm a disclosure statement, its Advisers adviser statements and some of its Customers disclosure lines. No route, table, permission, problem code or BFF prefix: every call is under `/tenants` and `/users`, which the BFF proxies (advice-disclosure §8).
 
-**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The sixteen points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It is built after [back-office-disclosure.md](../backoffice/back-office-disclosure.md).
+**Status is `accepted`** (2026-12-24), and it landed on 2026-12-24. The sixteen points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It was built after [back-office-disclosure.md](../backoffice/back-office-disclosure.md). No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut says that a disclosure is complete in law, was given in time, or holds what the regulations ask for (advice-disclosure R41; roadmap P1, P6). A page says what the firm wrote, what a person recorded as given, and what the platform counts from that. The portal gives a Customer nothing: a person gives, and records that they did (advice-disclosure R3).
 
@@ -281,7 +281,7 @@ The statement about the Adviser:
 The table of the lines:
 
 - **How**: the channel in words, and "in writing" or "not in writing".
-- **What**: the names of the sections with "version <m>", and "the statement about <name>, version <v>" when the line names one.
+- **What**: "<names of the sections> (version <m>)", and on a line of its own "The statement about <name>, version <v>" when the line names one.
 - **Acknowledged**: the day, or "—".
 - **Recorded**: the instant and the name.
 - **Status**: "Withdrawn" for a withdrawn line, and nothing else. A withdrawn line is in muted text.
@@ -444,13 +444,13 @@ Test, in `RichSeed/RichSeedWholeRunTests`: a whole run leaves the three Customer
 
 ## Tests
 
-The portal tests of `src/AdviserPortal` will be the executable form of the rows. This table is the plan; when the cut lands it says where the tests are.
+The portal tests of `src/AdviserPortal` are the executable form of the rows. Their fixtures, the three Customers of advice-disclosure §1.1 among them, are in `src/test/disclosure.tsx`.
 
 | Rows | Where |
 | --- | --- |
-| DS1 | `layouts/ShellLayout.test.tsx` |
+| DS1 | `layouts/ShellLayout.test.tsx`; `app/complianceOfficer.test.tsx` |
 | DS2–DS5 | `features/disclosure/DisclosureStatementPage.test.tsx` |
-| DS6–DS10 | `features/disclosure/AdviserStatement.test.tsx`; `features/advisers/AdviserDetailPage.test.tsx` |
+| DS6–DS10 | `features/disclosure/AdviserStatement.test.tsx`; `app/router.test.tsx`, for DS10 |
 | DS11 | `features/profile/ProfilePage.test.tsx` |
 | DS12, DS13 | `features/disclosure/DisclosureSection.test.tsx` |
 | DS14–DS17 | `features/disclosure/CustomerDisclosurePage.test.tsx` |
@@ -458,27 +458,26 @@ The portal tests of `src/AdviserPortal` will be the executable form of the rows.
 | DS23–DS25 | `features/disclosure/DisclosureLinePage.test.tsx` |
 | DS26–DS28 | `features/advice/AdviceRecordDisclosure.test.tsx`, with both values of the setting of the Tenant |
 | DS29 | `features/advice/AdviceRecordsPage.test.tsx` |
-| DS30 | `app/complianceOfficer.test.tsx` |
+| DS30 | `app/complianceOfficer.test.tsx`; `features/advice/AdviceRecordDisclosure.test.tsx` |
 | DS31 | `features/disclosure/disclosureWords.test.ts`, which reads the sources of `features/disclosure` for the words, the tones and a tick the page sets |
 | DS32 | `features/disclosure/DisclosureBrowser.test.tsx` |
-| DS33 | Functional tests: "Server part" |
+| DS33 | `RichSeed/RichSeedDisclosureChecks.cs` of `tests/Application.FunctionalTests`, called by `RichSeedWholeRunTests` |
 
 What the server decides is not proved here: the state of a section and of a stage, which version a line may name, the gate of the setting, who may read a Customer.
 
-Before the cut lands the pages are looked at in a browser, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures: the three Customers of advice-disclosure §1.1 at three of its days, a firm with version 0, and an Adviser with no statement.
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures: the three Customers of advice-disclosure §1.1 at three of its days, a firm with version 0, and an Adviser with no statement.
 
-### Suggested cuts
+### Settled while building
 
-Each is a red commit and a green commit.
-
-1. The firm's statement: the nav item, the page and the page of a version (DS1 to DS5).
-2. The adviser statement: the section, the form, the page of a version, and Profile (DS6 to DS11).
-3. The section Disclosure and the page of a Customer's disclosure (DS12 to DS17).
-4. The form of a line (DS18 to DS22).
-5. The page of a line with its two dialogs (DS23 to DS25).
-6. The advice record: the line, the words, the give and the filter (DS26 to DS29).
-7. The ComplianceOfficer, the words and what stays in the browser (DS30 to DS32).
-8. The rich seed (DS33).
+- **A stage of the firm's statement none of whose sections has a text** says "Your firm's statement has no text for it." under its heading, on the page of a Customer's disclosure.
+- **The form of a line has nothing to offer only when the firm has version 0 and the Adviser has no statement.** With one of the two it stands, and offers that one.
+- **"Another version" of the statement about the Adviser is offered only with more than one version.** It lists every version. With an earlier one chosen the page shows "Version <n>" in the place of the state, and no "Read it".
+- **Yes to "Was it given in writing?" clears the second answer**, and a tick of a section that has no text in the chosen version is dropped and does not come back (DS18, DS19).
+- **What the form of a line asks for**: "Enter the day.", "Choose how it was given.", "Answer Yes or No." and "Tick what the customer was given.", each at its field.
+- **The sentence about the advisory fee schedule stands in the cell "Changed since"**, under "—" when no version changed the section.
+- **"A TenantAdmin of your firm writes it." is shown to a ComplianceOfficer too**, and not only to an Adviser (DS16).
+- **The amounts and the rates of a fee schedule are written without the places of the currency**, such as `500,000` and `0.75%`. No page of this cut reads the currencies.
+- **The title of the dialog is "Withdraw this line"**, since the page of an advice record has a "Withdraw" of its own.
 
 ---
 
@@ -533,7 +532,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" were made when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -565,3 +564,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-24 | Written, for review. Sixteen points wait for confirmation |
 | 2026-12-24 | Accepted. The sixteen points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. DS31 and "Words": the words "in time" may stand in the one sentence that says what the count does not mean. No other row changed |

@@ -600,20 +600,14 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 None in this slice. The pages are three portal specs (point 1), built in this order:
 
 - **Back Office**: a group "Disclosure" of the page Advice of a Tenant, with the statement, a form that writes a new version and asks which sections it changes materially, the earlier versions, and the setting: [back-office-disclosure.md](../backoffice/back-office-disclosure.md) (accepted and landed 2026-12-24).
-- **Adviser Portal**: the adviser statement on the page of an Adviser; the disclosure of a Customer on the tab Advice, with the state, the lines, and the forms of a line, an acknowledgement and a withdrawal; the state beside the give of an advice record, with the words of `Disclosure` and of `disclosure_required`; also the firm's statement, read only, and an Adviser's own statement on Profile: [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) (accepted 2026-12-24, not landed).
+- **Adviser Portal**: the adviser statement on the page of an Adviser; the disclosure of a Customer on the tab Advice, with the state, the lines, and the forms of a line, an acknowledgement and a withdrawal; the state beside the give of an advice record, with the words of `Disclosure` and of `disclosure_required`; also the firm's statement, read only, and an Adviser's own statement on Profile: [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) (accepted and landed 2026-12-24).
 - **Customer Portal**: what the Customer was given, on the page Advice: [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md) (accepted 2026-12-24, not landed).
-
-Until the other two land:
-
-- An adviser statement and a line are written over the API only.
-- The page of an advice record shows nothing of `disclosure`.
-- In a Tenant with the setting on, the page of a record in preparation gets the name `Disclosure` in `missing`, for which it has no words, and "Give" stays disabled (adviser-portal-advice-records AR4, AR7). So the setting should be turned on for a firm only when it works over the API, or after the Adviser Portal spec.
 
 The Back Office tenant form and every other group of the page Advice send no `disclosure`, which leaves the setting unchanged (R30).
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Tenant gets a statement, no seeded Adviser an adviser statement and no seeded Customer a line, and every seeded Tenant has the setting off (point 22). The rich seed gets them with the pages (roadmap P10): rich-demo-seed R42 ([adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), S1; accepted 2026-12-24, not landed).
+- No change to `webapi --seed-demo`, `TestSeed`, the Development smoke seed or the rich seed. No seeded Tenant gets a statement, no seeded Adviser an adviser statement and no seeded Customer a line, and every seeded Tenant has the setting off (point 22). The rich seed gets them with the pages (roadmap P10): rich-demo-seed R42 ([adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), S1; accepted and landed 2026-12-24).
 - The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. It creates five empty tables and adds two columns.
 - No permission, no AppHost resource, no secret, no job. The simulator does not change.
 - The showcase holds no disclosure statement after this slice. Nothing stops a person who is signed in there from typing the reliability events of a real person into an adviser statement, as nothing stops them from typing real income into a fact find (fact-finds §9.1).
@@ -830,3 +824,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
 | 2026-12-24 | [back-office-disclosure.md](../backoffice/back-office-disclosure.md), [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md): §9 and §9.1 name the three portal specs and the rule of the rich seed. No rule changed. Accepted, not landed |
 | 2026-12-24 | [back-office-disclosure.md](../backoffice/back-office-disclosure.md) landed: §9, a SystemAdmin writes the statement and the setting on pages. No rule changed |
+| 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) landed: §9, the pages of the firm, the words of `Disclosure` and the give under the setting; §9.1, the rich seed. No rule changed |

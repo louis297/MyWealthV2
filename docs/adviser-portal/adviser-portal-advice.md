@@ -117,7 +117,7 @@ Unchanged. A ComplianceOfficer opens the tab and the page of an assessment; they
 | `POST C/risk-profile/assessments/{assessmentId}/withdraw` | "Withdraw", with a note | |
 | `GET /currencies?enabledOnly=true` | The form of the fact find | The currency of a line |
 
-All of them are under the prefixes `/users`, `/tenants` and `/currencies`, which the BFF proxies. The tab sends the reads of its sections, and `GET /users/customers/{id}/advice-review` for the line above them, and no other (PS5); with the section Disclosure also `GET C/disclosures` ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted 2026-12-24, not landed). They are read again each time the tab is opened (DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md)).
+All of them are under the prefixes `/users`, `/tenants` and `/currencies`, which the BFF proxies. The tab sends the reads of its sections, and `GET /users/customers/{id}/advice-review` for the line above them, and no other (PS5); with the section Disclosure also `GET C/disclosures` ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24). They are read again each time the tab is opened (DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md)).
 
 ---
 
@@ -140,7 +140,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 
 ## The tab Advice
 
-`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it." [advice-review.md](../features/advice-review.md) (R45; accepted and landed 2026-12-24) adds one line above the sections, which says whether the Customer is due for advice review, with a link to the Review page; that page is in [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "The review of advice". [adviser-portal-disclosure.md](adviser-portal-disclosure.md) (accepted 2026-12-24, not landed) adds a fourth section, last on the tab, Disclosure, and draws it.
+`/customers/:id/advice`. Two sections in this cut, top to bottom: Fact find, Risk profile. [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23) adds a third under them, Advice records, and two lines to the section Fact find: that advice rests on the working version when it is kept, and the links to the earlier versions. Above them one sentence: "What your firm holds for its advice to this customer. The customer reads it in their portal, except who wrote it." [advice-review.md](../features/advice-review.md) (R45; accepted and landed 2026-12-24) adds one line above the sections, which says whether the Customer is due for advice review, with a link to the Review page; that page is in [adviser-portal-advice-records.md](adviser-portal-advice-records.md), "The review of advice". [adviser-portal-disclosure.md](adviser-portal-disclosure.md) (accepted and landed 2026-12-24) adds a fourth section, last on the tab, Disclosure, and draws it.
 
 ### Fact find
 
@@ -242,7 +242,7 @@ Tests: `RichSeeding/RichSeedAdvicePlanTests` of `Application.UnitTests` for what
 
 | ID | Behaviour |
 | --- | --- |
-| AV1 | The customer page shows the tab Advice third for a TenantAdmin and an Adviser, and second of four for a ComplianceOfficer. The tab reads the fact find, the risk profile, the advice records and, for the line above the sections, the review of the advice, and no other tab's read; with the fourth section also the disclosure of the Customer ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS12; accepted 2026-12-24, not landed). |
+| AV1 | The customer page shows the tab Advice third for a TenantAdmin and an Adviser, and second of four for a ComplianceOfficer. The tab reads the fact find, the risk profile, the advice records and, for the line above the sections, the review of the advice, and no other tab's read; with the fourth section also the disclosure of the Customer ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS12; accepted and landed 2026-12-24). |
 | AV2 | A Customer with no fact find shows "No fact find yet.", and "Start the fact find" only to a person who may write. |
 | AV3 | The section Fact find shows each part with its day or "Not asked yet.", the lines in the order of the read, savings per year, the note, the texts and the goals, with "—" for an empty amount and day. |
 | AV4 | The missing parts are named in the words of "Words", with the sentence that says what that does not mean. The sums are one row per currency and are left out with no line. Nothing is subtracted on the page. |
@@ -360,4 +360,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | "The tab Advice": a line above the sections that says whether the Customer is due for advice review. "Still open". No rule of the fact find or the risk profile sections changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | Landed: the line above the sections. AV1 and "Calls": the tab sends the review read too |
 | 2026-12-24 | "The form of the fact find" and AV7: after a 409 the person chooses which version to write on. AV14: the dialog stays open when its request failed. Found by the review of the advice items |
-| 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md) | "The tab Advice": a fourth section, Disclosure, drawn by that file. AV1 and "Calls": the tab sends the read of the disclosure too. Accepted, not landed |
+| 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md): "The tab Advice", a fourth section, Disclosure, drawn by that file. AV1 and "Calls": the tab sends the read of the disclosure too. Accepted, not landed |
+| 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md): the fourth section landed as written |

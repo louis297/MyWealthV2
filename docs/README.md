@@ -20,12 +20,9 @@ Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, no
 
 ## Current work
 
-**Open** (2026-12-24): two accepted portal specs, pages of disclosure (item AD7 of [roadmaps/advice-roadmap.md](roadmaps/advice-roadmap.md)), to be built in this order. No Feature Spec is open.
+**Open** (2026-12-24): one accepted portal spec, the last of the pages of disclosure (item AD7 of [roadmaps/advice-roadmap.md](roadmaps/advice-roadmap.md)). No Feature Spec is open.
 
-1. [adviser-portal/adviser-portal-disclosure.md](adviser-portal/adviser-portal-disclosure.md): the firm's statement, the adviser statement of an Adviser, the disclosure of a Customer with its lines, and the disclosure on an advice record. One server change: disclosure in the rich seed.
-2. [customer-portal/customer-portal-disclosure.md](customer-portal/customer-portal-disclosure.md): what the Customer was given, on the page Advice. No server change.
-
-Until the first lands, a Tenant with `adviceNeedsDisclosure` on can meet the gate through the API only.
+1. [customer-portal/customer-portal-disclosure.md](customer-portal/customer-portal-disclosure.md): what the Customer was given, on the page Advice. No server change.
 
 The work that is open at any time is the set of `accepted` specs that have not landed. This section names them and nothing else: a spec that lands leaves it in the same change. What is built is in [function-plan.md](function-plan.md) §3 and [features/README.md](features/README.md), and when each item landed is in the roadmap that planned it.
 
