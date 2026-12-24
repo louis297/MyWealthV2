@@ -73,7 +73,7 @@ public class DecideNoNewAdviceCommandHandler(IApplicationDbContext db, ICurrentU
                 AdviceReviewCaller.Of(currentUser),
                 request.Note,
                 at,
-                reasons,
+                reasons.Select(reason => (reason, false)).ToList(),
                 await AdviceReviewReader.LookedAt(db, tenantId, customer.Id).AnyAsync(cancellationToken),
                 factFind?.WorkingVersion.Id,
                 assessment?.Id);
