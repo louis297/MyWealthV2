@@ -1062,7 +1062,7 @@ Feature spec: [features/advice-assignments.md](features/advice-assignments.md) Â
 - `Tenants` gains `AssignmentNeedsAdvice bit NOT NULL` default 0 and `AdviceMonths int NOT NULL` default 12 (CHECK 1 to 120).
 - `Orders` gains `AdviceRecordId NULL` (tenant composite FK to `AdviceRecords`), with an index.
 
-All FKs RESTRICT. No back-fill: the script writes no line; an assignment removed before it has no time, no caller and no kind; every Tenant has 0 and 12. `RemovedBy` is a text because a SystemAdmin, who has no Tenant, removes assignments too; `LinkedByUserId` is a key because only a person of the Tenant adds a line. These are held by Application, since they need a read: that a recommendation is of a record in force of the account's Customer, for that account or for a new one; that a recommendation for a new account serves one account; that the advice record of an order is given and of the account's Customer.
+All FKs RESTRICT. No back-fill: the script writes no line; an assignment removed before it has no time, no caller and no kind; every Tenant has 0 and 12. `RemovedBy` is a text because a SystemAdmin, who has no Tenant, removes assignments too; `LinkedByUserId` is a key because only a person of the Tenant adds a line. These are held by Application, since they need a read: that a recommendation is of a record in force of the account's Customer, for that account or for a new one; that a recommendation for a new account serves one account at a time, which is read from the last line of the Active assignments, and no account that its record has a recommendation for; that the advice record of an order is given and of the account's Customer.
 
 ### 11.43 Disclosure for advice (accepted and landed 2026-12-23)
 

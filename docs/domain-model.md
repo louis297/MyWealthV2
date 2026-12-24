@@ -1149,7 +1149,7 @@ An assignment that follows advice (accepted and landed 2026-12-23; [features/adv
 | `AdviceGate` | Static | `Check(settings, recommendation, portfolioId, today)`: nothing, or the first condition of the gate that failed, an `AdviceGateFailure`. A pure function |
 | `Order.AdviceRecordId` | Member | The advice record an order names, set at the placement and never changed |
 
-Invariants: a line belongs to one assignment and its Tenant, holds a recommendation, a note or both, is added only to an Active assignment and is never changed or removed; an assignment removed since that spec landed has a time and a kind, and an Active one has neither; `AdviceStatus` and `AdviceGate.Check` read what they are given and nothing else. That a recommendation is of the account's Customer, that its record is in force and that a recommendation for a new account serves one account are held by Application. No domain event is added.
+Invariants: a line belongs to one assignment and its Tenant, holds a recommendation, a note or both, is added only to an Active assignment and is never changed or removed; an assignment removed since that spec landed has a time and a kind, and an Active one has neither; `AdviceStatus` and `AdviceGate.Check` read what they are given and nothing else. That a recommendation is of the account's Customer, that its record is in force and that a recommendation for a new account serves one account at a time, and no account that its record has a recommendation for, are held by Application. No domain event is added.
 
 
 ### 8.46 Disclosure for advice (accepted and landed 2026-12-23 — advice-disclosure slice)
