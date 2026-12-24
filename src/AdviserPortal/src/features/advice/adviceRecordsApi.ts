@@ -217,7 +217,8 @@ export type AdviceRecordDocument = {
   conduct: AdviceConduct | null;
 };
 
-export type GiveBody = { givenOn: string | null; channel: string | null; rowVersion: string };
+/** advice-records R25. `adviserId` is left out for the Adviser to whom the Customer is assigned now. */
+export type GiveBody = { givenOn: string | null; channel: string | null; adviserId?: string; rowVersion: string };
 
 export type DecisionBody = {
   outcome: string | null;

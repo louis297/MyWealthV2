@@ -124,6 +124,7 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
       </div>
       {step === "give" ? (
         <GiveDialog
+          customerId={customerId}
           closes={<GiveCloses customerId={customerId} replaces={record.replaces?.id ?? null} />}
           disclosure={disclosure}
           refusedFor={
