@@ -1,7 +1,5 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { Muted, Page, PageHeading, Section } from "@/components/portal";
-import { Card, CardContent } from "@/components/ui/card";
+import { Muted, Page, PageHeading } from "@/components/portal";
 import {
   type MyAdviceLine,
   type MyRiskProfile,
@@ -10,29 +8,9 @@ import {
   useGetMyRiskProfileQuery,
 } from "@/features/advice/adviceApi";
 import { outcomeSentence } from "@/features/advice/adviceLabels";
-import { adviceLinkClass, DepartureLines, Prose, WhatYouToldUs } from "@/features/advice/adviceParts";
+import { adviceLinkClass, AdviceSection, DepartureLines, Prose, WhatYouToldUs } from "@/features/advice/adviceParts";
+import { DisclosuresSection } from "@/features/advice/DisclosuresSection";
 import { formatInstant } from "@/shared/time/instant";
-
-/** A section of the page. A read that failed says so in its own section, and the others stay. */
-function AdviceSection<T>({
-  title,
-  read,
-  children,
-}: {
-  title: string;
-  read: { data?: T; isError: boolean };
-  children: (data: T) => ReactNode;
-}) {
-  return (
-    <Section title={title}>
-      <Card>
-        <CardContent className="flex flex-col gap-5">
-          {read.isError ? <Muted>This could not be read.</Muted> : read.data ? children(read.data) : <Muted>Loading…</Muted>}
-        </CardContent>
-      </Card>
-    </Section>
-  );
-}
 
 function RiskProfile({ read }: { read: MyRiskProfile }) {
   const { current } = read;
@@ -92,7 +70,8 @@ function Records({ records }: { records: MyAdviceLine[] }) {
   );
 }
 
-/** customer-portal-advice C109 to C114: what the firm recorded for its advice to the Customer, read only. */
+/** customer-portal-advice C109 to C114: what the firm recorded for its advice to the Customer, read only. Its fourth section is
+ * that of customer-portal-disclosure. */
 export function AdvicePage() {
   const factFind = useGetMyFactFindQuery();
   const riskProfile = useGetMyRiskProfileQuery();
@@ -131,6 +110,7 @@ export function AdvicePage() {
       <AdviceSection title="Advice you were given" read={records}>
         {(read) => <Records records={read.items} />}
       </AdviceSection>
+      <DisclosuresSection />
     </Page>
   );
 }

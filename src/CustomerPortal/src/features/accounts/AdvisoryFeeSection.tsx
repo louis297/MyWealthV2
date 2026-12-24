@@ -25,8 +25,9 @@ function kindOf(account: Account): Kind {
   return account.status === "Open" ? "open" : "closed";
 }
 
-/** C62: the bands of a schedule in the Customer's words: one sentence for one band, a small table for several. */
-function Rates({ rates, currency, label }: { rates: AdvisoryFeeRates; currency: string; label: string }) {
+/** C62: the bands of a schedule in the Customer's words: one sentence for one band, a small table for several. The page of what a
+ * Customer was given on a day shows the rates of that day with it (customer-portal-disclosure C132). */
+export function Rates({ rates, currency, label }: { rates: Pick<AdvisoryFeeRates, "bands">; currency: string; label: string }) {
   const bands = rates.bands;
   if (bands.length === 1) {
     return <p className="text-sm">{`${bands[0].ratePercent}% a year of the account's value.`}</p>;

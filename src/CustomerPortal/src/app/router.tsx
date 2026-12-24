@@ -5,6 +5,7 @@ import { AccountValuationPage } from "@/features/accounts/AccountValuationPage";
 import { AdvicePage } from "@/features/advice/AdvicePage";
 import { AdviceRecordPage } from "@/features/advice/AdviceRecordPage";
 import { AssessmentPage } from "@/features/advice/AssessmentPage";
+import { DisclosurePage } from "@/features/advice/DisclosurePage";
 import { FactFindVersionPage } from "@/features/advice/FactFindVersionPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
@@ -55,6 +56,10 @@ export const appRoutes: RouteObject[] = [
           {
             path: "/advice/fact-find/:number",
             element: <RoleGate><FactFindVersionPage /></RoleGate>,
+          },
+          {
+            path: "/advice/disclosures/:disclosureId",
+            element: <RoleGate><DisclosurePage /></RoleGate>,
           },
           {
             path: "/reports",

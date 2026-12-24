@@ -63,6 +63,12 @@ export const profileMatches: Choice[] = [
   { value: "Named", label: "Stated" },
 ];
 
+/** The state of the first stage of the disclosure, as the filter of the list names it (adviser-portal-disclosure DS29). */
+export const disclosureStates: Choice[] = [
+  { value: "Complete", label: "All given" },
+  { value: "Incomplete", label: "Not all given" },
+];
+
 /** "2 (Departure, Stated)": the number of recommendations and their distinct matches. */
 export function recommendationsInLine(line: Pick<AdviceRecordLine, "recommendations" | "profileMatches">) {
   const matches = line.profileMatches.map((match) => labelIn(profileMatches, match));
@@ -99,6 +105,7 @@ const gaps: Record<string, string> = {
   Account: "The account no longer fits this action",
   Portfolio: "The portfolio is not active",
   Goals: "A goal is no longer on the fact find",
+  Disclosure: "The disclosure of the first stage is not all given now",
 };
 
 export function gapLabel(gap: string) {

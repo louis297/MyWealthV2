@@ -22,3 +22,16 @@ export const feeScheduleInEffect = "fee_schedule_in_effect";
 
 /** advisory-fee-accrual §8.2: the advisory fee schedule row has reached its first day. The page offers no change. */
 export const advisoryFeeScheduleInEffect = "advisory_fee_schedule_in_effect";
+
+/** advice-disclosure R32: the firm gives advice only after its disclosure, and it was not all given by the day of the advice. */
+export const disclosureRequired = "disclosure_required";
+
+/** The two sentences of a problem that has no `errors`: what it is, and what of it holds here. */
+export function titleAndDetail(error: unknown): string[] {
+  const data = typeof error === "object" && error !== null && "data" in error ? error.data : undefined;
+  if (typeof data !== "object" || data === null) {
+    return [];
+  }
+  const { title, detail } = data as { title?: unknown; detail?: unknown };
+  return [title, detail].filter((sentence) => typeof sentence === "string");
+}

@@ -98,12 +98,15 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/advisers/new` | TenantAdmin | Create. |
 | `/advisers/:id` | TenantAdmin | Read-only detail. |
 | `/advisers/:id/edit` | TenantAdmin | Rename. |
+| `/advisers/:id/statement/new` and `/advisers/:id/statement/versions/:number` | TenantAdmin | The form of a new version of the adviser statement of an Adviser, and one version ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24). |
+| `/disclosure-statement` and `/disclosure-statement/versions/:number` | TenantAdmin, Adviser, ComplianceOfficer | The disclosure statement of the firm, read only ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24). |
+| `/customers/:id/advice/disclosure`, with `/new` and `/:disclosureId` under it | TenantAdmin, Adviser, ComplianceOfficer (read only) | The disclosure of a Customer, the form of a disclosure line and the page of one ([adviser-portal-disclosure.md](adviser-portal-disclosure.md); accepted and landed 2026-12-24). |
 | `/screening-hits` | A holder of the compliance permissions | The hits of the firm ([adviser-portal-due-diligence-screening.md](adviser-portal-due-diligence-screening.md); accepted 2026-12-17). Any other caller → `/forbidden`. |
 | `/review-reasons` | TenantAdmin, Adviser, ComplianceOfficer | The review reasons in the caller's scope ([adviser-portal-due-diligence-review.md](adviser-portal-due-diligence-review.md); accepted 2026-12-17). |
 | `/monitoring-alerts` | A holder of the compliance permissions | The alerts of account monitoring of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
 | `/suspicion-records` | A holder of the compliance permissions | The suspicion records of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
 | `/reliance-arrangements` | TenantAdmin, Adviser, ComplianceOfficer | The reliance arrangements of the firm; the create, the change and the end for a holder of the compliance permissions ([adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18). |
-| `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). |
+| `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). An Adviser also reads there what the firm states about them ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS11; accepted and landed 2026-12-24). |
 | `/session` | Dev aid | Landed probe. Not in the product menu. |
 | `/login` | — | Must not be a password page. |
 

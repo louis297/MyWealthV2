@@ -6,6 +6,7 @@ import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, 
 import { feeUser, json } from "@/test/fees";
 import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
+import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
 const officer = () =>
@@ -171,6 +172,15 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(within(group).getByRole("link", { name: /^Screening hits/ })).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens /disclosure-statement, the one item of the group Firm setup (adviser-portal-disclosure DS1)", async () => {
+    renderPortal(officer(), appRoutes, "/disclosure-statement", (request) => disclosureReads(disclosureWorld())(request) ?? handler(request));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Disclosure statement" }, { timeout: 3000 })).toBeInTheDocument();
+    const group = await screen.findByRole("group", { name: "Firm setup" });
+    expect(within(group).getAllByRole("link").map((link) => link.textContent)).toEqual(["Disclosure statement"]);
+    expect(within(group).getByRole("link")).toHaveAttribute("aria-current", "page");
+  });
+
   it("opens /advice-reviews, the item Advice reviews of the group Customers and accounts (adviser-portal-advice-records AR38)", async () => {
     renderPortal(officer(), appRoutes, "/advice-reviews", handler);
 
@@ -257,7 +267,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has the items it had", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its ten items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -278,6 +288,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/monitoring-alerts",
       "/suspicion-records",
       "/reliance-arrangements",
+      "/disclosure-statement",
     ]);
   });
 
@@ -320,5 +331,67 @@ describe("the pages of the advice records for a ComplianceOfficer (adviser-porta
       expect(main.queryByRole("link", { name })).not.toBeInTheDocument();
     }
     expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+});
+
+describe("the pages of the disclosure for a ComplianceOfficer (adviser-portal-disclosure DS30)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function open(path: string, world = disclosureWorld()) {
+    const me = officerWorld.officer();
+    const reads = disclosureReads(world);
+    const records = recordReads(recordWorld());
+    return renderPortal(me, appRoutes, path, async (request) => {
+      const own = request.url.includes("disclosure") ? await reads(request) : await records(request);
+      return own ?? officerWorld.signedIn(me)(request);
+    });
+  }
+
+  it.each([
+    ["/disclosure-statement", "Disclosure statement"],
+    ["/disclosure-statement/versions/1", "Version 1 of your firm's disclosure statement"],
+    [advicePath, "Disclosure"],
+    [`${advicePath}/disclosure`, "Disclosure lines"],
+    [`${advicePath}/disclosure/${firstLineId}`, "Disclosure of 2026-12-23"],
+    [recordRoute(givenId), "What it rests on"],
+    ["/advice-records?disclosure=Complete", "Advice records"],
+  ])("opens %s through the router with no write on it and no call under /users/advisers", async (path, heading) => {
+    const { requests } = open(path);
+
+    expect(await screen.findByRole("heading", { name: heading }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+    const main = within(screen.getByRole("main"));
+    for (const name of ["Record a disclosure", "Record the acknowledgement", "Withdraw", "Write it", "Write a statement", "Write a new version", "Give"]) {
+      expect(main.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(main.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+    expect(sent(requests).filter((call) => call.includes("/users/advisers") || call.includes("adviser-statement"))).toEqual([]);
+  });
+
+  it("says on the form of a line that the role reads and does not change, and sends no call of the form", async () => {
+    const { requests } = open(`${advicePath}/disclosure/new`);
+
+    expect(await screen.findByText("Your role reads this and does not change it.", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record" })).not.toBeInTheDocument();
+    expect(sent(requests).filter((call) => call.includes("disclosure"))).toEqual([]);
+  });
+
+  it("names no page of an Adviser to the role while no statement is written", async () => {
+    const adviser = { ...nothingGiven().adviser, ...noAdviserStatement, state: "NoStatement" };
+    open(`${advicePath}/disclosure`, disclosureWorld({ disclosures: nothingGiven({ adviser }) }));
+
+    expect(await screen.findByText("A TenantAdmin of your firm writes it.", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByRole("link", { name: "Write it" })).not.toBeInTheDocument();
+  });
+
+  it.each(["statement/new", "statement/versions/1"])("shows Forbidden on /advisers/:id/%s", async (rest) => {
+    open(`/advisers/aaaaaaaa-0000-4000-8000-000000000001/${rest}`);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 5000 })).toBeInTheDocument();
   });
 });

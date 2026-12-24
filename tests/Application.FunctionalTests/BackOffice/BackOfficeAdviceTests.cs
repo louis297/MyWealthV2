@@ -29,7 +29,7 @@ public partial class BackOfficePageTests
         _api.RiskQuestionnaireReads.Skip(questionnaires).ShouldContain((TenantId, null));
         body.ShouldContain(">Advice<");
         Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>North Advisory</a>").ShouldBeTrue();
-        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "review-of-advice", "risk-questionnaire", "projection-assumptions"]);
+        Regex.Matches(body, "data-group=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ShouldBe(["assignments", "review-of-advice", "risk-questionnaire", "projection-assumptions", "disclosure"]);
         body.ShouldNotContain("is now the firm's questionnaire");
     }
 
@@ -308,7 +308,8 @@ public partial class BackOfficePageTests
             Advice = item.Id == OwnAdviceTenantId ? new AdviceSettingsItem(true, 18) : new AdviceSettingsItem(false, 12),
             AdviceReview = item.Id == OwnAdviceTenantId
                 ? new AdviceReviewSettingsItem(null, 24, ["FactFindChanged", "AssignedWithoutAdvice"])
-                : new AdviceReviewSettingsItem(12, 36, ["FactFindChanged", "RiskProfileChanged", "SuitedProfilesChanged"])
+                : new AdviceReviewSettingsItem(12, 36, ["FactFindChanged", "RiskProfileChanged", "SuitedProfilesChanged"]),
+            Disclosure = new DisclosureSettingsItem(item.Id == OwnAdviceTenantId)
         };
 
     private sealed partial class StubApi

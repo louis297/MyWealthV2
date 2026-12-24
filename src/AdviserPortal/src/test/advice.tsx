@@ -1,5 +1,6 @@
 import type { AdviceReviewRead } from "@/features/adviceReview/adviceReviewApi";
 import type { Assessment, FactFind, RiskProfile, RiskQuestionnaire } from "@/features/advice/adviceApi";
+import type { CustomerDisclosures } from "@/features/disclosure/disclosureApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { customer, customerId, customerRoutes, renderPortal } from "@/test/dueDiligence";
 import { feeUser, json, tenantId, type Handler } from "@/test/fees";
@@ -28,6 +29,26 @@ export const nothingToReview: AdviceReviewRead = {
   reasons: [],
   records: [],
   riskProfile: null,
+};
+
+export const disclosuresPath = `/users/customers/${customerId}/disclosures`;
+
+/** advice-disclosure R36: a Customer of a firm that has written nothing and recorded nothing. */
+export const nothingDisclosed: CustomerDisclosures = {
+  statementVersion: 0,
+  natureAndScope: "Incomplete",
+  advice: "Incomplete",
+  sections: [],
+  adviser: {
+    person: { id: "aaaaaaaa-0000-4000-8000-000000000001", name: "Alex Adviser" },
+    version: 0,
+    financialAdviser: null,
+    reliability: null,
+    state: "NoStatement",
+    changedIn: null,
+    given: null,
+  },
+  lines: [],
 };
 
 export const retireGoalId = "5c1e8a34-2f6b-4d09-b7a1-9e3d6c2f8a10";
@@ -243,6 +264,8 @@ export type AdviceWorld = {
   questionnaire: RiskQuestionnaire;
   /** What the review of the advice reads; a Customer with nothing when it is left out. */
   review?: AdviceReviewRead;
+  /** What the Customer was given of the disclosure; nothing, of a firm with no statement, when it is left out. */
+  disclosures?: CustomerDisclosures;
 };
 
 export function adviceWorld(overrides: Partial<AdviceWorld> = {}): AdviceWorld {
@@ -273,6 +296,9 @@ export function adviceReads(w: AdviceWorld): Handler {
     }
     if (path === adviceReviewPath) {
       return json(w.review ?? nothingToReview);
+    }
+    if (path === disclosuresPath) {
+      return json(w.disclosures ?? nothingDisclosed);
     }
     const read = path.match(/\/risk-profile\/assessments\/([^/]+)$/)?.[1];
     if (read) {

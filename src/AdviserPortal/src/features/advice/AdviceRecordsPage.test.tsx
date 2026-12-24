@@ -79,6 +79,27 @@ describe("the advice records of the firm (adviser-portal-advice-records AR16)", 
     expect(lastSearch(requests)).toBe("?status=Withdrawn&page=1&pageSize=20");
   });
 
+  it("has the filter Disclosure, sent as written, with its sentence while it is set and no column (adviser-portal-disclosure DS29)", async () => {
+    const { requests, router } = renderList(admin());
+    const sentence =
+      "Given and withdrawn records by what they kept on the day of the advice; records in preparation by how it is now.";
+
+    const table = await screen.findByRole("table", { name: "Advice records" }, { timeout: 5000 });
+    expect(within(table).queryByRole("columnheader", { name: "Disclosure" })).not.toBeInTheDocument();
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    await openSelect("Disclosure");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["All", "All given", "Not all given"]);
+    await pickOption("Not all given");
+
+    await waitFor(() => expect(lastSearch(requests)).toBe("?disclosure=Incomplete&page=1&pageSize=20"));
+    expect(new URLSearchParams(router.state.location.search).get("disclosure")).toBe("Incomplete");
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    await chooseOption("Disclosure", "All given");
+    await waitFor(() => expect(lastSearch(requests)).toBe("?disclosure=Complete&page=1&pageSize=20"));
+    await chooseOption("Disclosure", "All");
+    await waitFor(() => expect(screen.queryByText(sentence)).not.toBeInTheDocument());
+  });
+
   it("says that the firm has none", async () => {
     renderList(admin(), "/advice-records", []);
 

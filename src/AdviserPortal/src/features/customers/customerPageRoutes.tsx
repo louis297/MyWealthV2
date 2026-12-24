@@ -14,6 +14,9 @@ import { AdviceReviewPage } from "@/features/adviceReview/AdviceReviewPage";
 import { CustomerAdviceTab } from "@/features/advice/CustomerAdviceTab";
 import { FactFindFormPage } from "@/features/advice/FactFindFormPage";
 import { FactFindVersionPage } from "@/features/advice/FactFindVersionPage";
+import { CustomerDisclosurePage } from "@/features/disclosure/CustomerDisclosurePage";
+import { DisclosureLineFormPage } from "@/features/disclosure/DisclosureLineFormPage";
+import { DisclosureLinePage } from "@/features/disclosure/DisclosureLinePage";
 import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceRecordForm";
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
@@ -89,6 +92,10 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "advice/records/new", element: <AdviceRecordFormPage /> },
   { path: "advice/records/:recordId", element: <AdviceRecordPage /> },
   { path: "advice/records/:recordId/edit", element: <AdviceRecordFormPage /> },
+  // adviser-portal-disclosure "Routes": as the pages above.
+  { path: "advice/disclosure", element: <CustomerDisclosurePage /> },
+  { path: "advice/disclosure/new", element: <DisclosureLineFormPage /> },
+  { path: "advice/disclosure/:disclosureId", element: <DisclosureLinePage /> },
   {
     // compliance-role R23: the tabs other than Due diligence, Accounts and Bank accounts are the TenantAdmin's and the
     // Adviser's (adviser-portal-compliance-officer-accounts point 3).

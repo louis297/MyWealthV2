@@ -43,7 +43,7 @@ Nothing on a page of this cut tells a Customer that advice is suitable for them,
 **In**
 
 - The nav item **Advice** (`/advice`), between Accounts and Reports.
-- On `/advice`: the sections "What you told us", "Your risk profile" and "Advice you were given".
+- On `/advice`: the sections "What you told us", "Your risk profile" and "Advice you were given". A fourth, "What the firm told you about itself", is drawn by [customer-portal-disclosure.md](customer-portal-disclosure.md) (accepted and landed 2026-12-24).
 - `/advice/risk-profile/:assessmentId`: one assessment, with the answers.
 - `/advice/records/:recordId`: one advice record as it was given.
 - `/advice/fact-find/:number`: one version of the fact find, as an advice record found it.
@@ -53,7 +53,7 @@ Nothing on a page of this cut tells a Customer that advice is suitable for them,
 
 - Any write: an answer, a correction, a tick that the Customer read or accepts the advice (AD11). The page says to tell the adviser.
 - The advice document as a file has its spec, [advice-document.md](../features/advice-document.md) (AD8; accepted and landed 2026-12-23): the page of a record links to it (C125).
-- The disclosure the Customer was given (AD7). A projection of a goal (AD9) is on the page of an advice record (C126; [goal-projections.md](../features/goal-projections.md) R39, accepted and landed 2026-12-23).
+- The disclosure the Customer was given (AD7): [customer-portal-disclosure.md](customer-portal-disclosure.md) (accepted and landed 2026-12-24), with a section of `/advice` and a page of its own. A projection of a goal (AD9) is on the page of an advice record (C126; [goal-projections.md](../features/goal-projections.md) R39, accepted and landed 2026-12-23).
 - On the page of an account: anything when the portfolio of the account follows no advice, differs from the advice named, or rests on advice that is no longer in force. The server tells a Customer none of these (advice-assignments R20), and the page then shows no line.
 - The target weights of the portfolio on the page of an account. The Customer reads the portfolio as it was recommended on the page of the advice record.
 - A record in preparation and a withdrawn record. The server lists neither to a Customer (advice-records R40).
@@ -206,7 +206,7 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 | ID | Role / state | Action | Expected |
 | --- | --- | --- | --- |
 | C108 | Customer | Shell | The nav shows Advice between Accounts and Reports, and it is current on the four routes of this cut. |
-| C109 | Customer with nothing recorded | Open `/advice` | The opening sentence, and the three sections each with its sentence for nothing. No action anywhere. |
+| C109 | Customer with nothing recorded | Open `/advice` | The opening sentence, and the four sections each with its sentence for nothing. No action anywhere. The fourth is of [customer-portal-disclosure.md](customer-portal-disclosure.md) (C127; accepted and landed 2026-12-24). |
 | C110 | Customer with a fact find | `/advice` | Each part with its day and its content, "Not recorded yet." for a part that is `null`, and "Last changed". No list of missing parts, no sums and no net worth. |
 | C111 | Customer with a risk profile | `/advice` | The profile with its description, the day, the link to the answers, and the sentences of a departure and of `aboveCeiling` only when they apply, with the reason. |
 | C112 | Customer with earlier assessments | `/advice` | A link per earlier assessment. A withdrawn one is in no list, as the server sends none. |
@@ -218,7 +218,7 @@ The title is a link to `/advice/records/<id>`. The name is text. With `advice` `
 | C118 | Customer | A record that was replaced, and the one that replaced it | Each names the other with a link. A link is not shown when the read gives `null`. |
 | C119 | Customer | Open the page of a version | The version as the section shows a fact find, under the heading "What you had told us then" ([advice-review.md](../features/advice-review.md) R48; accepted and landed 2026-12-24). |
 | C120 | Customer | Open an assessment, a record or a version that the server answers 404 for | "Not found" on that address. |
-| C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than the six `GET`s and the download of C125. |
+| C121 | Customer | Any page of this cut | No form, no button that writes, and no call other than eight `GET`s and the download of C125. Two of the eight are of [customer-portal-disclosure.md](customer-portal-disclosure.md) (C136; accepted and landed 2026-12-24). |
 | C122 | Customer | Any page of this cut | The words "suitable", "appropriate", "risk rating" and "score of" are not on it, and nothing is drawn in a tone. |
 | C123 | Customer | Any page of this cut | Nothing of a fact find, an answer or a record is in storage, in an address or in the title of the browser tab. |
 | C124 | Customer | The page of an own account held on the platform | With `advice` on the read of its portfolio: the line "Portfolio" with the name of the portfolio as text and the advice record as a link to its page. With `advice` `null`, and with a 404 of that read: no line and no sentence in its place. An account held elsewhere sends no such call. |
@@ -283,7 +283,7 @@ Each point states the recommendation, which the sections above are written by, a
 ## Still open
 
 - What the page of an account says when its portfolio follows no advice that the Customer can read (point 9).
-- The disclosure (AD7) on the page of a record. The advice document has its spec and its row C125.
+- The disclosure (AD7) has its spec, [customer-portal-disclosure.md](customer-portal-disclosure.md) (accepted and landed 2026-12-24). Nothing of it is on the page of a record (its point 8). The advice document has its spec and its row C125.
 - The projection of a goal has its spec and its row C126 (AD9; accepted and landed 2026-12-23).
 - A way for the Customer to answer, to correct and to accept (AD11).
 
@@ -323,3 +323,5 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): C126 landed. The page writes "your adviser's firm" where the document prints the name of the firm, which the portal does not hold |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): the heading of the page of a version of the fact find, and C119. No read of the Customer changes, and nothing of a review is shown. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md): the heading and C119 landed as written |
+| 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md): "Current slice" and C109, a fourth section of `/advice` that that file draws; C121, eight `GET`s and the download; "Out" and "Still open". Accepted, not landed |
+| 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md): the fourth section of `/advice`, C109 and C121 landed as written |

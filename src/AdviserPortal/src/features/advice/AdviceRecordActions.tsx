@@ -4,7 +4,7 @@ import { ConflictNotice, Messages, Muted } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   type AdviceRecord,
-  lacksSomething,
+  lacksMoreThanDisclosure,
   useDiscardAdviceRecordMutation,
   useGiveAdviceRecordMutation,
   useRecordAdviceDecisionMutation,
@@ -12,9 +12,11 @@ import {
 } from "@/features/advice/adviceRecordsApi";
 import { DecisionDialog, decisionFields, GiveDialog, giveFields } from "@/features/advice/AdviceRecordDialogs";
 import { adviceRoute, recordRoute } from "@/features/advice/adviceParts";
+import { DisclosureLink, useGiveDisclosureWords } from "@/features/advice/RecordDisclosure";
 import { GiveCloses } from "@/features/adviceReview/AdviceReviewLines";
 import { isConflict, noProblems, type Problems, problemsOf } from "@/features/dueDiligence/problems";
 import { TextDialog } from "@/features/dueDiligence/TextDialog";
+import { disclosureRequired, problemCode, titleAndDetail } from "@/shared/api/problem";
 import { cn } from "cn";
 
 type Step = "give" | "decision" | "withdraw";
@@ -30,6 +32,8 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
   const [step, setStep] = useState<Step | null>(null);
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [conflict, setConflict] = useState(false);
+  const [needsDisclosure, setNeedsDisclosure] = useState(false);
+  const disclosure = useGiveDisclosureWords(record);
   const [discard, discarding] = useDiscardAdviceRecordMutation();
   const [give, giving] = useGiveAdviceRecordMutation();
   const [decide, deciding] = useRecordAdviceDecisionMutation();
@@ -37,16 +41,20 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
   const args = { customerId, recordId: record.id };
   const { rowVersion } = record;
 
-  function open(next: Step | null) {
+  function clear() {
     setProblems(noProblems);
     setConflict(false);
+    setNeedsDisclosure(false);
+  }
+
+  function open(next: Step | null) {
+    clear();
     setStep(next);
   }
 
   /** Sends one step. A 409 closes the dialog with the notice; any other refusal stays in it. */
   async function send(call: () => Promise<unknown>, fieldNames: string[]) {
-    setProblems(noProblems);
-    setConflict(false);
+    clear();
     try {
       await call();
       setStep(null);
@@ -55,6 +63,9 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
       if (isConflict(error)) {
         setStep(null);
         setConflict(true);
+      } else if (problemCode(error) === disclosureRequired) {
+        setProblems({ fields: {}, general: titleAndDetail(error) });
+        setNeedsDisclosure(true);
       } else {
         setProblems(problemsOf(error, fieldNames));
       }
@@ -73,7 +84,7 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
 
   const inPreparation = record.status === "InPreparation";
   const given = record.status === "Given";
-  const lacking = lacksSomething(record);
+  const lacking = lacksMoreThanDisclosure(record);
   return (
     <div className="flex flex-col gap-3">
       {conflict ? <ConflictNotice /> : null}
@@ -114,6 +125,14 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
       {step === "give" ? (
         <GiveDialog
           closes={<GiveCloses customerId={customerId} replaces={record.replaces?.id ?? null} />}
+          disclosure={disclosure}
+          refusedFor={
+            needsDisclosure ? (
+              <p className="text-sm">
+                <DisclosureLink customerId={customerId} />
+              </p>
+            ) : null
+          }
           busy={giving.isLoading}
           problems={problems}
           onConfirm={(body) => void send(() => give({ ...args, body: { ...body, rowVersion } }).unwrap(), giveFields)}

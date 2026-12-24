@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
-import { Muted, Page } from "@/components/portal";
+import { Muted, Page, Section } from "@/components/portal";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MyAssessment, ToldParts } from "@/features/advice/adviceApi";
 import {
@@ -17,6 +18,27 @@ export const adviceLinkClass = "underline underline-offset-4";
 /** A text a person of the firm wrote, with its line breaks. */
 export function Prose({ children }: { children: string }) {
   return <p className="max-w-prose text-sm break-words whitespace-pre-line">{children}</p>;
+}
+
+/** A section of the page Advice. A read that failed says so in its own section, and the others stay. */
+export function AdviceSection<T>({
+  title,
+  read,
+  children,
+}: {
+  title: string;
+  read: { data?: T; isError: boolean };
+  children: (data: T) => ReactNode;
+}) {
+  return (
+    <Section title={title}>
+      <Card>
+        <CardContent className="flex flex-col gap-5">
+          {read.isError ? <Muted>This could not be read.</Muted> : read.data ? children(read.data) : <Muted>Loading…</Muted>}
+        </CardContent>
+      </Card>
+    </Section>
+  );
 }
 
 /** A part of a section under a heading of its own. */

@@ -19,7 +19,8 @@ public sealed record TenantItem(
     MonitoringSettingsItem? Monitoring = null,
     RecordKeepingItem? RecordKeeping = null,
     AdviceSettingsItem? Advice = null,
-    AdviceReviewSettingsItem? AdviceReview = null);
+    AdviceReviewSettingsItem? AdviceReview = null,
+    DisclosureSettingsItem? Disclosure = null);
 
 /// <summary>Due-diligence-decision R23, due-diligence-enhanced R33, due-diligence-review R31: one risk rating of a
 /// tenant, in the order of the list. Also the body of a rating on <c>PUT /tenants/{id}</c>.</summary>
@@ -141,6 +142,46 @@ public sealed record ProjectionAssumptionsInput(
     IReadOnlyList<ProfileReturnInput> Returns);
 
 public sealed record ProfileReturnInput(string Profile, decimal? Percent);
+
+/// <summary>Advice-disclosure R30: whether an advice record is given only after disclosure. Also its shape on the PUT.</summary>
+public sealed record DisclosureSettingsItem(bool AdviceNeedsDisclosure);
+
+/// <summary>Advice-disclosure R12, R35: a version of the disclosure statement of a tenant, version 0 while none was written. The
+/// read of one version by its number carries no fee schedules and no list of versions.</summary>
+public sealed record DisclosureStatementItem(
+    int Version,
+    DateTimeOffset? WrittenAt,
+    string? ChangeNote,
+    IReadOnlyList<DisclosureSectionItem> Sections,
+    IReadOnlyList<DisclosureFeeScheduleItem>? AdvisoryFeeSchedules = null,
+    IReadOnlyList<DisclosureVersionItem>? Versions = null);
+
+/// <summary>Advice-disclosure R5, R6, R9: a section with its stage, its text or null, and the number of the version that last
+/// changed it materially.</summary>
+public sealed record DisclosureSectionItem(string Section, string Stage, string? Text, int? ChangedIn)
+{
+    /// <summary>The stage that the setting of a tenant asks for.</summary>
+    public const string NatureAndScope = "NatureAndScope";
+
+    /// <summary>The section that the advisory fee schedules are shown beside.</summary>
+    public const string Fees = "Fees";
+}
+
+public sealed record DisclosureFeeScheduleItem(string Currency, DateOnly EffectiveFrom, IReadOnlyList<DisclosureFeeBandItem> Bands);
+
+public sealed record DisclosureFeeBandItem(decimal From, decimal RatePercent);
+
+public sealed record DisclosureVersionItem(
+    int Version, DateTimeOffset WrittenAt, IReadOnlyList<string> MaterialChanges, string? ChangeNote);
+
+/// <summary>Advice-disclosure R8: the whole document of a new version, as the PUT takes it.</summary>
+public sealed record DisclosureStatementInput(
+    int Replaces,
+    IReadOnlyList<DisclosureSectionInput> Sections,
+    IReadOnlyList<string> MaterialChanges,
+    string? ChangeNote);
+
+public sealed record DisclosureSectionInput(string Section, string Text);
 
 /// <summary>Portfolio-purpose R26: a portfolio of a tenant, with the risk profiles the firm says it suits.</summary>
 public sealed record PortfolioItem(Guid Id, string Name, IReadOnlyList<SuitedProfileItem>? SuitedProfiles = null);

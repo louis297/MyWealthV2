@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - ../function-plan.md
@@ -102,6 +102,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/tenants/{id}/config` | SystemAdmin | Tenant configuration (grants for active catalog reports only) |
 | `/tenants/{id}/due-diligence` | SystemAdmin | The due diligence settings of the Tenant. See [back-office-due-diligence.md](back-office-due-diligence.md) |
 | `/tenants/{id}/advice`, with `/risk-questionnaire/new` and `/risk-questionnaire/versions/{number}` under it | SystemAdmin | The advice settings of the Tenant and its risk questionnaire: the page, the form of a new version and the page of one version. The tenant detail has a button "Advice" beside "Due diligence". See [back-office-advice.md](back-office-advice.md) (BO-A1 to BO-A16; accepted and landed 2026-12-23) |
+| `/tenants/{id}/advice/disclosure-statement/new` and `/tenants/{id}/advice/disclosure-statement/versions/{number}` | SystemAdmin | The form of a new version of the firm's disclosure statement, and the page of one version. The statement and the disclosure setting are the group Disclosure of the page Advice. See [back-office-disclosure.md](back-office-disclosure.md) (BO-DS1 to BO-DS18; accepted and landed 2026-12-24) |
 | `/reports` | SystemAdmin | Platform catalog. `GET /reports/catalog`. Set IsActive and AllowedTriggers |
 | `/instruments` | SystemAdmin | Tenant instrument catalog. Requires tenant selection. See [back-office-instruments.md](back-office-instruments.md) |
 | `/instruments/new` | SystemAdmin | Create instrument for the chosen tenant |
@@ -457,3 +458,5 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-23 | [back-office-advice.md](back-office-advice.md) | Routes: the page Advice of a Tenant, the form of a new version of the risk questionnaire and the page of a version; the button "Advice" on the tenant detail. Accepted, not landed |
 | 2026-12-23 | [back-office-advice.md](back-office-advice.md) | The row above landed as written. No other row changed |
+| 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | Routes: the form of a new version of the disclosure statement and the page of a version. Accepted, not landed |
+| 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | The row above landed as written. No other row changed |

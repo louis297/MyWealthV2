@@ -25,6 +25,10 @@ public interface IPlatformApi
     /// <c>adviceReview</c>, and nothing else of the tenant.</summary>
     Task UpdateTenantAdviceReviewAsync(Guid id, string name, string rowVersion, AdviceReviewSettingsItem adviceReview, CancellationToken cancellationToken = default);
 
+    /// <summary>Back-office-disclosure BO-DS6: <c>PUT /tenants/{id}</c> with the name as read, the rowVersion and
+    /// <c>disclosure</c>, and nothing else of the tenant.</summary>
+    Task UpdateTenantDisclosureAsync(Guid id, string name, string rowVersion, DisclosureSettingsItem disclosure, CancellationToken cancellationToken = default);
+
     /// <summary>Risk-profiles R14: the current version.</summary>
     Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
@@ -42,6 +46,16 @@ public interface IPlatformApi
     /// <summary>Goal-projections R9: writes the document as the next version. A 409 when <c>Replaces</c> is not the current
     /// one.</summary>
     Task WriteProjectionAssumptionsAsync(Guid tenantId, ProjectionAssumptionsInput assumptions, CancellationToken cancellationToken = default);
+
+    /// <summary>Advice-disclosure R35: the current version of the disclosure statement, with the fee schedules of the day and the
+    /// list of versions.</summary>
+    Task<DisclosureStatementItem> GetDisclosureStatementAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<DisclosureStatementItem> GetDisclosureStatementVersionAsync(Guid tenantId, int number, CancellationToken cancellationToken = default);
+
+    /// <summary>Advice-disclosure R8: writes the document as the next version. A 409 when <c>Replaces</c> is not the current
+    /// one.</summary>
+    Task WriteDisclosureStatementAsync(Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default);
 
     /// <summary>Portfolios R17: every portfolio of the tenant, page after page.</summary>
     Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default);

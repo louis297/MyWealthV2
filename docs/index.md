@@ -18,19 +18,30 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Disclosure](adviser-portal/adviser-portal-disclosure.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-24 | [API design](api-design.md) | accepted | . |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
+| 2026-12-24 | [Back Office — Disclosure statement and the disclosure setting](backoffice/back-office-disclosure.md) | accepted | backoffice |
+| 2026-12-24 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
+| 2026-12-24 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-24 | [Customer Portal — Advice](customer-portal/customer-portal-advice.md) | accepted | customer-portal |
+| 2026-12-24 | [Customer Portal — Disclosure](customer-portal/customer-portal-disclosure.md) | accepted | customer-portal |
+| 2026-12-24 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
+| 2026-12-24 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-24 | [Database design](database-design.md) | draft | . |
 | 2026-12-24 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-24 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-24 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
 | 2026-12-24 | [Advice records](features/advice-records.md) | accepted | features |
 | 2026-12-24 | [Review of advice: reasons to look again](features/advice-review.md) | accepted | features |
+| 2026-12-24 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-24 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-24 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-24 | [A compliance role](features/compliance-role.md) | accepted | features |
@@ -55,21 +66,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Documentation](README.md) | draft | . |
 | 2026-12-24 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
-| 2026-12-23 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
-| 2026-12-23 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
-| 2026-12-23 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
-| 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-23 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
-| 2026-12-23 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-23 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-23 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-23 | [Advice document](features/advice-document.md) | accepted | features |
-| 2026-12-23 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-12-23 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-23 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |

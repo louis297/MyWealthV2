@@ -24,6 +24,8 @@ export type Tenant = {
   recordKeeping?: { retentionYears: number; reviewOverdueDays: number };
   // advice-assignments R12: the advice settings. Optional for fixtures written before it.
   advice?: { assignmentNeedsAdvice: boolean; adviceMonths: number };
+  // advice-disclosure R30: whether an advice record is given only after disclosure. Optional for fixtures written before it.
+  disclosure?: { adviceNeedsDisclosure: boolean };
   isActive: boolean;
   rowVersion: string;
   created: string;

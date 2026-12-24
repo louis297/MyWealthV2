@@ -3,7 +3,7 @@ title: Adviser Portal — Page structure
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - adviser-portal-due-diligence.md
   - README.md
@@ -216,6 +216,9 @@ No route is removed, and every address of today opens what it opened. A route in
 | **`/customers/:id/advice`**, and under it `/fact-find/edit`, `/risk-profile/new` and `/risk-profile/assessments/:assessmentId` | as `/customers/:id`; the two forms TenantAdmin and Adviser | The tab Advice with the sections Fact find and Risk profile, the form of the fact find, the form that records an assessment and the page of one assessment, added by [adviser-portal-advice.md](adviser-portal-advice.md) (AV1; accepted and landed 2026-12-23). They show the header and the tabs, with Advice current |
 | **`/customers/:id/advice/records/new`**, **`/customers/:id/advice/records/:recordId`**, **`/customers/:id/advice/records/:recordId/edit`** and **`/customers/:id/advice/fact-find/versions/:number`** | as `/customers/:id`; the two forms TenantAdmin and Adviser | The form of a new advice record, the page of a record, the form of a record in preparation and the page of one version of the fact find, added by [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (accepted and landed 2026-12-23). They show the header and the tabs, with Advice current |
 | **`/advice-records`** | TenantAdmin, Adviser, ComplianceOfficer | The advice records in the caller's scope, the item Advice records of the group Customers and accounts, added by [adviser-portal-advice-records.md](adviser-portal-advice-records.md) (AR16; accepted and landed 2026-12-23) |
+| **`/disclosure-statement`** and **`/disclosure-statement/versions/:number`** | TenantAdmin, Adviser, ComplianceOfficer | The disclosure statement of the firm and one version of it, read only, the item Disclosure statement of the group Firm setup, added by [adviser-portal-disclosure.md](adviser-portal-disclosure.md) (DS1 to DS5; accepted and landed 2026-12-24) |
+| **`/advisers/:id/statement/new`** and **`/advisers/:id/statement/versions/:number`** | TenantAdmin | The form of a new version of an adviser statement and one version, added by [adviser-portal-disclosure.md](adviser-portal-disclosure.md) (DS6 to DS10; accepted and landed 2026-12-24). The page of an Adviser has a section Adviser statement |
+| **`/customers/:id/advice/disclosure`**, **`/customers/:id/advice/disclosure/new`** and **`/customers/:id/advice/disclosure/:disclosureId`** | as `/customers/:id`; the form TenantAdmin and Adviser | The disclosure of a Customer, the form of a disclosure line and the page of one line, added by [adviser-portal-disclosure.md](adviser-portal-disclosure.md) (DS14 to DS25; accepted and landed 2026-12-24). They show the header and the tabs, with Advice current |
 | **`/customers/:id/tax`** | as `/customers/:id` | The tab Tax details |
 | **`/customers/:id/bank-accounts`** | as `/customers/:id` | The tab Bank accounts. `/customers/:id/bank-accounts/new` is its form, as today |
 | **`/customers/:id/reports`** | as `/customers/:id` | The tab Reports |
@@ -567,3 +570,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | Routes: the three routes of an advice record, the page of a version of a fact find, and `/advice-records`. PS12: the block Portfolio and advice for a ComplianceOfficer. PS15: the advice link and the earlier assignments in the section Portfolio. Accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice.md](adviser-portal-advice.md) | The rows of the tab Advice landed as written. At a narrow window the row of tabs scrolls and the page does not (PS7), which the page of a Customer did not do with seven tabs. No rule changed |
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | The routes, the block Portfolio and advice on Holdings and the section Portfolio landed as written. No rule changed |
+| 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md) | Routes: the seven routes of disclosure, and the section Adviser statement on the page of an Adviser. No rule changed. Accepted, not landed |
+| 2026-12-24 | [adviser-portal-disclosure.md](adviser-portal-disclosure.md) | The seven routes and the section Adviser statement landed as written. No rule changed |

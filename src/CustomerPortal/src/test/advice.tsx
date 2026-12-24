@@ -8,6 +8,8 @@ import type {
   MyAdviceLine,
   MyAdviceRecord,
   MyAssessment,
+  MyDisclosure,
+  MyDisclosureLine,
   MyFactFind,
   MyProjection,
   MyRecommendation,
@@ -208,11 +210,75 @@ export function lineOf(record: MyAdviceRecord): MyAdviceLine {
   };
 }
 
+export const disclosureId = "c41d7e02-8a3f-4b65-9d10-2e6f7a8b9c01";
+export const laterDisclosureId = "f09b3a16-5c2d-4e87-a1b4-6d7e8f9a0b12";
+
+/** The first line of advice-disclosure §1.1: the first stage and the statement about the adviser, by email, acknowledged. */
+export function disclosure(overrides: Partial<MyDisclosure> & { writtenOffered?: boolean | null } = {}) {
+  return {
+    id: disclosureId,
+    givenOn: "2026-12-23",
+    channel: "Email",
+    inWriting: true,
+    writtenOffered: null as boolean | null,
+    firm: "North Advice Limited",
+    statement: {
+      version: 1,
+      sections: [
+        { section: "Products", stage: "NatureAndScope", text: "We give advice on our own model portfolios.\n\nWe give no advice on the products of another provider." },
+        { section: "Limits", stage: "NatureAndScope", text: "We give no advice on insurance, loans or property." },
+        { section: "Fees", stage: "NatureAndScope", text: "We charge no fee for the advice itself." },
+        { section: "Conflicts", stage: "NatureAndScope", text: "We earn our advisory fee only on money that is held with us." },
+      ],
+    },
+    advisoryFeeSchedules: [
+      { currency: "NZD", effectiveFrom: "2026-01-18", bands: [{ from: 0, ratePercent: 1 }, { from: 500000, ratePercent: 0.75 }] },
+    ],
+    adviser: { name: "Alex Adviser", version: 1, financialAdviser: true, reliability: null },
+    acknowledgement: { on: "2026-12-24", channel: "Email" },
+    ...overrides,
+  };
+}
+
+/** The second line of §1.1: the two sections of the second stage and nothing else. */
+export const laterDisclosure = (overrides: Partial<MyDisclosure> & { writtenOffered?: boolean | null } = {}) =>
+  disclosure({
+    id: laterDisclosureId,
+    givenOn: "2026-12-29",
+    statement: {
+      version: 1,
+      sections: [
+        { section: "Complaints", stage: "Advice", text: "Tell your adviser, or write to complaints@firm.example." },
+        { section: "Duties", stage: "Advice", text: "We and our advisers must put your interests first." },
+      ],
+    },
+    advisoryFeeSchedules: undefined,
+    adviser: null,
+    acknowledgement: null,
+    ...overrides,
+  });
+
+function disclosureLineOf({ id, givenOn, channel, inWriting, writtenOffered, statement, adviser, acknowledgement }: ReturnType<typeof disclosure>) {
+  return {
+    id,
+    givenOn,
+    channel,
+    inWriting,
+    writtenOffered,
+    statementVersion: statement?.version ?? null,
+    sections: statement?.sections.map((item) => item.section) ?? [],
+    adviser: adviser && { name: adviser.name, version: adviser.version },
+    acknowledgedOn: acknowledgement?.on ?? null,
+  } satisfies MyDisclosureLine & { writtenOffered: boolean | null };
+}
+
 export type AdviceWorld = {
   factFind: unknown;
   riskProfile: unknown;
   assessments: { id: string }[];
   records: MyAdviceRecord[];
+  /** The lines in force, the latest first, as the server gives them. */
+  disclosures: ReturnType<typeof disclosure>[];
   versions: Record<string, unknown>;
   account: Record<string, unknown>;
   /** The answer of `GET /accounts/{id}/portfolio`; a 404 while it is `null`. */
@@ -225,6 +291,7 @@ export function adviceWorld(overrides: Partial<AdviceWorld> = {}): AdviceWorld {
     riskProfile: riskProfile(),
     assessments: [assessment()],
     records: [adviceRecord()],
+    disclosures: [laterDisclosure(), disclosure()],
     versions: { "1": factFind() },
     account: { id: accountId, name: "Savings", type: "Brokerage", custodyMode: "Custodial", currency: "NZD", cashBalance: 100, status: "Open" },
     portfolio: null,
@@ -248,6 +315,8 @@ function answer(path: string, world: AdviceWorld): unknown {
       return world.riskProfile;
     case "/users/me/advice-records":
       return { items: world.records.map(lineOf), page: 1, pageSize: 20, totalCount: world.records.length };
+    case "/users/me/disclosures":
+      return { items: world.disclosures.map(disclosureLineOf) };
     case `/accounts/${accountId}`:
       return world.account;
     case `/accounts/${accountId}/portfolio`:
@@ -263,6 +332,9 @@ function answer(path: string, world: AdviceWorld): unknown {
   }
   if (own.startsWith("/advice-records/")) {
     return found(world.records.find((item) => own.endsWith(item.id)));
+  }
+  if (own.startsWith("/disclosures/")) {
+    return found(world.disclosures.find((item) => own.endsWith(item.id)));
   }
   return null;
 }

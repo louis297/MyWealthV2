@@ -1,0 +1,179 @@
+@page "/tenants/{Id:guid}/advice/disclosure-statement/new"
+@inject IPlatformApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>New version of the disclosure statement</PageTitle>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (item is not null && form is not null)
+{
+    <MudText Typo="Typo.h4">New version of the disclosure statement</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2"><MudLink Href="@AdvicePage">@item.Name</MudLink></MudText>
+
+    @if (asksToSave)
+    {
+        @* BO-DS13: what the write does. The form is kept as it is under it. *@
+        <MudPaper Class="pa-4 mb-4" Outlined="true" data-part="step">
+            <MudStack Spacing="2" Style="max-width: 48rem;">
+                @foreach (var sentence in form.Step(item.Disclosure?.AdviceNeedsDisclosure ?? false))
+                {
+                    <MudText Typo="Typo.body2">@sentence</MudText>
+                }
+                <MudStack Row="true" Spacing="2" Class="mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SendAsync"
+                               UserAttributes="@Attribute("data-save", "version")">Save this version</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="@saving" OnClick="@(() => asksToSave = false)">Back to the form</MudButton>
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mb-4" Style="max-width: 48rem;">@DisclosureText.FormNote</MudText>
+
+        @foreach (var stage in form.Rows.GroupBy(row => row.Stage))
+        {
+            <MudText Typo="Typo.h5" Class="mb-2">@DisclosureText.Stage(stage.Key)</MudText>
+            @foreach (var row in stage)
+            {
+                <MudPaper @key="row" Class="pa-4 mb-4" Outlined="true" UserAttributes="@Attribute("data-section", row.Section)">
+                    <MudStack Spacing="1" Style="max-width: 48rem;">
+                        <MudText Typo="Typo.h6">@DisclosureText.Section(row.Section)</MudText>
+                        <MudText Typo="Typo.body2">@DisclosureText.Purpose(row.Section)</MudText>
+                        <MudTextField T="string" @bind-Value="row.Text" Label="Text" Variant="Variant.Outlined" Lines="5"
+                                      Immediate="true" UserAttributes="@Attribute("data-field", $"text-{row.Section}")" />
+                        @Count(row.Left)
+                        <MudCheckBox T="bool" Value="@row.Ticked" ValueChanged="@(ticked => row.Ticked = ticked)" Disabled="@(!row.CanTick)"
+                                     Label="@DisclosureText.ChangesMaterially" UserAttributes="@Attribute("data-field", $"material-{row.Section}")" />
+                        @if (row.IsFirstText)
+                        {
+                            <MudText Typo="Typo.caption">@DisclosureText.FirstText</MudText>
+                        }
+                        @if (row == form.Rows[0])
+                        {
+                            <MudText Typo="Typo.caption">@DisclosureText.TickHint</MudText>
+                        }
+                    </MudStack>
+                </MudPaper>
+            }
+        }
+
+        <div class="mb-4">
+            @Refused(DisclosureWriteRefusal.Sections)
+            @Refused(DisclosureWriteRefusal.MaterialChanges)
+        </div>
+        <MudPaper Class="pa-4 mb-4" Outlined="true">
+            <MudStack Spacing="1" Style="max-width: 48rem;">
+                <MudTextField T="string" @bind-Value="form.ChangeNote" Label="@DisclosureText.ChangeNote" Variant="Variant.Outlined" Lines="3"
+                              Immediate="true" UserAttributes="@Attribute("data-field", "change-note")" />
+                @Count(form.NoteLeft)
+                @Refused(DisclosureWriteRefusal.ChangeNote)
+                <MudText Typo="Typo.caption">@DisclosureText.ChangeNoteHint</MudText>
+            </MudStack>
+        </MudPaper>
+
+        <MudStack Spacing="2">
+            @if (refusal is { IsStale: true })
+            {
+                <MudAlert Severity="Severity.Error">@DisclosureText.Stale <MudLink Href="@AdvicePage">Advice</MudLink></MudAlert>
+            }
+            @if (refusal?.Other is { } other)
+            {
+                <MudAlert Severity="Severity.Error">@other</MudAlert>
+            }
+            @if (checkedOnce && !form.IsChanged)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@DisclosureText.NothingChanged</MudText>
+            }
+            @if (checkedOnce && form.HasProblem)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@AdviceText.NotReady</MudText>
+            }
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Check" UserAttributes="@Attribute("data-save", "check")">Save</MudButton>
+                <MudButton Variant="Variant.Text" Href="@AdvicePage">Cancel</MudButton>
+            </MudStack>
+        </MudStack>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TenantItem? item;
+    private DisclosureStatementForm? form;
+    private string? error;
+    private DisclosureWriteRefusal? refusal;
+    private bool checkedOnce;
+    private bool asksToSave;
+    private bool saving;
+
+    private string AdvicePage => $"/tenants/{Id}/advice";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            item = await Api.GetTenantAsync(Id);
+            form = DisclosureStatementForm.From(await Api.GetDisclosureStatementAsync(Id));
+        }
+        catch (PlatformApiException exception)
+        {
+            item = null;
+            error = exception.Message;
+        }
+    }
+
+    /// <summary>BO-DS12, BO-DS13: the checks of the page, then the step.</summary>
+    private void Check()
+    {
+        checkedOnce = true;
+        refusal = null;
+        asksToSave = form is { CanGoOn: true };
+    }
+
+    /// <summary>BO-DS14, BO-DS15: the whole document. A refusal brings the form back with what was typed.</summary>
+    private async Task SendAsync()
+    {
+        if (form is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            await Api.WriteDisclosureStatementAsync(Id, form.ToBody());
+            Navigation.NavigateTo($"{AdvicePage}?disclosure={form.Replaces + 1}");
+        }
+        catch (PlatformApiException exception)
+        {
+            refusal = DisclosureWriteRefusal.From(exception);
+            asksToSave = false;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>BO-DS15: the server's sentence at the part of its key.</summary>
+    private RenderFragment Refused(string part) =>
+        @<text>
+            @if (refusal?.AtParts.GetValueOrDefault(part) is { } problem)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@problem</MudText>
+            }
+        </text>;
+
+    /// <summary>How many characters are left, in the colour of an error when there are too many.</summary>
+    private static RenderFragment Count(int left) =>
+        @<MudText Typo="Typo.caption" Color="@(left < 0 ? Color.Error : Color.Default)">@DisclosureText.Left(left)</MudText>;
+
+    private static Dictionary<string, object?> Attribute(string name, string value) => new() { [name] = value };
+}

@@ -103,6 +103,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedAdviceRecordChecks.Run_LinksOneAssignmentToItsAdvice_AndLeavesOneWithANote_AndTheOthersWithNone();
         await RichSeedAdviceRecordChecks.Run_LeavesOneReviewReasonOpenAfterAChangedFactFind_AndOneClosedWithNoNewAdvice();
 
+        await RichSeedDisclosureChecks.Run_WritesTwoVersionsOfTheStatement_AndOneOfTheStatementOfEachAdviser();
+        await RichSeedDisclosureChecks.Run_LeavesACustomerWithAWithdrawnLine_OneWhoseFeesChanged_AndOneWhoWasGivenEverything();
+
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
         await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
         await RichSeedFirmWorkChecks.Run_RequestsThreeReports_AndSchedulesOne();
@@ -118,10 +121,12 @@ public class RichSeedWholeRunTests : TestBase
         var before = await CountsAsync();
         var advice = await RichSeedAdviceChecks.CountsAsync();
         var adviceRecords = await RichSeedAdviceRecordChecks.CountsAsync();
+        var disclosure = await RichSeedDisclosureChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
         (await RichSeedAdviceRecordChecks.CountsAsync()).ShouldBe(adviceRecords);
+        (await RichSeedDisclosureChecks.CountsAsync()).ShouldBe(disclosure);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each

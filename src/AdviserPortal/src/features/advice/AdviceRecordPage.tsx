@@ -6,10 +6,19 @@ import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
 import { AdviceRecordActions } from "@/features/advice/AdviceRecordActions";
 import { AdviceRecordDocument } from "@/features/advice/AdviceRecordDocument";
 import { channelLabel, gapLabel, outcomeLabel, projectionGapLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
-import { type AdviceDecision, type AdviceRecord, isDocumentOnItsWay, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
+import {
+  type AdviceDecision,
+  type AdviceRecord,
+  disclosureGap,
+  isDocumentOnItsWay,
+  lacksMoreThanDisclosure,
+  lacksSomething,
+  useGetAdviceRecordQuery,
+} from "@/features/advice/adviceRecordsApi";
 import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { projectionName, ProjectionsBlock } from "@/features/advice/GoalProjections";
 import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
+import { DisclosureLink, RecordDisclosure } from "@/features/advice/RecordDisclosure";
 import { recordName } from "@/features/advice/recordWrite";
 import { RecordReview } from "@/features/adviceReview/AdviceReviewLines";
 import { lowerFirst } from "@/features/dueDiligence/formFields";
@@ -17,9 +26,10 @@ import { isNotFound } from "@/features/dueDiligence/problems";
 import { formatInstant } from "@/shared/time/instant";
 
 /** AR4: what the platform still asks for, the one thing of this cut with a tone: it waits for a person of the firm. */
-function StillNeeded({ record }: { record: AdviceRecord }) {
+function StillNeeded({ customerId, record }: { customerId: string; record: AdviceRecord }) {
+  const needsDisclosure = record.missing.includes(disclosureGap);
   const words = [
-    ...record.missing.map(gapLabel),
+    ...record.missing.filter((gap) => gap !== disclosureGap).map(gapLabel),
     ...record.recommendations.flatMap((recommendation, index) =>
       recommendation.missing.map(
         (gap) => `Recommendation ${index + 1}, ${recommendationName(recommendation)}: ${gapLabel(gap)}`,
@@ -42,10 +52,21 @@ function StillNeeded({ record }: { record: AdviceRecord }) {
           {words.map((word) => (
             <li key={word}>{word}</li>
           ))}
+          {needsDisclosure ? (
+            <li>
+              <DisclosureLink customerId={customerId}>{gapLabel(disclosureGap)}</DisclosureLink>
+            </li>
+          ) : null}
         </ul>
       ) : (
         <p className="text-sm">Nothing is missing. You can give this record.</p>
       )}
+      {needsDisclosure && !lacksMoreThanDisclosure(record) ? (
+        <p className="max-w-prose text-sm">
+          You can give this record if the customer was given all of the first stage on or before the day of the advice. The
+          platform looks at that day, and not at today.
+        </p>
+      ) : null}
       <Muted>This is what the platform asks for. It does not say that the advice is good.</Muted>
     </Part>
   );
@@ -76,6 +97,7 @@ function RestsOn({ customerId, record }: { customerId: string; record: AdviceRec
       ) : (
         <p className="text-sm">No risk profile.</p>
       )}
+      <RecordDisclosure customerId={customerId} record={record} />
       {given && netWorth ? (
         <p className="text-sm">
           {`Net worth on the platform then: ${statedAmount(netWorth.folded.total, netWorth.folded.currency)}`}
@@ -209,7 +231,7 @@ export function AdviceRecordPage() {
   return (
     <Section title={record.title}>
       <Heading customerId={id} record={record} />
-      {record.status === "InPreparation" ? <StillNeeded record={record} /> : null}
+      {record.status === "InPreparation" ? <StillNeeded customerId={id} record={record} /> : null}
       {mayWrite ? <AdviceRecordActions customerId={id} record={record} /> : null}
       {record.status === "Given" && !record.replacedBy ? <RecordReview customerId={id} recordId={record.id} /> : null}
       <AdviceRecordDocument customerId={id} record={record} />

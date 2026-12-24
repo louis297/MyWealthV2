@@ -130,6 +130,12 @@ describe("app routes", () => {
     expect(screen.queryByText("advisers")).not.toBeInTheDocument();
   });
 
+  it.each(["statement/new", "statement/versions/1"])("sends an Adviser on /advisers/:id/%s to /forbidden (adviser-portal-disclosure DS10)", async (rest) => {
+    renderApp(user({ role: "adviser", name: "Sam Reed" }), `/advisers/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/${rest}`);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it("sends SystemAdmin on /customers to /forbidden", async () => {
     renderApp(
       user({

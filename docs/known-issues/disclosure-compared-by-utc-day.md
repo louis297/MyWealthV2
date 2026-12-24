@@ -35,6 +35,8 @@ The give looks at the new version as of Monday and answers 400 `disclosure_requi
 
 The advice document does not have the fault since 2026-12-24: it prints a version only when it was written before the moment of the give (advice-document R15).
 
+What the pages show ([adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md); accepted and landed 2026-12-24): the time of a version in the local time of the reader, and nothing of the UTC day. A give that is refused shows the server's sentence in the dialog, with a link to the page of the Customer's disclosure. The Back Office shows the time of a write in UTC, so its day is the day that counts, and says nothing more ([back-office-disclosure.md](../backoffice/back-office-disclosure.md)).
+
 ## Workaround
 
 Record advice on the day it is given. Write a new version with a material change after the advice of the day before is recorded, or in the afternoon in New Zealand.

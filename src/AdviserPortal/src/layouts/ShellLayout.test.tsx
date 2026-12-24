@@ -213,6 +213,7 @@ const adminNav: [string, ...[string, string][]][] = [
     ["Fees", "/fees"],
     ["Interest", "/interest/rates"],
     ["Advisers", "/advisers"],
+    ["Disclosure statement", "/disclosure-statement"],
     ["Migration batches", "/migration-batches"],
   ],
 ];
@@ -241,7 +242,7 @@ const adviserNav: [string, ...[string, string][]][] = [
   ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
   ["Cash and bank", ["Withdrawals", "/withdrawals"]],
   ["Custody", ["Transfers", "/transfers"], ["Corporate actions", "/corporate-actions"]],
-  ["Firm setup", ["Fees", "/fees"], ["Interest", "/interest/rates"]],
+  ["Firm setup", ["Fees", "/fees"], ["Interest", "/interest/rates"], ["Disclosure statement", "/disclosure-statement"]],
 ];
 
 /** Each nav group in document order: its label, then the label and the route of each of its links. */
@@ -281,12 +282,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the eight groups and their 31 items in the order of the spec (NG1; CL1, LC1, F1; advice review AR32; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a TenantAdmin the eight groups and their 32 items in the order of the spec (NG1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
     expect(adminNav).toHaveLength(8);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(31);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(32);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -298,24 +299,24 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 28 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 29 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(28);
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(29);
     expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
-  it("shows an Adviser seven groups and 17 items, Compliance with Review reasons and Reliance arrangements only, and no Ledger (NG2; F1; review RV1; reliance RL1)", () => {
+  it("shows an Adviser seven groups and 18 items, Compliance with Review reasons and Reliance arrangements only, and no Ledger (NG2; F1; review RV1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(shownNav()).toEqual(adviserNav);
     expect(adviserNav).toHaveLength(7);
-    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(17);
+    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(18);
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer three groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records and Reliance arrangements (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a ComplianceOfficer four groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements and Disclosure statement (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
@@ -329,6 +330,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
         ["Suspicion records", "/suspicion-records"],
         ["Reliance arrangements", "/reliance-arrangements"],
       ],
+      ["Firm setup", ["Disclosure statement", "/disclosure-statement"]],
     ]);
   });
 
@@ -815,7 +817,7 @@ describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
     expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(0);
   });
 
-  it("shows an Adviser on the rail the 17 items of an Adviser (NG8; reliance RL1)", async () => {
+  it("shows an Adviser on the rail the 18 items of an Adviser (NG8; reliance RL1)", async () => {
     localStorage.setItem(foldedKey, JSON.stringify(["firm-setup"]));
     renderFees(adviser(), shell, "/reports", serve);
     expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
@@ -872,8 +874,8 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 31],
-    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 17],
+    ["TenantAdmin", user(), 32],
+    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 18],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);
 

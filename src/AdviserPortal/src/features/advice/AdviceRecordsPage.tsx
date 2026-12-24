@@ -3,16 +3,17 @@ import { FilterBar, Muted, Page, PageHeading, SelectField } from "@/components/p
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
-import { type Choice, outcomes, profileMatches, statuses } from "@/features/advice/adviceRecordLabels";
+import { type Choice, disclosureStates, outcomes, profileMatches, statuses } from "@/features/advice/adviceRecordLabels";
 import { useGetAdviceRecordsQuery } from "@/features/advice/adviceRecordsApi";
 import { RecordsTable } from "@/features/advice/AdviceRecordsSection";
 import { Pager } from "@/shared/components/Pager";
 
-/** The three filters, by the name the address and the call both use. */
-const filters: { name: "status" | "decision" | "profileMatch"; label: string; choices: Choice[] }[] = [
+/** The filters, by the name the address and the call both use. */
+const filters: { name: "status" | "decision" | "profileMatch" | "disclosure"; label: string; choices: Choice[] }[] = [
   { name: "status", label: "Status", choices: statuses },
   { name: "decision", label: "Decision", choices: [{ value: "None", label: "None recorded" }, ...outcomes] },
   { name: "profileMatch", label: "Profile match", choices: profileMatches },
+  { name: "disclosure", label: "Disclosure", choices: disclosureStates },
 ];
 
 /** adviser-portal-advice-records "The records of the firm" (AR16): the records in the caller's scope, with no action. */
@@ -54,6 +55,11 @@ export function AdviceRecordsPage() {
           </SelectField>
         ))}
       </FilterBar>
+      {chosen.disclosure ? (
+        <Muted>
+          Given and withdrawn records by what they kept on the day of the advice; records in preparation by how it is now.
+        </Muted>
+      ) : null}
       {isError ? <Muted>The advice records could not be read.</Muted> : null}
       {data && data.items.length > 0 ? <RecordsTable records={data.items} withCustomer /> : null}
       {data && data.items.length === 0 ? (
