@@ -43,6 +43,11 @@ export function stateLabel(state: string) {
   return stateLabels[state] ?? state;
 }
 
+/** The state in a few words, with the day for what was given. */
+export function givenOrState({ state, given }: { state: string; given: { givenOn: string } | null }) {
+  return state === "Given" && given ? `Given on ${given.givenOn}` : stateLabel(state);
+}
+
 /** Whether the read says of a stage that lines name every part of it at a version that counts (advice-disclosure R27). */
 export function allGivenNow(stageState: string) {
   return stageState === "Complete";

@@ -1,12 +1,33 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { useAppSelector } from "@/app/hooks";
+import { recordLinkClass } from "@/components/portal";
 import { adviceRoute } from "@/features/advice/adviceParts";
 import type { AdviserDisclosure, CustomerDisclosures } from "@/features/disclosure/disclosureApi";
 import { allGivenNow, sectionsInLine, stageLabel, stateLabel } from "@/features/disclosure/disclosureLabels";
+import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
+import { roles } from "@/features/session/roles";
 
 /** The routes of the disclosure of a Customer, under the tab Advice. */
 export function disclosureRoute(customerId: string, rest = "") {
   return adviceRoute(customerId, `/disclosure${rest}`);
+}
+
+/** An Adviser of whom the firm states nothing, with who writes it. */
+export function NoAdviserStatement({ person }: { person: PersonRef }) {
+  const mayWriteStatement = useAppSelector((state) => state.session.currentUser?.role) === roles.tenantAdmin;
+  return (
+    <div className="flex flex-wrap gap-x-3 text-sm">
+      <p>{`Your firm has written no statement about ${person.name}.`}</p>
+      {mayWriteStatement ? (
+        <Link to={`/advisers/${person.id}`} className={recordLinkClass}>
+          Write it
+        </Link>
+      ) : (
+        <p>A TenantAdmin of your firm writes it.</p>
+      )}
+    </div>
+  );
 }
 
 /** One stage: whether all of it was given, and else what was not and what changed. */

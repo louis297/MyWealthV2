@@ -1,5 +1,4 @@
 import { Link, useParams } from "react-router";
-import { useAppSelector } from "@/app/hooks";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { adviceRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { channelLabel } from "@/features/advice/adviceRecordLabels";
 import { StatementValues } from "@/features/disclosure/AdviserStatementParts";
-import { DisclosureSummary, disclosureRoute, whatTheCountMeans } from "@/features/disclosure/customerDisclosureParts";
+import { DisclosureSummary, disclosureRoute, NoAdviserStatement, whatTheCountMeans } from "@/features/disclosure/customerDisclosureParts";
 import {
   type AdviserDisclosure,
   type CustomerDisclosures,
@@ -16,7 +15,6 @@ import {
   useGetCustomerDisclosuresQuery,
 } from "@/features/disclosure/disclosureApi";
 import { allSections, byStage, sectionLabel, sectionsInLine, stageLabel, stateLabel } from "@/features/disclosure/disclosureLabels";
-import { roles } from "@/features/session/roles";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
@@ -113,7 +111,6 @@ function FirmStatement({ customerId, read }: { customerId: string; read: Custome
 
 /** The statement about the Adviser the Customer is assigned to now (DS16). */
 function AdviserStatementBlock({ customerId, adviser }: { customerId: string; adviser: AdviserDisclosure }) {
-  const mayWriteStatement = useAppSelector((state) => state.session.currentUser?.role) === roles.tenantAdmin;
   const { person, given } = adviser;
   return (
     <Section title="The statement about the customer's adviser">
@@ -128,16 +125,7 @@ function AdviserStatementBlock({ customerId, adviser }: { customerId: string; ad
             </p>
           ) : null}
           {adviser.state === "NoStatement" ? (
-            <div className="flex flex-wrap gap-x-3">
-              <p>{`Your firm has written no statement about ${person.name}.`}</p>
-              {mayWriteStatement ? (
-                <Link to={`/advisers/${person.id}`} className={recordLinkClass}>
-                  Write it
-                </Link>
-              ) : (
-                <p>A TenantAdmin of your firm writes it.</p>
-              )}
-            </div>
+            <NoAdviserStatement person={person} />
           ) : (
             <>
               <StatementValues name={person.name} values={adviser} />

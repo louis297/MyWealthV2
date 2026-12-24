@@ -87,6 +87,19 @@ export type CustomerDisclosures = {
   lines: DisclosureLineRow[];
 };
 
+/** advice-disclosure R18: what a person states that a Customer was given. */
+export type DisclosureLineBody = {
+  givenOn: string;
+  channel: string;
+  inWriting: boolean;
+  writtenOffered: boolean | null;
+  statementVersion: number | null;
+  sections: string[];
+  adviserId: string | null;
+  adviserVersion: number | null;
+  note: string | null;
+};
+
 const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId: string }) => [
   { type: "AdviserStatement" as const, id: adviserId },
 ];
@@ -118,6 +131,10 @@ export const disclosureApi = api.injectEndpoints({
       query: ({ customerId }) => `/users/customers/${customerId}/disclosures`,
       providesTags: ofCustomer,
     }),
+    recordDisclosureLine: builder.mutation<{ id: string }, { customerId: string; body: DisclosureLineBody }>({
+      query: ({ customerId, body }) => ({ url: `/users/customers/${customerId}/disclosures`, method: "POST", body }),
+      invalidatesTags: (result, error, args) => (error ? [] : ofCustomer(result, error, args)),
+    }),
     writeAdviserStatement: builder.mutation<void, { adviserId: string; body: AdviserStatementBody }>({
       query: ({ adviserId, body }) => ({ url: `/users/advisers/${adviserId}/adviser-statement`, method: "PUT", body }),
       // After a refusal the form keeps what it was read from (DS9).
@@ -133,5 +150,6 @@ export const {
   useGetAdviserStatementVersionQuery,
   useGetMyAdviserStatementQuery,
   useGetCustomerDisclosuresQuery,
+  useRecordDisclosureLineMutation,
   useWriteAdviserStatementMutation,
 } = disclosureApi;
