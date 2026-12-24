@@ -180,8 +180,8 @@
                 @foreach (var version in statement.Versions ?? [])
                 {
                     <tr>
-                        <td><MudLink Href="@($"/tenants/{Id}/advice/disclosure-statement/versions/{version.Version}")" Typo="Typo.body2">@($"Version {version.Version}")</MudLink></td>
-                        <td>@DisclosureText.At(version.WrittenAt)</td>
+                        <td style="white-space: nowrap;"><MudLink Href="@($"/tenants/{Id}/advice/disclosure-statement/versions/{version.Version}")" Typo="Typo.body2">@($"Version {version.Version}")</MudLink></td>
+                        <td style="white-space: nowrap;">@DisclosureText.At(version.WrittenAt)</td>
                         <td>@(version.MaterialChanges.Count == 0 ? "Nothing" : DisclosureText.Sections(version.MaterialChanges))</td>
                         <td style="white-space: pre-line;">@(version.ChangeNote ?? "—")</td>
                     </tr>
