@@ -24,6 +24,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [API design](api-design.md) | accepted | . |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
+| 2026-12-24 | [Back Office — Disclosure statement and the disclosure setting](backoffice/back-office-disclosure.md) | review | backoffice |
+| 2026-12-24 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-24 | [Customer Portal — Advice](customer-portal/customer-portal-advice.md) | accepted | customer-portal |
 | 2026-12-24 | [Database design](database-design.md) | draft | . |
 | 2026-12-24 | [Domain model](domain-model.md) | accepted | . |
@@ -63,7 +65,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-23 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-23 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-23 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |

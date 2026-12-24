@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - ../README.md
   - ../function-plan.md
@@ -14,6 +14,8 @@ related:
   - back-office-ledger.md
   - back-office-advisory-fees.md
   - back-office-due-diligence.md
+  - back-office-advice.md
+  - back-office-disclosure.md
 ---
 
 # Back Office
@@ -31,6 +33,7 @@ This folder owns the Back Office host only.
 | [back-office-advisory-fees.md](back-office-advisory-fees.md) | Advisory fee runs UI (accepted and landed 2026-12-02). An "Advisory fee runs" section on the tenant configuration page: the currencies the firm has a schedule in, the newest ten runs and a "Run through a date" form. Consumes [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md); no server change. Step 4 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8 (AF4). |
 | [back-office-due-diligence.md](back-office-due-diligence.md) | Due diligence settings UI (accepted and landed 2026-12-18). A page "Due diligence settings" of a Tenant with six groups, each with its own Save: the risk ratings, and the review, screening, identity check, monitoring and record keeping settings. A page "Due diligence providers" with the screening connections and the identity check connections and the state of their last send. Consumes [tenants](../features/tenants.md) R25 to R30 and the due diligence Feature Specs; no server change. What the order of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9.1 still owes the Back Office. |
 | [back-office-advice.md](back-office-advice.md) | Advice settings and the risk questionnaire UI (accepted and landed 2026-12-23). The fourth of the four portal specs of item AD6 of the advice roadmap. A page Advice of a Tenant with the group Assignments and the firm's risk questionnaire, a form that writes a new version with a try-out of answers and a step that names the portfolios whose suited profile the version drops, and a page of an earlier version. No server change. Its nine points were confirmed as recommended |
+| [back-office-disclosure.md](back-office-disclosure.md) | Disclosure statement and the disclosure setting UI (`review`, 2026-12-24; not a build contract). The first of the three portal specs for the pages of item AD7 of the advice roadmap. A group Disclosure on the page Advice of a Tenant, with the firm's disclosure statement in seven sections, read only, its versions and the setting "Give advice only after disclosure"; a form that writes a new version, with a checkbox on each section for a material change and a step that says what the write does; a page of one version. No server change. Ten points wait for confirmation |
 
 Backend verbs stay in Feature Specs (`tenants`, `tenant-admins`, report grants, and later ledger slices).  
 The Back Office is a client of the existing `webapi` resource API. It does not replace those endpoints.
