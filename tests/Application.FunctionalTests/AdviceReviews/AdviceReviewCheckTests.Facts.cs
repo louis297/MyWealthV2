@@ -124,6 +124,52 @@ public partial class AdviceReviewCheckTests
         (await FoundAsync(world)).Length.ShouldBe(3);
     }
 
+    /// <summary>R31: what a person had in front of them at a decision raises no reason after it, and a later change does.</summary>
+    [Test]
+    public async Task WhatADecisionKept_IsNoReason_AndALaterChangeIsOne_AgainstTheRecord()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await WriteFactFindAsync(world);
+        await AssessAsync(world);
+        await GivenAsync(world);
+        await WriteFactFindAsync(world);
+        await AssessAsync(world, "Balanced");
+        await DecideAsync(world);
+
+        (await FoundAsync(world)).ShouldBeEmpty();
+        await AssessAsync(world, "Balanced");
+        (await FoundAsync(world)).ShouldBeEmpty();
+
+        await WriteFactFindAsync(world);
+        var conservative = await AssessAsync(world, "Conservative");
+        (await FoundAsync(world)).ShouldBe(
+            [
+                ("FactFindChanged", AdviceHttp.Title, """{"fromVersion":1,"toVersion":3}"""),
+                ("RiskProfileChanged", AdviceHttp.Title, $$"""{"from":"Growth","to":"Conservative","assessment":"{{conservative}}"}""")
+            ],
+            ignoreOrder: true);
+    }
+
+    /// <summary>R13: the person who decided before the give looked at other advice.</summary>
+    [Test]
+    public async Task ADecisionBeforeTheGive_DoesNotCountForThatRecord()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await AssessAsync(world, "Balanced");
+        await GivenAsync(world, "Earlier");
+        await DecideAsync(world);
+        await AssessAsync(world);
+        await GivenAsync(world, "Later");
+        await AssessAsync(world, "Balanced");
+
+        (await FoundAsync(world)).Select(found => (found.Kind, found.Record)).ShouldBe([("RiskProfileChanged", "Later")]);
+    }
+
+    private static async Task DecideAsync(NominatedWorld world) =>
+        await CreatedAsync(await AdviceHttp.Send(
+            HttpMethod.Post, DecisionsPath(world.Customer.PublicId), world.AdviserToken.AccessToken,
+            new { reasons = Array.Empty<Guid>(), note = "We looked at it and it stands." }));
+
     [Test]
     public async Task ARiskProfile_IsAskedAgain_OnTheDayTheMonthsHavePassed_ForACustomerWithAdviceThatIsLookedAt()
     {
