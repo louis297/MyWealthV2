@@ -143,6 +143,27 @@ public partial class AdviceReviewCheckTests : TestBase
                 .ShouldBeAsync(HttpStatusCode.NoContent);
     }
 
+    /// <summary>R6: the Customer stays with what they had, and the earlier record is replaced, so without the declined one nothing
+    /// would be left to look at.</summary>
+    [Test]
+    public async Task ADeclinedRecord_ThatReplacesAnEarlierOne_IsLookedAt_FromItsOwnGivenDay()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var earlier = await GivenAsync(world, "Earlier");
+        var declined = await GivenAsync(world, "Declined", earlier);
+        await AdviceHttp.ActAsync(token, customer, declined, "decisions", AdviceHttp.DecisionBody("Declined", decidedOn: Day(Today)))
+            .ShouldBeAsync(HttpStatusCode.NoContent);
+
+        var record = (await ReviewAsync(token, customer)).GetProperty("records").EnumerateArray().ShouldHaveSingleItem();
+
+        IdOf(record).ShouldBe(declined);
+        AdviceHttp.TextOf(record, "nextReviewOn").ShouldBe(Day(Today.AddMonths(12)));
+        (await AdviceReviewDb.CheckAtAsync(world.Customer, At(Today.AddMonths(12)))).ShouldHaveSingleItem().Kind
+            .ShouldBe(AdviceReviewReasonKind.ScheduledReview);
+    }
+
     [Test]
     public async Task OnlyAHolderOfAdviceManage_InScopeOfTheCustomer_HasThemChecked()
     {
