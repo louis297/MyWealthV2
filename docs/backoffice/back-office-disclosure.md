@@ -24,13 +24,13 @@ related:
 
 Back Office cut for what a SystemAdmin writes with a firm for its disclosure: the firm's disclosure statement, and the disclosure setting of a Tenant. It is the first of the three portal specs for the pages of item **AD7** of [advice-roadmap.md](../roadmaps/advice-roadmap.md); the second is [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) and the third [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md). It consumes [features/advice-disclosure.md](../features/advice-disclosure.md), accepted and landed (2026-12-23), whose point 1 left the pages to portal specs. Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows `BO-DS` in the Back Office.
 
-Today a disclosure statement is written over the API only, so no Tenant has one, and the setting has no form.
+Before this cut a disclosure statement was written over the API only, and the setting had no form.
 
 This cut adds a group **Disclosure** to the page Advice of a Tenant ([back-office-advice.md](back-office-advice.md)), with the statement as it is and the setting; a form that writes a new version and asks which sections it changes materially; and a page of one version.
 
 It needs **no server change**. The Back Office calls `webapi` with the Bearer of the SystemAdmin, and every route exists.
 
-**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The ten points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted.
+**Status is `accepted`** (2026-12-24), and it landed on 2026-12-24. The ten points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut says that a text holds what the regulations ask for, that a statement is finished, or that a firm which turns the setting on meets a rule (advice-disclosure R11, R41). The page checks the length of what is typed and says what the platform does with it. The words are the firm's own: the platform writes none, and a Tenant starts with none (advice-disclosure R3).
 
@@ -201,33 +201,32 @@ The page checks the two lengths, and it does not send while the texts equal thos
 
 ## Tests
 
-The Back Office tests of `tests/Application.FunctionalTests/BackOffice` will be the executable form of the rows. What a page does over the interactive circuit is tested in plain classes, as the forms of [back-office-advice.md](back-office-advice.md) are. This table is the plan; when the cut lands it says where the tests are.
+The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the executable form of the rows. What a page does over the interactive circuit is tested in plain classes, as the forms of [back-office-advice.md](back-office-advice.md) are.
 
 | Rows | Where |
 | --- | --- |
-| BO-DS1 to BO-DS5, BO-DS9 | `BackOfficeDisclosureTests.cs`, a part of `BackOfficePageTests`: the prerendered pages over the stub, for a Tenant with version 0, for one with a written version and for one with three versions |
-| BO-DS6 to BO-DS8 | `DisclosureSettingFormTests.cs`; `BackOfficeApiTests.cs`, for the PUT with what it leaves out; `BackOfficeValidationErrorsTests.cs` |
-| BO-DS10 to BO-DS15 | `DisclosureStatementFormTests.cs`; `BackOfficeApiTests.cs`, for the reads and the PUT with `replaces` |
+| BO-DS1 to BO-DS6, BO-DS9 to BO-DS11, BO-DS13, BO-DS14, BO-DS18 | `BackOfficeDisclosureTests.cs`, a part of `BackOfficePageTests`: the prerendered pages over the stub, for a Tenant with version 0, for one with a written version and for one with three versions, and the calls the stub received |
+| BO-DS1, BO-DS5, BO-DS6, BO-DS8, BO-DS9, BO-DS14 | `BackOfficeApiTests.cs`: the reads, the PUT of the setting with what it leaves out, and the PUT of a version with `replaces` |
+| BO-DS6, BO-DS7 | `DisclosureSettingFormTests.cs` |
+| BO-DS8 | `BackOfficeValidationErrorsTests.cs` |
+| BO-DS10 to BO-DS12 | `DisclosureStatementFormTests.cs` |
+| BO-DS13 to BO-DS15 | `DisclosureStatementFormStepTests.cs` |
 | BO-DS16 | `BackOfficeForbiddenTests.cs` |
-| BO-DS17 | `BackOfficeDisclosureWordsTests.cs`, which reads the sources of the pages |
-| BO-DS18 | `BackOfficeDisclosureTests.cs`, by the calls the stub received |
+| BO-DS17, BO-DS18 | `BackOfficeDisclosureWordsTests.cs`, which reads the sources of the pages |
 
 The statements they read are in `DisclosureStatementDocuments.cs`: version 0, one written version, and the three versions of advice-disclosure §1.1.
 
 What the server decides is not proved here: the shape of a version, `changedIn`, the stale `replaces`, the gate of the setting.
 
-Before the cut lands the pages are looked at in a browser, wide and narrow, and used there, with a stub in the place of the platform API: a first version written, a second with one section ticked, the step read, a refusal of each kind, and the setting turned on and off.
+The pages were looked at in a browser before the cut landed, wide and narrow, and used there, with a stub in the place of the platform API: a first version written, a second with one section ticked, the step read, a refusal of each kind, and the setting turned on and off.
 
-### Suggested cuts
+### Settled while building
 
-Each is a red commit and a green commit.
-
-1. The reads and the write on the API client, with the models (BO-DS14 for the shape, BO-DS18).
-2. The statement in the group, with the fee schedules and the versions, and the page of a version (BO-DS1 to BO-DS5, BO-DS9).
-3. The setting with its question (BO-DS6 to BO-DS8).
-4. The form: the sections, the checkboxes and the page's checks (BO-DS10 to BO-DS12).
-5. The step, the save and its refusals (BO-DS13 to BO-DS15).
-6. The forbidden routes and the words (BO-DS16, BO-DS17).
+- **A text that is too long is counted, and not cut off.** Under each text the page says "<n> characters left", or "<n> characters too many" when it is over. The count is of the text without the spaces around it, as the server counts it (BO-DS12).
+- **Two texts are the same when they differ only in the spaces around them or in the kind of their line ends.** A browser sends another kind of line end than the server returns, and such a text is no change (BO-DS12, BO-DS13).
+- **A section that loses its text is named only under "No text any more"**, and not also among the texts that are another and not ticked (BO-DS13).
+- **A refusal of the sections or of the ticks stands under the sections, and one of the note at the note** (BO-DS15).
+- **The sentence of a section with no text is grey.** It is no fault of a statement, so it has no colour that reads as one.
 
 ---
 
@@ -253,7 +252,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **The read of one version carries no `versions` and no fee schedules.** So the page of a version reads the current statement too, for the number of the current one, and shows no rates.
 - **`materialChanges` of the list of versions is worked out from `changedIn`.** A first text is in it although nobody ticked it, which is why the form shows that tick.
 - **A SystemAdmin reads the advisory fee schedules here and nowhere else in the Back Office.** The section "Advisory fee runs" names the currencies only ([back-office-advisory-fees.md](back-office-advisory-fees.md)).
-- **The time of a write is shown in the local time of the person.** The platform compares a version by the UTC day of its write ([known-issues/disclosure-compared-by-utc-day.md](../known-issues/disclosure-compared-by-utc-day.md)). A version written in the morning in New Zealand counts as one of the day before. The page says nothing of it; the known issue has the workaround.
+- **The time of a write is shown in UTC**, as every time of this host (back-office BO18). The platform compares a version by the UTC day of its write ([known-issues/disclosure-compared-by-utc-day.md](../known-issues/disclosure-compared-by-utc-day.md)), so the day on the page is the day that counts. A version written in the morning in New Zealand is one of the day before. The page says nothing of it; the known issue has the workaround.
 
 ---
 
@@ -268,7 +267,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" were made when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -290,3 +289,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-24 | Written, for review. Ten points wait for confirmation |
 | 2026-12-24 | Accepted. The ten points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. "Found while writing": the time of a write is shown in UTC, not in local time. No row changed |

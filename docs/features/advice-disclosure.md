@@ -599,16 +599,17 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice. The pages are three portal specs (point 1), built in this order:
 
-- **Back Office**: a group "Disclosure" of the page Advice of a Tenant, with the statement, a form that writes a new version and asks which sections it changes materially, the earlier versions, and the setting: [back-office-disclosure.md](../backoffice/back-office-disclosure.md) (accepted 2026-12-24, not landed).
+- **Back Office**: a group "Disclosure" of the page Advice of a Tenant, with the statement, a form that writes a new version and asks which sections it changes materially, the earlier versions, and the setting: [back-office-disclosure.md](../backoffice/back-office-disclosure.md) (accepted and landed 2026-12-24).
 - **Adviser Portal**: the adviser statement on the page of an Adviser; the disclosure of a Customer on the tab Advice, with the state, the lines, and the forms of a line, an acknowledgement and a withdrawal; the state beside the give of an advice record, with the words of `Disclosure` and of `disclosure_required`; also the firm's statement, read only, and an Adviser's own statement on Profile: [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md) (accepted 2026-12-24, not landed).
 - **Customer Portal**: what the Customer was given, on the page Advice: [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md) (accepted 2026-12-24, not landed).
 
-Until they land:
+Until the other two land:
 
-- A statement, an adviser statement and a line are written over the API only.
+- An adviser statement and a line are written over the API only.
 - The page of an advice record shows nothing of `disclosure`.
 - In a Tenant with the setting on, the page of a record in preparation gets the name `Disclosure` in `missing`, for which it has no words, and "Give" stays disabled (adviser-portal-advice-records AR4, AR7). So the setting should be turned on for a firm only when it works over the API, or after the Adviser Portal spec.
-- The setting is written over the API. The Back Office tenant form and its group "Assignments" send no `disclosure`, which leaves it unchanged (R30).
+
+The Back Office tenant form and every other group of the page Advice send no `disclosure`, which leaves the setting unchanged (R30).
 
 ### 9.1 Seeds and hosting
 
@@ -828,3 +829,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-24 | [advice-review.md](advice-review.md): R43, §2 "Out" and "Still open": a changed statement is no advice review reason. No rule changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
 | 2026-12-24 | [back-office-disclosure.md](../backoffice/back-office-disclosure.md), [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), [customer-portal-disclosure.md](../customer-portal/customer-portal-disclosure.md): §9 and §9.1 name the three portal specs and the rule of the rich seed. No rule changed. Accepted, not landed |
+| 2026-12-24 | [back-office-disclosure.md](../backoffice/back-office-disclosure.md) landed: §9, a SystemAdmin writes the statement and the setting on pages. No rule changed |
