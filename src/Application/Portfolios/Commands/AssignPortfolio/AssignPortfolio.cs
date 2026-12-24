@@ -55,83 +55,56 @@ public class AssignPortfolioCommandHandler(
 {
     public async Task<RebalanceProposalDto> Handle(AssignPortfolioCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
-            .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
+        var found = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+            .Where(row => row.PublicId == request.AccountId)
+            .Select(row => new { row.Id, row.TenantId })
+            .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Account", request.AccountId);
         if (request.NamesAdvice && !currentUser.Holds(Policies.AdviceManage))
         {
             throw new ForbiddenAccessException();
         }
 
-        // Custody modes R14: a Custodial account is always Brokerage (R3), so the custody mode replaces the type test.
-        if (account.Status != AccountStatus.Open || account.CustodyMode != CustodyMode.Custodial)
-        {
-            throw new RebalanceException(
-                "account_not_eligible",
-                "Only an open Custodial account can be assigned a portfolio.");
-        }
-
-        // Account closure R13: a closing account is not assigned a portfolio.
-        if (await AccountClosing.IsClosingAsync(db, account.Id, cancellationToken))
-        {
-            throw new RebalanceException(
-                "account_not_eligible",
-                "Only an open Custodial account that is not being closed can be assigned a portfolio.");
-        }
-
-        // Rebalances R23: an assignment is not replaced while its rebalance is in progress.
-        if (await proposals.OpenAsync(account.Id, cancellationToken) is { IsInProgress: true })
-        {
-            throw new RebalanceException("rebalance_in_progress", ProposeRebalance.InProgressMessage);
-        }
-
-        // Orders R49: a person's live order and an assignment never share an account, so a rebalance never plans
-        // around a reservation it did not make.
-        if (await Orders.OrderReservations.HasLiveOrderAsync(db, account.Id, cancellationToken))
-        {
-            throw new RebalanceException(
-                "account_not_eligible",
-                "Cancel the account's open orders before assigning a portfolio.");
-        }
-
-        // In-kind-transfers R24: a transfer changes holdings outside the model, so the two never share an account.
-        if (await InKindTransfers.InKindTransferRules.HasOpenTransferAsync(db, account.Id, cancellationToken))
-        {
-            throw new RebalanceException(
-                "account_not_eligible",
-                "Complete or cancel the account's open transfers of securities before assigning a portfolio.");
-        }
-
-        var portfolio = await db.Portfolios.SingleOrDefaultAsync(
-            row => row.PublicId == request.PortfolioId && row.TenantId == account.TenantId,
-            cancellationToken) ?? throw new NotFoundException("Portfolio", request.PortfolioId);
-        if (!portfolio.IsActive)
-        {
-            throw new RebalanceException("portfolio_inactive", "The portfolio is disabled.");
-        }
-
-        var current = await db.AccountPortfolioAssignments.SingleOrDefaultAsync(
-            row => row.AccountId == account.Id && row.Status == AssignmentStatus.Active,
-            cancellationToken);
-        if (current is not null && current.PortfolioId == portfolio.Id)
-        {
-            throw new AssignmentConflictException();
-        }
+        var portfolioId = await db.Portfolios.AsNoTracking()
+            .Where(row => row.PublicId == request.PortfolioId && row.TenantId == found.TenantId)
+            .Select(row => (int?)row.Id)
+            .SingleOrDefaultAsync(cancellationToken);
 
         Rebalance? rebalance = null;
         await db.ExecuteInTransactionAsync(async token =>
         {
-            await db.LockAccountAsync(account.Id, token);
+            db.ClearTrackedChanges();
+
+            // R33: everything the assign checks is read under its locks, the portfolio first and then the account, so that what
+            // another caller wrote while it waited counts.
+            if (portfolioId is { } id)
+            {
+                await db.LockPortfolioAsync(id, token);
+            }
+
+            await db.LockAccountAsync(found.Id, token);
+            var account = await db.Accounts.SingleAsync(row => row.Id == found.Id, token);
+            await EnsureTakesAPortfolioAsync(account, token);
+            var portfolio = await db.Portfolios.SingleOrDefaultAsync(row => row.Id == portfolioId, token)
+                            ?? throw new NotFoundException("Portfolio", request.PortfolioId);
+            if (!portfolio.IsActive)
+            {
+                throw new RebalanceException("portfolio_inactive", "The portfolio is disabled.");
+            }
+
+            var current = await db.AccountPortfolioAssignments.SingleOrDefaultAsync(
+                row => row.AccountId == account.Id && row.Status == AssignmentStatus.Active, token);
+            if (current is not null && current.PortfolioId == portfolio.Id)
+            {
+                throw new AssignmentConflictException();
+            }
+
             var now = time.GetUtcNow();
             var advice = await AdviceAsync(request, account, portfolio, now, token);
+
             // R23: a proposal of the assignment it replaces is cancelled, as unassign does (R22).
             if (await proposals.OpenAsync(account.Id, token) is { } open)
             {
-                if (open.IsInProgress)
-                {
-                    throw new RebalanceException("rebalance_in_progress", ProposeRebalance.InProgressMessage);
-                }
-
                 open.Cancel(RebalanceCancelReason.Unassigned, now, anyOrderLive: false);
             }
 
@@ -155,6 +128,43 @@ public class AssignPortfolioCommandHandler(
 
         return RebalanceProposals.Answer(rebalance!);
     }
+
+    /// <summary>R4, R5: whether <paramref name="account"/> may be assigned a portfolio as it is now.</summary>
+    private async Task EnsureTakesAPortfolioAsync(Account account, CancellationToken cancellationToken)
+    {
+        // Custody modes R14: a Custodial account is always Brokerage (R3), so the custody mode replaces the type test.
+        if (account.Status != AccountStatus.Open || account.CustodyMode != CustodyMode.Custodial)
+        {
+            throw NotEligible("Only an open Custodial account can be assigned a portfolio.");
+        }
+
+        // Account closure R13: a closing account is not assigned a portfolio.
+        if (await AccountClosing.IsClosingAsync(db, account.Id, cancellationToken))
+        {
+            throw NotEligible("Only an open Custodial account that is not being closed can be assigned a portfolio.");
+        }
+
+        // Rebalances R23: an assignment is not replaced while its rebalance is in progress.
+        if (await proposals.OpenAsync(account.Id, cancellationToken) is { IsInProgress: true })
+        {
+            throw new RebalanceException("rebalance_in_progress", ProposeRebalance.InProgressMessage);
+        }
+
+        // Orders R49: a person's live order and an assignment never share an account, so a rebalance never plans
+        // around a reservation it did not make.
+        if (await Orders.OrderReservations.HasLiveOrderAsync(db, account.Id, cancellationToken))
+        {
+            throw NotEligible("Cancel the account's open orders before assigning a portfolio.");
+        }
+
+        // In-kind-transfers R24: a transfer changes holdings outside the model, so the two never share an account.
+        if (await InKindTransfers.InKindTransferRules.HasOpenTransferAsync(db, account.Id, cancellationToken))
+        {
+            throw NotEligible("Complete or cancel the account's open transfers of securities before assigning a portfolio.");
+        }
+    }
+
+    private static RebalanceException NotEligible(string message) => new("account_not_eligible", message);
 
     /// <summary>Advice-assignments R6 to R8, R13: the line the assignment starts with, or null for none. A recommendation that
     /// cannot be named is 400, and so is an assignment the gate of the Tenant refuses.</summary>

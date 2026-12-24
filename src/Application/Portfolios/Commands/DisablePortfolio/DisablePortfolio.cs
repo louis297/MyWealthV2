@@ -48,6 +48,8 @@ public class DisablePortfolioCommandHandler(
 
         await db.ExecuteInTransactionAsync(async token =>
         {
+            // R33: an assign that comes after this waits, and finds the portfolio disabled.
+            await db.LockPortfolioAsync(portfolio.Id, token);
             var assignments = await db.AccountPortfolioAssignments
                 .Where(assignment => assignment.PortfolioId == portfolio.Id && assignment.Status == AssignmentStatus.Active)
                 .OrderBy(assignment => assignment.AccountId)

@@ -238,6 +238,10 @@ public interface IApplicationDbContext
 
     Task LockAccountAsync(int accountId, CancellationToken cancellationToken);
 
+    /// <summary>Portfolios R33: an update lock on the Portfolio row, held to the end of the database transaction, so that no
+    /// account is assigned a portfolio while it is disabled. Taken before the lock of any Account.</summary>
+    Task LockPortfolioAsync(int portfolioId, CancellationToken cancellationToken);
+
     /// <summary>Period-close R12, R15 and closed-day-valuations R16: an exclusive lock on the Tenant row, held to the end
     /// of the database transaction, so that two changes of the close date run one after the other, and an entry or a
     /// stored valuation that read the date under the shared lock is committed first and no later one passes.</summary>
