@@ -103,7 +103,7 @@ public sealed record AdvicePortfolioDto(
         portfolio.Objective,
         portfolio.SuitedProfiles,
         portfolio.PurposeStatedAt,
-        null,
+        portfolio.PurposeStatedBy,
         portfolio.Lines,
         portfolio.AssetMix);
 }
