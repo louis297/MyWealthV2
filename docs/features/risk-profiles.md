@@ -296,7 +296,7 @@ A set of answers is one answer to each question of one version. Each rule here i
 | R16 | **Profile of the score.** The profile with the highest `scoreFrom` that is not above the score. There is always one, since the first `scoreFrom` is 0 and no score is below 0. |
 | R17 | **Ceiling.** Among the answers to the capacity questions that have a ceiling, the profile that is lowest in the list. With none, there is no ceiling. `ceilingFrom` lists the numbers of the questions whose answer has that profile as its ceiling, in rising order. |
 | R18 | **Worked-out profile.** The profile of the score, or the ceiling when the ceiling is lower in the list. It is never higher than the profile of the score: a capacity answer can lower a profile and cannot raise one. |
-| R19 | **Preview.** `POST /tenants/{tenantId}/risk-questionnaire/preview` with `{ version, answers }` → 200 `{ version, score, scoreProfile, ceiling, ceilingFrom, workedOutProfile }`, worked out by the code that an assessment uses, not by a second one. `version` must be the current version, else 400 `errors.Version`. `answers` has the shape and the checks of R21. It names no Customer, stores nothing, and its request log holds none of the answers (R35). |
+| R19 | **Preview.** `POST /tenants/{tenantId}/risk-questionnaire/preview` with `{ version, answers }` → 200 `{ version, score, scoreProfile, ceiling, ceilingFrom, workedOutProfile }`, worked out by the code that an assessment uses, not by a second one. `version` must be a version of the Tenant, the current one or an earlier one, else 400 `errors.Version`, `Version must be a version of the firm's risk questionnaire.` An earlier version is previewed for an assessment of it that is recorded again (R21); the preview knows no stated day and checks none. `answers` has the shape and the checks of R21. It names no Customer, stores nothing, and its request log holds none of the answers (R35). |
 
 ### 4.5 The assessment
 
@@ -584,7 +584,7 @@ All refusals are ordinary validation (400 with `errors`), except the stale `repl
 | No question or a 41st; no tolerance question; an unknown `kind`; a text that is missing or too long; fewer than 2 answers or a 7th; a tolerance answer with no score, a score outside 0 to 100 or a ceiling; a capacity answer with a score, or with a ceiling that is no profile of the document | 400 `errors.Questions` |
 | `replaces` not in the body | 400 `errors.Replaces` |
 | `replaces` that is not the number of the current version | 409 `stale_row_version` |
-| A preview whose `version` is not the current version | 400 `errors.Version` |
+| A preview whose `version` is missing or no version of the Tenant | 400 `errors.Version` |
 | `questionnaireVersion` that is missing, that is no version of the Tenant, or that is an earlier version with a `statedOn` after the day the version after it was written | 400 `errors.QuestionnaireVersion` |
 | `answers` that leave a question out, name one twice, or name a question or an answer the version does not have | 400 `errors.Answers` |
 | `statedOn` that is missing, no day, before 1900-01-01 or after the day after the current UTC day | 400 `errors.StatedOn` |
@@ -803,4 +803,4 @@ Each doc was changed in place when this spec was accepted (2026-12-22), and the 
 | 2026-12-23 | [goal-projections.md](goal-projections.md): landed. No rule changed |
 | 2026-12-24 | [advice-review.md](advice-review.md): R20 and R26, the age of an assessment and its withdrawal may raise an advice review reason; nothing expires. §2 "Out" and "Still open": how long a profile is good for has a spec. No rule of an assessment changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md): landed. No rule changed |
-| 2026-12-24 | R13, R21, R26, §8.2 and point 13: an earlier version of the questionnaire takes answers whose stated day is on or before the day in New Zealand on which the version after it was written, so that a wrong assessment of an earlier version can be recorded again. Found by the review of the advice items |
+| 2026-12-24 | R13, R21, R26, §8.2 and point 13: an earlier version of the questionnaire takes answers whose stated day is on or before the day in New Zealand on which the version after it was written, so that a wrong assessment of an earlier version can be recorded again. R19: the preview takes any version of the Tenant. Found by the review of the advice items |

@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.RiskProfiles;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class PreviewRiskOutcomeQuery : IRequest<RiskOutcomeDto>
 {
-    public const string VersionMessage = "Version must be the current version of the firm's risk questionnaire.";
+    public const string VersionMessage = "Version must be a version of the firm's risk questionnaire.";
 
     // Not public, so that a body that names it is refused.
     internal Guid TenantId { get; private set; }
@@ -58,8 +58,11 @@ public class PreviewRiskOutcomeQueryHandler(IApplicationDbContext db, ICurrentUs
     public async Task<RiskOutcomeDto> Handle(PreviewRiskOutcomeQuery request, CancellationToken cancellationToken)
     {
         var tenant = await RiskQuestionnaireReader.TenantAsync(db, currentUser, request.TenantId, cancellationToken);
-        var version = await RiskQuestionnaireReader.CurrentAsync(db, tenant.Id, cancellationToken);
-        if (request.Version != version.Number)
+        // R19: any version of the Tenant. An earlier one is previewed for an assessment of it that is recorded again (R21).
+        var version = request.Version is { } number
+            ? await RiskQuestionnaireReader.VersionAsync(db, tenant.Id, number, cancellationToken)
+            : null;
+        if (version is null)
         {
             throw Refused(nameof(request.Version), PreviewRiskOutcomeQuery.VersionMessage);
         }
