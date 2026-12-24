@@ -4,6 +4,7 @@ import { today } from "@/features/advice/adviceParts";
 import { admin, advicePath, adviser, sentBody } from "@/test/advice";
 import {
   accepted,
+  firmAdvisers,
   givenId,
   givenRecord,
   lackingRecord,
@@ -17,7 +18,7 @@ import {
   withdrawnRecord,
   withdrawnRecordId,
 } from "@/test/adviceRecords";
-import { chooseOption } from "@/test/chooseOption";
+import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { problem, requestsTo, stubBrowser } from "@/test/fees";
 
 const post = (id: string, step: string, answer: () => Response | Promise<Response>) => (request: Request) =>
@@ -98,6 +99,82 @@ describe("the actions on an advice record (adviser-portal-advice-records AR7 to 
       expect(await screen.findByText(conflict)).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       await waitFor(() => expect(reads(requests, openId)).toHaveLength(2));
+    });
+  });
+
+  describe("who gave the advice (AR41)", () => {
+    const label = "Adviser who gave the advice";
+    const keepsYou =
+      "The record keeps you as the adviser. If another adviser gave this advice, a firm administrator gives the record and names them.";
+    const [own, former, colleague] = firmAdvisers;
+
+    it("lets a TenantAdmin name another Adviser of the firm, one who left too, and sends the id", async () => {
+      const { requests } = renderRecords(admin(), recordRoute(openId), recordWorld([openRecord()]), post(openId, "give", done));
+
+      const dialog = await openStep("Give");
+      expect(dialog.getByLabelText(label)).toHaveTextContent("The customer's adviser today");
+      expect(dialog.queryByText(keepsYou)).not.toBeInTheDocument();
+      await waitFor(() => expect(requestsTo(requests, "GET", "/users/advisers")).toHaveLength(1));
+      await openSelect(label, dialog);
+      expect(await screen.findByRole("option", { name: colleague.name })).toBeInTheDocument();
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "The customer's adviser today",
+        `${former.name} (disabled)`,
+        colleague.name,
+      ]);
+      expect(screen.queryByRole("option", { name: own.name })).not.toBeInTheDocument();
+      await pickOption(`${former.name} (disabled)`);
+      await chooseOption("How", "Email", dialog);
+      fireEvent.click(dialog.getByRole("button", { name: "Give" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(await sentBody(requests, "POST", `${recordsPath}/${openId}/give`)).toEqual({
+        givenOn: today(),
+        channel: "Email",
+        adviserId: former.id,
+        rowVersion: "AAAAAAAAC2E=",
+      });
+    });
+
+    it("sends no adviser when a TenantAdmin leaves the choice as it starts", async () => {
+      const { requests } = renderRecords(admin(), recordRoute(openId), recordWorld([openRecord()]), post(openId, "give", done));
+
+      const dialog = await openStep("Give");
+      expect(dialog.getByLabelText(label)).toBeInTheDocument();
+      await chooseOption("How", "Email", dialog);
+      fireEvent.click(dialog.getByRole("button", { name: "Give" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(await sentBody(requests, "POST", `${recordsPath}/${openId}/give`)).toEqual({
+        givenOn: today(),
+        channel: "Email",
+        rowVersion: "AAAAAAAAC2E=",
+      });
+    });
+
+    it("tells an Adviser that the record keeps them, with no choice and no read of the Advisers", async () => {
+      const { requests } = renderRecords(adviser(), recordRoute(openId), recordWorld([openRecord()]));
+
+      const dialog = await openStep("Give");
+      expect(dialog.getByText(keepsYou)).toBeInTheDocument();
+      expect(dialog.queryByLabelText(label)).not.toBeInTheDocument();
+      expect(requestsTo(requests, "GET", "/users/advisers")).toEqual([]);
+    });
+
+    it("shows a refusal of the Adviser under the choice, and keeps the choice", async () => {
+      const message = "AdviserId must be an Adviser of the firm. An Adviser names only themself.";
+      renderRecords(admin(), recordRoute(openId), recordWorld([openRecord()]), post(openId, "give", () =>
+        problem(400, { title: "Validation", errors: { AdviserId: [message] } }),
+      ));
+
+      const dialog = await openStep("Give");
+      await chooseOption(label, colleague.name, dialog);
+      fireEvent.click(dialog.getByRole("button", { name: "Give" }));
+
+      const shown = await dialog.findByText(message);
+      expect(dialog.getByLabelText(label)).toHaveTextContent(colleague.name);
+      expect(dialog.getByLabelText(label).compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(shown.compareDocumentPosition(dialog.getByRole("button", { name: "Give" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
 

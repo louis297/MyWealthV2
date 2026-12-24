@@ -266,6 +266,13 @@ export function recordRoute(id: string, rest = "") {
 
 const page = (items: unknown[]) => json({ items, page: 1, pageSize: 100, totalCount: items.length });
 
+/** The Advisers of the firm as `GET /users/advisers` lists them: the Customer's own, one who left and one more. */
+export const firmAdvisers = [
+  { id: customer.adviserId, name: "Alex Adviser", status: "active" },
+  { id: "aaaaaaaa-0000-4000-8000-000000000002", name: "Bo Former", status: "disabled" },
+  { id: "aaaaaaaa-0000-4000-8000-000000000003", name: "Cass Colleague", status: "active" },
+];
+
 export type RecordWorld = AdviceWorld & { records: AdviceRecord[] };
 
 export function recordWorld(records: AdviceRecord[] = [givenRecord()], overrides: Partial<AdviceWorld> = {}): RecordWorld {
@@ -310,6 +317,9 @@ export function recordReads(w: RecordWorld): Handler {
     }
     if (path === "/portfolios") {
       return page(portfolios);
+    }
+    if (path === "/users/advisers") {
+      return page(firmAdvisers);
     }
     return reads(request);
   };
