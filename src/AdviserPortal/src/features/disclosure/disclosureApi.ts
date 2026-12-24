@@ -119,6 +119,11 @@ export type DisclosureLineBody = {
   note: string | null;
 };
 
+/** advice-disclosure R21. */
+export type AcknowledgementBody = { acknowledgedOn: string | null; channel: string | null; note: string | null };
+
+type LineArgs = { customerId: string; disclosureId: string };
+
 const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId: string }) => [
   { type: "AdviserStatement" as const, id: adviserId },
 ];
@@ -126,6 +131,10 @@ const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId
 const ofCustomer = (_result: unknown, _error: unknown, { customerId }: { customerId: string }) => [
   { type: "CustomerDisclosures" as const, id: customerId },
 ];
+
+/** A write of a line reads the disclosure of the Customer again, and a refusal too: a colleague may have been first (DS24). */
+const afterWrite = (result: unknown, error: { status?: unknown } | undefined, args: LineArgs) =>
+  error && error.status !== 400 ? [] : ofCustomer(result, error, args);
 
 export const disclosureApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -150,6 +159,26 @@ export const disclosureApi = api.injectEndpoints({
       query: ({ customerId }) => `/users/customers/${customerId}/disclosures`,
       providesTags: ofCustomer,
     }),
+    getDisclosureLine: builder.query<DisclosureLine, LineArgs>({
+      query: ({ customerId, disclosureId }) => `/users/customers/${customerId}/disclosures/${disclosureId}`,
+      providesTags: ofCustomer,
+    }),
+    acknowledgeDisclosureLine: builder.mutation<void, LineArgs & { body: AcknowledgementBody }>({
+      query: ({ customerId, disclosureId, body }) => ({
+        url: `/users/customers/${customerId}/disclosures/${disclosureId}/acknowledgement`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: afterWrite,
+    }),
+    withdrawDisclosureLine: builder.mutation<void, LineArgs & { body: { note: string } }>({
+      query: ({ customerId, disclosureId, body }) => ({
+        url: `/users/customers/${customerId}/disclosures/${disclosureId}/withdraw`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: afterWrite,
+    }),
     recordDisclosureLine: builder.mutation<{ id: string }, { customerId: string; body: DisclosureLineBody }>({
       query: ({ customerId, body }) => ({ url: `/users/customers/${customerId}/disclosures`, method: "POST", body }),
       invalidatesTags: (result, error, args) => (error ? [] : ofCustomer(result, error, args)),
@@ -169,6 +198,9 @@ export const {
   useGetAdviserStatementVersionQuery,
   useGetMyAdviserStatementQuery,
   useGetCustomerDisclosuresQuery,
+  useGetDisclosureLineQuery,
   useRecordDisclosureLineMutation,
+  useAcknowledgeDisclosureLineMutation,
+  useWithdrawDisclosureLineMutation,
   useWriteAdviserStatementMutation,
 } = disclosureApi;

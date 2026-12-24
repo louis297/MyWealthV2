@@ -13,7 +13,7 @@ import { FieldMessages, type Problems } from "@/features/dueDiligence/problems";
 export const giveFields = ["GivenOn", "Channel"];
 export const decisionFields = ["Outcome", "DecidedOn", "Channel", "Understanding", "Note"];
 
-function ChoiceSelect({
+export function ChoiceSelect({
   id,
   label,
   value,
@@ -42,7 +42,7 @@ function ChoiceSelect({
   );
 }
 
-function StepDialog({
+export function StepDialog({
   title,
   sentence,
   confirmLabel,

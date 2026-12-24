@@ -43,6 +43,16 @@ export function stateLabel(state: string) {
   return stateLabels[state] ?? state;
 }
 
+/** advice-disclosure R19: what the person who recorded a line stated about writing. */
+export function inWritingWords({ inWriting, writtenOffered }: { inWriting: boolean; writtenOffered: boolean | null }) {
+  if (inWriting) {
+    return "In writing";
+  }
+  return writtenOffered
+    ? "Not in writing. The customer was told that it is available in writing on request."
+    : "Not in writing. The customer was not told that it is available in writing.";
+}
+
 /** The state in a few words, with the day for what was given. */
 export function givenOrState({ state, given }: { state: string; given: { givenOn: string } | null }) {
   return state === "Given" && given ? `Given on ${given.givenOn}` : stateLabel(state);

@@ -52,6 +52,12 @@ function openOver(after: Partial<DisclosureLine>, answer: () => Response) {
 const noContent = () => new Response(null, { status: 204 });
 const dialog = () => within(screen.getByRole("dialog"));
 
+/** The buttons of the line, without those of the header of the Customer. */
+function buttonsOfTheLine() {
+  const section = screen.getByRole("heading", { name: "Disclosure of 2026-12-23" }).closest("section") as HTMLElement;
+  return within(section).queryAllByRole("button").map((button) => button.textContent);
+}
+
 describe("the page of a disclosure line (adviser-portal-disclosure DS23)", () => {
   beforeEach(() => stubBrowser(pagePath));
 
@@ -72,8 +78,8 @@ describe("the page of a disclosure line (adviser-portal-disclosure DS23)", () =>
     expect(screen.getByRole("heading", { name: "Advisory fee rates on 2026-12-23" })).toBeInTheDocument();
     const rates = within(screen.getByRole("table", { name: "NZD, from 2026-01-18" }));
     expect(rates.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
-      ["0.00", "1%"],
-      ["500,000.00", "0.75%"],
+      ["0", "1%"],
+      ["500,000", "0.75%"],
     ]);
 
     expect(screen.getByRole("heading", { name: "The statement about Alex Adviser, version 1" })).toBeInTheDocument();
@@ -85,6 +91,7 @@ describe("the page of a disclosure line (adviser-portal-disclosure DS23)", () =>
     expect(screen.getByText("No acknowledgement recorded.")).toBeInTheDocument();
     expect(screen.getByText(inForce)).toBeInTheDocument();
     expect(screen.queryByText(/Withdrawn/)).not.toBeInTheDocument();
+    expect(buttonsOfTheLine()).toEqual([acknowledge, "Withdraw"]);
     expect(screen.getByRole("link", { name: "Back to the disclosure" })).toHaveAttribute("href", `${advicePath}/disclosure`);
   });
 
@@ -142,7 +149,7 @@ describe("the page of a disclosure line (adviser-portal-disclosure DS23)", () =>
     expect(screen.getByText("Withdrawn")).toBeInTheDocument();
     expect(screen.getByText("The customer no longer reads this line, and it counts for nothing.")).toBeInTheDocument();
     expect(screen.queryByText(inForce)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(buttonsOfTheLine()).toEqual([]);
   });
 
   it("shows Not found for a line that is not of this Customer", async () => {
@@ -161,7 +168,7 @@ describe("the page of a disclosure line (adviser-portal-disclosure DS23)", () =>
     open(undefined, officer());
 
     expect(await screen.findByText(inForce)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(buttonsOfTheLine()).toEqual([]);
   });
 });
 
@@ -241,7 +248,8 @@ describe("Withdraw (adviser-portal-disclosure DS25)", () => {
 
     expect(await screen.findByText("The customer no longer reads this line, and it counts for nothing.")).toBeInTheDocument();
     expect(await sentBody(requests, "POST", `${linePath}/withdraw`)).toEqual({ note: "Recorded under the wrong customer." });
-    await waitFor(() => expect(screen.queryByRole("button")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(buttonsOfTheLine()).toEqual([]);
   });
 
   it("keeps the dialog with the server's sentence after a 400, and reads the line again", async () => {

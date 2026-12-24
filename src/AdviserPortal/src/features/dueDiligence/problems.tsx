@@ -15,6 +15,11 @@ export function isConflict(error: unknown) {
   return statusOf(error) === 409 && (problemCode(error) ?? staleRowVersion) === staleRowVersion;
 }
 
+/** A 400: the server read the call and said why it does not take it. */
+export function isRefusal(error: unknown) {
+  return statusOf(error) === 400;
+}
+
 export function isNotFound(error: unknown) {
   return statusOf(error) === 404;
 }
