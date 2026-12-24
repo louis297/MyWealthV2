@@ -29,6 +29,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Back Office — Disclosure statement and the disclosure setting](backoffice/back-office-disclosure.md) | review | backoffice |
 | 2026-12-24 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-24 | [Customer Portal — Advice](customer-portal/customer-portal-advice.md) | accepted | customer-portal |
+| 2026-12-24 | [Customer Portal — Disclosure](customer-portal/customer-portal-disclosure.md) | review | customer-portal |
+| 2026-12-24 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-24 | [Database design](database-design.md) | draft | . |
 | 2026-12-24 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-24 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
@@ -68,7 +70,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-23 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-23 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-23 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-23 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-23 | [Advisers](features/advisers.md) | accepted | features |
