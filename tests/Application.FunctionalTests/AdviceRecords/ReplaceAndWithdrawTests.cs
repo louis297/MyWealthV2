@@ -14,6 +14,8 @@ namespace MyWealthV2.Application.FunctionalTests.AdviceRecords;
 [Parallelizable]
 public class ReplaceAndWithdrawTests : TestBase
 {
+    private const string ReplacedMessage = "A later advice record replaces this one. Withdraw that one first.";
+
     private const string ReplacesAtTheGive = "Replaces must be an advice record that is still given and that no other given advice record replaces.";
 
     [Test]
@@ -53,6 +55,73 @@ public class ReplaceAndWithdrawTests : TestBase
         Missing(await GetAsync(token, customer, third)).ShouldBeEmpty();
         ShouldName((await GiveAsync(token, customer, third)).GetProperty("replaces"), first);
         ShouldName((await GetAsync(token, customer, first)).GetProperty("replacedBy"), third);
+    }
+
+    /// <summary>R35: with the middle of a chain gone, the first and the last would both be in force.</summary>
+    [Test]
+    public async Task AReplacedRecord_CannotBeWithdrawn_SoAChainIsTakenBackFromItsEnd()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var first = await OpenAsync(token, customer, Body());
+        await GiveAsync(token, customer, first);
+        var second = await OpenAsync(token, customer, Replacing(first, "Less in shares."));
+        await GiveAsync(token, customer, second);
+        var third = await OpenAsync(token, customer, Replacing(second, "More in bonds."));
+        await GiveAsync(token, customer, third);
+
+        foreach (var replaced in new[] { first, second })
+        {
+            await ShouldBeRefusedAsync(
+                await ActAsync(token, customer, replaced, "withdraw", Note("A mistake.")), "Status", ReplacedMessage);
+        }
+
+        (await InForceAsync()).ShouldBe([third]);
+        await ActAsync(token, customer, third, "withdraw", Note("A mistake.")).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await InForceAsync()).ShouldBe([second]);
+        await ActAsync(token, customer, second, "withdraw", Note("A mistake.")).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await InForceAsync()).ShouldBe([first]);
+
+        async Task<Guid[]> InForceAsync()
+        {
+            var records = new List<Guid>();
+            foreach (var id in new[] { first, second, third })
+            {
+                var item = await GetAsync(token, customer, id);
+                if (TextOf(item, "status") == "Given" && item.GetProperty("replacedBy").ValueKind == JsonValueKind.Null)
+                {
+                    records.Add(id);
+                }
+            }
+
+            return [.. records];
+        }
+    }
+
+    /// <summary>R35: the withdrawal takes the lock of the give.</summary>
+    [Test]
+    public async Task AWithdrawal_AndAGiveThatReplacesTheRecord_AtOnce_DoNotBothPass()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        for (var round = 0; round < 3; round++)
+        {
+            var earlier = await OpenAsync(token, customer, Body());
+            var withdrawal = Note("A mistake.");
+            withdrawal["rowVersion"] = RowVersionOf(await GiveAsync(token, customer, earlier));
+            var later = await OpenAsync(token, customer, Replacing(earlier, "Less in shares."));
+            var give = GiveBody();
+            give["rowVersion"] = RowVersionOf(await GetAsync(token, customer, later));
+
+            var answers = await Task.WhenAll(
+                Send(HttpMethod.Post, $"{Path(customer, later)}/give", token, give),
+                Send(HttpMethod.Post, $"{Path(customer, earlier)}/withdraw", token, withdrawal));
+
+            answers.Select(answer => answer.StatusCode).ShouldBe(
+                [HttpStatusCode.NoContent, HttpStatusCode.BadRequest], ignoreOrder: true);
+        }
     }
 
     [Test]
