@@ -1201,11 +1201,11 @@ Feature spec: [features/advice-review.md](features/advice-review.md) §5. Why th
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `AdviceReviewReason` | Aggregate, none, one or many per Customer | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind; `Close(how, by, at, …)`. Never deleted |
+| `AdviceReviewReason` | Aggregate, none, one or many per Customer | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind; `After(earlier)`, the key of a fact whose earlier reason does not count (advice-review R7); `Close(how, by, at, …)`. Never deleted |
 | `AdviceReviewReasonKind` | Enum | `ScheduledReview`, `FactFindChanged`, `RiskProfileChanged`, `RiskProfileAge`, `AssessmentWithdrawn`, `SuitedProfilesChanged`, `PortfolioWeightsChanged`, `AssignedWithoutAdvice`, `AdviceNotInForce`, `RaisedByPerson`. A kind is about a record, an assignment, both or the Customer |
 | `AdviceReviewReasonStatus` | Enum | `Open`, `Closed` |
 | `AdviceReviewClosedHow` | Enum | `NewAdvice`, `AdviceLinked`, `Ended`, `Decision` |
-| `NoNewAdviceDecision` | Aggregate | Tenant, Customer, `PublicId`, who with the kept name, when, `Note`, the fact find version or none, the assessment or none. `Decide(…)` is given the reasons and whether the Customer has a record that is looked at. Never changed |
+| `NoNewAdviceDecision` | Aggregate | Tenant, Customer, `PublicId`, who with the kept name, when, `Note`, the fact find version or none, the assessment or none. `Decide(…)` is given the reasons, each with whether its assignment still reads `NotInForce`, which it does not close, and whether the Customer has a record that is looked at. Never changed |
 | `AdviceReviewSchedule` | Static | `NextOn(lastOn, months)` → a day or none, in calendar months; `LastReviewedOn(givenOn, latestDecisionOn)`. No clock |
 | `PortfolioComparison` | Static | `NamesDiffer(kept, today)` and `LinesDiffer(kept, today)`: a portfolio as a recommendation keeps it against the portfolio of today; `KeyOf(…)`, the same for the same set in any order |
 | `AdviceReviewSettings` | Value object, on `Tenant` | `ReviewMonths`, `RiskProfileMonths`, `Kinds`. `Tenant.AdviceReview`, `SetAdviceReview`; `Create` gives 12, 36 and three names |
@@ -1377,3 +1377,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-23 | Goal projections landed (§8.45, §8.47; [features/goal-projections.md](features/goal-projections.md)). `ProjectionAssumptionsVersion.Write` takes the current list of risk profiles too |
 | 2026-12-24 | Review of advice (§8.48): `AdviceReviewReason` with three enums, `NoNewAdviceDecision`, `AdviceReviewSchedule`, `PortfolioComparison`, `AdviceReviewCheck`, `AdviceReviewSettings` on `Tenant` (§4.1). Accepted, not landed. No event ([features/advice-review.md](features/advice-review.md)) |
 | 2026-12-24 | Review of advice landed (§4.1, §8.48; [features/advice-review.md](features/advice-review.md)) |
+| 2026-12-24 | §8.48: a closed advice review reason that does not count for its fact, and a no-new-advice decision that does not close a reason of an assignment which still holds ([features/advice-review.md](features/advice-review.md) R7, R29) |
