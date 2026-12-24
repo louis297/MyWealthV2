@@ -4,6 +4,7 @@ import type {
   AdviserStatement,
   AdviserStatementVersion,
   CustomerDisclosures,
+  DisclosureLine,
   DisclosureLineRow,
   DisclosureStatement,
   SectionDisclosure,
@@ -12,7 +13,7 @@ import type {
 } from "@/features/disclosure/disclosureApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import type { Tenant } from "@/shared/types/tenant";
-import { adviceReads, adviceWorld, tenantId } from "@/test/advice";
+import { adviceReads, adviceWorld, disclosuresPath, tenantId } from "@/test/advice";
 import { customerRoutes, renderPortal, tenant } from "@/test/dueDiligence";
 import { json, type Handler } from "@/test/fees";
 
@@ -195,6 +196,34 @@ export const withdrawnLine: DisclosureLineRow = {
   recordedAt: "2027-01-15T02:00:00Z",
 };
 
+/** §8.1: the first line of §1.1 as the firm reads it, with the texts of version 1 and the rates of its day. */
+export function disclosureLine(overrides: Partial<DisclosureLine> = {}): DisclosureLine {
+  return {
+    id: firstLineId,
+    givenOn: "2026-12-23",
+    channel: "Email",
+    inWriting: true,
+    writtenOffered: null,
+    firm: "North Advisory",
+    statement: {
+      version: 1,
+      sections: firstStage.map((section) => ({
+        section,
+        stage: "NatureAndScope",
+        text: texts[section as keyof typeof texts],
+      })),
+    },
+    advisoryFeeSchedules: [nzdRates],
+    adviser: { ...alexRef, version: 1, financialAdviser: true, reliability: null },
+    note: "Sent with the first email.",
+    recordedBy: alexRef,
+    recordedAt: "2026-12-23T04:10:00Z",
+    acknowledgement: null,
+    withdrawn: null,
+    ...overrides,
+  };
+}
+
 /** The entry of a section that a line of §1.1 gave at version 1. */
 function sectionGiven(section: string): SectionDisclosure {
   const first = firstStage.includes(section);
@@ -270,10 +299,10 @@ export function feesChanged(overrides: Partial<CustomerDisclosures> = {}, fees: 
 /** The firm of the fixtures with its setting on (advice-disclosure R30). */
 export const askingTenant: Tenant = { ...tenant, disclosure: { adviceNeedsDisclosure: true } };
 
-export type DisclosureWorld = { statement: DisclosureStatement; adviserStatement: AdviserStatement; disclosures: CustomerDisclosures };
+export type DisclosureWorld = { statement: DisclosureStatement; adviserStatement: AdviserStatement; disclosures: CustomerDisclosures; line: DisclosureLine };
 
 export function disclosureWorld(overrides: Partial<DisclosureWorld> = {}): DisclosureWorld {
-  return { statement: statement(), adviserStatement: adviserStatement(), disclosures: feesChanged(), ...overrides };
+  return { statement: statement(), adviserStatement: adviserStatement(), disclosures: feesChanged(), line: disclosureLine(), ...overrides };
 }
 
 export const notFound = () => json({ status: 404, title: "Not Found" }, 404);
@@ -305,6 +334,9 @@ export function disclosureReads(w: DisclosureWorld): Handler {
     if (path.startsWith(`${adviserStatementPath}/versions/`)) {
       const version = adviserStatementVersions[path.slice(`${adviserStatementPath}/versions/`.length)];
       return version && version.version <= w.adviserStatement.version ? json(version) : notFound();
+    }
+    if (path.startsWith(`${disclosuresPath}/`)) {
+      return path === `${disclosuresPath}/${w.line.id}` ? json(w.line) : notFound();
     }
     return adviceReads(adviceWorld({ disclosures: w.disclosures }))(request);
   };

@@ -87,6 +87,25 @@ export type CustomerDisclosures = {
   lines: DisclosureLineRow[];
 };
 
+/** advice-disclosure R37: one line with the texts as the versions it names have them. */
+export type DisclosureLine = {
+  id: string;
+  givenOn: string;
+  channel: string;
+  inWriting: boolean;
+  writtenOffered: boolean | null;
+  firm: string;
+  statement: { version: number; sections: { section: string; stage: string; text: string }[] } | null;
+  /** The rates of the day of the line, only when it names `Fees`. */
+  advisoryFeeSchedules?: FeeRates[];
+  adviser: (PersonRef & AdviserStatementValues & { version: number }) | null;
+  note: string | null;
+  recordedBy: PersonRef;
+  recordedAt: string;
+  acknowledgement: { on: string; channel: string; note: string | null; recordedBy: PersonRef; recordedAt: string } | null;
+  withdrawn: { by: PersonRef; at: string; note: string } | null;
+};
+
 /** advice-disclosure R18: what a person states that a Customer was given. */
 export type DisclosureLineBody = {
   givenOn: string;
