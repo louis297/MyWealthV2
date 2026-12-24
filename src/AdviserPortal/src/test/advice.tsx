@@ -262,6 +262,8 @@ export type AdviceWorld = {
   riskProfile: RiskProfile;
   assessments: Assessment[];
   questionnaire: RiskQuestionnaire;
+  /** The versions of the questionnaire that `GET …/versions/{number}` answers; none when it is left out. */
+  versions?: RiskQuestionnaire[];
   /** What the review of the advice reads; a Customer with nothing when it is left out. */
   review?: AdviceReviewRead;
   /** What the Customer was given of the disclosure; nothing, of a firm with no statement, when it is left out. */
@@ -307,6 +309,11 @@ export function adviceReads(w: AdviceWorld): Handler {
     }
     if (path === `/tenants/${tenantId}/risk-questionnaire`) {
       return json(w.questionnaire);
+    }
+    const number = path.match(/\/risk-questionnaire\/versions\/(\d+)$/)?.[1];
+    if (number) {
+      const version = w.versions?.find((candidate) => candidate.version === Number(number));
+      return version ? json(version) : json({ status: 404, title: "Not Found" }, 404);
     }
     if (path === "/accounts" || path === `/users/customers/${customerId}/advice-records`) {
       return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });

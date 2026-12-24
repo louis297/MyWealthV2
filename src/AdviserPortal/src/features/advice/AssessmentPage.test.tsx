@@ -54,6 +54,25 @@ describe("the page of one assessment (adviser-portal-advice AV14)", () => {
     expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
   });
 
+  it("offers Record again on a withdrawn assessment to a person who may write, and on no other (AV19)", async () => {
+    const withdrawnWorld = () => adviceWorld({ assessments: [assessment({ current: false, withdrawn: withdrawal })] });
+    const { unmount } = renderAdvice(adviser(), pagePath, withdrawnWorld());
+    expect(await screen.findByRole("link", { name: "Record again" })).toHaveAttribute(
+      "href",
+      `${advicePath}/risk-profile/new?from=${assessmentId}`,
+    );
+    unmount();
+
+    const inForce = renderAdvice(adviser(), pagePath);
+    expect(await screen.findByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record again" })).not.toBeInTheDocument();
+    inForce.unmount();
+
+    renderAdvice(officer(), pagePath, withdrawnWorld());
+    expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record again" })).not.toBeInTheDocument();
+  });
+
   it("says Not found for an assessment that is not of the Customer", async () => {
     renderAdvice(admin(), pagePath, adviceWorld({ assessments: [] }));
 
