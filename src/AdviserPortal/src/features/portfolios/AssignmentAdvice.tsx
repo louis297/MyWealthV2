@@ -48,17 +48,21 @@ function actionOn(recommendation: Pick<Recommendation, "action" | "portfolio" | 
   }
 }
 
-/** AR17: the recommendations for this account and for a new account, "<title> of <day>: <action> <portfolio>". */
+/**
+ * AR17: the recommendations for this account and for a new account, "<title> of <day>: <action> <portfolio>". A record
+ * that has a recommendation for this account offers that one alone: the server refuses its recommendations for a new
+ * account here (advice-assignments R6).
+ */
 function choicesFor(accountId: string, records: AdviceRecord[]): RecommendationChoice[] {
-  return records.flatMap((record) =>
-    record.recommendations
-      .filter((recommendation) => recommendation.account === null || recommendation.account.id === accountId)
-      .map((recommendation) => ({
-        id: recommendation.id,
-        text: `${recordName({ title: record.title, givenOn: record.given?.on ?? null })}: ${actionOn(recommendation)}`,
-        portfolio: recommendation.action === "Remove" ? null : (recommendation.portfolio ?? recommendation.heldPortfolio),
-      })),
-  );
+  return records.flatMap((record) => {
+    const forThis = record.recommendations.filter((recommendation) => recommendation.account?.id === accountId);
+    const offered = forThis.length > 0 ? forThis : record.recommendations.filter((recommendation) => recommendation.account === null);
+    return offered.map((recommendation) => ({
+      id: recommendation.id,
+      text: `${recordName({ title: record.title, givenOn: record.given?.on ?? null })}: ${actionOn(recommendation)}`,
+      portfolio: recommendation.action === "Remove" ? null : (recommendation.portfolio ?? recommendation.heldPortfolio),
+    }));
+  });
 }
 
 /** The recommendations an account may name, read when the select is opened and not before. */
