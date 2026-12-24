@@ -19,6 +19,10 @@ import { fieldWidths } from "@/test/fieldWidths";
 import { today } from "@/features/advice/adviceParts";
 
 const formPath = `${advicePath}/fact-find/edit`;
+const savedByAnother =
+  "Someone saved this while you were writing, so yours is not saved. Load what they saved and lose what you typed, or keep yours: the next save then replaces theirs.";
+const loadTheirs = "Load what they saved";
+const keepMine = "Keep mine";
 
 /** The answers of the write: 204, or what `answer` gives. */
 function onSave(answer: () => Response = () => new Response(null, { status: 204 })) {
@@ -228,34 +232,77 @@ describe("the form of the fact find (adviser-portal-advice AV6, AV7)", () => {
     expect(screen.getByDisplayValue("Wages")).toBeInTheDocument();
   });
 
-  it("shows the conflict notice on a 409, reads again, keeps what was typed and saves with the new row version (AV7)", async () => {
-    let stale = true;
-    const world = adviceWorld();
-    const { requests } = renderAdvice(admin(), formPath, world, (request) => {
-      if (request.method !== "PUT") {
-        return undefined;
+  describe("a 409 of the save (AV7)", () => {
+    /** The form with "Wages" typed and refused once: another person wrote the needs again and other goals in the meantime. */
+    async function refusedOnce() {
+      let stale = true;
+      const world = adviceWorld();
+      const { requests } = renderAdvice(admin(), formPath, world, (request) => {
+        if (request.method !== "PUT") {
+          return undefined;
+        }
+        if (!stale) {
+          return new Response(null, { status: 204 });
+        }
+        stale = false;
+        const goals = factFind().goals!;
+        world.factFind = factFind({
+          rowVersion: "AAAAAAAACCC=",
+          needs: { statedOn: "2026-12-22", text: "Written by another." },
+          goals: { ...goals, items: [{ ...goals.items[0], id: "another-goal" }] },
+        });
+        return problem(409, { title: "Conflict", code: "stale_row_version" });
+      });
+      await screen.findByDisplayValue("Salary");
+      fireEvent.change(screen.getByDisplayValue("Salary"), { target: { value: "Wages" } });
+      save();
+      expect(await screen.findByText(savedByAnother)).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Wages")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("button", { name: loadTheirs })).toBeEnabled());
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+      expect(requestsTo(requests, "PUT", factFindPath)).toHaveLength(1);
+      return requests;
+    }
+
+    async function secondSave(requests: Request[]) {
+      save();
+      await waitFor(() => expect(requestsTo(requests, "PUT", factFindPath)).toHaveLength(2));
+      return requestsTo(requests, "PUT", factFindPath)[1].json();
+    }
+
+    it("writes over the other version after Keep mine, with the row version of that one and no id that it lacks", async () => {
+      const requests = await refusedOnce();
+
+      fireEvent.click(screen.getByRole("button", { name: keepMine }));
+      expect(screen.queryByText(savedByAnother)).not.toBeInTheDocument();
+
+      const second = await secondSave(requests);
+      expect(second).toMatchObject({
+        rowVersion: "AAAAAAAACCC=",
+        situation: { lines: [{ name: "Wages" }, {}, {}, {}, {}] },
+        needs: { text: factFind().needs!.text },
+      });
+      expect(second.goals.items).toHaveLength(factFind().goals!.items.length);
+      for (const goal of second.goals.items) {
+        expect(goal).not.toHaveProperty("id");
       }
-      if (!stale) {
-        return new Response(null, { status: 204 });
-      }
-      stale = false;
-      world.factFind = factFind({ rowVersion: "AAAAAAAACCC=" });
-      return problem(409, { title: "Conflict", code: "stale_row_version" });
     });
 
-    await screen.findByDisplayValue("Salary");
-    fireEvent.change(screen.getByDisplayValue("Salary"), { target: { value: "Wages" } });
-    save();
+    it("puts the other version in the form after Load", async () => {
+      const requests = await refusedOnce();
 
-    expect(await screen.findByText("This row changed. Reload and try again.")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Wages")).toBeInTheDocument();
-    await waitFor(() => expect(requestsTo(requests, "GET", factFindPath)).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-    save();
+      fireEvent.click(screen.getByRole("button", { name: loadTheirs }));
+      expect(screen.queryByText(savedByAnother)).not.toBeInTheDocument();
+      expect(screen.getByDisplayValue("Salary")).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Written by another.")).toBeInTheDocument();
 
-    await waitFor(() => expect(requestsTo(requests, "PUT", factFindPath)).toHaveLength(2));
-    const second = await requestsTo(requests, "PUT", factFindPath)[1].json();
-    expect(second).toMatchObject({ rowVersion: "AAAAAAAACCC=", situation: { lines: [{ name: "Wages" }, {}, {}, {}, {}] } });
+      expect(await secondSave(requests)).toMatchObject({
+        rowVersion: "AAAAAAAACCC=",
+        situation: { lines: [{ name: "Salary" }, {}, {}, {}, {}] },
+        needs: { text: "Written by another." },
+        goals: { items: [{ id: "another-goal" }] },
+      });
+    });
   });
 
   it("returns to the tab on Cancel and sends nothing (AV7)", async () => {
