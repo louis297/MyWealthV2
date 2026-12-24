@@ -253,5 +253,8 @@ describe("the actions on an advice record (adviser-portal-advice-records AR7 to 
     await router.navigate(recordRoute(reviewId));
     expect(await screen.findByText("Given, replaced by later advice")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Replace with new advice" })).not.toBeInTheDocument();
+    // advice-records R35: the later record is withdrawn first.
+    expect(screen.getByRole("button", { name: "Record the customer's decision" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
   });
 });
