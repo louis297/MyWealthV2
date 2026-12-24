@@ -174,7 +174,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 | Goals: rows of Goal, Importance, Amount in today's money with a currency, By (a date), with "Add a goal" and a remove button | `goals.items` | A goal that was read keeps its `id`; a new row has none. At most 20 |
 
 - Under the lines: "Lines are for what is not an account here: a salary, a home, a mortgage. Accounts with your firm and accounts recorded here are counted from the platform." (fact-finds R10).
-- "Save" sends `PUT C/fact-find` and returns to the tab. A 400 is shown at its part by its key (`errors.Lines` under the lines, `errors.Goals` under the goals, and so on). A 409 shows the conflict notice of the portal and reads the fact find again; what was typed stays in the form.
+- "Save" sends `PUT C/fact-find` and returns to the tab. A 400 is shown at its part by its key (`errors.Lines` under the lines, `errors.Goals` under the goals, and so on). A 409 shows "Someone saved this while you were writing, so yours is not saved. Load what they saved and lose what you typed, or keep yours: the next save then replaces theirs.", reads the fact find again, and offers "Load what they saved" and "Keep mine". "Save" is disabled until one is chosen, and neither sends anything (AV7).
 - "Cancel" returns to the tab and sends nothing.
 
 ### Risk profile
@@ -218,7 +218,7 @@ No word of this cut has a tone of attention or of success. A departure, a profil
 | "Withdrawn <instant> by <name>: <note>" | `withdrawn` |
 | "Withdraw", for a person who may write and an assessment that is not withdrawn | |
 
-"Withdraw" opens a dialog with a required note and the sentences "Withdraw an assessment that was recorded by mistake: for the wrong customer, with a wrong answer, or twice. It stays on the file as withdrawn, and the customer no longer reads it. A withdrawal cannot be taken back." It sends the withdrawal, then reads the assessment again. A 400 `errors.Status` shows the server's sentence.
+"Withdraw" opens a dialog with a required note and the sentences "Withdraw an assessment that was recorded by mistake: for the wrong customer, with a wrong answer, or twice. It stays on the file as withdrawn, and the customer no longer reads it. A withdrawal cannot be taken back." It sends the withdrawal, then reads the assessment again. A 400 `errors.Status` shows the server's sentence in the dialog, and any other failure "The request failed."; the dialog and the note stay (AV14).
 
 ---
 
@@ -248,14 +248,14 @@ Tests: `RichSeeding/RichSeedAdvicePlanTests` of `Application.UnitTests` for what
 | AV4 | The missing parts are named in the words of "Words", with the sentence that says what that does not mean. The sums are one row per currency and are left out with no line. Nothing is subtracted on the page. |
 | AV5 | "On the platform" shows the folded total of `netWorth` with its sentence about debts and the link to the tab Accounts. |
 | AV6 | The form sends the whole document built from the read: a part that is not ticked as `null`, a goal that was read with its `id`, and the `rowVersion` of the read. A part ticked for the first time gets today's date, and the date of a part that exists is not changed by the form. |
-| AV7 | A 400 of the save is shown at its part; a 409 shows the conflict notice, reads again and keeps what was typed. "Cancel" sends nothing. |
+| AV7 | A 400 of the save is shown at its part. After a 409 "Save" is disabled until the person has chosen: "Load what they saved" fills the form with the fact find as it is now; "Keep mine" leaves what was typed, and the next save sends the `rowVersion` of the fact find as it is now, with a goal that the other person removed as a new one. "Cancel" sends nothing. |
 | AV8 | The section Risk profile shows the profile with its description, the day, the version, the score with its profile, the ceiling with its questions when there is one, and the words of a departure, of a profile above the ceiling and of a profile off the list only when they apply. |
 | AV9 | The table of assessments lists every assessment with its status in words, and a row opens its page. A Customer with no assessment in force shows "No risk profile yet.". |
 | AV10 | The form of an assessment shows the notice of the starting questionnaire only when `starting` is `true`, and shows no score or ceiling of an answer until the switch is turned on. |
 | AV11 | "Work out" is enabled when every question is answered, sends the preview and shows its outcome. A changed answer hides the outcome. "Record" is enabled only with an outcome for the answers shown. |
 | AV12 | With the worked-out profile selected the form sends `profile` `null` and no reason. With another profile the reason is required and both are sent. |
 | AV13 | "Record" sends the assessment and opens its page. A 400 `errors.QuestionnaireVersion` shows its sentence and the button that starts again. |
-| AV14 | The page of an assessment shows the answers with what each counts for, who recorded it, and the withdrawal when there is one. "Withdraw" opens the dialog with a required note and its sentences, sends the withdrawal and reads again. |
+| AV14 | The page of an assessment shows the answers with what each counts for, who recorded it, and the withdrawal when there is one. "Withdraw" opens the dialog with a required note and its sentences, sends the withdrawal and reads again. A request that failed keeps the dialog and the note, and says so; a 409 closes it with the conflict notice. |
 | AV15 | A ComplianceOfficer sees the two sections and the page of an assessment with no action, and the two form routes show the sentence for the role and send no call. |
 | AV16 | DB1, DB3, DB4 and DB5 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) hold for a fact find, the answers of an assessment, a reason and a note: nothing of them is in storage, in an address, in the console or in the title of the browser tab. |
 | AV17 | No page of this cut holds the words "suitable", "appropriate", "valid" or "risk rating", and no part, departure or mark is drawn in a tone of attention. |
@@ -359,3 +359,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [goal-projections.md](../features/goal-projections.md): landed. No row changed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | "The tab Advice": a line above the sections that says whether the Customer is due for advice review. "Still open". No rule of the fact find or the risk profile sections changed. Accepted, not landed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | Landed: the line above the sections. AV1 and "Calls": the tab sends the review read too |
+| 2026-12-24 | "The form of the fact find" and AV7: after a 409 the person chooses which version to write on. AV14: the dialog stays open when its request failed. Found by the review of the advice items |
