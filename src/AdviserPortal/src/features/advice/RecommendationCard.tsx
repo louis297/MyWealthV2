@@ -164,7 +164,7 @@ export function RecommendationCard({
         ) : null}
         {profileMatch ? <p className="text-sm">{matchSentence(profileMatch, profile)}</p> : null}
         <Text
-          label="Why it is a departure"
+          label={profileMatch === "NotStated" ? "Why this portfolio, with no risk profile stated" : "Why it is a departure"}
           text={recommendation.departureReason}
           gap="DepartureReason"
           missing={missing}

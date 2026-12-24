@@ -182,8 +182,8 @@ function RecommendationFields({
       {changesPortfolio(item.action) ? area("whatChanges", "What the change means") : null}
       {area(
         "departureReason",
-        "The reason for the departure",
-        "Asked for when your firm does not state the portfolio for the customer's risk profile.",
+        "Why this portfolio, when your firm does not state it for the risk profile",
+        "Asked for when your firm states the portfolio for other risk profiles, or for none.",
       )}
     </fieldset>
   );
