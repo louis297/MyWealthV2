@@ -98,7 +98,8 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
 
     public Task UpdateTenantDisclosureAsync(
         Guid id, string name, string rowVersion, DisclosureSettingsItem disclosure, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{id}", JsonSerializer.Serialize(new { name, rowVersion, disclosure }, Json), cancellationToken);
 
     public Task<RiskQuestionnaireItem> GetRiskQuestionnaireAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
         ReadAsync<RiskQuestionnaireItem>(HttpMethod.Get, $"/tenants/{tenantId}/risk-questionnaire", json: null, cancellationToken);
@@ -129,15 +130,17 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
 
     public Task<DisclosureStatementItem> GetDisclosureStatementAsync(
         Guid tenantId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new DisclosureStatementItem(0, null, null, []));
+        ReadAsync<DisclosureStatementItem>(HttpMethod.Get, $"/tenants/{tenantId}/disclosure-statement", json: null, cancellationToken);
 
     public Task<DisclosureStatementItem> GetDisclosureStatementVersionAsync(
         Guid tenantId, int number, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new DisclosureStatementItem(0, null, null, []));
+        ReadAsync<DisclosureStatementItem>(
+            HttpMethod.Get, $"/tenants/{tenantId}/disclosure-statement/versions/{number}", json: null, cancellationToken);
 
     public Task WriteDisclosureStatementAsync(
         Guid tenantId, DisclosureStatementInput statement, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Put, $"/tenants/{tenantId}/disclosure-statement", JsonSerializer.Serialize(statement, Json), cancellationToken);
 
     public async Task<IReadOnlyList<PortfolioItem>> ListPortfoliosAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
