@@ -151,6 +151,10 @@ public class AdviceReviewReason : BaseAuditableEntity
         return reason;
     }
 
+    /// <summary>R7: gives this new reason a key of its own, which names the closed reason <paramref name="earlierId"/> of the same
+    /// fact: that one does not count any more.</summary>
+    public void Follow(int earlierId) => throw new NotImplementedException();
+
     /// <summary>R20: 1 to 1,000 characters once trimmed.</summary>
     public static bool IsNote(string? note) => note?.Trim() is { Length: > 0 and <= NoteMaxLength };
 

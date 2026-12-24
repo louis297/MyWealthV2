@@ -47,6 +47,49 @@ public partial class AdviceReviewClosingTests
         (await OpenAsync(due)).ShouldBe([ByHand, "AssignedWithoutAdvice", $"ScheduledReview {Second}"]);
     }
 
+    /// <summary>R7: advice that was given by mistake answered nothing, so what it closed is raised again while it holds. What a
+    /// person raised is not.</summary>
+    [Test]
+    public async Task TheWithdrawalOfTheNewAdvice_BringsBackWhatItsGiveClosed_AtTheNextCheck_EachTime()
+    {
+        var due = await DueAsync();
+        string[] open = ["AssignedWithoutAdvice", $"ScheduledReview {First}", $"ScheduledReview {Second}"];
+        foreach (var rows in new[] { 5, 6 })
+        {
+            var (given, _) = await AssignmentAdviceHttp.GivenAsync(due.Token, due.Customer, "Keep", due.Account, null, replaces: due.First);
+            await CheckAsync(due.Token, due.Customer);
+            (await OpenAsync(due)).ShouldBe(["AssignedWithoutAdvice", $"ScheduledReview {Second}"]);
+
+            await AssignmentAdviceHttp.WithdrawAsync(due.Token, due.Customer, given);
+            await CheckAsync(due.Token, due.Customer);
+            (await OpenAsync(due)).ShouldBe(open);
+
+            await CheckAsync(due.Token, due.Customer);
+            (await RowsAsync()).ShouldBe(rows);
+        }
+    }
+
+    /// <summary>R7, R29: nothing closes such a reason while it holds, so a link that reads it again is a new fact.</summary>
+    [Test]
+    public async Task AnAccountOnAdviceThatIsNotInForceOnceMore_IsRaisedAgain()
+    {
+        var due = await DueAsync();
+        await AssignmentAdviceHttp.LinkAsync(due.Token, due.Account, due.Recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        var (later, _) = await AssignmentAdviceHttp.GivenAsync(due.Token, due.Customer, "Keep", due.Account, null, replaces: due.First);
+        await CheckAsync(due.Token, due.Customer);
+        await AssignmentAdviceHttp.WithdrawAsync(due.Token, due.Customer, later);
+        var reason = (await ReasonsAsync(due.Token, due.Customer, "status=Open"))
+            .Single(item => AdviceHttp.TextOf(item, "kind") == "AdviceNotInForce");
+        await CreatedAsync(await AdviceHttp.Send(
+            HttpMethod.Post, DecisionsPath(due.Customer), due.Token,
+            new { reasons = new[] { IdOf(reason) }, note = "The account follows the first record again." }));
+
+        await AssignmentAdviceHttp.GivenAsync(due.Token, due.Customer, "Keep", due.Account, null, replaces: due.First);
+        await CheckAsync(due.Token, due.Customer);
+
+        (await OpenAsync(due)).ShouldContain($"AdviceNotInForce {First}");
+    }
+
     /// <summary>R19: such a reason names a record and is about the assignment.</summary>
     [Test]
     public async Task AdviceThatIsNotInForce_StaysOpen_WhenItsRecordIsWithdrawn_AndEndsWithTheAssignment()
