@@ -60,7 +60,7 @@ export function TextDialog({
           <DialogTitle>{title}</DialogTitle>
           {sentence ? <DialogDescription>{sentence}</DialogDescription> : null}
           {details.map((detail) => (
-            <p key={detail} className="text-sm text-muted-foreground">
+            <p key={detail} className="text-xs/relaxed text-muted-foreground">
               {detail}
             </p>
           ))}

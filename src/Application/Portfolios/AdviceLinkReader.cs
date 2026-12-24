@@ -31,8 +31,8 @@ internal static class AdviceLinkReader
     /// message for every reason, so that it tells nothing about a record the caller may not read. Two refusals of a
     /// recommendation for a new account come after those and have a message of their own, since the caller manages this
     /// account and so reads the record and the other accounts of its Customer: the record has a recommendation for this
-    /// account, and another account holds the recommendation. The transaction of the caller holds the lock on the Tenant, so that two accounts
-    /// do not take the same recommendation for a new account.</summary>
+    /// account, and another account holds the recommendation. The transaction of the caller holds the lock on the Tenant, so
+    /// that two accounts do not take the same recommendation for a new account.</summary>
     public static async Task<Linked> NamedAsync(
         IApplicationDbContext db, Account account, Guid recommendationId, CancellationToken cancellationToken)
     {

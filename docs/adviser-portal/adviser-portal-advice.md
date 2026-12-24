@@ -310,6 +310,8 @@ The pages were looked at in a browser before the cut landed, at 1280, 800 and 39
 - At 800 pixels the seven tabs made the whole page scroll sideways. The row of tabs scrolls now, as PS7 of [adviser-portal-page-structure.md](adviser-portal-page-structure.md) says.
 - The tab Settings of an account did not open for a TenantAdmin or an Adviser. The gate of its route did not hand on what the account page gives its tabs. `features/accounts` has a test that opens the tab through the routes of the app.
 
+The form with `?from=`, the page of a withdrawn assessment and the dialog "Withdraw" with its sentences (AV19, AV20) were looked at in a browser on 2026-12-24, at 1280 and 390 pixels, in both themes, with the calls answered from fixtures and not by the backend. One fault was found and fixed: the sentences under the first one of the dialog were drawn larger than it.
+
 ---
 
 ## Points confirmed
