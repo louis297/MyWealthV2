@@ -19,7 +19,7 @@ export function SavedByAnother({
 }) {
   return (
     <Alert>
-      <AlertDescription className="flex flex-col gap-3">
+      <AlertDescription className="flex flex-col gap-2 [&_p:not(:last-child)]:mb-0">
         <p>
           Someone saved this while you were writing, so yours is not saved. Load what they saved and lose what you typed, or
           keep yours: the next save then replaces theirs.
