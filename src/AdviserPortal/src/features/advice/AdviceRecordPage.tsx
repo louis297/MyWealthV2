@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
@@ -5,7 +6,7 @@ import { missingLabel, statedAmount } from "@/features/advice/adviceLabels";
 import { AdviceRecordActions } from "@/features/advice/AdviceRecordActions";
 import { AdviceRecordDocument } from "@/features/advice/AdviceRecordDocument";
 import { channelLabel, gapLabel, outcomeLabel, projectionGapLabel, recordStatus } from "@/features/advice/adviceRecordLabels";
-import { type AdviceDecision, type AdviceRecord, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
+import { type AdviceDecision, type AdviceRecord, isDocumentOnItsWay, lacksSomething, useGetAdviceRecordQuery } from "@/features/advice/adviceRecordsApi";
 import { adviceRoute, assessmentRoute, factFindVersionRoute, Part, Prose, recordRoute, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { projectionName, ProjectionsBlock } from "@/features/advice/GoalProjections";
 import { Labelled, RecommendationCard, recommendationName } from "@/features/advice/RecommendationCard";
@@ -179,6 +180,9 @@ function Heading({ customerId, record }: { customerId: string; record: AdviceRec
   );
 }
 
+/** How often the page reads the record again while its document is being made (AR27). */
+const documentPollEvery = 5000;
+
 /**
  * adviser-portal-advice-records "The page of a record" (AR3 to AR11): what the server worked out, the profile matches and
  * what is still missing, and what a person does with the record. The page works out neither.
@@ -186,8 +190,16 @@ function Heading({ customerId, record }: { customerId: string; record: AdviceRec
 export function AdviceRecordPage() {
   const { id = "", recordId = "" } = useParams();
   const mayWrite = useMayWriteAdvice();
-  const read = useGetAdviceRecordQuery({ customerId: id, recordId }, { refetchOnMountOrArgChange: true });
+  const [waiting, setWaiting] = useState(false);
+  const read = useGetAdviceRecordQuery(
+    { customerId: id, recordId },
+    { refetchOnMountOrArgChange: true, pollingInterval: waiting ? documentPollEvery : 0 },
+  );
   const record = read.data;
+  const stillWaiting = record !== undefined && record.id === recordId && isDocumentOnItsWay(record);
+  if (stillWaiting !== waiting) {
+    setWaiting(stillWaiting);
+  }
 
   if (!record || record.id !== recordId) {
     return <Muted>{isNotFound(read.error) ? "Not found" : read.isError ? "The advice record could not be read." : "Loading…"}</Muted>;

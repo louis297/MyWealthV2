@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Messages, Muted, recordLinkClass } from "@/components/portal";
 import { Button } from "@/components/ui/button";
-import { type AdviceRecord, useMakeAdviceDocumentMutation } from "@/features/advice/adviceRecordsApi";
+import { type AdviceRecord, isDocumentOnItsWay, useMakeAdviceDocumentMutation } from "@/features/advice/adviceRecordsApi";
 import { Part, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { problemsOf } from "@/features/dueDiligence/problems";
 import { downloadExecution } from "@/features/reports/reportDownload";
@@ -33,7 +33,8 @@ export function AdviceRecordDocument({ customerId, record }: { customerId: strin
     }
   }
 
-  const mayMake = mayWrite && status === "Given" && (document === null || document.status === "Failed");
+  const onItsWay = isDocumentOnItsWay(record);
+  const mayMake = mayWrite && status === "Given" && !onItsWay && document?.status !== "Succeeded";
   return (
     <Part title="Document">
       {document?.status === "Succeeded" ? (
@@ -46,7 +47,7 @@ export function AdviceRecordDocument({ customerId, record }: { customerId: strin
         </button>
       ) : (
         <p className="text-sm">
-          {document === null ? "No document was made for this record." : document.status === "Failed" ? "Could not be made" : "Being made"}
+          {onItsWay ? "Being made" : document === null ? "No document was made for this record." : "Could not be made"}
         </p>
       )}
       {unavailable ? <p className="text-sm">Download not available.</p> : null}

@@ -164,6 +164,20 @@ export type AdviceRecord = {
   rowVersion: string;
 };
 
+/** How long after the give a record with no document yet is one the platform is about to make (advice-document R35). */
+const soon = 2 * 60 * 1000;
+
+/**
+ * Whether the document of a record is on its way: it waits, it runs, or the record was given a moment ago and the platform
+ * has not begun.
+ */
+export function isDocumentOnItsWay({ document, status, given }: AdviceRecord) {
+  if (document === null) {
+    return status === "Given" && given !== null && Math.abs(Date.now() - Date.parse(given.at)) < soon;
+  }
+  return document.status === "Queued" || document.status === "Running";
+}
+
 /** adviser-portal-advice-records AR4, AR31: what a record in preparation still needs, of itself, of each recommendation and of
  * each projection. */
 export function lacksSomething(record: AdviceRecord) {
