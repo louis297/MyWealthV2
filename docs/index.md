@@ -56,13 +56,14 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-24 | [Risk profiles](features/risk-profiles.md) | accepted | features |
 | 2026-12-24 | [Tenants](features/tenants.md) | accepted | features |
+| 2026-12-24 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |
 | 2026-12-24 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-24 | [Future plans](future-plans.md) | note | . |
 | 2026-12-24 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/disclosure-compared-by-utc-day.md) | open | known-issues |
 | 2026-12-24 | [Known issue — advice of a former adviser meets the disclosure of the new one](known-issues/late-advice-of-former-adviser.md) | open | known-issues |
 | 2026-12-24 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-24 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
+| 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/resolved/disclosure-compared-by-utc-day.md) | resolved | known-issues/resolved |
 | 2026-12-24 | [Documentation](README.md) | draft | . |
 | 2026-12-24 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-23 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
@@ -188,7 +189,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
 | 2026-12-06 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-06 | [Fix - Reversal order, cash decimal places and future bookedAt](fixes/ledger-write-guards.md) | accepted | fixes |
-| 2026-12-06 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |
 | 2026-12-06 | [Known issue — some Adviser Portal pages show Loading… for ever on a 404](known-issues/detail-pages-hang-on-404.md) | open | known-issues |
 | 2026-12-06 | [Transaction create routes roadmap](roadmaps/transaction-create-routes-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |

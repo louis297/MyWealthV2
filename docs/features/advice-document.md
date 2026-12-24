@@ -602,3 +602,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-24 | R35: a document on its way reads "Being made" from the give on, and the page follows it. Found by the review of the advice items |
 | 2026-12-24 | [reports.md](reports.md) §9.3: R9, no text of a record can make every try fail. Found by the review of the advice items |
 | 2026-12-24 | R15, R18: a statement written after the give is not printed, whenever the document is made; R18 names every thing that can differ. Found by the review of the advice items |
+| 2026-12-24 | [advice-disclosure.md](advice-disclosure.md) R29: a version of a statement counts from the day in New Zealand on which it was written. R15 (e) and (f) choose by it, so a version written on the morning after the given day is not printed. No rule of this file changed ([resolved/disclosure-compared-by-utc-day.md](../known-issues/resolved/disclosure-compared-by-utc-day.md)) |
