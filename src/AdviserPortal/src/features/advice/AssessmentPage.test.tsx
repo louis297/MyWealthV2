@@ -108,8 +108,22 @@ describe("the page of one assessment (adviser-portal-advice AV14)", () => {
       fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Twice." } });
       fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
 
-      expect(await screen.findByText("The assessment is withdrawn already.")).toBeInTheDocument();
+      expect(await dialog.findByText("The assessment is withdrawn already.")).toBeInTheDocument();
+      expect(dialog.getByLabelText("Note")).toHaveValue("Twice.");
       await waitFor(() => expect(requestsTo(requests, "GET", readPath)).toHaveLength(2));
+    });
+
+    it("keeps the dialog and the note when no answer comes", async () => {
+      renderAdvice(admin(), pagePath, adviceWorld(), (request) =>
+        request.method === "POST" ? Promise.reject(new TypeError("Failed to fetch")) : undefined,
+      );
+
+      const dialog = await openDialog();
+      fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Twice." } });
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+
+      expect(await dialog.findByText("The request failed.")).toBeInTheDocument();
+      expect(dialog.getByLabelText("Note")).toHaveValue("Twice.");
     });
   });
 });

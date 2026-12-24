@@ -20,7 +20,7 @@ import {
 import { chooseOption } from "@/test/chooseOption";
 import { problem, requestsTo, stubBrowser } from "@/test/fees";
 
-const post = (id: string, step: string, answer: () => Response) => (request: Request) =>
+const post = (id: string, step: string, answer: () => Response | Promise<Response>) => (request: Request) =>
   request.method === "POST" && request.url.endsWith(`${recordsPath}/${id}/${step}`) ? answer() : undefined;
 const done = () => new Response(null, { status: 204 });
 const stale = () => problem(409, { title: "Conflict", code: "stale_row_version" });
@@ -206,15 +206,33 @@ describe("the actions on an advice record (adviser-portal-advice-records AR7 to 
       await waitFor(() => expect(reads(requests, givenId)).toHaveLength(2));
     });
 
-    it("shows the server's sentence on the page when it is refused", async () => {
-      const refused = () => problem(400, { title: "Validation", errors: { Status: ["The advice record is Withdrawn."] } });
-      renderRecords(admin(), recordRoute(givenId), recordWorld(), post(givenId, "withdraw", refused));
+    it.each([
+      [
+        "it is refused",
+        () => problem(400, { title: "Validation", errors: { Status: ["The advice record is Withdrawn."] } }),
+        "The advice record is Withdrawn.",
+      ],
+      ["no answer comes", () => Promise.reject(new TypeError("Failed to fetch")), "The request failed."],
+    ])("keeps the dialog and the note when %s, and says so there", async (_, answer, sentence) => {
+      renderRecords(admin(), recordRoute(givenId), recordWorld(), post(givenId, "withdraw", answer));
 
       const dialog = await openStep("Withdraw");
       fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Given twice." } });
       fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
 
-      expect(await screen.findByText("The advice record is Withdrawn.")).toBeInTheDocument();
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+      expect(within(screen.getByRole("dialog")).getByText(sentence)).toBeInTheDocument();
+      expect(dialog.getByLabelText("Note")).toHaveValue("Given twice.");
+    });
+
+    it("closes with the conflict notice on a 409", async () => {
+      renderRecords(admin(), recordRoute(givenId), recordWorld(), post(givenId, "withdraw", stale));
+
+      const dialog = await openStep("Withdraw");
+      fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Given twice." } });
+      fireEvent.click(dialog.getByRole("button", { name: "Withdraw" }));
+
+      expect(await screen.findByText(conflict)).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
