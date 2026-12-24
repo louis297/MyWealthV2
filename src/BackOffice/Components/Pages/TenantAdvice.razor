@@ -8,7 +8,7 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
-@if (item is not null && settings is not null && review is not null && questionnaire is not null && assumptions is not null)
+@if (item is not null && settings is not null && review is not null && questionnaire is not null && assumptions is not null && statement is not null)
 {
     <MudText Typo="Typo.h4">Advice</MudText>
     <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
@@ -154,6 +154,37 @@
         }
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/projection-assumptions/new")">Write a new version</MudButton>
     </MudPaper>
+
+    @* Disclosure (advice-disclosure R5 to R12, back-office-disclosure BO-DS1 to BO-DS5). *@
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="disclosure">
+        <MudText Typo="Typo.h5" Class="mb-2">Disclosure</MudText>
+        @if (statement.Version == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mb-4" Style="max-width: 48rem;">@DisclosureText.NoStatement</MudText>
+        }
+        else
+        {
+            <DisclosureStatementBlock Item="statement" />
+            <MudText Typo="Typo.h6" Class="mb-2">Versions</MudText>
+            <MudSimpleTable Dense="true" Bordered="true" Class="mb-4" UserAttributes="@Part("disclosure-versions")">
+                <thead>
+                    <tr><th>Version</th><th>Written</th><th>Changed materially</th><th>What it changed</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var version in statement.Versions ?? [])
+                {
+                    <tr>
+                        <td><MudLink Href="@($"/tenants/{Id}/advice/disclosure-statement/versions/{version.Version}")" Typo="Typo.body2">@($"Version {version.Version}")</MudLink></td>
+                        <td>@DisclosureText.At(version.WrittenAt)</td>
+                        <td>@(version.MaterialChanges.Count == 0 ? "Nothing" : DisclosureText.Sections(version.MaterialChanges))</td>
+                        <td style="white-space: pre-line;">@(version.ChangeNote ?? "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </MudSimpleTable>
+        }
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/disclosure-statement/new")">Write a new version</MudButton>
+    </MudPaper>
 }
 
 @code {
@@ -171,6 +202,7 @@
     private TenantItem? item;
     private RiskQuestionnaireItem? questionnaire;
     private ProjectionAssumptionsItem? assumptions;
+    private DisclosureStatementItem? statement;
     private AdviceSettingsForm? settings;
     private AdviceReviewSettingsForm? review;
     private string? error;
@@ -189,6 +221,7 @@
             item = await Api.GetTenantAsync(Id);
             questionnaire = await Api.GetRiskQuestionnaireAsync(Id);
             assumptions = await Api.GetProjectionAssumptionsAsync(Id);
+            statement = await Api.GetDisclosureStatementAsync(Id);
             settings = AdviceSettingsForm.From(item.Advice);
             review = AdviceReviewSettingsForm.From(item.AdviceReview);
         }
@@ -285,6 +318,8 @@
     }
 
     private static Dictionary<string, object?> Attribute(string field) => new() { ["data-field"] = field };
+
+    private static Dictionary<string, object?> Part(string part) => new() { ["data-part"] = part };
 
     private static Dictionary<string, object?> Save(string save) => new() { ["data-save"] = save };
 }

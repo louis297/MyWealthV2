@@ -1,0 +1,77 @@
+@* One written version of a firm's disclosure statement, read only (back-office-disclosure "The statement", BO-DS2, BO-DS4, BO-DS9).
+   The fee schedules are drawn only from a read that carries them: they are of a day and no part of a version. *@
+
+<MudText Typo="Typo.subtitle1" Class="mb-2">@Heading</MudText>
+@if (Item.ChangeNote is not null)
+{
+    <MudText Typo="Typo.body2" Class="mb-4" Style="white-space: pre-line;">@($"What this version changed: {Item.ChangeNote}")</MudText>
+}
+
+@foreach (var stage in Item.Sections.GroupBy(section => section.Stage))
+{
+    <MudText Typo="Typo.h6" Class="mt-4 mb-2" UserAttributes="@Attribute("data-stage", stage.Key)">@DisclosureText.Stage(stage.Key)</MudText>
+    @foreach (var section in stage)
+    {
+        <MudStack Spacing="1" Class="mb-4" Style="max-width: 48rem;" UserAttributes="@Attribute("data-section", section.Section)">
+            <MudText Typo="Typo.subtitle2">@DisclosureText.Section(section.Section)</MudText>
+            @if (section.Text is null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@DisclosureText.NoText</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Style="white-space: pre-line; overflow-wrap: anywhere;">@section.Text</MudText>
+                @if (section.ChangedIn is { } changedIn)
+                {
+                    <MudText Typo="Typo.caption">@DisclosureText.ChangedIn(changedIn)</MudText>
+                    @if (MarksItsOwn && changedIn == Item.Version)
+                    {
+                        <MudText Typo="Typo.caption">@DisclosureText.ChangedInThisVersion</MudText>
+                    }
+                }
+            }
+            @if (section.Section == DisclosureSectionItem.Fees && Item.AdvisoryFeeSchedules is { } schedules)
+            {
+                @FeeSchedules(schedules)
+            }
+        </MudStack>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public DisclosureStatementItem Item { get; set; } = null!;
+
+    /// <summary>On the page of a version: whether a section says that this version changed it.</summary>
+    [Parameter]
+    public bool MarksItsOwn { get; set; }
+
+    private string Heading => Item.WrittenAt is { } at ? $"Version {Item.Version}, written {DisclosureText.At(at)}" : $"Version {Item.Version}";
+
+    private static RenderFragment FeeSchedules(IReadOnlyList<DisclosureFeeScheduleItem> schedules) =>
+        @<MudStack Spacing="1" Class="mt-2">
+            <MudText Typo="Typo.subtitle2">@DisclosureText.FeeSchedules</MudText>
+            @if (schedules.Count == 0)
+            {
+                <MudText Typo="Typo.body2">@DisclosureText.NoFeeSchedule</MudText>
+            }
+            @foreach (var schedule in schedules)
+            {
+                <MudText Typo="Typo.body2">@($"{schedule.Currency}, from {DisclosureText.Day(schedule.EffectiveFrom)}")</MudText>
+                <MudSimpleTable Dense="true" Bordered="true" Style="max-width: 24rem;" UserAttributes="@Attribute("data-part", $"disclosure-rates-{schedule.Currency}")">
+                    <thead>
+                        <tr><th>From</th><th>Rate a year</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var band in schedule.Bands)
+                    {
+                        <tr><td>@DisclosureText.Amount(band.From)</td><td>@AdviceText.Percent(band.RatePercent)</td></tr>
+                    }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            <MudText Typo="Typo.caption">@DisclosureText.FeeSchedulesNote</MudText>
+        </MudStack>;
+
+    private static Dictionary<string, object?> Attribute(string name, string value) => new() { [name] = value };
+}
