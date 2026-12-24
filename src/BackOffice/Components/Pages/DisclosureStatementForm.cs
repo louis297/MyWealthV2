@@ -45,8 +45,8 @@ public sealed class DisclosureSectionRow(DisclosureSectionItem current)
     private string Content => DisclosureStatementForm.Normalise(Text);
 }
 
-/// <summary>Back-office-disclosure "The form of a new version" (BO-DS10 to BO-DS12): the document of a new version and the checks
-/// the page makes itself.</summary>
+/// <summary>Back-office-disclosure "The form of a new version" (BO-DS10 to BO-DS14): the document of a new version, the checks the
+/// page makes itself, what the step says, and the body.</summary>
 public sealed class DisclosureStatementForm
 {
     public const int TextLength = 4000;
@@ -81,10 +81,51 @@ public sealed class DisclosureStatementForm
 
     /// <summary>BO-DS13: what the write does, as far as it applies. <paramref name="adviceNeedsDisclosure"/> is the setting of the
     /// Tenant.</summary>
-    public IReadOnlyList<string> Step(bool adviceNeedsDisclosure) => [];
+    public IReadOnlyList<string> Step(bool adviceNeedsDisclosure)
+    {
+        var ticked = Rows.Where(row => row.Ticked).ToList();
+        var changedUnticked = Rows.Where(row => row.HasText && row.IsAnother && !row.Ticked).ToList();
+        var losing = Rows.Where(row => row.LosesItsText).ToList();
+        var firstStage = Rows.Where(row => row.Stage == DisclosureSectionItem.NatureAndScope).ToList();
+        var firstStageIsEmpty = !firstStage.Any(row => row.HasText);
+
+        var sentences = new List<string>
+        {
+            DisclosureText.Becomes(Replaces + 1),
+            ticked.Count > 0 ? DisclosureText.ChangedMaterially(Names(ticked)) : DisclosureText.NothingChangedMaterially
+        };
+        if (changedUnticked.Count > 0)
+        {
+            sentences.Add(DisclosureText.AnotherText(Names(changedUnticked)));
+        }
+
+        if (losing.Count > 0)
+        {
+            sentences.Add(DisclosureText.NoTextAnyMore(Names(losing)));
+        }
+
+        if (firstStageIsEmpty)
+        {
+            sentences.Add(DisclosureText.FirstStageIsEmpty);
+        }
+
+        if (adviceNeedsDisclosure && (firstStageIsEmpty || firstStage.Any(row => row.Ticked)))
+        {
+            sentences.Add(DisclosureText.SettingIsOn);
+        }
+
+        sentences.Add(DisclosureText.NothingIsSent);
+        return sentences;
+    }
 
     /// <summary>BO-DS14: each section that has a text, and the ticked ones.</summary>
-    public DisclosureStatementInput ToBody() => new(0, [], [], "");
+    public DisclosureStatementInput ToBody() => new(
+        Replaces,
+        Rows.Where(row => row.HasText).Select(row => new DisclosureSectionInput(row.Section, row.Text.Trim())).ToList(),
+        Rows.Where(row => row.Ticked).Select(row => row.Section).ToList(),
+        string.IsNullOrWhiteSpace(ChangeNote) ? null : ChangeNote.Trim());
+
+    private static string Names(IEnumerable<DisclosureSectionRow> rows) => DisclosureText.Sections(rows.Select(row => row.Section));
 
     /// <summary>A text as it is compared: without the spaces around it, and with one kind of line end, since a browser changes
     /// them.</summary>

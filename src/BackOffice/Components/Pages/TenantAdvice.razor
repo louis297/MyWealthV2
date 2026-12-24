@@ -24,6 +24,12 @@
         <MudAlert Severity="Severity.Success" Class="mb-4">@AdviceText.AssumptionsWritten(assumptions.Version)</MudAlert>
     }
 
+    @if (WrittenDisclosure == statement.Version)
+    {
+        @* BO-DS14: the same for the disclosure statement. *@
+        <MudAlert Severity="Severity.Success" Class="mb-4">@DisclosureText.Written(statement.Version)</MudAlert>
+    }
+
     @* Assignments (advice-assignments R12, BO-A2 to BO-A4). *@
     <MudPaper Class="pa-4 mb-4" Outlined="true" data-group="assignments">
         <MudText Typo="Typo.h5" Class="mb-2">Assignments</MudText>
@@ -236,6 +242,10 @@
     /// <summary>The number of the version of the projection assumptions that was just written.</summary>
     [SupplyParameterFromQuery(Name = "assumptions")]
     public int? WrittenAssumptions { get; set; }
+
+    /// <summary>The number of the version of the disclosure statement that was just written.</summary>
+    [SupplyParameterFromQuery(Name = "disclosure")]
+    public int? WrittenDisclosure { get; set; }
 
     private TenantItem? item;
     private RiskQuestionnaireItem? questionnaire;

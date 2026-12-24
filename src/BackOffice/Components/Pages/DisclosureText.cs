@@ -53,7 +53,36 @@ public static class DisclosureText
 
     public const string NothingChanged = "Nothing is changed.";
 
-    public const string Stale = "";
+    /// <summary>BO-DS13: the sentences of the step, each only when it applies.</summary>
+    public const string NothingChangedMaterially =
+        "No section is named as changed materially. Nothing is asked of anyone: a customer who was given a section before still reads as given, also where its text is another now.";
+
+    public const string FirstStageIsEmpty =
+        "No section of the first stage has a text. Every customer then reads as not given all of it.";
+
+    public const string SettingIsOn =
+        "This firm gives advice only after its disclosure. An advice record for a customer who reads as changed or not given is refused until the customer is given it.";
+
+    public const string NothingIsSent =
+        "Nothing is sent to a customer, and no disclosure line and no advice record is changed.";
+
+    /// <summary>BO-DS15.</summary>
+    public const string Stale =
+        "Someone wrote a new version while this form was open. Open the new version and make your change again.";
+
+    public static string Becomes(int version) =>
+        $"Version {version} becomes the firm's disclosure statement at once. A version is never changed or removed: a correction is another version.";
+
+    public static string ChangedMaterially(string sections) =>
+        $"Changed materially: {sections}. A customer who was given one of these before then reads as changed, until a person of the firm gives it again or explains the change.";
+
+    public static string AnotherText(string sections) => $"The text is another and the section is not ticked: {sections}.";
+
+    public static string NoTextAnyMore(string sections) => $"No text any more: {sections}. A section with no text is asked of nobody.";
+
+    /// <summary>BO-DS14: on the page Advice, after the write.</summary>
+    public static string Written(int version) =>
+        $"Version {version} is now the firm's disclosure statement. No disclosure line is changed.";
 
     /// <summary>What a section is for, over its text in the form (advice-disclosure R6).</summary>
     public static string Purpose(string section) => section switch
