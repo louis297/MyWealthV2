@@ -99,13 +99,15 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
               {"Record the customer's decision"}
             </Button>
             {record.replacedBy ? null : (
-              <Link to={`${adviceRoute(customerId, "/records/new")}?replaces=${record.id}`} className={link}>
-                Replace with new advice
-              </Link>
+              <>
+                <Link to={`${adviceRoute(customerId, "/records/new")}?replaces=${record.id}`} className={link}>
+                  Replace with new advice
+                </Link>
+                <Button type="button" variant="outline" size="sm" onClick={() => open("withdraw")}>
+                  Withdraw
+                </Button>
+              </>
             )}
-            <Button type="button" variant="outline" size="sm" onClick={() => open("withdraw")}>
-              Withdraw
-            </Button>
           </>
         ) : null}
       </div>
