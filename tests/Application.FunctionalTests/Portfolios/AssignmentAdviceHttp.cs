@@ -18,6 +18,10 @@ internal static class AssignmentAdviceHttp
     public const string RecommendationMessage =
         "RecommendationId must be a recommendation of an advice record in force of the account's customer, for this account or for a new account.";
 
+    /// <summary>R7: another account holds the recommendation for a new account.</summary>
+    public const string HeldMessage =
+        "Another account of the customer names this recommendation for a new account. On that account, link other advice, say why it follows none, or take the portfolio off.";
+
     private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
 
     public static string PathOf(Guid accountId) => $"/accounts/{accountId}/portfolio";

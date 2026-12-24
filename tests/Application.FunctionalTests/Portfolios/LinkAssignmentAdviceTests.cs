@@ -74,7 +74,7 @@ public class LinkAssignmentAdviceTests : TestBase
         await FollowAsync(right, portfolio);
         var (_, recommendation) = await GivenAsync(token, customer, "Assign", null, portfolio);
         await LinkAsync(token, wrong, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
-        await ShouldBeRefusedAsync(await LinkAsync(token, right, recommendation), "RecommendationId", RecommendationMessage);
+        await ShouldBeRefusedAsync(await LinkAsync(token, right, recommendation), "RecommendationId", HeldMessage);
 
         // A note alone on the account that holds it lets the recommendation go. The line that was wrong stays.
         await LinkAsync(token, wrong, adviceNote: Note).ShouldBeAsync(HttpStatusCode.NoContent);
@@ -85,7 +85,7 @@ public class LinkAssignmentAdviceTests : TestBase
             .EnumerateArray().Single().GetProperty("adviceLines").EnumerateArray().ToList();
         lines.Count.ShouldBe(2);
         lines[1].GetProperty("recommendationId").GetGuid().ShouldBe(recommendation);
-        await ShouldBeRefusedAsync(await LinkAsync(token, wrong, recommendation), "RecommendationId", RecommendationMessage);
+        await ShouldBeRefusedAsync(await LinkAsync(token, wrong, recommendation), "RecommendationId", HeldMessage);
 
         // So does a line that names another recommendation.
         var (_, keep) = await GivenAsync(token, customer, "Keep", right, null);
@@ -119,11 +119,8 @@ public class LinkAssignmentAdviceTests : TestBase
             await LinkAsync(token, account, adviceNote: new string('a', 1001)),
             "AdviceNote",
             "AdviceNote must be at most 1000 characters.");
-        foreach (var recommendation in new[] { Guid.NewGuid(), taken.Recommendation })
-        {
-            await ShouldBeRefusedAsync(
-                await LinkAsync(token, account, recommendation), "RecommendationId", RecommendationMessage);
-        }
+        await ShouldBeRefusedAsync(await LinkAsync(token, account, Guid.NewGuid()), "RecommendationId", RecommendationMessage);
+        await ShouldBeRefusedAsync(await LinkAsync(token, account, taken.Recommendation), "RecommendationId", HeldMessage);
 
         await Send(HttpMethod.Post, $"{PathOf(account)}/advice", token, new { adviceNote = Note, accountId = account })
             .ShouldBeAsync(HttpStatusCode.BadRequest);
