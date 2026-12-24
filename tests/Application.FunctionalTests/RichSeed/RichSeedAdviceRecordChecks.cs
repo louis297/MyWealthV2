@@ -162,7 +162,8 @@ internal static class RichSeedAdviceRecordChecks
         return records;
     }
 
-    private static async Task<T> SendAsync<T>(MediatR.IRequest<T> request)
+    /// <summary>Sends a read as the TenantAdmin of the demo firm.</summary>
+    internal static async Task<T> SendAsync<T>(MediatR.IRequest<T> request)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
