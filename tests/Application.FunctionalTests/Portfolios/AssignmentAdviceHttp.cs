@@ -22,6 +22,10 @@ internal static class AssignmentAdviceHttp
     public const string HeldMessage =
         "Another account of the customer names this recommendation for a new account. On that account, link other advice, say why it follows none, or take the portfolio off.";
 
+    /// <summary>R6: the record of the recommendation for a new account has a recommendation for the account.</summary>
+    public const string OwnRecommendationMessage =
+        "The advice record has a recommendation for this account. Name that one, not the one for a new account.";
+
     private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
 
     public static string PathOf(Guid accountId) => $"/accounts/{accountId}/portfolio";
@@ -110,6 +114,20 @@ internal static class AssignmentAdviceHttp
         }
 
         return made;
+    }
+
+    /// <summary>A record of the Customer with <paramref name="recommendations"/>, given today. Returns their ids in that
+    /// order.</summary>
+    public static async Task<Guid[]> GivenWithAsync(string accessToken, Guid customerId, params JsonObject[] recommendations)
+    {
+        var body = Body(recommendations);
+        body["scope"]!["explainedOn"] = Today;
+        var record = await OpenAsync(accessToken, customerId, body);
+        var ids = RecommendationsOf(await GetAsync(accessToken, customerId, record))
+            .Select(row => row.GetProperty("id").GetGuid())
+            .ToArray();
+        await GiveAsync(accessToken, customerId, record, Today);
+        return ids;
     }
 
     public static Task WithdrawAsync(string accessToken, Guid customerId, Guid recordId) =>

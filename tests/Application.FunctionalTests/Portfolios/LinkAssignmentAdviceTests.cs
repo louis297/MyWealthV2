@@ -95,6 +95,36 @@ public class LinkAssignmentAdviceTests : TestBase
     }
 
     [Test]
+    public async Task ARecommendationForANewAccount_IsNotNamedForAnAccountThatItsRecordHasARecommendationFor()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var growth = await PortfolioAsync(token, "Growth 80/20");
+        var balanced = await PortfolioAsync(token, "Balanced model");
+        var existing = await AccountAsync(world);
+        var opened = await AccountAsync(world, name: "Holiday savings");
+        await FollowAsync(existing, growth);
+        await FollowAsync(opened, balanced);
+        var recommendations = await GivenWithAsync(
+            token, world.Customer.PublicId, Recommendation("Keep", existing), Recommendation("Assign", null, balanced));
+        var (keep, forNew) = (recommendations[0], recommendations[1]);
+        var rows = await RowsAsync();
+
+        await ShouldBeRefusedAsync(await LinkAsync(token, existing, forNew), "RecommendationId", OwnRecommendationMessage);
+        await ShouldBeRefusedAsync(
+            await AssignAsync(token, existing, balanced, forNew), "RecommendationId", OwnRecommendationMessage);
+        (await RowsAsync()).ShouldBe(rows);
+
+        await LinkAsync(token, existing, keep).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, opened, forNew).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, existing)).ShouldBe("Follows");
+        (await StatusAsync(token, opened)).ShouldBe("Follows");
+
+        // The record says what to do with the account, so this sentence comes before the one of an account that holds it.
+        await ShouldBeRefusedAsync(await LinkAsync(token, existing, forNew), "RecommendationId", OwnRecommendationMessage);
+    }
+
+    [Test]
     public async Task ALineThatCannotBeAdded_IsRefusedAtItsField()
     {
         var world = await NominatedWorld.CreateAsync();
