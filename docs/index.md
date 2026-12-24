@@ -18,9 +18,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal — Disclosure](adviser-portal/adviser-portal-disclosure.md) | review | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
+| 2026-12-24 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-24 | [API design](api-design.md) | accepted | . |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
@@ -61,7 +63,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-23 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-23 | [Adviser Portal — Portfolios](adviser-portal/adviser-portal-portfolios.md) | accepted | adviser-portal |
-| 2026-12-23 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-23 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
