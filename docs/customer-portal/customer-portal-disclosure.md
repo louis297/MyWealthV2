@@ -25,13 +25,13 @@ related:
 
 Portal cut for what a Customer reads of disclosure: what their adviser's firm gave them about itself, in the words they were given. It is the third of the three portal specs for the pages of item **AD7** of [advice-roadmap.md](../roadmaps/advice-roadmap.md); the first is [back-office-disclosure.md](../backoffice/back-office-disclosure.md) and the second [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md). It consumes the Customer's own reads of [features/advice-disclosure.md](../features/advice-disclosure.md), its R38, accepted and landed (2026-12-23). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings, the words and the acceptance rows C127 to C139 in the Customer Portal.
 
-The roadmap's Q11 says that a Customer reads the disclosure lines, and the Feature Spec gives the Customer two reads. No page calls them today.
+The roadmap's Q11 says that a Customer reads the disclosure lines, and the Feature Spec gives the Customer two reads. Before this cut no page called them.
 
 This cut adds a fourth section to the page Advice, with one row for each time the Customer was given disclosure, and a page under it that shows one of them with the firm's texts as they were on that day. Everything is read only (custodial-roadmap D6; roadmap P9).
 
 It needs **no server change**. Both calls are under the prefix `/users`, which the BFF of this portal proxies (bff-customer-portal R20).
 
-**Status is `accepted`** (2026-12-24), not landed. It is a build contract. The eight points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It is built after [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), whose pages record the lines that this cut shows.
+**Status is `accepted`** (2026-12-24), and it landed on 2026-12-24. The eight points of "Points confirmed" were confirmed on 2026-12-24, as recommended, and the changes of "Changes to other docs" were made when it was accepted. It was built after [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md), whose pages record the lines that this cut shows. No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Tests").
 
 Nothing on a page of this cut tells a Customer that they have or have not been given everything, that the firm's information changed, or that a disclosure meets a rule (advice-disclosure R38, R41). A page shows what a person of the firm recorded as given, in the firm's words, and says whom to tell when it is wrong. Opening a page gives the Customer nothing in the firm's records: no read writes a disclosure line (advice-disclosure R3).
 
@@ -156,7 +156,7 @@ The page shows nothing of `writtenOffered`.
 | C133 | Customer | The page of a line that names an adviser | "Your adviser then: <name>." with the name the line kept; the sentence of a financial adviser only when `financialAdviser` is `true`; "Reliability events" with the text only when there is one. A line with no adviser shows no such block. |
 | C134 | Customer | The page of a line with an acknowledgement, and one with none | The sentence with the day and the channel; with none, no block and no sentence in its place. |
 | C135 | Customer | Open a line that the server answers 404 for: a withdrawn one, another Customer's, an unknown id | "Not found" on that address. |
-| C136 | Customer | Any page of this cut | No form, no button that writes, and no call other than the two `GET`s. The page Advice sends four reads. C121 of [customer-portal-advice.md](customer-portal-advice.md) then counts eight `GET`s and the download. |
+| C136 | Customer | Any page of this cut | No form, no button that writes, and no call other than the two `GET`s. The page Advice sends four reads. C121 of [customer-portal-advice.md](customer-portal-advice.md) counts eight `GET`s and the download. |
 | C137 | Customer | Any page of this cut | The words "not given", "changed", "complete", "incomplete", "missing", "required" and "up to date" are not on it outside the two fixed sentences of the page of a line that "Dates and words" names, and nothing is drawn in a tone. |
 | C138 | Customer | Any page of this cut | Nothing of a line, a text or a reliability event is in storage, in the title of the browser tab or in an address; an address holds the id of the line (C123). |
 | C139 | Customer | The page of an advice record, of an account, the Dashboard and Profile | Nothing of disclosure is shown, and none of them sends a call of this cut. |
@@ -165,26 +165,25 @@ The page shows nothing of `writtenOffered`.
 
 ## Tests
 
-The portal tests of `src/CustomerPortal` will be the executable form of the rows. Their fixtures, the Customer's own items of the Feature Spec, go in `src/test/advice.tsx`. This table is the plan; when the cut lands it says where the tests are.
+The portal tests of `src/CustomerPortal` are the executable form of the rows. Their fixtures, the Customer's own items of the Feature Spec, are in `src/test/advice.tsx`.
 
 | Rows | Where |
 | --- | --- |
-| C127 to C129 | `features/advice/DisclosuresSection.test.tsx`; `features/advice/AdvicePage.test.tsx`, for the four reads |
+| C127 to C129 | `features/advice/DisclosuresSection.test.tsx`; `features/advice/AdvicePage.test.tsx`, for the four sections and the four reads |
 | C130 to C135 | `features/advice/DisclosurePage.test.tsx` |
-| C136 to C138 | `features/advice/adviceReadOnly.test.tsx`, which reads the sources of `features/advice` for writes and words, and opens the pages for what they call and what stays in the browser |
-| C139 | `features/advice/AdviceRecordPage.test.tsx`, `features/accounts/AccountPortfolioLine.test.tsx` |
+| C136 to C139 | `features/advice/adviceReadOnly.test.tsx`, which reads the sources for writes and words, and opens the pages for what they call and what stays in the browser; for C139 the Dashboard, Profile, the page of an account and the page of an advice record |
 
 What the server decides is not proved here: which lines a Customer reads, what is left out of an item, the rates of a day.
 
-Before the cut lands the pages are looked at in a browser, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures: the two lines of Riley Chen of advice-disclosure §1.1, a line that was told and not written, and a Customer with none.
+The pages were looked at in a browser before the cut landed, at 1280, 800 and 390 pixels, in both themes, with the calls answered from fixtures: the two lines of Riley Chen of advice-disclosure §1.1, a line that was told and not written, and a Customer with none.
 
-### Suggested cuts
+### Settled while building
 
-Each is a red commit and a green commit.
-
-1. The section on `/advice` (C127 to C129).
-2. The page of a line (C130 to C135).
-3. Read only, the words and what stays in the browser (C136 to C139).
+- **The page of a line has three headings under its own**: "The firm's words", "Your adviser" and "Your acknowledgement". Each is left out with its block.
+- **The rates of each currency stand under "Accounts in <currency>"**, since the rates of C62 name no currency.
+- **The sentence under the heading of the section stands over an empty list too** (C127).
+- **Two fixed sentences use the words "not given" and "changed"**: that of a line that was told and not written, and the one at the foot of the page. Both are of this file and say no state of the Customer, so C137 names them.
+- **The day in the heading of the page is kept on one line**, on a narrow screen too.
 
 ---
 
@@ -209,7 +208,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **A statement about an adviser that holds `financialAdviser` `false` and no reliability event shows the name only.** The advice document prints no sentence for it either (advice-document R27).
 - **The rates of a line whose day is the day after the current UTC day may still change for one day** (advice-disclosure, "Found while writing"). The page shows what the read gives.
 - **Reading a line here is not a giving.** A line that was told and not written can be read here in full, and the platform records nothing when it is opened (advice-disclosure R3).
-- **The rich seed has lines for three Customers after the Adviser Portal cut.** Until then the pages are looked at with fixtures.
+- **The rich seed has lines for three Customers since the Adviser Portal cut** (rich-demo-seed R42). The pages were looked at with fixtures.
 
 ---
 
@@ -224,7 +223,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-Made on 2026-12-24, when this file was accepted. The parts marked "with the code" are made when it lands.
+Made on 2026-12-24, when this file was accepted. The parts marked "with the code" were made when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -246,3 +245,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-24 | Written, for review. Eight points wait for confirmation |
 | 2026-12-24 | Accepted. The eight points confirmed, as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-24 | Landed. "Tests" says where the tests are, the suggested cuts are gone, and "Settled while building" is new. C137 and "Dates and words": the two fixed sentences of the page of a line may use the words "not given" and "changed". No other row changed |

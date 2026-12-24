@@ -91,7 +91,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
 - Advice: a nav item and a read-only page with what the Customer told the firm, their risk profile and the advice they were given, with the pages of one assessment, one advice record and one version of the fact find; and on the page of an account one line that names the portfolio and the advice it follows ([customer-portal-advice.md](customer-portal-advice.md); accepted and landed 2026-12-23). See [Advice](#advice).
-- Disclosure: a fourth section of the page Advice, "What the firm told you about itself", and a read-only page of each time the Customer was given disclosure ([customer-portal-disclosure.md](customer-portal-disclosure.md); accepted 2026-12-24, not landed).
+- Disclosure: a fourth section of the page Advice, "What the firm told you about itself", and a read-only page of each time the Customer was given disclosure ([customer-portal-disclosure.md](customer-portal-disclosure.md); accepted and landed 2026-12-24).
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
 - The look of the portal: theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. See [Look](#look).
 
@@ -124,7 +124,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
 | `/profile` | Customer | Name + password; the read-only sections "Your details" ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, landed 2026-12-14), "Bank accounts" (C22) and "Tax details" (C28). |
 | `/advice`, `/advice/risk-profile/:assessmentId`, `/advice/records/:recordId`, `/advice/fact-find/:number` | Customer | Read only: what the Customer told the firm, their risk profile and the advice they were given, and one assessment, one advice record and one version of the fact find ([customer-portal-advice.md](customer-portal-advice.md) C108–C124; accepted and landed 2026-12-23). |
-| `/advice/disclosures/:disclosureId` | Customer | Read only: one disclosure line as the Customer was given it. The lines are the fourth section of `/advice` ([customer-portal-disclosure.md](customer-portal-disclosure.md) C127–C139; accepted 2026-12-24, not landed). |
+| `/advice/disclosures/:disclosureId` | Customer | Read only: one disclosure line as the Customer was given it. The lines are the fourth section of `/advice` ([customer-portal-disclosure.md](customer-portal-disclosure.md) C127–C139; accepted and landed 2026-12-24). |
 | `/forbidden` | leftover wrong-role | Second line only. Non-Customer must not obtain a cookie. |
 | `/login` | — | Must not be a password page. |
 
@@ -167,7 +167,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `PUT /users/me/password` | Profile password | Then clear session and re-authorize. |
 | `GET /users/me/due-diligence` | Profile page; the Dashboard of a Customer with no account | Own record: the particulars, what is missing and unverified, the type and the time of each document, and `Approved` or `InProgress` ([customer-portal-due-diligence.md](customer-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
 | `GET /users/me/fact-find`, `GET /users/me/risk-profile`, `GET /users/me/advice-records`, and one assessment, one advice record and one version of the fact find by their ids | The Advice pages | Own records only. The given advice records, without the firm's notes ([customer-portal-advice.md](customer-portal-advice.md); accepted and landed 2026-12-23) |
-| `GET /users/me/disclosures` and `GET /users/me/disclosures/{disclosureId}` | The page Advice; the page of a disclosure line | Own lines in force only, with the texts as they were given and no state ([customer-portal-disclosure.md](customer-portal-disclosure.md); accepted 2026-12-24, not landed) |
+| `GET /users/me/disclosures` and `GET /users/me/disclosures/{disclosureId}` | The page Advice; the page of a disclosure line | Own lines in force only, with the texts as they were given and no state ([customer-portal-disclosure.md](customer-portal-disclosure.md); accepted and landed 2026-12-24) |
 | `GET /accounts/{id}/portfolio` | Account detail, an account held on the platform | Own account or 404. Its short `advice`: the name of the portfolio and the advice record it follows, while it follows one (C124; accepted and landed 2026-12-23) |
 | `GET /accounts?page=1&pageSize=1` | Dashboard | Only its `totalCount`: whether the Customer has an account (C106; accepted 2026-12-14, landed 2026-12-14) |
 | `GET /net-worth` or `GET /users/customers/{id}/net-worth` | Dashboard | Self only. Prefer the customer route with the id from `/users/me`. |
@@ -552,7 +552,7 @@ Page scope, field bindings, the Customer's words and the acceptance (C101–C107
 
 ### Advice
 
-Page scope, field bindings, the Customer's words and the acceptance (C108–C124): [customer-portal-advice.md](customer-portal-advice.md) (advice roadmap AD6), accepted and landed 2026-12-23. Field rules: [fact-finds](../features/fact-finds.md) R27, [risk-profiles](../features/risk-profiles.md) R31, [advice-records](../features/advice-records.md) R40 and R41, and [advice-assignments](../features/advice-assignments.md) R20. The section "What the firm told you about itself" and the page of a disclosure line: C127–C139 of [customer-portal-disclosure.md](customer-portal-disclosure.md) (advice roadmap AD7; accepted 2026-12-24, not landed), with the field rules of [advice-disclosure](../features/advice-disclosure.md) R38.
+Page scope, field bindings, the Customer's words and the acceptance (C108–C124): [customer-portal-advice.md](customer-portal-advice.md) (advice roadmap AD6), accepted and landed 2026-12-23. Field rules: [fact-finds](../features/fact-finds.md) R27, [risk-profiles](../features/risk-profiles.md) R31, [advice-records](../features/advice-records.md) R40 and R41, and [advice-assignments](../features/advice-assignments.md) R20. The section "What the firm told you about itself" and the page of a disclosure line: C127–C139 of [customer-portal-disclosure.md](customer-portal-disclosure.md) (advice roadmap AD7; accepted and landed 2026-12-24), with the field rules of [advice-disclosure](../features/advice-disclosure.md) R38.
 
 ### Look
 
@@ -618,3 +618,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [customer-portal-advice.md](customer-portal-advice.md) | Current slice, Routes: the four routes of Advice and the line on the page of an account. API calls used by the portal: the seven reads. C2: five nav items. Acceptance: the section Advice (C108–C124). Accepted, not landed |
 | 2026-12-23 | [customer-portal-advice.md](customer-portal-advice.md) | The row above landed as written. No other row changed |
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | Current slice, Routes: the route of a disclosure line and the fourth section of `/advice`. API calls used by the portal: the two reads. Acceptance: the section Advice points to C127–C139. Accepted, not landed |
+| 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | The row above landed as written. No other row changed |
