@@ -8,7 +8,7 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
-@if (item is not null && settings is not null && review is not null && questionnaire is not null && assumptions is not null && statement is not null)
+@if (item is not null && settings is not null && review is not null && disclosure is not null && questionnaire is not null && assumptions is not null && statement is not null)
 {
     <MudText Typo="Typo.h4">Advice</MudText>
     <MudText Typo="Typo.h6" Class="mb-4"><MudLink Href="@($"/tenants/{Id}")">@item.Name</MudLink></MudText>
@@ -184,6 +184,44 @@
             </MudSimpleTable>
         }
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/advice/disclosure-statement/new")">Write a new version</MudButton>
+
+        @* The setting (advice-disclosure R30, BO-DS6 to BO-DS8). *@
+        <MudDivider Class="my-4" />
+        <MudStack Spacing="3" Style="max-width: 48rem;">
+            <MudStack Spacing="0">
+                <MudCheckBox T="bool" @bind-Value="disclosure.NeedsDisclosure" Label="@DisclosureText.Setting" Disabled="@asksToTurnDisclosureOn"
+                             UserAttributes="@Attribute("advice-needs-disclosure")" />
+                <MudText Typo="Typo.caption">@DisclosureText.SettingNote</MudText>
+            </MudStack>
+            @if (disclosureError is not null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error">@disclosureError</MudText>
+            }
+            @if (disclosureSaved)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Success">@DueDiligenceSave.Saved</MudText>
+            }
+            @if (asksToTurnDisclosureOn)
+            {
+                @* BO-DS7: a Save that turns the setting on waits for this step, in place of the Save button. *@
+                @foreach (var question in DisclosureSettingForm.Question(item.Name, statement))
+                {
+                    <MudAlert Severity="Severity.Warning">@question</MudAlert>
+                }
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="SaveDisclosureAsync"
+                               UserAttributes="@Save("disclosure-confirm")">Turn it on</MudButton>
+                    <MudButton Variant="Variant.Text" Disabled="@saving" OnClick="@(() => asksToTurnDisclosureOn = false)">Cancel</MudButton>
+                </MudStack>
+            }
+            else
+            {
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@saving" OnClick="AskToSaveDisclosureAsync"
+                               UserAttributes="@Save("disclosure")">Save</MudButton>
+                </div>
+            }
+        </MudStack>
     </MudPaper>
 }
 
@@ -205,14 +243,18 @@
     private DisclosureStatementItem? statement;
     private AdviceSettingsForm? settings;
     private AdviceReviewSettingsForm? review;
+    private DisclosureSettingForm? disclosure;
     private string? error;
     private string? settingsError;
     private string? reviewError;
+    private string? disclosureError;
     private bool asksToTurnOn;
     private bool asksToTurnReviewOn;
+    private bool asksToTurnDisclosureOn;
     private bool saving;
     private bool saved;
     private bool reviewSaved;
+    private bool disclosureSaved;
 
     protected override async Task OnInitializedAsync()
     {
@@ -224,6 +266,7 @@
             statement = await Api.GetDisclosureStatementAsync(Id);
             settings = AdviceSettingsForm.From(item.Advice);
             review = AdviceReviewSettingsForm.From(item.AdviceReview);
+            disclosure = DisclosureSettingForm.From(item.Disclosure);
         }
         catch (PlatformApiException exception)
         {
@@ -313,6 +356,48 @@
         finally
         {
             asksToTurnReviewOn = false;
+            saving = false;
+        }
+    }
+
+    private async Task AskToSaveDisclosureAsync()
+    {
+        disclosureSaved = false;
+        if (disclosure is { TurnsOn: true })
+        {
+            asksToTurnDisclosureOn = true;
+            return;
+        }
+
+        await SaveDisclosureAsync();
+    }
+
+    /// <summary>BO-DS6, BO-DS8: as the group Assignments, with <c>disclosure</c>. What a person typed in another group stays.</summary>
+    private async Task SaveDisclosureAsync()
+    {
+        if (item is null || disclosure is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        disclosureSaved = false;
+        disclosureError = null;
+        error = null;
+        try
+        {
+            await Api.UpdateTenantDisclosureAsync(Id, item.Name, item.RowVersion, disclosure.ToBody());
+            item = await Api.GetTenantAsync(Id);
+            disclosure = DisclosureSettingForm.From(item.Disclosure);
+            disclosureSaved = true;
+        }
+        catch (PlatformApiException exception)
+        {
+            (disclosureError, error) = DueDiligenceSave.Refusal(exception, DisclosureText.SettingMember);
+        }
+        finally
+        {
+            asksToTurnDisclosureOn = false;
             saving = false;
         }
     }

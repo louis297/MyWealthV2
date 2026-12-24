@@ -7,7 +7,16 @@ namespace MyWealthV2.BackOffice.Components.Pages;
 public static class DisclosureText
 {
     /// <summary>The member of <c>errors</c> of the setting (advice-disclosure R30).</summary>
-    public const string SettingMember = "";
+    public const string SettingMember = "Disclosure";
+
+    public const string Setting = "Give advice only after disclosure";
+
+    public const string SettingNote =
+        "While this is on, an advice record is given only when the customer was given, on or before the day of the advice, every section of the first stage that has a text and the statement about their adviser, and none of them has changed materially since. Advice records that were given are not touched. Nothing else is stopped: not an assignment, a rebalance or an order. The sections given with the advice and an acknowledgement are not asked for.";
+
+    /// <summary>BO-DS7: asked too when no section of the first stage has a text.</summary>
+    public const string TurnOnWithNoFirstStage =
+        "This firm has no text in any section of the first stage. With this on, no advice record of the firm can be given until a version has one.";
 
     public const string NoStatement =
         "This firm has no disclosure statement. The platform writes none: the words are the firm's own. Until a version is written, the people of the firm have nothing to record as given.";
@@ -25,6 +34,10 @@ public static class DisclosureText
 
     public const string NoLongerCurrent =
         "This version is no longer the current one. The disclosure lines that name it still read by it.";
+
+    /// <summary>BO-DS7: asked before a Save that turns the setting on.</summary>
+    public static string TurnOnQuestion(string tenant) =>
+        $"Turn this on for {tenant}? From then the people of the firm can give an advice record only after the firm's disclosure. Check with the firm that it records its disclosure on the platform, and that each of its advisers has an adviser statement: a TenantAdmin of the firm writes those in the Adviser Portal, and the Back Office does not read them.";
 
     /// <summary>A section by its name (advice-disclosure R5).</summary>
     public static string Section(string section) => section switch
