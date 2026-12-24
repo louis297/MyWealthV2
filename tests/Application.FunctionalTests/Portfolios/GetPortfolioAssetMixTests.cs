@@ -94,7 +94,7 @@ public class GetPortfolioAssetMixTests : TestBase
         var assignment = await RiskProfileHttp.GetAsync(world.AdviserA.AccessToken, $"/accounts/{world.AccountA}/portfolio");
 
         var text = assignment.GetRawText();
-        foreach (var field in new[] { "assetMix", "assetCategories", "suitedProfiles", "objective", "description", "purposeStatedAt" })
+        foreach (var field in new[] { "assetMix", "assetCategories", "suitedProfiles", "objective", "description", "purposeStatedAt", "purposeStatedBy" })
         {
             text.ShouldNotContain($"\"{field}\"");
         }

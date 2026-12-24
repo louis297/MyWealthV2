@@ -7,6 +7,7 @@ using MyWealthV2.Application.FunctionalTests.RiskProfiles;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Identity;
 
 namespace MyWealthV2.Application.FunctionalTests.Portfolios;
 
@@ -42,6 +43,43 @@ public class SetPortfolioPurposeTests : TestBase
 
         ShouldStateNothing(await ItemAsync(id, tokens.AccessToken));
         (await ItemAsync(id, tokens.AccessToken)).GetProperty("purposeStatedAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await ItemAsync(id, tokens.AccessToken)).GetProperty("purposeStatedBy").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    /// <summary>R20: the person of the last write, with the name as it was then. A SystemAdmin has no Tenant, and so no id.</summary>
+    [Test]
+    public async Task EachWrite_NamesItsPerson_AsTheyWereThen()
+    {
+        var (tenant, tokens) = await InstrumentHttp.SignInAdviser();
+        var (ann, adviser) = (await PersonAsync("ann@north.example"), tokens.AccessToken);
+        var tess = await TestApp.CreatePersonAsync(UserRole.TenantAdmin, "Tess Admin", "tess@north.example", "Password1!", tenant.Id);
+        var system = (await InstrumentHttp.SignInSystemAdmin()).AccessToken;
+        var id = await CreateAsync(adviser);
+
+        await StateAsync(id, adviser, null, null, ["Balanced"]);
+        await RenameAsync(ann.Id, "Ann Another");
+        await ShouldNameAsync(ann.PublicId, "Ann Adviser");
+
+        await StateAsync(id, (await TestApp.IssueAccessTokenAsync(tess)).AccessToken, null, null, []);
+        await ShouldNameAsync(tess.PublicId, "Tess Admin");
+
+        await StateAsync(id, system, null, "High growth.", ["Growth"]);
+        await ShouldNameAsync(null, (await PersonAsync(DevelopmentIdentitySeeder.SystemAdminEmail)).Name);
+
+        async Task ShouldNameAsync(Guid? person, string name)
+        {
+            var list = await RiskProfileHttp.ReadAsync(await PortfolioHttp.Send(HttpMethod.Get, "/portfolios", adviser));
+            foreach (var item in new[]
+                     {
+                         await ItemAsync(id, adviser), await ItemAsync(id, system), list.GetProperty("items").EnumerateArray().Single()
+                     })
+            {
+                var by = item.GetProperty("purposeStatedBy");
+                by.ValueKind.ShouldBe(JsonValueKind.Object, name);
+                by.GetProperty("name").GetString().ShouldBe(name);
+                by.GetProperty("id").Deserialize<Guid?>().ShouldBe(person);
+            }
+        }
     }
 
     [Test]
@@ -316,6 +354,21 @@ public class SetPortfolioPurposeTests : TestBase
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Rebalances.IgnoreQueryFilters().CountAsync();
+    }
+
+    private static async Task<User> PersonAsync(string email)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DomainUsers.IgnoreQueryFilters()
+            .SingleAsync(row => row.Email == email);
+    }
+
+    private static async Task RenameAsync(int userId, string name)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.DomainUsers.IgnoreQueryFilters().SingleAsync(row => row.Id == userId)).ChangeName(name);
+        await db.SaveChangesAsync();
     }
 
     private static async Task<Guid> CreateAsync(string accessToken)

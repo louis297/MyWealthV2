@@ -109,7 +109,7 @@ public class UpdatePortfolioTests : TestBase
 
         var after = await world.GetPortfolioAsync();
         after.GetProperty("lines").GetArrayLength().ShouldBe(2);
-        foreach (var field in new[] { "description", "objective", "suitedProfiles", "purposeStatedAt" })
+        foreach (var field in new[] { "description", "objective", "suitedProfiles", "purposeStatedAt", "purposeStatedBy" })
         {
             after.GetProperty(field).GetRawText().ShouldBe(before.GetProperty(field).GetRawText());
         }

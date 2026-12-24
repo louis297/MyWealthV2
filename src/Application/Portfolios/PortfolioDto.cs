@@ -42,6 +42,10 @@ public sealed record AssetMixDto(IReadOnlyList<AssetShareDto> Categories, decima
 /// current list.</summary>
 public sealed record SuitedProfileDto(string Name, bool OnList);
 
+/// <summary>Portfolio-purpose R20: who stated what the portfolio is for, with the name as it was then. The id is <c>null</c> for
+/// a SystemAdmin, who has no Tenant.</summary>
+public sealed record PurposeStatedByDto(Guid? Id, string Name);
+
 public sealed class PortfolioDto
 {
     public required Guid Id { get; init; }
@@ -77,6 +81,9 @@ public sealed class PortfolioDto
 
     /// <summary>Portfolio-purpose R20: the last write of the purpose, or <c>null</c>.</summary>
     public required DateTimeOffset? PurposeStatedAt { get; init; }
+
+    /// <summary>Portfolio-purpose R20: the person of that write, or <c>null</c> while nobody is known.</summary>
+    public required PurposeStatedByDto? PurposeStatedBy { get; init; }
 
     /// <summary>Portfolio-purpose R25: worked out at the read from the target weights and the asset categories.</summary>
     public required AssetMixDto AssetMix { get; init; }
@@ -114,6 +121,7 @@ public sealed class PortfolioDto
         Objective = portfolio.Objective,
         SuitedProfiles = Suited(portfolio, riskProfiles),
         PurposeStatedAt = portfolio.PurposeStatedAt,
+        PurposeStatedBy = null,
         AssetMix = AssetMixDto.From(Domain.ValueObjects.AssetMix.Of(portfolio.Lines
             .Select(line => (line.TargetWeight, instruments[line.InstrumentId].AssetCategories))
             .ToList()))
