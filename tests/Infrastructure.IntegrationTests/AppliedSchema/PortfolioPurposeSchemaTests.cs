@@ -10,11 +10,13 @@ using Shouldly;
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
 /// <summary>Portfolio-purpose §6: <c>InstrumentAssetCategories</c>, <c>PortfolioSuitedProfiles</c> and the four columns
-/// (script 0096).</summary>
+/// (script 0096), and who stated the purpose of a portfolio (script 0103).</summary>
 [Parallelizable]
 public class PortfolioPurposeSchemaTests
 {
     private const string Script = "0096_portfolio_purpose.sql";
+
+    private const string StatedByScript = "0103_portfolio_purpose_stated_by.sql";
 
     [Test]
     public async Task TheFourColumns_AreNullable()
@@ -25,6 +27,38 @@ public class PortfolioPurposeSchemaTests
               AND (([object_id] = OBJECT_ID(N'Instruments') AND [name] = N'AssetCategoryNote')
                    OR ([object_id] = OBJECT_ID(N'Portfolios') AND [name] IN (N'Description', N'Objective', N'PurposeStatedAt')));
             """)).ShouldBe(4);
+    }
+
+    // R20: nobody, a SystemAdmin with no id, and a person of the firm.
+    [TestCase("NULL", "NULL", "NULL")]
+    [TestCase("SYSDATETIMEOFFSET()", "NULL", "NULL")]
+    [TestCase("SYSDATETIMEOFFSET()", "NULL", "N'Sam System'")]
+    [TestCase("SYSDATETIMEOFFSET()", "@a_adviser", "N'Adviser'")]
+    public async Task APersonInsideTheCheck_IsStored(string at, string userId, string name)
+    {
+        (await StoredByAsync(at, userId, name)).ShouldBe(1);
+    }
+
+    [TestCase("SYSDATETIMEOFFSET()", "@a_adviser", "NULL")]
+    [TestCase("NULL", "NULL", "N'Sam System'")]
+    public async Task APersonWithNoName_OrWithNoTime_ViolatesTheCheck(string at, string userId, string name)
+    {
+        await RequireStatedByAsync();
+        await ShouldViolateAsync(547, "CK_Portfolios_PurposeStatedBy", World() + StatedBy(at, userId, name));
+    }
+
+    [Test]
+    public async Task Apply_LeavesAPurposeThatWasStatedBefore_WithNoPerson()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("PortfolioPurposeStatedByBackfill");
+        await db.ApplyBeforeAsync(StatedByScript);
+        await db.ExecuteAsync(World() + "UPDATE [Portfolios] SET [Objective] = N'Growth.', [PurposeStatedAt] = SYSDATETIMEOFFSET();");
+
+        await db.ApplyAllAsync();
+
+        (await db.ReadAsync("SELECT COL_LENGTH(N'Portfolios', N'PurposeStatedByName')")).Single()[0].ShouldBe((short)400);
+        (await db.ReadAsync("SELECT [Objective], [PurposeStatedByUserId], [PurposeStatedByName] FROM [Portfolios]")).Single()
+            .ShouldBe(["Growth.", DBNull.Value, DBNull.Value]);
     }
 
     [TestCase(1, 1)]
@@ -111,10 +145,11 @@ public class PortfolioPurposeSchemaTests
         await using var db = await ScratchSchemaDatabase.CreateAsync("PortfolioPurposeEf");
         await db.ApplyAllAsync();
         (await db.ReadAsync("SELECT OBJECT_ID(N'InstrumentAssetCategories')")).Single()[0].ShouldNotBe(DBNull.Value);
-        var tenantId = Convert.ToInt32((await db.ReadAsync($"""
+        var ids = (await db.ReadAsync($"""
             {World()}
-            SELECT @a_tenant;
-            """)).Single()[0]);
+            SELECT @a_tenant, @a_adviser;
+            """)).Single();
+        var (tenantId, adviserId) = (Convert.ToInt32(ids[0]), Convert.ToInt32(ids[1]));
         var at = new DateTimeOffset(2026, 12, 23, 2, 10, 0, TimeSpan.Zero);
         var nzd = Currency.Create("NZD", "New Zealand Dollar", 2);
 
@@ -131,7 +166,8 @@ public class PortfolioPurposeSchemaTests
 
         var portfolio = Portfolio.Create(
             tenantId, "Balanced model", nzd, [(instrument.Id, 100m)],
-            purpose: new PortfolioPurpose("Shares and bonds.", "Moderate growth.", ["Balanced", "Growth"], at));
+            purpose: new PortfolioPurpose(
+                "Shares and bonds.", "Moderate growth.", ["Balanced", "Growth"], at, new PurposeAuthor(adviserId, "Adviser")));
         await using (var context = OpenDb(db.ConnectionString))
         {
             context.Portfolios.Add(portfolio);
@@ -153,8 +189,9 @@ public class PortfolioPurposeSchemaTests
             stored.Description.ShouldBe("Shares and bonds.");
             stored.Objective.ShouldBe("Moderate growth.");
             stored.PurposeStatedAt.ShouldBe(at);
+            (stored.PurposeStatedByUserId, stored.PurposeStatedByName).ShouldBe((adviserId, "Adviser"));
             Names(stored).ShouldBe([(tenantId, "Balanced"), (tenantId, "Growth")]);
-            stored.StatePurpose(null, null, ["GROWTH", "Aggressive"], at.AddDays(1));
+            stored.StatePurpose(null, null, ["GROWTH", "Aggressive"], at.AddDays(1), new PurposeAuthor(null, "Sam System"));
             Stamp(context);
             await context.SaveChangesAsync();
         }
@@ -170,6 +207,7 @@ public class PortfolioPurposeSchemaTests
                 .SingleAsync(row => row.PublicId == portfolio.PublicId);
             stored.Description.ShouldBeNull();
             stored.PurposeStatedAt.ShouldBe(at.AddDays(1));
+            (stored.PurposeStatedByUserId, stored.PurposeStatedByName).ShouldBe((null, "Sam System"));
             Names(stored).ShouldBe([(tenantId, "Aggressive"), (tenantId, "GROWTH")]);
         }
     }
@@ -193,6 +231,20 @@ public class PortfolioPurposeSchemaTests
     /// <c>@a_portfolio</c>.</summary>
     private static string World(string prefix = "a") =>
         ScratchSchemaDatabase.TenantRows(prefix, Guid.NewGuid().ToString("N")[..12]) + Environment.NewLine;
+
+    private static string StatedBy(string at, string userId, string name) => $"""
+        UPDATE [Portfolios] SET [PurposeStatedAt] = {at}, [PurposeStatedByUserId] = {userId}, [PurposeStatedByName] = {name}
+        WHERE [Id] = @a_portfolio;
+        """;
+
+    private static async Task<object?> StoredByAsync(string at, string userId, string name)
+    {
+        await RequireStatedByAsync();
+        return await RunAsync(World() + StatedBy(at, userId, name) + "SELECT @@ROWCOUNT;");
+    }
+
+    private static async Task RequireStatedByAsync() =>
+        (await RunAsync("SELECT COL_LENGTH(N'Portfolios', N'PurposeStatedByName')")).ShouldBe((short)400);
 
     private static string Category(string tenant, string instrument, int category, int percent) => $"""
         INSERT INTO [InstrumentAssetCategories] ([TenantId], [InstrumentId], [Category], [Percent], [Created], [CreatedBy])

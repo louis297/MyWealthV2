@@ -96,6 +96,11 @@ function Text({ title, text }: { title: string; text: string | null }) {
   ) : null;
 }
 
+/** The matches for which the firm writes a reason. */
+function asksForReason(profileMatch: string | null) {
+  return profileMatch === "NotNamed" || profileMatch === "NotStated";
+}
+
 /** C116: one recommendation, in the words of the page. */
 function Recommendation({ recommendation, profile }: { recommendation: MyRecommendation; profile: string | null }) {
   const { account, action, portfolio, heldPortfolio, profileMatch, departureReason } = recommendation;
@@ -116,7 +121,7 @@ function Recommendation({ recommendation, profile }: { recommendation: MyRecomme
           </h3>
           <p className="break-words">{`${actionLabel(action)}${portfolioName ? `: ${portfolioName}` : ""}`}</p>
           {profileMatch ? <p>{matchSentence(profileMatch, profile)}</p> : null}
-          {profileMatch === "NotNamed" && departureReason ? <Prose>{`Your adviser's reason: ${departureReason}`}</Prose> : null}
+          {asksForReason(profileMatch) && departureReason ? <Prose>{`Your adviser's reason: ${departureReason}`}</Prose> : null}
         </div>
         <Text title="Why" text={recommendation.reasons} />
         <Text title="What it may bring" text={recommendation.benefits} />

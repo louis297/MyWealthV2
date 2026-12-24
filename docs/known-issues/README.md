@@ -3,7 +3,7 @@ title: Known issues
 status: draft
 language: en
 created: 2026-11-08
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Known issues
@@ -26,7 +26,6 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | [A dead-lettered outbox event is silent](outbox-dead-letter-silent.md) | open | After five failures a message is never delivered and nothing says so: a trade document is never made, and no execution records it. |
 | [A fill in another currency stores no FX detail](order-fill-no-fx-detail.md) | open | `PostOrderFills` passes no applied rate, so a converted sale keeps no rate and its trade confirmation prints none. |
 | [A failed report is not explained or told to anyone](report-failures-not-shown.md) | open | The reason of a failure is on a batch item only; a failed scheduled run, batch item or trade document is told to nobody (reports roadmap F1). |
-| [The departure reason of advice can be avoided](departure-reason-can-be-avoided.md) | open | An Adviser states what a portfolio suits, so the person who advises can add the Customer's profile, or state none, and no departure reason is asked. The record keeps the suited profiles and the time of the statement, not the person. Fix proposed, not decided: keep who stated the purpose, on the portfolio and on the given record. |
 | [The request log prints the values of a request declared as a record](request-log-prints-record-requests.md) | open | Three pipeline behaviours log the request with `ToString()`: a class prints its type name, a record prints every property. 121 of 246 requests are records. No password or account number is logged today; the search text of the people lists is. |
 
 ## Resolved
@@ -37,3 +36,4 @@ Open gaps that are accepted for now. Not a backlog. A closed issue moves to [`re
 | [Gaps in the Development seed](resolved/development-seed-gaps.md) | resolved | All four gaps were fixed on 2026-12-07. The last two by [market-data-on-demand](../features/market-data-on-demand.md): a second run of the rich seed tops up the prices and rates it invented, and `worker --sync-market-data` stores the real prices and the rate history of a new database at once. |
 | [A disclosure version is compared by its UTC day](resolved/disclosure-compared-by-utc-day.md) | resolved | Fixed on 2026-12-24: a version counts from the day in New Zealand on which it was written, by the Domain rule New Zealand time. One written on the day of the advice still counts for it. |
 | [Advice of a former adviser meets the disclosure of the new one](resolved/late-advice-of-former-adviser.md) | resolved | Fixed on 2026-12-24: the give of an advice record may name the Adviser who gave the advice, and the check, the kept state and the names are those of that person. A TenantAdmin names another Adviser; an Adviser names only themself. |
+| [The departure reason of advice can be avoided](resolved/departure-reason-can-be-avoided.md) | resolved | Fixed on 2026-12-25: a portfolio for which the firm states no risk profile needs a reason too, and a portfolio and a given record keep who stated the purpose. Left as they are: a profile that is added for the give and taken off again, which the record now shows, and a withdrawn assessment, after which nothing is compared. |

@@ -1,6 +1,6 @@
 import type { FactFind, FactFindParts } from "@/features/advice/adviceApi";
 import type { Amount, PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
-import type { AssetMix, PortfolioLine, SuitedProfile } from "@/features/portfolios/portfoliosApi";
+import type { AssetMix, PortfolioLine, PurposeStatedBy, SuitedProfile } from "@/features/portfolios/portfoliosApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
@@ -38,6 +38,8 @@ export type AdvicePortfolio = {
   objective: string | null;
   suitedProfiles: SuitedProfile[];
   purposeStatedAt: string | null;
+  /** `null` also for a record that was given before the person was kept. */
+  purposeStatedBy: PurposeStatedBy | null;
   lines: PortfolioLine[];
   assetMix: AssetMix;
 };

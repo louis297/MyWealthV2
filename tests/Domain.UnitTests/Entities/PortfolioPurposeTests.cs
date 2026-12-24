@@ -15,6 +15,8 @@ public class PortfolioPurposeTests
 
     private static readonly DateTimeOffset At = new(2026, 12, 23, 2, 10, 0, TimeSpan.Zero);
 
+    private static readonly PurposeAuthor Alex = new(9, "Alex Adviser");
+
     private static readonly string[] FirmList = ["Defensive", "Conservative", "Balanced", "Growth", "Aggressive"];
 
     [Test]
@@ -67,23 +69,43 @@ public class PortfolioPurposeTests
         portfolio.PurposeStatedAt.ShouldBe(At.AddDays(1));
     }
 
+    // R20: the person goes with the time. A SystemAdmin has a name and no id, and a seed has nobody.
     [Test]
-    public void Create_TakesAPurpose()
+    public void EachStatement_KeepsItsPerson_AndReplacesTheOneBefore()
     {
-        var portfolio = Model(purpose: new PortfolioPurpose("Shares and bonds.", null, ["Balanced"], At));
+        var portfolio = Model();
+        StatedBy(portfolio).ShouldBe((null, null));
+
+        portfolio.StatePurpose("Shares and bonds.", null, ["Balanced"], At, Alex);
+        StatedBy(portfolio).ShouldBe((9, "Alex Adviser"));
+
+        portfolio.StatePurpose(null, null, [], At.AddDays(1), new PurposeAuthor(null, "Sam System"));
+        StatedBy(portfolio).ShouldBe((null, "Sam System"), "one that clears all three names its person too");
+
+        portfolio.StatePurpose("Shares and bonds.", null, [], At.AddDays(2), Alex);
+        portfolio.StatePurpose("Shares.", null, [], At.AddDays(3));
+        StatedBy(portfolio).ShouldBe((null, null), "Alex did not write this one");
+    }
+
+    [Test]
+    public void Create_TakesAPurpose_WithItsPerson()
+    {
+        var portfolio = Model(purpose: new PortfolioPurpose("Shares and bonds.", null, ["Balanced"], At, Alex));
 
         portfolio.Description.ShouldBe("Shares and bonds.");
         Names(portfolio).ShouldBe(["Balanced"]);
         portfolio.PurposeStatedAt.ShouldBe(At);
+        StatedBy(portfolio).ShouldBe((9, "Alex Adviser"));
     }
 
     [Test]
-    public void Create_WithAPurposeThatStatesNothing_HasNoTime()
+    public void Create_WithAPurposeThatStatesNothing_HasNoTimeAndNoPerson()
     {
-        var portfolio = Model(purpose: new PortfolioPurpose(" ", null, [], At));
+        var portfolio = Model(purpose: new PortfolioPurpose(" ", null, [], At, Alex));
 
         ShouldHaveNone(portfolio);
         portfolio.PurposeStatedAt.ShouldBeNull();
+        StatedBy(portfolio).ShouldBe((null, null));
     }
 
     [Test]
@@ -96,6 +118,9 @@ public class PortfolioPurposeTests
             new PortfolioPurposeRefusal("Objective", "Objective must be at most 1000 characters.")
         ]);
     }
+
+    private static (int? UserId, string? Name) StatedBy(Portfolio portfolio) =>
+        (portfolio.PurposeStatedByUserId, portfolio.PurposeStatedByName);
 
     private static IEnumerable<TestCaseData> RefusedNames()
     {

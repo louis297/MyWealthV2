@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-24
+updated: 2026-12-25
 related:
   - README.md
   - glossary.md
@@ -436,6 +436,7 @@ Beyond PK / unique constraints already listed:
 0100_advice_document.sql                    -- report customer-advice-document (one Reports row)
 0101_goal_projections.sql                   -- ProjectionAssumptionVersions, ProjectionAssumptionReturns, AdviceProjections, AdviceProjectionAccounts
 0102_advice_review.sql                      -- AdviceReviewReasons, AdviceReviewDecisions, AdviceReviewChecks; Tenants.AdviceReviewMonths, RiskProfileReviewMonths and five AdviceReview… bit columns
+0103_portfolio_purpose_stated_by.sql        -- Portfolios.PurposeStatedByUserId, PurposeStatedByName
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -572,7 +573,7 @@ Script `0023_portfolios.sql`:
 - `PortfolioLines` — PortfolioId, InstrumentId, TargetWeight (decimal 2 places), SortOrder. `TenantId` (copied from the Portfolio) since `0027_child_tenant_ids.sql`, [fixes/tenant-composite-keys.md](fixes/tenant-composite-keys.md).
 - `AccountPortfolioAssignments` — TenantId, AccountId, PortfolioId, Status (Active/Removed), AssignedAt, AssignedBy; filtered unique on AccountId where Status = Active; `UQ_AccountPortfolioAssignments_TenantId_Id` on `(TenantId, Id)` for the tenant composite FK from `Rebalances` (`0053`). The outcome of a rebalance is on its `Rebalances` row (§11.18): `0053` dropped `LastRebalanceAt`, `LastRebalanceStatus` and `LastRebalanceMessage` with no back-fill ([features/rebalances.md](features/rebalances.md) §6). The script of an assignment that follows advice adds `RemovedAt`, `RemovedBy` and `RemovalKind`, and the table of its advice lines (§11.42; accepted and landed 2026-12-23).
 
-The purpose of a portfolio ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted and landed 2026-12-23): `Portfolios.Description`, `Objective` and `PurposeStatedAt`, and the table `PortfolioSuitedProfiles`, in §11.40.
+The purpose of a portfolio ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted and landed 2026-12-23): `Portfolios.Description`, `Objective` and `PurposeStatedAt`, and the table `PortfolioSuitedProfiles`, in §11.40; and `Portfolios.PurposeStatedByUserId` and `PurposeStatedByName`, there too (accepted and landed 2026-12-25).
 
 No seed in the script. Development / TestAppHost `TestSeed` adds one demo portfolio and one assignment, on the Custodial demo account, and posts no rebalance trades.
 
@@ -1037,6 +1038,7 @@ Feature spec: [features/portfolio-purpose.md](features/portfolio-purpose.md) §6
 - `Instruments.AssetCategoryNote nvarchar(500) NULL`.
 - `InstrumentAssetCategories` — `Id` (internal PK, no `PublicId`), `TenantId`, `InstrumentId`, `Category tinyint` (CHECK 1 to 9), `Percent tinyint` (CHECK 1 to 100), audit. No `RowVersion`: the Instrument's guards the write. Unique `(InstrumentId, Category)`. Tenant composite FK `(TenantId, InstrumentId)` → `Instruments (TenantId, Id)`; FK `TenantId` → `Tenants`.
 - `Portfolios.Description nvarchar(1000) NULL`, `Portfolios.Objective nvarchar(1000) NULL`, `Portfolios.PurposeStatedAt datetimeoffset NULL`.
+- `Portfolios.PurposeStatedByUserId int NULL`, `Portfolios.PurposeStatedByName nvarchar(200) NULL` (accepted and landed 2026-12-25; script `0103_portfolio_purpose_stated_by.sql`): who stated the purpose last, with the name as it was then. Tenant composite FK `(TenantId, PurposeStatedByUserId)` → `Users (TenantId, Id)`, RESTRICT; index on `PurposeStatedByUserId`. CHECK `CK_Portfolios_PurposeStatedBy`: an id has a name, and a name has a `PurposeStatedAt`. The id is null for a SystemAdmin, who has no Tenant. No back-fill.
 - `PortfolioSuitedProfiles` — `Id` (internal PK, no `PublicId`), `TenantId`, `PortfolioId`, `Name nvarchar(50)`, audit. No `RowVersion`. Unique `(PortfolioId, Name)`. Tenant composite FK `(TenantId, PortfolioId)` → `Portfolios (TenantId, Id)`; FK `TenantId` → `Tenants`.
 
 All FKs RESTRICT. No back-fill: an Instrument without a row is not categorised, and a portfolio without one has no suited profile; the seeds categorise the demo catalog. A suited profile is a name and not a key to `RiskQuestionnaireProfiles`: the rows of a questionnaire belong to one version, and a new version has new rows. These are held by the domain, since they span rows: the percentages of an Instrument add up to 100, and a note goes with an `Other` row and with no empty list. The asset mix of a portfolio is worked out at each read and has no column.
@@ -1302,6 +1304,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-11-22 | Simulated instruments (`0049`): `MarketDataFeeds`; `InstrumentPrices.Source` also holds `Simulator` ([features/simulated-instruments.md](features/simulated-instruments.md)). |
 | 2026-12-24 | `0102`, not written yet | Review of advice (§11.45): tables `AdviceReviewReasons`, `AdviceReviewDecisions` and `AdviceReviewChecks`; seven columns on `Tenants`, with the starting values on every row. No reason is back-filled. Accepted, not landed; the number is the next free one when it is built ([features/advice-review.md](features/advice-review.md) §6) |
 | 2026-12-24 | `0102` | Review of advice (§11.45) landed: the script is written as §11.45 says, with an index on each FK column that had none. No back-fill of a reason |
+| 2026-12-25 | `0103` | Who stated the purpose of a portfolio (§11.40): `Portfolios.PurposeStatedByUserId` and `PurposeStatedByName`, with a tenant composite FK, an index and a CHECK. No back-fill. Accepted and landed ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20) |
 
 ---
 

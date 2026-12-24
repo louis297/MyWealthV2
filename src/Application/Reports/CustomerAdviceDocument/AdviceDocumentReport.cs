@@ -153,7 +153,8 @@ public static class AdviceDocumentReport
             }
         }
 
-        /// <summary>R22: one sentence in plain text, whatever the match; for <c>NotNamed</c> the firm's own reason after it.</summary>
+        /// <summary>R22: one sentence in plain text, whatever the match, and the firm's own reason after it where one is asked for. A record
+        /// that was given before a reason was asked for with <c>NotStated</c> has none.</summary>
         private IEnumerable<AdviceDocumentBlock> Match(AdviceRecommendationDto row)
         {
             if (row.ProfileMatch is null)
@@ -176,8 +177,17 @@ public static class AdviceDocumentReport
                     }
 
                     break;
-                case ProfileMatch.NotStated:
+                case ProfileMatch.NotStated when row.DepartureReason is null:
                     yield return new AdviceDocumentText("Our firm lists no risk profile for this portfolio.");
+                    break;
+                case ProfileMatch.NotStated:
+                    yield return new AdviceDocumentText(
+                        "Our firm lists no risk profile for this portfolio. Our reason for recommending it to you:");
+                    foreach (var reason in Texts(row.DepartureReason))
+                    {
+                        yield return reason;
+                    }
+
                     break;
                 case ProfileMatch.NoProfile:
                     yield return new AdviceDocumentText(NoProfileSentence);

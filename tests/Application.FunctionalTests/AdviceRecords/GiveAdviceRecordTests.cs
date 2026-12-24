@@ -99,9 +99,11 @@ public class GiveAdviceRecordTests : TestBase
         await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
         var (free, held) = (await AccountAsync(world, name: "Free"), await AccountAsync(world, name: "Held"));
         var (growth, balanced) = (await PortfolioAsync(token, "Growth 80/20"), await PortfolioAsync(token, "Balanced model"));
+        var (unstated, disabled) = (await PortfolioAsync(token, "Unstated"), await PortfolioAsync(token, "Disabled"));
         await StatePurposeAsync(token, balanced, "Balanced");
+        await StatePurposeAsync(token, growth, "Growth");
+        await StatePurposeAsync(token, disabled, "Growth");
         await FollowAsync(held, growth);
-        var disabled = await PortfolioAsync(token, "Disabled");
         await InDatabaseAsync(async db =>
         {
             (await db.Portfolios.IgnoreQueryFilters().SingleAsync(row => row.PublicId == disabled)).Disable();
@@ -119,6 +121,8 @@ public class GiveAdviceRecordTests : TestBase
             ("Recommendations", "WhatChanges of a recommendation is required for Change and Remove.", Body(Recommendation("Remove", held))),
             ("Recommendations", "A recommendation of a portfolio that does not name the customer's risk profile needs a DepartureReason.",
                 Body(Recommendation("Assign", null, balanced))),
+            ("Recommendations", "A recommendation of a portfolio that does not name the customer's risk profile needs a DepartureReason.",
+                Body(Recommendation("Assign", null, unstated))),
             ("Recommendations", "An Assign needs an account that follows no portfolio. Use Change or Keep.",
                 Body(Recommendation("Assign", held, growth))),
             ("Recommendations", "A Keep, a Change or a Remove needs an account that follows a portfolio.", Body(Recommendation("Keep", free))),
@@ -187,7 +191,7 @@ public class GiveAdviceRecordTests : TestBase
     }
 
     [Test]
-    public async Task ADeparture_IsGivenWithAReason_AndNothingComparedAsksForNone()
+    public async Task ADeparture_AndAPortfolioWithNothingStated_AreGivenWithAReason_AndNoRiskProfileAsksForNone()
     {
         var world = await NominatedWorld.CreateAsync();
         var token = world.AdviserToken.AccessToken;
@@ -202,13 +206,47 @@ public class GiveAdviceRecordTests : TestBase
         none.GetProperty("riskProfile").ValueKind.ShouldBe(JsonValueKind.Null);
 
         await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
-        var departure = Recommendation("Assign", null, balanced);
-        departure["departureReason"] = "The money is needed in four years.";
-        var item = await GiveAsync(
-            token, customer, await OpenAsync(token, customer, Body(departure, Recommendation("Assign", null, unstated))));
+        var item = await GiveAsync(token, customer, await OpenAsync(token, customer, Body(
+            Departure(Recommendation("Assign", null, balanced), "The money is needed in four years."),
+            Departure(Recommendation("Assign", null, unstated), "The model is new, and we have not said whom it suits."))));
 
-        RecommendationsOf(item).Select(row => TextOf(row, "profileMatch")).ShouldBe(["NotNamed", "NotStated"]);
-        TextOf(RecommendationsOf(item)[0], "departureReason").ShouldBe("The money is needed in four years.");
+        RecommendationsOf(item).Select(row => (TextOf(row, "profileMatch"), TextOf(row, "departureReason"))).ShouldBe(
+        [
+            ("NotNamed", "The money is needed in four years."),
+            ("NotStated", "The model is new, and we have not said whom it suits.")
+        ]);
+    }
+
+    /// <summary>Portfolio-purpose R20, R29: an Adviser may state the profile, give the advice and take the profile off again, and is
+    /// asked for no reason. The record says for good who stated it and when.</summary>
+    [Test]
+    public async Task AGivenRecord_KeepsWhoStatedWhatThePortfolioSuits_WhenTheStatementIsTakenBack()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var (token, admin) = (world.AdviserToken.AccessToken, world.TenantAdmin.AccessToken);
+        var customer = world.Customer.PublicId;
+        await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
+        var portfolio = await PortfolioAsync(admin, "Balanced model");
+        await StatePurposeAsync(admin, portfolio, "Balanced");
+        await StatePurposeAsync(token, portfolio, "Balanced", "Growth");
+        var record = await OpenAsync(token, customer, Body(Recommendation("Assign", null, portfolio)));
+        var given = RecommendationsOf(await GiveAsync(token, customer, record))[0].GetProperty("portfolio");
+
+        await StatePurposeAsync(admin, portfolio, "Balanced");
+
+        var row = RecommendationsOf(await GetAsync(admin, customer, record))[0];
+        TextOf(row, "profileMatch").ShouldBe("Named");
+        row.GetProperty("portfolio").GetRawText().ShouldBe(given.GetRawText());
+        given.GetProperty("purposeStatedAt").ValueKind.ShouldBe(JsonValueKind.String);
+        var by = given.GetProperty("purposeStatedBy");
+        by.ValueKind.ShouldBe(JsonValueKind.Object);
+        (by.GetProperty("id").GetGuid(), TextOf(by, "name")).ShouldBe((world.Adviser.PublicId, world.Adviser.Name));
+
+        // A record that was given before the person was kept has no such field in its JSON.
+        await InDatabaseAsync(db => db.Database.ExecuteSqlAsync(
+            $"UPDATE AdviceRecommendations SET PortfolioJson = JSON_MODIFY(PortfolioJson, '$.purposeStatedBy', NULL)"));
+        RecommendationsOf(await GetAsync(admin, customer, record))[0].GetProperty("portfolio").GetProperty("purposeStatedBy")
+            .ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Test]

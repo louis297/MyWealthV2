@@ -40,7 +40,9 @@ public class AdviceReviewPrivacyTests : TestBase
         await FactFindHttp.SaveAsync(token, customer, FactFindHttp.FullBody());
         await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
         var account = await AdviceHttp.AccountAsync(world);
-        await AdviceHttp.FollowAsync(account, await AdviceHttp.PortfolioAsync(world.TenantAdmin.AccessToken, "Growth 80/20"));
+        var portfolio = await AdviceHttp.PortfolioAsync(world.TenantAdmin.AccessToken, "Growth 80/20");
+        await AdviceHttp.StatePurposeAsync(token, portfolio, "Growth");
+        await AdviceHttp.FollowAsync(account, portfolio);
         var (record, recommendation) = await AssignmentAdviceHttp.GivenAsync(token, customer, "Keep", account, null);
         await AssignmentAdviceHttp.LinkAsync(token, account, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
         await FactFindHttp.SaveAsync(

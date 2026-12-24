@@ -147,6 +147,13 @@ internal static class AdviceHttp
         return body;
     }
 
+    /// <summary>R23: the recommendation with the reason for a portfolio that does not name the Customer's risk profile.</summary>
+    public static JsonObject Departure(JsonObject recommendation, string reason = "The money is needed in four years.")
+    {
+        recommendation["departureReason"] = reason;
+        return recommendation;
+    }
+
     public static JsonElement[] RecommendationsOf(JsonElement item) => item.GetProperty("recommendations").EnumerateArray().ToArray();
 
     public static string? TextOf(JsonElement item, string field) => item.GetProperty(field).GetString();

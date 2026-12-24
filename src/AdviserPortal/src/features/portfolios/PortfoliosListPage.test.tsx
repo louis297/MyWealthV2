@@ -25,6 +25,7 @@ const portfolio = {
   objective: null,
   suitedProfiles: [],
   purposeStatedAt: null,
+  purposeStatedBy: null,
   assetMix: { categories: [], notCategorised: 0, growthShare: null },
 };
 

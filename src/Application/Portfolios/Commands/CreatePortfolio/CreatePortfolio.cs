@@ -109,7 +109,8 @@ public class CreatePortfolioCommandHandler(
         var lines = await ResolveLinesAsync(request.Lines!, tenant.Id, cancellationToken);
         var suitedProfiles = await PortfolioPurposeProfiles.OfTheListAsync(
             db, tenant.Id, request.SuitedProfiles ?? [], cancellationToken);
-        var purpose = new PortfolioPurpose(request.Description, request.Objective, suitedProfiles, time.GetUtcNow());
+        var purpose = new PortfolioPurpose(
+            request.Description, request.Objective, suitedProfiles, time.GetUtcNow(), PortfolioCaller.AuthorOf(currentUser));
         Portfolio portfolio;
         try
         {

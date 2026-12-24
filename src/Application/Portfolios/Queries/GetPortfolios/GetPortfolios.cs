@@ -66,10 +66,12 @@ public class GetPortfoliosQueryHandler(IApplicationDbContext db, ICurrentUser cu
         await GetPortfolioByIdQueryHandler.LoadSuitedProfilesAsync(
             db, portfolios.Select(portfolio => portfolio.Id).ToList(), cancellationToken);
         var riskProfiles = await CurrentRiskProfiles.NamesAsync(db, tenantId, cancellationToken);
+        var authors = await GetPortfolioByIdQueryHandler.PurposeAuthorsAsync(db, portfolios, cancellationToken);
 
         return new PagedList<PortfolioDto>
         {
-            Items = portfolios.Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instruments, riskProfiles)).ToList(),
+            Items = portfolios
+                .Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instruments, riskProfiles, authors)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

@@ -10,7 +10,7 @@ public enum ProfileMatch
     /// <summary>It names others and not this one: the recommendation is a departure (R23).</summary>
     NotNamed = 1,
 
-    /// <summary>It names none that is on the firm's current list.</summary>
+    /// <summary>It names none that is on the firm's current list: no departure, and a reason is asked for all the same (R23).</summary>
     NotStated = 2,
 
     /// <summary>The Customer has no current risk profile assessment.</summary>

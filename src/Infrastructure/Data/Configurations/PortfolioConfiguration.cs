@@ -20,12 +20,18 @@ public class PortfolioConfiguration : IEntityTypeConfiguration<Portfolio>
         builder.Property(portfolio => portfolio.RowVersion).IsRowVersion();
         builder.Property(portfolio => portfolio.Description).HasMaxLength(Portfolio.PurposeTextMaxLength);
         builder.Property(portfolio => portfolio.Objective).HasMaxLength(Portfolio.PurposeTextMaxLength);
+        builder.Property(portfolio => portfolio.PurposeStatedByName).HasMaxLength(200);
         builder.HasIndex(portfolio => portfolio.PublicId).IsUnique();
         builder.HasIndex(portfolio => new { portfolio.TenantId, portfolio.IsActive });
         builder.HasOne<Tenant>()
             .WithMany()
             .HasForeignKey(portfolio => portfolio.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(portfolio => portfolio.PurposeStatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_Portfolios_Users_TenantId_PurposeStatedByUserId");
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(portfolio => portfolio.BaseCurrency)

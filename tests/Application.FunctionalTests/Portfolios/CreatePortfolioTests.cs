@@ -89,6 +89,10 @@ public class CreatePortfolioTests : TestBase
             .ShouldBe(["Balanced", "Growth"]);
         item.RootElement.GetProperty("purposeStatedAt").GetDateTimeOffset()
             .ShouldBeInRange(before, DateTimeOffset.UtcNow.AddMinutes(1));
+        var by = item.RootElement.GetProperty("purposeStatedBy");
+        by.ValueKind.ShouldBe(JsonValueKind.Object);
+        by.GetProperty("name").GetString().ShouldBe("Ann Adviser");
+        by.GetProperty("id").GetGuid().ShouldNotBe(Guid.Empty);
     }
 
     [Test]
@@ -108,6 +112,7 @@ public class CreatePortfolioTests : TestBase
         item.RootElement.GetProperty("description").ValueKind.ShouldBe(JsonValueKind.Null);
         item.RootElement.GetProperty("suitedProfiles").GetArrayLength().ShouldBe(0);
         item.RootElement.GetProperty("purposeStatedAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        item.RootElement.GetProperty("purposeStatedBy").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Test]

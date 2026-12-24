@@ -37,7 +37,7 @@ public class AdviceRecordMomentTests : TestBase
 
         await ShouldReadAsync("NoProfile");
         var assessment = await RiskProfileHttp.RecordAsync(token, customer, RiskProfileHttp.AssessmentBody(RiskProfileHttp.Riley));
-        await ShouldReadAsync("NotStated");
+        await ShouldReadAsync("NotStated", "DepartureReason");
         await StatePurposeAsync(token, portfolio, "Balanced");
         await ShouldReadAsync("NotNamed", "DepartureReason");
         await StatePurposeAsync(token, portfolio, "Balanced", "Growth");

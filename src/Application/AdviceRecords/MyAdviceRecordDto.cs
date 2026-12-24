@@ -1,5 +1,6 @@
 using MyWealthV2.Application.FactFinds;
 using MyWealthV2.Application.GoalProjections;
+using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 
 namespace MyWealthV2.Application.AdviceRecords;
@@ -34,7 +35,7 @@ public sealed record MyAdviceRecommendationDto(
     Guid Id,
     AdviceAccountDto? Account,
     string Action,
-    AdvicePortfolioDto? Portfolio,
+    MyAdvicePortfolioDto? Portfolio,
     AdviceHeldPortfolioDto? HeldPortfolio,
     IReadOnlyList<AdviceGoalDto> Goals,
     string? Reasons,
@@ -44,6 +45,18 @@ public sealed record MyAdviceRecommendationDto(
     string? WhatChanges,
     string? DepartureReason,
     string? ProfileMatch);
+
+/// <summary>The portfolio as it was. Who of the firm stated what it is for is the firm's to say.</summary>
+public sealed record MyAdvicePortfolioDto(
+    Guid Id,
+    string Name,
+    string BaseCurrency,
+    string? Description,
+    string? Objective,
+    IReadOnlyList<SuitedProfileDto> SuitedProfiles,
+    DateTimeOffset? PurposeStatedAt,
+    IReadOnlyList<PortfolioLineDto> Lines,
+    AssetMixDto AssetMix);
 
 /// <summary>Goal-projections R33: a projection as it was given, so with nothing that it still needs.</summary>
 public sealed record MyAdviceProjectionDto(

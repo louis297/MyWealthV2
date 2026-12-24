@@ -841,6 +841,11 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [PortfolioSuitedProfiles] ([TenantId], [PortfolioId], [Name], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_portfolio, N'Balanced', SYSDATETIMEOFFSET(), N'test');
             """),
+        ("FK_Portfolios_Users_TenantId_PurposeStatedByUserId", "Users", """
+            UPDATE [Portfolios] SET [PurposeStatedByUserId] = @{p}_adviser, [PurposeStatedByName] = N'Adviser',
+                [PurposeStatedAt] = SYSDATETIMEOFFSET()
+            WHERE [Id] = @a_portfolio;
+            """),
         ("FK_LedgerReplays_Accounts_TenantId_AccountId", "Accounts", LedgerReplayRow(account: "@{p}_brokerage")),
         ("FK_LedgerReplays_Instruments_TenantId_InstrumentId", "Instruments", LedgerReplayRow(instrument: "@{p}_instrument")),
         ("FK_LedgerReplayLegs_LedgerReplays_TenantId_LedgerReplayId", "LedgerReplays",

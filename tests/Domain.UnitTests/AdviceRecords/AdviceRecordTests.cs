@@ -23,7 +23,7 @@ public class AdviceRecordTests
             Entry(portfolio: APortfolio, goals: [Goal]),
             new AdviceRecommendationEntry(AdviceAction.Change, AnAccount, OtherPortfolio)
             {
-                Reasons = "Why.", Risks = "Falls.", WhatChanges = "Bonds are sold."
+                Reasons = "Why.", Risks = "Falls.", WhatChanges = "Bonds are sold.", DepartureReason = "The firm has not looked at it."
             },
             Entry(AdviceAction.Keep, OtherAccount)));
 
@@ -41,9 +41,9 @@ public class AdviceRecordTests
             .Select(row => (row.PortfolioId, row.PortfolioJson, row.ProfileMatch, row.HeldPortfolioId, row.HeldPortfolioName))
             .ShouldBe(
             [
-                (PortfolioId, "{growth}", ProfileMatch.NotStated, null, null),
-                (OtherPortfolioId, "{balanced}", ProfileMatch.Named, PortfolioId, "Growth 80/20"),
-                (PortfolioId, "{growth}", ProfileMatch.NotStated, PortfolioId, "Growth 80/20")
+                (PortfolioId, "{growth}", ProfileMatch.Named, null, null),
+                (OtherPortfolioId, "{balanced}", ProfileMatch.NotStated, PortfolioId, "Growth 80/20"),
+                (PortfolioId, "{growth}", ProfileMatch.Named, PortfolioId, "Growth 80/20")
             ]);
         var raised = record.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<AdviceRecordGiven>();
         (raised.TenantId, raised.AdviceRecordId, raised.OccurredAt).ShouldBe((TenantId, record.PublicId, At));
@@ -221,7 +221,7 @@ public class AdviceRecordTests
 
     private static void Give(AdviceRecord record, AdviceBasis basis) => record.Give(basis, Day, AdviceChannel.InPerson, Alex, Alex, At);
 
-    /// <summary>What a give is handed: the basis with the JSON it keeps, and the portfolio with no profile stated.</summary>
+    /// <summary>What a give is handed: the basis with the JSON it keeps, and the other portfolio with no profile stated.</summary>
     private static AdviceBasis Kept(int? held)
     {
         var basis = Basis(held);
@@ -233,8 +233,8 @@ public class AdviceRecordTests
             Accounts = basis.Accounts,
             Portfolios = new Dictionary<int, AdvicePortfolio>
             {
-                [PortfolioId] = new("Growth 80/20", true, SuitedProfileMatch.NotStated, "{growth}"),
-                [OtherPortfolioId] = new("Balanced model", true, SuitedProfileMatch.Named, "{balanced}")
+                [PortfolioId] = new("Growth 80/20", true, SuitedProfileMatch.Named, "{growth}"),
+                [OtherPortfolioId] = new("Balanced model", true, SuitedProfileMatch.NotStated, "{balanced}")
             },
             NetWorthJson = "{net}",
             Disclosure = StageState.Incomplete,

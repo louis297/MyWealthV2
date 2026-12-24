@@ -54,8 +54,12 @@ public class GetMyAdviceRecordQueryHandler(IApplicationDbContext db, ICurrentUse
     }
 
     private static MyAdviceRecommendationDto Recommendation(AdviceRecommendationDto row) => new(
-        row.Id, row.Account, row.Action, row.Portfolio, row.HeldPortfolio, row.Goals, row.Reasons, row.Benefits, row.Risks,
-        row.Alternatives, row.WhatChanges, row.DepartureReason, row.ProfileMatch);
+        row.Id, row.Account, row.Action, row.Portfolio is { } portfolio ? Portfolio(portfolio) : null, row.HeldPortfolio, row.Goals,
+        row.Reasons, row.Benefits, row.Risks, row.Alternatives, row.WhatChanges, row.DepartureReason, row.ProfileMatch);
+
+    private static MyAdvicePortfolioDto Portfolio(AdvicePortfolioDto row) => new(
+        row.Id, row.Name, row.BaseCurrency, row.Description, row.Objective, row.SuitedProfiles, row.PurposeStatedAt, row.Lines,
+        row.AssetMix);
 
     private static MyAdviceProjectionDto Projection(GoalProjectionDto row) => new(
         row.Goal, row.Currency, row.Accounts, row.OtherAmount, row.ContributionPerYear, row.ReturnProfile, row.SpendingYears, row.Result);

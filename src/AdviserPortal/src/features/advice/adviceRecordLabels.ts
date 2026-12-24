@@ -101,7 +101,7 @@ const gaps: Record<string, string> = {
   Reasons: "The reasons",
   Risks: "The risks",
   WhatChanges: "What the change means",
-  DepartureReason: "The reason for the departure",
+  DepartureReason: "The reason for a portfolio that your firm does not state for the risk profile",
   Account: "The account no longer fits this action",
   Portfolio: "The portfolio is not active",
   Goals: "A goal is no longer on the fact find",

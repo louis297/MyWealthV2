@@ -29,6 +29,9 @@ export type PortfolioLine = {
   assetCategories: AssetCategoryRow[];
 };
 
+/** portfolio-purpose R20: who stated what a portfolio is for, by the name of that day. `id` is `null` for a SystemAdmin. */
+export type PurposeStatedBy = { id: string | null; name: string };
+
 export type Portfolio = {
   id: string;
   tenantId: string;
@@ -45,6 +48,7 @@ export type Portfolio = {
   objective: string | null;
   suitedProfiles: SuitedProfile[];
   purposeStatedAt: string | null;
+  purposeStatedBy: PurposeStatedBy | null;
   assetMix: AssetMix;
 };
 

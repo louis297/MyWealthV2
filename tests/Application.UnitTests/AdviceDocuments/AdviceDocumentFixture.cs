@@ -17,6 +17,7 @@ internal static class AdviceDocumentFixture
     public const string Conflicts = "FIRM-ONLY-CONFLICTS";
     public const string ExtraCare = "FIRM-ONLY-EXTRA-CARE";
     public const string DecisionNote = "FIRM-ONLY-DECISION";
+    public const string StatedBy = "FIRM-ONLY-STATED-BY";
 
     public static readonly DateOnly GivenOn = new(2026, 12, 29);
     public static readonly DateTimeOffset GeneratedAt = new(2026, 12, 29, 3, 20, 10, TimeSpan.Zero);
@@ -32,6 +33,7 @@ internal static class AdviceDocumentFixture
         "Growth over ten years or more.",
         [new SuitedProfileDto("Growth", true)],
         GivenAt,
+        new PurposeStatedByDto(Guid.NewGuid(), StatedBy),
         [Line("BND", "Kiwi Bond Fund", 20m, 2), Line("SHR", "World Share Fund", 80m, 1)],
         new AssetMixDto(
             [new AssetShareDto("InternationalEquities", 80m), new AssetShareDto("NewZealandFixedInterest", 20m)], 0m, 80m));

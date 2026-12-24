@@ -87,9 +87,10 @@ public class AdviceRecordGapsTests
 
     [TestCase(SuitedProfileMatch.Named, true, false)]
     [TestCase(SuitedProfileMatch.NotNamed, true, true)]
-    [TestCase(SuitedProfileMatch.NotStated, true, false)]
+    [TestCase(SuitedProfileMatch.NotStated, true, true)]
     [TestCase(SuitedProfileMatch.NotNamed, false, false)]
-    public void ADepartureReason_IsNeededForNotNamedOnly(SuitedProfileMatch match, bool hasProfile, bool needed)
+    [TestCase(SuitedProfileMatch.NotStated, false, false)]
+    public void ADepartureReason_IsNeededUnlessThePortfolioNamesTheProfile_OrTheCustomerHasNone(SuitedProfileMatch match, bool hasProfile, bool needed)
     {
         var basis = Basis(PortfolioId, match, hasProfile);
         foreach (var entry in new[] { Entry(portfolio: APortfolio), Entry(AdviceAction.Keep, AnAccount) })

@@ -165,19 +165,20 @@ public class AdviceDocumentContentTests
         lines.ShouldNotContain(line => line.StartsWith("Growth share", StringComparison.Ordinal));
     }
 
-    // R22: plain text in the same place, and for a portfolio that is not listed the firm's reason and nothing else.
-    [TestCase("Named", "Our firm lists this portfolio for your risk profile (Growth).")]
-    [TestCase("NotStated", "Our firm lists no risk profile for this portfolio.")]
-    [TestCase("NoProfile", "No risk profile was recorded for you when this advice was given.")]
-    [TestCase("NotNamed",
+    // R22: plain text in the same place, and the firm's reason where one is asked for. A record that was given before a reason was
+    // asked for with NotStated has none.
+    [TestCase("Named", null, "Our firm lists this portfolio for your risk profile (Growth).")]
+    [TestCase("NotStated", null, "Our firm lists no risk profile for this portfolio.")]
+    [TestCase("NotStated", "You asked for less risk than your profile allows.",
+        "Our firm lists no risk profile for this portfolio. Our reason for recommending it to you:",
+        "You asked for less risk than your profile allows.")]
+    [TestCase("NoProfile", null, "No risk profile was recorded for you when this advice was given.")]
+    [TestCase("NotNamed", "You asked for less risk than your profile allows.",
         "Our firm does not list this portfolio for your risk profile (Growth). Our reason for recommending it to you:",
         "You asked for less risk than your profile allows.")]
-    public void TheMatch_IsOneSentence(string match, params string[] sentences)
+    public void TheMatch_IsOneSentence_WithTheReasonThatWasAskedFor(string match, string? reason, params string[] sentences)
     {
-        var row = Assign with
-        {
-            ProfileMatch = match, DepartureReason = match == "NotNamed" ? "You asked for less risk than your profile allows." : null
-        };
+        var row = Assign with { ProfileMatch = match, DepartureReason = reason };
 
         var lines = Lines(BuildWith(record => record with { Recommendations = [row] }), Recommend);
 
@@ -333,7 +334,7 @@ public class AdviceDocumentContentTests
     {
         var text = string.Join('\n', AllText(Build()));
 
-        foreach (var hidden in new[] { Conflicts, ExtraCare, DecisionNote, "Incomplete", "Accepted", "withdrawn", "suitable" })
+        foreach (var hidden in new[] { Conflicts, ExtraCare, DecisionNote, StatedBy, "Incomplete", "Accepted", "withdrawn", "suitable" })
         {
             text.ShouldNotContain(hidden, Case.Insensitive);
         }

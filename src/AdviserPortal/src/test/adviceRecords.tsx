@@ -59,6 +59,7 @@ export function advicePortfolio(overrides: Partial<AdvicePortfolio> = {}): Advic
     objective: "Growth over ten years or more.",
     suitedProfiles: [{ name: "Growth", onList: true }],
     purposeStatedAt: "2026-12-23T02:40:00Z",
+    purposeStatedBy: blair,
     lines: [
       { instrumentId: "22222222-aaaa-4000-8000-000000000001", symbol: "VTI", name: "Total market fund", targetWeight: 80, sortOrder: 0, assetCategories: [{ category: "InternationalEquities", percent: 100 }] },
       { instrumentId: "22222222-aaaa-4000-8000-000000000002", symbol: "NZB", name: "Bond fund", targetWeight: 20, sortOrder: 1, assetCategories: [] },
