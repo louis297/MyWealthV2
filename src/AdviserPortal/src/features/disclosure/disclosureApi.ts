@@ -40,6 +40,53 @@ export type MyAdviserStatement = Omit<AdviserStatement, "writtenBy">;
 /** advice-disclosure R13, R14: the whole statement of a new version, with the number of the one it replaces. */
 export type AdviserStatementBody = { replaces: number; financialAdviser: boolean; reliability: string | null; material: boolean };
 
+/** advice-disclosure R36: a section with a text in the current version, and what the lines in force hold of it. */
+export type SectionDisclosure = {
+  section: string;
+  stage: string;
+  state: string;
+  changedIn: number;
+  given: { lineId: string; statementVersion: number; givenOn: string } | null;
+  changes: { version: number; writtenAt: string; changeNote: string | null }[];
+  /** On `Fees` only (R28): the first day of a fee schedule that took effect after the section was given. */
+  feeScheduleChangedOn?: string | null;
+};
+
+/** advice-disclosure R26: the statement about the Adviser the Customer is assigned to now. */
+export type AdviserDisclosure = AdviserStatementValues & {
+  person: PersonRef;
+  version: number;
+  state: string;
+  changedIn: number | null;
+  given: { lineId: string; adviserVersion: number; givenOn: string } | null;
+};
+
+/** advice-disclosure R36: a line in the list of a Customer, withdrawn ones too. */
+export type DisclosureLineRow = {
+  id: string;
+  givenOn: string;
+  channel: string;
+  inWriting: boolean;
+  writtenOffered: boolean | null;
+  statementVersion: number | null;
+  sections: string[];
+  adviser: (PersonRef & { version: number }) | null;
+  acknowledgedOn: string | null;
+  withdrawn: boolean;
+  recordedBy: PersonRef;
+  recordedAt: string;
+};
+
+/** advice-disclosure R36: what a Customer was given of the disclosure, and the lines that say so. */
+export type CustomerDisclosures = {
+  statementVersion: number;
+  natureAndScope: string;
+  advice: string;
+  sections: SectionDisclosure[];
+  adviser: AdviserDisclosure;
+  lines: DisclosureLineRow[];
+};
+
 const ofAdviser = (_result: unknown, _error: unknown, { adviserId }: { adviserId: string }) => [
   { type: "AdviserStatement" as const, id: adviserId },
 ];

@@ -1,10 +1,19 @@
 import { adviserStatementRoutes, disclosureStatementRoute } from "@/features/disclosure/disclosureRoutes";
 import { AdviserDetailPage } from "@/features/advisers/AdviserDetailPage";
-import type { AdviserStatement, AdviserStatementVersion, DisclosureStatement, StatementSection, StatementVersion } from "@/features/disclosure/disclosureApi";
+import type {
+  AdviserStatement,
+  AdviserStatementVersion,
+  CustomerDisclosures,
+  DisclosureLineRow,
+  DisclosureStatement,
+  SectionDisclosure,
+  StatementSection,
+  StatementVersion,
+} from "@/features/disclosure/disclosureApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import type { Tenant } from "@/shared/types/tenant";
-import { tenantId } from "@/test/advice";
-import { renderPortal, tenant } from "@/test/dueDiligence";
+import { adviceReads, adviceWorld, tenantId } from "@/test/advice";
+import { customerRoutes, renderPortal, tenant } from "@/test/dueDiligence";
 import { json, type Handler } from "@/test/fees";
 
 // The answers of advice-disclosure §8.1 and the versions of its §1.1, for the pages of adviser-portal-disclosure. Every
@@ -132,13 +141,139 @@ export const noAdviserStatement: AdviserStatement = {
   versions: [],
 };
 
+export const firstLineId = "c41d7e02-8a3f-4b65-9d10-2e6f7a8b9c01";
+export const secondLineId = "f09b3a16-5c2d-4e87-a1b4-6d7e8f9a0b12";
+export const withdrawnLineId = "7d20c5b8-1e9f-4a36-b0c7-5f8e9d1a2b34";
+
+const firstStage = ["Products", "Limits", "Fees", "Conflicts"];
+
+/** The two lines of §1.1, the latest day first. */
+export const disclosureLines: DisclosureLineRow[] = [
+  {
+    id: secondLineId,
+    givenOn: "2026-12-29",
+    channel: "Email",
+    inWriting: true,
+    writtenOffered: null,
+    statementVersion: 1,
+    sections: ["Complaints", "Duties"],
+    adviser: null,
+    acknowledgedOn: null,
+    withdrawn: false,
+    recordedBy: alexRef,
+    recordedAt: "2026-12-29T03:25:00Z",
+  },
+  {
+    id: firstLineId,
+    givenOn: "2026-12-23",
+    channel: "Email",
+    inWriting: true,
+    writtenOffered: null,
+    statementVersion: 1,
+    sections: firstStage,
+    adviser: { ...alexRef, version: 1 },
+    acknowledgedOn: "2026-12-24",
+    withdrawn: false,
+    recordedBy: alexRef,
+    recordedAt: "2026-12-23T04:10:00Z",
+  },
+];
+
+/** A line that a TenantAdmin took back. */
+export const withdrawnLine: DisclosureLineRow = {
+  id: withdrawnLineId,
+  givenOn: "2027-01-15",
+  channel: "InPerson",
+  inWriting: false,
+  writtenOffered: true,
+  statementVersion: 1,
+  sections: ["Products"],
+  adviser: null,
+  acknowledgedOn: null,
+  withdrawn: true,
+  recordedBy: pat,
+  recordedAt: "2027-01-15T02:00:00Z",
+};
+
+/** The entry of a section that a line of §1.1 gave at version 1. */
+function sectionGiven(section: string): SectionDisclosure {
+  const first = firstStage.includes(section);
+  return {
+    section,
+    stage: first ? "NatureAndScope" : "Advice",
+    state: "Given",
+    changedIn: 1,
+    given: first
+      ? { lineId: firstLineId, statementVersion: 1, givenOn: "2026-12-23" }
+      : { lineId: secondLineId, statementVersion: 1, givenOn: "2026-12-29" },
+    changes: [],
+    ...(section === "Fees" ? { feeScheduleChangedOn: null } : {}),
+  };
+}
+
+const adviserGiven: CustomerDisclosures["adviser"] = {
+  person: alexRef,
+  version: 1,
+  financialAdviser: true,
+  reliability: null,
+  state: "Given",
+  changedIn: 1,
+  given: { lineId: firstLineId, adviserVersion: 1, givenOn: "2026-12-23" },
+};
+
+/** §1.1 on 2026-12-29: both lines are recorded, and version 1 is the current one. */
+export function allGiven(overrides: Partial<CustomerDisclosures> = {}): CustomerDisclosures {
+  return {
+    statementVersion: 1,
+    natureAndScope: "Complete",
+    advice: "Complete",
+    sections: [...firstStage, "Complaints", "Duties"].map(sectionGiven),
+    adviser: adviserGiven,
+    lines: disclosureLines,
+    ...overrides,
+  };
+}
+
+/** §1.1 on 2026-12-22: version 1 is written, and the Customer was given nothing. */
+export function nothingGiven(overrides: Partial<CustomerDisclosures> = {}): CustomerDisclosures {
+  const { sections, adviser } = allGiven();
+  return allGiven({
+    natureAndScope: "Incomplete",
+    advice: "Incomplete",
+    sections: sections.map((section) => ({ ...section, state: "NotGiven", given: null })),
+    adviser: { ...adviser, state: "NotGiven", given: null },
+    lines: [],
+    ...overrides,
+  });
+}
+
+/** §8.1, 2027-03-11: the fees changed materially in version 2, after they were given. */
+export function feesChanged(overrides: Partial<CustomerDisclosures> = {}, fees: Partial<SectionDisclosure> = {}): CustomerDisclosures {
+  return allGiven({
+    statementVersion: 3,
+    natureAndScope: "Incomplete",
+    sections: allGiven().sections.map((section) =>
+      section.section === "Fees"
+        ? {
+            ...section,
+            state: "Changed",
+            changedIn: 2,
+            changes: [{ version: 2, writtenAt: secondWrittenAt, changeNote: feesNote }],
+            ...fees,
+          }
+        : section,
+    ),
+    ...overrides,
+  });
+}
+
 /** The firm of the fixtures with its setting on (advice-disclosure R30). */
 export const askingTenant: Tenant = { ...tenant, disclosure: { adviceNeedsDisclosure: true } };
 
-export type DisclosureWorld = { statement: DisclosureStatement; adviserStatement: AdviserStatement };
+export type DisclosureWorld = { statement: DisclosureStatement; adviserStatement: AdviserStatement; disclosures: CustomerDisclosures };
 
 export function disclosureWorld(overrides: Partial<DisclosureWorld> = {}): DisclosureWorld {
-  return { statement: statement(), adviserStatement: adviserStatement(), ...overrides };
+  return { statement: statement(), adviserStatement: adviserStatement(), disclosures: feesChanged(), ...overrides };
 }
 
 export const notFound = () => json({ status: 404, title: "Not Found" }, 404);
@@ -171,7 +306,7 @@ export function disclosureReads(w: DisclosureWorld): Handler {
       const version = adviserStatementVersions[path.slice(`${adviserStatementPath}/versions/`.length)];
       return version && version.version <= w.adviserStatement.version ? json(version) : notFound();
     }
-    return undefined;
+    return adviceReads(adviceWorld({ disclosures: w.disclosures }))(request);
   };
 }
 
@@ -180,6 +315,7 @@ const routes = [
   disclosureStatementRoute,
   { path: "/advisers/:id", element: <AdviserDetailPage /> },
   ...adviserStatementRoutes.map((route) => ({ ...route, path: `/advisers/${route.path}` })),
+  ...customerRoutes,
   { path: "/forbidden", element: <p>forbidden</p> },
 ];
 
