@@ -93,7 +93,7 @@ describe("the page of an advice record (adviser-portal-advice-records AR3 to AR6
       "Recommendation 1, Savings: The reasons",
       "Recommendation 1, Savings: The risks",
       "Recommendation 1, Savings: What the change means",
-      "Recommendation 1, Savings: The reason for the departure",
+      "Recommendation 1, Savings: The reason for a portfolio that your firm does not state for the risk profile",
       "Recommendation 1, Savings: The account no longer fits this action",
       "Recommendation 1, Savings: The portfolio is not active",
       "Recommendation 1, Savings: A goal is no longer on the fact find",
@@ -104,20 +104,30 @@ describe("the page of an advice record (adviser-portal-advice-records AR3 to AR6
   });
 
   it.each([
-    ["Named", "Your firm states this portfolio for the customer's risk profile (Growth)."],
-    ["NotNamed", "Your firm does not state this portfolio for the customer's risk profile (Growth). This is a departure: write the reason."],
-    ["NotStated", "Your firm has stated no risk profile for this portfolio. Nothing was compared."],
-    ["NoProfile", "The customer has no risk profile. Nothing was compared."],
-  ])("says the profile match %s in a sentence with no tone (AR5)", async (profileMatch, sentence) => {
-    const departureReason = profileMatch === "NotNamed" ? "A third of this money is needed in four years." : null;
+    ["Named", "Your firm states this portfolio for the customer's risk profile (Growth).", null],
+    [
+      "NotNamed",
+      "Your firm does not state this portfolio for the customer's risk profile (Growth). This is a departure: write the reason.",
+      "Why it is a departure",
+    ],
+    [
+      "NotStated",
+      "Your firm has stated no risk profile for this portfolio. Nothing was compared.",
+      "Why this portfolio, with no risk profile stated",
+    ],
+    ["NoProfile", "The customer has no risk profile. Nothing was compared.", null],
+  ])("says the profile match %s in a sentence with no tone, with the reason under its own label (AR5)", async (profileMatch, sentence, label) => {
+    const departureReason = label ? "A third of this money is needed in four years." : null;
     renderRecords(admin(), recordRoute(givenId), recordWorld([givenRecord({ recommendations: [recommendation({ profileMatch, departureReason })] })]));
 
     const card = (await screen.findByText(sentence)).closest<HTMLElement>("[data-slot=card]")!;
     expect(card.querySelector("[data-tone]")).toBeNull();
-    if (departureReason) {
-      expect(within(card).getByText(departureReason)).toBeInTheDocument();
-    } else {
-      expect(within(card).queryByText("Why it is a departure")).not.toBeInTheDocument();
+    for (const each of ["Why it is a departure", "Why this portfolio, with no risk profile stated"]) {
+      if (each === label) {
+        expect(within(card).getByText(each).parentElement).toHaveTextContent(`${each}${departureReason}`);
+      } else {
+        expect(within(card).queryByText(each)).not.toBeInTheDocument();
+      }
     }
   });
 
@@ -128,7 +138,12 @@ describe("the page of an advice record (adviser-portal-advice-records AR3 to AR6
     expect(card.getByText("Change to this portfolio: Growth 80/20")).toBeInTheDocument();
     expect(card.getByText("The account follows Balanced model.")).toBeInTheDocument();
     expect(card.getByText("Serves the goals: Retire at 65.")).toBeInTheDocument();
-    for (const gap of ["The reasons", "The risks", "What the change means", "The reason for the departure"]) {
+    for (const gap of [
+      "The reasons",
+      "The risks",
+      "What the change means",
+      "The reason for a portfolio that your firm does not state for the risk profile",
+    ]) {
       expect(card.getByText(`Still missing: ${gap}.`)).toBeInTheDocument();
     }
     // An empty text that is never asked for is left out.

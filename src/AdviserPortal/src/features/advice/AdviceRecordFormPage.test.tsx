@@ -70,7 +70,11 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
     });
     const { requests, router } = renderRecords(admin(), editPath, recordWorld([stored, givenRecord()]), onSave(() => new Response(null, { status: 204 })));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    expect(await screen.findAllByText("Asked for when your firm states the portfolio for other risk profiles, or for none.")).toHaveLength(2);
+    expect(card(1).getByLabelText("Why this portfolio, when your firm does not state it for the risk profile")).toHaveValue(
+      "Because of when the money is needed.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe(recordRoute(openId)));
     const texts = {
