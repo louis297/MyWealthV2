@@ -135,6 +135,25 @@ public class AdviceDocumentGenerationTests : TestBase
         text.ShouldContain("No risk profile was recorded for you when this advice was given.");
     }
 
+    // R15 (e), (f), R18: a version of the given day itself, written after the give, is not what the Customer was given.
+    [Test]
+    public async Task AStatementWrittenAfterTheGive_OnTheSameDay_IsNotPrinted()
+    {
+        var world = await FirmAsync();
+        var (token, customer) = (world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        var record = await AdviceHttp.OpenAsync(token, customer, AdviceHttp.Body());
+        await AdviceHttp.GiveAsync(token, customer, record, givenOn: DateTime.UtcNow.ToString("yyyy-MM-dd"));
+        await TradeConfirmationHttp.DeliverEventsAsync();
+        await DisclosureHttp.WriteStatementAsync(world.Tenant.PublicId, 1, sections: ["Limits"], materialChanges: ["Limits"]);
+        await DisclosureHttp.WriteAdviserAsync(token, world.Adviser.PublicId, 1, reliability: "A LATER EVENT");
+
+        var text = await RunSoleAsync(world);
+
+        text.ShouldContain("This is the disclosure statement of North Advisory, version 1.");
+        text.ShouldContain("is a financial adviser and gives advice on behalf of");
+        text.ShouldNotContain("LATER");
+    }
+
     // R13, R20: the later document names the earlier record, and the earlier document stays as it is.
     [Test]
     public async Task ARecordThatReplacesOne_NamesIt_UnlessTheEarlierOneWasWithdrawn()
