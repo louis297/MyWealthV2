@@ -58,14 +58,23 @@ public class AdviceReviewChecks(IApplicationDbContext db)
             .. await AssignmentsAsync(tenantId, customerId, settings, now, cancellationToken)
         ];
 
-        // R7: once per fact, open or closed, for good.
-        var keys = (await db.AdviceReviewReasons.AsNoTracking()
-                .Where(reason => reason.CustomerId == customerId && reason.FactKey != null)
-                .Select(reason => new { reason.Kind, reason.FactKey })
-                .ToListAsync(cancellationToken))
-            .Select(reason => (reason.Kind, reason.FactKey!))
+        var earlier = await db.AdviceReviewReasons.AsNoTracking()
+            .Where(reason => reason.CustomerId == customerId && reason.FactKey != null)
+            .Select(reason => new { reason.Kind, reason.FactKey, reason.AdviceRecordId, reason.Status })
+            .ToListAsync(cancellationToken);
+
+        // R11: one review of a record at a time, also when the months of the firm give another day now.
+        var underReview = earlier
+            .Where(reason => reason.Kind == AdviceReviewReasonKind.ScheduledReview && reason.Status == AdviceReviewReasonStatus.Open)
+            .Select(reason => reason.AdviceRecordId)
             .ToHashSet();
-        var written = found.Where(reason => keys.Add((reason.Kind, reason.FactKey!))).ToList();
+
+        // R7: once per fact, open or closed, for good.
+        var keys = earlier.Select(reason => (reason.Kind, reason.FactKey!)).ToHashSet();
+        var written = found
+            .Where(reason => reason.Kind != AdviceReviewReasonKind.ScheduledReview || !underReview.Contains(reason.AdviceRecordId))
+            .Where(reason => keys.Add((reason.Kind, reason.FactKey!)))
+            .ToList();
         foreach (var reason in written)
         {
             reason.CreatedBy = Common.Security.SystemActor.Name;
