@@ -47,10 +47,10 @@ public class Portfolio : BaseAuditableEntity
     public DateTimeOffset? PurposeStatedAt { get; private set; }
 
     /// <summary>Portfolio-purpose R20: the person of the last write of the purpose. Null for a SystemAdmin, who has no Tenant.</summary>
-    public int? PurposeStatedByUserId => null;
+    public int? PurposeStatedByUserId { get; private set; }
 
     /// <summary>Portfolio-purpose R20: the name of that person as it was then. Null while nobody is known.</summary>
-    public string? PurposeStatedByName => null;
+    public string? PurposeStatedByName { get; private set; }
 
     public static Portfolio Create(
         int tenantId,
@@ -79,13 +79,14 @@ public class Portfolio : BaseAuditableEntity
         };
         portfolio.ReplaceLineWeights(lines);
 
-        // Portfolio-purpose R20: a purpose that states nothing leaves no time.
+        // Portfolio-purpose R20: a purpose that states nothing leaves no time and no person.
         if (purpose is not null
             && (NormaliseText(purpose.Description) is not null
                 || NormaliseText(purpose.Objective) is not null
                 || purpose.SuitedProfiles.Count > 0))
         {
-            portfolio.StatePurpose(purpose.Description, purpose.Objective, purpose.SuitedProfiles, purpose.StatedAt);
+            portfolio.StatePurpose(
+                purpose.Description, purpose.Objective, purpose.SuitedProfiles, purpose.StatedAt, purpose.StatedBy);
         }
 
         portfolio.AddDomainEvent(new PortfolioCreated(portfolio));
@@ -143,7 +144,8 @@ public class Portfolio : BaseAuditableEntity
 
     /// <summary>
     /// Portfolio-purpose R13, R14, R17, R20: replaces the description, the objective and the suited profiles with what the
-    /// caller states. That each name is on the firm's current list is held by the caller, which reads it. Raises no event (R19).
+    /// caller states, and the person and the time of the last write with those of this one. That each name is on the firm's
+    /// current list is held by the caller, which reads it. Raises no event (R19).
     /// </summary>
     public void StatePurpose(
         string? description, string? objective, IReadOnlyList<string> suitedProfiles, DateTimeOffset at, PurposeAuthor? by = null)
@@ -170,6 +172,8 @@ public class Portfolio : BaseAuditableEntity
         }
 
         PurposeStatedAt = at;
+        PurposeStatedByUserId = by?.UserId;
+        PurposeStatedByName = by?.Name;
     }
 
     /// <summary>Portfolio-purpose R13, R14: every reason a purpose cannot be stored that needs no list of profiles, keyed by
