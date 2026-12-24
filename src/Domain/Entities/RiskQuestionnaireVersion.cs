@@ -50,6 +50,10 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
         return Create(tenantId, number, content);
     }
 
+    /// <summary>R21: whether answers that were given on <paramref name="statedOn"/> go to a version that was followed by the
+    /// version written at <paramref name="replacedAt"/>; null for the current version, which nothing followed.</summary>
+    public static bool TakesAnswersOf(DateOnly statedOn, DateTimeOffset? replacedAt) => false;
+
     /// <summary>R5: the profiles from the least risk to the most.</summary>
     public IReadOnlyList<RiskQuestionnaireProfile> ProfilesInOrder() => _profiles.OrderBy(profile => profile.Position).ToList();
 

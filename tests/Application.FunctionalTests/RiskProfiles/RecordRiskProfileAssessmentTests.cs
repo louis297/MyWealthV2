@@ -110,21 +110,63 @@ public class RecordRiskProfileAssessmentTests : TestBase
     }
 
     [Test]
-    public async Task AnOldVersion_IsRefused_AndTheNewOneTaken()
+    public async Task AnEarlierVersion_TakesAnswersGivenUpToTheDayTheNextOneWasWritten_AndNoneAfter()
     {
         var world = await NominatedWorld.CreateAsync();
-        var system = (await AccountHttp.SignInSystemAdmin()).AccessToken;
-        await Send(HttpMethod.Put, QuestionnairePath(world.Tenant.PublicId), system, QuestionnaireBody())
-            .ShouldBeAsync(HttpStatusCode.NoContent);
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        await WriteVersionAsync(world.Tenant.PublicId);
 
-        (await CustodialHttp.ErrorsAsync(
-                await PostAsync(world.AdviserToken.AccessToken, world.Customer.PublicId, AssessmentBody(Riley))))
-            ["QuestionnaireVersion"].ShouldBe(["QuestionnaireVersion must be the current version of the firm's risk questionnaire."]);
+        // Version 2 was written at 09:00 on 10 December in New Zealand, which is 20:00 on the 9th in UTC.
+        await WrittenAtAsync(world.Tenant.Id, 2, new DateTimeOffset(2026, 12, 9, 20, 0, 0, TimeSpan.Zero));
 
-        // Aggressive has no ScoreFrom: a person may set it with a reason.
+        foreach (var day in new[] { "2026-12-11", Day })
+        {
+            (await CustodialHttp.ErrorsAsync(await PostAsync(token, customer, AssessmentBody(Riley, statedOn: day))))
+                ["QuestionnaireVersion"].ShouldBe([QuestionnaireVersionMessage]);
+        }
+
+        (await StoredAsync(world.Customer.Id)).ShouldBeEmpty();
+
+        // The day of the write and every day before it: the answers were given while version 1 was the firm's questionnaire.
+        await RecordAsync(token, customer, AssessmentBody(Riley, statedOn: "2026-12-10"));
+        await RecordAsync(token, customer, AssessmentBody(Kiri, statedOn: "2025-03-01"));
+        var stored = await StoredAsync(world.Customer.Id);
+        stored.Select(row => (row.Version.Number, row.Score, row.WorkedOutProfile.Name))
+            .ShouldBe([(1, 19, "Growth"), (1, 21, "Conservative")]);
+
+        // The current version takes any day. Aggressive has no ScoreFrom: a person may set it with a reason.
         var body = AssessmentBody([3, 2], "Aggressive", Reason);
         body["questionnaireVersion"] = 2;
-        await RecordAsync(world.AdviserToken.AccessToken, world.Customer.PublicId, body);
+        await RecordAsync(token, customer, body);
+        (await StoredAsync(world.Customer.Id))[2].Version.Number.ShouldBe(2);
+
+        foreach (var number in new[] { 0, 3 })
+        {
+            body["questionnaireVersion"] = number;
+            (await CustodialHttp.ErrorsAsync(await PostAsync(token, customer, body)))
+                ["QuestionnaireVersion"].ShouldBe([QuestionnaireVersionMessage]);
+        }
+    }
+
+    [Test]
+    public async Task TheDayAVersionTakes_IsThatOfTheVersionAfterIt_NotOfTheCurrentOne()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        await WriteVersionAsync(world.Tenant.PublicId);
+        await WriteVersionAsync(world.Tenant.PublicId, replaces: 2);
+        await WrittenAtAsync(world.Tenant.Id, 2, new DateTimeOffset(2026, 11, 1, 3, 0, 0, TimeSpan.Zero));
+        await WrittenAtAsync(world.Tenant.Id, 3, new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.Zero));
+
+        // Answers of 15 November were given while version 2 was the firm's questionnaire.
+        (await CustodialHttp.ErrorsAsync(await PostAsync(token, customer, AssessmentBody(Riley, statedOn: "2026-11-15"))))
+            ["QuestionnaireVersion"].ShouldBe([QuestionnaireVersionMessage]);
+        var body = AssessmentBody([3, 2], statedOn: "2026-11-15");
+        body["questionnaireVersion"] = 2;
+        await RecordAsync(token, customer, body);
+
         (await StoredAsync(world.Customer.Id)).ShouldHaveSingleItem().Version.Number.ShouldBe(2);
     }
 
