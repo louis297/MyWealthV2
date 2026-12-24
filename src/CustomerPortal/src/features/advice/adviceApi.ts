@@ -164,8 +164,8 @@ export type MyDisclosure = {
   acknowledgement: { on: string; channel: string } | null;
 };
 
-/** customer-portal-advice "API calls": the six reads of the pages of advice. The seventh, the file of a record
- * (C125), is a download of `reportDownload`. There is no write (C121). */
+/** customer-portal-advice "API calls": the six reads of the pages of advice, and the two of customer-portal-disclosure.
+ * The file of a record (C125) is a download of `reportDownload`. There is no write (C121). */
 export const adviceApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getMyFactFind: builder.query<MyFactFind, void>({ query: () => "/users/me/fact-find" }),
@@ -180,6 +180,10 @@ export const adviceApi = api.injectEndpoints({
     getMyAdviceRecord: builder.query<MyAdviceRecord, string>({
       query: (id) => `/users/me/advice-records/${encodeURIComponent(id)}`,
     }),
+    getMyDisclosures: builder.query<{ items: MyDisclosureLine[] }, void>({ query: () => "/users/me/disclosures" }),
+    getMyDisclosure: builder.query<MyDisclosure, string>({
+      query: (id) => `/users/me/disclosures/${encodeURIComponent(id)}`,
+    }),
   }),
 });
 
@@ -190,4 +194,6 @@ export const {
   useGetMyAssessmentQuery,
   useGetMyAdviceRecordsQuery,
   useGetMyAdviceRecordQuery,
+  useGetMyDisclosuresQuery,
+  useGetMyDisclosureQuery,
 } = adviceApi;
