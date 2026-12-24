@@ -1,5 +1,6 @@
-import { disclosureStatementRoute } from "@/features/disclosure/disclosureRoutes";
-import type { DisclosureStatement, StatementSection, StatementVersion } from "@/features/disclosure/disclosureApi";
+import { adviserStatementRoutes, disclosureStatementRoute } from "@/features/disclosure/disclosureRoutes";
+import { AdviserDetailPage } from "@/features/advisers/AdviserDetailPage";
+import type { AdviserStatement, AdviserStatementVersion, DisclosureStatement, StatementSection, StatementVersion } from "@/features/disclosure/disclosureApi";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import type { Tenant } from "@/shared/types/tenant";
 import { tenantId } from "@/test/advice";
@@ -87,10 +88,57 @@ export const noStatement: DisclosureStatement = {
   versions: [],
 };
 
-export type DisclosureWorld = { statement: DisclosureStatement };
+export const alexId = "aaaaaaaa-0000-4000-8000-000000000001";
+export const alexRef = { id: alexId, name: "Alex Adviser" };
+export const pat = { id: "11111111-1111-1111-1111-111111111111", name: "Pat Admin" };
+export const adviserStatementPath = `/users/advisers/${alexId}/adviser-statement`;
+export const event = "A finding of the Disciplinary Committee of 2026-02-03.\nSample text.";
+
+export const alexPerson = {
+  id: alexId,
+  tenantId,
+  name: alexRef.name,
+  email: "alex@north.example",
+  status: "active",
+  rowVersion: "AAAA",
+  created: "2026-01-01T00:00:00Z",
+};
+
+/** The two versions of what the firm states about Alex: a first with no event, and a material change with one. */
+export const adviserStatementVersions: Record<string, AdviserStatementVersion> = {
+  1: { adviser: alexRef, version: 1, financialAdviser: true, reliability: null, changedIn: 1, writtenBy: pat, writtenAt: firstWrittenAt },
+  2: { adviser: alexRef, version: 2, financialAdviser: true, reliability: event, changedIn: 2, writtenBy: pat, writtenAt: secondWrittenAt },
+};
+
+const adviserVersionLines = [
+  { version: 2, writtenAt: secondWrittenAt, material: true },
+  { version: 1, writtenAt: firstWrittenAt, material: true },
+];
+
+/** The current statement about Alex while version `number` is the latest. */
+export function adviserStatement(number: 1 | 2 = 2, overrides: Partial<AdviserStatement> = {}): AdviserStatement {
+  return { ...adviserStatementVersions[number], versions: adviserVersionLines.filter((line) => line.version <= number), ...overrides };
+}
+
+/** An Adviser the firm has written nothing about. */
+export const noAdviserStatement: AdviserStatement = {
+  adviser: alexRef,
+  version: 0,
+  financialAdviser: null,
+  reliability: null,
+  changedIn: null,
+  writtenBy: null,
+  writtenAt: null,
+  versions: [],
+};
+
+/** The firm of the fixtures with its setting on (advice-disclosure R30). */
+export const askingTenant: Tenant = { ...tenant, disclosure: { adviceNeedsDisclosure: true } };
+
+export type DisclosureWorld = { statement: DisclosureStatement; adviserStatement: AdviserStatement };
 
 export function disclosureWorld(overrides: Partial<DisclosureWorld> = {}): DisclosureWorld {
-  return { statement: statement(), ...overrides };
+  return { statement: statement(), adviserStatement: adviserStatement(), ...overrides };
 }
 
 export const notFound = () => json({ status: 404, title: "Not Found" }, 404);
@@ -109,12 +157,31 @@ export function disclosureReads(w: DisclosureWorld): Handler {
       const version = statementVersions[path.slice(`${statementPath}/versions/`.length)];
       return version && version.version <= w.statement.version ? json(version) : notFound();
     }
+    if (path === `/users/advisers/${alexId}`) {
+      return json(alexPerson);
+    }
+    if (path === adviserStatementPath) {
+      return json(w.adviserStatement);
+    }
+    if (path === "/users/me/adviser-statement") {
+      const { writtenBy: _writtenBy, ...mine } = w.adviserStatement;
+      return json(mine);
+    }
+    if (path.startsWith(`${adviserStatementPath}/versions/`)) {
+      const version = adviserStatementVersions[path.slice(`${adviserStatementPath}/versions/`.length)];
+      return version && version.version <= w.adviserStatement.version ? json(version) : notFound();
+    }
     return undefined;
   };
 }
 
 /** The routes of the cut, with the header and the tabs of a Customer and without the shell. */
-const routes = [disclosureStatementRoute, { path: "/forbidden", element: <p>forbidden</p> }];
+const routes = [
+  disclosureStatementRoute,
+  { path: "/advisers/:id", element: <AdviserDetailPage /> },
+  ...adviserStatementRoutes.map((route) => ({ ...route, path: `/advisers/${route.path}` })),
+  { path: "/forbidden", element: <p>forbidden</p> },
+];
 
 /** Renders the route of `path` for `me`, with `w` answering the reads and `handler` anything before them. */
 export function renderDisclosure(

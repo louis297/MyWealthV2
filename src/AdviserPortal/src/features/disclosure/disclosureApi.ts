@@ -1,3 +1,4 @@
+import type { PersonRef } from "@/features/dueDiligence/dueDiligenceApi";
 import { api } from "@/shared/api/api";
 
 /** advice-disclosure R6, R9: a section of a version. `text` and `changedIn` are `null` when the firm states nothing there. */
@@ -14,6 +15,27 @@ export type StatementVersion = { version: number; writtenAt: string | null; chan
 
 /** advice-disclosure R35: the current version, or version 0 while none was written. */
 export type DisclosureStatement = StatementVersion & { advisoryFeeSchedules: FeeRates[]; versions: StatementVersionLine[] };
+
+/** What a firm states about an Adviser (advice-disclosure R13). `null` in version 0. */
+export type AdviserStatementValues = { financialAdviser: boolean | null; reliability: string | null };
+
+/** advice-disclosure R15: a line of the list of versions, the latest first. */
+export type AdviserStatementVersionLine = { version: number; writtenAt: string; material: boolean };
+
+/** advice-disclosure R15: one version of an adviser statement by its number. */
+export type AdviserStatementVersion = AdviserStatementValues & {
+  adviser: PersonRef;
+  version: number;
+  changedIn: number | null;
+  writtenBy: PersonRef | null;
+  writtenAt: string | null;
+};
+
+/** advice-disclosure R15: the current version, or version 0 while none was written. */
+export type AdviserStatement = AdviserStatementVersion & { versions: AdviserStatementVersionLine[] };
+
+/** advice-disclosure R15: an Adviser's own read, which does not say who wrote it. */
+export type MyAdviserStatement = Omit<AdviserStatement, "writtenBy">;
 
 export const disclosureApi = api.injectEndpoints({
   endpoints: (builder) => ({
