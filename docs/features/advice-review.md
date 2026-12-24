@@ -311,7 +311,7 @@ Policies added: none. `advice.read` reads the review; `advice.manage` raises a r
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `AdviceReviewReason` | aggregate (new) | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind hold R11 to R20; `Close(how, by, at, …)` holds R26 to R29; `After(earlier)` gives a reason the key of R7 for a fact whose earlier reason does not count |
+| `AdviceReviewReason` | aggregate (new) | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind hold R11 to R20; `Close(how, by, at, …)` holds R26 to R29; `Follow(earlierId)` gives a reason the key of R7 for a fact whose earlier reason does not count |
 | `AdviceReviewReasonKind` | enum (new) | `ScheduledReview`, `FactFindChanged`, `RiskProfileChanged`, `RiskProfileAge`, `AssessmentWithdrawn`, `SuitedProfilesChanged`, `PortfolioWeightsChanged`, `AssignedWithoutAdvice`, `AdviceNotInForce`, `RaisedByPerson`. `IsAboutRecord`, `IsAboutAssignment` and `IsAboutCustomer` say what a kind is about (R5) |
 | `AdviceReviewReasonStatus` | enum (new) | `Open`, `Closed` |
 | `AdviceReviewClosedHow` | enum (new) | `NewAdvice`, `AdviceLinked`, `Ended`, `Decision` |
