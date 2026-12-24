@@ -35,6 +35,7 @@ const portfolio = {
   objective: null,
   suitedProfiles: [],
   purposeStatedAt: null,
+  purposeStatedBy: null,
   assetMix: { categories: [{ category: "InternationalEquities", share: 60 }], notCategorised: 40, growthShare: null },
 };
 

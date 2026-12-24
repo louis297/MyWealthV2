@@ -180,6 +180,7 @@ describe("the page of an advice record (adviser-portal-advice-records AR3 to AR6
     expect(screen.getByText("Shares of large companies, with a fifth in bonds.")).toBeInTheDocument();
     expect(screen.getByText("Growth over ten years or more.")).toBeInTheDocument();
     expect(screen.getByText("Your firm states it for: Growth")).toBeInTheDocument();
+    expect(screen.getByText(`Stated ${formatInstant("2026-12-23T02:40:00Z")} by Blair Adviser`)).toBeInTheDocument();
     expect(rows(screen.getByRole("table", { name: "Target lines" }))).toEqual([
       ["Instrument", "Weight", "Asset category"],
       ["VTI — Total market fund", "80", "International equities"],
@@ -194,11 +195,18 @@ describe("the page of an advice record (adviser-portal-advice-records AR3 to AR6
   });
 
   it("says of a record in preparation nothing about an earlier day of the portfolio (AR6)", async () => {
-    const portfolio = advicePortfolio({ suitedProfiles: [], description: null, assetMix: { categories: [], notCategorised: 0, growthShare: 80 } });
+    const portfolio = advicePortfolio({
+      suitedProfiles: [],
+      description: null,
+      purposeStatedAt: null,
+      purposeStatedBy: null,
+      assetMix: { categories: [], notCategorised: 0, growthShare: 80 },
+    });
     renderRecords(admin(), recordRoute(openId), recordWorld([openRecord({ recommendations: [recommendation({ portfolio })] })]));
 
     fireEvent.click(await screen.findByRole("button", { name: "The portfolio" }));
     expect(screen.getByText("Your firm states no risk profile for it.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Stated /)).not.toBeInTheDocument();
     expect(screen.getByText("Growth assets: 80%")).toBeInTheDocument();
     expect(screen.queryByText(/As it was when the advice was given/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "The portfolio today" })).not.toBeInTheDocument();

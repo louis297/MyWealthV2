@@ -34,6 +34,7 @@ const stated = {
     { name: "Steady", onList: false },
   ],
   purposeStatedAt: statedAt,
+  purposeStatedBy: { id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", name: "Alex Adviser" },
   assetMix: {
     categories: [
       { category: "CashAndCashEquivalents", share: 1.5 },
@@ -64,6 +65,7 @@ const nothing = {
   objective: null,
   suitedProfiles: [],
   purposeStatedAt: null,
+  purposeStatedBy: null,
   assetMix: { categories: [{ category: "AustralasianEquities", share: 15 }], notCategorised: 85, growthShare: null },
   lines: [stated.lines[0], { ...stated.lines[1], assetCategories: [] }],
 };
@@ -150,17 +152,26 @@ beforeEach(() => {
 });
 
 describe("what a portfolio is for on its page (adviser-portal-portfolios P21)", () => {
-  it("shows the three statements above the target lines, a name off the list as such, and when it was stated", async () => {
+  it("shows the three statements above the target lines, a name off the list as such, and when and by whom it was stated", async () => {
     renderAt(pagePath);
 
     const heading = await screen.findByRole("heading", { name: "What it is for" });
     expect(statement("Description")).toBe("A mix of shares and bonds.");
     expect(statement("Investment objective")).toBe("Moderate growth over ten years or more.");
     expect(statement("Suits risk profiles")).toBe("Balanced, Growth, Steady (no longer on the firm's list)");
-    expect(screen.getByText(`Stated ${formatInstant(statedAt)}`)).toBeInTheDocument();
+    expect(screen.getByText(`Stated ${formatInstant(statedAt)} by Alex Adviser`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit what it is for" })).toHaveAttribute("href", formPath);
     const lines = screen.getByRole("heading", { name: "Target lines" });
     expect(heading.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ["the name of a SystemAdmin, who has no id", { id: null, name: "Sam System" }, " by Sam System"],
+    ["the time alone for a purpose that names nobody", null, ""],
+  ])("shows %s", async (_, purposeStatedBy, by) => {
+    renderAt(pagePath, { portfolio: { ...stated, purposeStatedBy } });
+
+    expect(await screen.findByText(`Stated ${formatInstant(statedAt)}${by}`)).toBeInTheDocument();
   });
 
   it("says Not stated for each part, and no time, while nothing was stated", async () => {
