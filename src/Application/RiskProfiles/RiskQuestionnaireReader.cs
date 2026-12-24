@@ -56,6 +56,22 @@ internal static class RiskQuestionnaireReader
         await StoredAsync(db, tenantId, number, cancellationToken)
         ?? (number == RiskQuestionnaireVersion.StartingNumber ? RiskQuestionnaireVersion.Starting(tenantId) : null);
 
+    /// <summary>R21: the stored version with <paramref name="number"/> when a later one followed it and it takes answers that
+    /// were given on <paramref name="statedOn"/>; null for a number the Tenant has no earlier version of, and for a day after
+    /// the day on which the version after it was written. An earlier version is always stored: the write of the second one
+    /// stores the first (R7).</summary>
+    public static async Task<RiskQuestionnaireVersion?> EarlierForAnswersOfAsync(
+        IApplicationDbContext db, int tenantId, int number, DateOnly statedOn, CancellationToken cancellationToken)
+    {
+        var replacedAt = await db.RiskQuestionnaireVersions.IgnoreQueryFilters()
+            .Where(row => row.TenantId == tenantId && row.Number == number + 1)
+            .Select(row => (DateTimeOffset?)row.Created)
+            .SingleOrDefaultAsync(cancellationToken);
+        return replacedAt is not null && RiskQuestionnaireVersion.TakesAnswersOf(statedOn, replacedAt)
+            ? await StoredAsync(db, tenantId, number, cancellationToken)
+            : null;
+    }
+
     /// <summary>The number of the current version, 1 while none is stored.</summary>
     public static async Task<int> CurrentNumberAsync(
         IApplicationDbContext db, int tenantId, CancellationToken cancellationToken) =>
