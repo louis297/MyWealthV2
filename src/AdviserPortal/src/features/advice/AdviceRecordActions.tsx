@@ -136,13 +136,8 @@ export function AdviceRecordActions({ customerId, record }: { customerId: string
           sentence="Withdraw a record that was given by mistake: under the wrong customer, twice, or before it was finished. Advice that was really given is replaced by new advice, not withdrawn. The record stays on the file, and the customer no longer reads it. A withdrawal cannot be taken back."
           confirmLabel="Withdraw"
           busy={withdrawing.isLoading}
-          onConfirm={(note) =>
-            void send(() => withdraw({ ...args, body: { note, rowVersion } }).unwrap(), []).then((done) => {
-              if (!done) {
-                setStep(null);
-              }
-            })
-          }
+          messages={problems.general}
+          onConfirm={(note) => void send(() => withdraw({ ...args, body: { note, rowVersion } }).unwrap(), [])}
           onClose={() => open(null)}
         />
       ) : null}

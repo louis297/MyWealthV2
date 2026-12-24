@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { Messages, Muted, recordLinkClass, Section } from "@/components/portal";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -58,10 +58,15 @@ export function AssessmentPage() {
     setMessages([]);
     try {
       await withdraw({ customerId: id, assessmentId, note }).unwrap();
+      setAsking(false);
     } catch (error: unknown) {
       setMessages(problemsOf(error).general);
     }
-    setAsking(false);
+  }
+
+  function ask(open: boolean) {
+    setMessages([]);
+    setAsking(open);
   }
 
   const { withdrawn } = assessment;
@@ -70,13 +75,12 @@ export function AssessmentPage() {
       title={`Assessment of ${assessment.statedOn}`}
       actions={
         mayWrite && !withdrawn ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => ask(true)}>
             Withdraw
           </Button>
         ) : null
       }
     >
-      <Messages messages={messages} />
       <p className="text-sm text-muted-foreground">{assessmentState(assessment)}</p>
       <Card>
         <CardContent className="flex flex-col gap-3">
@@ -113,8 +117,9 @@ export function AssessmentPage() {
         sentence="Withdraw an assessment that was recorded by mistake: for the wrong customer, with a wrong answer, or twice. It stays on the file as withdrawn, and the customer no longer reads it. A withdrawal cannot be taken back."
         confirmLabel="Withdraw"
         busy={withdrawing.isLoading}
+        messages={messages}
         onConfirm={(note) => void onWithdraw(note)}
-        onClose={() => setAsking(false)}
+        onClose={() => ask(false)}
       />
     </Section>
   );

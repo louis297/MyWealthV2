@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldMessages } from "@/features/dueDiligence/problems";
 
 /**
  * adviser-portal-due-diligence point 6: Decline, Return, Restrict, Lift and Withdraw are one required text each, in a
@@ -14,6 +15,7 @@ export function TextDialog({
   sentence,
   confirmLabel,
   busy,
+  messages = [],
   onConfirm,
   onClose,
 }: {
@@ -24,6 +26,8 @@ export function TextDialog({
   sentence?: string;
   confirmLabel: string;
   busy?: boolean;
+  /** Why the last call was refused, for a dialog that stays open until it succeeds. */
+  messages?: string[];
   onConfirm: (text: string) => void;
   onClose: () => void;
 }) {
@@ -68,6 +72,7 @@ export function TextDialog({
             }}
           />
           {missing ? <p className="text-sm text-destructive">Enter a {label.toLowerCase()}.</p> : null}
+          <FieldMessages messages={messages} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={busy}>
