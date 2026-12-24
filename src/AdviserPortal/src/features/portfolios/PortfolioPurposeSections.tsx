@@ -19,9 +19,17 @@ function Statement({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+/** adviser-portal-portfolios P21: when the purpose was stated and by whom, by the name of that day. Nothing until it was. */
+export function PurposeStated({ portfolio }: { portfolio: Pick<Portfolio, "purposeStatedAt" | "purposeStatedBy"> }) {
+  const { purposeStatedAt, purposeStatedBy } = portfolio;
+  return purposeStatedAt ? (
+    <Muted>{`Stated ${formatInstant(purposeStatedAt)}${purposeStatedBy ? ` by ${purposeStatedBy.name}` : ""}`}</Muted>
+  ) : null;
+}
+
 /** adviser-portal-portfolios P21: what the firm states that the portfolio is for. */
 export function PurposeSection({ portfolio }: { portfolio: Portfolio }) {
-  const { suitedProfiles, purposeStatedAt } = portfolio;
+  const { suitedProfiles } = portfolio;
   return (
     <Section
       title="What it is for"
@@ -46,7 +54,7 @@ export function PurposeSection({ portfolio }: { portfolio: Portfolio }) {
           </dl>
         </CardContent>
       </Card>
-      {purposeStatedAt ? <Muted>Stated {formatInstant(purposeStatedAt)}</Muted> : null}
+      <PurposeStated portfolio={portfolio} />
     </Section>
   );
 }

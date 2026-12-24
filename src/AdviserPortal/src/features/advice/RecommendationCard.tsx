@@ -9,6 +9,7 @@ import type { AdvicePortfolio, Recommendation } from "@/features/advice/adviceRe
 import { Prose } from "@/features/advice/adviceParts";
 import { Fold } from "@/features/advice/Fold";
 import { assetCategoryLabel, assetCategoryText, notCategorised, shareText } from "@/features/portfolios/assetCategories";
+import { PurposeStated } from "@/features/portfolios/PortfolioPurposeSections";
 import type { AssetMix } from "@/features/portfolios/portfoliosApi";
 import { isComplianceOfficer } from "@/features/session/roles";
 
@@ -112,6 +113,7 @@ function PortfolioAsRead({ portfolio, given }: { portfolio: AdvicePortfolio; giv
               .join(", ")}`
           : "Your firm states no risk profile for it."}
       </p>
+      <PurposeStated portfolio={portfolio} />
       <Lines lines={portfolio.lines} />
       <Mix mix={portfolio.assetMix} />
     </div>
