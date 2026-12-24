@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Disclosure;
 using MyWealthV2.Domain.RiskProfiles;
 
 namespace MyWealthV2.Domain.Entities;
@@ -49,6 +50,14 @@ public class RiskQuestionnaireVersion : BaseAuditableEntity
 
         return Create(tenantId, number, content);
     }
+
+    /// <summary>R21: whether answers that were given on <paramref name="statedOn"/> go to a version that was followed by the
+    /// version written at <paramref name="replacedAt"/>; null for the current version, which nothing followed and which takes
+    /// any day. An earlier version takes a day up to the day on which the next one was written: the answers were given while
+    /// it was the firm's questionnaire. That day is the day in New Zealand, since the stated day is one that a person there
+    /// typed (advice-disclosure R29).</summary>
+    public static bool TakesAnswersOf(DateOnly statedOn, DateTimeOffset? replacedAt) =>
+        replacedAt is not { } moment || statedOn <= DisclosureDays.Of(moment);
 
     /// <summary>R5: the profiles from the least risk to the most.</summary>
     public IReadOnlyList<RiskQuestionnaireProfile> ProfilesInOrder() => _profiles.OrderBy(profile => profile.Position).ToList();

@@ -12,6 +12,7 @@ import {
   givenId,
   givenRecord,
   growthId,
+  incomeId,
   openRecord,
   recommendation,
   recommendationId,
@@ -57,28 +58,40 @@ const account = {
   valuedThrough: null,
 };
 
-/** The accepted plan for this account, and for a new one; and a record that a later one replaced. */
+/** The accepted plan, for a new account and for another account. */
 const plan = givenRecord({
   decision: accepted,
   recommendations: [
     recommendation(),
+    recommendation({ id: reviewId, account: { id: travelAccountId, name: "Travel", currency: "NZD" }, action: "Remove", portfolio: null }),
+  ],
+});
+const lessRiskId = "3c5e7a90-1b2d-4f6a-8c0e-2d4f6a8b0c1e";
+const otherNewAccountId = "4d6f8b01-2c3e-4a7b-9d1f-3e5a7b9c1d2f";
+/** A second record in force: for this account, and for a new one, which this account does not name (advice-assignments R6). */
+const lessRisk = givenRecord({
+  id: lessRiskId,
+  title: "Less risk for your savings",
+  recommendations: [
     recommendation({
       id: secondRecommendationId,
       account: { id: savingsAccountId, name: "Savings", currency: "NZD" },
       action: "Change",
       portfolio: advicePortfolio({ id: balancedId, name: "Balanced model" }),
     }),
-    recommendation({ id: reviewId, account: { id: travelAccountId, name: "Travel", currency: "NZD" }, action: "Remove", portfolio: null }),
+    recommendation({ id: otherNewAccountId, portfolio: advicePortfolio({ id: incomeId, name: "Income model" }) }),
   ],
 });
+/** The two records in force, a record that a later one replaced, one in preparation and one withdrawn. */
 const records = [
   plan,
+  lessRisk,
   { ...givenRecord({ title: "Replaced plan", replacedBy: { id: givenId, title: plan.title, givenOn: "2026-12-29" } }), id: reviewId },
   openRecord(),
   withdrawnRecord(),
 ];
 const forNew = "Investing your savings for retirement of 2026-12-29: Assign Growth 80/20";
-const forThis = "Investing your savings for retirement of 2026-12-29: Change to Balanced model";
+const forThis = "Less risk for your savings of 2026-12-29: Change to Balanced model";
 
 function advice(overrides: Partial<AssignmentAdvice> = {}): AssignmentAdvice {
   return {
@@ -175,6 +188,16 @@ describe("the choice of advice in the Assign control (adviser-portal-advice-reco
     // The records that are replaced, withdrawn or in preparation are not read.
     expect(requestsTo(requests, "GET", `${recordsPath}/${givenId}`)).toHaveLength(1);
     expect(requestsTo(requests, "GET", `${recordsPath}/${reviewId}`)).toHaveLength(0);
+  });
+
+  it("does not offer the recommendation for a new account of a record that has a recommendation for this account", async () => {
+    renderSettings();
+
+    await chooseOption("Portfolio", "Growth 80/20");
+    const offered = await openAdvice();
+
+    expect(offered).toContain(forThis);
+    expect(offered).not.toContain("Less risk for your savings of 2026-12-29: Assign Income model");
   });
 
   it("says that the assignment will differ before it sends, and still sends", async () => {

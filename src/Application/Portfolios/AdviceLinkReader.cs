@@ -15,34 +15,73 @@ internal static class AdviceLinkReader
     public const string RecommendationMessage =
         "RecommendationId must be a recommendation of an advice record in force of the account's customer, for this account or for a new account.";
 
+    /// <summary>R6: the record of the recommendation for a new account has a recommendation for the account.</summary>
+    public const string OwnRecommendationMessage =
+        "The advice record has a recommendation for this account. Name that one, not the one for a new account.";
+
+    /// <summary>R7: another account holds the recommendation for a new account.</summary>
+    public const string HeldMessage =
+        "Another account of the customer names this recommendation for a new account. On that account, link other advice, say why it follows none, or take the portfolio off.";
+
     /// <summary>A recommendation that a line names, by its internal id, with its record.</summary>
     public sealed record Linked(
         int Id, RecommendationState State, LinkedRecommendationDto Recommendation, LinkedAdviceRecordDto Record);
 
-    /// <summary>R6, R7: the recommendation a person may name for <paramref name="account"/>, else 400 with one message for every
-    /// reason, so that it tells nothing about a record the caller may not read. The transaction of the caller holds the lock on
-    /// the Tenant, so that two accounts do not take the same recommendation for a new account.</summary>
+    /// <summary>R6, R7: the recommendation a person may name for <paramref name="account"/>, else 400. What R6 refuses has one
+    /// message for every reason, so that it tells nothing about a record the caller may not read. Two refusals of a
+    /// recommendation for a new account come after those and have a message of their own, since the caller manages this
+    /// account and so reads the record and the other accounts of its Customer: the record has a recommendation for this
+    /// account, and another account holds the recommendation. The transaction of the caller holds the lock on the Tenant, so
+    /// that two accounts do not take the same recommendation for a new account.</summary>
     public static async Task<Linked> NamedAsync(
         IApplicationDbContext db, Account account, Guid recommendationId, CancellationToken cancellationToken)
     {
-        var id = await db.AdviceRecords
+        var named = await db.AdviceRecords
             .Where(record => record.TenantId == account.TenantId && record.CustomerId == account.CustomerId
                              && record.Status == AdviceRecordStatus.Given
                              && !db.AdviceRecords.Any(later =>
                                  later.ReplacesAdviceRecordId == record.Id && later.Status == AdviceRecordStatus.Given))
             .SelectMany(record => record.Recommendations)
-            .Where(row => row.PublicId == recommendationId)
-            .Where(row => row.AccountId == account.Id
-                          || (row.AccountId == null
-                              && !db.AccountPortfolioAssignments.Any(assignment =>
-                                  assignment.AccountId != account.Id
-                                  && assignment.AdviceLines.Any(line => line.RecommendationId == row.Id))))
-            .Select(row => (int?)row.Id)
-            .SingleOrDefaultAsync(cancellationToken);
-        return id is { } found
-            ? (await ReadAsync(db, [found], cancellationToken))[found]
-            : throw new ValidationException([new ValidationFailure("RecommendationId", RecommendationMessage)]);
+            .Where(row => row.PublicId == recommendationId && (row.AccountId == account.Id || row.AccountId == null))
+            .Select(row => new { row.Id, row.AccountId, row.AdviceRecordId })
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw Refused(RecommendationMessage);
+        if (named.AccountId is null)
+        {
+            // R6: the record says what to do with this account in a recommendation of its own.
+            var ofItsOwn = await db.AdviceRecords
+                .Where(record => record.Id == named.AdviceRecordId)
+                .SelectMany(record => record.Recommendations)
+                .AnyAsync(row => row.AccountId == account.Id, cancellationToken);
+            if (ofItsOwn)
+            {
+                throw Refused(OwnRecommendationMessage);
+            }
+
+            if (await IsHeldByAnotherAccountAsync(db, account, named.Id, cancellationToken))
+            {
+                throw Refused(HeldMessage);
+            }
+        }
+
+        return (await ReadAsync(db, [named.Id], cancellationToken))[named.Id];
     }
+
+    /// <summary>R7: whether the Active assignment of another account names the recommendation in its advice link, which is its
+    /// last line. A removed assignment and an earlier line hold nothing.</summary>
+    private static Task<bool> IsHeldByAnotherAccountAsync(
+        IApplicationDbContext db, Account account, int recommendationId, CancellationToken cancellationToken) =>
+        db.AccountPortfolioAssignments.AnyAsync(
+            assignment => assignment.AccountId != account.Id
+                          && assignment.Status == AssignmentStatus.Active
+                          && assignment.AdviceLines
+                              .OrderByDescending(line => line.LinkedAt)
+                              .ThenByDescending(line => line.Id)
+                              .Select(line => line.RecommendationId)
+                              .FirstOrDefault() == recommendationId,
+            cancellationToken);
+
+    private static ValidationException Refused(string message) => new([new ValidationFailure("RecommendationId", message)]);
 
     /// <summary>The recommendations of <paramref name="lines"/>, by internal id.</summary>
     public static Task<Dictionary<int, Linked>> OfAsync(

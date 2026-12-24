@@ -43,6 +43,28 @@ internal static class RiskProfileHttp
     public static async Task<JsonElement> GetAsync(string accessToken, string path) =>
         await ReadAsync(await Send(HttpMethod.Get, path, accessToken));
 
+    public const string QuestionnaireVersionMessage =
+        "QuestionnaireVersion must be the current version of the firm's risk questionnaire, or an earlier version for answers given on or before the day the version after it was written.";
+
+    /// <summary>Writes the next version of the questionnaire of the Tenant, the body of §8.1.</summary>
+    public static async Task WriteVersionAsync(Guid tenantId, int replaces = 1) =>
+        await Send(
+                HttpMethod.Put, QuestionnairePath(tenantId), (await AccountHttp.SignInSystemAdmin()).AccessToken,
+                QuestionnaireBody(replaces))
+            .ShouldBeAsync(HttpStatusCode.NoContent);
+
+    /// <summary>Moves the moment a version of the questionnaire was written, straight in the database, as if time had
+    /// passed.</summary>
+    public static async Task WrittenAtAsync(int tenantId, int number, DateTimeOffset at)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.RiskQuestionnaireVersions.IgnoreQueryFilters()
+                .Where(version => version.TenantId == tenantId && version.Number == number)
+                .ExecuteUpdateAsync(update => update.SetProperty(version => version.Created, at)))
+            .ShouldBe(1);
+    }
+
     /// <summary>The write of §8.1, whole: four profiles, a tolerance and a capacity question.</summary>
     public static JsonObject QuestionnaireBody(int? replaces = 1) => new()
     {

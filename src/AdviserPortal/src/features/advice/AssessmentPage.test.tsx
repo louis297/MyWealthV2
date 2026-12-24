@@ -9,6 +9,7 @@ import {
   assessmentId,
   officer,
   renderAdvice,
+  riskProfile,
   riskProfilePath,
   sentBody,
 } from "@/test/advice";
@@ -54,17 +55,37 @@ describe("the page of one assessment (adviser-portal-advice AV14)", () => {
     expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
   });
 
+  it("offers Record again on a withdrawn assessment to a person who may write, and on no other (AV19)", async () => {
+    const withdrawnWorld = () => adviceWorld({ assessments: [assessment({ current: false, withdrawn: withdrawal })] });
+    const { unmount } = renderAdvice(adviser(), pagePath, withdrawnWorld());
+    expect(await screen.findByRole("link", { name: "Record again" })).toHaveAttribute(
+      "href",
+      `${advicePath}/risk-profile/new?from=${assessmentId}`,
+    );
+    unmount();
+
+    const inForce = renderAdvice(adviser(), pagePath);
+    expect(await screen.findByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record again" })).not.toBeInTheDocument();
+    inForce.unmount();
+
+    renderAdvice(officer(), pagePath, withdrawnWorld());
+    expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Record again" })).not.toBeInTheDocument();
+  });
+
   it("says Not found for an assessment that is not of the Customer", async () => {
     renderAdvice(admin(), pagePath, adviceWorld({ assessments: [] }));
 
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 
-  it("offers a ComplianceOfficer no withdrawal (AV15)", async () => {
-    renderAdvice(officer(), pagePath);
+  it("offers a ComplianceOfficer no withdrawal, and reads nothing for one (AV15)", async () => {
+    const { requests } = renderAdvice(officer(), pagePath);
 
     expect(await screen.findByRole("heading", { name: "Assessment of 2026-12-23" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+    expect(requestsTo(requests, "GET", riskProfilePath)).toHaveLength(0);
   });
 
   describe("the withdrawal", () => {
@@ -95,6 +116,46 @@ describe("the page of one assessment (adviser-portal-advice AV14)", () => {
       expect(await screen.findByText(/^Withdrawn .* by Blair Adviser: Recorded for the wrong customer\.$/)).toBeInTheDocument();
       expect(await sentBody(requests, "POST", `${readPath}/withdraw`)).toEqual({ note: withdrawal.note });
       expect(requestsTo(requests, "GET", readPath)).toHaveLength(2);
+    });
+
+    const againSentence = 'To correct it, withdraw it and then choose "Record again": the form opens with these answers.';
+    const line = riskProfile().assessments[0];
+
+    it("says that the customer has no risk profile after it, when no other assessment is in force (AV20)", async () => {
+      renderAdvice(adviser(), pagePath);
+
+      const dialog = await openDialog();
+      expect(await dialog.findByText("After this, the customer has no risk profile.")).toBeInTheDocument();
+      expect(dialog.getByText(againSentence)).toBeInTheDocument();
+    });
+
+    it("names the assessment in force that the risk profile comes from after it, and passes a withdrawn one by (AV20)", async () => {
+      const earlier = { ...line, id: "2b7d9f13-5a6c-4e80-9b2d-4f6a8c0e1d3b", statedOn: "2026-11-02", profile: "Conservative", departure: "None", current: false };
+      const [, withdrawnLine] = riskProfile().assessments;
+      renderAdvice(adviser(), pagePath, adviceWorld({ riskProfile: riskProfile({ assessments: [line, withdrawnLine, earlier] }) }));
+
+      const dialog = await openDialog();
+      expect(
+        await dialog.findByText("After this, the customer's risk profile is Conservative, from the assessment of 2026-11-02."),
+      ).toBeInTheDocument();
+    });
+
+    it("says that the risk profile does not change for an assessment that is not the current one (AV20)", async () => {
+      const later = { ...line, id: "2b7d9f13-5a6c-4e80-9b2d-4f6a8c0e1d3b", statedOn: "2026-12-24", profile: "Growth" };
+      renderAdvice(
+        adviser(),
+        pagePath,
+        adviceWorld({
+          assessments: [assessment({ current: false })],
+          riskProfile: riskProfile({ assessments: [later, { ...line, current: false }] }),
+        }),
+      );
+
+      const dialog = await openDialog();
+      expect(
+        await dialog.findByText("The customer's risk profile does not change: it does not come from this assessment."),
+      ).toBeInTheDocument();
+      expect(dialog.queryByText(/^After this/)).not.toBeInTheDocument();
     });
 
     it("shows the sentence of the server when the assessment was withdrawn in between", async () => {

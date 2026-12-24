@@ -138,25 +138,28 @@ public class AssignWithAdviceTests : TestBase
     }
 
     [Test]
-    public async Task ARecommendationForANewAccount_ServesTheFirstAccountThatNamesIt()
+    public async Task ARecommendationForANewAccount_ServesOneAccountAtATime()
     {
         var world = await NominatedWorld.CreateAsync();
         var token = world.AdviserToken.AccessToken;
         var portfolio = await PortfolioAsync(token, "Growth 80/20");
-        var (_, recommendation) = await GivenAsync(token, world.Customer.PublicId, "Assign", null, portfolio);
+        var (record, recommendation) = await GivenAsync(token, world.Customer.PublicId, "Assign", null, portfolio);
         var first = await AccountAsync(world);
         var second = await AccountAsync(world, name: "Holiday savings");
         await AssignAsync(token, first, portfolio, recommendation).ShouldBeAsync(HttpStatusCode.OK);
 
-        await ShouldBeRefusedAsync(
-            await AssignAsync(token, second, portfolio, recommendation), "RecommendationId", RecommendationMessage);
+        await ShouldBeRefusedAsync(await AssignAsync(token, second, portfolio, recommendation), "RecommendationId", HeldMessage);
 
-        // It stays with the account, also after the assignment ends.
+        // An assignment that ended holds nothing: the other account names the recommendation, and holds it from then.
         await Send(HttpMethod.Delete, PathOf(first), token).ShouldBeAsync(HttpStatusCode.NoContent);
+        await AssignAsync(token, second, portfolio, recommendation).ShouldBeAsync(HttpStatusCode.OK);
+        (await StatusAsync(token, second)).ShouldBe("Follows");
+        await ShouldBeRefusedAsync(await AssignAsync(token, first, portfolio, recommendation), "RecommendationId", HeldMessage);
+
+        // A recommendation that R6 refuses is refused in its one way, whoever holds it.
+        await WithdrawAsync(token, world.Customer.PublicId, record);
         await ShouldBeRefusedAsync(
-            await AssignAsync(token, second, portfolio, recommendation), "RecommendationId", RecommendationMessage);
-        await AssignAsync(token, first, portfolio, recommendation).ShouldBeAsync(HttpStatusCode.OK);
-        (await StatusAsync(token, first)).ShouldBe("Follows");
+            await AssignAsync(token, first, portfolio, recommendation), "RecommendationId", RecommendationMessage);
     }
 
     [Test]
@@ -172,7 +175,7 @@ public class AssignWithAdviceTests : TestBase
 
         answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).ShouldBe(1);
         await ShouldBeRefusedAsync(
-            answers.Single(answer => answer.StatusCode != HttpStatusCode.OK), "RecommendationId", RecommendationMessage);
+            answers.Single(answer => answer.StatusCode != HttpStatusCode.OK), "RecommendationId", HeldMessage);
     }
 
     [Test]

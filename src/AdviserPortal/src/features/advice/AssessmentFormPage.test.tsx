@@ -8,6 +8,8 @@ import {
   advicePath,
   adviser,
   assessment,
+  assessmentId,
+  officer,
   renderAdvice,
   riskProfilePath,
   sentBody,
@@ -235,5 +237,123 @@ describe("the form of an assessment (adviser-portal-advice AV10 to AV13)", () =>
     expect(screen.getByRole("radio", { name: growthAnswer })).not.toBeChecked();
     expect(screen.queryByText(/changed while this form was open/)).not.toBeInTheDocument();
     expect(requestsTo(requests, "GET", `/tenants/${tenantId}/risk-questionnaire`)).toHaveLength(2);
+  });
+});
+
+describe("the form that records a withdrawn assessment again (adviser-portal-advice AV19)", () => {
+  const againPath = `${formPath}?from=${assessmentId}`;
+  const versionPath = `/tenants/${tenantId}/risk-questionnaire/versions/1`;
+  const againNotice =
+    "You are recording again the assessment of 2026-12-20, which was withdrawn. These are the questions of version 1 of your firm's questionnaire (Starting example), which it answered. Correct what was wrong, work it out and record it.";
+
+  /** An assessment of version 1 that was withdrawn, while the firm's questionnaire is version 3. */
+  function withdrawnWorld(overrides: Parameters<typeof assessment>[0] = {}) {
+    const version = startingQuestionnaire();
+    const [first, second] = version.questions;
+    return adviceWorld({
+      versions: [version],
+      assessments: [
+        assessment({
+          statedOn: "2026-12-20",
+          current: false,
+          withdrawn: { by: null, at: "2026-12-24T01:00:00Z", note: "One answer was entered wrongly." },
+          answers: [
+            { question: 1, kind: first.kind, text: first.text, answer: 2, answerText: first.answers[1].text, score: 3, ceiling: null },
+            { question: 2, kind: second.kind, text: second.text, answer: 1, answerText: second.answers[0].text, score: null, ceiling: "Defensive" },
+          ],
+          ...overrides,
+        }),
+      ],
+    });
+  }
+
+  beforeEach(() => stubBrowser(formPath));
+
+  it("opens with the questions of the version it answered, and with its day, its answers and its note", async () => {
+    const { requests } = renderAdvice(adviser(), againPath, withdrawnWorld());
+
+    expect(await screen.findByText(againNotice)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Record the assessment again" })).toBeInTheDocument();
+    expect(screen.getByText(startingNotice)).toBeInTheDocument();
+    expect(screen.getByLabelText("The customer gave these answers on")).toHaveValue("2026-12-20");
+    expect(screen.getByRole("radio", { name: growthAnswer })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Within 3 years" })).toBeChecked();
+    expect(screen.getByLabelText("Anything else that was said")).toHaveValue("Kiri answered by phone.");
+    // The profile is set again from what the corrected answers give.
+    expect(screen.queryByLabelText("The profile you set")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Record" })).toBeDisabled();
+    expect(requestsTo(requests, "GET", versionPath)).toHaveLength(1);
+    expect(requestsTo(requests, "GET", `/tenants/${tenantId}/risk-questionnaire`)).toHaveLength(0);
+  });
+
+  it("works out and records on the version of the withdrawn assessment, and opens the page of the new one", async () => {
+    const world = withdrawnWorld();
+    world.assessments.push(assessment({ id: newId }));
+    const { router, requests } = renderAdvice(adviser(), againPath, world, answers());
+
+    await screen.findByText(againNotice);
+    await choose(laterAnswer);
+    fireEvent.click(screen.getByRole("button", { name: "Work out" }));
+    await screen.findByLabelText("The profile you set");
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${advicePath}/risk-profile/assessments/${newId}`));
+    const sent = [
+      { question: 1, answer: 2 },
+      { question: 2, answer: 2 },
+    ];
+    expect(await sentBody(requests, "POST", previewPath)).toEqual({ version: 1, answers: sent });
+    expect(await sentBody(requests, "POST", recordPath)).toEqual({
+      questionnaireVersion: 1,
+      statedOn: "2026-12-20",
+      answers: sent,
+      profile: null,
+      reason: null,
+      note: "Kiri answered by phone.",
+    });
+  });
+
+  it("says that the day is after the next version when the server refuses the version, and offers no new questions", async () => {
+    renderAdvice(admin(), againPath, withdrawnWorld(), answers(growth, () =>
+      problem(400, { title: "Validation", errors: { QuestionnaireVersion: ["QuestionnaireVersion must be the current version."] } }),
+    ));
+
+    await screen.findByText(againNotice);
+    fireEvent.click(screen.getByRole("button", { name: "Work out" }));
+    await screen.findByLabelText("The profile you set");
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+
+    expect(
+      await screen.findByText(
+        "Answers of this day are not recorded on version 1: your firm wrote the next version of its questionnaire before that day. Check the day.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: growthAnswer })).toBeChecked();
+  });
+
+  it("returns to the page of the withdrawn assessment on Cancel", async () => {
+    const { router } = renderAdvice(adviser(), againPath, withdrawnWorld());
+
+    await screen.findByText(againNotice);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${advicePath}/risk-profile/assessments/${assessmentId}`));
+  });
+
+  it("shows no form for an assessment in force, for one that is not of the Customer, and for a role that reads", async () => {
+    const inForce = renderAdvice(adviser(), againPath, withdrawnWorld({ withdrawn: null, current: true }));
+    expect(await screen.findByText("This assessment is in force. Withdraw it before you record it again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record" })).not.toBeInTheDocument();
+    inForce.unmount();
+
+    const unknown = renderAdvice(adviser(), againPath, adviceWorld({ assessments: [] }));
+    expect(await screen.findByText("Not found")).toBeInTheDocument();
+    unknown.unmount();
+
+    const { requests } = renderAdvice(officer(), againPath, withdrawnWorld());
+    expect(await screen.findByText("Your role reads this and does not change it.")).toBeInTheDocument();
+    expect(requestsTo(requests, "GET", versionPath)).toHaveLength(0);
   });
 });

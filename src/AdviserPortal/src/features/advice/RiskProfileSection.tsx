@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Assessment, type AssessmentLine, type RiskProfile, useGetRiskProfileQuery } from "@/features/advice/adviceApi";
 import { assessmentState, departureLabel } from "@/features/advice/adviceLabels";
-import { adviceRoute, assessmentRoute, DepartureLines, OutcomeLines, useMayWriteAdvice } from "@/features/advice/adviceParts";
+import { assessmentRoute, DepartureLines, newAssessmentRoute, OutcomeLines, useMayWriteAdvice } from "@/features/advice/adviceParts";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
@@ -120,7 +120,7 @@ export function RiskProfileSection({ customerId }: { customerId: string }) {
       actions={
         mayWrite ? (
           <Link
-            to={adviceRoute(customerId, "/risk-profile/new")}
+            to={newAssessmentRoute(customerId)}
             className={cn(buttonVariants({ variant: read.data.current ? "outline" : "default", size: "sm" }))}
           >
             Record an assessment

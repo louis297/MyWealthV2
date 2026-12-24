@@ -13,6 +13,7 @@ export function TextDialog({
   title,
   label,
   sentence,
+  details = [],
   confirmLabel,
   busy,
   messages = [],
@@ -24,6 +25,8 @@ export function TextDialog({
   /** "Note" or "Reason". */
   label: string;
   sentence?: string;
+  /** More sentences under the first, each a paragraph of its own: what the action leads to. */
+  details?: string[];
   confirmLabel: string;
   busy?: boolean;
   /** Why the last call was refused, for a dialog that stays open until it succeeds. */
@@ -56,6 +59,11 @@ export function TextDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {sentence ? <DialogDescription>{sentence}</DialogDescription> : null}
+          {details.map((detail) => (
+            <p key={detail} className="text-xs/relaxed text-muted-foreground">
+              {detail}
+            </p>
+          ))}
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <label htmlFor={id} className="text-sm font-medium">

@@ -39,7 +39,9 @@ public class RecordRiskProfileAssessmentValidatorTests
     public void AVersion_IsRequired()
     {
         Errors(With("questionnaireVersion", null)).ShouldBe(
-            [("QuestionnaireVersion", "QuestionnaireVersion must be the current version of the firm's risk questionnaire.")]);
+            [(
+                "QuestionnaireVersion",
+                "QuestionnaireVersion must be the current version of the firm's risk questionnaire, or an earlier version for answers given on or before the day the version after it was written.")]);
     }
 
     [Test]

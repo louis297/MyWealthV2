@@ -21,7 +21,7 @@ public class RecordRiskProfileAssessmentCommand : IRequest<Guid>
     // Not public, so that a body that names it is refused.
     internal Guid CustomerId { get; private set; }
 
-    /// <summary>R21: the current version of the Tenant, and no other.</summary>
+    /// <summary>R21: the current version of the Tenant, or an earlier one for answers of its time.</summary>
     public int? QuestionnaireVersion { get; init; }
 
     /// <summary>R22: a day as <c>yyyy-MM-dd</c>; parsed by the validator so that a bad one is refused at its key.</summary>
@@ -52,7 +52,7 @@ public class RecordRiskProfileAssessmentCommand : IRequest<Guid>
 public class RecordRiskProfileAssessmentCommandValidator : AbstractValidator<RecordRiskProfileAssessmentCommand>
 {
     public const string QuestionnaireVersionMessage =
-        "QuestionnaireVersion must be the current version of the firm's risk questionnaire.";
+        "QuestionnaireVersion must be the current version of the firm's risk questionnaire, or an earlier version for answers given on or before the day the version after it was written.";
 
     public const string StatedOnMessage =
         "StatedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.";
@@ -91,13 +91,14 @@ public class RecordRiskProfileAssessmentCommandHandler(IApplicationDbContext db,
             // R7, R13: under the lock the first assessment stores version 1 once, and the version stays the current one
             // until this assessment is committed.
             await db.LockTenantAsync(tenantId, token);
-            var version = await RiskQuestionnaireReader.CurrentForWriteAsync(db, tenantId, token);
-            if (version.Number != request.QuestionnaireVersion)
-            {
-                throw new Common.Exceptions.ValidationException([new ValidationFailure(
+            var current = await RiskQuestionnaireReader.CurrentForWriteAsync(db, tenantId, token);
+            var version = request.QuestionnaireVersion == current.Number
+                ? current
+                : await RiskQuestionnaireReader.EarlierForAnswersOfAsync(
+                    db, tenantId, request.QuestionnaireVersion!.Value, request.StatedDay()!.Value, token)
+                ?? throw new Common.Exceptions.ValidationException([new ValidationFailure(
                     nameof(request.QuestionnaireVersion),
                     RecordRiskProfileAssessmentCommandValidator.QuestionnaireVersionMessage)]);
-            }
 
             var refusals = RiskProfileAssessment.Refusals(version, answers, request.Profile, request.Reason);
             if (refusals.Count > 0)

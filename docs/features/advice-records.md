@@ -46,6 +46,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - ../known-issues/request-log-prints-record-requests.md
+  - ../known-issues/departure-reason-can-be-avoided.md
 ---
 
 # Advice records
@@ -829,6 +830,7 @@ Still open, not this slice:
 - Seeded advice records (point 24)
 - What a removal after the retention time is (kyc-roadmap KY16)
 - A rule for the whole request log ([known issue](../known-issues/request-log-prints-record-requests.md))
+- A departure reason that holds when the person who advises also states what the portfolio suits (R23): [known issue](../known-issues/departure-reason-can-be-avoided.md) (open, 2026-12-24)
 
 ---
 
@@ -906,3 +908,4 @@ Each doc was changed in place when this spec was accepted (2026-12-23), and the 
 | 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md): §9, the page of a record shows `disclosure` and has words for `Disclosure`. No rule changed. Accepted, not landed |
 | 2026-12-24 | [adviser-portal-disclosure.md](../adviser-portal/adviser-portal-disclosure.md): §9, the pages landed. No rule changed |
 | 2026-12-24 | R25, R27, §8.2: a give may name the Adviser who gave the advice, `adviserId`, and the record keeps that person as its Adviser. Without it nothing changes. Accepted and landed ([late-advice-of-former-adviser.md](../known-issues/resolved/late-advice-of-former-adviser.md)) |
+| 2026-12-24 | "Still open": a departure reason can be avoided by the person who states what a portfolio suits ([departure-reason-can-be-avoided.md](../known-issues/departure-reason-can-be-avoided.md)). No rule changed |

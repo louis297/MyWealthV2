@@ -62,6 +62,69 @@ public class LinkAssignmentAdviceTests : TestBase
     }
 
     [Test]
+    public async Task ALineOnTheWrongAccount_IsPutRightThere_AndTheOtherAccountThenNamesTheRecommendation()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var portfolio = await PortfolioAsync(token, "Growth 80/20");
+        var wrong = await AccountAsync(world);
+        var right = await AccountAsync(world, name: "Holiday savings");
+        await FollowAsync(wrong, portfolio);
+        await FollowAsync(right, portfolio);
+        var (_, recommendation) = await GivenAsync(token, customer, "Assign", null, portfolio);
+        await LinkAsync(token, wrong, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        await ShouldBeRefusedAsync(await LinkAsync(token, right, recommendation), "RecommendationId", HeldMessage);
+
+        // A note alone on the account that holds it lets the recommendation go. The line that was wrong stays.
+        await LinkAsync(token, wrong, adviceNote: Note).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, right, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, right)).ShouldBe("Follows");
+        (await StatusAsync(token, wrong)).ShouldBe("NoAdvice");
+        var lines = (await ReadAsync(await Send(HttpMethod.Get, $"{PathOf(wrong)}/assignments", token)))
+            .EnumerateArray().Single().GetProperty("adviceLines").EnumerateArray().ToList();
+        lines.Count.ShouldBe(2);
+        lines[1].GetProperty("recommendationId").GetGuid().ShouldBe(recommendation);
+        await ShouldBeRefusedAsync(await LinkAsync(token, wrong, recommendation), "RecommendationId", HeldMessage);
+
+        // So does a line that names another recommendation.
+        var (_, keep) = await GivenAsync(token, customer, "Keep", right, null);
+        await LinkAsync(token, right, keep).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, wrong, recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, wrong)).ShouldBe("Follows");
+    }
+
+    [Test]
+    public async Task ARecommendationForANewAccount_IsNotNamedForAnAccountThatItsRecordHasARecommendationFor()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var growth = await PortfolioAsync(token, "Growth 80/20");
+        var balanced = await PortfolioAsync(token, "Balanced model");
+        var existing = await AccountAsync(world);
+        var opened = await AccountAsync(world, name: "Holiday savings");
+        await FollowAsync(existing, growth);
+        await FollowAsync(opened, balanced);
+        var recommendations = await GivenWithAsync(
+            token, world.Customer.PublicId, Recommendation("Keep", existing), Recommendation("Assign", null, balanced));
+        var (keep, forNew) = (recommendations[0], recommendations[1]);
+        var rows = await RowsAsync();
+
+        await ShouldBeRefusedAsync(await LinkAsync(token, existing, forNew), "RecommendationId", OwnRecommendationMessage);
+        await ShouldBeRefusedAsync(
+            await AssignAsync(token, existing, balanced, forNew), "RecommendationId", OwnRecommendationMessage);
+        (await RowsAsync()).ShouldBe(rows);
+
+        await LinkAsync(token, existing, keep).ShouldBeAsync(HttpStatusCode.NoContent);
+        await LinkAsync(token, opened, forNew).ShouldBeAsync(HttpStatusCode.NoContent);
+        (await StatusAsync(token, existing)).ShouldBe("Follows");
+        (await StatusAsync(token, opened)).ShouldBe("Follows");
+
+        // The record says what to do with the account, so this sentence comes before the one of an account that holds it.
+        await ShouldBeRefusedAsync(await LinkAsync(token, existing, forNew), "RecommendationId", OwnRecommendationMessage);
+    }
+
+    [Test]
     public async Task ALineThatCannotBeAdded_IsRefusedAtItsField()
     {
         var world = await NominatedWorld.CreateAsync();
@@ -86,11 +149,8 @@ public class LinkAssignmentAdviceTests : TestBase
             await LinkAsync(token, account, adviceNote: new string('a', 1001)),
             "AdviceNote",
             "AdviceNote must be at most 1000 characters.");
-        foreach (var recommendation in new[] { Guid.NewGuid(), taken.Recommendation })
-        {
-            await ShouldBeRefusedAsync(
-                await LinkAsync(token, account, recommendation), "RecommendationId", RecommendationMessage);
-        }
+        await ShouldBeRefusedAsync(await LinkAsync(token, account, Guid.NewGuid()), "RecommendationId", RecommendationMessage);
+        await ShouldBeRefusedAsync(await LinkAsync(token, account, taken.Recommendation), "RecommendationId", HeldMessage);
 
         await Send(HttpMethod.Post, $"{PathOf(account)}/advice", token, new { adviceNote = Note, accountId = account })
             .ShouldBeAsync(HttpStatusCode.BadRequest);

@@ -3,7 +3,7 @@ title: Adviser Portal — Portfolios
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-12-23
+updated: 2026-12-24
 related:
   - README.md
   - frontend-conventions.md
@@ -192,7 +192,7 @@ By [adviser-portal-advice-records.md](adviser-portal-advice-records.md) ("The ad
 
 | ID | Behaviour |
 | --- | --- |
-| P27 | The Assign control (P5, P13) has, under the portfolio select, the field "Advice it follows": the recommendations of the Customer's given advice records in force that are for this account or for a new account, and "No advice" with an optional reason. With nothing chosen the assign sends `portfolioId` alone, as before. |
+| P27 | The Assign control (P5, P13) has, under the portfolio select, the field "Advice it follows": the recommendations of the Customer's given advice records in force that are for this account or for a new account, and "No advice" with an optional reason. A record that has a recommendation for this account offers that one alone ([adviser-portal-advice-records.md](adviser-portal-advice-records.md) AR17). With nothing chosen the assign sends `portfolioId` alone, as before. |
 | P28 | While the Tenant's `advice.assignmentNeedsAdvice` is `true`, the control says what the firm asks for, does not offer "No advice", and disables Assign until a recommendation is chosen. A 400 `advice_required` shows the server's detail. |
 | P29 | An assigned account shows the advice link of its assignment in words, with the advice record as a link, the Customer's decision, the note and who named it. "Link advice" names a recommendation or a note for the Active assignment and trades nothing. |
 | P30 | "Earlier assignments", folded shut, lists every assignment the account had: the portfolio, who assigned it and when, how it ended, and its advice link. |
@@ -257,3 +257,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [advice-assignments.md](../features/advice-assignments.md) | The backend of the row above landed. No page rule changed |
 | 2026-12-23 | [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | P27 to P30 landed. The sentence of P23 waits for the cut of the Customer Portal |
 | 2026-12-23 | [customer-portal-advice.md](../customer-portal/customer-portal-advice.md) | P23: the sentence under the description landed, on the create form too (P25) |
+| 2026-12-24 | [advice-assignments.md](../features/advice-assignments.md) R6 | P27: a record that has a recommendation for the account offers that one alone. Accepted and landed |

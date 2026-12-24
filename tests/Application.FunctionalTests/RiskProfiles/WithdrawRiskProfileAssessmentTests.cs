@@ -46,6 +46,26 @@ public class WithdrawRiskProfileAssessmentTests : TestBase
     }
 
     [Test]
+    public async Task AnAssessmentOfAnEarlierVersion_IsWithdrawn_AndRecordedAgainOnThatVersion()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var wrong = await RecordAsync(token, customer, AssessmentBody(Riley));
+        await WriteVersionAsync(world.Tenant.PublicId);
+        await WithdrawAsync(token, customer, wrong, "One answer was entered wrongly.").ShouldBeAsync(HttpStatusCode.NoContent);
+
+        var again = await RecordAsync(token, customer, AssessmentBody(Kiri));
+
+        var profile = await GetAsync(token, Path(customer));
+        profile.GetProperty("currentQuestionnaireVersion").GetInt32().ShouldBe(2);
+        var current = profile.GetProperty("current");
+        current.GetProperty("id").GetGuid().ShouldBe(again);
+        current.GetProperty("questionnaireVersion").GetInt32().ShouldBe(1);
+        current.GetProperty("profile").GetString().ShouldBe("Conservative");
+    }
+
+    [Test]
     public async Task WithEveryAssessmentWithdrawn_ThereIsNoCurrentOne()
     {
         var world = await NominatedWorld.CreateAsync();

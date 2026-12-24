@@ -35,21 +35,23 @@ public class PreviewRiskOutcomeTests : TestBase
     }
 
     [Test]
-    public async Task AfterAWrite_ThePreviewTakesTheNewVersion_AndNoOther()
+    public async Task AfterAWrite_ThePreviewTakesEachVersionOfTheFirm_AndNoOtherNumber()
     {
         var world = await NominatedWorld.CreateAsync();
-        var system = (await AccountHttp.SignInSystemAdmin()).AccessToken;
-        await Send(HttpMethod.Put, QuestionnairePath(world.Tenant.PublicId), system, QuestionnaireBody())
-            .ShouldBeAsync(HttpStatusCode.NoContent);
+        await WriteVersionAsync(world.Tenant.PublicId);
         var token = world.AdviserToken.AccessToken;
 
         (await ReadAsync(await PostAsync(token, world.Tenant.PublicId, Body(2, 3, 1)))).GetRawText().ShouldBe(
             """{"version":2,"score":6,"scoreProfile":"Growth","ceiling":"Defensive","ceilingFrom":[2],"workedOutProfile":"Defensive"}""");
 
-        foreach (var body in new[] { Body(1, Riley), Body(3, 3, 1), Body(null, 3, 1) })
+        // An earlier version is worked out with its own questions, for an assessment of it that is recorded again (R21).
+        (await ReadAsync(await PostAsync(token, world.Tenant.PublicId, Body(1, Riley)))).GetRawText().ShouldBe(RileyOutcome);
+
+        foreach (var body in new[] { Body(3, 3, 1), Body(0, 3, 1), Body(null, 3, 1) })
         {
             var errors = await CustodialHttp.ErrorsAsync(await PostAsync(token, world.Tenant.PublicId, body));
             errors.Keys.ShouldBe(["Version"]);
+            errors["Version"].ShouldBe(["Version must be a version of the firm's risk questionnaire."]);
         }
     }
 
