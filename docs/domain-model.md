@@ -1201,7 +1201,7 @@ Feature spec: [features/advice-review.md](features/advice-review.md) §5. Why th
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `AdviceReviewReason` | Aggregate, none, one or many per Customer | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind; `After(earlier)`, the key of a fact whose earlier reason does not count (advice-review R7); `Close(how, by, at, …)`. Never deleted |
+| `AdviceReviewReason` | Aggregate, none, one or many per Customer | Tenant, Customer, `PublicId`, `Kind`, `FactKey` (`null` for `RaisedByPerson`), the advice record or none, the assignment or none, when, who with the kept name (or nobody), `Note`, the detail of its kind, `Status`, and how it was closed: `ClosedHow`, who with the kept name, when, the advice record or the decision. `Raise…(…)` per kind; `Follow(earlierId)`, the key of a fact whose earlier reason does not count (advice-review R7); `Close(how, by, at, …)`. Never deleted |
 | `AdviceReviewReasonKind` | Enum | `ScheduledReview`, `FactFindChanged`, `RiskProfileChanged`, `RiskProfileAge`, `AssessmentWithdrawn`, `SuitedProfilesChanged`, `PortfolioWeightsChanged`, `AssignedWithoutAdvice`, `AdviceNotInForce`, `RaisedByPerson`. A kind is about a record, an assignment, both or the Customer |
 | `AdviceReviewReasonStatus` | Enum | `Open`, `Closed` |
 | `AdviceReviewClosedHow` | Enum | `NewAdvice`, `AdviceLinked`, `Ended`, `Decision` |
