@@ -96,11 +96,12 @@ public partial class AdviceReviewClosingTests
     {
         var due = await DueAsync();
         await AssignmentAdviceHttp.LinkAsync(due.Token, due.Account, due.Recommendation).ShouldBeAsync(HttpStatusCode.NoContent);
-        await AssignmentAdviceHttp.GivenAsync(due.Token, due.Customer, "Keep", due.Account, null, replaces: due.First);
+        var (later, _) = await AssignmentAdviceHttp.GivenAsync(due.Token, due.Customer, "Keep", due.Account, null, replaces: due.First);
         await CheckAsync(due.Token, due.Customer);
         string[] open = [$"AdviceNotInForce {First}", $"ScheduledReview {Second}"];
         (await OpenAsync(due)).ShouldBe(open);
 
+        await AssignmentAdviceHttp.WithdrawAsync(due.Token, due.Customer, later);
         await AssignmentAdviceHttp.WithdrawAsync(due.Token, due.Customer, due.First);
         (await OpenAsync(due)).ShouldBe(open);
 
