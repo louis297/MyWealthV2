@@ -6,6 +6,7 @@ import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, 
 import { feeUser, json } from "@/test/fees";
 import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
+import { disclosureReads, disclosureWorld } from "@/test/disclosure";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
 const officer = () =>
@@ -171,6 +172,15 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
     expect(within(group).getByRole("link", { name: /^Screening hits/ })).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens /disclosure-statement, the one item of the group Firm setup (adviser-portal-disclosure DS1)", async () => {
+    renderPortal(officer(), appRoutes, "/disclosure-statement", (request) => disclosureReads(disclosureWorld())(request) ?? handler(request));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Disclosure statement" }, { timeout: 3000 })).toBeInTheDocument();
+    const group = await screen.findByRole("group", { name: "Firm setup" });
+    expect(within(group).getAllByRole("link").map((link) => link.textContent)).toEqual(["Disclosure statement"]);
+    expect(within(group).getByRole("link")).toHaveAttribute("aria-current", "page");
+  });
+
   it("opens /advice-reviews, the item Advice reviews of the group Customers and accounts (adviser-portal-advice-records AR38)", async () => {
     renderPortal(officer(), appRoutes, "/advice-reviews", handler);
 
@@ -257,7 +267,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has the items it had", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its ten items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -278,6 +288,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/monitoring-alerts",
       "/suspicion-records",
       "/reliance-arrangements",
+      "/disclosure-statement",
     ]);
   });
 
