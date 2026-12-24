@@ -24,7 +24,8 @@ internal sealed record CurrentAssessment(int Id, Guid PublicId, string Profile, 
 internal static class AdviceReviewReader
 {
     /// <summary>R6: the given records of the Customer that no later given record replaces and whose latest decision is not
-    /// <c>Declined</c>.</summary>
+    /// <c>Declined</c>. A declined one that replaces an earlier record is looked at: with neither of the two, nobody would look at
+    /// the advice of the Customer again.</summary>
     public static IQueryable<AdviceRecord> LookedAt(IApplicationDbContext db, int tenantId, int customerId) =>
         db.AdviceRecords.AsNoTracking().Where(record =>
             record.TenantId == tenantId
@@ -32,8 +33,9 @@ internal static class AdviceReviewReader
             && record.Status == AdviceRecordStatus.Given
             && !db.AdviceRecords.Any(later =>
                 later.ReplacesAdviceRecordId == record.Id && later.Status == AdviceRecordStatus.Given)
-            && record.Decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id)
-                .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault() != AdviceOutcome.Declined);
+            && (record.ReplacesAdviceRecordId != null
+                || record.Decisions.OrderByDescending(line => line.RecordedAt).ThenByDescending(line => line.Id)
+                    .Select(line => (AdviceOutcome?)line.Outcome).FirstOrDefault() != AdviceOutcome.Declined));
 
     /// <summary>R11, R33, R37: those records with their days by <paramref name="settings"/>, the one given last first.</summary>
     public static async Task<IReadOnlyList<LookedAtRecord>> RecordsAsync(
