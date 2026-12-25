@@ -89,7 +89,7 @@ public class BankStatementLinesSchemaTests
     [TestCase("[Amount]", "0")]
     [TestCase("[Status]", "7")]
     [TestCase("[Direction]", "2")]
-    [TestCase("[UnmatchedReason]", "16")]
+    [TestCase("[UnmatchedReason]", "17")]
     public async Task ValueOutsideItsCheck_IsRejected(string column, string value)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""

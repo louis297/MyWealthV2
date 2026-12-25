@@ -178,11 +178,11 @@ public class DueDiligenceDecisionSchemaTests
     }
 
     [Test]
-    public async Task AStatementLine_TakesTheReasonCustomerRestricted_AndNot16()
+    public async Task AStatementLine_TakesTheReasonCustomerRestricted_AndNot17()
     {
         (await RunAsync("""
             SELECT COUNT(*) FROM sys.check_constraints
-            WHERE [name] = 'CK_BankStatementLines_UnmatchedReason' AND [definition] LIKE '%15%';
+            WHERE [name] = 'CK_BankStatementLines_UnmatchedReason' AND [definition] LIKE '%16%';
             """)).ShouldBe(1);
     }
 
