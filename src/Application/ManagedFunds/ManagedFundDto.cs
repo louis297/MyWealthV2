@@ -23,6 +23,9 @@ public class ManagedFundDto
 
     public required bool IsActive { get; init; }
 
+    /// <summary>The last day a fund valuation is stored for; <c>null</c> before the first (fund-valuation R27).</summary>
+    public required DateOnly? ValuedThrough { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }

@@ -40,6 +40,7 @@ internal static class ManagedFundReader
             CustodianName = fund.CustodianName,
             Status = fund.Status.ToString(),
             IsActive = fund.IsActive,
+            ValuedThrough = fund.ValuedThrough,
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -66,6 +67,7 @@ internal static class ManagedFundReader
         CustodianName = fund.CustodianName,
         Status = fund.Status.ToString(),
         IsActive = fund.IsActive,
+        ValuedThrough = fund.ValuedThrough,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

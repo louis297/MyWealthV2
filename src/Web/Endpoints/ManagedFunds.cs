@@ -10,10 +10,14 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
+using MyWealthV2.Application.ManagedFunds.Valuations;
+using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuationByDate;
+using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
 
 namespace MyWealthV2.Web.Endpoints;
 
-/// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8).</summary>
+/// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
+/// (docs/features/fund-valuation.md §8).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -27,6 +31,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(CloseManagedFund, "{id}/close").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(ReopenManagedFund, "{id}/reopen").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(OpenFundAccount, "{id}/accounts").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundValuations, "{id}/valuations").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundValuationByDate, "{id}/valuations/{date}").RequireAuthorization(Policies.ManagedFundsRead);
     }
 
     [EndpointSummary("List managed funds")]
@@ -92,5 +98,29 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         var accountId = await sender.Send(command);
         return TypedResults.Created($"/accounts/{accountId}", new CreatedAccountDto(accountId));
+    }
+
+    [EndpointSummary("List the fund valuations of a managed fund")]
+    [EndpointDescription("Returns a paged list of the net asset value of each day of the fund, newest first. from and to are dates (yyyy-MM-dd, inclusive); complete is true or false.")]
+    public static async Task<Ok<PagedList<FundValuationSummaryDto>>> GetFundValuations(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? from = null,
+        string? to = null,
+        string? complete = null,
+        Guid? tenantId = null)
+    {
+        var result = await sender.Send(new GetFundValuationsQuery(id, page, pageSize, from, to, complete, tenantId));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Get the fund valuation of a day")]
+    [EndpointDescription("Returns the net asset value of the fund for one day (yyyy-MM-dd) with its lines: one per fund account, and one per dividend that has gone ex and is not booked. A day that is not stored is 404.")]
+    public static async Task<Ok<FundValuationDto>> GetFundValuationByDate(ISender sender, Guid id, string date, Guid? tenantId = null)
+    {
+        var item = await sender.Send(new GetFundValuationByDateQuery(id, date, tenantId));
+        return TypedResults.Ok(item);
     }
 }
