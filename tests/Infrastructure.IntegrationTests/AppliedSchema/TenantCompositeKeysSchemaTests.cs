@@ -1246,8 +1246,44 @@ public class TenantCompositeKeysSchemaTests
             ReviewRows() + RelianceArrangementRows() + DueDiligenceReviewReasonDetailRow(
                 8, "[VerificationId], [RelianceArrangementId]", "@a_ddverification, @{p}_arrangement")),
         ("FK_DueDiligenceFileExports_RelianceArrangements_TenantId_RelianceArrangementId", "RelianceArrangements",
-            RelianceArrangementRows() + FileExportRow(reliance: "1, @{p}_arrangement, N'Harbour Trustees Limited'"))
+            RelianceArrangementRows() + FileExportRow(reliance: "1, @{p}_arrangement, N'Harbour Trustees Limited'")),
+        ("FK_Accounts_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds", ManagedFundRow("{p}") + """
+            INSERT INTO [Accounts]
+                ([PublicId], [TenantId], [ManagedFundId], [Name], [Type], [CustodyMode], [Status], [Currency], [DepositReference], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @{p}_fund, N'Fund NZD', 2, 1, 0, 'NZD', 'K7M3Q9PXB', SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_ClientMoneyAccounts_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + ClientMoney("@a_tenant", "cma") + """
+            UPDATE [ClientMoneyAccounts] SET [ManagedFundId] = @{p}_fund WHERE [Id] = @cma;
+            """),
+        ("FK_SafekeepingAccounts_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + SafekeepingRow("a") + """
+            UPDATE [SafekeepingAccounts] SET [ManagedFundId] = @{p}_fund WHERE [Id] = @a_safekeeping;
+            """),
+        ("FK_CorporateActionEntitlements_BankStatementLines_TenantId_ReceiptLineId", "BankStatementLines",
+            ClientMoney("@{p}_tenant", "pcma") + """
+            INSERT INTO [BankStatementLines]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
+                 [ReceivedAt], [Status], [Created], [CreatedBy])
+            VALUES (NEWID(), @{p}_tenant, @pcma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 0, 72, 'USD',
+                    SYSDATETIMEOFFSET(), 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @pline int = SCOPE_IDENTITY();
+            INSERT INTO [CorporateActions] ([PublicId], [TenantId], [InstrumentId], [Kind], [RatioNew], [RatioHeld], [ExDate], [Origin], [Status], [EffectiveAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @a_instrument, 0, 2, 1, '2026-12-01', 0, 1, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @action int = SCOPE_IDENTITY();
+            INSERT INTO [CorporateActionEntitlements]
+                ([TenantId], [CorporateActionId], [AccountId], [Status], [ReceiptLineId], [ReceivedAmount])
+            VALUES (@a_tenant, @action, @a_brokerage, 0, @pline, 72);
+            """)
     ];
+
+    /// <summary>An Open managed fund of a tenant in <c>@{prefix}_fund</c> (script 0104).</summary>
+    private static string ManagedFundRow(string prefix) => $"""
+        INSERT INTO [ManagedFunds] ([PublicId], [TenantId], [Name], [BaseCurrency], [StartDate], [Status], [Created], [CreatedBy])
+        VALUES (NEWID(), @{prefix}_tenant, N'Fund', 'NZD', '2027-02-01', 0, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @{prefix}_fund int = SCOPE_IDENTITY();
+
+        """;
 
     /// <summary><see cref="ReviewRows"/> with, for each tenant, a withdrawal (<c>@{prefix}_withdrawal</c>), an in-kind
     /// transfer (<c>@{prefix}_transfer</c>), an alert by hand (<c>@{prefix}_alert</c>) and a suspicion record
@@ -2277,7 +2313,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
