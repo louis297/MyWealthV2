@@ -8,6 +8,8 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
 {
     public void Configure(EntityTypeBuilder<Instrument> builder)
     {
+        // The column comes with the script of fund-units §6.
+        builder.Ignore(instrument => instrument.ManagedFundId);
         builder.ToTable("Instruments");
         builder.Property(instrument => instrument.Symbol).HasMaxLength(32).IsRequired();
         builder.Property(instrument => instrument.Name).HasMaxLength(200).IsRequired();

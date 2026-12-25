@@ -25,6 +25,13 @@ public class Instrument : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>Fund-units R3: the managed fund this Instrument is the unit of; <c>null</c> on every other one. Never
+    /// changes.</summary>
+    public int? ManagedFundId { get; private set; }
+
+    /// <summary>Fund-units R3: the unit of a managed fund, which only its fund issues, cancels, prices and renames.</summary>
+    public bool IsFundUnit => ManagedFundId is not null;
+
     /// <summary>Instrument-tax-attributes R4: the country the issuer is tax resident in, or none.</summary>
     public string? IssuerCountry { get; private set; }
 
@@ -58,6 +65,15 @@ public class Instrument : BaseAuditableEntity
         instrument.AddDomainEvent(new InstrumentCreated(instrument));
         return instrument;
     }
+
+    /// <summary>Fund-units R5: the unit of <paramref name="fund"/>: its name, quoted in its base currency, active, of an
+    /// issuer in New Zealand and <see cref="FifTreatment.NotForeign"/> for <paramref name="taxYear"/>. Raises no event
+    /// (R49).</summary>
+    public static Instrument CreateUnit(ManagedFund fund, string symbol, int taxYear, Guid? publicId = null) =>
+        throw new NotImplementedException();
+
+    /// <summary>Fund-units R5: the name of a unit follows the name of its fund.</summary>
+    public void RenameForFund(string name) => throw new NotImplementedException();
 
     public void Rename(string? name, string? symbol)
     {
@@ -268,6 +284,9 @@ public class Instrument : BaseAuditableEntity
     /// <summary>Portfolio-purpose R5: the message of every refusal of the rows.</summary>
     public const string AssetCategoriesMessage =
         "AssetCategories must list each asset category at most once, each with a whole percentage from 1 to 100, and the percentages must add up to 100.";
+
+    /// <summary>Fund-units R6: the refusal of a rename, a disable and an enable of a unit.</summary>
+    public const string UnitChangedOnFundMessage = "The unit of a managed fund is changed on its fund.";
 
     /// <summary>R9: the first tax year a row may be for, a guard against typing errors.</summary>
     public const int FirstTaxYear = 2008;

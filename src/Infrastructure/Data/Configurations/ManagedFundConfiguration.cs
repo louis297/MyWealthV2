@@ -9,6 +9,9 @@ public class ManagedFundConfiguration : IEntityTypeConfiguration<ManagedFund>
 {
     public void Configure(EntityTypeBuilder<ManagedFund> builder)
     {
+        // The columns come with the script of fund-units §6.
+        builder.Ignore(fund => fund.LaunchPrice);
+        builder.Ignore(fund => fund.PricedThrough);
         builder.ToTable("ManagedFunds");
         builder.Property(fund => fund.PublicId).IsRequired();
         builder.Property(fund => fund.Name).HasMaxLength(ManagedFund.NameMaxLength).IsRequired();
