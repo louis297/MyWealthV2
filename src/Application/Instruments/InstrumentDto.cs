@@ -21,6 +21,11 @@ public sealed class InstrumentDto
     /// <summary>Simulated instruments R6: the connection that serves the symbol, or <c>null</c>.</summary>
     public string? MarketDataConnection { get; init; }
 
+    /// <summary>Fund-units R5: the managed fund the Instrument is the unit of, or <c>null</c>.</summary>
+    public Guid? ManagedFundId { get; init; }
+
+    public string? ManagedFundName { get; init; }
+
     /// <summary>Instrument-tax-attributes R21: the issuer country, or <c>null</c>.</summary>
     public string? IssuerCountry { get; init; }
 

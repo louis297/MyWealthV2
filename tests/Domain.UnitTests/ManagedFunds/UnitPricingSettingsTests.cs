@@ -87,7 +87,7 @@ public class UnitPricingSettingsTests
 
         Should.Throw<DomainException>(() => UnitPricingSettings.First(Fund(), terms));
         Should.Throw<DomainException>(() => UnitPricingSettings.From(Fund(), Monday, terms, Today));
-        Should.Throw<DomainException>(() => pending.Change(Monday, terms, Today));
+        Should.Throw<DomainException>(() => pending.Change(Fund(), Monday, terms, Today));
         (pending.PriceDecimals, pending.UnitDecimals, pending.PriceMoveLimitPercent).ShouldBe((4, 4, 5m));
     }
 
@@ -117,11 +117,11 @@ public class UnitPricingSettingsTests
     {
         var row = UnitPricingSettings.From(Fund(), Monday, Terms(), Today);
 
-        row.Change(Monday.AddDays(7), Terms(6, 2, 3m, DayOfWeek.Wednesday), Today);
+        row.Change(Fund(), Monday.AddDays(7), Terms(6, 2, 3m, DayOfWeek.Wednesday), Today);
 
         (row.EffectiveFrom, row.PriceDecimals, row.UnitDecimals, row.PriceMoveLimitPercent).ShouldBe((Monday.AddDays(7), 6, 2, 3m));
         row.PricingWeekdays.Days.ShouldBe([DayOfWeek.Wednesday]);
-        Should.Throw<DomainException>(() => row.Change(Today, Terms(), Today)).Message.ShouldBe("EffectiveFrom must be after today (UTC).");
+        Should.Throw<DomainException>(() => row.Change(Fund(), Today, Terms(), Today)).Message.ShouldBe("EffectiveFrom must be after today (UTC).");
         row.EffectiveFrom.ShouldBe(Monday.AddDays(7));
         Should.NotThrow(() => row.EnsurePending(Today));
     }
@@ -132,9 +132,9 @@ public class UnitPricingSettingsTests
         var first = UnitPricingSettings.First(Fund(), Terms());
         var reached = UnitPricingSettings.From(Fund(), Monday, Terms(), Today);
 
-        Should.Throw<UnitPricingSettingsInEffectException>(() => first.Change(Monday, Terms(), Today));
+        Should.Throw<UnitPricingSettingsInEffectException>(() => first.Change(Fund(), Monday, Terms(), Today));
         Should.Throw<UnitPricingSettingsInEffectException>(() => first.EnsurePending(Today));
-        Should.Throw<UnitPricingSettingsInEffectException>(() => reached.Change(Monday.AddDays(9), Terms(), Monday));
+        Should.Throw<UnitPricingSettingsInEffectException>(() => reached.Change(Fund(), Monday.AddDays(9), Terms(), Monday));
         Should.Throw<UnitPricingSettingsInEffectException>(() => reached.EnsurePending(Monday));
     }
 
@@ -165,5 +165,20 @@ public class UnitPricingSettingsTests
         var weekly = UnitPricingSettings.First(Fund(), Terms(days: DayOfWeek.Sunday));
         Enumerable.Range(0, 7).Select(offset => weekly.IsPricingDay(Monday.AddDays(offset)))
             .ShouldBe([false, false, false, false, false, false, true]);
+    }
+
+    /// <summary>R8, R9: a pricing day with no unit on issue is priced at the launch price, so the launch price must still be
+    /// above 0 at the decimals of every row.</summary>
+    [Test]
+    public void ARow_AtWhoseDecimalsTheLaunchPriceIs0_IsRefused()
+    {
+        var fund = Fund();
+        fund.SetUpUnit(0.04m, 4);
+        const string message = "The launch price of the fund rounds to 0 at this number of decimal places.";
+
+        Should.Throw<DomainException>(() => UnitPricingSettings.From(fund, Monday, Terms(priceDecimals: 1), Today)).Message.ShouldBe(message);
+        var row = UnitPricingSettings.From(fund, Monday, Terms(priceDecimals: 2), Today);
+        Should.Throw<DomainException>(() => row.Change(fund, Monday, Terms(priceDecimals: 0), Today)).Message.ShouldBe(message);
+        (row.PriceDecimals, fund.HasLaunchPriceAt(2), fund.HasLaunchPriceAt(1)).ShouldBe((2, true, false));
     }
 }

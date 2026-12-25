@@ -237,6 +237,10 @@ public class ManagedFund : BaseAuditableEntity
         PricedThrough = day;
     }
 
+    /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
+    /// <paramref name="priceDecimals"/>.</summary>
+    public bool HasLaunchPriceAt(int priceDecimals) => throw new NotImplementedException();
+
     /// <summary>Fund-units R8: the refusal of a launch price, or none.</summary>
     public static string? LaunchPriceRefusal(decimal launchPrice, int priceDecimals) =>
         launchPrice is > 0m and <= MaxLaunchPrice && decimal.Round(launchPrice, priceDecimals) == launchPrice

@@ -17,6 +17,7 @@ public class UnitPricingSettings : BaseAuditableEntity
     public const string UnitDecimalsMessage = "UnitDecimals must be a whole number from 0 to 8.";
     public const string PriceMoveLimitMessage = "PriceMoveLimitPercent must be above 0 and at most 100, with at most 2 decimal places.";
     public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
+    public const string LaunchPriceLostMessage = "The launch price of the fund rounds to 0 at this number of decimal places.";
 
     private UnitPricingSettings()
     {
@@ -54,8 +55,8 @@ public class UnitPricingSettings : BaseAuditableEntity
     /// <summary>R11: the first row, or one whose first day is on or before <paramref name="today"/>.</summary>
     public bool IsInEffect(DateOnly today) => EffectiveFrom is not { } from || from <= today;
 
-    /// <summary>R11: replaces the whole of a pending row.</summary>
-    public void Change(DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today)
+    /// <summary>R11: replaces the whole of a pending row of <paramref name="fund"/>.</summary>
+    public void Change(ManagedFund fund, DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today)
     {
         EnsurePending(today);
         EnsureAfterToday(effectiveFrom, today);

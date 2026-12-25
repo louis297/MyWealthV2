@@ -10,6 +10,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuationByDate;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
@@ -17,7 +18,7 @@ using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
 namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
-/// (docs/features/fund-valuation.md §8).</summary>
+/// (docs/features/fund-valuation.md §8), and the unit of a fund with its pricing settings (docs/features/fund-units.md §8).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -33,6 +34,12 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(OpenFundAccount, "{id}/accounts").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundValuations, "{id}/valuations").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundValuationByDate, "{id}/valuations/{date}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(SetUpFundUnit, "{id}/unit").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPricingSettings, "{id}/unit-pricing-settings").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(AddUnitPricingSettings, "{id}/unit-pricing-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPricingSettingsById, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -122,5 +129,58 @@ public class ManagedFunds : IEndpointGroup
     {
         var item = await sender.Send(new GetFundValuationByDateQuery(id, date, tenantId));
         return TypedResults.Ok(item);
+    }
+    [EndpointSummary("Set up the units of a managed fund")]
+    [EndpointDescription("Creates the unit Instrument of an Open fund, with its launch price and the first row of the pricing settings. A missing setting takes its starting value. Once per fund: the symbol and the launch price never change. TenantAdmin only.")]
+    public static async Task<Created<CreatedFundUnitDto>> SetUpFundUnit(ISender sender, Guid id, SetUpFundUnitCommand command)
+    {
+        command.FundId = id;
+        var instrumentId = await sender.Send(command);
+        return TypedResults.Created($"/instruments/{instrumentId}", new CreatedFundUnitDto(instrumentId));
+    }
+
+    [EndpointSummary("List the pricing settings of a managed fund")]
+    [EndpointDescription("Returns every row of the pricing settings of the fund: the first row, which has no effectiveFrom, then by effectiveFrom. A fund with no unit has none.")]
+    public static async Task<Ok<PagedList<UnitPricingSettingsDto>>> GetUnitPricingSettings(ISender sender, Guid id, int page = 1, int pageSize = 20)
+    {
+        var result = await sender.Send(new GetUnitPricingSettingsQuery(id, page, pageSize));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Add pricing settings to a managed fund")]
+    [EndpointDescription("Adds a row of pricing settings from a day after today (UTC). The body carries the whole row. TenantAdmin only.")]
+    public static async Task<Created<CreatedUnitPricingSettingsDto>> AddUnitPricingSettings(
+        ISender sender, Guid id, AddUnitPricingSettingsCommand command)
+    {
+        command.FundId = id;
+        var settingsId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/unit-pricing-settings/{settingsId}", new CreatedUnitPricingSettingsDto(settingsId));
+    }
+
+    [EndpointSummary("Get one row of the pricing settings of a managed fund")]
+    [EndpointDescription("Returns one row of the pricing settings by PublicId, with its state: InEffect or Pending.")]
+    public static async Task<Ok<UnitPricingSettingsDto>> GetUnitPricingSettingsById(ISender sender, Guid id, Guid settingsId)
+    {
+        var item = await sender.Send(new GetUnitPricingSettingsByIdQuery(id, settingsId));
+        return TypedResults.Ok(item);
+    }
+
+    [EndpointSummary("Change pending pricing settings of a managed fund")]
+    [EndpointDescription("Replaces the whole of a row that has not reached its first day. A row in effect is 409 unit_pricing_settings_in_effect. TenantAdmin only.")]
+    public static async Task<NoContent> ChangeUnitPricingSettings(
+        ISender sender, Guid id, Guid settingsId, ChangeUnitPricingSettingsCommand command)
+    {
+        command.FundId = id;
+        command.SettingsId = settingsId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete pending pricing settings of a managed fund")]
+    [EndpointDescription("Deletes a row that has not reached its first day. A row in effect is 409 unit_pricing_settings_in_effect. TenantAdmin only.")]
+    public static async Task<NoContent> DeleteUnitPricingSettings(ISender sender, Guid id, Guid settingsId)
+    {
+        await sender.Send(new DeleteUnitPricingSettingsCommand(id, settingsId));
+        return TypedResults.NoContent();
     }
 }
