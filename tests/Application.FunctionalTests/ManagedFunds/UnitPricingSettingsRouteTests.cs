@@ -212,6 +212,37 @@ public class UnitPricingSettingsRouteTests : TestBase
         }
     }
 
+    /// <summary>R1: a <c>tenantId</c> in a query or a body is refused on every route of the unit and its settings.</summary>
+    [Test]
+    public async Task ACallerOfATenant_NamesNoTenant()
+    {
+        var world = await FundWorld.ForAsync("North Advisory", "north-advisory");
+        var tenantId = world.Tenant.PublicId;
+        const string message = "TenantId cannot be set.";
+        await FundHttp.ShouldRefuseAsync(await FundUnitHttp.PostAsync(world.Admin, world.FundId, new { tenantId }), "TenantId", message);
+        await FundUnitHttp.SetUpAsync(world.Admin, world.FundId);
+        var pending = await FundUnitHttp.AddSettingsAsync(world.Admin, world.FundId, Today.AddDays(10));
+        var rowVersion = (await ItemAsync(world, pending)).GetProperty("rowVersion").GetString();
+
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostSettingsAsync(world.Admin, world.FundId, Today.AddDays(20), new { tenantId }), "TenantId", message);
+        await FundHttp.ShouldRefuseAsync(await PutAsync(world, pending, Today.AddDays(20), rowVersion, new { tenantId }), "TenantId", message);
+        var query = $"?tenantId={tenantId}";
+        await FundHttp.ShouldRefuseAsync(
+            await TenantHttp.Send(HttpMethod.Delete, FundUnitHttp.SettingsPath(world.FundId, pending) + query, world.Admin), "TenantId", message);
+        foreach (var path in new[] { FundUnitHttp.SettingsPath(world.FundId), FundUnitHttp.SettingsPath(world.FundId, pending) })
+        {
+            foreach (var token in new[] { world.Admin, world.Officer })
+            {
+                await FundHttp.ShouldRefuseAsync(await TenantHttp.Send(HttpMethod.Get, path + query, token), "TenantId", message);
+            }
+
+            (await TenantHttp.Send(HttpMethod.Get, path + query, world.System)).StatusCode.ShouldBe(HttpStatusCode.OK, path);
+        }
+
+        (await FundUnitHttp.SettingsAsync(world.Admin, world.FundId)).Count.ShouldBe(2);
+    }
+
     private static string Day(int fromToday) => Today.AddDays(fromToday).ToString("yyyy-MM-dd");
 
     private static Task<HttpResponseMessage> PutAsync(FundWorld world, Guid id, DateOnly effectiveFrom, string? rowVersion, object? with = null)
