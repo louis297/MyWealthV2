@@ -147,6 +147,22 @@ public class ManagedFundTests
         fund.Name.ShouldBe("North Balanced Fund");
     }
 
+    /// <summary>A fund is valued from its start day also while it has no account (fund-valuation R5).</summary>
+    [Test]
+    public void Change_RejectsANewStartDay_OnceTheFundIsValued_AndTakesTheOtherFields()
+    {
+        var fund = Opened();
+        fund.MarkValued(StartDate);
+
+        Should.Throw<ManagedFundStartDateException>(
+                () => fund.Change("Other", StartDate.AddDays(1), null, null, hasAccount: false, Today))
+            .Message.ShouldBe("The start day cannot change once the fund has been valued.");
+        (fund.Name, fund.StartDate).ShouldBe(("North Balanced Fund", StartDate));
+
+        fund.Change("Other", StartDate, null, null, hasAccount: false, Today);
+        (fund.Name, fund.ValuedThrough).ShouldBe(("Other", StartDate));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void Change_KeepsAStartDayThatHasPassed(bool hasAccount)

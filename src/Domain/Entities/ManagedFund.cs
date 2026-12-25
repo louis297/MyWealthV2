@@ -15,6 +15,7 @@ public class ManagedFund : BaseAuditableEntity
 
     public const string StartDateInThePastMessage = "StartDate cannot be in the past.";
     public const string StartDateFixedMessage = "The start day cannot change once the fund has an account.";
+    public const string StartDateValuedMessage = "The start day cannot change once the fund has been valued.";
     public const string ClosedMessage = "The fund is closed.";
     public const string OpenAccountMessage = "Close the accounts of the fund first.";
 
