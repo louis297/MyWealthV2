@@ -754,7 +754,7 @@ Types in `src/Domain/Valuations` and `src/Domain/Entities`. No domain event: a s
 | --- | --- | --- |
 | `StoredValuation` | Entity | The valuation of one Account for one day as the run stored it (a Custodial account for a final day, an External account for a closed day): day, the Account's currency, `Cash`, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`, the run that stored it, `ValuedAt` and its lines. `From(tenantId, accountId, valuation, runId, at)` copies an `AccountValuation` (§8.22); no method changes one. `long` id, no audit columns |
 | `StoredValuationLine` | Entity | One line of the valuation: Instrument, quantity, ledger quantity, status, the price row (amount, currency, date, source), market value, the rate row (rate, date, source), value, and the cost status, cost, cost currency, average cost and unrealised gain; a line stored before [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) is `NotRecorded` |
-| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once |
+| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once. With the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, and `Complete(counts, at)` takes them (§8.50; accepted 2026-12-25, not landed) |
 | `ValuationRunTrigger` | Enum | `Scheduled`, `Manual` |
 | `ValuationRules.LastFinalDay` | Static | `today` minus 2 days: the latest day a stored valuation may be made for |
 | `ValuationRules.FirstDay`, `ValuationRules.LastDay` | Static | The first and the last day of an Account for a run through a date, by custody mode: a Custodial account from the day of `Created`, through the date or the day its closure completed; an External account from the earlier of the day of `Created` and of its earliest `bookedAt`, through the earlier of the date and the close date (none with no close date), and a Closed one not after the day of its latest `bookedAt` ([features/closed-day-valuations.md](features/closed-day-valuations.md) R4, R5). They read no clock and no store |
@@ -1246,7 +1246,7 @@ Feature spec: [features/managed-funds.md](features/managed-funds.md) §5, with [
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `ManagedFund` | Aggregate | Tenant, `Name`, `BaseCurrency`, `StartDate` (`DateOnly`), `SupervisorName?`, `CustodianName?`, `Status`, derived `IsActive`, `RowVersion`. `Open(tenantId, name, baseCurrency, startDate, supervisorName, custodianName)`; `Change(name, startDate, supervisorName, custodianName, hasAccount)`: the start day changes only while the fund has no account, and the base currency never; `Close(hasOpenAccount)`, refused while an account of the fund is Open; `Reopen()`. Close and reopen are idempotent. Never deleted |
+| `ManagedFund` | Aggregate | Tenant, `Name`, `BaseCurrency`, `StartDate` (`DateOnly`), `SupervisorName?`, `CustodianName?`, `Status`, derived `IsActive`, `RowVersion`. `Open(tenantId, name, baseCurrency, startDate, supervisorName, custodianName)`; `Change(name, startDate, supervisorName, custodianName, hasAccount)`: the start day changes only while the fund has no account, and the base currency never; `Close(hasOpenAccount)`, refused while an account of the fund is Open; `Reopen()`. Close and reopen are idempotent. Never deleted. With the fund valuation it also has `ValuedThrough` (`DateOnly?`) and `MarkValued(day)` (§8.50; accepted 2026-12-25, not landed) |
 | `ManagedFundStatus` | Enum | `Open` (0), `Closed` (1) |
 | `Account` (§8.5) | Aggregate (changed) | The owner: `CustomerId` or `ManagedFundId`. `CreateForFund(…)`, `IsFundAccount`, the plain `Close()` of a fund account |
 | `ClientMoneyAccount` (§8.8), `SafekeepingAccount` (§8.20) | Aggregates (changed) | `ManagedFundId` (`int?`), set on create and never changed. A row with a fund is a fund bank account or a fund safekeeping account |
@@ -1269,6 +1269,33 @@ Invariants:
 - A Closed fund has no Open account.
 
 No domain event is added. `AccountOpened`, `AccountClosed` and `AccountReopened` are raised for a fund account as for any Account. Field rules: [features/managed-funds.md](features/managed-funds.md).
+
+### 8.50 Fund valuation (accepted 2026-12-25, not landed — fund-valuation slice)
+
+Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §5. The stored record of the net asset value of one managed fund for one UTC day, in the fund's base currency: the assets less the liabilities. It reads the stored valuations of the fund's accounts of that day (§8.23) and the dividend entitlements of the fund's accounts (§8.15), and values nothing again. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `FundValuation` | Entity | `TenantId`, `ManagedFundId`, `Date`, `BaseCurrency`, `Assets`, `Liabilities`, `NetAssetValue`, `Complete`, `IncompleteLines`, the run that stored it, `ValuedAt` and its lines. `From(fund, day, lines, runId, at)` works out the totals; there is no other way to build one and no method changes one. `long` id, no audit columns, as `StoredValuation` |
+| `FundValuationLine` | Entity | `Kind`, `AccountId`, the stored valuation it read (`StoredValuationId?`) or the entitlement it read (`CorporateActionEntitlementId?`), `Currency`, `Amount`, `Status`, the rate row (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, fold)`. Its side is derived from its kind |
+| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) |
+| `FundValuationLineSide` | Enum | `Asset` (0), `Liability` (1). Not stored. No kind of liability exists yet |
+| `FundValuationLineStatus` | Enum | `Counted` (0), `NoRate` (1), `StaleRate` (2) |
+| `FundValuationRules` | Static | `Fold(amount, currency, baseCurrency, rateRow?, day)`: the same currency or an amount of 0 is counted with no rate; no row is `NoRate`; a row more than `ValuationRules.MaxAgeDays` older than the day is `StaleRate`; else the value is the amount times the rate, rounded to the decimal places of the base currency, away from zero. `ExDay(corporateAction)`: the `exDate` of a `Manual` dividend, the UTC date of `effectiveAt` of a `Feed` dividend. `CountsOn(entitlement, postedAt?, day)`: the ex day is on or before the day, the entitlement was not posted by the end of the day, and it is not `NotApplied`. No I/O |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null` |
+| `ValuationRun` (§8.23) | Aggregate (changed) | The five counts of the fund step |
+
+Invariants:
+
+- A `(fund, day)` has at most one fund valuation.
+- The fund valuations of a fund cover every day from its start day to `ValuedThrough`, without a gap, and none is after `ValuedThrough`.
+- No fund valuation is of a day after the last final day of the moment it was stored.
+- A line has a `Value` if and only if it is `Counted`. `NetAssetValue` equals `Assets` minus `Liabilities`, and each total is the sum of the values of the `Counted` lines of its side.
+- `Complete` is `true` if and only if `IncompleteLines` is 0.
+- An `Account` line names a stored valuation of the same day and of a fund account of the same fund. A `DividendReceivable` line names an entitlement of a fund account of the same fund. A stored valuation and an entitlement have at most one line in one fund valuation.
+- A fund valuation is never changed.
+
+No domain event: a fund valuation is not posted and nothing listens to it. Field rules: [features/fund-valuation.md](features/fund-valuation.md).
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1438,3 +1465,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-24 | §8.43: `RiskQuestionnaireVersion.TakesAnswersOf`, an earlier version takes answers up to the day in New Zealand on which the next was written ([features/risk-profiles.md](features/risk-profiles.md) R21). §8.45: a recommendation for a new account serves one account at a time ([features/advice-assignments.md](features/advice-assignments.md) R6, R7) |
 | 2026-12-25 | §8.44: `Portfolio` keeps the person who stated its purpose, `PurposeAuthor`. The advice record: a recommendation with the match `NotStated` needs a reason, as one with `NotNamed` does ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20, [features/advice-records.md](features/advice-records.md) R23) |
 | 2026-12-25 | Managed funds (§8.49, with §8.1 to §8.3, §8.5, §8.6, §8.8, §8.9, §8.12, §8.15, §8.20): `ManagedFund` with `ManagedFundStatus`; the owner of an `Account`, a Customer or a managed fund, with `CreateForFund` and `IsFundAccount`; `CustodyPool`, derived; `ManagedFundId` on `ClientMoneyAccount` and `SafekeepingAccount`; the receipt of a fund account's `CorporateActionEntitlement`; `Transaction.PostBankInterest`; the owner rule in `CustodyRules`; the match method `Interest` and the unmatched reason `NoFundAccount`. No domain event. Accepted, not landed ([features/managed-funds.md](features/managed-funds.md), [ADR 0023](adr/0023-accounts-of-a-managed-fund.md)) |
+| 2026-12-25 | Fund valuation (§8.50, with §8.23 and §8.49): `FundValuation` and `FundValuationLine`, with the enums `FundValuationLineKind`, `FundValuationLineSide` and `FundValuationLineStatus`, and `FundValuationRules`; `ValuedThrough` and `MarkValued` on `ManagedFund`; five counts more on `ValuationRun`. No domain event. Accepted, not landed ([features/fund-valuation.md](features/fund-valuation.md)) |

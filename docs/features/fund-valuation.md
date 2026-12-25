@@ -1,6 +1,6 @@
 ---
 title: "Fund valuation: the net asset value of a day"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-25
@@ -45,7 +45,7 @@ It is a figure and nothing more. A fund has no units and no price (MF3), nobody 
 
 New: the tables `FundValuations` and `FundValuationLines`, one column on `ManagedFunds` and five on `ValuationRuns` (one script); a second step of the valuation run; two routes under `/managed-funds/{id}/valuations`; two glossary terms. No permission, problem code, domain event, outbox event, port, job, queue, AppHost resource or setting. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review`.** It is not a build contract. The twenty points of §11 wait for confirmation, and with them the answers Q6 and Q7 of the roadmap, which are not confirmed. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-25, and with them the answer Q6 of the roadmap, and Q7 as this spec refines it. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec says that a figure of the platform is the net asset value of a registered scheme, that the way the platform values assets is the methodology of a fund's governing document, or that a firm which uses it meets the law (roadmap P9). §11 names what was read.
 
@@ -559,9 +559,9 @@ Not read for this spec: section 135 of the Financial Markets Conduct Act 2013 ag
 
 Nothing read says when a dividend becomes an asset of a fund, or that accrued interest must be in a net asset value. R10 and R9 are the platform's choices, and a fund whose governing document says otherwise cannot state it here.
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. Points 1 and 2 are answers of the roadmap's §8, which are not confirmed.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-25, with the acceptance. Points 1 and 2 are answers of the roadmap's §8, confirmed with them: Q6 as the roadmap has it, Q7 as point 2 refines it.
 
 1. **The net asset value reads the stored valuations, two days after the day** (R3; roadmap Q6). Recommended: as the roadmap. Every input is then a row that no longer changes. Alternative: a valuation of its own on the next day, from rows that can still change, which gives a price a day sooner and a second figure for the same assets.
 2. **A fund valuation for every calendar day; the valuation days are MF3's setting** (R4; refines roadmap Q7, which makes the valuation days a setting of this item and stores a net asset value for those days only). Recommended: every day. A stored valuation of each fund account exists for every day, so the figure costs nothing and no day is missing. The fee of MF5 is by the calendar day on the value of the day, the income of MF8 is by the day, and the limits of MF12 are checked each day; each then reads one row. A dated setting that is never changed once in effect is needed where people deal, which is the price. Alternative: as the roadmap, a setting of the fund that starts with Monday to Friday and a row for those days only; MF5 then needs a rule for the fee of a Saturday, and a missing row has two meanings.
@@ -584,7 +584,7 @@ Each point states the recommendation, written into the rules above, and the alte
 19. **No page and no seed** (§9). Recommended: as MF1's point 24. MF6 seeds a fund with its pages.
 20. **One spec for MF2.** Recommended: one. It is the smallest item of the order: one algorithm, two tables, two reads.
 
-Two glossary terms are new, in [glossary.md](../glossary.md) as "In review": **Net asset value** and **Fund valuation**.
+Two glossary terms are new, in [glossary.md](../glossary.md): **Net asset value** and **Fund valuation**.
 
 ### Found while writing
 
@@ -600,6 +600,19 @@ Two glossary terms are new, in [glossary.md](../glossary.md) as "In review": **N
 - **The Regulations ask for the average net asset value "as at the end of every valuation period"** (Schedule 4 clause 1(2)). With a row for every day MF11 can average over the days of the period the fund's governing document names.
 - **`fundsWaiting` has no twin for accounts.** An account never waits for anything. Checked, not changed.
 
+### Found at acceptance
+
+Found on 2026-12-25 while the docs of §12 were changed. Each is written into the doc it belongs to.
+
+- **The new sections.** [domain-model.md](../domain-model.md) §8.50 and [database-design.md](../database-design.md) §11.47. The script is `0105` if no other script is written first; it runs after `0104` of [managed-funds.md](managed-funds.md).
+- **§12 named "Q8 and §7" of the valuation roadmap.** Q8 is a row of its §7; the row of what the plan leaves out is in its §6. Both were changed.
+- **[valuation-run.md](valuation-run.md) R13 says that a stored run "reads local tables only and calls no outside party".** True of the second step too (R22). Not changed.
+- **[valuation-run.md](valuation-run.md) §1 draws the run as a loop over the Custodial accounts.** The diagram is of the account step and stays; R13 carries the second step.
+- **[valuation-run.md](valuation-run.md) R26 and [valuation-history.md](valuation-history.md) read stored valuations of the accounts of Customers only** ([managed-funds.md](managed-funds.md) R35). Neither reads a fund valuation. Not changed.
+- **[managed-funds.md](managed-funds.md) §5 lists `ManagedFund` without `ValuedThrough`.** Its §5 is the domain of MF1; the field is in §5 here and in [domain-model.md](../domain-model.md) §8.49 and §8.50.
+- **The Back Office page of a valuation run** ([valuation-run.md](valuation-run.md) §9) lists the four counts of a run. It ignores the five new ones until MF6, as §9 says.
+- **[compliance-role.md](compliance-role.md) R9 counts nineteen permissions.** Still nineteen: the two reads take `managed-funds.read`.
+
 Still open, not this slice:
 
 - The unit, the register and the price; the valuation days; what holds a price back and who releases it (MF3)
@@ -613,7 +626,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -621,7 +634,7 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [managed-funds.md](managed-funds.md) | R8 and §8.1: `valuedThrough` on the fund item. R34: the fund valuation is the reader it names. "Still open": the net asset value has a spec. History row |
 | [valuation-run.md](valuation-run.md) | R13: the second step and the five counts. R14: a Tenant with a managed fund gets a run; a failed fund fails the job. R22: the run item. R25: the fund valuation is a reader of the stored valuation of a day. §6: the five columns. History row |
 | [account-valuation.md](account-valuation.md) | R6: for a managed fund the fund valuation counts a dividend that has gone ex; a stored valuation still does not. History row |
-| [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) | Q8 and §7: the understatement is closed for a managed fund by this spec, for a dividend; not for an Account of a Customer |
+| [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) | Q8 (its §7) and §6: the understatement is closed for a managed fund by this spec, for a dividend; not for an Account of a Customer |
 | [dividends.md](dividends.md) | R14, R36: a note that the entitlement of a fund account is read as a line of the fund valuation until it is posted. No rule changes. History row |
 | [corporate-actions.md](corporate-actions.md) | R23: a note that the ex day of a dividend, for a fund valuation, is fund-valuation R10. No rule changes. History row |
 | [compliance-role.md](compliance-role.md) | R12: the two reads are among what `managed-funds.read` opens. No permission is added. History row |
@@ -657,3 +670,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | Date | Change |
 | --- | --- |
 | 2026-12-25 | Written, for review. Twenty points wait for confirmation |
+| 2026-12-25 | Accepted. The twenty points of §11 confirmed as recommended, Q6 and Q7 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11 |

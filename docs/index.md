@@ -45,7 +45,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-25 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
-| 2026-12-25 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | review | features |
+| 2026-12-25 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-25 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
@@ -81,6 +81,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Documentation](README.md) | draft | . |
 | 2026-12-25 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
+| 2026-12-25 | [Historical valuation roadmap](roadmaps/valuation-roadmap.md) | note | roadmaps |
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
@@ -208,7 +209,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
-| 2026-12-05 | [Historical valuation roadmap](roadmaps/valuation-roadmap.md) | note | roadmaps |
 | 2026-12-04 | [Adviser Portal — Accounts list](adviser-portal/adviser-portal-accounts-list.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Control widths](adviser-portal/adviser-portal-control-widths.md) | accepted | adviser-portal |

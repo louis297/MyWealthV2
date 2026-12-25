@@ -38,6 +38,7 @@ related:
   - posting.md
   - leg-accounts.md
   - valuation-run.md
+  - fund-valuation.md
   - account-valuation.md
   - valuation-history.md
   - funds-under-management-report.md
@@ -205,7 +206,7 @@ What the example shows:
 | R5 | **Open a fund.** `POST /managed-funds` (`managed-funds.manage`) with the fields of R4 → 201 `{ "id" }` with `Location`. The fund is `Open`. It has no account, no bank account and no account at a custodian. A body with `status`, `isActive`, `tenantId` or `id` → 400. No `Idempotency-Key`: a repeat is refused by the name. A Tenant needs no setting to have a fund; what stops a fund from holding anything is R12. |
 | R6 | **Change a fund.** `PUT /managed-funds/{id}` (`managed-funds.manage`) with `name`, `startDate`, `supervisorName`, `custodianName` and `rowVersion` → 204. The body is the whole of the four fields: one left out is read as `null`, which is refused for `name` and `startDate`. `startDate` may change only while the fund has no account; with an account, a body whose `startDate` is not the stored one → 400 `errors.StartDate`, `The start day cannot change once the fund has an account.` A body with `baseCurrency` → 400 `errors.BaseCurrency`. A Closed fund → 400 with the message `The fund is closed.` under the empty `errors` key. Missing `rowVersion` → 400; stale → 409 `stale_row_version`. |
 | R7 | **Close and reopen.** `POST /managed-funds/{id}/close` and `…/reopen` (`managed-funds.manage`) with `rowVersion` → 204. A fund has `status` `Open` or `Closed`, and `isActive` follows it, as on an Account (accounts R11). Close is refused while any account of the fund is Open: 400 with the message `Close the accounts of the fund first.` Already in the target state → 204 and nothing written. A fund is never deleted. A Closed fund keeps its accounts, its bank accounts and its history. |
-| R8 | **Reads.** `GET /managed-funds` (`managed-funds.read`) → list envelope, sorted by name, then by the order of opening. Optional `enabledOnly` (`true` = Open only; any value other than `true` or `false` → 400). `page` and `pageSize` as everywhere. `GET /managed-funds/{id}` → the item of §8.1: the fields of R4, `status`, `isActive`, `accounts` (each fund account: `id`, `currency`, `name`, `status`), `bankAccounts` and `safekeepingAccounts` (R17, R18, active and inactive), and `rowVersion`. A list item has no `bankAccounts` and no `safekeepingAccounts`. |
+| R8 | **Reads.** `GET /managed-funds` (`managed-funds.read`) → list envelope, sorted by name, then by the order of opening. Optional `enabledOnly` (`true` = Open only; any value other than `true` or `false` → 400). `page` and `pageSize` as everywhere. `GET /managed-funds/{id}` → the item of §8.1: the fields of R4, `status`, `isActive`, `accounts` (each fund account: `id`, `currency`, `name`, `status`), `bankAccounts` and `safekeepingAccounts` (R17, R18, active and inactive), and `rowVersion`. A list item has no `bankAccounts` and no `safekeepingAccounts`. The item and the list item also carry `valuedThrough`, the last day a fund valuation is stored for, a date or `null` ([fund-valuation.md](fund-valuation.md) R6, R27; accepted 2026-12-25, not landed). |
 | R9 | **Several funds** (roadmap Q25). A Tenant may have any number of funds. Each has its own accounts, its own bank accounts and its own accounts at a custodian, and shares none with another fund. A fund has one investor class; the model has no class. |
 
 ### 4.3 Fund accounts
@@ -281,7 +282,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R34 | **A fund account is valued.** The valuation run values a fund account as any Account of the Tenant, from the day it was opened, and stores its valuation of each day (valuation-run R2, R5, R8, R13). `valuedThrough` moves as on any account. This is what MF2 reads. The valuation of a day (`GET /accounts/{id}/valuation`) and the stored valuations are read within R13. |
+| R34 | **A fund account is valued.** The valuation run values a fund account as any Account of the Tenant, from the day it was opened, and stores its valuation of each day (valuation-run R2, R5, R8, R13). `valuedThrough` moves as on any account. This is what the fund valuation reads: the valuation run, as a second step, folds the stored valuations of a fund's accounts of a day into the net asset value of the fund ([fund-valuation.md](fund-valuation.md) R3, R8, R22; accepted 2026-12-25, not landed). The valuation of a day (`GET /accounts/{id}/valuation`) and the stored valuations are read within R13. |
 | R35 | **A fund account is in no figure about Customers.** Each row reads the Custodial accounts of Customers only, or starts from a Customer; a fund account is never in it, whoever asks. A test proves each row with a fund account that holds cash and a holding in the Tenant. |
 
 | Figure or run | Rule that is read again |
@@ -443,6 +444,7 @@ The fund item, `GET /managed-funds/{id}`:
   "custodianName": "Harbour Custody Nominees Limited",
   "status": "Open",
   "isActive": true,
+  "valuedThrough": null,
   "accounts": [
     { "id": "<account publicId>", "currency": "NZD", "name": "North Balanced Fund NZD", "status": "Open" },
     { "id": "<account publicId>", "currency": "USD", "name": "North Balanced Fund USD", "status": "Open" }
@@ -656,7 +658,7 @@ Found on 2026-12-25 while the docs of §12 were changed. Each is written into th
 
 Still open, not this slice:
 
-- The net asset value, the units and the price (MF2, MF3)
+- The units and the price (MF3). The net asset value has a spec: [fund-valuation.md](fund-valuation.md) (accepted 2026-12-25, not landed)
 - Money between a Customer and a fund, and what a deposit by reference is once a fund has units (MF4)
 - Any payment out of a fund's bank account other than a trade settlement (MF4, MF5, MF9)
 - The management fee, and whether the firm charges a fund for its trades (MF5)
@@ -749,3 +751,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | --- | --- |
 | 2026-12-25 | Written, for review. Twenty-six points wait for confirmation |
 | 2026-12-25 | Accepted. The twenty-six points of §11 confirmed as recommended; ADR 0023 accepted; the docs of §12 changed. "Found at acceptance" added to §11 |
+| 2026-12-25 | [fund-valuation.md](fund-valuation.md) accepted: R8 and §8.1, `valuedThrough` on the fund item. R34: the fund valuation is the reader it names. "Still open": the net asset value has a spec. Accepted, not landed |
