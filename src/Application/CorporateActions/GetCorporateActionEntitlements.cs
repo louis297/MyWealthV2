@@ -13,9 +13,15 @@ public sealed class CorporateActionEntitlementDto
 
     public required string AccountName { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>The Customer of the Account; both null on a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
 
-    public required string CustomerName { get; init; }
+    public required string? CustomerName { get; init; }
+
+    /// <summary>The managed fund that owns the Account; both null on an Account of a Customer.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Status { get; init; }
 
@@ -98,18 +104,14 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await (
                 from entitlement in query
-                join account in db.Accounts.AsNoTracking() on entitlement.AccountId equals account.Id
-                join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
+                join owned in OwnedAccount.Query(db) on entitlement.AccountId equals owned.Account.Id
                 join transaction in db.Transactions.AsNoTracking() on entitlement.TransactionId equals transaction.Id into postings
                 from transaction in postings.DefaultIfEmpty()
                 orderby entitlement.AccountId
                 select new
                 {
                     entitlement,
-                    AccountId = account.PublicId,
-                    AccountName = account.Name,
-                    CustomerId = customer.PublicId,
-                    CustomerName = customer.Name,
+                    owned,
                     TransactionId = transaction == null ? (Guid?)null : transaction.PublicId,
                     QuoteCurrency = db.CorporateActions.Where(action => action.Id == entitlement.CorporateActionId)
                         .Join(db.Instruments, action => action.InstrumentId, instrument => instrument.Id, (action, instrument) => instrument.QuoteCurrency)
@@ -123,10 +125,12 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
         {
             Items = rows.Select(row => new CorporateActionEntitlementDto
             {
-                AccountId = row.AccountId,
-                AccountName = row.AccountName,
-                CustomerId = row.CustomerId,
-                CustomerName = row.CustomerName,
+                AccountId = row.owned.Account.PublicId,
+                AccountName = row.owned.Account.Name,
+                CustomerId = row.owned.Customer?.PublicId,
+                CustomerName = row.owned.Customer?.Name,
+                ManagedFundId = row.owned.Fund?.PublicId,
+                ManagedFundName = row.owned.Fund?.Name,
                 Status = row.entitlement.Status.ToString(),
                 Reason = row.entitlement.Reason?.ToString(),
                 QuantityBefore = row.entitlement.QuantityBefore,
