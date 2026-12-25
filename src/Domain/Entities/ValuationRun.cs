@@ -88,7 +88,7 @@ public class ValuationRun : BaseAuditableEntity
         };
     }
 
-    /// <summary>R13 and fund-valuation R22: the run ended with these counts; once.</summary>
+    /// <summary>R13, fund-valuation R22 and fund-units R37: the run ended with these counts; once.</summary>
     public void Complete(ValuationRunCounts counts, DateTimeOffset completedAt)
     {
         ArgumentNullException.ThrowIfNull(counts);
@@ -101,7 +101,10 @@ public class ValuationRun : BaseAuditableEntity
             || counts.AccountsFailed > counts.AccountsProcessed || counts.DaysIncomplete > counts.DaysValued
             || counts.FundsProcessed < 0 || counts.FundsFailed < 0 || counts.FundsWaiting < 0
             || counts.FundDaysValued < 0 || counts.FundDaysIncomplete < 0
-            || counts.FundsFailed + counts.FundsWaiting > counts.FundsProcessed || counts.FundDaysIncomplete > counts.FundDaysValued)
+            || counts.FundsFailed + counts.FundsWaiting > counts.FundsProcessed || counts.FundDaysIncomplete > counts.FundDaysValued
+            || counts.AccountsWaiting < 0 || counts.AccountsFailed + counts.AccountsWaiting > counts.AccountsProcessed
+            || counts.UnitPricesPublished < 0 || counts.UnitPricesHeld < 0
+            || counts.UnitPricesPublished + counts.UnitPricesHeld > counts.FundDaysValued)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -115,6 +118,9 @@ public class ValuationRun : BaseAuditableEntity
         FundsWaiting = counts.FundsWaiting;
         FundDaysValued = counts.FundDaysValued;
         FundDaysIncomplete = counts.FundDaysIncomplete;
+        AccountsWaiting = counts.AccountsWaiting;
+        UnitPricesPublished = counts.UnitPricesPublished;
+        UnitPricesHeld = counts.UnitPricesHeld;
         CompletedAt = completedAt;
     }
 }

@@ -1,6 +1,6 @@
 namespace MyWealthV2.Application.Valuations.Runs;
 
-/// <summary>Valuation-run R22: the run item; a list item carries the same.</summary>
+/// <summary>Valuation-run R22, fund-valuation R22 and fund-units R37: the run item; a list item carries the same.</summary>
 public sealed record ValuationRunDto(
     Guid Id,
     DateOnly ThroughDate,
@@ -16,7 +16,10 @@ public sealed record ValuationRunDto(
     int FundsFailed,
     int FundsWaiting,
     int FundDaysValued,
-    int FundDaysIncomplete);
+    int FundDaysIncomplete,
+    int AccountsWaiting,
+    int UnitPricesPublished,
+    int UnitPricesHeld);
 
 public sealed record ValuationRunPersonDto(Guid Id, string Name);
 

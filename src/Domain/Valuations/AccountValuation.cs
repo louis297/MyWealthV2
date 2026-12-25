@@ -36,7 +36,10 @@ public sealed record AccountValuation(
         var currency = Code(accountCurrency);
         var lines = position.Lines
             .Select(line => WithCost(
-                Value(position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges), line.Cost))
+                Value(
+                    position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges,
+                    fundUnits?.Contains(line.InstrumentId) == true ? ValuationRules.UnitPriceMaxAgeDays : ValuationRules.MaxAgeDays),
+                line.Cost))
             .ToList();
 
         // R16: the totals add the Valued lines only; a line that is not valued is never counted as 0.
@@ -57,7 +60,8 @@ public sealed record AccountValuation(
         IReadOnlyDictionary<string, int> decimalPlaces,
         IReadOnlyDictionary<int, StoredPrice> prices,
         IReadOnlyDictionary<string, StoredRate> rates,
-        IReadOnlyList<BasisChange> basisChanges)
+        IReadOnlyList<BasisChange> basisChanges,
+        int priceMaxAgeDays)
     {
         var quantity = line.LedgerQuantity;
         if (quantity < 0m)
@@ -70,7 +74,7 @@ public sealed record AccountValuation(
             return NotValued(line, quantity, ValuationLineStatus.NoPrice);
         }
 
-        if (!ValuationRules.IsFresh(price.AsOfDate, day))
+        if (!ValuationRules.IsFresh(price.AsOfDate, day, priceMaxAgeDays))
         {
             return NotValued(line, quantity, ValuationLineStatus.StalePrice, price);
         }

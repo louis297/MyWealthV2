@@ -32,13 +32,15 @@ public class StoreFundValuations(
             return StoredFundDays.None;
         }
 
-        var valued = 0;
-        var incomplete = 0;
+        // What the days stored so far add up to.
+        var done = new StoredFundDays(true, 0, 0);
         var day = first;
         while (day <= throughDate)
         {
             FundValuation? stored = null;
+            UnitPrice? price = null;
             var waits = false;
+            var priceIsHeld = false;
             var again = false;
             try
             {
@@ -49,7 +51,9 @@ public class StoreFundValuations(
                     // A retried transaction starts from the database, not from what the failed one left tracked.
                     db.ClearTrackedChanges();
                     stored = null;
+                    price = null;
                     waits = false;
+                    priceIsHeld = false;
                     again = false;
                     await db.LockManagedFundAsync(fundId, token);
                     var locked = await db.ManagedFunds.IgnoreQueryFilters()
@@ -62,7 +66,14 @@ public class StoreFundValuations(
                     }
 
                     // Fund-units R35: the value of a day counts what was dealt at the price of the day before.
-                    if (locked.WaitsForPrice || await StoredValuationsAsync(locked, day, token) is not { } valuations)
+                    if (locked.WaitsForPrice)
+                    {
+                        waits = true;
+                        priceIsHeld = true;
+                        return;
+                    }
+
+                    if (await StoredValuationsAsync(locked, day, token) is not { } valuations)
                     {
                         waits = true;
                         return;
@@ -96,7 +107,7 @@ public class StoreFundValuations(
                     await db.SaveChangesAsync(token);
                     if (locked.HasUnit)
                     {
-                        await pricing.PriceAsync(locked, row, registerDiffers ?? false, at, token);
+                        price = await pricing.PriceAsync(locked, row, registerDiffers ?? false, at, token);
                     }
 
                     stored = row;
@@ -105,13 +116,13 @@ public class StoreFundValuations(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 db.ClearTrackedChanges();
-                return new StoredFundDays(true, valued, incomplete, FailedDay: day, Failure: exception);
+                return done with { FailedDay = day, Failure = exception };
             }
 
             if (waits)
             {
                 db.ClearTrackedChanges();
-                return new StoredFundDays(true, valued, incomplete, WaitsAt: day);
+                return done with { WaitsAt = day, PriceIsHeld = priceIsHeld };
             }
 
             if (again)
@@ -121,15 +132,20 @@ public class StoreFundValuations(
 
             if (stored is not null)
             {
-                valued++;
-                incomplete += stored.Complete ? 0 : 1;
+                done = done with
+                {
+                    Valued = done.Valued + 1,
+                    Incomplete = done.Incomplete + (stored.Complete ? 0 : 1),
+                    PricesPublished = done.PricesPublished + (price?.Status == UnitPriceStatus.Published ? 1 : 0),
+                    PricesHeld = done.PricesHeld + (price?.Status == UnitPriceStatus.Held ? 1 : 0)
+                };
             }
 
             day = day.AddDays(1);
         }
 
         db.ClearTrackedChanges();
-        return new StoredFundDays(true, valued, incomplete);
+        return done;
     }
 
     /// <summary>R5, R6: the day after the valued-through date, or the start day.</summary>
