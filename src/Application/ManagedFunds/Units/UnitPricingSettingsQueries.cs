@@ -33,14 +33,16 @@ public sealed record CreatedUnitPricingSettingsDto(Guid Id);
 
 /// <summary>Fund-units R46: every row of the fund, the first row first, then by its first day.</summary>
 [Authorize(Policy = Policies.ManagedFundsRead)]
-public record GetUnitPricingSettingsQuery(Guid FundId, int Page = 1, int PageSize = 20) : IRequest<PagedList<UnitPricingSettingsDto>>;
+public record GetUnitPricingSettingsQuery(Guid FundId, int Page = 1, int PageSize = 20, Guid? TenantId = null)
+    : IRequest<PagedList<UnitPricingSettingsDto>>;
 
 public class GetUnitPricingSettingsQueryValidator : AbstractValidator<GetUnitPricingSettingsQuery>
 {
-    public GetUnitPricingSettingsQueryValidator()
+    public GetUnitPricingSettingsQueryValidator(ICurrentUser currentUser)
     {
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
+        this.RefuseTenant(query => query.TenantId, currentUser);
     }
 }
 
@@ -71,7 +73,13 @@ public class GetUnitPricingSettingsQueryHandler(IApplicationDbContext db, ICurre
 
 /// <summary>Fund-units R46: one row of the fund.</summary>
 [Authorize(Policy = Policies.ManagedFundsRead)]
-public record GetUnitPricingSettingsByIdQuery(Guid FundId, Guid SettingsId) : IRequest<UnitPricingSettingsDto>;
+public record GetUnitPricingSettingsByIdQuery(Guid FundId, Guid SettingsId, Guid? TenantId = null) : IRequest<UnitPricingSettingsDto>;
+
+public class GetUnitPricingSettingsByIdQueryValidator : AbstractValidator<GetUnitPricingSettingsByIdQuery>
+{
+    public GetUnitPricingSettingsByIdQueryValidator(ICurrentUser currentUser) =>
+        this.RefuseTenant(query => query.TenantId, currentUser);
+}
 
 public class GetUnitPricingSettingsByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetUnitPricingSettingsByIdQuery, UnitPricingSettingsDto>

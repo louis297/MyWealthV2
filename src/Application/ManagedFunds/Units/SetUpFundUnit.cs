@@ -33,6 +33,9 @@ public class SetUpFundUnitCommand : IRequest<Guid>, IUnitPricingTermsInput
     public decimal? PriceMoveLimitPercent { get; init; }
 
     public string? RowVersion { get; init; }
+
+    /// <summary>Present only so that a value for it is refused (R1).</summary>
+    public Guid? TenantId { get; init; }
 }
 
 public sealed record CreatedFundUnitDto(Guid Id);
@@ -43,6 +46,7 @@ public class SetUpFundUnitCommandValidator : AbstractValidator<SetUpFundUnitComm
     {
         // R4: the fund is checked before the fields, so the handler checks the rest in the order of the rule.
         RuleFor(command => command.RowVersion).NotEmpty();
+        this.RefuseTenant(command => command.TenantId);
     }
 }
 

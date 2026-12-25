@@ -130,6 +130,7 @@ public class ManagedFunds : IEndpointGroup
         var item = await sender.Send(new GetFundValuationByDateQuery(id, date, tenantId));
         return TypedResults.Ok(item);
     }
+
     [EndpointSummary("Set up the units of a managed fund")]
     [EndpointDescription("Creates the unit Instrument of an Open fund, with its launch price and the first row of the pricing settings. A missing setting takes its starting value. Once per fund: the symbol and the launch price never change. TenantAdmin only.")]
     public static async Task<Created<CreatedFundUnitDto>> SetUpFundUnit(ISender sender, Guid id, SetUpFundUnitCommand command)
@@ -141,9 +142,10 @@ public class ManagedFunds : IEndpointGroup
 
     [EndpointSummary("List the pricing settings of a managed fund")]
     [EndpointDescription("Returns every row of the pricing settings of the fund: the first row, which has no effectiveFrom, then by effectiveFrom. A fund with no unit has none.")]
-    public static async Task<Ok<PagedList<UnitPricingSettingsDto>>> GetUnitPricingSettings(ISender sender, Guid id, int page = 1, int pageSize = 20)
+    public static async Task<Ok<PagedList<UnitPricingSettingsDto>>> GetUnitPricingSettings(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null)
     {
-        var result = await sender.Send(new GetUnitPricingSettingsQuery(id, page, pageSize));
+        var result = await sender.Send(new GetUnitPricingSettingsQuery(id, page, pageSize, tenantId));
         return TypedResults.Ok(result);
     }
 
@@ -159,9 +161,10 @@ public class ManagedFunds : IEndpointGroup
 
     [EndpointSummary("Get one row of the pricing settings of a managed fund")]
     [EndpointDescription("Returns one row of the pricing settings by PublicId, with its state: InEffect or Pending.")]
-    public static async Task<Ok<UnitPricingSettingsDto>> GetUnitPricingSettingsById(ISender sender, Guid id, Guid settingsId)
+    public static async Task<Ok<UnitPricingSettingsDto>> GetUnitPricingSettingsById(
+        ISender sender, Guid id, Guid settingsId, Guid? tenantId = null)
     {
-        var item = await sender.Send(new GetUnitPricingSettingsByIdQuery(id, settingsId));
+        var item = await sender.Send(new GetUnitPricingSettingsByIdQuery(id, settingsId, tenantId));
         return TypedResults.Ok(item);
     }
 
@@ -178,9 +181,9 @@ public class ManagedFunds : IEndpointGroup
 
     [EndpointSummary("Delete pending pricing settings of a managed fund")]
     [EndpointDescription("Deletes a row that has not reached its first day. A row in effect is 409 unit_pricing_settings_in_effect. TenantAdmin only.")]
-    public static async Task<NoContent> DeleteUnitPricingSettings(ISender sender, Guid id, Guid settingsId)
+    public static async Task<NoContent> DeleteUnitPricingSettings(ISender sender, Guid id, Guid settingsId, Guid? tenantId = null)
     {
-        await sender.Send(new DeleteUnitPricingSettingsCommand(id, settingsId));
+        await sender.Send(new DeleteUnitPricingSettingsCommand(id, settingsId, tenantId));
         return TypedResults.NoContent();
     }
 }

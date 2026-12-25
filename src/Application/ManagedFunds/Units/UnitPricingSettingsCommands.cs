@@ -24,6 +24,9 @@ public class AddUnitPricingSettingsCommand : IRequest<Guid>, IUnitPricingTermsIn
     public decimal? UnitDecimals { get; init; }
 
     public decimal? PriceMoveLimitPercent { get; init; }
+
+    /// <summary>Present only so that a value for it is refused (R1).</summary>
+    public Guid? TenantId { get; init; }
 }
 
 public class AddUnitPricingSettingsCommandValidator : AbstractValidator<AddUnitPricingSettingsCommand>
@@ -33,6 +36,7 @@ public class AddUnitPricingSettingsCommandValidator : AbstractValidator<AddUnitP
         RuleFor(command => command.EffectiveFrom).NotNull();
         RuleFor(command => command).Custom((command, context) =>
             UnitPricingTermsInput.Failures(command, wholeRow: true).ForEach(context.AddFailure));
+        this.RefuseTenant(command => command.TenantId);
     }
 }
 
@@ -74,6 +78,9 @@ public class ChangeUnitPricingSettingsCommand : IRequest, IUnitPricingTermsInput
 
     public decimal? PriceMoveLimitPercent { get; init; }
 
+    /// <summary>Present only so that a value for it is refused (R1).</summary>
+    public Guid? TenantId { get; init; }
+
     public string? RowVersion { get; init; }
 }
 
@@ -84,6 +91,7 @@ public class ChangeUnitPricingSettingsCommandValidator : AbstractValidator<Chang
         RuleFor(command => command.EffectiveFrom).NotNull();
         RuleFor(command => command).Custom((command, context) =>
             UnitPricingTermsInput.Failures(command, wholeRow: true).ForEach(context.AddFailure));
+        this.RefuseTenant(command => command.TenantId);
         RuleFor(command => command.RowVersion).NotEmpty();
     }
 }
@@ -115,7 +123,12 @@ public class ChangeUnitPricingSettingsCommandHandler(IApplicationDbContext db, I
 
 /// <summary>Fund-units R11: deletes a pending row.</summary>
 [Authorize(Policy = Policies.ManagedFundsManage)]
-public record DeleteUnitPricingSettingsCommand(Guid FundId, Guid SettingsId) : IRequest;
+public record DeleteUnitPricingSettingsCommand(Guid FundId, Guid SettingsId, Guid? TenantId = null) : IRequest;
+
+public class DeleteUnitPricingSettingsCommandValidator : AbstractValidator<DeleteUnitPricingSettingsCommand>
+{
+    public DeleteUnitPricingSettingsCommandValidator() => this.RefuseTenant(command => command.TenantId);
+}
 
 public class DeleteUnitPricingSettingsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<DeleteUnitPricingSettingsCommand>
