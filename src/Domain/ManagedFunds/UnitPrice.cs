@@ -98,13 +98,42 @@ public class UnitPrice : BaseAuditableEntity
 
     /// <summary>R22: the move of the price of a published record, else of the price that was worked out; <c>null</c> with no
     /// price before it or no price to compare.</summary>
-    public decimal? MovePercent => throw new NotImplementedException();
+    public decimal? MovePercent => Move(Status == UnitPriceStatus.Published ? Price : WorkedOutPrice);
 
     /// <summary>R30: the move of the stated price.</summary>
-    public decimal? StatedMovePercent => throw new NotImplementedException();
+    public decimal? StatedMovePercent => Move(StatedPrice);
 
     /// <summary>R28: the ways out this record takes now; none unless it is held.</summary>
-    public IReadOnlyList<UnitPriceWayOut> Allowed => throw new NotImplementedException();
+    public IReadOnlyList<UnitPriceWayOut> Allowed
+    {
+        get
+        {
+            if (Status != UnitPriceStatus.Held)
+            {
+                return [];
+            }
+
+            var allowed = new List<UnitPriceWayOut>();
+            if (ReleaseRefusal is null)
+            {
+                allowed.Add(UnitPriceWayOut.Release);
+            }
+
+            if (Basis == UnitPriceBasis.NetAssetValue)
+            {
+                allowed.Add(UnitPriceWayOut.StateValue);
+            }
+
+            allowed.Add(UnitPriceWayOut.PassOver);
+            return allowed;
+        }
+    }
+
+    /// <summary>R29: why the price cannot be released as it was worked out, or none.</summary>
+    private string? ReleaseRefusal =>
+        HoldReasons.HasFlag(UnitPriceHoldReasons.IncompleteValuation) ? IncompleteMessage
+        : HoldReasons.HasFlag(UnitPriceHoldReasons.NoValue) ? NoValueMessage
+        : null;
 
     /// <summary>
     /// R21–R25: the price of the day of <paramref name="valuation"/>, <see cref="UnitPriceStatus.Published"/> or
@@ -114,22 +143,186 @@ public class UnitPrice : BaseAuditableEntity
     /// </summary>
     public static UnitPrice WorkOut(
         ManagedFund fund, FundValuation valuation, decimal unitsOnIssue, UnitPricingSettings settings, UnitPrice? previous,
-        bool registerDiffers, DateTimeOffset at) => throw new NotImplementedException();
+        bool registerDiffers, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(valuation);
+        ArgumentNullException.ThrowIfNull(settings);
+        fund.EnsureHasUnit();
+        if (valuation.ManagedFundId != fund.Id || settings.ManagedFundId != fund.Id || !settings.IsPricingDay(valuation.Date))
+        {
+            throw new DomainException("A unit price is worked out for a pricing day, from the valuation and the settings of its fund.");
+        }
+
+        if (previous is not null
+            && (previous.ManagedFundId != fund.Id || previous.Status != UnitPriceStatus.Published || previous.Date >= valuation.Date))
+        {
+            throw new DomainException("A unit price is compared with a published price of the fund of an earlier day.");
+        }
+
+        var basis = unitsOnIssue == 0m ? UnitPriceBasis.Launch : UnitPriceBasis.NetAssetValue;
+        decimal? workedOut = basis == UnitPriceBasis.Launch
+            ? null
+            : UnitPriceRules.Price(valuation.NetAssetValue, unitsOnIssue, settings.PriceDecimals);
+        var price = new UnitPrice
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Date = valuation.Date,
+            Status = UnitPriceStatus.Held,
+            Basis = basis,
+            FundValuationId = valuation.Id,
+            UnitPricingSettingsId = settings.Id,
+            PriceDecimals = settings.PriceDecimals,
+            UnitsOnIssue = unitsOnIssue,
+            NetAssetValue = valuation.NetAssetValue,
+            WorkedOutPrice = workedOut,
+            PreviousPrice = previous?.Price,
+            PreviousPriceDate = previous?.Date,
+            HoldReasons = UnitPriceRules.HoldReasons(
+                basis, valuation.Complete, workedOut, previous?.Price, settings.PriceMoveLimitPercent, registerDiffers),
+            ValuationRunId = valuation.ValuationRunId,
+            WorkedOutAt = at
+        };
+        if (price.HoldReasons == UnitPriceHoldReasons.None)
+        {
+            price.Publish(workedOut ?? price.LaunchPriceOf(fund), at);
+        }
+
+        return price;
+    }
 
     /// <summary>R29: publishes the price as it was worked out, or the launch price of <paramref name="fund"/>.</summary>
-    public void Release(ManagedFund fund, string reason, int byUserId, DateTimeOffset at) => throw new NotImplementedException();
+    public void Release(ManagedFund fund, string reason, int byUserId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        EnsureHeld();
+        if (ReleaseRefusal is { } refusal)
+        {
+            throw new UnitPriceStatusException(refusal);
+        }
+
+        Decide(UnitPriceDecisionKind.Released, Reason(reason), byUserId, at);
+        ClearStatedValue();
+        Publish(WorkedOutPrice ?? LaunchPriceOf(fund), at);
+    }
 
     /// <summary>R30: puts the net asset value a person states on the held record, in place of an earlier one.
     /// <paramref name="currencyDecimals"/> are those of the base currency.</summary>
-    public void StateValue(decimal netAssetValue, int currencyDecimals, string reason, int byUserId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void StateValue(decimal netAssetValue, int currencyDecimals, string reason, int byUserId, DateTimeOffset at)
+    {
+        EnsureHeld();
+        if (Basis == UnitPriceBasis.Launch)
+        {
+            throw new UnitPriceStatusException(NoUnitOnIssueMessage);
+        }
+
+        if (netAssetValue is <= 0m or > MaxNetAssetValue || decimal.Round(netAssetValue, currencyDecimals) != netAssetValue)
+        {
+            throw new UnitPriceStatedValueException(
+                $"NetAssetValue must be above 0 and at most 99,999,999,999,999.9999, with at most {currencyDecimals} decimal places.");
+        }
+
+        var price = UnitPriceRules.Price(netAssetValue, UnitsOnIssue, PriceDecimals);
+        if (price is <= 0m or > MaxPrice)
+        {
+            throw new UnitPriceStatedValueException(StatedPriceMessage);
+        }
+
+        StatedReason = Reason(reason);
+        StatedNetAssetValue = netAssetValue;
+        StatedPrice = price;
+        StatedByUserId = byUserId;
+        StatedAt = at;
+    }
 
     /// <summary>R30: publishes the price of the stated value; never by the person who stated it.</summary>
-    public void ApproveStatedValue(int byUserId, DateTimeOffset at) => throw new NotImplementedException();
+    public void ApproveStatedValue(int byUserId, DateTimeOffset at)
+    {
+        EnsureHasStatedValue();
+        if (StatedByUserId == byUserId)
+        {
+            throw new UnitPriceStatusException(SecondPersonMessage);
+        }
+
+        Decide(UnitPriceDecisionKind.StatedValueApproved, StatedReason!, byUserId, at);
+        Basis = UnitPriceBasis.StatedValue;
+        Publish(StatedPrice!.Value, at);
+    }
 
     /// <summary>R30: takes the stated value off; the record stays held.</summary>
-    public void WithdrawStatedValue() => throw new NotImplementedException();
+    public void WithdrawStatedValue()
+    {
+        EnsureHasStatedValue();
+        ClearStatedValue();
+    }
 
     /// <summary>R31: the day has no price and never gets one.</summary>
-    public void PassOver(string reason, int byUserId, DateTimeOffset at) => throw new NotImplementedException();
+    public void PassOver(string reason, int byUserId, DateTimeOffset at)
+    {
+        EnsureHeld();
+        Decide(UnitPriceDecisionKind.PassedOver, Reason(reason), byUserId, at);
+        ClearStatedValue();
+        Status = UnitPriceStatus.NotPriced;
+    }
+
+    private void Publish(decimal price, DateTimeOffset at)
+    {
+        Status = UnitPriceStatus.Published;
+        Price = price;
+        PublishedAt = at;
+    }
+
+    private void Decide(UnitPriceDecisionKind kind, string reason, int byUserId, DateTimeOffset at)
+    {
+        DecisionKind = kind;
+        DecisionReason = reason;
+        DecidedByUserId = byUserId;
+        DecidedAt = at;
+    }
+
+    private void ClearStatedValue()
+    {
+        StatedNetAssetValue = null;
+        StatedPrice = null;
+        StatedReason = null;
+        StatedByUserId = null;
+        StatedAt = null;
+    }
+
+    private void EnsureHeld()
+    {
+        if (Status != UnitPriceStatus.Held)
+        {
+            throw new UnitPriceStatusException(NotHeldMessage);
+        }
+    }
+
+    private void EnsureHasStatedValue()
+    {
+        EnsureHeld();
+        if (StatedPrice is null)
+        {
+            throw new UnitPriceStatusException(NoStatedValueMessage);
+        }
+    }
+
+    private decimal? Move(decimal? price) =>
+        price is { } current && PreviousPrice is { } previous ? UnitPriceRules.MovePercent(current, previous) : null;
+
+    /// <summary>R22: the launch price of the fund, rounded to the decimals of the day.</summary>
+    private decimal LaunchPriceOf(ManagedFund fund) =>
+        fund.Id == ManagedFundId && fund.LaunchPrice is { } launchPrice
+            ? decimal.Round(launchPrice, PriceDecimals, MidpointRounding.AwayFromZero)
+            : throw new DomainException("A unit price on the basis Launch takes the launch price of its own fund.");
+
+    /// <summary>R28: trimmed, 1 to 500 characters.</summary>
+    private static string Reason(string reason)
+    {
+        var trimmed = reason?.Trim() ?? string.Empty;
+        return trimmed.Length is >= 1 and <= ReasonMaxLength
+            ? trimmed
+            : throw new DomainException($"Reason must be 1 to {ReasonMaxLength} characters.");
+    }
 }
