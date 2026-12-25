@@ -42,6 +42,8 @@ public class EnableInstrumentCommandHandler(IApplicationDbContext db, ICurrentUs
             throw new ConcurrencyException();
         }
 
+        FundUnitGuard.RefuseChange(instrument);
+
         instrument.Enable();
         await db.SaveChangesAsync(cancellationToken);
     }

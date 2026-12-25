@@ -184,6 +184,7 @@ public class FundUnitRefusalTests : TestBase
         var categories = await InstrumentHttp.Send(HttpMethod.Put, $"/instruments/{unit}/asset-categories", world.Admin, new
         {
             assetCategories = new[] { new { category = "AustralasianEquities", percent = 100 } },
+            assetCategoryNote = (string?)null,
             rowVersion
         });
         categories.StatusCode.ShouldBe(HttpStatusCode.NoContent, await categories.Content.ReadAsStringAsync());

@@ -4,6 +4,7 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -213,6 +214,7 @@ public class RequestAdjustmentCommandHandler(
                                  row => row.PublicId == security.InstrumentId && row.TenantId == tenant.Id,
                                  cancellationToken)
                              ?? throw new NotFoundException("Instrument", security.InstrumentId);
+            FundUnitGuard.Refuse(instrument, nameof(RequestAdjustmentCommand.Security));
             holdingChange = await AdjustmentPosting.HoldingChangeAsync(
                 db, instrument, account.Id, security.QuantityChange, security.CostChange, cancellationToken);
         }

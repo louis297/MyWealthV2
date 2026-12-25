@@ -81,11 +81,14 @@ public class CreateOpeningHoldingsCommandHandler(
             async (scope, token) =>
             {
                 var legs = new List<OpeningSecurityLeg>();
-                foreach (var item in request.Security!)
+                foreach (var (index, item) in request.Security!.Index())
                 {
                     // Holdings R11: a disabled Instrument is refused at Security.
                     var instrument = await scope.ActiveInstrumentAsync(
-                        item.InstrumentId, nameof(CreateOpeningHoldingsCommand.Security), token);
+                        item.InstrumentId,
+                        nameof(CreateOpeningHoldingsCommand.Security),
+                        $"{nameof(CreateOpeningHoldingsCommand.Security)}[{index}].{nameof(item.InstrumentId)}",
+                        token);
                     legs.Add(OpeningSecurityLeg.Create(
                         instrument.Id, item.Quantity, item.Cost!.Value, instrument.QuoteCurrency.Trim()));
                 }

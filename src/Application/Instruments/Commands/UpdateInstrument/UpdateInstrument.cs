@@ -109,6 +109,8 @@ public class UpdateInstrumentCommandHandler(IApplicationDbContext db, ICurrentUs
             throw new ConcurrencyException();
         }
 
+        FundUnitGuard.RefuseChange(instrument);
+
         if (request.Symbol is not null)
         {
             var symbol = request.Symbol.Trim().ToUpperInvariant();

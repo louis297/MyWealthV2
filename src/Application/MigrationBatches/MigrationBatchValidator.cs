@@ -23,7 +23,8 @@ internal sealed record MigrationAccountRow(
     bool HasTransactions);
 
 /// <summary>A holding's or a control total's Instrument (R9, R29).</summary>
-internal sealed record MigrationInstrumentRow(int Id, Guid PublicId, string Symbol, string Name, bool IsActive, string QuoteCurrency);
+internal sealed record MigrationInstrumentRow(
+    int Id, Guid PublicId, string Symbol, string Name, bool IsActive, string QuoteCurrency, bool IsFundUnit);
 
 /// <summary>A statement line that funds the batch (R12).</summary>
 internal sealed record MigrationFundingRow(Guid PublicId, string Currency, decimal Amount, DateOnly ValueDate, string? PayerName, string? Reference);
@@ -74,7 +75,7 @@ internal static class MigrationBatchValidator
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
             .Where(instrument => instrumentIds.Contains(instrument.Id))
             .Select(instrument => new MigrationInstrumentRow(instrument.Id, instrument.PublicId, instrument.Symbol, instrument.Name,
-                instrument.IsActive, instrument.QuoteCurrency))
+                instrument.IsActive, instrument.QuoteCurrency, instrument.ManagedFundId != null))
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var funding = await FundingAsync(db, batch, cancellationToken);
         var restricted = await CustomerRestrictions.RestrictedAmongAsync(
@@ -90,7 +91,7 @@ internal static class MigrationBatchValidator
                 pair.Value.Currency, catalog.TryGet(pair.Value.Currency)?.DecimalPlaces ?? 2,
                 restricted.Contains(pair.Value.CustomerId))),
             instruments.ToDictionary(pair => pair.Key, pair => new MigrationInstrumentState(pair.Value.Id, pair.Value.Symbol,
-                pair.Value.IsActive, pair.Value.QuoteCurrency.Trim())),
+                pair.Value.IsActive, pair.Value.QuoteCurrency.Trim(), pair.Value.IsFundUnit)),
             funding.Select(line => new MigrationCurrencyAmount(line.Currency, line.Amount)).ToList());
         return new MigrationBatchState(accounts, instruments, funding, MigrationBatchValidation.Compute(inputs));
     }

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.MarketData;
@@ -186,6 +187,7 @@ public class CreateCorporateActionCommandHandler(
         var instrument = await db.Instruments.AsNoTracking()
                              .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.PublicId == instrumentId, cancellationToken)
                          ?? throw new NotFoundException("Instrument", instrumentId);
+        FundUnitGuard.Refuse(instrument, nameof(CreateCorporateActionCommand.InstrumentId), FundUnitGuard.CorporateActionMessage);
 
         // R16: a served instrument's corporate actions come from its connection's feed only.
         if (connections.For(instrument.Symbol) is not null)

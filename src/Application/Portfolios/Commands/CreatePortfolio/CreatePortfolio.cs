@@ -2,6 +2,7 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
@@ -141,11 +142,13 @@ public class CreatePortfolioCommandHandler(
         CancellationToken cancellationToken)
     {
         var resolved = new List<(int InstrumentId, decimal TargetWeight)>(lines.Count);
-        foreach (var line in lines)
+        foreach (var (index, line) in lines.Index())
         {
             var instrument = await db.Instruments.SingleOrDefaultAsync(
                 row => row.PublicId == line.InstrumentId && row.TenantId == tenantId,
                 cancellationToken) ?? throw new NotFoundException("Instrument", line.InstrumentId);
+            FundUnitGuard.Refuse(
+                instrument, $"{nameof(CreatePortfolioCommand.Lines)}[{index}].{nameof(line.InstrumentId)}", FundUnitGuard.PortfolioTargetMessage);
             if (!instrument.IsActive)
             {
                 throw new ValidationException([

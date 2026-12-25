@@ -25,9 +25,11 @@ public static class RichSeedTopUp
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        // R2: the prices of every active instrument of tenant demo (rich-seed-outside-development R15).
+        // R2: the prices of every active instrument of tenant demo (rich-seed-outside-development R15), but never of a unit of
+        // a managed fund (fund-units R7).
         var instruments = await db.Instruments.AsNoTracking()
             .Where(instrument => instrument.IsActive
+                && instrument.ManagedFundId == null
                 && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
             .OrderBy(instrument => instrument.Symbol)
             .Select(instrument => new

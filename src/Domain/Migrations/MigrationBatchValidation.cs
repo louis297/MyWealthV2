@@ -137,6 +137,12 @@ public static class MigrationBatchValidation
                     null, null, $"{instrument.Symbol} is disabled.");
             }
 
+            if (instrument.IsFundUnit)
+            {
+                yield return new MigrationIssue(MigrationIssueCode.InstrumentIsFundUnit, account.AccountId, instrument.InstrumentId,
+                    null, null, $"{instrument.Symbol} is a unit of a managed fund, which is issued and cancelled by its fund.");
+            }
+
             if (!string.Equals(instrument.QuoteCurrency, account.Currency, StringComparison.Ordinal))
             {
                 yield return new MigrationIssue(MigrationIssueCode.InstrumentCurrencyMismatch, account.AccountId,
