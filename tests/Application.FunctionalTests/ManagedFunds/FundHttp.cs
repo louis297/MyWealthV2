@@ -59,6 +59,10 @@ internal static class FundHttp
         return json.RootElement.Clone();
     }
 
+    /// <summary>The text of a field; null when it is null or the item has no such field.</summary>
+    public static string? Text(JsonElement item, string field) =>
+        item.TryGetProperty(field, out var value) && value.ValueKind != JsonValueKind.Null ? value.GetString() : null;
+
     /// <summary>The answer is 400 with <paramref name="message"/> as the only message of <paramref name="field"/>.</summary>
     public static async Task ShouldRefuseAsync(HttpResponseMessage response, string field, string message)
     {
