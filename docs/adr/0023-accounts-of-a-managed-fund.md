@@ -23,7 +23,7 @@ related:
 
 # ADR 0023: An Account may belong to a managed fund, and Custodial accounts fall into custody pools
 
-Status: accepted (2026-12-25), together with its first slice, [features/managed-funds.md](../features/managed-funds.md). The slice is accepted and not landed.
+Status: accepted (2026-12-25), together with its first slice, [features/managed-funds.md](../features/managed-funds.md). The slice landed on 2026-12-25.
 
 Questions Q2 and Q3 of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) (step 1, item MF1), and the point of MF1 on the custody mode of a fund's account. Every later item of that roadmap builds on the answer.
 
@@ -77,6 +77,6 @@ An Account belongs to a Customer or to a managed fund, never both, and every Cus
 
 ## Links
 
-- Feature spec: [features/managed-funds.md](../features/managed-funds.md) (`accepted`, 2026-12-25; not landed)
+- Feature spec: [features/managed-funds.md](../features/managed-funds.md) (`accepted`, 2026-12-25; landed 2026-12-25)
 - Plan: [roadmaps/managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), MF1, Q2, Q3
 - Related ADRs: 0020 (custody mode; this ADR adds the owner beside it and does not change it), 0011 (the account container), 0021 (the bank and the custodian behind ports), 0013 (permissions), 0005 (tenancy)

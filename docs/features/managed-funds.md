@@ -76,7 +76,7 @@ It is the pool and nothing more. A fund has no units and no price (MF2, MF3), no
 
 New: the table `ManagedFunds` and columns on four tables (one script); the permissions `managed-funds.read` and `managed-funds.manage`; the routes under `/managed-funds` and under `/tenants/{tenantId}/managed-funds/{fundId}`; one filter on `GET /accounts`; one statement line method and one unmatched reason; five glossary terms. No problem code, domain event, outbox event, port, job, AppHost resource or setting. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty-six points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q2, Q3, Q4, Q20, Q24 and Q25 of the roadmap. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-25), landed 2026-12-25.** It is a build contract. Where the code and its tests are: §13. The twenty-six points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q2, Q3, Q4, Q20, Q24 and Q25 of the roadmap. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec says that a fund on the platform is a registered scheme, that the firm is licensed to manage one, or that a firm which uses the platform meets the law (roadmap P9). §11 names what was read.
 
@@ -356,7 +356,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 
 Every FK is RESTRICT. No back-fill: every existing row has no fund. No table gets a pool column: a pool is read from the fund of the row, or of the bank account, the safekeeping account or the Account the row hangs on.
 
-Script: `database/schema/0104_managed_funds.sql`, or the next free number when it is built.
+Script: `database/schema/0104_managed_funds.sql`.
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -506,7 +506,7 @@ Refusals are ordinary validation (400 with `errors`) except the stale row versio
 | A conversion between two owners; a transfer with a fund account | 400 `errors.ToAccountId` |
 | A hand match of a fund's line to a dividend with no waiting entitlement | 400 `errors.CorporateActionId` |
 | The refusals of R31 | As its table |
-| `fundBankAccountId` with `clientMoneyAccountId`, or `fundSafekeepingAccountId` with `safekeepingAccountId` | 400 at the fund's field |
+| `fundBankAccountId` with `clientMoneyAccountId`, or `fundSafekeepingAccountId` with `safekeepingAccountId` | 400 at the fund's field: `Send clientMoneyAccountId or fundBankAccountId, not both.`, `Send safekeepingAccountId or fundSafekeepingAccountId, not both.` |
 | `rowVersion` not in the body | 400 `errors.RowVersion` |
 | A stale `rowVersion` | 409 `stale_row_version` |
 
@@ -532,27 +532,7 @@ The pages of today read lists that a fund's rows now appear in for a TenantAdmin
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `ManagedFunds`. The change touches shared code that other features call (the scope of an Account, the bank account of an Account, the sums of R35), so the partitions of those features run with it.
-
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `ManagedFunds/ManagedFundTests` | R4, R6, R7: the fields and their bounds; the start day in the past; the start day fixed once there is an account; close with an Open account; idempotent close and reopen |
-| Domain.UnitTests | `Entities/AccountTests` (more cases) | R10, R11: `CreateForFund` makes a `Custodial` `Brokerage` account with a deposit reference and no Customer; `Create` still needs a Customer |
-| Domain.UnitTests | `Custody/CustodyRulesTests`, `Custody/CustodyPoolTests` | R16, R20, R26: two accounts of one fund are one pool; a fund and a Customer are two; two funds are two; an External account has none; the owner rule of a conversion and of a transfer |
-| Application.UnitTests | `ManagedFunds/…ValidatorTests` | Each 400 of §8.2 at its field with its message |
-| Application.FunctionalTests | `ManagedFunds/ManagedFundsTests` | R1 to R9: open, change, close, reopen, list, item; the name twice; each role on each route; no Bearer → 401 not 302; the two-tenant fixture: another Tenant's fund id → 404; a SystemAdmin's list needs `tenantId` |
-| Application.FunctionalTests | `ManagedFunds/FundAccountTests` | R10 to R15: each check of R12 in its order; a second account in a currency; the account item with its owner fields; `GET /accounts` without and with `managedFundId`; an Adviser, a Customer and a TenantAdmin of another Tenant → 404 on the fund account and on every route under it; rename, close, reopen; `POST /accounts` with `managedFundId` → 400 |
-| Application.FunctionalTests | `ManagedFunds/FundBankAndSafekeepingAccountTests` | R17, R18: the routes; one active per fund and currency; an account number that a client money account has → 400; the client money account routes and `clientMoneyCurrencies` never show a fund's row; a Custodial account of a Customer is not opened because of a fund bank account |
-| Application.FunctionalTests | `ManagedFunds/FundDepositTests` | R22, R23: a line of the fund's bank account with the fund account's reference is posted; the same reference on the client money account is `UnknownReference`; a Customer's reference on the fund's bank account likewise; the hand match across pools → 400; undo; a line of kind `Interest` posts an `Interest` with no tax leg; with no account → `NoFundAccount`, then the hand match |
-| Application.FunctionalTests | `ManagedFunds/FundOrderTests` | R24, R25: an order with the fund's settlement account and safekeeping account, and no fee schedule; a fill posts a `Buy` with no fee leg; no trade confirmation and no failed execution; the settlement is a trade settlement of the fund's bank account; the `Trade` movement on the fund's safekeeping account is matched; an Adviser → 404 |
-| Application.FunctionalTests | `ManagedFunds/FundConversionTests` | R26: between two accounts of one fund; to a Customer's account → 400; to another fund's account → 400; a transfer → 400 |
-| Application.FunctionalTests | `ManagedFunds/FundCorporateActionTests` | R27 to R29: a split applies to the fund account; a dividend held by a Customer and by a fund: two receipts on two bank accounts, each posted without the other; the fund's `Dividend` has no `Rwt` or `Nrwt` leg for each `taxSource`, and keeps its foreign tax; the fund's entitlement never reinvests; the hand match with and without a waiting entitlement |
-| Application.FunctionalTests | `ManagedFunds/FundRefusalTests` | R30, R31: each row of the table of R31, with nothing written; an adjustment request on a fund account, approved by a second TenantAdmin |
-| Application.FunctionalTests | `ManagedFunds/FundReconciliationTests` | R32, R33: with cash and a holding in a fund and in a Customer's account, the run of the client money account and the run of the fund bank account each agree by itself; the same for the two safekeeping accounts; an `OtherClientMoneyAccount` item never names the other pool; "Run now" with each of the two ids, and with both → 400 |
-| Application.FunctionalTests | `ManagedFunds/CountedOnceTests` | R34 to R36: one test per row of R35, in a Tenant with a fund account that holds cash and a holding: the figure equals the figure without the fund; the valuation run stores the fund account's day; the ledger check and a ledger replay read the Tenant without a failure and name the fund |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/ManagedFundsSchemaTests` | The table with its keys; the tenant composite keys; exactly one owner on an Account; a fund account that is not `Custodial` `Brokerage` refused by the CHECK; one account per fund and currency; one active bank account and one active safekeeping account per pool and currency, with the Tenant's own still allowed beside a fund's; one receipt per entitlement |
-
-No Simulator.Tests: the simulator does not change. No portal test: no page changes. The new functional fixtures are `[Parallelizable]`.
+The tests are the executable form of §4; §13 says where each part is tested. The feature partition is `ManagedFunds`. The slice changes shared code that other features call (the scope of an Account, the bank account of an Account, the sums of R35), so the partitions of those features run with it. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -658,6 +638,18 @@ Found on 2026-12-25 while the docs of §12 were changed. Each is written into th
 - **The pointer in [advisory-fee-accrual.md](advisory-fee-accrual.md) R4 says the management fee has no spec.** It changes when MF5 gets one.
 - **[simulator.md](simulator.md), [rich-demo-seed.md](rich-demo-seed.md), [customers.md](customers.md) and [due-diligence-decision.md](due-diligence-decision.md)** were read for a rule that names every Custodial account of a Tenant. None does in a way a fund account changes. Not changed.
 
+### Found while building
+
+- **The lookups of a pool come before the first fund bank account.** Many flows looked for "the active client money account of this Tenant and currency" and expected at most one. With a fund's row beside it each would have failed for the Customers too. `PoolAccounts` is the one place that asks now, for a pool, and a row of a fund is never an answer for the Customers' pool.
+- **A receipt of a fund cannot fund a migration batch** (R20). The spec ruled it out and gave no message. The hand match answers 400 `errors.MigrationBatchId`, `A receipt of a managed fund cannot fund a migration batch.`
+- **"Paid" is read per pool.** The payment, the election and the rounding allowance of a dividend are those of the Customers' pool, and the entitlement of a fund account carries its own receipt (R28). A hand match of a line of a client money account to a dividend that no Customer waits for is refused with the message that exists, `Only a dividend that waits for its payment can take a receipt.`
+- **A custody movement of a fund does not fill the reinvestment election of a dividend.** The new shares of an election come on the safekeeping account of the Customers' pool only.
+- **A rebalance is refused before it is stored.** `POST /accounts/{id}/rebalance` on a fund account answers 400 `account_not_eligible` and leaves no `Failed` rebalance.
+- **An adjustment request is read within the scope of its Account.** A person who may read adjustment requests and holds no `managed-funds.read` does not see one on a fund account. No role is in that place today.
+- **A recall of a receipt that was matched to a dividend or to a trade settlement stops the bank run of its connection.** Read in the code, not run, and older than this slice: `BankRecalls.ReverseAsync` reads the matched Account of the receipt, and such a receipt has none. It is the same for a receipt of a fund. It needs a rule of its own. Reported, not changed.
+- **Two sets of pages do not know a fund yet.** Once a Tenant has a fund, a page of the Adviser Portal that lists bank or custodian records reads the client money account or the safekeeping account of each row, which is `null` on a row of a fund; and the ledger pages of the Back Office expect a Customer on each Account. No seed opens a fund, so neither happens until a fund is opened through the API. The pages are MF6.
+- **`valuedThrough` and `unit` are not on the fund item yet** (R8, §8.1), and a rename of a fund renames no unit Instrument (R6). They come with [fund-valuation.md](fund-valuation.md) and [fund-units.md](fund-units.md).
+
 Still open, not this slice:
 
 - The net asset value has a spec: [fund-valuation.md](fund-valuation.md) (accepted 2026-12-25, not landed). The unit, the unit register and the unit price have one too: [fund-units.md](fund-units.md) (accepted 2026-12-25, not landed)
@@ -674,7 +666,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed. Where a row says "the pool", the rule gets the reading of R19: the accounts, the bank account or the safekeeping account of one custody pool.
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" changed when it landed. Where a row says "the pool", the rule gets the reading of R19: the accounts, the bank account or the safekeeping account of one custody pool.
 
 | Doc | Change |
 | --- | --- |
@@ -725,25 +717,24 @@ Each doc was changed in place when this spec was accepted (2026-12-25). The rows
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on the shared `FundWorld`.
 
-1. `ManagedFund` in Domain (R4, R6, R7).
-2. The script and the mapping: `ManagedFunds`, the owner of an Account, the fund on the two outside-account tables, the receipt of an entitlement (§6, R10, R11).
-3. The fund routes and the two permissions (R1 to R9).
-4. Fund bank accounts and fund safekeeping accounts (R17, R18).
-5. Open a fund account; the scope of a fund account on every account route; the owner on the items (R12 to R15).
-6. Counted once: one test and one filter per row of R35; the valuation run, the ledger check and a ledger replay with a fund account (R34 to R36).
-7. Custody pools in the two reconciliations (R16, R19, R32, R33).
-8. Deposits to a fund account, inside the pool (R20, R22).
-9. The bank's interest on a fund bank account (R23).
-10. Orders, fills, settlement and delivery of a fund account (R24, R25).
-11. A conversion inside a fund; a transfer refused (R26).
-12. Corporate actions on a fund account (R27).
-13. A fund's dividend: its receipt, its posting, no New Zealand tax, no reinvestment (R28, R29).
-14. Adjustments, and what a fund account refuses (R30, R31).
-15. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6, R10, R11) | `database/schema/0104_managed_funds.sql`; `src/Infrastructure/Data/Configurations/ManagedFundConfiguration.cs`, `AccountConfiguration.cs`, `ClientMoneyAccountConfiguration.cs`, `CustodianConfiguration.cs`, `CorporateActionConfiguration.cs` | integration `AppliedSchema/ManagedFundsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The managed fund (R3 to R9) and its permissions (R1, R2) | `src/Domain/Entities/ManagedFund.cs`; `src/Application/ManagedFunds/`; `src/Web/Endpoints/ManagedFunds.cs` | unit `ManagedFunds/ManagedFundTests.cs`, `ManagedFunds/ManagedFundValidatorTests.cs`; functional `ManagedFundsTests.cs` |
+| Fund bank accounts and fund safekeeping accounts (R17, R18) | `src/Application/ManagedFunds/FundBankAccountCommands.cs`, `FundSafekeepingAccountCommands.cs` and their queries; `src/Web/Endpoints/FundBankAccounts.cs`, `FundSafekeepingAccounts.cs` | functional `FundBankAndSafekeepingAccountTests.cs` |
+| Custody pools (R16, R19 to R21) | `src/Domain/Custody/CustodyPool.cs`; `src/Application/Accounts/PoolAccounts.cs`, `PoolRecords.cs` | unit `Custody/CustodyPoolTests.cs`; functional `CustomersPoolTests.cs` |
+| Fund accounts, their scope and their owner (R10 to R15) | `src/Domain/Entities/Account.cs`; `src/Application/ManagedFunds/Commands/OpenFundAccount/`; `src/Application/Accounts/AccountScope.cs`, `OwnedAccount.cs` | unit `Entities/AccountTests.cs`; functional `FundAccountTests.cs` |
+| Counted once (R34 to R36) | `src/Application/Accounts/CustomerAccounts.cs` and each sum of R35 | functional `CountedOnceTests.cs` |
+| The two reconciliations and their reports (R32, R33) | `src/Application/BankReconciliations/`, `CustodianReconciliations/`, `Reports/BankReconciliation/`, `Reports/CustodianReconciliation/` | functional `FundReconciliationTests.cs` |
+| Deposits and the bank's interest (R20, R22, R23) | `src/Application/BankFeed/BankDeposits.cs`, `ProcessStatementLines.cs`; `src/Application/StatementLines/`; `src/Domain/Entities/Transaction.cs` | functional `FundDepositTests.cs` |
+| Orders, fills, settlement and delivery (R24, R25) | `src/Application/Orders/OrderChecks.cs`, `OrderReader.cs`; `src/Application/TradeSettlements/`; `src/Application/CustodyMovements/` | functional `FundOrderTests.cs` |
+| A conversion inside a fund; a transfer refused (R26) | `src/Domain/Custody/CustodyRules.cs`; `src/Application/Transactions/FxConversionScope.cs`, `Commands/CreateInternalTransfer/` | unit `Custody/CustodyRulesTests.cs`; functional `FundConversionTests.cs` |
+| Corporate actions and dividends (R27 to R29) | `src/Domain/Entities/CorporateActionEntitlement.cs`; `src/Application/CorporateActions/PoolEntitlements.cs`, `ApplyCorporateActions.cs`, `DividendFigures.cs`; `src/Application/BankFeed/BankDividends.cs`; `src/Application/StatementLines/Commands/DividendReceipt.cs` | unit `CorporateActions/CorporateActionDividendTests.cs`; functional `FundCorporateActionTests.cs` |
+| Adjustments, and what a fund account refuses (R30, R31) | `src/Application/AdjustmentRequests/`; `RequestWithdrawal.cs`, `RequestAccountClosure.cs`, `RequestInKindTransfer.cs`, `AssignPortfolio.cs`, `RebalanceAccount.cs`, `MigrationBatchBodyResolver.cs` | functional `FundRefusalTests.cs` |
 
 ---
 
@@ -756,3 +747,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | 2026-12-25 | [fund-valuation.md](fund-valuation.md) accepted: R8 and §8.1, `valuedThrough` on the fund item. R34: the fund valuation is the reader it names. "Still open": the net asset value has a spec. Accepted, not landed |
 | 2026-12-25 | [fund-units.md](fund-units.md) accepted: R6, a rename of the fund renames its unit Instrument. R8 and §8.1, `unit` on the fund item. R22: why MF4 must say what a deposit by reference is once a fund has a unit. "Still open": the unit and the price have a spec. Accepted, not landed |
 | 2026-12-25 | Found while building. R20: the answer when a receipt of a fund is matched to a migration batch |
+| 2026-12-25 | Landed. "Found while building" added to §11; §8.2 has the two messages of the filters. §10 says what is tested and §13 where; the test plan and the suggested commits they held are gone |

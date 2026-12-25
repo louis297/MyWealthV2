@@ -167,7 +167,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** `GET /accounts/{id}/valuation` takes `accounts.read` with the Account's scope, as `GET /accounts/{id}/holdings` does (accounts R1 and R18, holdings R19). A TenantAdmin reads any Account of the Tenant, an Adviser those of assigned Customers, a Customer their own, a SystemAdmin any Tenant's. A fund account is valued as any Custodial account and is read within its own scope: by a caller who holds `managed-funds.read` and whose Tenant is the fund's, or by a SystemAdmin; for every other caller it is an account that is not theirs → 404 ([managed-funds.md](managed-funds.md) R13, R34; accepted 2026-12-25, not landed). Missing / dead Bearer → 401, never 302. Policy fail → 403. An Account of another Tenant, of an unassigned Customer or of another Customer, or a missing id → 404. `{id}` is the Account `PublicId`. |
+| R1 | **Access.** `GET /accounts/{id}/valuation` takes `accounts.read` with the Account's scope, as `GET /accounts/{id}/holdings` does (accounts R1 and R18, holdings R19). A TenantAdmin reads any Account of the Tenant, an Adviser those of assigned Customers, a Customer their own, a SystemAdmin any Tenant's. A fund account is valued as any Custodial account and is read within its own scope: by a caller who holds `managed-funds.read` and whose Tenant is the fund's, or by a SystemAdmin; for every other caller it is an account that is not theirs → 404 ([managed-funds.md](managed-funds.md) R13, R34; accepted and landed 2026-12-25). Missing / dead Bearer → 401, never 302. Policy fail → 403. An Account of another Tenant, of an unassigned Customer or of another Customer, or a missing id → 404. `{id}` is the Account `PublicId`. |
 
 ### 4.2 The day and the position
 
@@ -504,6 +504,6 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [account-performance.md](account-performance.md) | R6: a return read from the stored valuations has the same understatement, and says so. §2 Out and "Still open": income not posted stays out |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | A new caller of the valuation of the day: a goal projection reads `total` and `complete` of each account that a person counts (its R13). No rule changed. Accepted, not landed |
 | 2026-12-23 | [goal-projections.md](goal-projections.md) | Landed. No rule changed |
-| 2026-12-25 | [managed-funds.md](managed-funds.md) | R1: a fund account is valued as any Custodial account and read within its own scope. Accepted, not landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R1: a fund account is valued as any Custodial account and read within its own scope. Accepted and landed |
 | 2026-12-25 | [fund-valuation.md](fund-valuation.md) | R6: for a managed fund the fund valuation counts a dividend that has gone ex; a stored valuation still does not. Accepted, not landed |
 | 2026-12-25 | [fund-units.md](fund-units.md) | R11: the age limit of a price row of a unit Instrument is 6 days. Accepted, not landed |
