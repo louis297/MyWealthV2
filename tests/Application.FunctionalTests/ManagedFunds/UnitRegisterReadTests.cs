@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.AccountMonitoring;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.DueDiligence;
 using MyWealthV2.Application.FunctionalTests.Tenants;
@@ -75,11 +76,18 @@ public class UnitRegisterReadTests : TestBase
             await TenantHttp.Send(HttpMethod.Get, Path(world, "?date=today"), world.Admin), "Date", "Date must be a date as yyyy-MM-dd.");
     }
 
-    /// <summary>R44: the address of the due diligence record as it is now, of a person and of a company.</summary>
+    /// <summary>R44: the address of the due diligence record as it is now, of a person and of a company; none for a
+    /// Customer with no record.</summary>
     [Test]
     public async Task TheAddress_IsThatOfTheDueDiligenceRecord()
     {
-        var (world, _, _, _) = await CreateAsync();
+        var world = await FundUnitWorld.CreateAsync();
+        foreach (var customer in new[] { world.Fund.People.Customer, world.Fund.People.OtherCustomer })
+        {
+            var account = await MonitoringDb.InsertCustodialAccountAsync(customer.PublicId, "NZD");
+            await FundUnitDb.IssueAsync(world.FundId, account, Monday, 100m, holding: false);
+        }
+
         (await ReadAsync(world, "")).GetProperty("items").EnumerateArray()
             .ShouldAllBe(item => item.GetProperty("address").ValueKind == JsonValueKind.Null);
         await DueDiligenceHttp.SaveAsync(world.Admin, world.Fund.People.Customer.PublicId);

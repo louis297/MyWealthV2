@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.ManagedFunds;
@@ -21,6 +22,7 @@ internal static class ManagedFundReader
         IApplicationDbContext db, ManagedFund fund, Guid tenantPublicId, CancellationToken cancellationToken)
     {
         var accounts = await AccountsAsync(db, [fund.Id], cancellationToken);
+        var units = await UnitPriceReader.UnitsAsync(db, [fund], cancellationToken);
         var bankAccounts = await db.ClientMoneyAccounts.AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id)
             .OrderBy(row => row.Currency).ThenByDescending(row => row.IsActive).ThenByDescending(row => row.Id)
@@ -41,7 +43,7 @@ internal static class ManagedFundReader
             Status = fund.Status.ToString(),
             IsActive = fund.IsActive,
             ValuedThrough = fund.ValuedThrough,
-            Unit = null,
+            Unit = units.GetValueOrDefault(fund.Id),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -57,7 +59,8 @@ internal static class ManagedFundReader
         };
     }
 
-    public static ManagedFundDto Item(ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts) => new()
+    public static ManagedFundDto Item(
+        ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -69,7 +72,7 @@ internal static class ManagedFundReader
         Status = fund.Status.ToString(),
         IsActive = fund.IsActive,
         ValuedThrough = fund.ValuedThrough,
-        Unit = null,
+        Unit = unit,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };
