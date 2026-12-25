@@ -37,6 +37,10 @@ public static class CustodyRules
     public static bool AllowsCustodialTransfer(CustodyMode custodyMode, int? fromCustomerId, int? toCustomerId) =>
         custodyMode == CustodyMode.External || (fromCustomerId is not null && fromCustomerId == toCustomerId);
 
+    /// <summary>Managed-funds R26: a conversion stays between two Accounts of one owner, a Customer or a fund.</summary>
+    public static bool AllowsConversion(
+        (int? CustomerId, int? ManagedFundId) from, (int? CustomerId, int? ManagedFundId) to) => throw new NotImplementedException();
+
     private const string InterestMessage = "Interest cannot be entered by hand on a Custodial account.";
     private const string OpeningMessage = "Opening balances on a Custodial account come from a migration batch.";
     /// <summary>In-kind-transfers R48: securities move in or out of a Custodial account only by an in-kind transfer.</summary>

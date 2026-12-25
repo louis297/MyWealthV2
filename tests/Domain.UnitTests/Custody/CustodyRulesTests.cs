@@ -181,4 +181,14 @@ public class CustodyRulesTests
     [TestCase(CustodyMode.External, 1, 2, true)]
     public void InternalTransfer_BetweenCustodialAccounts_StaysWithOneCustomer(CustodyMode mode, int from, int to, bool allowed) =>
         CustodyRules.AllowsCustodialTransfer(mode, from, to).ShouldBe(allowed);
+
+    /// <summary>Managed-funds R26: the owner of an Account is its Customer or its fund; a conversion stays with one owner.</summary>
+    [TestCase(1, null, 1, null, true)]
+    [TestCase(1, null, 2, null, false)]
+    [TestCase(null, 1, null, 1, true)]
+    [TestCase(null, 1, null, 2, false)]
+    [TestCase(1, null, null, 1, false)]
+    [TestCase(null, 1, 1, null, false)]
+    public void Conversion_StaysWithOneOwner(int? fromCustomer, int? fromFund, int? toCustomer, int? toFund, bool allowed) =>
+        CustodyRules.AllowsConversion((fromCustomer, fromFund), (toCustomer, toFund)).ShouldBe(allowed);
 }
