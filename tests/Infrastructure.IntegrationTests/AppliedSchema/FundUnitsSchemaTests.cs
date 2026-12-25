@@ -189,6 +189,9 @@ public class FundUnitsSchemaTests
             {World()}{Unit("NBF")}{Settings("'2027-07-01'", "65, 6, 2, 2.5")}{RegisterLine(kind: 1, units: "12.3456")}{Price(Held)}
             UPDATE [UnitPrices] SET {Approved} WHERE [ManagedFundId] = @fund;
             UPDATE [ManagedFunds] SET [LaunchPrice] = 1.5, [PricedThrough] = '2027-02-03', [LastModified] = SYSDATETIMEOFFSET() WHERE [Id] = @fund;
+            UPDATE [Instruments] SET [LastModified] = SYSDATETIMEOFFSET() WHERE [ManagedFundId] = @fund;
+            UPDATE [UnitPricingSettings] SET [LastModified] = SYSDATETIMEOFFSET() WHERE [ManagedFundId] = @fund;
+            UPDATE [UnitPrices] SET [LastModified] = SYSDATETIMEOFFSET() WHERE [ManagedFundId] = @fund;
             SELECT @fund, @run, @valuation, @settings, @a_brokerage, @a_adviser, @a_customer;
             """)).Single();
         var (fundId, runId, valuationId) = (Convert.ToInt32(row[0]), Convert.ToInt32(row[1]), (long)row[2]);

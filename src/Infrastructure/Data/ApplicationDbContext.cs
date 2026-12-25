@@ -127,6 +127,14 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<MyWealthV2.Domain.ManagedFunds.FundValuation> FundValuations => Set<MyWealthV2.Domain.ManagedFunds.FundValuation>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.UnitPricingSettings> UnitPricingSettings =>
+        Set<MyWealthV2.Domain.ManagedFunds.UnitPricingSettings>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.UnitRegisterLine> UnitRegisterLines =>
+        Set<MyWealthV2.Domain.ManagedFunds.UnitRegisterLine>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.UnitPrice> UnitPrices => Set<MyWealthV2.Domain.ManagedFunds.UnitPrice>();
+
     public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();

@@ -89,6 +89,12 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundValuation> FundValuations { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.UnitPricingSettings> UnitPricingSettings { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.UnitRegisterLine> UnitRegisterLines { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.UnitPrice> UnitPrices { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }

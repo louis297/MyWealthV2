@@ -37,7 +37,7 @@ public class InstrumentsSchemaTests
         columns.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "TenantId", "Symbol", "Name", "QuoteCurrency", "IsActive",
             "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "IssuerCountry",
-            "AssetCategoryNote"
+            "AssetCategoryNote", "ManagedFundId"
         ]);
 
         Column(columns, "Id").ShouldSatisfyAllConditions(
@@ -77,6 +77,8 @@ public class InstrumentsSchemaTests
             column => column.Type.ShouldBe("char"),
             column => column.Length.ShouldBe(2),
             column => column.Nullable.ShouldBe("YES"));
+        Column(columns, "ManagedFundId").Type.ShouldBe("int");
+        Column(columns, "ManagedFundId").Nullable.ShouldBe("YES");
     }
 
     [Test]
@@ -130,7 +132,7 @@ public class InstrumentsSchemaTests
             FROM sys.foreign_keys fk
             JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
             WHERE fk.parent_object_id = OBJECT_ID(N'Instruments')
-            ORDER BY fk.name
+            ORDER BY fk.name, fkc.constraint_column_id
             """;
 
         var rows = new List<(string Name, string Referenced, string Column, byte DeleteAction)>();
@@ -146,6 +148,8 @@ public class InstrumentsSchemaTests
 
         rows.ShouldBe([
             ("FK_Instruments_Currencies_QuoteCurrency", "Currencies", "Code", 0),
+            ("FK_Instruments_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds", "TenantId", 0),
+            ("FK_Instruments_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds", "Id", 0),
             ("FK_Instruments_Tenants_TenantId", "Tenants", "Id", 0)
         ]);
     }

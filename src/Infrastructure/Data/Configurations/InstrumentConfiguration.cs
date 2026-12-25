@@ -8,8 +8,6 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
 {
     public void Configure(EntityTypeBuilder<Instrument> builder)
     {
-        // The column comes with the script of fund-units §6.
-        builder.Ignore(instrument => instrument.ManagedFundId);
         builder.ToTable("Instruments");
         builder.Property(instrument => instrument.Symbol).HasMaxLength(32).IsRequired();
         builder.Property(instrument => instrument.Name).HasMaxLength(200).IsRequired();
@@ -29,6 +27,12 @@ public class InstrumentConfiguration : IEntityTypeConfiguration<Instrument>
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(instrument => instrument.QuoteCurrency)
+            .OnDelete(DeleteBehavior.Restrict);
+        // Fund units R3 (script 0106): the fund an Instrument is the unit of, at most one unit per fund.
+        builder.HasIndex(instrument => instrument.ManagedFundId).IsUnique().HasFilter("[ManagedFundId] IS NOT NULL");
+        builder.HasOne<ManagedFund>()
+            .WithMany()
+            .HasForeignKey(instrument => instrument.ManagedFundId)
             .OnDelete(DeleteBehavior.Restrict);
         // Instrument-tax-attributes R16: a row the write leaves out is deleted with the Instrument's save.
         builder.HasMany(instrument => instrument.FifTreatments)
