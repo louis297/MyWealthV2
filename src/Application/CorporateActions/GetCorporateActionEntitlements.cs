@@ -53,6 +53,11 @@ public sealed class CorporateActionEntitlementDto
     public decimal? NetAmount { get; init; }
 
     public string? NetCurrency { get; init; }
+
+    /// <summary>Managed-funds R28: the receipt of a fund account's dividend; both null on an Account of a Customer.</summary>
+    public decimal? ReceivedAmount { get; init; }
+
+    public Guid? StatementLineId { get; init; }
 }
 
 /// <summary>Corporate-actions R36: the entitlements of one corporate action the caller can see, account order.</summary>

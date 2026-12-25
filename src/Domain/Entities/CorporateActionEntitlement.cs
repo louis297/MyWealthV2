@@ -174,6 +174,10 @@ public class CorporateActionEntitlement
         PostedAt = at.ToUniversalTime();
     }
 
+    /// <summary>Managed-funds R28: the entitlement of a fund account takes the receipt of the fund's dividend, the statement
+    /// line <paramref name="lineId"/> of <paramref name="amount"/>. Once, and only while it waits for its payment.</summary>
+    public void TakeReceipt(int lineId, decimal amount) => throw new NotImplementedException();
+
     /// <summary>Dividends R30: this entitlement's share of the delivered shares.</summary>
     public void SetReinvestedQuantity(decimal quantity)
     {

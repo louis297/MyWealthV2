@@ -215,4 +215,31 @@ public class CorporateActionDividendTests
         CorporateActionAnnouncement.IsStorable(
             "w-CA3-V1", "w-CA3", 1, PartyActionStatus.Announced, "ACME.SIM", "USD", ratioNew, ratioHeld, ExDate,
             kind, amount, taxSource);
+
+    private static CorporateActionEntitlement Waiting() =>
+        CorporateActionEntitlement.CreateDividend(1, 5, 7, 1_000m, new DividendSourceAmounts(1_000m, 0m, 150m), false, null, At);
+
+    /// <summary>Managed-funds R28.</summary>
+    [Test]
+    public void TakeReceipt_KeepsTheLineAndItsAmount_Once()
+    {
+        var entitlement = Waiting();
+
+        entitlement.TakeReceipt(31, 850.01m);
+
+        (entitlement.ReceiptLineId, entitlement.ReceivedAmount, entitlement.Status)
+            .ShouldBe(((int?)31, (decimal?)850.01m, EntitlementStatus.Pending));
+        Should.Throw<DomainException>(() => entitlement.TakeReceipt(32, 850m));
+        entitlement.ReceiptLineId.ShouldBe(31);
+    }
+
+    [Test]
+    public void TakeReceipt_IsRefused_OnAnotherKind_WithoutAnAmount_AndOncePosted()
+    {
+        Should.Throw<DomainException>(() => CorporateActionEntitlement.Create(1, 5, 7).TakeReceipt(31, 850m));
+        Should.Throw<DomainException>(() => Waiting().TakeReceipt(31, 0m));
+        var posted = Waiting();
+        posted.MarkDividendPosted(90, 850m, "USD", At);
+        Should.Throw<DomainException>(() => posted.TakeReceipt(31, 850m));
+    }
 }
