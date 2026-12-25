@@ -57,7 +57,7 @@ It is the price and the register, and no dealing. No flow of this slice issues o
 
 New: the tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`, two columns on `ManagedFunds`, one on `Instruments` and three on `ValuationRuns` (one script); a third step in the order of the valuation run; the routes of §8 under `/managed-funds/{id}`; one problem code; one list on the ledger check; six glossary terms. No permission, domain event, outbox event, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty-nine points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q1, Q8 and Q10 of the roadmap, Q12 for a price, and the setting of Q7. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-25), landed 2026-12-26.** It is a build contract. Where the code and its tests are: §13. The twenty-nine points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q1, Q8 and Q10 of the roadmap, Q12 for a price, and the setting of Q7. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec says that a price of the platform is the price at which a registered scheme issues and redeems, that the platform's arithmetic is the pricing methodology of a fund's governing document, that its list of lines is the register that the Act asks an issuer to keep, or that a firm which uses it meets the law (roadmap P9). §11 names what was read.
 
@@ -340,21 +340,23 @@ Policies: none new. The reads take `managed-funds.read` and the writes `managed-
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `ManagedFund` | aggregate (existing, MF1) | `LaunchPrice` (`decimal?`) and `PricedThrough` (`DateOnly?`). `SetUpUnit(launchPrice)`: once, on an Open fund; sets `PricedThrough` to `ValuedThrough` (R4, R33). `MarkPriced(day)`: only to the day after `PricedThrough`, or to `StartDate` when it is `null`, and never past `ValuedThrough` (R33). `MarkValued(day)` (MF2) is refused for a fund with a unit unless `PricedThrough` equals `ValuedThrough` (R35) |
-| `Instrument` | aggregate (existing) | `ManagedFundId` (`int?`), set by `CreateUnit(tenantId, managedFundId, symbol, name, quoteCurrency)` and never changed. `IsFundUnit`. `Rename`, `Disable` and `Enable` are refused for a unit; `RenameForFund(name)` is the fund's (R5, R6) |
-| `UnitPricingSettings` | aggregate (new, `src/Domain/ManagedFunds`) | `TenantId`, `ManagedFundId`, `EffectiveFrom` (`DateOnly?`, `null` on the first row), `PricingWeekdays`, `PriceDecimals`, `UnitDecimals`, `PriceMoveLimitPercent`, `RowVersion`. `First(...)`, `From(effectiveFrom, ...)`, `Change(..., today)`; `IsInEffect(today)` (R9 to R11) |
+| `ManagedFund` | aggregate (existing, MF1) | `LaunchPrice` (`decimal?`) and `PricedThrough` (`DateOnly?`). `HasUnit`, `NextDayToPrice` and `WaitsForPrice` are derived. `SetUpUnit(launchPrice, priceDecimals)`: once, on an Open fund; sets `PricedThrough` to `ValuedThrough` (R4, R33). `MarkPriced(day)`: only to the day after `PricedThrough`, or to `StartDate` when it is `null`, and never past `ValuedThrough` (R33). `MarkValued(day)` (MF2) is refused for a fund with a unit unless `PricedThrough` equals `ValuedThrough` (R35) |
+| `Instrument` | aggregate (existing) | `ManagedFundId` (`int?`), set by `CreateUnit(fund, symbol, taxYear)` and never changed: the Tenant, the name and the quote currency are those of the fund. `IsFundUnit`. `Rename`, `Disable` and `Enable` are refused for a unit; `RenameForFund(name)` is the fund's (R5, R6) |
+| `UnitPricingSettings` | aggregate (new, `src/Domain/ManagedFunds`) | `TenantId`, `ManagedFundId`, `EffectiveFrom` (`DateOnly?`, `null` on the first row), `PricingWeekdays`, `PriceDecimals`, `UnitDecimals`, `PriceMoveLimitPercent`, `RowVersion`. The four fields a person writes are `UnitPricingTerms`. `First(fund, terms)`, `From(fund, effectiveFrom, terms, today)`, `Change(fund, effectiveFrom, terms, today)`; `IsInEffect(today)`; `On(rows, day)`, the row of a day; `IsPricingDay(day)` (R9 to R11) |
 | `PricingWeekdays` | value object (new) | A set of 1 to 7 weekdays. `Contains(day)` |
 | `UnitRegisterLine` | entity (new) | `TenantId`, `ManagedFundId`, `AccountId`, `Date`, `Kind`, `Units`, `RecordedAt`. `Issue(...)` and `Cancel(...)` hold R13 and R15; no method changes one. `long` id, no audit columns |
 | `UnitRegisterLineKind` | enum (new) | `Issue = 0`, `Cancellation = 1` |
-| `UnitRegister` | static (new) | `UnitsOn(lines, day?)` per Account and in all (R14); `Differences(registerUnits, holdingQuantities)` (R18). No I/O |
-| `UnitPrice` | aggregate (new) | `TenantId`, `ManagedFundId`, `Date`, `Status`, `Basis`, `FundValuationId`, `UnitPricingSettingsId`, `PriceDecimals`, `UnitsOnIssue`, `NetAssetValue`, `WorkedOutPrice?`, `PreviousPrice?`, `PreviousPriceDate?`, `HoldReasons`, `Price?`, `PublishedAt?`, the stated value (figure, price, reason, person, time), the decision (kind, reason, person, time), `ValuationRunId`, `WorkedOutAt`, `RowVersion`. `WorkOut(...)` builds it `Published` or `Held` (R22 to R24); `Release(...)`, `StateValue(...)`, `ApproveStatedValue(by, ...)`, `WithdrawStatedValue()`, `PassOver(...)` hold R28 to R31. Nothing changes a record that is `Published` or `NotPriced` |
+| `UnitRegister` | static (new) | `UnitsOn(lines, day?)` per Account and `OnIssue(lines, day?)` in all (R14); `Differences(registerUnits, holdingQuantities)` (R18). No I/O |
+| `UnitPrice` | aggregate (new) | `TenantId`, `ManagedFundId`, `Date`, `Status`, `Basis`, `FundValuationId`, `UnitPricingSettingsId`, `PriceDecimals`, `UnitsOnIssue`, `NetAssetValue`, `WorkedOutPrice?`, `PreviousPrice?`, `PreviousPriceDate?`, `HoldReasons`, `Price?`, `PublishedAt?`, the stated value (figure, price, reason, person, time), the decision (kind, reason, person, time), `ValuationRunId`, `WorkedOutAt`, `RowVersion`. `WorkOut(...)` builds it `Published` or `Held` (R22 to R24); `Release(fund, ...)`, `StateValue(...)`, `ApproveStatedValue(by, at)`, `WithdrawStatedValue()`, `PassOver(...)` hold R28 to R31. Nothing changes a record that is `Published` or `NotPriced` |
 | `UnitPriceStatus` | enum (new) | `Held = 0`, `Published = 1`, `NotPriced = 2` |
 | `UnitPriceBasis` | enum (new) | `Launch = 0`, `NetAssetValue = 1`, `StatedValue = 2` |
 | `UnitPriceHoldReasons` | flags enum (new) | `IncompleteValuation = 1`, `NoValue = 2`, `PriceMove = 4`, `RegisterDiffers = 8` |
 | `UnitPriceDecisionKind` | enum (new) | `Released = 0`, `StatedValueApproved = 1`, `PassedOver = 2` |
+| `UnitPriceWayOut` | enum (new) | `Release`, `StateValue`, `PassOver`: what `UnitPrice.Allowed` lists for a held record (R28). Not stored |
 | `UnitPriceRules` | static (new) | `Price(netAssetValue, units, decimals)`; `MovePercent(price, previous)`; `ExceedsMoveLimit(price, previous, limitPercent)`, which multiplies and never divides; `HoldReasons(...)` (R22, R23). No I/O |
 | `ValuationRules` | static (existing) | `UnitPriceMaxAgeDays = 6` (R40) |
 | `ValuationRun` | aggregate (existing) | Three counts more (R37) |
+| `Tenant` | aggregate (existing) | `ChangeCloseDate(...)` takes the earliest `UnsettledUnitPrice` (a fund's name and a day), or none (R39) |
 
 ```text
 one fund with a unit, run through D  (D <= LastFinalDay(today))
@@ -467,7 +469,7 @@ Every FK is RESTRICT. No back-fill: no fund has a unit before this script, `Laun
 
 Size: one `UnitPrices` row per fund and pricing day, about 260 a year; a handful of settings rows per fund; one register line per issue or cancellation.
 
-Script: `database/schema/0106_fund_units.sql`, or the next free number when it is built. It runs after the scripts of [managed-funds.md](managed-funds.md) §6 and [fund-valuation.md](fund-valuation.md) §6.
+Script: `database/schema/0106_fund_units.sql`.
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -485,12 +487,12 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 | Service | `StoreAccountValuations`, `RunValuations` and the daily job (existing) | | R34, R36 to R38 |
 | Command | `ReleaseUnitPrice`, `StateUnitPriceValue`, `ApproveUnitPriceStatedValue`, `WithdrawUnitPriceStatedValue`, `PassOverUnitPrice` (new) | none | R1, R28 to R32 |
 | Query | `GetUnitPrices`, `GetUnitPriceByDate` (new) | list envelope, item | R1, R42, R43 |
-| Service | `CheckUnitRegister` (new): the differences of one fund, or of every fund of a Tenant | the differences | R18 |
+| Service | `CheckUnitRegister` (new): the differences of one fund, or of every fund of a Tenant, read in a database transaction of its own | the differences | R18 |
 | Query | `GetUnitRegister`, `GetUnitRegisterLines` (new) | envelope | R1, R44, R45 |
 | Query | `GetLedgerCheck` (existing) | | R19 |
 | Query | `GetManagedFunds`, `GetManagedFundById` (existing, MF1) | | R41 |
 | Command | `ChangeManagedFund` (existing, MF1) | | R5: the unit Instrument follows the name |
-| Command | `ChangePeriodClose` (existing) | | R39 |
+| Command | `ChangeCloseDate` (existing) | | R39 |
 | Service | The flows of R6, the price jobs of R7, `ReconcileSafekeepingAccount` (existing) | | R6, R7, R49 |
 
 The feature folder is `src/Application/ManagedFunds/`, with the price and the register under `Units/`.
@@ -507,7 +509,7 @@ Where each rule lives:
 | The price jobs leave a unit out (R7) | The one query that lists the Instruments a price job serves |
 | The order of a run (R34) | `RunValuations`. No other caller values a fund or prices a day |
 | An Account waits for a price (R36) | `StoreAccountValuations`, after it worked out the valuation of the day and before it stores it |
-| The bound on a close date (R39) | The validator of `ChangePeriodClose`, beside the last final day |
+| The bound on a close date (R39) | `Tenant.ChangeCloseDate`, beside the last final day; the handler of `ChangeCloseDate` reads the earliest unsettled price under the lock on the Tenant |
 | The age limit of a unit price (R40) | `ValuationRules`, asked by `AccountValuation.Compute` with the line's Instrument |
 
 ---
@@ -682,25 +684,9 @@ Pages that exist show a unit Instrument because it is an Instrument: the catalog
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `ManagedFunds`. The change touches the valuation run, the ledger check, period close, the Instrument and the flows of R6, so their partitions run with it.
+The tests are the executable form of §4; §13 says where each part is tested. The feature partition is `ManagedFunds`. The slice changes the valuation run, the ledger check, period close, the Instrument and the flows of R6, so their partitions run with it. The new functional fixtures are `[Parallelizable]`. There is no test of the simulator or of a portal: neither changes.
 
-No flow of this slice writes a register line or puts a unit into an Account (R17). The tests arrange both: a line through `UnitRegisterLine.Issue`, and the holding of a unit by a security leg that the fixture writes, as the tests of the valuation run arrange a Custodial ledger.
-
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `ManagedFunds/UnitPriceRulesTests` | R22, R23: each priced row of §1.1 to the fourth decimal, with its move; 1.02395040 rounds to 1.0240; a move of exactly the limit is not held and one above it is; the comparison never divides; a net asset value of 0 and a price that rounds to 0 are `NoValue`; no unit on issue is the launch price with no check but `RegisterDiffers` |
-| Domain.UnitTests | `ManagedFunds/UnitPriceTests` | R24, R28 to R31: `WorkOut` gives `Published` or `Held` with every reason that applies; each way out with what it allows by hold reason; a stated value replaces the last one; the stater cannot approve; a release and a pass drop a stated value; nothing changes a `Published` or a `NotPriced` record |
-| Domain.UnitTests | `ManagedFunds/UnitRegisterTests` | R13 to R15: the units of an Account and of a fund on a day and over every line; a cancellation of more than is held; more decimals than the settings allow; a line before the latest priced day; the differences of R18 |
-| Domain.UnitTests | `ManagedFunds/UnitPricingSettingsTests`, `ManagedFundUnitTests` | R9 to R12: the shapes, the starting values, the row of a day, in effect and pending, a pricing day. R33: `MarkPriced` only to the next day and never past `ValuedThrough`; `MarkValued` waits for a held price |
-| Application.FunctionalTests | `ManagedFunds/FundUnitSetupTests` | R1, R4 to R8: the unit Instrument with its fields and its tax attributes; each refusal of the set-up in order; a rename of the fund renames the unit; each row of R6; a price job leaves the unit out; each role; the two-tenant fixture: another Tenant's fund id → 404 |
-| Application.FunctionalTests | `ManagedFunds/UnitPricingSettingsRouteTests` | R9 to R11, R46: create, change and delete of a pending row; 409 on a row in effect; the reads; a fund with no unit |
-| Application.FunctionalTests | `ManagedFunds/UnitPriceRunTests` | R20 to R27, R33 to R38: the run of §1.1 day by day with arranged lines; a weekend has no record; the price row with its source and its date; a `Held` day writes no price row and the fund waits; the three steps in order, so an Account that holds units is stored at that day's price in the same run; an Account that holds units waits and one that holds none does not; a fund with no unit is valued as before; a unit set up after the fund was valued is priced from the next day; the counts of the run; a rate row inserted later and a late booking change no published price |
-| Application.FunctionalTests | `ManagedFunds/UnitPriceDecisionTests` | R28 to R32: each way out through its route with its 400s; the second person; the price row and `pricedThrough` after a decision; the next run catches the fund and the Accounts up; stale `rowVersion` → 409; each role; another Tenant's fund → 404 |
-| Application.FunctionalTests | `ManagedFunds/UnitRegisterReadTests` | R18, R19, R44, R45: the register as at a day and over every line; the address of the due diligence record; the lines; a difference in the ledger check and as a hold reason; each role; another Tenant's fund → 404 |
-| Application.FunctionalTests | `PeriodClose/…`, `Valuations/…`, `CustodianReconciliations` (more cases) | R39: a close past an unsettled price is refused and a reopening is not. R40: a unit price 6 days old is fresh and 7 days old is not; a share keeps 4 days. R49: a unit holding is in no line of a custodian reconciliation |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/FundUnitsSchemaTests` | The three tables with their keys; the tenant composite keys; one unit per fund; one first settings row per fund; one unit price per fund and day and at most one held; each CHECK of §6; the defaults of the three counts |
-
-No Simulator.Tests: the simulator does not change. No portal test: no page changes. The new functional fixtures are `[Parallelizable]`.
+No flow of this slice writes a register line or puts a unit into an Account (R17). The tests arrange both: a line through `UnitRegisterLine.Issue`, and the holding of a unit by a security leg that the fixture writes, as the tests of the valuation run arrange a Custodial ledger. The example of §1.1 is in the future and no run values a day that is not final, so its prices are proved to the fourth decimal in the domain tests, and the functional tests use past days.
 
 ---
 
@@ -800,6 +786,17 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Unit**, **Unit r
 - **The Adviser sees the unit in the catalog, with the fund's name.** An Adviser reads every Instrument of the firm ([instruments.md](instruments.md) R5). The fund's own routes stay closed to an Adviser until MF4.
 - **`movePercent` is for people.** The check of R23 multiplies and compares; it never reads the rounded percentage.
 
+### Found while building
+
+- **The register check runs just before the database transaction of the day, not inside it.** R18 asks for `SNAPSHOT` and the day runs at `READ COMMITTED`; one transaction has one isolation level. `StoreFundValuations` reads the check first and passes the result in. When the fund turns out, under its lock, to have gained its unit in between, the day is taken again with a check, so no day is stored without its price step. Nothing writes the register in this slice. MF4 has to keep a line and its Transaction in one database transaction, as R13 says, or the check may see one without the other. The ledger check reads the registers in the same way, after its own walk.
+- **A later settings row could round the launch price to 0.** R4 checks the launch price against the first row only. A later row with fewer `priceDecimals` could turn a launch price of 0.004 into 0, and a price is above 0. R11 and §8.2 now refuse it: 400 `errors.PriceDecimals`.
+- **"The fund's first day to price" of R15** is the latest day that is priced already, or the next day to price when the fund has no record yet.
+- **The market step of the rich seed and its top-up write prices back in time for every Instrument, with the source `Seed`.** For a unit that is a price of a day with no record. Both leave a unit out (R7), although no seed creates one.
+- **A `Launch` record stores no `workedOutPrice`.** Nothing is divided, so `Release` takes the fund and publishes its launch price at the decimals of the record.
+- **An Account that waits is still counted in `accountsProcessed`**, as a fund that waits is in `fundsProcessed`: the run looked at it and stored the days before.
+- **The ledger check page does not show a difference of a register.** The Adviser Portal reads `agrees`, `holdings` and `accounts`. With a difference of a register and nothing else, the page would say that the ledger does not agree and name no reason. No flow of this slice can cause one. The page has to show `unitRegisters` by the time MF4 writes a line, or with the pages of MF6.
+- **`checked.unitRegisters` counts every fund with a unit, also when `accountId` is given.** Each register is compared, for that one Account.
+
 ### Found at acceptance
 
 Found on 2026-12-25 while the docs of §12 were changed. Each is written into the doc it belongs to.
@@ -837,7 +834,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" changed when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -864,30 +861,37 @@ Each doc was changed in place when this spec was accepted (2026-12-25). The rows
 | [api-design.md](../api-design.md) | §4.2: the problem code. §6: the routes on the row "Managed funds"; the Instrument item; the run item; the ledger check item. §7.3, §7.5, §7.18, §7.20. Change log |
 | [domain-model.md](../domain-model.md) | A new section, §8.51: the unit, the settings, the register line, the unit price and their enums. §8.49 and §8.50: `LaunchPrice`, `PricedThrough` and the two guards on `ManagedFund`. The Instrument section, §8.4: `ManagedFundId`. §8.22: `UnitPriceMaxAgeDays`. §8.23: the three counts. Change log |
 | [database-design.md](../database-design.md) | The script. A new section, §11.48, for the three tables; the columns on `ManagedFunds`, `Instruments` and `ValuationRuns`; the source `UnitPrice` of a price row. Change log |
-| [glossary.md](../glossary.md) | The six terms: accepted, not landed. "Valuation day", "Age limit", "Instrument" and "Last final day": a pointer each |
+| [glossary.md](../glossary.md) | The six terms. "Valuation day", "Age limit", "Instrument" and "Last final day": a pointer each |
 | [function-plan.md](../function-plan.md) | §7: the row "A managed fund of the firm". With the code: §3, what is built |
 | [features/README.md](README.md), [README.md](../README.md) | Status: MF3 accepted. "Current work" of the README names this spec |
 | `laws/INDEX.md` | Done with this spec: what was read again of the Act, the Regulations, the licensing guide, the principles and the information sheet |
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green. The slice is built after [managed-funds.md](managed-funds.md) and [fund-valuation.md](fund-valuation.md) have landed.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on the shared `FundUnitWorld` with `FundUnitDb` and `FundUnitHttp`, unless a folder is named. The Application code of the unit, the price and the register is in `src/Application/ManagedFunds/Units/`.
 
-1. The price, the move and the hold reasons, in Domain (R22, R23).
-2. The pricing settings and a pricing day, in Domain (R9 to R12).
-3. The register line, the units on issue and the difference, in Domain (R13 to R15, R18).
-4. `UnitPrice`: worked out, and the three ways out with the second person (R24, R28 to R31); `ManagedFund.SetUpUnit` and `MarkPriced` (R33).
-5. The script and the mapping (§6).
-6. Set up the units: the unit Instrument, its fields, the rename (R4, R5, R8); the settings routes (R9 to R11, R46).
-7. A unit Instrument is refused by the flows, and left out by the price jobs and the custodian reconciliation (R6, R7, R49).
-8. The price step in the fund's day, the price row, and a fund that waits (R20 to R27, R33, R35).
-9. The order of a run, an Account that waits, the counts (R34, R36 to R38); the age limit of a unit price (R40).
-10. The decisions on a held price (R28 to R32).
-11. The reads of the prices and of the register, and `unit` on the fund item (R41 to R47); the register check in the ledger check (R19).
-12. Period close (R39).
-13. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0106_fund_units.sql`; `src/Infrastructure/Data/Configurations/UnitPricingSettingsConfiguration.cs`, `UnitRegisterLineConfiguration.cs`, `UnitPriceConfiguration.cs`, `ManagedFundConfiguration.cs`, `InstrumentConfiguration.cs` | integration `AppliedSchema/FundUnitsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`, `InstrumentsSchemaTests.cs` |
+| The price, the move and the hold reasons (R22, R23) | `src/Domain/ManagedFunds/UnitPriceRules.cs` | unit `ManagedFunds/UnitPriceRulesTests.cs` |
+| The pricing settings and a pricing day (R9 to R12) | `src/Domain/ManagedFunds/UnitPricingSettings.cs`, `UnitPricingTerms.cs`, `PricingWeekdays.cs` | unit `ManagedFunds/UnitPricingSettingsTests.cs` |
+| The register line, the units on issue, the difference (R13 to R16, R18) | `src/Domain/ManagedFunds/UnitRegisterLine.cs`, `UnitRegister.cs` | unit `ManagedFunds/UnitRegisterTests.cs` |
+| A unit price and the ways out of a held one (R24, R28 to R31) | `src/Domain/ManagedFunds/UnitPrice.cs` | unit `ManagedFunds/UnitPriceTests.cs` |
+| The unit of a fund, the day it is priced through (R4, R5, R33, R35) | `src/Domain/Entities/ManagedFund.cs`, `Instrument.cs` | unit `ManagedFunds/ManagedFundUnitTests.cs` |
+| Set-up and rename (R1, R4, R5, R8) | `SetUpFundUnit.cs`; `src/Application/ManagedFunds/Commands/ChangeManagedFund/` | functional `FundUnitSetupTests.cs` |
+| The settings routes (R9 to R11, R46) | `UnitPricingSettingsCommands.cs`, `UnitPricingSettingsQueries.cs`, `UnitPricingSettingsRules.cs` | functional `UnitPricingSettingsRouteTests.cs` |
+| The flows that refuse a unit (R6) | `src/Application/Instruments/FundUnitGuard.cs`, called by each flow; `src/Domain/Migrations/MigrationBatchValidation.cs` | functional `FundUnitRefusalTests.cs`; unit `Migrations/MigrationBatchValidationTests.cs` |
+| The price jobs, the feeds, the seeds and the custodian reconciliation leave a unit out (R6, R7, R49) | `src/Infrastructure/MarketData/ActiveInstrumentCatalog.cs`; `src/Infrastructure/Data/RichSeeding/RichSeedMarket.cs`, `RichSeedTopUp.cs`; `ProcessCorporateActionAnnouncements.cs`, `PullCustodyMovements.cs`, `ReconcileSafekeepingAccount.cs` | functional `FundUnitExclusionTests.cs`, `RichSeed/RichSeedTopUpTests.cs` |
+| The price of a day and its price row (R18, R20 to R27, R33, R35) | `PriceFundDay.cs`, `PublishUnitPrice.cs`, `CheckUnitRegister.cs`; `src/Application/ManagedFunds/Valuations/StoreFundValuations.cs` | functional `UnitPriceRunTests.cs` |
+| The order of a run, an Account that waits, the counts (R34, R36 to R38) | `src/Application/Valuations/Runs/RunValuations.cs`, `StoreAccountValuations.cs`, `ValuationRunDto.cs`; `src/Domain/Entities/ValuationRun.cs` | unit `Valuations/ValuationRunTests.cs`; functional `UnitPriceRunTests.cs`; integration `AppliedSchema/ValuationRunJobTests.cs` |
+| The age limit of a unit price (R40) | `src/Domain/Valuations/ValuationRules.cs`, `AccountValuation.cs`; `src/Application/Valuations/ValueAccount.cs` | unit `Valuations/AccountValuationStatusTests.cs`; functional `UnitPriceRunTests.cs` |
+| The decisions on a held price (R28 to R32) | `UnitPriceDecisions.cs` | functional `UnitPriceDecisionTests.cs` |
+| The reads of the prices and `unit` on the fund item (R41 to R43) | `UnitPriceQueries.cs`, `UnitPriceReader.cs`; `src/Application/ManagedFunds/ManagedFundReader.cs` | functional `UnitPriceReadTests.cs` |
+| The reads of the register (R44, R45) | `UnitRegisterQueries.cs` | functional `UnitRegisterReadTests.cs` |
+| The register in the ledger check (R19) | `src/Application/LedgerChecks/GetLedgerCheck.cs` | functional `LedgerChecks/UnitRegisterCheckTests.cs` |
+| Period close (R39) | `src/Domain/Entities/Tenant.cs`; `src/Application/PeriodClose/ChangeCloseDate.cs` | unit `Entities/TenantCloseDateTests.cs`; functional `PeriodClose/UnitPriceCloseBoundTests.cs` |
 
 ---
 
@@ -897,3 +901,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | --- | --- |
 | 2026-12-25 | Written, for review. Twenty-nine points wait for confirmation |
 | 2026-12-25 | Accepted. The twenty-nine points of §11 confirmed as recommended, Q1, Q8, Q10 and Q12 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11 |
+| 2026-12-26 | Landed. "Found while building" added to §11; R11 and §8.2 refuse a settings row that rounds the launch price to 0. §7 names the period close command as it is in the code. §10 says what is tested and §13 where; the test plan and the suggested commits they held are gone |

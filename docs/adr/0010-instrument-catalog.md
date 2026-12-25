@@ -61,7 +61,7 @@ Instruments come before accounts and holdings. Later slices must not store a fre
 
 ## Amendment 2026-12-25: an Instrument that the platform creates and prices
 
-[features/fund-units.md](../features/fund-units.md) (accepted 2026-12-25, not landed) adds a second kind of row to the catalog: the **unit** of a managed fund of the Tenant. `Instruments.ManagedFundId` says which fund an Instrument is the unit of; it is `NULL` on every other row, set once and never changed, and a fund has at most one unit. Three decisions of this ADR are read with it.
+[features/fund-units.md](../features/fund-units.md) (accepted 2026-12-25, landed 2026-12-26) adds a second kind of row to the catalog: the **unit** of a managed fund of the Tenant. `Instruments.ManagedFundId` says which fund an Instrument is the unit of; it is `NULL` on every other row, set once and never changed, and a fund has at most one unit. Three decisions of this ADR are read with it.
 
 - **Who creates a row.** A unit Instrument is created by the platform when a TenantAdmin sets up the units of a fund, not by `POST /instruments`. Its name follows the fund's name and its symbol never changes; it is not renamed, disabled or enabled on the catalog routes.
 - **Where the price lives.** Still not on the row, and still behind `IMarketData`: the price of a unit is a row of `InstrumentPrices` with the source `UnitPrice`, which the platform inserts when it publishes the unit price of a pricing day. No vendor and no market data connection is asked for it. The alternative "Price column on `Instruments`" stays rejected.
