@@ -6,9 +6,10 @@ namespace MyWealthV2.Application.ManagedFunds.Valuations;
 public interface IStoreFundValuations
 {
     /// <summary>R5, R6, R15 to R21: values and stores <paramref name="fund"/> for each day after its valued-through date, or
-    /// from its start day, up to <paramref name="throughDate"/>, one database transaction per day. The fund waits at a day
-    /// for which an account has no stored valuation. A failure stops the fund at that day and is returned, not
-    /// thrown.</summary>
+    /// from its start day, up to <paramref name="throughDate"/>, one database transaction per day, which also settles the
+    /// price of the day for a fund with a unit (fund-units R34). The fund waits at a day for which an account has no stored
+    /// valuation, or while the price of the day before is held (fund-units R35). A failure stops the fund at that day and is
+    /// returned, not thrown.</summary>
     Task<StoredFundDays> ValueThroughAsync(ManagedFund fund, DateOnly throughDate, ValuationRun run, CancellationToken cancellationToken);
 }
 

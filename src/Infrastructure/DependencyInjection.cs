@@ -146,6 +146,9 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Infrastructure.AdviceReviews.AdviceReviewJob>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IStoreAccountValuations, MyWealthV2.Application.Valuations.Runs.StoreAccountValuations>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Valuations.IStoreFundValuations, MyWealthV2.Application.ManagedFunds.Valuations.StoreFundValuations>();
+        builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.ICheckUnitRegister, MyWealthV2.Application.ManagedFunds.Units.CheckUnitRegister>();
+        builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.IPublishUnitPrice, MyWealthV2.Application.ManagedFunds.Units.PublishUnitPrice>();
+        builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.IPriceFundDay, MyWealthV2.Application.ManagedFunds.Units.PriceFundDay>();
         builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.IAccountAdvisoryFee, MyWealthV2.Application.AdvisoryFees.AccountAdvisoryFee>();
         builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.Runs.IRunAdvisoryFees, MyWealthV2.Application.AdvisoryFees.Runs.RunAdvisoryFees>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IRunValuations, MyWealthV2.Application.Valuations.Runs.RunValuations>();
