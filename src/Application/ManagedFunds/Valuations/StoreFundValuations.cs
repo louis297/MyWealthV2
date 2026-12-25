@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Valuations;
 
@@ -64,6 +65,12 @@ public class StoreFundValuations(IApplicationDbContext db, IFxRate fxRates, ICur
                             valuation, await FoldAsync(locked, valuation.Total, valuation.Currency, rates, day, token)));
                     }
 
+                    foreach (var (entitlement, currency) in await DividendsAsync(locked, day, token))
+                    {
+                        lines.Add(FundValuationLine.ForDividend(entitlement, currency, await FoldAsync(
+                            locked, FundValuationRules.DividendAmount(entitlement), currency, rates, day, token)));
+                    }
+
                     var row = FundValuation.From(locked, day, lines, run.Id, time.GetUtcNow());
                     db.FundValuations.Add(row);
                     locked.MarkValued(day);
@@ -113,6 +120,33 @@ public class StoreFundValuations(IApplicationDbContext db, IFxRate fxRates, ICur
             .OrderBy(row => row.AccountId)
             .ToListAsync(cancellationToken);
         return valuations.Count == expected.Count ? valuations : null;
+    }
+
+    /// <summary>R10, R11: the entitlements of the fund's accounts to a dividend that has gone ex and is not booked by the end
+    /// of <paramref name="day"/>, with the currency of the dividend; one with nothing to come is left out.</summary>
+    private async Task<List<(CorporateActionEntitlement Entitlement, string Currency)>> DividendsAsync(
+        ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
+    {
+        var end = LedgerDay.End(day);
+        var rows = await (
+                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters() on entitlement.AccountId equals account.Id
+                join action in db.CorporateActions.IgnoreQueryFilters().AsNoTracking() on entitlement.CorporateActionId equals action.Id
+                join instrument in db.Instruments.IgnoreQueryFilters() on action.InstrumentId equals instrument.Id
+                join posting in db.Transactions.IgnoreQueryFilters() on entitlement.TransactionId equals posting.Id into postings
+                from posting in postings.DefaultIfEmpty()
+                where entitlement.TenantId == fund.TenantId && account.TenantId == fund.TenantId && account.ManagedFundId == fund.Id
+                      && action.Kind == CorporateActionKind.Dividend
+                      && (entitlement.Status == EntitlementStatus.Pending
+                          || (entitlement.Status == EntitlementStatus.Posted && posting.BookedAt >= end))
+                orderby entitlement.Id
+                select new { entitlement, action, instrument.QuoteCurrency, BookedAt = (DateTimeOffset?)posting.BookedAt })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Where(row => FundValuationRules.CountsOn(row.entitlement, FundValuationRules.ExDay(row.action), row.BookedAt, day)
+                          && FundValuationRules.DividendAmount(row.entitlement) != 0m)
+            .Select(row => (row.entitlement, row.QuoteCurrency))
+            .ToList();
     }
 
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>
