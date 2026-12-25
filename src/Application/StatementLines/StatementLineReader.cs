@@ -1,4 +1,5 @@
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -60,12 +61,14 @@ internal static class StatementLineReader
 
         var clientMoney = await db.ClientMoneyAccounts.AsNoTracking()
             .Where(row => clientMoneyIds.Contains(row.Id))
-            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var funds = await PoolRecords.FundsAsync(db, clientMoney.Values.Select(row => row.ManagedFundId), cancellationToken);
         var accounts = await (
                 from account in db.Accounts.AsNoTracking()
-                join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
+                join customer in db.Users.AsNoTracking() on account.CustomerId equals (int?)customer.Id into customers
+                from customer in customers.DefaultIfEmpty()
                 where accountIds.Contains(account.Id)
-                select new { account.Id, account.PublicId, CustomerPublicId = customer.PublicId })
+                select new { account.Id, account.PublicId, CustomerPublicId = customer == null ? (Guid?)null : customer.PublicId })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var transactions = await db.Transactions.AsNoTracking()
             .Where(row => transactionIds.Contains(row.Id))
@@ -87,10 +90,16 @@ internal static class StatementLineReader
             .Where(row => userIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new StatementLinePersonDto(row.PublicId, row.Name), cancellationToken);
 
+        PoolFund? FundOf(BankStatementLine line) =>
+            clientMoney[line.ClientMoneyAccountId].ManagedFundId is int fundId ? funds[fundId] : null;
+
         return lines.Select(line => new StatementLineDto
         {
             Id = line.PublicId,
-            ClientMoneyAccountId = clientMoney[line.ClientMoneyAccountId],
+            ClientMoneyAccountId = FundOf(line) is null ? clientMoney[line.ClientMoneyAccountId].PublicId : null,
+            FundBankAccountId = FundOf(line) is null ? null : clientMoney[line.ClientMoneyAccountId].PublicId,
+            ManagedFundId = FundOf(line)?.Id,
+            ManagedFundName = FundOf(line)?.Name,
             Currency = line.Currency.Trim(),
             Direction = line.Direction.ToString(),
             Kind = line.Kind.ToString(),

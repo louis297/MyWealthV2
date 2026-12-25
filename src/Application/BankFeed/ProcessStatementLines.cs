@@ -139,7 +139,8 @@ public sealed class ProcessStatementLines(
             return (null, UnmatchedReason.NoReference);
         }
 
-        var accounts = await BankDeposits.AccountsAsync(db, line.TenantId, candidates, cancellationToken);
+        var pool = await BankDeposits.PoolAsync(db, line, cancellationToken);
+        var accounts = await BankDeposits.AccountsAsync(db, pool, candidates, cancellationToken);
         if (accounts.Count == 0)
         {
             return (null, UnmatchedReason.UnknownReference);
@@ -171,15 +172,19 @@ public sealed class ProcessStatementLines(
             return (null, UnmatchedReason.AccountClosing);
         }
 
-        if (BankDeposits.IsDisabled(await BankDeposits.CustomerAsync(db, account, cancellationToken)))
+        // Managed-funds R22: the two checks on the Customer do not apply to a fund account.
+        if (await BankDeposits.CustomerAsync(db, account, cancellationToken) is { } customer)
         {
-            return (null, UnmatchedReason.CustomerDisabled);
-        }
+            if (BankDeposits.IsDisabled(customer))
+            {
+                return (null, UnmatchedReason.CustomerDisabled);
+            }
 
-        // Due-diligence-decision R33, R36: nothing comes in for a restricted Customer; the receipt waits in suspense.
-        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId!.Value, cancellationToken))
-        {
-            return (null, UnmatchedReason.CustomerRestricted);
+            // Due-diligence-decision R33, R36: nothing comes in for a restricted Customer; the receipt waits in suspense.
+            if (await CustomerRestrictions.IsRestrictedAsync(db, customer.Id, cancellationToken))
+            {
+                return (null, UnmatchedReason.CustomerRestricted);
+            }
         }
 
         if (!BankDeposits.AmountFits(catalog, line))

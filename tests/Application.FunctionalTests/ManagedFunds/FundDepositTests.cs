@@ -104,7 +104,7 @@ public class FundDepositTests : TestBase
         deposit.Memo.ShouldBe(Transaction.BankDepositMemo);
         deposit.CashLegs.Single().Amount.ShouldBe(500m);
         deposit.CashLegs.Single().AccountId.ShouldBe((await FundAccountHttp.FindAsync(world.FundAccount)).Id);
-        (await FundAccountHttp.ItemAsync(world.Admin, world.FundAccount)).GetProperty("balance").GetDecimal().ShouldBe(500m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(500m);
 
         // R33: the item, the list and its two filters.
         ShouldName(ofTheFund, world.FundBank, world.Funds.Fund);
@@ -144,7 +144,7 @@ public class FundDepositTests : TestBase
             FundHttp.Text(line.GetProperty("match"), "accountId").ShouldBe(account.ToString());
         }
 
-        (await FundAccountHttp.ItemAsync(world.Admin, world.SecondFundAccount)).GetProperty("balance").GetDecimal().ShouldBe(0m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.SecondFundAccount)).ShouldBe(0m);
     }
 
     [Test]
@@ -182,14 +182,14 @@ public class FundDepositTests : TestBase
         var item = await StatementLineHttp.GetAsync(world.Admin, Id(ofTheFund));
         FundHttp.Text(item.GetProperty("match"), "method").ShouldBe("Manual");
         FundHttp.Text(item.GetProperty("match"), "accountId").ShouldBe(world.FundAccount.ToString());
-        (await FundAccountHttp.ItemAsync(world.Admin, world.FundAccount)).GetProperty("balance").GetDecimal().ShouldBe(500m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(500m);
 
         var undone = await StatementLineHttp.ActAsync(world.Admin, Id(ofTheFund), "unmatch", new() { ["note"] = "Wrong fund" });
         undone.StatusCode.ShouldBe(HttpStatusCode.NoContent, await undone.Content.ReadAsStringAsync());
         (await BankFeedHttp.TransactionsOfLineAsync(Id(ofTheFund))).Select(row => row.Type)
             .ShouldBe([TransactionType.TransferIn, TransactionType.Reversal]);
-        (await FundAccountHttp.ItemAsync(world.Admin, world.FundAccount)).GetProperty("balance").GetDecimal().ShouldBe(0m);
-        (await FundAccountHttp.ItemAsync(world.Admin, world.Ned)).GetProperty("balance").GetDecimal().ShouldBe(0m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(0m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.Ned)).ShouldBe(0m);
     }
 
     [Test]
@@ -225,7 +225,7 @@ public class FundDepositTests : TestBase
         await RunAsync();
 
         FundHttp.Text(await ItemAsync(world, recall), "status").ShouldBe("Matched");
-        (await FundAccountHttp.ItemAsync(world.Admin, world.FundAccount)).GetProperty("balance").GetDecimal().ShouldBe(0m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(0m);
     }
 
     [Test]

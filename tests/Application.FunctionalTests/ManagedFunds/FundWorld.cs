@@ -73,6 +73,11 @@ internal static class FundAccountHttp
     public static async Task<JsonElement> ListAsync(string accessToken, string query) =>
         await FundHttp.JsonAsync(await AccountHttp.Send(HttpMethod.Get, $"/accounts{query}", accessToken), HttpStatusCode.OK);
 
+    /// <summary>The cash of the account, by its route.</summary>
+    public static async Task<decimal> CashAsync(string accessToken, Guid accountId) =>
+        (await FundHttp.JsonAsync(await AccountHttp.Send(HttpMethod.Get, $"/accounts/{accountId}/cash-balance", accessToken), HttpStatusCode.OK))
+        .GetProperty("cashBalance").GetDecimal();
+
     /// <summary>Cash on any account, by a <c>TransferIn</c> written straight to the database.</summary>
     public static async Task<Guid> AddCashAsync(Guid accountId, decimal amount, DateTimeOffset? bookedAt = null)
     {

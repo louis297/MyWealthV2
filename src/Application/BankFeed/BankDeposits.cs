@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -55,10 +56,18 @@ internal static class BankDeposits
         return deposit;
     }
 
-    /// <summary>The Accounts of the tenant that carry one of <paramref name="candidates"/> (R16).</summary>
+    /// <summary>The custody pool of the bank account <paramref name="line"/> is on: the Customers' or a fund's (managed-funds
+    /// R16).</summary>
+    public static async Task<CustodyPool> PoolAsync(IApplicationDbContext db, BankStatementLine line, CancellationToken cancellationToken) =>
+        CustodyPool.Of(await db.ClientMoneyAccounts.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(row => row.Id == line.ClientMoneyAccountId, cancellationToken));
+
+    /// <summary>The Accounts of <paramref name="pool"/> that carry one of <paramref name="candidates"/> (R16). A reference of an
+    /// Account of another pool names none (managed-funds R22). An External Account of the Tenant is in no pool; it is found as
+    /// one of a Customer is, for a line of a client money account.</summary>
     public static async Task<List<Account>> AccountsAsync(
         IApplicationDbContext db,
-        int tenantId,
+        CustodyPool pool,
         IReadOnlyList<DepositReference> candidates,
         CancellationToken cancellationToken)
     {
@@ -67,7 +76,7 @@ internal static class BankDeposits
         {
             var account = await db.Accounts.IgnoreQueryFilters()
                 .SingleOrDefaultAsync(
-                    row => row.TenantId == tenantId && row.DepositReference! == candidate,
+                    row => row.TenantId == pool.TenantId && row.ManagedFundId == pool.ManagedFundId && row.DepositReference! == candidate,
                     cancellationToken);
             if (account is not null && accounts.All(found => found.Id != account.Id))
             {
@@ -78,8 +87,11 @@ internal static class BankDeposits
         return accounts;
     }
 
-    public static Task<User> CustomerAsync(IApplicationDbContext db, Account account, CancellationToken cancellationToken) =>
-        db.Users.IgnoreQueryFilters().SingleAsync(row => row.Id == account.CustomerId, cancellationToken);
+    /// <summary>The Customer of the Account, or null on a fund account, which has none to check (managed-funds R21).</summary>
+    public static async Task<User?> CustomerAsync(IApplicationDbContext db, Account account, CancellationToken cancellationToken) =>
+        account.CustomerId is int customerId
+            ? await db.Users.IgnoreQueryFilters().SingleAsync(row => row.Id == customerId, cancellationToken)
+            : null;
 
     public static bool IsDisabled(User customer) => customer.Status == UserStatus.Disabled;
 }
