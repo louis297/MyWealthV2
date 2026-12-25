@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.AdvisoryFees;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -165,7 +166,7 @@ public class RequestAccountClosureCommandHandler(
         }
 
         // R3: the Account of the path is in scope, or the whole command is 404.
-        var accountId = await AccountClosureReader.AccountIdAsync(db, currentUser, request.PathAccountId, cancellationToken);
+        var accountId = await AccountClosureReader.AccountIdAsync(AccountScope.Writable(db, currentUser), request.PathAccountId, cancellationToken);
 
         // R4: R5–R7 are checked and R8 or R9 written under the Account lock, as every posting is.
         await db.LockAccountAsync(accountId, cancellationToken);

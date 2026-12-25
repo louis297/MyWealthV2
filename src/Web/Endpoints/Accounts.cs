@@ -78,7 +78,7 @@ public class Accounts : IEndpointGroup
         .Build();
 
     [EndpointSummary("List accounts")]
-    [EndpointDescription("Returns a paged list of accounts in one tenant.")]
+    [EndpointDescription("Returns a paged list of the accounts of customers in one tenant. With managedFundId, the accounts of that fund and no other.")]
     public static async Task<Ok<PagedList<AccountDto>>> GetAccounts(
         ISender sender,
         int page = 1,
@@ -91,11 +91,12 @@ public class Accounts : IEndpointGroup
         string? custodyMode = null,
         string? depositReference = null,
         string? hasUnpaidAdvisoryFee = null,
-        string? status = null)
+        string? status = null,
+        Guid? managedFundId = null)
     {
         var result = await sender.Send(new GetAccountsQuery(
             page, pageSize, enabledOnly, search, tenantId, customerId, type, custodyMode, depositReference, hasUnpaidAdvisoryFee,
-            status));
+            status, managedFundId));
         return TypedResults.Ok(result);
     }
 

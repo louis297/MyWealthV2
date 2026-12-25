@@ -268,7 +268,8 @@ public class CreateDividendCommandHandler(
         }
 
         // R1, R3: the Account in scope, else 404; then locked, and the Account rules of posting R6, R7.
-        var (account, customer) = await LoadAccountAsync(request.AccountId!.Value, tenant.Id, cancellationToken);
+        var owned = await LoadAccountAsync(request.AccountId!.Value, tenant.Id, cancellationToken);
+        var account = owned.Account;
         await db.LockAccountAsync(account.Id, cancellationToken);
         if (account.Status == AccountStatus.Closed)
         {
@@ -278,7 +279,7 @@ public class CreateDividendCommandHandler(
         }
 
         await AccountClosing.EnsureNotClosingAsync(db, account.Id, cancellationToken);
-        if (customer.Status == UserStatus.Disabled)
+        if (owned.Customer is { Status: UserStatus.Disabled } customer)
         {
             throw new TargetDisabledException(
                 "user",
@@ -427,22 +428,13 @@ public class CreateDividendCommandHandler(
                ?? throw new NotFoundException("Tenant", tenantId);
     }
 
-    private async Task<(Account Account, User Customer)> LoadAccountAsync(
+    private async Task<OwnedAccount> LoadAccountAsync(
         Guid accountPublicId,
         int tenantId,
-        CancellationToken cancellationToken)
-    {
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var row = await (
-            from account in db.Accounts
-            join customer in db.Users on account.CustomerId equals customer.Id
-            where account.PublicId == accountPublicId
-                  && account.TenantId == tenantId
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-            select new { account, customer }).SingleOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Account", accountPublicId);
-        return (row.account, row.customer);
-    }
+        CancellationToken cancellationToken) =>
+        await AccountScope.WritableWithOwner(db, currentUser)
+            .SingleOrDefaultAsync(row => row.Account.PublicId == accountPublicId && row.Account.TenantId == tenantId, cancellationToken)
+        ?? throw new NotFoundException("Account", accountPublicId);
 
     private static bool IsUniqueConstraint(ValidationException exception) =>
         exception.Errors.Values.Any(messages => messages.Contains("A unique constraint was violated."));

@@ -161,7 +161,7 @@ public class MatchStatementLineCommandHandler(
         StatementLineActions.Guard(line.EnsureCanMatchByHand);
         var actor = StatementLineActions.ActorId(currentUser);
 
-        var account = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var account = await AccountScope.Writable(db, currentUser).AsNoTracking()
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId!.Value);
         if (account.CustodyMode != CustodyMode.Custodial)

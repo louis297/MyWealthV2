@@ -21,7 +21,7 @@ public class UnassignPortfolioCommandHandler(
 {
     public async Task Handle(UnassignPortfolioCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
             .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
             ?? throw new NotFoundException("Account", request.AccountId);
         await db.ExecuteInTransactionAsync(async token =>

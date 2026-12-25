@@ -32,9 +32,10 @@ public static class CustodyRules
     public const string CustodialTransferMessage = "Cash can be transferred between Custodial accounts of the same customer only.";
 
     /// <summary>Withdrawals R47: an <c>InternalTransfer</c> between Custodial accounts stays with one Customer; it would
-    /// otherwise be a third-party payment (roadmap X4). External accounts are not limited.</summary>
-    public static bool AllowsCustodialTransfer(CustodyMode custodyMode, int fromCustomerId, int toCustomerId) =>
-        custodyMode == CustodyMode.External || fromCustomerId == toCustomerId;
+    /// otherwise be a third-party payment (roadmap X4). External accounts are not limited. A fund account has no Customer, so
+    /// it takes none.</summary>
+    public static bool AllowsCustodialTransfer(CustodyMode custodyMode, int? fromCustomerId, int? toCustomerId) =>
+        custodyMode == CustodyMode.External || (fromCustomerId is not null && fromCustomerId == toCustomerId);
 
     private const string InterestMessage = "Interest cannot be entered by hand on a Custodial account.";
     private const string OpeningMessage = "Opening balances on a Custodial account come from a migration batch.";

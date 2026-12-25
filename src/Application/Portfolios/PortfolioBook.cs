@@ -6,8 +6,9 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Portfolios;
 
 /// <summary>
-/// Portfolios amendment 2026-11-13 part 2. The caller's Book is <see cref="AccountScope.ManagedAccounts"/>:
-/// for an Adviser, the accounts of their assigned Customers; for TenantAdmin and SystemAdmin, every account.
+/// Portfolios amendment 2026-11-13 part 2. The caller's Book is <see cref="AccountScope.Readable"/>:
+/// for an Adviser, the accounts of their assigned Customers; for TenantAdmin and SystemAdmin, every account. A fund account
+/// follows no portfolio (managed-funds R31).
 /// </summary>
 internal static class PortfolioBook
 {
@@ -18,7 +19,7 @@ internal static class PortfolioBook
         int portfolioId,
         CancellationToken cancellationToken) =>
         (from assignment in db.AccountPortfolioAssignments
-         join account in AccountScope.ManagedAccounts(db, currentUser) on assignment.AccountId equals account.Id
+         join account in AccountScope.Readable(db, currentUser) on assignment.AccountId equals account.Id
          where assignment.PortfolioId == portfolioId && assignment.Status == AssignmentStatus.Active
          select account.PublicId).ToListAsync(cancellationToken);
 
@@ -37,7 +38,7 @@ internal static class PortfolioBook
             return;
         }
 
-        var book = AccountScope.ManagedAccounts(db, currentUser).Select(account => account.Id);
+        var book = AccountScope.Readable(db, currentUser).Select(account => account.Id);
         var shared = await db.AccountPortfolioAssignments.AnyAsync(
             assignment => assignment.PortfolioId == portfolioId
                           && assignment.Status == AssignmentStatus.Active

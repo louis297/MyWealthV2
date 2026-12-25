@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -48,20 +49,40 @@ internal static class AccountScope
                ?? throw new NotFoundException("Customer", customerId);
     }
 
-    public static IQueryable<Account> ManagedAccounts(IApplicationDbContext db, ICurrentUser currentUser)
+    /// <summary>
+    /// The Accounts the caller may read (accounts R1, R17, R18): a TenantAdmin and a ComplianceOfficer every Account of the
+    /// Tenant, an Adviser those of assigned Customers, a Customer their own, a SystemAdmin those of any Tenant. A fund
+    /// account only for a caller who holds <c>managed-funds.read</c> (managed-funds R13).
+    /// </summary>
+    public static IQueryable<Account> Readable(IApplicationDbContext db, ICurrentUser currentUser) =>
+        ReadableWithOwner(db, currentUser).Select(row => row.Account);
+
+    /// <summary>The Accounts a write of the caller may name: as <see cref="Readable"/>, but a fund account needs
+    /// <c>managed-funds.manage</c> beside the permission of the route (managed-funds R13).</summary>
+    public static IQueryable<Account> Writable(IApplicationDbContext db, ICurrentUser currentUser) =>
+        WritableWithOwner(db, currentUser).Select(row => row.Account);
+
+    /// <summary><see cref="Readable"/>, each with its owner.</summary>
+    public static IQueryable<OwnedAccount> ReadableWithOwner(IApplicationDbContext db, ICurrentUser currentUser) =>
+        InScope(db, currentUser, currentUser.Holds(Policies.ManagedFundsRead));
+
+    /// <summary><see cref="Writable"/>, each with its owner.</summary>
+    public static IQueryable<OwnedAccount> WritableWithOwner(IApplicationDbContext db, ICurrentUser currentUser) =>
+        InScope(db, currentUser, currentUser.Holds(Policies.ManagedFundsManage));
+
+    private static IQueryable<OwnedAccount> InScope(IApplicationDbContext db, ICurrentUser currentUser, bool withFundAccounts)
     {
         var assignedAdviserId = AssignedAdviserInternalId(currentUser);
         var selfCustomerId = SelfCustomerId(currentUser);
-        var query =
-            from account in db.Accounts
-            join customer in db.Users on account.CustomerId equals customer.Id
-            where (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-                  && (selfCustomerId == null || customer.Id == selfCustomerId)
-            select account;
+        var query = OwnedAccount.Query(db)
+            .Where(row => row.Account.ManagedFundId != null
+                ? withFundAccounts
+                : (assignedAdviserId == null || row.Customer!.AdviserId == assignedAdviserId)
+                  && (selfCustomerId == null || row.Account.CustomerId == selfCustomerId));
 
         if (currentUser.Role != UserRole.SystemAdmin)
         {
-            query = query.Where(account => account.TenantId == currentUser.TenantId);
+            query = query.Where(row => row.Account.TenantId == currentUser.TenantId);
         }
 
         return query;

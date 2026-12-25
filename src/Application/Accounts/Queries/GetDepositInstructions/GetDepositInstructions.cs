@@ -26,7 +26,7 @@ public class GetDepositInstructionsQueryHandler(IApplicationDbContext db, ICurre
 {
     public async Task<DepositInstructionsDto> Handle(GetDepositInstructionsQuery request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var account = await AccountScope.Readable(db, currentUser).AsNoTracking()
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
 

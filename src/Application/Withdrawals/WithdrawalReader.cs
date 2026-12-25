@@ -13,7 +13,7 @@ internal static class WithdrawalReader
     /// <summary>R17: the withdrawals of the Accounts in the caller's scope.</summary>
     public static IQueryable<Withdrawal> Scope(IApplicationDbContext db, ICurrentUser currentUser)
     {
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
+        var accounts = AccountScope.Readable(db, currentUser);
         return db.Withdrawals.Where(row => accounts.Any(account => account.Id == row.AccountId));
     }
 

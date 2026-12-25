@@ -77,10 +77,10 @@ internal static class FundOutsideHttp
         {
             var currency = await CurrencyAsync(db, code);
             var bank = ClientMoneyAccount.Create(
-                tenantId, currency, "Harbour Bank", $"Harbour Custody - {name}", ClientMoneyHttp.UniqueNumber(), ClientMoneyHttp.Connection,
+                tenantId, currency, "Harbour Bank", "Harbour Custody - managed fund", ClientMoneyHttp.UniqueNumber(), ClientMoneyHttp.Connection,
                 managedFundId: fund.Id);
             var safekeeping = SafekeepingAccount.Create(
-                tenantId, currency, "Harbour Custody", name, SafekeepingHttp.UniqueNumber(), SafekeepingHttp.Connection,
+                tenantId, currency, "Harbour Custody", "Managed fund", SafekeepingHttp.UniqueNumber(), SafekeepingHttp.Connection,
                 managedFundId: fund.Id);
             bank.CreatedBy = safekeeping.CreatedBy = "test";
             db.ClientMoneyAccounts.Add(bank);

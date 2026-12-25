@@ -45,7 +45,7 @@ public class RetryBrokenFillCommandHandler(
     public async Task Handle(RetryBrokenFillCommand request, CancellationToken cancellationToken)
     {
         // R1: the order in the caller's scope, of the caller's tenant; else 404, as for the fill.
-        var located = await OrderReader.Scope(db, currentUser).AsNoTracking()
+        var located = await OrderReader.WritableScope(db, currentUser).AsNoTracking()
                           .Where(row => row.PublicId == request.Id)
                           .Select(row => new { row.Id, row.AccountId })
                           .SingleOrDefaultAsync(cancellationToken)

@@ -31,9 +31,13 @@ public class CloseManagedFundCommandHandler(IApplicationDbContext db, ICurrentUs
     {
         var fund = await ManagedFundRules.FindOwnAsync(db, currentUser, request.FundId, cancellationToken);
         ManagedFundRules.EnsureCurrent(fund, request.RowVersion);
-        var hasOpenAccount = await db.Accounts.AsNoTracking()
-            .AnyAsync(row => row.ManagedFundId == fund.Id && row.Status == AccountStatus.Open, cancellationToken);
-        ManagedFundRules.Apply(() => fund.Close(hasOpenAccount));
-        await db.SaveChangesAsync(cancellationToken);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            await db.LockManagedFundAsync(fund.Id, token);
+            var hasOpenAccount = await db.Accounts.AsNoTracking()
+                .AnyAsync(row => row.ManagedFundId == fund.Id && row.Status == AccountStatus.Open, token);
+            ManagedFundRules.Apply(() => fund.Close(hasOpenAccount));
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
     }
 }

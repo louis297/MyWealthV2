@@ -78,7 +78,7 @@ public class UpdateAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
 {
     public async Task Handle(UpdateAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                       ?? throw new NotFoundException("Account", request.Id);
 

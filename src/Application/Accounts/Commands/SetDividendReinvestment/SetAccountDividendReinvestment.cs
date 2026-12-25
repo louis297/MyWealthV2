@@ -38,7 +38,7 @@ public class SetAccountDividendReinvestmentCommandHandler(IApplicationDbContext 
 {
     public async Task Handle(SetAccountDividendReinvestmentCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
         if (account.CustodyMode != CustodyMode.Custodial)

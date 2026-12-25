@@ -47,7 +47,7 @@ public class ResolveBrokenFillCommandHandler(IApplicationDbContext db, ICurrentU
     public async Task Handle(ResolveBrokenFillCommand request, CancellationToken cancellationToken)
     {
         // R1: the order in the caller's scope, of the caller's tenant; else 404, as for the fill.
-        var order = await OrderReader.Scope(db, currentUser).Include(row => row.Fills)
+        var order = await OrderReader.WritableScope(db, currentUser).Include(row => row.Fills)
                         .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                     ?? throw new NotFoundException("Order", request.Id);
         var fill = order.Fills.SingleOrDefault(row => row.PublicId == request.FillId)

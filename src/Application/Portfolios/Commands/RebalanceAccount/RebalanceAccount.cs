@@ -21,7 +21,7 @@ public class RebalanceAccountCommandHandler(IApplicationDbContext db, ICurrentUs
 {
     public async Task<RebalanceProposalDto> Handle(RebalanceAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
         Rebalance? rebalance = null;

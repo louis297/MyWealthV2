@@ -22,6 +22,14 @@ internal static class ManagedFundRules
                ?? throw new NotFoundException("Managed fund", id);
     }
 
+    /// <summary>The fund as it is under its lock, inside a database transaction: an account is opened or reopened on an Open
+    /// fund, and a fund is closed with no Open account, one after the other (R7, R12, R14).</summary>
+    public static async Task<ManagedFund> LockAsync(IApplicationDbContext db, int fundId, CancellationToken cancellationToken)
+    {
+        await db.LockManagedFundAsync(fundId, cancellationToken);
+        return await db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Id == fundId, cancellationToken);
+    }
+
     public static int TenantIdOf(ICurrentUser currentUser) =>
         currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
 

@@ -20,6 +20,8 @@ public class FundAccountTests : TestBase
 {
     private const string Closed = "The fund is closed.";
 
+    private static string Valuation => $"/valuation?date={DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}";
+
     // R12, R15: open.
 
     [Test]
@@ -188,7 +190,7 @@ public class FundAccountTests : TestBase
 
         foreach (var token in new[] { world.Admin, world.Officer, world.System })
         {
-            foreach (var read in new[] { "", "/cash-balance", "/holdings", "/deposit-instructions", "/valuation", "/valuations", "/performance" })
+            foreach (var read in new[] { "", "/cash-balance", "/holdings", "/deposit-instructions", Valuation, "/valuations", "/performance" })
             {
                 var response = await AccountHttp.Send(HttpMethod.Get, $"/accounts/{id}{read}", token);
                 response.StatusCode.ShouldBe(HttpStatusCode.OK, $"{read} {await response.Content.ReadAsStringAsync()}");
@@ -196,7 +198,7 @@ public class FundAccountTests : TestBase
         }
 
         (await GetAsync(world, $"/accounts/{id}/cash-balance")).GetProperty("cashBalance").GetDecimal().ShouldBe(1250.50m);
-        (await GetAsync(world, $"/accounts/{id}/valuation")).GetProperty("cash").GetDecimal().ShouldBe(1250.50m);
+        (await GetAsync(world, $"/accounts/{id}{Valuation}")).GetProperty("cash").GetDecimal().ShouldBe(1250.50m);
         var instructions = await GetAsync(world, $"/accounts/{id}/deposit-instructions");
         instructions.GetProperty("accountNumber").GetString().ShouldBe((await FundOutsideHttp.BankAccountAsync(world.Fund)).AccountNumber);
         instructions.GetProperty("reference").GetString().ShouldBe((await FundAccountHttp.FindAsync(id)).DepositReference!.Value);
@@ -231,6 +233,7 @@ public class FundAccountTests : TestBase
         await FundAccountHttp.AddCashAsync(id, 1000m);
         var instrumentId = await OrderHttp.CreateInstrumentAsync(world.Admin);
 
+        var wrong = new List<string>();
         foreach (var (caller, token) in new[] { ("Adviser", world.Adviser), ("Customer", world.Customer), ("Other TenantAdmin", other.Admin) })
         {
             var routes = RoutesOf(id, second, instrumentId).Zip(RoutesOf(Guid.NewGuid(), Guid.NewGuid(), instrumentId));
@@ -238,12 +241,17 @@ public class FundAccountTests : TestBase
             {
                 // The answer of an id that no account has: 404, or the 403 of a caller who may not call the route at all.
                 var answer = await SendAsync(method, route, token, body);
-                answer.StatusCode.ShouldBe(
-                    (await SendAsync(method, unknown.Route, token, unknown.Body)).StatusCode, $"{caller} {method} {route}");
-                answer.StatusCode.ShouldBeOneOf(
-                    method == HttpMethod.Get ? [HttpStatusCode.NotFound] : [HttpStatusCode.NotFound, HttpStatusCode.Forbidden]);
+                var expected = (await SendAsync(method, unknown.Route, token, unknown.Body)).StatusCode;
+                if (answer.StatusCode != expected
+                    || !(answer.StatusCode == HttpStatusCode.NotFound
+                         || (method != HttpMethod.Get && answer.StatusCode == HttpStatusCode.Forbidden)))
+                {
+                    wrong.Add($"{caller} {method} {route}: {answer.StatusCode}, {expected} {await answer.Content.ReadAsStringAsync()}");
+                }
             }
         }
+
+        wrong.ShouldBeEmpty();
     }
 
     [Test]
@@ -437,7 +445,7 @@ public class FundAccountTests : TestBase
         const string rowVersion = "AAAAAAAAB9E=";
         foreach (var read in new[]
                  {
-                     "", "/cash-balance", "/holdings", "/deposit-instructions", "/valuation", "/valuations", "/performance", "/interest-accruals",
+                     "", "/cash-balance", "/holdings", "/deposit-instructions", Valuation, "/valuations", "/performance", "/interest-accruals",
                      "/advisory-fee-accruals", "/advisory-fee-schedule", "/advisory-fee-charges", "/closures", "/portfolio"
                  })
         {
@@ -448,7 +456,7 @@ public class FundAccountTests : TestBase
         yield return (HttpMethod.Post, $"/accounts/{id}/close", new { rowVersion });
         yield return (HttpMethod.Post, $"/accounts/{id}/reopen", new { rowVersion });
         yield return (HttpMethod.Put, $"/accounts/{id}/dividend-reinvestment", new { reinvest = true, rowVersion });
-        yield return (HttpMethod.Post, $"/accounts/{id}/closures", new { nominatedBankAccountId = Guid.NewGuid() });
+        yield return (HttpMethod.Post, $"/accounts/{id}/closures", new { nominatedBankAccountId = Guid.NewGuid(), memo = "Leaving" });
         yield return (HttpMethod.Post, $"/accounts/{id}/rebalance", null);
         yield return (HttpMethod.Post, "/orders", OrderHttp.Body(id, instrumentId, "Buy", 1m));
         yield return (HttpMethod.Post, "/orders/preview", OrderHttp.Body(id, instrumentId, "Buy", 1m));
@@ -457,7 +465,7 @@ public class FundAccountTests : TestBase
         yield return (HttpMethod.Post, "/transactions/fx", new { fromAccountId = id, toAccountId = second, sellAmount = 10m });
         yield return (HttpMethod.Post, "/transactions/fx/quote", new { fromAccountId = id, toAccountId = second, sellAmount = 10m });
         yield return (HttpMethod.Post, "/transactions/transfer-in", new { accountId = id, amount = 10m });
-        yield return (HttpMethod.Post, "/transactions/dividend", new { accountId = id, instrumentId, amount = 10m });
+        yield return (HttpMethod.Post, "/transactions/dividend", new { accountId = id, instrumentId, quantity = 1m, grossAmount = 10m, taxSource = "Foreign" });
         yield return (HttpMethod.Post, "/adjustment-requests", new { accountId = id, reason = "EntryError", memo = "Wrong", amount = 1m });
     }
 

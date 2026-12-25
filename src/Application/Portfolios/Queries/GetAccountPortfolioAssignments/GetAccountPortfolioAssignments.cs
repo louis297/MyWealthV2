@@ -39,7 +39,7 @@ public class GetAccountPortfolioAssignmentsQueryHandler(IApplicationDbContext db
     public async Task<IReadOnlyList<PortfolioAssignmentDto>> Handle(
         GetAccountPortfolioAssignmentsQuery request, CancellationToken cancellationToken)
     {
-        var accountId = await AccountScope.ManagedAccounts(db, currentUser)
+        var accountId = await AccountScope.Readable(db, currentUser)
             .Where(row => row.PublicId == request.AccountId)
             .Select(row => (int?)row.Id)
             .SingleOrDefaultAsync(cancellationToken)

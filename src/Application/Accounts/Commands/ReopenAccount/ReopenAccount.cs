@@ -1,9 +1,11 @@
+using MyWealthV2.Application.ManagedFunds;
 using MyWealthV2.Application.Users.RelationshipEnds;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -30,7 +32,7 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
 {
     public async Task Handle(ReopenAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                       ?? throw new NotFoundException("Account", request.Id);
 
@@ -38,6 +40,12 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
         if (!string.Equals(expected, request.RowVersion, StringComparison.Ordinal))
         {
             throw new ConcurrencyException();
+        }
+
+        if (account.ManagedFundId is { } fundId)
+        {
+            await ReopenFundAccountAsync(account, fundId, cancellationToken);
+            return;
         }
 
         var customer = await db.Users.SingleAsync(
@@ -69,4 +77,14 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
         account.Reopen();
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>Managed-funds R14: the fund must be Open. None of the checks of a Customer applies.</summary>
+    private Task ReopenFundAccountAsync(Account account, int fundId, CancellationToken cancellationToken) =>
+        db.ExecuteInTransactionAsync(async token =>
+        {
+            var fund = await ManagedFundRules.LockAsync(db, fundId, token);
+            ManagedFundRules.Apply(fund.EnsureOpen);
+            account.Reopen();
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
 }

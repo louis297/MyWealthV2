@@ -21,7 +21,8 @@ public record GetAccountsQuery(
     string? CustodyMode = null,
     string? DepositReference = null,
     string? HasUnpaidAdvisoryFee = null,
-    string? Status = null) : IRequest<PagedList<AccountDto>>;
+    string? Status = null,
+    Guid? ManagedFundId = null) : IRequest<PagedList<AccountDto>>;
 
 public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
 {
@@ -45,6 +46,9 @@ public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
         RuleFor(query => query.CustodyMode)
             .Must(custodyMode => custodyMode is null || Enum.GetNames<CustodyMode>().Contains(custodyMode))
             .WithMessage("CustodyMode must be External or Custodial.");
+        RuleFor(query => query.ManagedFundId)
+            .Must((query, managedFundId) => managedFundId is null || query.CustomerId is null)
+            .WithMessage("ManagedFundId cannot be combined with CustomerId.");
 
         When(_ => currentUser.Role == UserRole.SystemAdmin, () =>
         {
@@ -82,16 +86,17 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
                        ?? throw new NotFoundException("Tenant", "current");
         }
 
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var selfCustomerId = AccountScope.SelfCustomerId(currentUser);
+        // Managed-funds R14: the accounts of one fund, or the Accounts of Customers, never both in one list. A fund the
+        // caller cannot see has none.
+        var accounts = AccountScope.ReadableWithOwner(db, currentUser).AsNoTracking()
+            .Where(row => row.Account.TenantId == tenantId);
+        accounts = request.ManagedFundId is { } fundPublicId
+            ? accounts.Where(row => row.Fund!.PublicId == fundPublicId)
+            : accounts.Where(row => row.Account.CustomerId != null);
         var query =
-            from account in db.Accounts.AsNoTracking()
-            join tenant in db.Tenants.AsNoTracking() on account.TenantId equals tenant.Id
-            join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
-            where account.TenantId == tenantId
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-                  && (selfCustomerId == null || customer.Id == selfCustomerId)
-            select new { account, tenant, customer };
+            from row in accounts
+            join tenant in db.Tenants.AsNoTracking() on row.Account.TenantId equals tenant.Id
+            select new { owned = row, account = row.Account, tenant, customer = row.Customer };
 
         if (bool.TryParse(request.EnabledOnly, out var enabledOnly) && enabledOnly)
         {
@@ -107,7 +112,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
 
         if (request.CustomerId is { } customerPublicId)
         {
-            query = query.Where(row => row.customer.PublicId == customerPublicId);
+            query = query.Where(row => row.customer!.PublicId == customerPublicId);
         }
 
         if (request.Type is not null && Enum.TryParse<AccountType>(request.Type, ignoreCase: false, out var type))
@@ -151,21 +156,24 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
                 query = query.Where(row =>
                     row.account.PublicId == publicId
                     || row.account.Name.Contains(search)
-                    || row.customer.Name.Contains(search));
+                    || row.customer!.Name.Contains(search));
             }
             else
             {
-                query = query.Where(row => row.account.Name.Contains(search) || row.customer.Name.Contains(search));
+                query = query.Where(row => row.account.Name.Contains(search) || row.customer!.Name.Contains(search));
             }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
         // Accounts-list-filters R7: a complete order, so a page holds the same rows on every call.
-        var items = await query
-            .OrderBy(row => row.account.Name)
-            .ThenBy(row => row.customer.Name)
-            .ThenBy(row => row.account.Type)
-            .ThenBy(row => row.account.Id)
+        // A fund has one account per currency (managed-funds R14).
+        var ordered = request.ManagedFundId is not null
+            ? query.OrderBy(row => row.account.Currency)
+            : query.OrderBy(row => row.account.Name)
+                .ThenBy(row => row.customer!.Name)
+                .ThenBy(row => row.account.Type)
+                .ThenBy(row => row.account.Id);
+        var items = await ordered
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
@@ -192,9 +200,8 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         return new PagedList<AccountDto>
         {
             Items = items.Select(row => AccountDto.From(
-                row.account,
+                row.owned,
                 row.tenant,
-                row.customer,
                 cashBalances.GetValueOrDefault(row.account.Id),
                 reserved.GetValueOrDefault(row.account.Id),
                 closures.GetValueOrDefault(row.account.Id),

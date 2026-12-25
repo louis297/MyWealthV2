@@ -35,6 +35,9 @@ public class CreateAccountCommand : IRequest<Guid>
 
     /// <summary>Refused when present: the server draws the reference (client-money-accounts R16).</summary>
     public string? DepositReference { get; init; }
+
+    /// <summary>Refused when present: a fund account is opened on its fund (managed-funds R10).</summary>
+    public Guid? ManagedFundId { get; init; }
 }
 
 public class CreateAccountCommandValidator : AbstractValidator<CreateAccountCommand>
@@ -65,6 +68,7 @@ public class CreateAccountCommandValidator : AbstractValidator<CreateAccountComm
         RuleFor(command => command.DepositReference)
             .Must(reference => reference is null)
             .WithMessage("DepositReference cannot be set. The server draws it.");
+        RuleFor(command => command.ManagedFundId).Null().WithMessage("A fund account is opened on its fund.");
         RuleFor(command => command.IsActive)
             .Must(isActive => isActive is null)
             .WithMessage("IsActive cannot be set.");
@@ -162,54 +166,11 @@ public class CreateAccountCommandHandler(
             return external.PublicId;
         }
 
-        // Client money accounts R17: the reference is unique on the platform. Draw again when it is already used
-        // (a), and build the account again when the save hits the unique index because another open drew the same
-        // reference at the same time (b). Every draw counts towards MaxReferenceDraws.
-        var draws = 0;
-        while (true)
-        {
-            var depositReference = await DrawUnusedReferenceAsync(() => ++draws, cancellationToken);
-            var account = Account.Create(
-                tenant.Id, customer.Id, request.Name, type, custodyMode, currency, depositReference);
-            db.Accounts.Add(account);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return account.PublicId;
-            }
-            catch (DepositReferenceTakenException) when (draws < MaxReferenceDraws)
-            {
-                db.ClearTrackedChanges();
-            }
-        }
-    }
-
-    /// <summary>At most five draws per request (client-money-accounts R17).</summary>
-    private const int MaxReferenceDraws = 5;
-
-    /// <summary>
-    /// Draws until the reference is unused in every tenant (R17 a). <paramref name="countDraw"/> counts each draw
-    /// and returns the running total; the draw that reaches <see cref="MaxReferenceDraws"/> is the last.
-    /// </summary>
-    private async Task<DepositReference> DrawUnusedReferenceAsync(Func<int> countDraw, CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            var draw = countDraw();
-            var reference = depositReferences.Next();
-            var used = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.DepositReference! == reference, cancellationToken);
-            if (!used)
-            {
-                return reference;
-            }
-
-            if (draw >= MaxReferenceDraws)
-            {
-                throw new InvalidOperationException(
-                    $"{MaxReferenceDraws} deposit references in a row were already used.");
-            }
-        }
+        var custodial = await DepositReferenceDraw.SaveNewAsync(
+            db, depositReferences,
+            reference => Account.Create(tenant.Id, customer.Id, request.Name, type, custodyMode, currency, reference),
+            cancellationToken);
+        return custodial.PublicId;
     }
 
     private async Task<Tenant> ResolveTenantAsync(Guid? tenantPublicId, CancellationToken cancellationToken)

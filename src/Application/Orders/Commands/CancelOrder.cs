@@ -47,7 +47,7 @@ public class CancelOrderCommandHandler(IApplicationDbContext db, ICurrentUser cu
     public async Task Handle(CancelOrderCommand request, CancellationToken cancellationToken)
     {
         // R1: an order outside scope, of another tenant, or missing is 404.
-        var order = await OrderReader.Scope(db, currentUser)
+        var order = await OrderReader.WritableScope(db, currentUser)
                         .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                     ?? throw new NotFoundException("Order", request.Id);
         if (!string.Equals(Convert.ToBase64String(order.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))

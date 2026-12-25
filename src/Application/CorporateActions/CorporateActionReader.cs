@@ -108,7 +108,7 @@ internal static class CorporateActionReader
             : await db.CorporateActionEntitlements.AsNoTracking()
                 .Where(row => dividendIds.Contains(row.CorporateActionId))
                 .ToListAsync(cancellationToken);
-        var visibleAccounts = AccountScope.ManagedAccounts(db, currentUser);
+        var visibleAccounts = AccountScope.Readable(db, currentUser);
         var counts = await db.CorporateActionEntitlements.AsNoTracking()
             .Where(row => actionIds.Contains(row.CorporateActionId) && visibleAccounts.Any(account => account.Id == row.AccountId))
             .GroupBy(row => new { row.CorporateActionId, row.Status })

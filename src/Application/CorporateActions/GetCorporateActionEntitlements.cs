@@ -82,7 +82,7 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
                        ?? throw new Common.Exceptions.NotFoundException("CorporateAction", request.Id);
 
         // R36: a TenantAdmin sees every entitlement, an Adviser those of assigned Customers' accounts.
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
+        var accounts = AccountScope.Readable(db, currentUser);
         var query = db.CorporateActionEntitlements.AsNoTracking()
             .Where(entitlement => entitlement.CorporateActionId == actionId
                                   && accounts.Any(account => account.Id == entitlement.AccountId));

@@ -120,7 +120,7 @@ public class RequestWithdrawalCommandHandler(
         }
 
         // R19: the Account is in scope, or the whole command is 404.
-        var accountId = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var accountId = await AccountScope.Writable(db, currentUser).AsNoTracking()
                             .Where(row => row.PublicId == request.AccountId)
                             .Select(row => (int?)row.Id)
                             .SingleOrDefaultAsync(cancellationToken)

@@ -13,7 +13,7 @@ internal static class RebalanceReader
     /// <summary>R1: the rebalances of the Accounts in the caller's scope, as orders R1.</summary>
     public static IQueryable<Rebalance> Scope(IApplicationDbContext db, ICurrentUser currentUser)
     {
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
+        var accounts = AccountScope.Readable(db, currentUser);
         return db.Rebalances.Where(row => accounts.Any(account => account.Id == row.AccountId));
     }
 

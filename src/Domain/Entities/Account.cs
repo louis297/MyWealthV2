@@ -4,6 +4,8 @@ namespace MyWealthV2.Domain.Entities;
 
 public class Account : BaseAuditableEntity
 {
+    public const int NameMaxLength = 200;
+
     private Account()
     {
     }
@@ -254,7 +256,7 @@ public class Account : BaseAuditableEntity
     private static string NormaliseName(string name)
     {
         var trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length is < 1 or > 200)
+        if (trimmed.Length is < 1 or > NameMaxLength)
         {
             throw new DomainException("Name is required.");
         }

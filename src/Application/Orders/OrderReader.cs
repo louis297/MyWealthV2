@@ -11,12 +11,16 @@ namespace MyWealthV2.Application.Orders;
 /// <summary>Scope and item of orders (orders R1, R15).</summary>
 internal static class OrderReader
 {
-    /// <summary>R1: the orders of the Accounts in the caller's scope, as withdrawals R17.</summary>
-    public static IQueryable<Order> Scope(IApplicationDbContext db, ICurrentUser currentUser)
-    {
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
-        return db.Orders.Where(row => accounts.Any(account => account.Id == row.AccountId));
-    }
+    /// <summary>R1: the orders of the Accounts the caller may read, as withdrawals R17.</summary>
+    public static IQueryable<Order> Scope(IApplicationDbContext db, ICurrentUser currentUser) =>
+        OnAccounts(db, AccountScope.Readable(db, currentUser));
+
+    /// <summary>R1, managed-funds R13: the orders a write of the caller may name.</summary>
+    public static IQueryable<Order> WritableScope(IApplicationDbContext db, ICurrentUser currentUser) =>
+        OnAccounts(db, AccountScope.Writable(db, currentUser));
+
+    private static IQueryable<Order> OnAccounts(IApplicationDbContext db, IQueryable<Account> accounts) =>
+        db.Orders.Where(row => accounts.Any(account => account.Id == row.AccountId));
 
     public static async Task<List<OrderDto>> ToDtosAsync(
         IApplicationDbContext db,

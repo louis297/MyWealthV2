@@ -100,12 +100,12 @@ public class ReverseTransactionCommandHandler(
             ]);
         }
 
-        var disabled = loaded.LegAccounts.FirstOrDefault(leg => leg.Customer.Status == UserStatus.Disabled);
-        if (disabled is not null)
+        var disabled = loaded.LegAccounts.FirstOrDefault(leg => leg.Customer is { Status: UserStatus.Disabled });
+        if (disabled?.Customer is { } customer)
         {
             throw new TargetDisabledException(
                 "user",
-                disabled.Customer.PublicId,
+                customer.PublicId,
                 "User is disabled",
                 "Cannot reverse a transaction while the customer is disabled. Enable the customer first.");
         }
@@ -266,17 +266,18 @@ public class ReverseTransactionCommandHandler(
 
         var legAccounts = await (
             from legAccount in TransactionLegAccounts.Query(db)
-            join account in db.Accounts on legAccount.AccountId equals account.Id
-            join customer in db.Users on account.CustomerId equals customer.Id
+            join owned in OwnedAccount.Query(db) on legAccount.AccountId equals owned.Account.Id
             where legAccount.TransactionId == transaction.Id
-            orderby account.Id
-            select new LegAccount(account, customer)).ToListAsync(cancellationToken);
+            orderby owned.Account.Id
+            select owned).ToListAsync(cancellationToken);
 
-        // Write authority covers every leg account (leg-accounts R6).
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
+        // Write authority covers every leg account (leg-accounts R6, managed-funds R13).
+        var legAccountIds = legAccounts.Select(leg => leg.Account.Id).Distinct().ToList();
+        var writable = await AccountScope.Writable(db, currentUser)
+            .CountAsync(account => legAccountIds.Contains(account.Id), cancellationToken);
         if (legAccounts.Count == 0
             || legAccounts.Any(leg => leg.Account.TenantId != transaction.TenantId)
-            || (assignedAdviserId is not null && legAccounts.Any(leg => leg.Customer.AdviserId != assignedAdviserId)))
+            || writable != legAccountIds.Count)
         {
             throw new NotFoundException("Transaction", publicId);
         }
@@ -327,7 +328,5 @@ public class ReverseTransactionCommandHandler(
 
     private sealed record LoadedTransaction(
         Domain.Entities.Transaction Transaction,
-        IReadOnlyList<LegAccount> LegAccounts);
-
-    private sealed record LegAccount(Account Account, User Customer);
+        IReadOnlyList<OwnedAccount> LegAccounts);
 }

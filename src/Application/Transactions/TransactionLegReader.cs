@@ -1,9 +1,11 @@
-using MyWealthV2.Domain.Enums;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Transactions;
 
-/// <summary>Reads the legs on visible Accounts as item DTOs, each with its leg account and Customer.</summary>
+/// <summary>Reads the legs on visible Accounts as item DTOs, each with its leg account and the owner of it: a Customer, or a managed
+/// fund (managed-funds R15).</summary>
 internal static class TransactionLegReader
 {
     public static async Task<TransactionLegs> LoadAsync(
@@ -14,18 +16,19 @@ internal static class TransactionLegReader
     {
         var cashRows = await (
             from leg in db.TransactionCashLegs.AsNoTracking()
-            join account in db.Accounts.AsNoTracking() on leg.AccountId equals account.Id
-            join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
+            join owned in OwnedAccount.Query(db).AsNoTracking() on leg.AccountId equals owned.Account.Id
             where transactionIds.Contains(leg.TransactionId) && visibleAccountIds.Contains(leg.AccountId)
             orderby leg.Id
             select new
             {
                 leg.Id,
                 leg.TransactionId,
-                AccountId = account.PublicId,
-                AccountName = account.Name,
-                CustomerId = customer.PublicId,
-                CustomerName = customer.Name,
+                AccountId = owned.Account.PublicId,
+                AccountName = owned.Account.Name,
+                CustomerId = owned.Customer == null ? (Guid?)null : owned.Customer.PublicId,
+                CustomerName = owned.Customer == null ? null : owned.Customer.Name,
+                ManagedFundId = owned.Fund == null ? (Guid?)null : owned.Fund.PublicId,
+                ManagedFundName = owned.Fund == null ? null : owned.Fund.Name,
                 leg.Role,
                 leg.Amount,
                 leg.Currency
@@ -148,8 +151,7 @@ internal static class TransactionLegReader
 
         var securityRows = await (
             from leg in db.TransactionSecurityLegs.AsNoTracking()
-            join account in db.Accounts.AsNoTracking() on leg.AccountId equals account.Id
-            join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
+            join owned in OwnedAccount.Query(db).AsNoTracking() on leg.AccountId equals owned.Account.Id
             join instrument in db.Instruments.AsNoTracking() on leg.InstrumentId equals instrument.Id
             where transactionIds.Contains(leg.TransactionId) && visibleAccountIds.Contains(leg.AccountId)
             orderby leg.Id
@@ -158,10 +160,12 @@ internal static class TransactionLegReader
                 leg.TransactionId,
                 AccountKey = leg.AccountId,
                 InstrumentKey = leg.InstrumentId,
-                AccountId = account.PublicId,
-                AccountName = account.Name,
-                CustomerId = customer.PublicId,
-                CustomerName = customer.Name,
+                AccountId = owned.Account.PublicId,
+                AccountName = owned.Account.Name,
+                CustomerId = owned.Customer == null ? (Guid?)null : owned.Customer.PublicId,
+                CustomerName = owned.Customer == null ? null : owned.Customer.Name,
+                ManagedFundId = owned.Fund == null ? (Guid?)null : owned.Fund.PublicId,
+                ManagedFundName = owned.Fund == null ? null : owned.Fund.Name,
                 InstrumentId = instrument.PublicId,
                 instrument.Symbol,
                 InstrumentName = instrument.Name,
@@ -241,6 +245,8 @@ internal static class TransactionLegReader
                 AccountName = row.AccountName,
                 CustomerId = row.CustomerId,
                 CustomerName = row.CustomerName,
+                ManagedFundId = row.ManagedFundId,
+                ManagedFundName = row.ManagedFundName,
                 Role = row.Role.ToString(),
                 Amount = row.Amount,
                 Currency = row.Currency.Trim(),
@@ -272,6 +278,8 @@ internal static class TransactionLegReader
                 AccountName = row.AccountName,
                 CustomerId = row.CustomerId,
                 CustomerName = row.CustomerName,
+                ManagedFundId = row.ManagedFundId,
+                ManagedFundName = row.ManagedFundName,
                 InstrumentId = row.InstrumentId,
                 Symbol = row.Symbol,
                 InstrumentName = row.InstrumentName,

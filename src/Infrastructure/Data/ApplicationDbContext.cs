@@ -313,6 +313,9 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public Task LockPortfolioAsync(int portfolioId, CancellationToken cancellationToken) =>
         ExecuteLockAsync("SELECT 1 FROM [Portfolios] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", portfolioId, cancellationToken);
 
+    public Task LockManagedFundAsync(int managedFundId, CancellationToken cancellationToken) =>
+        ExecuteLockAsync("SELECT 1 FROM [ManagedFunds] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", managedFundId, cancellationToken);
+
     /// <summary>Runs one locking read of a row by its key on the current database transaction.</summary>
     private async Task<object?> ExecuteLockAsync(string sql, int id, CancellationToken cancellationToken)
     {

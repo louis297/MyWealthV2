@@ -55,7 +55,7 @@ public class AssignPortfolioCommandHandler(
 {
     public async Task<RebalanceProposalDto> Handle(AssignPortfolioCommand request, CancellationToken cancellationToken)
     {
-        var found = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var found = await AccountScope.Writable(db, currentUser).AsNoTracking()
             .Where(row => row.PublicId == request.AccountId)
             .Select(row => new { row.Id, row.TenantId })
             .SingleOrDefaultAsync(cancellationToken)
