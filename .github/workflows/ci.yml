@@ -107,12 +107,8 @@ jobs:
             --blame-hang-timeout 10m --blame-hang-dump-type none)
           if [ -n "$filter" ]; then
             echo "Filter: $filter"
+            # tests/test.runsettings raises the number of tests a filter may select.
             args+=(--filter "$filter")
-            # When a filter selects more tests than NUnit.AssemblySelectLimit (default 2000),
-            # the NUnit adapter runs every test of the assembly and reports only those that
-            # match. Shard 2 crossed 2000 tests and ran the whole functional suite. Raise the
-            # limit so a shard runs only its own tests. RunSettings arguments go last.
-            args+=(-- NUnit.AssemblySelectLimit=100000)
           fi
 
           status=0
