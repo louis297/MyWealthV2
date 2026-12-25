@@ -32,7 +32,7 @@ public class UnitRegisterLine
     public DateTimeOffset RecordedAt { get; private set; }
 
     /// <summary>The units the line adds to its Account: below 0 for a cancellation.</summary>
-    public decimal SignedUnits => throw new NotImplementedException();
+    public decimal SignedUnits => Kind == UnitRegisterLineKind.Issue ? Units : -Units;
 
     /// <summary>R13, R15, R16: units issued to <paramref name="account"/>. <paramref name="settings"/> is the row of
     /// <paramref name="date"/>, <paramref name="latestPricedDay"/> the latest pricing day of the fund that has a unit price
@@ -40,11 +40,73 @@ public class UnitRegisterLine
     public static UnitRegisterLine Issue(
         ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
         DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        New(UnitRegisterLineKind.Issue, fund, account, date, units, settings, latestPricedDay, accountLines, at);
 
     /// <summary>R13, R15, R16: units of <paramref name="account"/> cancelled; see <see cref="Issue"/>.</summary>
     public static UnitRegisterLine Cancel(
         ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
         DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        New(UnitRegisterLineKind.Cancellation, fund, account, date, units, settings, latestPricedDay, accountLines, at);
+
+    private static UnitRegisterLine New(
+        UnitRegisterLineKind kind, ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
+        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(accountLines);
+        fund.EnsureHasUnit();
+        if (account.TenantId != fund.TenantId || account.CustodyMode != CustodyMode.Custodial || account.IsFundAccount)
+        {
+            throw new DomainException("A register line names a Custodial account of a Customer of the fund's tenant.");
+        }
+
+        if (accountLines.Any(line => line.ManagedFundId != fund.Id || line.AccountId != account.Id))
+        {
+            throw new DomainException("A register line is checked against the lines of its own account and fund.");
+        }
+
+        if (units <= 0m || decimal.Round(units, settings.UnitDecimals) != units)
+        {
+            throw new DomainException($"Units must be above 0, with at most {settings.UnitDecimals} decimal places.");
+        }
+
+        if (date < (latestPricedDay ?? fund.NextDayToPrice))
+        {
+            throw new DomainException("A register line is not dated before the latest day whose unit price was worked out.");
+        }
+
+        var line = new UnitRegisterLine
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            AccountId = account.Id,
+            Date = date,
+            Kind = kind,
+            Units = units,
+            RecordedAt = at
+        };
+        if (kind == UnitRegisterLineKind.Cancellation)
+        {
+            EnsureNeverBelowZero([.. accountLines, line]);
+        }
+
+        return line;
+    }
+
+    /// <summary>R15: at the end of every day, not only after the last line.</summary>
+    private static void EnsureNeverBelowZero(IEnumerable<UnitRegisterLine> lines)
+    {
+        var units = 0m;
+        foreach (var day in lines.GroupBy(line => line.Date).OrderBy(group => group.Key))
+        {
+            units += day.Sum(line => line.SignedUnits);
+            if (units < 0m)
+            {
+                throw new DomainException("An account cannot have fewer than 0 units at the end of a day.");
+            }
+        }
+    }
 }
