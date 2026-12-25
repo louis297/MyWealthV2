@@ -89,7 +89,7 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
             .Where(account => account.TenantId == tenantId)
             .GroupBy(account => account.CustomerId)
             .Select(group => new { CustomerId = group.Key, First = group.Min(account => account.Created) })
-            .ToDictionaryAsync(row => row.CustomerId, row => row.First, cancellationToken);
+            .ToDictionaryAsync(row => row.CustomerId!.Value, row => row.First, cancellationToken);
         var ends = await db.BusinessRelationshipEnds.IgnoreQueryFilters().AsNoTracking()
             .Where(end => end.TenantId == tenantId && end.WithdrawnAt == null)
             .ToDictionaryAsync(end => end.CustomerId, end => end.EndedOn, cancellationToken);

@@ -130,7 +130,7 @@ public class AccountInterest(IApplicationDbContext db, ICurrencyCatalog currenci
             places,
             accrued,
             new InterestPeriod(rows[0].Date, rows[^1].Date, rows.Count),
-            profile.WithholdingFor(await HolderKinds.OfAsync(db, account.CustomerId, cancellationToken)),
+            profile.WithholdingFor(await HolderKinds.OfAsync(db, account.CustomerId!.Value, cancellationToken)),
             time.GetUtcNow(),
             TransactionSource.InterestRun(runPublicId));
         posting.CreatedBy = SystemActor.Name;

@@ -177,7 +177,7 @@ public sealed class ProcessStatementLines(
         }
 
         // Due-diligence-decision R33, R36: nothing comes in for a restricted Customer; the receipt waits in suspense.
-        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId, cancellationToken))
+        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId!.Value, cancellationToken))
         {
             return (null, UnmatchedReason.CustomerRestricted);
         }

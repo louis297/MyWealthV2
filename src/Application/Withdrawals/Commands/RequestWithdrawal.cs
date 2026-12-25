@@ -133,7 +133,7 @@ public class RequestWithdrawalCommandHandler(
 
         // R20: another Customer's, another tenant's or a missing nominated bank account is 404 for the whole command.
         var nominated = await NominatedPayee.FindAsync(
-            db, tenantId, account.CustomerId, request.NominatedBankAccountId!.Value, cancellationToken);
+            db, tenantId, customer.Id, request.NominatedBankAccountId!.Value, cancellationToken);
 
         if (account.CustodyMode != CustodyMode.Custodial)
         {

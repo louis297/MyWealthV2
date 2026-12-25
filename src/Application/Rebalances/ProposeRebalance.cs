@@ -137,7 +137,7 @@ public sealed class ProposeRebalance(
         }
 
         // Due-diligence-decision R33, R36: a rebalance buys, so a restriction stops it at every step.
-        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId, cancellationToken))
+        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId!.Value, cancellationToken))
         {
             return ("account_not_eligible", RestrictedMessage);
         }

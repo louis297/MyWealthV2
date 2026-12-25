@@ -12,7 +12,8 @@ public class Account : BaseAuditableEntity
 
     public int TenantId { get; private set; }
 
-    public int CustomerId { get; private set; }
+    /// <summary>The Customer the account belongs to; null on an account of a managed fund (managed-funds R10).</summary>
+    public int? CustomerId { get; private set; }
 
     public string Name { get; private set; } = string.Empty;
 

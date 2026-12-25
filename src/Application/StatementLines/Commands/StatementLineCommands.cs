@@ -180,7 +180,7 @@ public class MatchStatementLineCommandHandler(
             var locked = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == account.Id, token);
             await StatementLinePosting.EnsureCanPostAsync(db, locked, token);
             await CustomerRestrictions.EnsureNotRestrictedAsync(
-                db, locked.CustomerId, "match a receipt to an account of the customer", token);
+                db, locked.CustomerId!.Value, "match a receipt to an account of the customer", token);
             if (!BankDeposits.AmountFits(catalog, line))
             {
                 throw AccountIdError($"This receipt has more decimal places than {line.Currency} allows.");

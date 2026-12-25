@@ -33,7 +33,7 @@ internal static class InKindTransferRules
     {
         if (direction == TransferDirection.In)
         {
-            await CustomerRestrictions.EnsureNotRestrictedAsync(db, account.CustomerId, "transfer securities in", cancellationToken);
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, account.CustomerId!.Value, "transfer securities in", cancellationToken);
         }
     }
 

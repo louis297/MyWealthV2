@@ -345,7 +345,7 @@ public class RequestAccountClosureCommandHandler(
                 $"The account has {payout.ToString($"F{places}", CultureInfo.InvariantCulture)} {currency} to pay out. Choose a verified bank account.");
         }
 
-        var nominated = await NominatedPayee.FindAsync(db, tenantId, account.CustomerId, nominatedId, cancellationToken);
+        var nominated = await NominatedPayee.FindAsync(db, tenantId, account.CustomerId!.Value, nominatedId, cancellationToken);
         NominatedPayee.EnsurePayable(nominated, currency);
 
         // Withdrawals R23: the reference is the deposit reference, so the Customer recognises the payment.

@@ -101,7 +101,7 @@ internal static class MonitoringFixture
 
         var account = await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == accountId);
         var alert = MonitoringAlert.Raise(
-            account.TenantId, account.CustomerId, accountId, rule, subjectId, band, detailJson, at ?? DateTimeOffset.UtcNow);
+            account.TenantId, account.CustomerId!.Value, accountId, rule, subjectId, band, detailJson, at ?? DateTimeOffset.UtcNow);
         alert.CreatedBy = "test";
         db.MonitoringAlerts.Add(alert);
         await db.SaveChangesAsync();

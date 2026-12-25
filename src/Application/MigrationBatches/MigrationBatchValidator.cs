@@ -69,7 +69,7 @@ internal static class MigrationBatchValidator
                     CustomerStatus = customer.Status })
             .ToListAsync(cancellationToken))
             .ToDictionary(row => row.Id, row => new MigrationAccountRow(row.Id, row.PublicId, row.Name, row.Type, row.CustodyMode, row.Status,
-                row.Currency.Trim(), row.DepositReference?.Value, row.CustomerId, row.CustomerPublicId, row.CustomerName,
+                row.Currency.Trim(), row.DepositReference?.Value, row.CustomerId!.Value, row.CustomerPublicId, row.CustomerName,
                 row.CustomerStatus, used.Contains(row.Id)));
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
             .Where(instrument => instrumentIds.Contains(instrument.Id))

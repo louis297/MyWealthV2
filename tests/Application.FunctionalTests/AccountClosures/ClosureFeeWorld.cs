@@ -65,7 +65,7 @@ internal static class ClosureFeeWorld
         var account = await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == accountId);
         var at = new DateTimeOffset(completedOn.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
         var closure = AccountClosure.CompleteAtOnce(
-            account.TenantId, account.Id, account.Currency, account.CustomerId, at, "Closed before the fee step", 0m, null, null);
+            account.TenantId, account.Id, account.Currency, account.CustomerId!.Value, at, "Closed before the fee step", 0m, null, null);
         closure.CreatedBy = "test";
         db.AccountClosures.Add(closure);
         await db.SaveChangesAsync();
