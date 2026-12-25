@@ -49,7 +49,7 @@ Create a git commit after every discrete step of work. Do not leave completed st
 - If a step produced no file changes, skip the commit.
 - Do not amend, rebase, or rewrite history unless the user explicitly asks.
 
-A Feature Spec §12 lists **behaviour** commits. Split each behaviour into a red commit and a green commit, plus a refactor commit if the refactor changed files. The tree must **compile** after every commit. A red commit has failing tests on purpose; every green or refactor commit must pass the partition tests below, and the last commit of a slice must pass the full suite.
+A Feature Spec §12 lists **behaviour** commits. Split each behaviour into a red commit and a green commit, plus a refactor commit if the refactor changed files. The tree must **compile** after every commit. A red commit has failing tests on purpose; every green or refactor commit must pass the partition tests below, and the last commit of a slice must pass the full suite on CI.
 
 ## Use agentic-friendly TDD for development work
 
@@ -62,15 +62,17 @@ For production code, work test-first. Tests are the executable spec; do not star
 
 3. **Refactor** (optional): Clean up only while the tests are green. Add no new behaviour. Skip the step if nothing needs cleaning.
 
-**Partition tests before each commit, the full suite once per slice.** A full run takes minutes and the suite keeps growing, so each commit is checked by partition:
+**Partition tests on the dev machine, the full suite on CI.** A full run takes too long on a dev machine and the suite keeps growing, so each commit is checked by partition and CI runs everything once per slice:
 
 - **Before each green or refactor commit**, run the partition tests: all of `Domain.UnitTests` and `Application.UnitTests` (seconds), plus the database-backed tests of each feature the change touches. A feature's partition is named after its folder under `src/Application/` (for example `AdjustmentRequests`): run `--filter "FullyQualifiedName~<Feature>"` on `Application.FunctionalTests` (folder `<Feature>/`) and, when the change touches `src/Infrastructure/`, on `Infrastructure.IntegrationTests` (classes `AppliedSchema/<Feature>*Tests`). Some features have no test folder of their own (`Custodian`, `CustodianReconciliations`, `CustodyMovements`, `SafekeepingAccounts`, `Fx`); their tests sit under `Custody/`, `InKindTransfers/`, `CorporateActions/` or `Transactions/`, so search `tests/` for the feature's types and run those folders.
 - When the change touches `database/schema/`, run all of `Infrastructure.IntegrationTests`: schema tests such as the tenant composite keys cover every table. When it touches `src/Simulator/`, run all of `Simulator.Tests`.
 - When the change touches shared code that other features call (`Common`, entities, the ledger, hosting, auth), add those features' partitions too; find them with a search for the changed types under `tests/`.
-- **Full run only:** `tests/Application.FunctionalTests/ShowcaseSeed/` (the rich seed on a production-shaped database, rich-seed-outside-development §10.1) is no feature's partition. Do not add it to the partition tests, whatever a search for the changed types finds, and do not name it in a filter, except in a commit that adds or changes that fixture itself. It runs when `Application.FunctionalTests` runs in full.
-- **Before the last commit of a slice** (the landing commit), and before a push, run every test project in full. If the full run fails, fix it in its own commit before landing.
-- Functional and integration may run at the same time. If a concurrent run fails on SQL timeouts, rerun the failing project on its own before treating the failure as real.
-- CI runs the full suite on pull requests and pushes to `master`.
+- **Full run only:** `tests/Application.FunctionalTests/ShowcaseSeed/` (the rich seed on a production-shaped database, rich-seed-outside-development §10.1) is no feature's partition. Do not add it to the partition tests, whatever a search for the changed types finds, and do not name it in a filter, except in a commit that adds or changes that fixture itself. CI runs it.
+- **When the change touches a portal** (`src/AdviserPortal/`, `src/CustomerPortal/`), run `npm run build` there and the vitest files of the features it touches (`npx vitest run src/features/<feature>`). When it touches code that the portal's features share (`src/shared/`, `src/app/`, `src/test/`), run `npm test` there, not beside a database-backed run: under load its waits run out.
+- **Do not run the full suite on the dev machine**, unless the user asks for it or CI cannot run. CI (`.github/workflows/ci.yml`) runs every test project except `Smoke.Tests`, and the tests of both portals, on each pull request and each push to `master`.
+- **After the last commit of a slice** (the landing commit), push its branch and open a draft pull request against `master`. The slice is done when "Build and Test" is green on its last commit; then mark the pull request ready. Do not merge it unless the user asks: a green push to `master` is deployed.
+- **When CI fails**, read the log of the failed job or its `test-results-*` artifact, and run the failing tests on the dev machine with a filter. Fix a simple cause in its own commit and push. For any other cause, tell the user what failed and why before changing anything.
+- Functional and integration partitions may run at the same time. If a concurrent run fails on SQL timeouts, rerun the failing project on its own before treating the failure as real.
 - **Remove temporary test containers.** The test SQL Server container is persistent and belongs to the path of its `TestAppHost.csproj`, so database-backed tests run from a copy of the repo (a worktree, a clone, an exported tree) start a container of their own, which stays up after the copy is deleted. When you are done with a copy, and before you end the task:
   1. Work out the suffix from the copy's path: `printf %s "<copy>/tests/TestAppHost/TestAppHost.csproj" | tr 'A-Z' 'a-z' | sha256sum | cut -c1-8`.
   2. Once no test run uses it, remove the container and its network: `docker rm -f dbserver-test-<suffix>`, then `docker network rm aspire-persistent-network-<suffix>-MyWealthV2.Test`. Then delete the copy.
