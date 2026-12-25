@@ -1,9 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.FunctionalTests.LedgerChecks;
+using MyWealthV2.Application.Valuations.Runs;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Tax;
 using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Data.Entities;
 
 namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 
@@ -35,5 +39,90 @@ internal static class FundUnitDb
         db.UnitPricingSettings.Add(settings);
         await db.SaveChangesAsync();
         return unit;
+    }
+
+    /// <summary>Units issued to an Account, on a line of the register and, unless <paramref name="holding"/> is false, as a
+    /// holding of the Account, as MF4 will write them together.</summary>
+    public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true)
+    {
+        await AddLineAsync(UnitRegisterLine.Issue, fundId, accountId, day, units);
+        if (holding)
+        {
+            await HoldAsync(fundId, accountId, day, units);
+        }
+    }
+
+    /// <summary>Units of an Account cancelled, on a line of the register only.</summary>
+    public static Task CancelAsync(Guid fundId, Guid accountId, DateOnly day, decimal units) =>
+        AddLineAsync(UnitRegisterLine.Cancel, fundId, accountId, day, units);
+
+    private static async Task AddLineAsync(
+        Func<ManagedFund, Account, DateOnly, decimal, UnitPricingSettings, DateOnly?, IReadOnlyCollection<UnitRegisterLine>, DateTimeOffset, UnitRegisterLine> line,
+        Guid fundId, Guid accountId, DateOnly day, decimal units)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fund = await db.ManagedFunds.IgnoreQueryFilters().SingleAsync(row => row.PublicId == fundId);
+        var account = await db.Accounts.IgnoreQueryFilters().SingleAsync(row => row.PublicId == accountId);
+        var settings = await db.UnitPricingSettings.IgnoreQueryFilters().Where(row => row.ManagedFundId == fund.Id).ToListAsync();
+        var latest = await db.UnitPrices.IgnoreQueryFilters().Where(row => row.ManagedFundId == fund.Id).MaxAsync(row => (DateOnly?)row.Date);
+        var lines = await db.UnitRegisterLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.ManagedFundId == fund.Id && row.AccountId == account.Id).ToListAsync();
+        db.UnitRegisterLines.Add(line(
+            fund, account, day, units, UnitPricingSettings.On(settings, day), latest, lines, DateTimeOffset.UtcNow));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>A holding of units with no line of the register.</summary>
+    public static async Task HoldAsync(Guid fundId, Guid accountId, DateOnly day, decimal units) =>
+        await PostedBeforeTheEntryCheck.InsertSecurityAsync(
+            accountId, "StockIn", (await UnitAsync(fundId)).PublicId, units, FundValuationDb.At(day, 12).ToString("o"), cost: units);
+
+    public static Task<Instrument> UnitAsync(Guid fundId) =>
+        ReadAsync(fundId, (db, id) => db.Instruments.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.ManagedFundId == id));
+
+    /// <summary>The unit prices of the fund, by day.</summary>
+    public static Task<List<UnitPrice>> PricesAsync(Guid fundId) =>
+        ReadAsync(fundId, (db, id) => db.UnitPrices.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.ManagedFundId == id).OrderBy(row => row.Date).ToListAsync());
+
+    /// <summary>The price rows of the unit Instrument, by day.</summary>
+    public static Task<List<InstrumentPrice>> PriceRowsAsync(Guid fundId) =>
+        ReadAsync(fundId, (db, id) => db.InstrumentPrices.AsNoTracking()
+            .Where(row => db.Instruments.IgnoreQueryFilters().Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId == id))
+            .OrderBy(row => row.AsOfDate).ToListAsync());
+
+    public static Task<DateOnly?> PricedThroughAsync(Guid fundId) =>
+        ReadAsync(fundId, (db, id) => db.ManagedFunds.IgnoreQueryFilters().Where(row => row.Id == id).Select(row => row.PricedThrough).SingleAsync());
+
+    /// <summary>Moves a pending row of pricing settings into the past, which no route does.</summary>
+    public static async Task SetEffectiveFromAsync(Guid settingsId, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [UnitPricingSettings] SET [EffectiveFrom] = {day} WHERE [PublicId] = {settingsId}");
+    }
+
+    /// <summary>A run in which the write of the unit price of <paramref name="day"/> fails (R38).</summary>
+    public static async Task<ValuationRun> RunFailingAsync(int tenantId, DateOnly throughDate, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.SavingChanges += (_, _) =>
+        {
+            if (db.ChangeTracker.Entries<UnitPrice>().Any(entry => entry.State == EntityState.Added && entry.Entity.Date == day))
+            {
+                throw new InvalidOperationException($"The unit price of {day} failed on purpose.");
+            }
+        };
+        return await scope.ServiceProvider.GetRequiredService<IRunValuations>()
+            .RunAsync(tenantId, throughDate, ValuationRunTrigger.Scheduled, null, CancellationToken.None);
+    }
+
+    private static async Task<T> ReadAsync<T>(Guid fundId, Func<ApplicationDbContext, int, Task<T>> read)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await read(db, await db.ManagedFunds.IgnoreQueryFilters().Where(row => row.PublicId == fundId).Select(row => row.Id).SingleAsync());
     }
 }
