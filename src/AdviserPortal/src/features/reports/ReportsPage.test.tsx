@@ -2677,7 +2677,9 @@ describe("ReportsPage the Custodian Reconciliation Report (D131)", () => {
     const table = await screen.findByRole("table", { name: "Schedules" });
     fireEvent.click(within(within(table).getByRole("row", { name: /Custodian Reconciliation Report/ })).getByRole("button", { name: "Edit" }));
 
-    expect(await screen.findByLabelText("Safekeeping account")).toHaveTextContent("EUR · Simulator Custody · SK-EUR (inactive)");
+    await waitFor(() =>
+      expect(screen.getByLabelText("Safekeeping account")).toHaveTextContent("EUR · Simulator Custody · SK-EUR (inactive)"),
+    );
     expect(screen.getByLabelText("Time")).toHaveValue("17:30");
   });
 

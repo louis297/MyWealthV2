@@ -199,8 +199,10 @@ describe("Customer Portal Value on a day", () => {
       fireEvent.change(screen.getByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
       await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-20"));
+      // A day whose read still runs is not read again when the page comes back to it.
+      await screen.findByText("Totals");
 
-      fireEvent.click(await screen.findByRole("link", { name: "Previous day" }));
+      fireEvent.click(screen.getByRole("link", { name: "Previous day" }));
       await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-19"));
       fireEvent.click(screen.getByRole("link", { name: "Next day" }));
       await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-20"));

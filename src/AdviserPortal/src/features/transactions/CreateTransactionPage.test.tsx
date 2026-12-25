@@ -630,7 +630,7 @@ describe("CreateTransactionPage", () => {
     expect(screen.queryByLabelText("Quantity")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cost")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Currency")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "250.50" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "250.50" } });
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Salary" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
@@ -681,7 +681,7 @@ describe("CreateTransactionPage", () => {
     expect(await screen.findByRole("option", { name: "TransferOut" })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Type"));
     expect(screen.queryByLabelText("Instrument")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "40.25" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "40.25" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
     });
@@ -724,7 +724,7 @@ describe("CreateTransactionPage", () => {
     await openSelect("Type");
     expect(await screen.findByRole("option", { name: type })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Type"));
-    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: amount } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: amount } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
     });
@@ -1084,7 +1084,7 @@ describe("CreateTransactionPage", () => {
       const { fetchMock } = renderForm(user(), 201, "", { type: "Bank" }, "errors", "?type=Interest");
 
       await chooseOption("Type", "Interest");
-      fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "12.34" } });
+      fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "12.34" } });
       await addTax(1, "RWT", "33", "4.07", "NZD");
       // The only "Amount" left is the tax row's: the interest's own input is now the gross.
       expect(screen.getAllByLabelText("Amount (NZD)")).toEqual([taxRow(1).getByLabelText("Amount (NZD)")]);
@@ -1133,7 +1133,7 @@ describe("CreateTransactionPage", () => {
       const { fetchMock } = renderForm(user(), 201, "", { type: "Bank" }, "errors", "?type=Interest");
 
       await chooseOption("Type", "Interest");
-      fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "-1" } });
+      fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "-1" } });
       await addTax(1, "RWT", "33", "1", "NZD");
       fireEvent.change(screen.getByLabelText("Booked at"), { target: { value: "2026-11-26T13:00" } });
       fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
@@ -1187,9 +1187,12 @@ describe("CreateTransactionPage title and groups of types (adviser-portal-page-s
 
     expect(await screen.findByRole("heading", { level: 1, name: "Transfer in" })).toBeInTheDocument();
     await openSelect("Type");
-    expect(groups()).toEqual([
-      ["Income", ["Dividend", "Interest"]],
-      ["Cash", ["TransferIn", "TransferOut"]],
-    ]);
+    // The type of the account is read after the page: until then every group is offered.
+    await waitFor(() =>
+      expect(groups()).toEqual([
+        ["Income", ["Dividend", "Interest"]],
+        ["Cash", ["TransferIn", "TransferOut"]],
+      ]),
+    );
   });
 });

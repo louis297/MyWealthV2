@@ -64,7 +64,7 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     ]));
 
     const table = await screen.findByRole("table", { name: "Custody movements" });
-    expect(within(table).getByText("No transfer was requested")).toBeInTheDocument();
+    expect(await within(table).findByText("No transfer was requested")).toBeInTheDocument();
     expect(within(table).getByText("Unknown")).toBeInTheDocument();
     expect(within(table).getByText("ZZZ USD")).toBeInTheDocument();
     expect(within(table).getByText("Kind not supported")).toBeInTheDocument();

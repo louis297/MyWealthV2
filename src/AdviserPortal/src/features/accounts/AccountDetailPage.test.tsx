@@ -1652,7 +1652,7 @@ describe("AccountDetailPage", () => {
     expect(await within(table).findByRole("columnheader", { name: "Target" })).toBeInTheDocument();
     const demo = within(table).getByText("DEMO").closest("tr");
     expect(demo).toHaveTextContent("100");
-    expect(demo).toHaveTextContent("60");
+    await waitFor(() => expect(demo).toHaveTextContent("60"));
     const fisher = within(table).getByText("FPH").closest("tr");
     expect(fisher).toHaveTextContent("Fisher & Paykel Healthcare");
     expect(fisher).toHaveTextContent("—");
