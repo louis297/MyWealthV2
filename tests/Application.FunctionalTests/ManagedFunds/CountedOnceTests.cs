@@ -314,7 +314,10 @@ public partial class CountedOnceTests : TestBase
     {
         var world = await CreateAsync();
         await PerformanceReportHttp.GrantAsync(world.TenantPublicId, BatchHttp.StatementId);
-        await BatchHttp.TurnAsync(world.Funds.Admin, world.CustomerId, BatchHttp.StatementId, enabled: true);
+        foreach (var customer in new[] { world.CustomerId, world.Funds.People.OtherCustomer.PublicId })
+        {
+            await BatchHttp.TurnAsync(world.Funds.Admin, customer, BatchHttp.StatementId, enabled: true);
+        }
 
         await FigureIsTheSameAsync(world, world.CustomerId.ToString(), async () =>
         {
