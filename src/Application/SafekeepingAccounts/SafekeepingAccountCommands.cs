@@ -1,11 +1,10 @@
 using System.Text.Json.Serialization;
-using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Custodian;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
-using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.SafekeepingAccounts;
 
@@ -74,21 +73,7 @@ public class CreateSafekeepingAccountCommandHandler(IApplicationDbContext db, IC
                 "Cannot add a safekeeping account while the tenant is disabled. Enable the tenant first.");
         }
 
-        var currency = catalog.TryGet(request.Currency!);
-        if (currency is null || !currency.IsActive)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateSafekeepingAccountCommand.Currency), "Currency must be an enabled catalog code.")
-            ]);
-        }
-
-        var accountNumber = request.AccountNumber!.Trim();
-        await SafekeepingAccountLookup.EnsureCanBeActiveAsync(db, tenant.Id, currency.Code, accountNumber, null, cancellationToken);
-        var row = SafekeepingAccount.Create(tenant.Id, currency, request.CustodianName!, request.AccountName!, accountNumber,
-            request.CustodianConnection!);
-        db.SafekeepingAccounts.Add(row);
-        await db.SaveChangesAsync(cancellationToken);
-        return row.PublicId;
+        return await SafekeepingAccountWrites.AddAsync(db, catalog, CustodyPool.OfCustomers(tenant.Id), request, cancellationToken);
     }
 }
 
@@ -113,18 +98,7 @@ public class DisableSafekeepingAccountCommandHandler(IApplicationDbContext db) :
     public async Task Handle(DisableSafekeepingAccountCommand request, CancellationToken cancellationToken)
     {
         var row = await SafekeepingAccountLookup.FindAsync(db, request.TenantId, request.Id, cancellationToken);
-        if (!string.Equals(Convert.ToBase64String(row.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
-        {
-            throw new ConcurrencyException();
-        }
-
-        if (!row.IsActive)
-        {
-            return;
-        }
-
-        row.Disable();
-        await db.SaveChangesAsync(cancellationToken);
+        await SafekeepingAccountWrites.DisableAsync(db, row, request.RowVersion, cancellationToken);
     }
 }
 
@@ -149,18 +123,6 @@ public class EnableSafekeepingAccountCommandHandler(IApplicationDbContext db) : 
     public async Task Handle(EnableSafekeepingAccountCommand request, CancellationToken cancellationToken)
     {
         var row = await SafekeepingAccountLookup.FindAsync(db, request.TenantId, request.Id, cancellationToken);
-        if (!string.Equals(Convert.ToBase64String(row.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
-        {
-            throw new ConcurrencyException();
-        }
-
-        if (row.IsActive)
-        {
-            return;
-        }
-
-        await SafekeepingAccountLookup.EnsureCanBeActiveAsync(db, row.TenantId, row.Currency, row.AccountNumber, row.Id, cancellationToken);
-        row.Enable();
-        await db.SaveChangesAsync(cancellationToken);
+        await SafekeepingAccountWrites.EnableAsync(db, row, request.RowVersion, cancellationToken);
     }
 }

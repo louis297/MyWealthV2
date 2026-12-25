@@ -265,7 +265,7 @@ public class FundBankAndSafekeepingAccountTests : TestBase
             UserRole.Customer, "Cee", "cee@fund-party-currency", "Password1!", world.Tenant.Id, adviser.Id);
 
         var tenant = await FundHttp.JsonAsync(
-            await TenantHttp.Send(HttpMethod.Get, $"/tenants/{world.Tenant.PublicId}", world.Admin), HttpStatusCode.OK);
+            await TenantHttp.Send(HttpMethod.Get, $"/tenants/{world.Tenant.PublicId}", world.System), HttpStatusCode.OK);
         tenant.GetProperty("clientMoneyCurrencies").GetArrayLength().ShouldBe(0);
         await FundHttp.ShouldRefuseAsync(
             await AccountHttp.Send(HttpMethod.Post, "/accounts", world.Admin, new

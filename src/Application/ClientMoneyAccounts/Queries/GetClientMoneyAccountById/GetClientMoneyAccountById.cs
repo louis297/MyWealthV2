@@ -14,7 +14,7 @@ public class GetClientMoneyAccountByIdQueryHandler(IApplicationDbContext db)
     {
         var tenant = await ClientMoneyAccountLookup.TenantAsync(db, request.TenantId, cancellationToken);
         var row = await db.ClientMoneyAccounts.AsNoTracking()
-                      .SingleOrDefaultAsync(r => r.TenantId == tenant.Id && r.PublicId == request.Id, cancellationToken)
+                      .SingleOrDefaultAsync(r => r.TenantId == tenant.Id && r.ManagedFundId == null && r.PublicId == request.Id, cancellationToken)
                   ?? throw new NotFoundException("Client money account", request.Id);
         var cursor = await db.BankFeedCursors.AsNoTracking()
             .SingleOrDefaultAsync(r => r.ClientMoneyAccountId == row.Id, cancellationToken);

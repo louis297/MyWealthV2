@@ -77,7 +77,7 @@ public sealed class CustomerStatementSourceReader(IApplicationDbContext db, ICur
 
         var items = await ItemsAsync(tenant, transactions.Concat(originals).DistinctBy(row => row.Id).ToList(), customerAccountIds, cancellationToken);
         var custodians = await db.SafekeepingAccounts.AsNoTracking()
-            .Where(row => row.TenantId == tenant.Id && row.IsActive)
+            .Where(row => row.TenantId == tenant.Id && row.ManagedFundId == null && row.IsActive)
             .Select(row => new { row.Currency, row.CustodianName })
             .ToListAsync(cancellationToken);
 

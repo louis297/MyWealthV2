@@ -1,7 +1,11 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.BankFeed;
+using MyWealthV2.Application.ClientMoneyAccounts;
 using MyWealthV2.Application.ClientMoneyAccounts.Commands.CreateClientMoneyAccount;
+using MyWealthV2.Application.Common.Exceptions;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Custody;
 
 namespace MyWealthV2.Application.ManagedFunds;
 
@@ -19,9 +23,21 @@ public class AddFundBankAccountCommandValidator : AbstractValidator<AddFundBankA
     public AddFundBankAccountCommandValidator(IBankConnections connections) => Include(new CreateClientMoneyAccountCommandValidator(connections));
 }
 
-public class AddFundBankAccountCommandHandler : IRequestHandler<AddFundBankAccountCommand, Guid>
+public class AddFundBankAccountCommandHandler(IApplicationDbContext db, ICurrencyCatalog catalog)
+    : IRequestHandler<AddFundBankAccountCommand, Guid>
 {
-    public Task<Guid> Handle(AddFundBankAccountCommand request, CancellationToken cancellationToken) => Task.FromResult(Guid.Empty);
+    public async Task<Guid> Handle(AddFundBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var (tenant, fund) = await ManagedFundLookup.FindAsync(db, request.RouteTenantId, request.RouteFundId, cancellationToken);
+        if (!tenant.IsActive)
+        {
+            throw new TargetDisabledException("tenant", tenant.PublicId, "Tenant is disabled",
+                "Cannot add a fund bank account while the tenant is disabled. Enable the tenant first.");
+        }
+
+        ManagedFundRules.Apply(fund.EnsureOpen);
+        return await ClientMoneyAccountWrites.AddAsync(db, catalog, new CustodyPool(tenant.Id, fund.Id), request, cancellationToken);
+    }
 }
 
 /// <summary>Managed funds R17: disables a bank account of a fund. Always allowed.</summary>
@@ -45,9 +61,13 @@ public class DisableFundBankAccountCommandValidator : AbstractValidator<DisableF
     public DisableFundBankAccountCommandValidator() => RuleFor(command => command.RowVersion).NotEmpty();
 }
 
-public class DisableFundBankAccountCommandHandler : IRequestHandler<DisableFundBankAccountCommand>
+public class DisableFundBankAccountCommandHandler(IApplicationDbContext db) : IRequestHandler<DisableFundBankAccountCommand>
 {
-    public Task Handle(DisableFundBankAccountCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(DisableFundBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var row = await ManagedFundLookup.BankAccountAsync(db, request.TenantId, request.FundId, request.AccountId, cancellationToken);
+        await ClientMoneyAccountWrites.DisableAsync(db, row, request.RowVersion, cancellationToken);
+    }
 }
 
 /// <summary>Managed funds R17: enables a bank account of a fund again, after the checks of a new one.</summary>
@@ -71,7 +91,11 @@ public class EnableFundBankAccountCommandValidator : AbstractValidator<EnableFun
     public EnableFundBankAccountCommandValidator() => RuleFor(command => command.RowVersion).NotEmpty();
 }
 
-public class EnableFundBankAccountCommandHandler : IRequestHandler<EnableFundBankAccountCommand>
+public class EnableFundBankAccountCommandHandler(IApplicationDbContext db) : IRequestHandler<EnableFundBankAccountCommand>
 {
-    public Task Handle(EnableFundBankAccountCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public async Task Handle(EnableFundBankAccountCommand request, CancellationToken cancellationToken)
+    {
+        var row = await ManagedFundLookup.BankAccountAsync(db, request.TenantId, request.FundId, request.AccountId, cancellationToken);
+        await ClientMoneyAccountWrites.EnableAsync(db, row, request.RowVersion, cancellationToken);
+    }
 }

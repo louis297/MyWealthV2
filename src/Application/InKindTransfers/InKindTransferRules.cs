@@ -1,9 +1,11 @@
 using FluentValidation.Results;
 using MyWealthV2.Application.AccountClosures;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Custodian;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -71,8 +73,7 @@ internal static class InKindTransferRules
         IApplicationDbContext db, ICustodianConnections connections, int tenantId, string currency, string symbol,
         CancellationToken cancellationToken)
     {
-        var row = await db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(account => account.TenantId == tenantId && account.IsActive && account.Currency == currency, cancellationToken);
+        var row = await PoolAccounts.SafekeepingAccountAsync(db, CustodyPool.OfCustomers(tenantId), currency, cancellationToken);
         if (row is null || !connections.IsConfigured(row.CustodianConnection))
         {
             throw Error("InstrumentId", NoSafekeepingMessage(currency, symbol));

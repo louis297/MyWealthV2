@@ -25,27 +25,13 @@ public class GetSafekeepingAccountsQueryHandler(IApplicationDbContext db)
     public async Task<PagedList<SafekeepingAccountDto>> Handle(GetSafekeepingAccountsQuery request, CancellationToken cancellationToken)
     {
         var tenant = await SafekeepingAccountLookup.TenantAsync(db, request.TenantId, cancellationToken);
-        var query = db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking().Where(row => row.TenantId == tenant.Id);
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderBy(row => row.Currency)
-            .ThenByDescending(row => row.IsActive)
-            .ThenByDescending(row => row.Created)
-            .ThenByDescending(row => row.Id)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
-        var ids = items.Select(row => row.Id).ToList();
-        var cursors = await db.CustodianFeedCursors.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => ids.Contains(row.SafekeepingAccountId))
-            .ToDictionaryAsync(row => row.SafekeepingAccountId, cancellationToken);
-        return new PagedList<SafekeepingAccountDto>
-        {
-            Items = items.Select(row => SafekeepingAccountDto.From(row, cursors.GetValueOrDefault(row.Id))).ToList(),
-            Page = request.Page,
-            PageSize = request.PageSize,
-            TotalCount = totalCount
-        };
+        return await SafekeepingAccountLookup.PageAsync(
+            db,
+            db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking().Where(row => row.TenantId == tenant.Id && row.ManagedFundId == null),
+            (row, cursor) => SafekeepingAccountDto.From(row, cursor),
+            request.Page,
+            request.PageSize,
+            cancellationToken);
     }
 }
 
@@ -59,7 +45,7 @@ public class GetSafekeepingAccountByIdQueryHandler(IApplicationDbContext db)
     {
         var tenant = await SafekeepingAccountLookup.TenantAsync(db, request.TenantId, cancellationToken);
         var row = await db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking()
-                      .SingleOrDefaultAsync(r => r.TenantId == tenant.Id && r.PublicId == request.Id, cancellationToken)
+                      .SingleOrDefaultAsync(r => r.TenantId == tenant.Id && r.ManagedFundId == null && r.PublicId == request.Id, cancellationToken)
                   ?? throw new NotFoundException("Safekeeping account", request.Id);
         var cursor = await db.CustodianFeedCursors.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(r => r.SafekeepingAccountId == row.Id, cancellationToken);

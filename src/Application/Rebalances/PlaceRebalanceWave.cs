@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -56,7 +57,7 @@ public sealed class PlaceRebalanceWave(IApplicationDbContext db, IBrokerConnecti
                 priceDates[trade.InstrumentId], terms, connection, Memo, placedBy, now,
                 settlementAccount: await SettlementAccountAsync(account, connection, trade.QuoteCurrency, cancellationToken),
                 rebalanceId: rebalance.Id,
-                safekeepingAccount: await Custodian.OrderSafekeeping.ActiveAsync(db, account.TenantId, trade.QuoteCurrency, cancellationToken));
+                safekeepingAccount: await PoolAccounts.SafekeepingAccountAsync(db, account, trade.QuoteCurrency, cancellationToken));
             // A wave the worker places has no person; the auditing interceptor keeps a person when there is one.
             order.CreatedBy = SystemActor.Name;
             orders.Add(order);
@@ -76,7 +77,7 @@ public sealed class PlaceRebalanceWave(IApplicationDbContext db, IBrokerConnecti
         return orders;
     }
 
-    /// <summary>Trade-settlement R3: as a person's order, the Tenant's active client money account in the Account's
+    /// <summary>Trade-settlement R3: as a person's order, the active bank account of the Account's pool in its
     /// currency, when the Instrument is quoted in it and the connection holds the broker's bank account for it.</summary>
     private async Task<ClientMoneyAccount?> SettlementAccountAsync(
         Account account, string connection, string quoteCurrency, CancellationToken cancellationToken)
@@ -88,8 +89,6 @@ public sealed class PlaceRebalanceWave(IApplicationDbContext db, IBrokerConnecti
             return null;
         }
 
-        return await db.ClientMoneyAccounts.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => row.TenantId == account.TenantId && row.IsActive && row.Currency == currency)
-            .SingleOrDefaultAsync(cancellationToken);
+        return await PoolAccounts.BankAccountAsync(db, account, currency, cancellationToken);
     }
 }

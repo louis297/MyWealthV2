@@ -5,6 +5,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -133,9 +134,7 @@ public class CreateAccountCommandHandler(
 
         // Client money accounts R11, R12: a Custodial account opens only where the firm has a trust bank account.
         if (custodyMode == CustodyMode.Custodial
-            && !await db.ClientMoneyAccounts.AsNoTracking().AnyAsync(
-                row => row.TenantId == tenant.Id && row.Currency == currency.Code && row.IsActive,
-                cancellationToken))
+            && await PoolAccounts.BankAccountAsync(db, CustodyPool.OfCustomers(tenant.Id), currency.Code, cancellationToken) is null)
         {
             throw new ValidationException([
                 new ValidationFailure(nameof(CreateAccountCommand.Currency),

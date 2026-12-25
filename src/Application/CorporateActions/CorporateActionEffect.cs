@@ -1,5 +1,7 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.CorporateActions;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -118,7 +120,7 @@ internal static class CorporateActionEffect
         // quote currency.
         var safekeeping = terms.ReinvestmentPrice is null
             ? null
-            : await Custodian.OrderSafekeeping.ActiveAsync(db, action.TenantId, quoteCurrency, cancellationToken);
+            : await PoolAccounts.SafekeepingAccountAsync(db, CustodyPool.OfCustomers(action.TenantId), quoteCurrency, cancellationToken);
         var pending = 0;
         var electionQuantity = 0m;
         foreach (var holding in holdings)

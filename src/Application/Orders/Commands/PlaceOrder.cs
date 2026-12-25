@@ -213,8 +213,8 @@ public class PlaceOrderCommandHandler(
             tenantId, quote.Account.Id, quote.Instrument.Id, quote.Side, quote.Quantity, quote.Currency, quote.ReferencePrice,
             quote.ReferencePriceDate, quote.Fees, quote.Connection, request.Memo,
             currentUser.Person?.Id ?? throw new ForbiddenAccessException(), now,
-            settlementAccount: await SettlementAccountAsync(tenantId, quote, cancellationToken),
-            safekeepingAccount: await Custodian.OrderSafekeeping.ActiveAsync(db, tenantId, quote.Currency, cancellationToken),
+            settlementAccount: await SettlementAccountAsync(quote, cancellationToken),
+            safekeepingAccount: await PoolAccounts.SafekeepingAccountAsync(db, quote.Account, quote.Currency, cancellationToken),
             adviceRecordId: adviceRecordId);
         db.Orders.Add(order);
         var body = JsonSerializer.Serialize(new { id = order.PublicId });
@@ -239,10 +239,10 @@ public class PlaceOrderCommandHandler(
                       "AdviceRecordId must be a given advice record of the account's customer.")
               ]);
 
-    /// <summary>Trade-settlement R3: the Tenant's active client money account in the Account's currency, when the
-    /// Instrument is quoted in that currency and the broker connection holds the broker's bank account for it.
+    /// <summary>Trade-settlement R3, managed-funds R19: the active bank account of the Account's pool in its currency, when
+    /// the Instrument is quoted in that currency and the broker connection holds the broker's bank account for it.
     /// Otherwise none; having none never refuses an order.</summary>
-    private async Task<ClientMoneyAccount?> SettlementAccountAsync(int tenantId, OrderQuote quote, CancellationToken cancellationToken)
+    private async Task<ClientMoneyAccount?> SettlementAccountAsync(OrderQuote quote, CancellationToken cancellationToken)
     {
         var currency = quote.Currency.Trim().ToUpperInvariant();
         if (!string.Equals(currency, quote.Account.Currency.Trim(), StringComparison.OrdinalIgnoreCase)
@@ -251,9 +251,7 @@ public class PlaceOrderCommandHandler(
             return null;
         }
 
-        return await db.ClientMoneyAccounts.AsNoTracking()
-            .Where(row => row.TenantId == tenantId && row.IsActive && row.Currency == currency)
-            .SingleOrDefaultAsync(cancellationToken);
+        return await PoolAccounts.BankAccountAsync(db, quote.Account, currency, cancellationToken);
     }
 
     private static IdempotentResult ReplayOrConflict(IdempotencyRecord existing, string hash) =>

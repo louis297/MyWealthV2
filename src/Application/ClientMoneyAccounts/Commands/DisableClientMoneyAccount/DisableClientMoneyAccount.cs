@@ -1,7 +1,5 @@
-using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
-using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.ClientMoneyAccounts.Commands.DisableClientMoneyAccount;
 
@@ -30,19 +28,6 @@ public class DisableClientMoneyAccountCommandHandler(IApplicationDbContext db)
     public async Task Handle(DisableClientMoneyAccountCommand request, CancellationToken cancellationToken)
     {
         var row = await ClientMoneyAccountLookup.FindAsync(db, request.TenantId, request.Id, cancellationToken);
-
-        var expected = Convert.ToBase64String(row.RowVersion ?? []);
-        if (!string.Equals(expected, request.RowVersion, StringComparison.Ordinal))
-        {
-            throw new ConcurrencyException();
-        }
-
-        if (!row.IsActive)
-        {
-            return;
-        }
-
-        row.Disable();
-        await db.SaveChangesAsync(cancellationToken);
+        await ClientMoneyAccountWrites.DisableAsync(db, row, request.RowVersion, cancellationToken);
     }
 }

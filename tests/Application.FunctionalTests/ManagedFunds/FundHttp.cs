@@ -63,7 +63,8 @@ internal static class FundHttp
     public static async Task ShouldRefuseAsync(HttpResponseMessage response, string field, string message)
     {
         var problem = await JsonAsync(response, HttpStatusCode.BadRequest);
-        problem.GetProperty("errors").TryGetProperty(field, out var messages).ShouldBeTrue(problem.ToString());
+        JsonElement messages = default;
+        (problem.TryGetProperty("errors", out var errors) && errors.TryGetProperty(field, out messages)).ShouldBeTrue(problem.ToString());
         messages.EnumerateArray().Select(row => row.GetString()).ShouldBe([message]);
     }
 
