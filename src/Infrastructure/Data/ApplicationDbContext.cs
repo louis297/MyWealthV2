@@ -125,6 +125,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<MyWealthV2.Domain.Valuations.StoredValuation> StoredValuations => Set<MyWealthV2.Domain.Valuations.StoredValuation>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundValuation> FundValuations => Set<MyWealthV2.Domain.ManagedFunds.FundValuation>();
+
     public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();

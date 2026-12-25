@@ -192,8 +192,9 @@ public class FundValuationsSchemaTests
             {World()}{Valuation(complete: 0, incompleteLines: 1)}
             {Line(currency: "USD", amount: "60.47", fx: Rate, value: "100")}
             {Line(kind: 1, stored: "NULL", entitlement: "@entitlement", currency: "USD", amount: "1224", status: 1, value: "NULL")}
-            UPDATE [ManagedFunds] SET [ValuedThrough] = '2027-02-03' WHERE [Id] = @fund;
-            UPDATE [ValuationRuns] SET [FundsProcessed] = 5, [FundsFailed] = 1, [FundsWaiting] = 2, [FundDaysValued] = 4, [FundDaysIncomplete] = 3
+            UPDATE [ManagedFunds] SET [ValuedThrough] = '2027-02-03', [LastModified] = SYSDATETIMEOFFSET() WHERE [Id] = @fund;
+            UPDATE [ValuationRuns] SET [FundsProcessed] = 5, [FundsFailed] = 1, [FundsWaiting] = 2, [FundDaysValued] = 4, [FundDaysIncomplete] = 3,
+                [LastModified] = SYSDATETIMEOFFSET()
             WHERE [Id] = @run;
             SELECT @valuation, @fund, @run, @account, @stored, @entitlement;
             """)).Single();

@@ -19,6 +19,8 @@ public class ManagedFundConfiguration : IEntityTypeConfiguration<ManagedFund>
             .HasComputedColumnSql(
                 "ISNULL(CAST(CASE WHEN [Status] = 0 THEN 1 ELSE 0 END AS bit), 0)",
                 stored: true);
+        // Fund valuation R6 (script 0105).
+        builder.Property(fund => fund.ValuedThrough).HasColumnType("date");
         builder.Property(fund => fund.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(fund => fund.RowVersion).IsRowVersion();
         builder.HasIndex(fund => fund.PublicId).IsUnique();

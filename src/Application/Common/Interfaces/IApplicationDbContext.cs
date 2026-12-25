@@ -87,6 +87,8 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.Valuations.StoredValuation> StoredValuations { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundValuation> FundValuations { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }

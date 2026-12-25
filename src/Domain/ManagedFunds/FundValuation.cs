@@ -49,8 +49,36 @@ public class FundValuation
     public static FundValuation From(
         ManagedFund fund, DateOnly day, IReadOnlyCollection<FundValuationLine> lines, int runId, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Any(line => line.TenantId != fund.TenantId))
+        {
+            throw new DomainException("A fund valuation counts lines of its own tenant only.");
+        }
+
+        var assets = Total(lines, FundValuationLineSide.Asset);
+        var liabilities = Total(lines, FundValuationLineSide.Liability);
+        var incomplete = lines.Count(line => line.IsIncomplete);
+        var valuation = new FundValuation
+        {
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Date = day,
+            BaseCurrency = fund.BaseCurrency.Trim(),
+            Assets = assets,
+            Liabilities = liabilities,
+            NetAssetValue = assets - liabilities,
+            Complete = incomplete == 0,
+            IncompleteLines = incomplete,
+            ValuationRunId = runId,
+            ValuedAt = at
+        };
+        valuation._lines.AddRange(lines);
+        return valuation;
     }
+
+    private static decimal Total(IEnumerable<FundValuationLine> lines, FundValuationLineSide side) =>
+        lines.Where(line => line.Side == side && line.Status == FundValuationLineStatus.Counted).Sum(line => line.Value!.Value);
 }
 
 /// <summary>One line of a fund valuation (docs/features/fund-valuation.md R8, R11, R12): the row it read, its amount in its
@@ -58,6 +86,9 @@ public class FundValuation
 /// copied: neither a stored valuation nor the source amounts of an entitlement ever change (R19).</summary>
 public class FundValuationLine
 {
+    /// <summary>The stored valuation this line read was not complete. Read once, when the totals are worked out.</summary>
+    private bool _sourceIsIncomplete;
+
     private FundValuationLine()
     {
     }
@@ -95,19 +126,63 @@ public class FundValuationLine
 
     public FundValuationLineSide Side => SideOf(Kind);
 
+    /// <summary>R14: the line is not counted, or the stored valuation it read left something out.</summary>
+    internal bool IsIncomplete => Status != FundValuationLineStatus.Counted || _sourceIsIncomplete;
+
     /// <summary>R13: the side of a kind.</summary>
-    public static FundValuationLineSide SideOf(FundValuationLineKind kind) => throw new NotImplementedException();
+    public static FundValuationLineSide SideOf(FundValuationLineKind kind) => kind switch
+    {
+        FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable => FundValuationLineSide.Asset,
+        _ => throw new DomainException("Unknown fund valuation line kind.")
+    };
 
     /// <summary>R8: the line of a fund account: the total of its stored valuation of the day, as stored.</summary>
     public static FundValuationLine ForAccount(StoredValuation valuation, FundLineFold fold)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(valuation);
+        var line = New(valuation.TenantId, FundValuationLineKind.Account, valuation.AccountId, valuation.Currency, valuation.Total, fold);
+        line.StoredValuationId = valuation.Id;
+        line._sourceIsIncomplete = !valuation.Complete;
+        return line;
     }
 
     /// <summary>R11: the line of a dividend that has gone ex and is not booked, in its quote
     /// <paramref name="currency"/>.</summary>
     public static FundValuationLine ForDividend(CorporateActionEntitlement entitlement, string currency, FundLineFold fold)
     {
-        throw new NotImplementedException();
+        var line = New(
+            entitlement.TenantId, FundValuationLineKind.DividendReceivable, entitlement.AccountId, currency,
+            FundValuationRules.DividendAmount(entitlement), fold);
+        line.CorporateActionEntitlementId = entitlement.Id;
+        return line;
+    }
+
+    private static FundValuationLine New(
+        int tenantId, FundValuationLineKind kind, int accountId, string currency, decimal amount, FundLineFold fold)
+    {
+        ArgumentNullException.ThrowIfNull(fold);
+        if (amount < 0m)
+        {
+            throw new DomainException("The amount of a fund valuation line is 0 or more.");
+        }
+
+        if ((fold.Status == FundValuationLineStatus.Counted) != (fold.Value is not null))
+        {
+            throw new DomainException("A fund valuation line has a value if and only if it is Counted.");
+        }
+
+        return new FundValuationLine
+        {
+            TenantId = tenantId,
+            Kind = kind,
+            AccountId = accountId,
+            Currency = currency.Trim(),
+            Amount = amount,
+            Status = fold.Status,
+            FxRate = fold.Fx?.Rate,
+            FxDate = fold.Fx?.AsOfDate,
+            FxSource = fold.Fx?.Source,
+            Value = fold.Value
+        };
     }
 }

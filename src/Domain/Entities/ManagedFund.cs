@@ -148,7 +148,15 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
     /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund.</summary>
-    public void MarkValued(DateOnly day) => throw new NotImplementedException();
+    public void MarkValued(DateOnly day)
+    {
+        if (day != (ValuedThrough?.AddDays(1) ?? StartDate))
+        {
+            throw new DomainException("A managed fund is valued one day at a time, from its start day, the day after the last one stored.");
+        }
+
+        ValuedThrough = day;
+    }
 
     private static void EnsureNotInThePast(DateOnly startDate, DateOnly today)
     {

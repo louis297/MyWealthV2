@@ -88,7 +88,10 @@ public class ValuationRun : BaseAuditableEntity
         }
 
         if (counts.AccountsProcessed < 0 || counts.AccountsFailed < 0 || counts.DaysValued < 0 || counts.DaysIncomplete < 0
-            || counts.AccountsFailed > counts.AccountsProcessed || counts.DaysIncomplete > counts.DaysValued)
+            || counts.AccountsFailed > counts.AccountsProcessed || counts.DaysIncomplete > counts.DaysValued
+            || counts.FundsProcessed < 0 || counts.FundsFailed < 0 || counts.FundsWaiting < 0
+            || counts.FundDaysValued < 0 || counts.FundDaysIncomplete < 0
+            || counts.FundsFailed + counts.FundsWaiting > counts.FundsProcessed || counts.FundDaysIncomplete > counts.FundDaysValued)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -97,6 +100,11 @@ public class ValuationRun : BaseAuditableEntity
         AccountsFailed = counts.AccountsFailed;
         DaysValued = counts.DaysValued;
         DaysIncomplete = counts.DaysIncomplete;
+        FundsProcessed = counts.FundsProcessed;
+        FundsFailed = counts.FundsFailed;
+        FundsWaiting = counts.FundsWaiting;
+        FundDaysValued = counts.FundDaysValued;
+        FundDaysIncomplete = counts.FundDaysIncomplete;
         CompletedAt = completedAt;
     }
 }
