@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.ManagedFunds.Commands.CloseManagedFund;
 
@@ -14,9 +16,24 @@ public class CloseManagedFundCommand : IRequest
     public string? RowVersion { get; init; }
 }
 
-public class CloseManagedFundCommandValidator : AbstractValidator<CloseManagedFundCommand>;
-
-public class CloseManagedFundCommandHandler : IRequestHandler<CloseManagedFundCommand>
+public class CloseManagedFundCommandValidator : AbstractValidator<CloseManagedFundCommand>
 {
-    public Task Handle(CloseManagedFundCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public CloseManagedFundCommandValidator()
+    {
+        RuleFor(command => command.RowVersion).NotEmpty();
+    }
+}
+
+public class CloseManagedFundCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<CloseManagedFundCommand>
+{
+    public async Task Handle(CloseManagedFundCommand request, CancellationToken cancellationToken)
+    {
+        var fund = await ManagedFundRules.FindOwnAsync(db, currentUser, request.FundId, cancellationToken);
+        ManagedFundRules.EnsureCurrent(fund, request.RowVersion);
+        var hasOpenAccount = await db.Accounts.AsNoTracking()
+            .AnyAsync(row => row.ManagedFundId == fund.Id && row.Status == AccountStatus.Open, cancellationToken);
+        ManagedFundRules.Apply(() => fund.Close(hasOpenAccount));
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

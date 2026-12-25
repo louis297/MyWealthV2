@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
 
@@ -28,9 +30,33 @@ public class ChangeManagedFundCommand : IRequest
     public Guid? TenantId { get; init; }
 }
 
-public class ChangeManagedFundCommandValidator : AbstractValidator<ChangeManagedFundCommand>;
-
-public class ChangeManagedFundCommandHandler : IRequestHandler<ChangeManagedFundCommand>
+public class ChangeManagedFundCommandValidator : AbstractValidator<ChangeManagedFundCommand>
 {
-    public Task Handle(ChangeManagedFundCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public ChangeManagedFundCommandValidator()
+    {
+        RuleFor(command => command.Name).FundName();
+        RuleFor(command => command.StartDate).NotEmpty();
+        RuleFor(command => command.SupervisorName).OptionalFundText("Supervisor name", ManagedFund.SupervisorNameMaxLength);
+        RuleFor(command => command.CustodianName).OptionalFundText("Custodian name", ManagedFund.CustodianNameMaxLength);
+        RuleFor(command => command.RowVersion).NotEmpty();
+        RuleFor(command => command.BaseCurrency).Null().WithMessage("Base currency cannot change.");
+        RuleFor(command => command.TenantId).Null().WithMessage("TenantId cannot be set.");
+    }
+}
+
+public class ChangeManagedFundCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<ChangeManagedFundCommand>
+{
+    public async Task Handle(ChangeManagedFundCommand request, CancellationToken cancellationToken)
+    {
+        var fund = await ManagedFundRules.FindOwnAsync(db, currentUser, request.FundId, cancellationToken);
+        ManagedFundRules.EnsureCurrent(fund, request.RowVersion);
+        ManagedFundRules.Apply(fund.EnsureOpen);
+        await ManagedFundRules.EnsureNameIsFreeAsync(db, fund.TenantId, request.Name!, fund.Id, cancellationToken);
+        var hasAccount = await db.Accounts.AsNoTracking().AnyAsync(row => row.ManagedFundId == fund.Id, cancellationToken);
+        ManagedFundRules.Apply(() => fund.Change(
+            request.Name!, request.StartDate!.Value, request.SupervisorName, request.CustodianName, hasAccount,
+            DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)));
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

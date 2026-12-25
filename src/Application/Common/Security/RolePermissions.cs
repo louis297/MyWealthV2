@@ -27,7 +27,8 @@ public static class RolePermissions
             Policies.InterestRunsRead, Policies.InterestRunsStart,
             Policies.ValuationRunsRead, Policies.ValuationRunsStart,
             Policies.AdvisoryFeeRunsRead, Policies.AdvisoryFeeRunsStart,
-            Policies.LedgerCheckRead, Policies.LedgerReplaysRead
+            Policies.LedgerCheckRead, Policies.LedgerReplaysRead,
+            Policies.ManagedFundsRead
         ],
         [UserRole.TenantAdmin] =
         [
@@ -57,6 +58,7 @@ public static class RolePermissions
             Policies.ReportsBookRead, Policies.ReportsBookCreate,
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
             Policies.AdviceRead, Policies.AdviceManage,
+            Policies.ManagedFundsRead, Policies.ManagedFundsManage,
             .. Compliance
         ],
         [UserRole.Adviser] =
@@ -89,7 +91,9 @@ public static class RolePermissions
             Policies.AccountsRead, Policies.TransactionsRead, Policies.WithdrawalsRead,
             Policies.NominatedBankAccountsRead, Policies.InKindTransfersRead,
             // Advice-records R2: it reads the advice of a Customer and writes none.
-            Policies.AdviceRead
+            Policies.AdviceRead,
+            // Managed-funds R2: it reads a fund, its accounts and their Transactions, and writes nothing on one.
+            Policies.ManagedFundsRead
         ],
         [UserRole.Customer] =
         [

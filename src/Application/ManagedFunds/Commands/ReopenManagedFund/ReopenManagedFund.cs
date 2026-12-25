@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 
 namespace MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
@@ -14,9 +15,22 @@ public class ReopenManagedFundCommand : IRequest
     public string? RowVersion { get; init; }
 }
 
-public class ReopenManagedFundCommandValidator : AbstractValidator<ReopenManagedFundCommand>;
-
-public class ReopenManagedFundCommandHandler : IRequestHandler<ReopenManagedFundCommand>
+public class ReopenManagedFundCommandValidator : AbstractValidator<ReopenManagedFundCommand>
 {
-    public Task Handle(ReopenManagedFundCommand request, CancellationToken cancellationToken) => Task.CompletedTask;
+    public ReopenManagedFundCommandValidator()
+    {
+        RuleFor(command => command.RowVersion).NotEmpty();
+    }
+}
+
+public class ReopenManagedFundCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<ReopenManagedFundCommand>
+{
+    public async Task Handle(ReopenManagedFundCommand request, CancellationToken cancellationToken)
+    {
+        var fund = await ManagedFundRules.FindOwnAsync(db, currentUser, request.FundId, cancellationToken);
+        ManagedFundRules.EnsureCurrent(fund, request.RowVersion);
+        fund.Reopen();
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }
