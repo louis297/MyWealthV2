@@ -95,7 +95,8 @@ internal static class CorporateActionReader
 
         var actionIds = rows.Select(row => row.Id).ToList();
 
-        // Dividends R15: the expected amount counts every entitlement of the dividend, whoever the caller is.
+        // Dividends R15, managed-funds R28: the expected amount counts every entitlement of the Customers' pool, whoever the
+        // caller is.
         var dividendIds = rows.Where(row => row.Kind == CorporateActionKind.Dividend).Select(row => row.Id).ToList();
         var receiptIds = rows.Where(row => row.ReceiptLineId is not null).Select(row => row.ReceiptLineId!.Value).ToList();
         var receipts = receiptIds.Count == 0 || currentUser.Role != UserRole.TenantAdmin
@@ -105,7 +106,7 @@ internal static class CorporateActionReader
                 .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
         var dividendEntitlements = dividendIds.Count == 0
             ? []
-            : await db.CorporateActionEntitlements.AsNoTracking()
+            : await PoolEntitlements.OfCustomers(db).AsNoTracking()
                 .Where(row => dividendIds.Contains(row.CorporateActionId))
                 .ToListAsync(cancellationToken);
         var visibleAccounts = AccountScope.Readable(db, currentUser);

@@ -4,8 +4,8 @@ using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.CorporateActions;
 
-/// <summary>The stored figures of one dividend: its quote currency, the decimal places of it, its entitlements and its
-/// expected amount (dividends R15, R25).</summary>
+/// <summary>The stored figures of one dividend: its quote currency, the decimal places of it, and the entitlements and the
+/// expected amount of the Customers' pool (dividends R15, R25; managed-funds R28).</summary>
 internal sealed record DividendFigures(string Currency, int DecimalPlaces, int Entitlements, decimal ExpectedAmount)
 {
     public static async Task<DividendFigures> OfAsync(
@@ -20,7 +20,7 @@ internal sealed record DividendFigures(string Currency, int DecimalPlaces, int E
             .SingleAsync(cancellationToken)).Trim();
         var places = currencies.TryGet(currency)?.DecimalPlaces
                      ?? throw new InvalidOperationException($"Currency {currency} is not in the catalog.");
-        var entitlements = await db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
+        var entitlements = await PoolEntitlements.OfCustomers(db).AsNoTracking()
             .Where(row => row.CorporateActionId == action.Id)
             .ToListAsync(cancellationToken);
         return new DividendFigures(

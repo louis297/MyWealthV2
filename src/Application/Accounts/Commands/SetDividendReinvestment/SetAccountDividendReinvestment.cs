@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -46,6 +47,14 @@ public class SetAccountDividendReinvestmentCommandHandler(IApplicationDbContext 
             throw new ValidationException([
                 new ValidationFailure(nameof(SetAccountDividendReinvestmentCommand.AccountId),
                     SetAccountDividendReinvestmentCommand.ExternalMessage)
+            ]);
+        }
+
+        // Managed-funds R28: a dividend of a fund is always paid in cash.
+        if (account.IsFundAccount)
+        {
+            throw new ValidationException([
+                new ValidationFailure(nameof(SetAccountDividendReinvestmentCommand.AccountId), Account.FundReinvestmentMessage)
             ]);
         }
 

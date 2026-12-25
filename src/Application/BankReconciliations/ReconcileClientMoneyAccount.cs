@@ -2,6 +2,7 @@ using System.Data;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -143,10 +144,23 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 {
                     action.PublicId,
                     Received = action.ReceivedAmount ?? 0m,
-                    HasPending = db.CorporateActionEntitlements.IgnoreQueryFilters()
+                    HasPending = PoolEntitlements.OfCustomers(db)
                         .Any(entitlement => entitlement.CorporateActionId == action.Id && entitlement.Status == EntitlementStatus.Pending)
                 })
             .ToListAsync(cancellationToken);
+
+        // Managed-funds R28: on a fund bank account the receipt is that of the fund's one entitlement.
+        receivedDividends.AddRange(await (
+                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters()
+                join line in accountLines on entitlement.ReceiptLineId equals (int?)line.Id
+                join action in db.CorporateActions.IgnoreQueryFilters() on entitlement.CorporateActionId equals action.Id
+                select new
+                {
+                    action.PublicId,
+                    Received = entitlement.ReceivedAmount ?? 0m,
+                    HasPending = entitlement.Status == EntitlementStatus.Pending
+                })
+            .ToListAsync(cancellationToken));
         var receivedIds = receivedDividends.Select(row => (Guid?)row.PublicId).ToHashSet();
         var dividendTax = dividendLegs
             .Where(leg => leg.Role == CashLegRole.Tax && leg.TaxKind is TaxKind.Rwt or TaxKind.Nrwt)

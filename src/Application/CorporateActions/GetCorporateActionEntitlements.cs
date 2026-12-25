@@ -118,6 +118,9 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
                     entitlement,
                     owned,
                     TransactionId = transaction == null ? (Guid?)null : transaction.PublicId,
+                    StatementLineId = db.BankStatementLines.Where(line => line.Id == entitlement.ReceiptLineId)
+                        .Select(line => (Guid?)line.PublicId)
+                        .FirstOrDefault(),
                     QuoteCurrency = db.CorporateActions.Where(action => action.Id == entitlement.CorporateActionId)
                         .Join(db.Instruments, action => action.InstrumentId, instrument => instrument.Id, (action, instrument) => instrument.QuoteCurrency)
                         .FirstOrDefault()
@@ -150,7 +153,9 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
                 ParticipatingQuantity = row.entitlement.ParticipatingQuantity,
                 ReinvestedQuantity = row.entitlement.ReinvestedQuantity,
                 NetAmount = row.entitlement.NetAmount,
-                NetCurrency = row.entitlement.NetCurrency?.Trim()
+                NetCurrency = row.entitlement.NetCurrency?.Trim(),
+                ReceivedAmount = row.entitlement.ReceivedAmount,
+                StatementLineId = row.StatementLineId
             }).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,

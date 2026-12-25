@@ -11,6 +11,7 @@ namespace MyWealthV2.Application.BankFeed;
 /// case, is the party action id of a <c>Feed</c> dividend of the line's Tenant quoted in the line's currency is that
 /// dividend's receipt and never a deposit. It is matched when the dividend waits for its payment and the amount is
 /// within the rounding allowance of the expected amount; otherwise it goes to suspense as <c>DividendMismatch</c>.
+/// Managed-funds R28: on a fund bank account it is the receipt of the one entitlement the fund has.
 /// </summary>
 internal sealed class BankDividends(IApplicationDbContext db, ICurrencyCatalog currencies, TimeProvider time)
 {
@@ -45,8 +46,13 @@ internal sealed class BankDividends(IApplicationDbContext db, ICurrencyCatalog c
         }
 
         var figures = await DividendFigures.OfAsync(db, currencies, action, cancellationToken);
-        if (action.Status != CorporateActionStatus.Effective
-            || action.ReceiptLineId is not null
+        if ((await BankDeposits.PoolAsync(db, line, cancellationToken)).ManagedFundId is int managedFundId)
+        {
+            await TakeFundReceiptAsync(line, action, managedFundId, figures.DecimalPlaces, cancellationToken);
+            return true;
+        }
+
+        if (!await PoolEntitlements.CustomersWaitAsync(db, action, cancellationToken)
             || !DividendPayment.Fits(line.Amount, figures.ExpectedAmount, figures.Entitlements, figures.DecimalPlaces))
         {
             line.MarkDividendMismatch();
@@ -60,5 +66,25 @@ internal sealed class BankDividends(IApplicationDbContext db, ICurrencyCatalog c
         await PayDividend.TryAsync(db, action, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary>Managed-funds R28: the line is matched when the fund's entitlement waits for its receipt and the amount is
+    /// within the rounding allowance of that one entitlement; nothing about the Customers' payment changes.</summary>
+    private async Task TakeFundReceiptAsync(
+        BankStatementLine line, CorporateAction action, int managedFundId, int decimalPlaces, CancellationToken cancellationToken)
+    {
+        var entitlement = await PoolEntitlements.WaitingOfFundAsync(db, action, managedFundId, cancellationToken);
+        if (entitlement is null
+            || !DividendPayment.Fits(line.Amount, DividendPayment.ExpectedAmount([entitlement], reinvested: 0m), entitlements: 1, decimalPlaces))
+        {
+            line.MarkDividendMismatch();
+        }
+        else
+        {
+            line.MarkDividendReceipt(action.Id, time.GetUtcNow());
+            entitlement.TakeReceipt(line.Id, line.Amount);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
