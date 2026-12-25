@@ -39,7 +39,14 @@ public static class CustodyRules
 
     /// <summary>Managed-funds R26: a conversion stays between two Accounts of one owner, a Customer or a fund.</summary>
     public static bool AllowsConversion(
-        (int? CustomerId, int? ManagedFundId) from, (int? CustomerId, int? ManagedFundId) to) => throw new NotImplementedException();
+        (int? CustomerId, int? ManagedFundId) from, (int? CustomerId, int? ManagedFundId) to) => from == to;
+
+    /// <summary>Managed-funds R26: the <c>errors.ToAccountId</c> message for a conversion between a fund account and an Account
+    /// of another owner.</summary>
+    public const string FundConversionMessage = "A conversion stays between two accounts of one owner.";
+
+    /// <summary>Managed-funds R26: the <c>errors.ToAccountId</c> message for a transfer with a fund account on either side.</summary>
+    public const string FundTransferMessage = "Cash is not transferred into or out of a fund account.";
 
     private const string InterestMessage = "Interest cannot be entered by hand on a Custodial account.";
     private const string OpeningMessage = "Opening balances on a Custodial account come from a migration batch.";

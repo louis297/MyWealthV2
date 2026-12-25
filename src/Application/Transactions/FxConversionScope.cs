@@ -2,6 +2,7 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -34,8 +35,8 @@ internal static class FxConversionScope
 
     /// <summary>
     /// R6: both Accounts resolve in the tenant and the caller's scope, else 404.
-    /// R7: then both belong to one Customer (else 400), who is not Disabled. Custody modes R8: both have the
-    /// same custody mode (else 400).
+    /// R7, managed-funds R26: then both belong to one owner, a Customer or a fund (else 400); the Customer is not Disabled.
+    /// Custody modes R8: both have the same custody mode (else 400).
     /// </summary>
     public static async Task<FxAccountPair> LoadPairAsync(
         IApplicationDbContext db,
@@ -48,12 +49,15 @@ internal static class FxConversionScope
         var from = await LoadAccountAsync(db, currentUser, tenantId, fromAccountId, cancellationToken);
         var to = await LoadAccountAsync(db, currentUser, tenantId, toAccountId, cancellationToken);
 
-        if (from.Account.CustomerId != to.Account.CustomerId || from.Account.ManagedFundId != to.Account.ManagedFundId)
+        if (!CustodyRules.AllowsConversion(
+                (from.Account.CustomerId, from.Account.ManagedFundId), (to.Account.CustomerId, to.Account.ManagedFundId)))
         {
             throw new ValidationException([
                 new ValidationFailure(
                     "ToAccountId",
-                    "The from and to accounts must belong to the same customer. Convert first, then transfer.")
+                    from.Account.IsFundAccount || to.Account.IsFundAccount
+                        ? CustodyRules.FundConversionMessage
+                        : "The from and to accounts must belong to the same customer. Convert first, then transfer.")
             ]);
         }
 

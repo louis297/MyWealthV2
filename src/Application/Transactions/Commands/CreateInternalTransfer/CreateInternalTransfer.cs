@@ -176,6 +176,14 @@ public class CreateInternalTransferCommandHandler(
         var from = await LoadAccountAsync(request.FromAccountId!.Value, tenant.Id, cancellationToken);
         var to = await LoadAccountAsync(request.ToAccountId!.Value, tenant.Id, cancellationToken);
 
+        // Managed-funds R26: a fund has one account per currency, so no transfer inside a fund exists.
+        if (from.Account.IsFundAccount || to.Account.IsFundAccount)
+        {
+            throw new ValidationException([
+                new ValidationFailure(nameof(CreateInternalTransferCommand.ToAccountId), CustodyRules.FundTransferMessage)
+            ]);
+        }
+
         // R10: lock both Account rows in ascending Accounts.Id order.
         foreach (var accountId in new[] { from.Account.Id, to.Account.Id }.Order())
         {
