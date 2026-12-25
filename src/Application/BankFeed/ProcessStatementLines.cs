@@ -1,9 +1,11 @@
 using MyWealthV2.Application.AccountClosures;
 using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -59,8 +61,16 @@ public sealed class ProcessStatementLines(
         }
 
         // Interest-run R40: the bank's interest on the trust account is not a Customer's receipt; nothing is posted.
+        // Managed-funds R23: on a fund bank account it is the income of the fund.
         if (line.Direction == BankLineDirection.Credit && line.Kind == StatementLineKind.Interest)
         {
+            var pool = await BankDeposits.PoolAsync(db, line, cancellationToken);
+            if (BankDeposits.IsFundInterest(line, pool))
+            {
+                await PostFundInterestAsync(line, pool, cancellationToken);
+                return;
+            }
+
             line.SetAsideAsBankInterest(time.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
             return;
@@ -125,6 +135,37 @@ public sealed class ProcessStatementLines(
         var booking = await flowBookedAt.DecideAsync(BankDeposits.Entry(line, account), cancellationToken);
         var deposit = await BankDeposits.PostAsync(db, line, account, booking.BookedAt, SystemActor.Name, cancellationToken);
         line.MarkMatched(account.Id, deposit.Id, booking.Now);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Managed-funds R23: posts the bank's interest on the account the fund has in the line's currency, or leaves the
+    /// line in suspense with the first reason it cannot.</summary>
+    private async Task PostFundInterestAsync(BankStatementLine line, CustodyPool pool, CancellationToken cancellationToken)
+    {
+        var accountId = await db.Accounts.IgnoreQueryFilters().CustodialIn(pool)
+            .Where(row => row.Currency == line.Currency)
+            .Select(row => (int?)row.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (accountId is not int id)
+        {
+            line.MarkUnmatched(UnmatchedReason.NoFundAccount);
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await db.LockAccountAsync(id, cancellationToken);
+        var account = await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == id, cancellationToken);
+        if (account.Status == AccountStatus.Closed || !BankDeposits.AmountFits(catalog, line))
+        {
+            line.MarkUnmatched(
+                account.Status == AccountStatus.Closed ? UnmatchedReason.AccountClosed : UnmatchedReason.AmountPrecision);
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var booking = await flowBookedAt.DecideAsync(BankDeposits.Entry(line, account), cancellationToken);
+        var interest = await BankDeposits.PostAsync(db, line, account, booking.BookedAt, SystemActor.Name, cancellationToken);
+        line.MarkBankInterest(account.Id, interest.Id, booking.Now);
         await db.SaveChangesAsync(cancellationToken);
     }
 

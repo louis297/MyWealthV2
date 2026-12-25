@@ -177,11 +177,21 @@ public class BankStatementLine : BaseAuditableEntity
         EnsureStatus("matched", BankStatementLineStatus.Unmatched);
     }
 
+    /// <summary>Managed-funds R23: the bank's interest that is posted as a fund's income takes no undo, also when a TenantAdmin
+    /// matched it by hand.</summary>
+    public const string InterestUnmatchMessage =
+        "This line is the bank's interest and cannot be unmatched. Correct it with an adjustment.";
+
     /// <summary>Throws <see cref="StatementLineStatusException"/> unless its match may be undone now (R23).</summary>
     public void EnsureCanUnmatch()
     {
         EnsureCredit("unmatched");
         EnsureStatus("unmatched", BankStatementLineStatus.Matched);
+        if (MatchMethod == StatementLineMatchMethod.Interest)
+        {
+            throw new StatementLineStatusException(InterestUnmatchMessage);
+        }
+
         if (MatchMethod is StatementLineMatchMethod.Payment or StatementLineMatchMethod.PaymentReturn)
         {
             // Withdrawals R43: a returned payout is the flow's own write; it is not undone by hand.
@@ -210,7 +220,17 @@ public class BankStatementLine : BaseAuditableEntity
     }
 
     /// <summary>Managed-funds R23: the bank's interest on a fund bank account; it is posted as the fund's income.</summary>
-    public void MarkBankInterest(int accountId, int transactionId, DateTimeOffset at) => throw new NotImplementedException();
+    public void MarkBankInterest(int accountId, int transactionId, DateTimeOffset at)
+    {
+        EnsureCredit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        if (Kind != StatementLineKind.Interest)
+        {
+            throw new DomainException("Only a line of kind Interest is matched as bank interest.");
+        }
+
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.Interest, at);
+    }
 
     /// <summary>Withdrawals R40: the debit line of a withdrawal's payment; its payout is posted.</summary>
     public void MarkPayout(int accountId, int transactionId, int withdrawalId, DateTimeOffset at)

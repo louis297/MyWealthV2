@@ -871,7 +871,35 @@ public class Transaction : BaseAuditableEntity
         decimal amount,
         DateTimeOffset bookedAt,
         TransactionSource source,
-        BankReceipt receipt) => throw new NotImplementedException();
+        BankReceipt receipt)
+    {
+        if (amount <= 0)
+        {
+            throw new DomainException("The bank's interest must be greater than zero.");
+        }
+
+        if (source.Kind != TransactionSourceKind.BankFeed)
+        {
+            throw new DomainException("The bank's interest comes from the bank feed.");
+        }
+
+        var currency = Money.Create(0m, accountCurrency).Currency;
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = TransactionType.Interest,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = BankInterestMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(tenantId, accountId, amount, currency)],
+            BankReceiptDetail = TransactionBankReceiptDetail.Create(tenantId, receipt)
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";

@@ -23,9 +23,14 @@ internal static class BankDeposits
     public static FlowEntry Entry(BankStatementLine line, Account account) =>
         new(account, line.ValueDate, line.PublicId, _ => line.Amount);
 
-    /// <summary>Adds the deposit of <paramref name="line"/> on <paramref name="account"/> at <paramref name="bookedAt"/>
-    /// and saves it, so its Id is known. <paramref name="createdBy"/> is the system name for a match by reference
-    /// (R32).</summary>
+    /// <summary>Managed-funds R23: the bank's interest on a fund bank account is the income of the fund. On a client money
+    /// account it is the firm's (interest-run R40).</summary>
+    public static bool IsFundInterest(BankStatementLine line, CustodyPool pool) =>
+        line.Kind == StatementLineKind.Interest && line.Direction == BankLineDirection.Credit && pool.ManagedFundId is not null;
+
+    /// <summary>Adds the deposit of <paramref name="line"/> on <paramref name="account"/> at <paramref name="bookedAt"/>, or the
+    /// <c>Interest</c> of <see cref="IsFundInterest"/>, and saves it, so its Id is known. <paramref name="createdBy"/> is the
+    /// system name for a match by the platform (R32).</summary>
     public static async Task<Transaction> PostAsync(
         IApplicationDbContext db,
         BankStatementLine line,
@@ -34,14 +39,11 @@ internal static class BankDeposits
         string? createdBy,
         CancellationToken cancellationToken)
     {
-        var deposit = Transaction.PostBankDeposit(
-            line.TenantId,
-            account.Id,
-            account.Currency,
-            line.Amount,
-            bookedAt,
-            TransactionSource.BankFeed(line.PublicId),
-            new BankReceipt(line.ValueDate, line.ReferenceText, line.PayerName, line.PayerAccountMasked));
+        var source = TransactionSource.BankFeed(line.PublicId);
+        var receipt = new BankReceipt(line.ValueDate, line.ReferenceText, line.PayerName, line.PayerAccountMasked);
+        var deposit = account.IsFundAccount && line.Kind == StatementLineKind.Interest
+            ? Transaction.PostBankInterest(line.TenantId, account.Id, account.Currency, line.Amount, bookedAt, source, receipt)
+            : Transaction.PostBankDeposit(line.TenantId, account.Id, account.Currency, line.Amount, bookedAt, source, receipt);
         if (createdBy is not null)
         {
             deposit.CreatedBy = createdBy;
