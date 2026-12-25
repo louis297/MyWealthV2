@@ -52,7 +52,7 @@ internal static class BankFeedHttp
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.ClientMoneyAccounts.IgnoreQueryFilters().AsNoTracking()
-            .SingleAsync(row => row.TenantId == tenantId && row.Currency == currency && row.IsActive);
+            .SingleAsync(row => row.TenantId == tenantId && row.ManagedFundId == null && row.Currency == currency && row.IsActive);
     }
 
     public static async Task<List<BankStatementLine>> LinesAsync(int clientMoneyAccountId)

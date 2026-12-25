@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.ClientMoneyAccounts;
@@ -8,6 +9,10 @@ public sealed class ClientMoneyAccountDto
     public required Guid Id { get; init; }
 
     public required Guid TenantId { get; init; }
+
+    /// <summary>Managed-funds R17: the fund, on a fund bank account only; a client money account has no such field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ManagedFundId { get; init; }
 
     public required string Currency { get; init; }
 
@@ -29,10 +34,12 @@ public sealed class ClientMoneyAccountDto
 
     public required DateTimeOffset Created { get; init; }
 
-    public static ClientMoneyAccountDto From(ClientMoneyAccount row, Tenant tenant, BankFeedCursor? cursor = null) => new()
+    public static ClientMoneyAccountDto From(
+        ClientMoneyAccount row, Tenant tenant, BankFeedCursor? cursor = null, Guid? managedFundId = null) => new()
     {
         Id = row.PublicId,
         TenantId = tenant.PublicId,
+        ManagedFundId = managedFundId,
         Currency = row.Currency,
         BankName = row.BankName,
         AccountName = row.AccountName,

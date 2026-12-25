@@ -74,7 +74,7 @@ internal static class ClientMoneyHttp
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var code = currency.Trim().ToUpperInvariant();
         if (await db.ClientMoneyAccounts.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Currency == code && row.IsActive))
+                .AnyAsync(row => row.TenantId == tenantId && row.ManagedFundId == null && row.Currency == code && row.IsActive))
         {
             return;
         }

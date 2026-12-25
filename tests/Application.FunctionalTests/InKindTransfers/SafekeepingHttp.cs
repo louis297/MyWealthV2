@@ -77,7 +77,7 @@ internal static class SafekeepingHttp
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var code = currency.Trim().ToUpperInvariant();
         var existing = await db.SafekeepingAccounts.IgnoreQueryFilters()
-            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Currency == code && row.IsActive);
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.ManagedFundId == null && row.Currency == code && row.IsActive);
         if (existing is not null)
         {
             return existing;
