@@ -59,7 +59,31 @@ public class ManagedFund : BaseAuditableEntity
         string? supervisorName,
         string? custodianName,
         DateOnly today,
-        Guid? publicId = null) => new();
+        Guid? publicId = null)
+    {
+        if (baseCurrency is null || string.IsNullOrWhiteSpace(baseCurrency.Code))
+        {
+            throw new DomainException("Base currency is required.");
+        }
+
+        if (!baseCurrency.IsActive)
+        {
+            throw new DomainException("Base currency must be enabled.");
+        }
+
+        EnsureNotInThePast(startDate, today);
+        return new ManagedFund
+        {
+            TenantId = tenantId,
+            Name = NormaliseName(name),
+            BaseCurrency = baseCurrency.Code.ToUpperInvariant(),
+            StartDate = startDate,
+            SupervisorName = OptionalText(supervisorName, SupervisorNameMaxLength, "Supervisor name"),
+            CustodianName = OptionalText(custodianName, CustodianNameMaxLength, "Custodian name"),
+            PublicId = publicId ?? Guid.NewGuid(),
+            Status = ManagedFundStatus.Open
+        };
+    }
 
     /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account, and never
     /// to a day in the past; a start day left as it is stays valid after it has passed.</summary>
@@ -71,20 +95,83 @@ public class ManagedFund : BaseAuditableEntity
         bool hasAccount,
         DateOnly today)
     {
+        EnsureOpen();
+        var newName = NormaliseName(name);
+        var newSupervisorName = OptionalText(supervisorName, SupervisorNameMaxLength, "Supervisor name");
+        var newCustodianName = OptionalText(custodianName, CustodianNameMaxLength, "Custodian name");
+        if (startDate != StartDate)
+        {
+            if (hasAccount)
+            {
+                throw new ManagedFundStartDateException(StartDateFixedMessage);
+            }
+
+            EnsureNotInThePast(startDate, today);
+        }
+
+        Name = newName;
+        StartDate = startDate;
+        SupervisorName = newSupervisorName;
+        CustodianName = newCustodianName;
     }
 
     /// <summary>R12, R17: throws <see cref="ManagedFundStatusException"/> on a Closed fund.</summary>
     public void EnsureOpen()
     {
+        if (Status == ManagedFundStatus.Closed)
+        {
+            throw new ManagedFundStatusException(ClosedMessage);
+        }
     }
 
     /// <summary>R7: refused while an account of the fund is Open; nothing changes on a Closed fund.</summary>
     public void Close(bool hasOpenAccount)
     {
+        if (Status == ManagedFundStatus.Closed)
+        {
+            return;
+        }
+
+        if (hasOpenAccount)
+        {
+            throw new ManagedFundStatusException(OpenAccountMessage);
+        }
+
+        Status = ManagedFundStatus.Closed;
     }
 
     /// <summary>R7: nothing changes on an Open fund.</summary>
-    public void Reopen()
+    public void Reopen() => Status = ManagedFundStatus.Open;
+
+    private static void EnsureNotInThePast(DateOnly startDate, DateOnly today)
     {
+        if (startDate < today)
+        {
+            throw new ManagedFundStartDateException(StartDateInThePastMessage);
+        }
+    }
+
+    private static string NormaliseName(string name)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is < 1 or > NameMaxLength)
+        {
+            throw new DomainException($"Name must be 1 to {NameMaxLength} characters.");
+        }
+
+        return trimmed;
+    }
+
+    private static string? OptionalText(string? value, int maxLength, string label)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        return trimmed.Length <= maxLength
+            ? trimmed
+            : throw new DomainException($"{label} must be 1 to {maxLength} characters.");
     }
 }
