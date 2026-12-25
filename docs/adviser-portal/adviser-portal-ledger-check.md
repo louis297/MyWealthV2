@@ -48,7 +48,7 @@ Notes from landing:
 - The label of a step's `type` is the type as it is, which is what the transactions list shows for a Transaction with no corporate action and no dividend.
 - With an `accountId` scope the page names the Account from the first listed holding or Account; when nothing is listed it says "One account only". With a filter and no record, the records page says "Records of this filter".
 - Tests: `LedgerCheckPage.test.tsx` (LC2–LC5, LC7, LC11, LC12, LC18), `LedgerCheckGuidance.test.tsx` (LC6, LC8–LC10), `LedgerReplaysPage.test.tsx` (LC13, LC14), `LedgerReplayPage.test.tsx` (LC15), with the examples of ledger-check and ledger-replay §1.1 in `ledgerFixtures.ts`; the nav and route cases in `ShellLayout.test.tsx` and `router.test.tsx` (LC1); LC16 in `PeriodClosePage.test.tsx`; LC17 in `TransactionDetailPage.test.tsx`.
-- Found while landing: `router.test.tsx` "sends an Adviser on /advisers to /forbidden" fails now and then on a full run, and a jsdom `requestAnimationFrame` error is reported from another file now and then. Both happen on the commit before this cut too; neither is touched here.
+- Found while landing: `router.test.tsx` "sends an Adviser on /advisers to /forbidden" fails now and then on a full run, and a jsdom `requestAnimationFrame` error is reported from another file now and then. Both happen on the commit before this cut too; neither is touched here. The second was fixed on 2026-12-26 (`src/test/timers.ts`).
 
 Backend prerequisites:
 
