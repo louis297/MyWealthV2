@@ -51,6 +51,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-25 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
+| 2026-12-25 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | review | features |
 | 2026-12-25 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-25 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-25 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
