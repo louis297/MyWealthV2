@@ -35,7 +35,6 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
         var incomplete = 0;
         for (var day = next; day <= last; day = day.AddDays(1))
         {
-            db.ClearTrackedChanges();
             var stored = false;
             var stop = false;
             var complete = true;
@@ -43,6 +42,8 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
             {
                 await db.ExecuteInTransactionAsync(async token =>
                 {
+                    // A retried transaction starts from the database, not from what the failed one left tracked.
+                    db.ClearTrackedChanges();
                     stored = false;
                     stop = false;
                     await db.LockAccountAsync(accountId, token);
