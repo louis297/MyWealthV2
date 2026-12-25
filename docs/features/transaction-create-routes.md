@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-06
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - ../roadmaps/transaction-create-routes-roadmap.md
   - ../future-plans.md
@@ -36,6 +36,7 @@ related:
   - ../adviser-portal/adviser-portal-dashboard.md
   - ../api-design.md
   - ../glossary.md
+  - fund-units.md
 ---
 
 # Transaction create routes
@@ -148,7 +149,7 @@ Amends [buy-sell.md](buy-sell.md) R3 and R8, [external-caller-numbers.md](extern
 
 | ID | Rule |
 | --- | --- |
-| R14 | **`buy` and `sell`: the body.** Both take the same fields at the top level. `instrumentId`: required; an Instrument of the Account's tenant, else 404; a disabled one → 400 `errors.InstrumentId` with `Instrument is disabled.` `quantity`: required, above 0, else 400 `errors.Quantity`. `price`: **required**, the price per unit at which the trade was filled, in the Instrument's quote currency, above 0, at most 8 decimal places; missing → 400 `errors.Price` with `Price is required on an External account. Enter the executed price.` (external-caller-numbers R5). `fee`: optional, `≥ 0`, with no more decimal places than the quote currency has, else 400 `errors.Fee` (R6 there). `fxRate`: required when the quote currency differs from the Account currency and refused when it does not, at `errors.FxRate`, with the shape and the messages of R7 there. There is no `security` list, no `cost` and no `amount`. |
+| R14 | **`buy` and `sell`: the body.** Both take the same fields at the top level. `instrumentId`: required; an Instrument of the Account's tenant, else 404; a disabled one → 400 `errors.InstrumentId` with `Instrument is disabled.` `quantity`: required, above 0, else 400 `errors.Quantity`. `price`: **required**, the price per unit at which the trade was filled, in the Instrument's quote currency, above 0, at most 8 decimal places; missing → 400 `errors.Price` with `Price is required on an External account. Enter the executed price.` (external-caller-numbers R5). `fee`: optional, `≥ 0`, with no more decimal places than the quote currency has, else 400 `errors.Fee` (R6 there). `fxRate`: required when the quote currency differs from the Account currency and refused when it does not, at `errors.FxRate`, with the shape and the messages of R7 there. There is no `security` list, no `cost` and no `amount`. The unit Instrument of a managed fund is refused by every create route that takes an `instrumentId` (`buy`, `sell`, `stock-in`, `stock-out`, `split`, `bonus`, `scrip`, `dividend`, `opening-holdings`): 400 `errors.InstrumentId`, or `errors["Security[i].InstrumentId"]` on `opening-holdings`, `A unit of a managed fund is issued and cancelled by its fund.` The check is one guard that every route calls ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, not landed). |
 | R15 | **`buy` and `sell`: the rules that stay.** Everything buy-sell, external-caller-numbers, trade-fees and backdated-entries say about a hand trade on an External account: the account types that may hold a security, the cash leg and the `Fee` leg, the FX detail with source `Caller`, the holding as it stood at the entry's place for a `Sell` (backdated-entries R12–R17), the trade lock (portfolios R18), and the ledger replay after the write. No stored price, rate or trade fee schedule is read. |
 
 ### 4.5 Securities in or out
@@ -582,3 +583,11 @@ The slice landed in the seven cuts of §12, in their order, each ending with eve
 7. **The order of a cut.** The commit that refused `TransferIn` and `TransferOut` on the shared route came before the one that moved the rich seed (steps 7 and 8), and the RichSeed tests failed for one commit. In the later cuts the seed moved with the tests, before the refusal.
 8. **A `POST` to `/transactions` is 405 with or without a Bearer.** The method is not allowed on the path, so no policy runs (R24).
 9. **The amount input of every cash type is labelled with the Account currency** in the Adviser Portal, and 0 or less on a transfer is refused at the input with `aria-describedby` (D117).
+
+---
+
+## 16. History
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R14: every create route that takes an `instrumentId` refuses the unit Instrument of a managed fund. Accepted, not landed |

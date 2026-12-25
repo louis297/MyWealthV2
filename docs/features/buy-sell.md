@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-11
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -24,6 +24,7 @@ related:
   - external-caller-numbers.md
   - in-kind-transfers.md
   - transaction-create-routes.md
+  - fund-units.md
 ---
 
 # Buy / Sell / Stock in-out
@@ -100,7 +101,7 @@ The header is the existing Transaction. Each of these types has exactly one secu
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin create requires `tenantId`, same as posting and holdings. |
 | R5 | Account must be Open, same tenant, and visible to the caller. Closed → 400. Disabled Customer on create / reverse → 400 `disabled` / `target=user`. |
 | R6 | Account type must be Brokerage or Other. Bank / Cash → 400. |
-| R7 | Instrument must exist, same tenant, and `IsActive`. Missing or of another tenant → 404. Disabled → 400 `errors.InstrumentId` with `Instrument is disabled.` (transaction-create-routes R14). |
+| R7 | Instrument must exist, same tenant, and `IsActive`. Missing or of another tenant → 404. Disabled → 400 `errors.InstrumentId` with `Instrument is disabled.` (transaction-create-routes R14). The unit Instrument of a managed fund is refused on `buy` and on `sell`: 400 `errors.InstrumentId`, `A unit of a managed fund is issued and cancelled by its fund.` ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, not landed). |
 | R8 | The types of this spec are `Buy`, `Sell`, `StockIn` and `StockOut`. On an External account a person enters each on its own route (R3). On a Custodial account the hand entry of each is refused for every caller (400 `errors.AccountId` on its route, custody-modes §4.2.1, transaction-create-routes R5): a `Buy` / `Sell` is written by the platform from the fill of an order (source `OrderFill`; orders R48), and a `StockIn` / `StockOut` by an in-kind transfer when the custodian's movement confirms it (source `InKindTransfer`, memo `Transfer in` / `Transfer out`, an in-kind transfer detail; in-kind-transfers R36–R38). `Split` / `Bonus` / `Scrip` are [split.md](split.md). |
 | R9 | The body is flat: `instrumentId` (required) and `quantity` `> 0` (else 400 `errors.Quantity`) at the top level, with no `type` and no `security` list. `Buy` / `Sell` also take `price`, the executed price (`> 0`, at most 8 decimals; required, else 400 `errors.Price`). The body may carry `fee` and, when the instrument's quote currency differs from the Account currency, must carry `fxRate`; `fxRate` is refused when they match (external-caller-numbers §4.2). `StockIn` also requires `cost` `≥ 0` (client-supplied, quote currency; else 400 `errors.Cost`). `StockOut` is `instrumentId` + `quantity` only. A member the route's body does not have (`cost` or `amount` on a trade, `cost` on `stock-out`, `cash`, `currency`) → 400 `Bad request` (transaction-create-routes R3, R14, R16, R17). |
 | R10 | **Price.** `Buy` / `Sell` only. On an External account the price is the caller's; `IMarketData` is not called, and a missing stored price does not matter. On a fill the price is the broker's fill price, and `IMarketData` is not read either (orders R32). The price is not stored on the leg; a fill keeps it in its execution detail (orders R35). |
@@ -318,3 +319,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [ledger-replay.md](ledger-replay.md) | R15: the released cost on a leg is derived and may be restated by a ledger replay. R16: the same exception |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R13, R14: the quantity at the entry's place on an External account. R15: the release of a hand `Sell` or `StockOut` comes from the position at its place, and the entry ends with a ledger replay. R16: a hand reverse on an External account is followed by one |
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R16: the order rule is replaced by the reverse check; a ledger replay follows a reverse on either custody mode |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R7: a hand `Buy` or `Sell` refuses the unit Instrument of a managed fund. Accepted, not landed |

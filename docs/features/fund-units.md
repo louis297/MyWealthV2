@@ -1,6 +1,6 @@
 ---
 title: "Fund units: the unit, the unit register and the unit price"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-25
@@ -57,7 +57,7 @@ It is the price and the register, and no dealing. No flow of this slice issues o
 
 New: the tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`, two columns on `ManagedFunds`, one on `Instruments` and three on `ValuationRuns` (one script); a third step in the order of the valuation run; the routes of §8 under `/managed-funds/{id}`; one problem code; one list on the ledger check; six glossary terms. No permission, domain event, outbox event, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review`.** It is not a build contract. The twenty-nine points of §11 wait for confirmation, and with them the answers Q1, Q8, Q10 and Q12 of the roadmap, which are not confirmed. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty-nine points of §11 were confirmed as recommended on 2026-12-25, and with them the answers Q1, Q8 and Q10 of the roadmap, Q12 for a price, and the setting of Q7. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec says that a price of the platform is the price at which a registered scheme issues and redeems, that the platform's arithmetic is the pricing methodology of a fund's governing document, that its list of lines is the register that the Act asks an issuer to keep, or that a firm which uses it meets the law (roadmap P9). §11 names what was read.
 
@@ -748,15 +748,15 @@ Not read for this spec: sections 220 to 227 of the Act (the notice of a register
 
 Nothing read gives a number for a move that should be looked at, the decimals of a price, or the days a fund is priced. R9 gives starting values, and each is the platform's choice.
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. Points 1 to 4 are answers of the roadmap's §8, which are not confirmed.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-nine were confirmed as recommended on 2026-12-25, with the acceptance. Points 1 to 4 are answers of the roadmap's §8, confirmed with them: Q1, Q8 and Q10 as the roadmap has them, and Q12 for a price. Point 6 is the setting that Q7 left to this item.
 
 1. **A unit is a holding of an Instrument, and the register is a list of its own** (R3, R13, R18; roadmap Q1). Recommended: as the roadmap. Holdings, valuation, net worth, the statement and the return of an account need no second path. Alternative: a new kind of holding with a table of its own, read by every one of those again.
 2. **A price to 4 decimals and units to 4 decimals, as settings, and a price rounded half away from zero** (R9, R22; roadmap Q8). Recommended: as the roadmap, which leaves the rounding of the price itself open; the nearest value favours nobody. The rounding of an application and of a redemption is MF4's. Alternative: a price rounded down, which favours those who stay when units are issued and those who leave when they are cancelled.
 3. **A price that cannot be trusted is held, and the platform carries no old price forward** (R23, R25, R27; roadmap Q10). Recommended: as the roadmap. Alternative: the last price stands until a new one is published, the stale price the regulator found (§11, what was read).
 4. **A late booking or a ledger replay changes no price** (R26; roadmap Q12, the half that is about a price). Recommended: as the roadmap. Whether a past day would now price differently is asked in MF7.
-5. **The word is "pricing day", not "valuation day"** (R12; roadmap Q7, Q24). Recommended: pricing day. The glossary already has *valuation day* for the UTC date of any valuation, and period close and the valuation of an Account use it; [fund-valuation.md](fund-valuation.md) R4 and the roadmap used it for a fund's days by mistake. Both are corrected when this spec is accepted. Alternative: keep "valuation day" for a fund and rename the older term.
+5. **The word is "pricing day", not "valuation day"** (R12; roadmap Q7, Q24). Recommended: pricing day. The glossary already has *valuation day* for the UTC date of any valuation, and period close and the valuation of an Account use it; [fund-valuation.md](fund-valuation.md) R4 and the roadmap used it for a fund's days by mistake. Both were corrected when this spec was accepted. Alternative: keep "valuation day" for a fund and rename the older term.
 6. **The pricing days are weekdays in a dated setting, Monday to Friday at the start, with no list of holidays** (R9, R12; roadmap Q7). Recommended: as the roadmap, moved here by MF2. Alternative: every calendar day, which prices a weekend at Friday's closes and adds two dealing days a week that the fund's markets are shut on.
 7. **The unit Instrument is marked by its fund, not by a symbol suffix** (R3, R5, R6). Recommended: a link from the Instrument to its fund. A market data connection serves by suffix because the party is configured; a unit belongs to one fund of one Tenant, and a rename must not change who prices it. Alternative: a reserved suffix such as `.UNIT`, with a check on every symbol of the catalog.
 8. **The units are set up in a step of their own, once** (R4, R8). Recommended: `POST /managed-funds/{id}/unit`, after the fund is opened. A fund opened before this slice lands has no unit, so the step is needed anyway, and the symbol and the launch price are then never changed. Alternative A: two more required fields on `POST /managed-funds`. Alternative B: the symbol and the launch price may be changed until the first price is stored.
@@ -782,7 +782,7 @@ Each point states the recommendation, written into the rules above, and the alte
 28. **No page, no seed, no notice and no event** (§9). Recommended: as MF1 and MF2. A held price is found by a read until MF6.
 29. **One spec for MF3.** Recommended: one. The unit, the register and the price cannot be tested apart: the price divides by the register, and the price row needs the Instrument.
 
-Six glossary terms are new, in [glossary.md](../glossary.md) as "In review": **Unit**, **Unit register**, **Unit price**, **Unit holder**, **Pricing day** and **Launch price**.
+Six glossary terms are new, in [glossary.md](../glossary.md): **Unit**, **Unit register**, **Unit price**, **Unit holder**, **Pricing day** and **Launch price**.
 
 ### Found while writing
 
@@ -800,6 +800,28 @@ Six glossary terms are new, in [glossary.md](../glossary.md) as "In review": **U
 - **The Adviser sees the unit in the catalog, with the fund's name.** An Adviser reads every Instrument of the firm ([instruments.md](instruments.md) R5). The fund's own routes stay closed to an Adviser until MF4.
 - **`movePercent` is for people.** The check of R23 multiplies and compares; it never reads the rounded percentage.
 
+### Found at acceptance
+
+Found on 2026-12-25 while the docs of §12 were changed. Each is written into the doc it belongs to.
+
+- **The new sections.** [domain-model.md](../domain-model.md) §8.51, [database-design.md](../database-design.md) §11.48 and a block "The unit of a managed fund" in [api-design.md](../api-design.md) §7.18. The script is `0106` if no other script is written first; it runs after `0104` of [managed-funds.md](managed-funds.md) and `0105` of [fund-valuation.md](fund-valuation.md).
+- **The new rule of [instruments.md](instruments.md) is R30.** It also got the column `ManagedFundId` in its §6.1.
+- **[fund-valuation.md](fund-valuation.md) R29 has no "valuation day".** The word was in its R4, its §2 and its §11; R29 named MF3 as the first reader and now names the unit price. Point 2 of its §11 keeps the old word, as the record of what was confirmed.
+- **The roadmap keeps "valuation day" in two places**, its §4 and the "What" of MF2, where it means the date a valuation is for. Every place that meant a day a fund is priced on says "pricing day" now, Q7 and Q9 among them.
+- **[period-close.md](period-close.md) R34 is a table of messages by rule.** The new message is a row of it under R7, and R8 names the refusal.
+- **[valuation-run.md](valuation-run.md) has its columns in §6.1**, not §6. The three counts are there.
+- **[market-data-on-demand.md](market-data-on-demand.md), [closed-day-market-data.md](closed-day-market-data.md) and [transaction-create-routes.md](transaction-create-routes.md) had no History section.** Each got one with its first row.
+- **[transaction-create-routes.md](transaction-create-routes.md) R14 carries the refusal for every create route.** R16 to R18 and R20 take `instrumentId` "as R14", so one sentence covers them; `dividend` is named there too.
+- **[adjustment-review.md](adjustment-review.md) R4 runs the checks of adjustments R10**, so the refusal of a `security` part is written in [adjustments.md](adjustments.md) R10 and pointed to from R4.
+- **[in-kind-transfers.md](in-kind-transfers.md) R23 checks the Instrument of a transfer.** The refusal is written there, beside R13, R51 and R52 that §12 names.
+- **[corporate-actions.md](corporate-actions.md) R12 and R15** are the two rules that find an Instrument: the announcement of a feed and the create by hand.
+- **[api-design.md](../api-design.md) §4.2 asks a spec that adds a code to list the client pages on the routes that return it (C6).** No page calls a route of this slice, and the section says so.
+- **The four readers of a stored valuation.** [advisory-fee-accrual.md](advisory-fee-accrual.md) R13, [account-performance.md](account-performance.md) R3, [customer-statement.md](customer-statement.md) R6 and [valuation-history.md](valuation-history.md) R7 each already wait for, or refuse past, a missing stored day. Each got a note that a held price is one cause. No rule changed.
+- **[future-plans.md](../future-plans.md) §15 names the specs of the roadmap.** It is not in §12 and was changed with it.
+- **[compliance-role.md](compliance-role.md) R9 counts nineteen permissions.** Still nineteen: the reads of this slice take `managed-funds.read`.
+- **[database-design.md](../database-design.md) has two change logs.** The rows of the scripts since `0102` are in the one under §14.3, not in §13 where the earlier ones are. The row of this spec follows the rows of `0104` and `0105`. Not moved.
+- **[managed-funds.md](managed-funds.md) §5 and [fund-valuation.md](fund-valuation.md) §5 list `ManagedFund` without `LaunchPrice` and `PricedThrough`.** Each §5 is the domain of its own slice; the fields are in §5 here and in [domain-model.md](../domain-model.md) §8.49 to §8.51.
+
 Still open, not this slice:
 
 - Applications, redemptions, the cut-off, the reason and the source of a register line, a transfer of units (MF4)
@@ -815,16 +837,16 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) | §9 row 3: accepted. MF3: its spec and what it decided. §8: Q1, Q8 and Q10 are written as rules, and Q12 for a price; Q7: the setting, and the word "pricing day" wherever the plan says "valuation day" for a fund. MF4, MF5 and MF7: what R48 leaves to them. §11: what was read again |
-| [fund-valuation.md](fund-valuation.md) | R4, R29: "pricing day" in the place of "valuation day". R16, R17: a fund with a unit also waits at a held price, and `MarkValued` holds it. R22: the order of a run is three steps, and `fundsWaiting` has two causes. History row |
+| [fund-valuation.md](fund-valuation.md) | R4, R29 and §2: "pricing day" in the place of "valuation day", and the unit price as the first reader. R16, R17: a fund with a unit also waits at a held price, and `MarkValued` holds it. R22: the order of a run is three steps, and `fundsWaiting` has two causes. History row |
 | [managed-funds.md](managed-funds.md) | R6: a rename of the fund renames its unit Instrument. R8 and §8.1: `unit` on the fund item. R22: a note that MF4 decides what a deposit by reference is once a fund has a unit, with the reason this spec found. "Still open": the unit and the price have a spec. History row |
-| [valuation-run.md](valuation-run.md) | R6: an Account that holds units waits for the price of the day. R13: the three steps in their order, and three counts more. R14: a held price and a waiting Account do not fail the job. R22: the run item. R25: the readers of a stored valuation wait with the Account. §6: the three columns. History row |
+| [valuation-run.md](valuation-run.md) | R6: an Account that holds units waits for the price of the day. R13: the three steps in their order, and three counts more. R14: a held price and a waiting Account do not fail the job. R22: the run item. R25: the readers of a stored valuation wait with the Account. §6.1: the three columns. History row |
 | [account-valuation.md](account-valuation.md) | R11: the age limit of a price row of a unit Instrument is 6 days. History row |
-| [instruments.md](instruments.md) | R14, R15: a unit Instrument is renamed and never disabled on its fund. R23: `marketDataConnection` is `null` on a unit. A new rule: the unit of a managed fund, `managedFundId` and `managedFundName` on the item, and the refusals. History row |
+| [instruments.md](instruments.md) | R14, R15: a unit Instrument is renamed and never disabled on its fund. R23: `marketDataConnection` is `null` on a unit. A new rule, R30: the unit of a managed fund, `managedFundId` and `managedFundName` on the item, and the refusals. §6.1: the column. History row |
 | [instrument-prices.md](instrument-prices.md) | R1, R3, R14, R15: the price jobs leave out every unit Instrument. R5: a price row of a unit is written by the platform when its day is final, with the source `UnitPrice`. History row |
 | [market-data-history.md](market-data-history.md) | R4, R6: a note that a price row of a unit Instrument is inserted final and never updated. R19: the read lists it as any row. History row |
 | [simulated-instruments.md](simulated-instruments.md), [market-data-on-demand.md](market-data-on-demand.md) | R9, R12 and R2, R10: a unit Instrument is served by no connection and fetched by no command; its symbol never ends with a connection's suffix. History rows |
@@ -836,12 +858,13 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [compliance-role.md](compliance-role.md) | R12: the reads of this slice are among what `managed-funds.read` opens. No permission is added. History row |
 | [advisory-fee-accrual.md](advisory-fee-accrual.md), [account-performance.md](account-performance.md), [customer-statement.md](customer-statement.md), [valuation-history.md](valuation-history.md) | Checked at acceptance: each already waits for a missing stored day. A note where a rule names the cause of a missing day |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | F3: for a unit the issuer and the class are known (R5). No report changes |
+| [future-plans.md](../future-plans.md) | §15: the spec of MF3 is accepted |
 | [adr/0010-instrument-catalog.md](../adr/0010-instrument-catalog.md) | A dated amendment: an Instrument may be the unit of a managed fund, created and priced by the platform |
 | [bff-adviser-portal.md](bff-adviser-portal.md), the portal specs, [rich-demo-seed.md](rich-demo-seed.md), [simulator.md](simulator.md) | None. MF6 |
-| [api-design.md](../api-design.md) | §4.2: the problem code. §6: the routes on the row "Managed funds"; the Instrument item; the run item; the ledger check item. §7.5, §7.18, §7.20. Change log |
-| [domain-model.md](../domain-model.md) | A new section: the unit, the settings, the register line, the unit price and their enums. §8.49 and §8.50: `LaunchPrice`, `PricedThrough` and the two guards on `ManagedFund`. The Instrument section: `ManagedFundId`. §8.23: the three counts. Change log |
-| [database-design.md](../database-design.md) | The script. A new section for the three tables; the columns on `ManagedFunds`, `Instruments` and `ValuationRuns`. Change log |
-| [glossary.md](../glossary.md) | The six terms: accepted. "Valuation day", "Age limit", "Instrument" and "Last final day": a pointer each |
+| [api-design.md](../api-design.md) | §4.2: the problem code. §6: the routes on the row "Managed funds"; the Instrument item; the run item; the ledger check item. §7.3, §7.5, §7.18, §7.20. Change log |
+| [domain-model.md](../domain-model.md) | A new section, §8.51: the unit, the settings, the register line, the unit price and their enums. §8.49 and §8.50: `LaunchPrice`, `PricedThrough` and the two guards on `ManagedFund`. The Instrument section, §8.4: `ManagedFundId`. §8.22: `UnitPriceMaxAgeDays`. §8.23: the three counts. Change log |
+| [database-design.md](../database-design.md) | The script. A new section, §11.48, for the three tables; the columns on `ManagedFunds`, `Instruments` and `ValuationRuns`; the source `UnitPrice` of a price row. Change log |
+| [glossary.md](../glossary.md) | The six terms: accepted, not landed. "Valuation day", "Age limit", "Instrument" and "Last final day": a pointer each |
 | [function-plan.md](../function-plan.md) | §7: the row "A managed fund of the firm". With the code: §3, what is built |
 | [features/README.md](README.md), [README.md](../README.md) | Status: MF3 accepted. "Current work" of the README names this spec |
 | `laws/INDEX.md` | Done with this spec: what was read again of the Act, the Regulations, the licensing guide, the principles and the information sheet |
@@ -873,3 +896,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | Date | Change |
 | --- | --- |
 | 2026-12-25 | Written, for review. Twenty-nine points wait for confirmation |
+| 2026-12-25 | Accepted. The twenty-nine points of §11 confirmed as recommended, Q1, Q8, Q10 and Q12 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11 |

@@ -16,6 +16,7 @@ related:
   - features/compliance-role.md
   - features/due-diligence-reliance.md
   - features/managed-funds.md
+  - features/fund-units.md
 ---
 
 # Domain model
@@ -339,6 +340,8 @@ Invariants of the tax attributes:
 - A row belongs to the Tenant of its Instrument.
 
 Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §5; accepted and landed 2026-12-23): `Instrument.AssetCategories`, `AssetCategoryNote` and `SetAssetCategories`, with the child `InstrumentAssetCategory` and the enum `AssetCategory`. They are in §8.44.
+
+The unit of a managed fund ([features/fund-units.md](features/fund-units.md) §5; accepted 2026-12-25, not landed): `Instrument.ManagedFundId` (`int?`), set by `Instrument.CreateUnit(tenantId, managedFundId, symbol, name, quoteCurrency)` and never changed, and `IsFundUnit`. A fund has at most one unit Instrument, and an Instrument is the unit of at most one fund, of its own Tenant, quoted in the fund's base currency. `Rename`, `Disable` and `Enable` are refused for a unit; `RenameForFund(name)` is the fund's. The platform alone prices a unit (§8.51), and the flows that trade or move an Instrument ask `IsFundUnit` in one Application guard and refuse it.
 
 Where an instrument's price comes from is a fact about its symbol and the configuration, not a field on the aggregate ([features/simulated-instruments.md](features/simulated-instruments.md) §5):
 
@@ -726,7 +729,7 @@ A read model, not an entity: nothing is stored and no event is raised. Types in 
 | --- | --- | --- |
 | `LedgerDay` | Static rule | `End(day)`: 00:00 UTC of the next day. `Last(day)`: `End(day)` less one tick, the last instant of the day, where a flow books a late record ([features/outside-date-booking.md](features/outside-date-booking.md) R12). `Of(instant)`: the UTC date. The one place that says which day a `bookedAt` belongs to |
 | `AccountPosition` | Value | A day, the cash, and one `PositionLine` per Instrument with a quantity other than 0: its ledger quantity and its `PositionCost`, from the cash legs and the security legs booked before the day ended. `CutAt` is the instant the position was cut at, which the ex-date rule compares a posting's `bookedAt` with: the end of the day for a position of a day; the start or end of a tax year for the tax year read (§8.24) |
-| `ValuationRules` | Static | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)` |
+| `ValuationRules` | Static | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)`. `UnitPriceMaxAgeDays = 6`, the limit of a price row of the unit Instrument of a managed fund (§8.51; accepted 2026-12-25, not landed) |
 | `ValuationLineStatus` | Enum | `Valued`, `NoPrice`, `StalePrice`, `NoRate`, `StaleRate`, `PriceBeforeCorporateAction`, `NegativeQuantity` |
 | `BasisChange` | Value | One entitlement posting of a `Manual` corporate action on the Account: Instrument, ex-date, `bookedAt`, kind and ratio |
 | `PositionCost` | Value | What a position knows of the cost of one line: the cost at the end of the holding walk cut at the end of the day, or none after a fault, and the Instrument's quote currency. A position built without cost (the tax year read) has none ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md)) |
@@ -754,7 +757,7 @@ Types in `src/Domain/Valuations` and `src/Domain/Entities`. No domain event: a s
 | --- | --- | --- |
 | `StoredValuation` | Entity | The valuation of one Account for one day as the run stored it (a Custodial account for a final day, an External account for a closed day): day, the Account's currency, `Cash`, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`, the run that stored it, `ValuedAt` and its lines. `From(tenantId, accountId, valuation, runId, at)` copies an `AccountValuation` (§8.22); no method changes one. `long` id, no audit columns |
 | `StoredValuationLine` | Entity | One line of the valuation: Instrument, quantity, ledger quantity, status, the price row (amount, currency, date, source), market value, the rate row (rate, date, source), value, and the cost status, cost, cost currency, average cost and unrealised gain; a line stored before [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) is `NotRecorded` |
-| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once. With the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, and `Complete(counts, at)` takes them (§8.50; accepted 2026-12-25, not landed) |
+| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once. With the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, and `Complete(counts, at)` takes them (§8.50; accepted 2026-12-25, not landed). With the unit of a fund it has three counts more, `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld` (§8.51; accepted 2026-12-25, not landed) |
 | `ValuationRunTrigger` | Enum | `Scheduled`, `Manual` |
 | `ValuationRules.LastFinalDay` | Static | `today` minus 2 days: the latest day a stored valuation may be made for |
 | `ValuationRules.FirstDay`, `ValuationRules.LastDay` | Static | The first and the last day of an Account for a run through a date, by custody mode: a Custodial account from the day of `Created`, through the date or the day its closure completed; an External account from the earlier of the day of `Created` and of its earliest `bookedAt`, through the earlier of the date and the close date (none with no close date), and a Closed one not after the day of its latest `bookedAt` ([features/closed-day-valuations.md](features/closed-day-valuations.md) R4, R5). They read no clock and no store |
@@ -1246,7 +1249,7 @@ Feature spec: [features/managed-funds.md](features/managed-funds.md) §5, with [
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `ManagedFund` | Aggregate | Tenant, `Name`, `BaseCurrency`, `StartDate` (`DateOnly`), `SupervisorName?`, `CustodianName?`, `Status`, derived `IsActive`, `RowVersion`. `Open(tenantId, name, baseCurrency, startDate, supervisorName, custodianName)`; `Change(name, startDate, supervisorName, custodianName, hasAccount)`: the start day changes only while the fund has no account, and the base currency never; `Close(hasOpenAccount)`, refused while an account of the fund is Open; `Reopen()`. Close and reopen are idempotent. Never deleted. With the fund valuation it also has `ValuedThrough` (`DateOnly?`) and `MarkValued(day)` (§8.50; accepted 2026-12-25, not landed) |
+| `ManagedFund` | Aggregate | Tenant, `Name`, `BaseCurrency`, `StartDate` (`DateOnly`), `SupervisorName?`, `CustodianName?`, `Status`, derived `IsActive`, `RowVersion`. `Open(tenantId, name, baseCurrency, startDate, supervisorName, custodianName)`; `Change(name, startDate, supervisorName, custodianName, hasAccount)`: the start day changes only while the fund has no account, and the base currency never; `Close(hasOpenAccount)`, refused while an account of the fund is Open; `Reopen()`. Close and reopen are idempotent. Never deleted. With the fund valuation it also has `ValuedThrough` (`DateOnly?`) and `MarkValued(day)` (§8.50; accepted 2026-12-25, not landed). With its unit it also has `LaunchPrice` (`decimal?`), `PricedThrough` (`DateOnly?`), `SetUpUnit(launchPrice)` and `MarkPriced(day)` (§8.51; accepted 2026-12-25, not landed) |
 | `ManagedFundStatus` | Enum | `Open` (0), `Closed` (1) |
 | `Account` (§8.5) | Aggregate (changed) | The owner: `CustomerId` or `ManagedFundId`. `CreateForFund(…)`, `IsFundAccount`, the plain `Close()` of a fund account |
 | `ClientMoneyAccount` (§8.8), `SafekeepingAccount` (§8.20) | Aggregates (changed) | `ManagedFundId` (`int?`), set on create and never changed. A row with a fund is a fund bank account or a fund safekeeping account |
@@ -1282,7 +1285,7 @@ Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §5. The 
 | `FundValuationLineSide` | Enum | `Asset` (0), `Liability` (1). Not stored. No kind of liability exists yet |
 | `FundValuationLineStatus` | Enum | `Counted` (0), `NoRate` (1), `StaleRate` (2) |
 | `FundValuationRules` | Static | `Fold(amount, currency, baseCurrency, rateRow?, day)`: the same currency or an amount of 0 is counted with no rate; no row is `NoRate`; a row more than `ValuationRules.MaxAgeDays` older than the day is `StaleRate`; else the value is the amount times the rate, rounded to the decimal places of the base currency, away from zero. `ExDay(corporateAction)`: the `exDate` of a `Manual` dividend, the UTC date of `effectiveAt` of a `Feed` dividend. `CountsOn(entitlement, postedAt?, day)`: the ex day is on or before the day, the entitlement was not posted by the end of the day, and it is not `NotApplied`. No I/O |
-| `ManagedFund` (§8.49) | Aggregate (changed) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null` |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null`. For a fund with a unit it is refused unless `PricedThrough` equals `ValuedThrough`: a fund waits at a held price (§8.51; accepted 2026-12-25, not landed) |
 | `ValuationRun` (§8.23) | Aggregate (changed) | The five counts of the fund step |
 
 Invariants:
@@ -1296,6 +1299,46 @@ Invariants:
 - A fund valuation is never changed.
 
 No domain event: a fund valuation is not posted and nothing listens to it. Field rules: [features/fund-valuation.md](features/fund-valuation.md).
+
+### 8.51 Fund units: the unit, the unit register and the unit price (accepted 2026-12-25, not landed — fund-units slice)
+
+Feature spec: [features/fund-units.md](features/fund-units.md) §5. A managed fund has at most one **unit**: an Instrument of its Tenant that the platform creates and prices (§8.4). The **unit register** is the list of lines that issue and cancel units for an Account, and the units on issue are their sum. For each **pricing day** of the fund the platform stores a **unit price**: the net asset value of the day (§8.50) divided by the units on issue at the end of the day before, published as a price row of the unit Instrument or held for a person. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `LaunchPrice` (`decimal?`) and `PricedThrough` (`DateOnly?`). `SetUpUnit(launchPrice)`: once, on an Open fund; sets `PricedThrough` to `ValuedThrough`. `MarkPriced(day)`: only to the day after `PricedThrough`, or to `StartDate` when it is `null`, and never past `ValuedThrough`. `MarkValued(day)` (§8.50) is refused for a fund with a unit unless `PricedThrough` equals `ValuedThrough` |
+| `Instrument` (§8.4) | Aggregate (changed) | `ManagedFundId` (`int?`), `CreateUnit(…)`, `IsFundUnit`, `RenameForFund(name)`; `Rename`, `Disable` and `Enable` are refused for a unit |
+| `UnitPricingSettings` | Aggregate | `TenantId`, `ManagedFundId`, `EffectiveFrom` (`DateOnly?`, `null` on the first row), `PricingWeekdays`, `PriceDecimals`, `UnitDecimals`, `PriceMoveLimitPercent`, `RowVersion`. `First(...)`, `From(effectiveFrom, ...)`, `Change(..., today)`; `IsInEffect(today)`. A row in effect is never changed |
+| `PricingWeekdays` | Value object | A set of 1 to 7 weekdays. `Contains(day)` |
+| `UnitRegisterLine` | Entity | `TenantId`, `ManagedFundId`, `AccountId`, `Date`, `Kind`, `Units`, `RecordedAt`. `Issue(...)` and `Cancel(...)`; no method changes one. `long` id, no audit columns. No flow writes one in this slice |
+| `UnitRegisterLineKind` | Enum | `Issue` (0), `Cancellation` (1) |
+| `UnitRegister` | Static | `UnitsOn(lines, day?)` per Account and in all; `Differences(registerUnits, holdingQuantities)`, the register check. No I/O |
+| `UnitPrice` | Aggregate | `TenantId`, `ManagedFundId`, `Date`, `Status`, `Basis`, `FundValuationId`, `UnitPricingSettingsId`, `PriceDecimals`, `UnitsOnIssue`, `NetAssetValue`, `WorkedOutPrice?`, `PreviousPrice?`, `PreviousPriceDate?`, `HoldReasons`, `Price?`, `PublishedAt?`, the stated value (figure, price, reason, person, time), the decision (kind, reason, person, time), `ValuationRunId`, `WorkedOutAt`, `RowVersion`. `WorkOut(...)` builds it `Published` or `Held`; `Release(...)`, `StateValue(...)`, `ApproveStatedValue(by, ...)`, `WithdrawStatedValue()` and `PassOver(...)` are the ways out of a held price. Nothing changes a record that is `Published` or `NotPriced` |
+| `UnitPriceStatus` | Enum | `Held` (0), `Published` (1), `NotPriced` (2) |
+| `UnitPriceBasis` | Enum | `Launch` (0), `NetAssetValue` (1), `StatedValue` (2) |
+| `UnitPriceHoldReasons` | Flags enum | `IncompleteValuation` (1), `NoValue` (2), `PriceMove` (4), `RegisterDiffers` (8) |
+| `UnitPriceDecisionKind` | Enum | `Released` (0), `StatedValueApproved` (1), `PassedOver` (2) |
+| `UnitPriceRules` | Static | `Price(netAssetValue, units, decimals)`, rounded half away from zero; `MovePercent(price, previous)`; `ExceedsMoveLimit(price, previous, limitPercent)`, which multiplies and never divides; `HoldReasons(...)`. No I/O |
+| `ValuationRules` (§8.22) | Static (changed) | `UnitPriceMaxAgeDays = 6` |
+| `ValuationRun` (§8.23) | Aggregate (changed) | `AccountsWaiting`, `UnitPricesPublished`, `UnitPricesHeld` |
+
+The order of a valuation run. A run takes three steps: every fund account of the Tenant, then every managed fund with its fund valuation and, for a fund with a unit, the price of each pricing day in the same database transaction, then every other Account. A fund with a unit is taken for a day only when the price of the day before is settled (the day is not a pricing day, or its record is `Published` or `NotPriced`); an Account that holds units is not stored for a day whose price is not settled.
+
+Invariants:
+
+- A fund has at most one unit Instrument, and an Instrument is the unit of at most one fund, of its own Tenant. A unit Instrument is quoted in the base currency of its fund.
+- A fund has a launch price if and only if it has a unit.
+- A fund has exactly one settings row with no `EffectiveFrom` once it has a unit, and at most one row per `EffectiveFrom`.
+- A `(fund, day)` has at most one unit price. A day that is not a pricing day has none.
+- A fund has at most one `Held` unit price, and it is of the day after `PricedThrough`.
+- `PricedThrough` is `ValuedThrough`, or the day before it.
+- A unit price has a `Price` if and only if it is `Published`. A `Published` unit price has exactly one price row of the unit Instrument, of its day, with its price and the source `UnitPrice`; no other price row of a unit Instrument exists.
+- A `Published` or `NotPriced` unit price is never changed. A price row of a unit Instrument is never changed.
+- The person who approved a stated value is not the person who stated it.
+- A register line is never changed. The units of an Account are never below 0 at the end of a day. A line is not dated before the latest pricing day of its fund that has a unit price.
+- A register line names a Custodial account of a Customer of the fund's Tenant.
+
+No domain event: a price is read where prices are, and nothing is posted to the ledger by this slice. Field rules: [features/fund-units.md](features/fund-units.md).
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1466,3 +1509,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-25 | §8.44: `Portfolio` keeps the person who stated its purpose, `PurposeAuthor`. The advice record: a recommendation with the match `NotStated` needs a reason, as one with `NotNamed` does ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20, [features/advice-records.md](features/advice-records.md) R23) |
 | 2026-12-25 | Managed funds (§8.49, with §8.1 to §8.3, §8.5, §8.6, §8.8, §8.9, §8.12, §8.15, §8.20): `ManagedFund` with `ManagedFundStatus`; the owner of an `Account`, a Customer or a managed fund, with `CreateForFund` and `IsFundAccount`; `CustodyPool`, derived; `ManagedFundId` on `ClientMoneyAccount` and `SafekeepingAccount`; the receipt of a fund account's `CorporateActionEntitlement`; `Transaction.PostBankInterest`; the owner rule in `CustodyRules`; the match method `Interest` and the unmatched reason `NoFundAccount`. No domain event. Accepted, not landed ([features/managed-funds.md](features/managed-funds.md), [ADR 0023](adr/0023-accounts-of-a-managed-fund.md)) |
 | 2026-12-25 | Fund valuation (§8.50, with §8.23 and §8.49): `FundValuation` and `FundValuationLine`, with the enums `FundValuationLineKind`, `FundValuationLineSide` and `FundValuationLineStatus`, and `FundValuationRules`; `ValuedThrough` and `MarkValued` on `ManagedFund`; five counts more on `ValuationRun`. No domain event. Accepted, not landed ([features/fund-valuation.md](features/fund-valuation.md)) |
+| 2026-12-25 | Fund units (§8.51, with §8.4, §8.22, §8.23, §8.49 and §8.50): the unit of a managed fund as an `Instrument` with `ManagedFundId`; `UnitPricingSettings` with `PricingWeekdays`; `UnitRegisterLine` with `UnitRegisterLineKind` and `UnitRegister`; `UnitPrice` with `UnitPriceStatus`, `UnitPriceBasis`, `UnitPriceHoldReasons`, `UnitPriceDecisionKind` and `UnitPriceRules`; `LaunchPrice`, `PricedThrough`, `SetUpUnit` and `MarkPriced` on `ManagedFund`, and the guard on `MarkValued`; `UnitPriceMaxAgeDays`; three counts more on `ValuationRun`. Accepted, not landed ([features/fund-units.md](features/fund-units.md)) |

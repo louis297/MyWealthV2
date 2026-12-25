@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-07
-last_updated: 2026-12-07
+last_updated: 2026-12-25
 related:
   - ../known-issues/resolved/development-seed-gaps.md
   - ../known-issues/eodhd-nz-jp-coverage.md
@@ -19,6 +19,7 @@ related:
   - closed-day-market-data.md
   - valuation-run.md
   - orders.md
+  - fund-units.md
 ---
 
 # Market data on demand
@@ -119,7 +120,7 @@ A **series** is the stored prices of one instrument, or the stored rates of one 
 | ID | Rule |
 | --- | --- |
 | R1 | **A run on a seeded database tops up.** When `webapi --seed-rich` finds its marker (rich-demo-seed R4), it runs the top-up of R2–R6, logs the line of R7 and exits with code 0. Nothing else of the seed runs: none of the checks of rich-seed-outside-development R3, no seed base, and no person, Account, Transaction, schedule, period close or run is written. It reads no `RichSeed:Password`, so the operator does not set it again. `simulator --seed-rich` is unchanged: on a seeded world it writes nothing. |
-| R2 | **Seed-fed series.** The top-up looks at the series of rich-seed-outside-development R15: the prices of every active instrument of tenant `demo`, and the rates of every directed pair that has a stored row. A series is **seed-fed** when its latest stored row has the source `Seed`. |
+| R2 | **Seed-fed series.** The top-up looks at the series of rich-seed-outside-development R15: the prices of every active instrument of tenant `demo`, and the rates of every directed pair that has a stored row. A series is **seed-fed** when its latest stored row has the source `Seed`. The series of the unit Instrument of a managed fund is never looked at: the top-up writes no price of a unit ([fund-units.md](fund-units.md) R7; accepted 2026-12-25, not landed). |
 | R3 | **What it writes.** For a seed-fed series, let `last` be the day of its latest stored row. Every day after `last` through the run day `D` (rich-demo-seed R7) gets `value(last) × factor(day) ÷ factor(last)`: weekdays for a price, every day for a rate, with the factor of the generator's walk and the rounding of the full run (2 decimals for a price, 8 for a rate). The factor of a day depends on the seed number, the series and the day only, not on the run day, so the top-up continues the walk of the full run without a step. |
 | R4 | **A series a job feeds is never topped up.** A series whose latest row has any other source (`EODHD`, `Frankfurter`, `Simulator`) gets no row, however old that row is. A series with no row gets none. The way to bring such a series up to date is its job, or the command of §4.2. So no invented row is ever written after a real one. |
 | R5 | **Rows.** Each row has the source `Seed` (rich-seed-outside-development R16) and `FetchedAt` = the time of the run. No stored row is updated or deleted. A row dated in a day the Tenant has closed is therefore a late row for that day, and the closed day reads what it was closed with ([closed-day-market-data.md](closed-day-market-data.md) R4, R5). |
@@ -132,7 +133,7 @@ A **series** is the stored prices of one instrument, or the stored rates of one 
 | ID | Rule |
 | --- | --- |
 | R9 | **Command.** `worker` runs the market data sync only when its first argument is exactly `--sync-market-data`. It builds its host services, runs its schema applicator as start-up does, runs the sync of R10, logs the result of R11 and exits. It does not listen on a port, starts no Hangfire server and registers or changes no recurring job. It runs in every environment. |
-| R10 | **What it runs.** The code of three scheduled jobs, once each, in this order: `fx-rate-sync`, `fx-rate-history-sync`, `instrument-price-sync`. Each runs by its own rules and with the configuration of `worker`: its skip rule (fx-rates R16, instrument-prices R14), its range (market-data-history R3, R8, R13), the spacing between EODHD requests, and the instruments a market data connection serves left out (instrument-prices R14). The command is bound by the final rule as a job is (market-data-history R4–R6). A part that fails does not stop the next. It does not run `market-data-sync:{connection}`: the running `worker` feeds a served instrument every few minutes. |
+| R10 | **What it runs.** The code of three scheduled jobs, once each, in this order: `fx-rate-sync`, `fx-rate-history-sync`, `instrument-price-sync`. Each runs by its own rules and with the configuration of `worker`: its skip rule (fx-rates R16, instrument-prices R14), its range (market-data-history R3, R8, R13), the spacing between EODHD requests, and the instruments a market data connection serves left out (instrument-prices R14). The command is bound by the final rule as a job is (market-data-history R4–R6). A part that fails does not stop the next. It does not run `market-data-sync:{connection}`: the running `worker` feeds a served instrument every few minutes. The unit Instruments of managed funds are left out too: the command fetches no price of a unit ([fund-units.md](fund-units.md) R7; accepted 2026-12-25, not landed). |
 | R11 | **Result.** After the three parts the command logs one line: `Market data sync: rates current for {n} of {m} directed pairs; prices current for {p} of {q} symbols; no current price: {symbols}`. A pair or a symbol is **current** when it has a stored row dated `D − 7` to `D` with a source other than `Seed`, where `D` is today in UTC. The pairs are the directed pairs of the active currencies; the symbols are the symbol groups the price job asks for (instrument-prices R15). The exit code is 1 when a rate part failed as its job would be reported failed, when `q` is above 0 and `p` is 0, or on any failure outside the three parts. Otherwise it is 0, also when some symbols have no current price: EODHD does not cover the NZD and JPY symbols of the demo catalog. |
 | R12 | **Calls.** The price part asks EODHD once per symbol group, as a scheduled run does: 18 calls for the demo catalog. The command keeps no count of the day's calls. When EODHD refuses, the part stores nothing more, as a scheduled run does on a transport failure (instrument-prices §11), and the line of R11 shows it. |
 | R13 | **Nothing runs it automatically.** Not host start-up, not the AppHost on start, not `deploy.sh`, not the deploy workflow, not a seed. |
@@ -328,3 +329,11 @@ Each is one behaviour: a red commit, then a green commit. The tree compiles afte
 - **The empty list.** When every symbol is current, the line of R11 ends with `no current price: none`.
 - **The log of the full run** names the run day as the end of the prices and rates it wrote (`prices and rates done, {From} to {D}`), since R8 writes that day.
 - **One set of settings in the AppHost.** The resource `sync-market-data` and the running `worker` take their database, connections, `Eodhd__ApiKey` and history floor date from one place in `src/AppHost/Program.cs`, so the command always runs with the configuration of the running `worker` (R10, R14).
+
+---
+
+## 14. History
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R2, R10: the top-up of the rich seed and the market data sync command leave out every unit Instrument of a managed fund. Accepted, not landed |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-28
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -24,6 +24,7 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - transaction-create-routes.md
+  - fund-units.md
 ---
 
 # Holdings
@@ -107,7 +108,7 @@ Cash position stays the `SUM` of cash legs. An `OpeningHoldings` header has no c
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin create requires `tenantId`, same as posting. Holdings read uses the account PublicId only. |
 | R5 | Account must be Open, same tenant, and visible to the caller. Closed → 400. Disabled Customer on create / reverse → 400 `disabled` / `target=user`. |
 | R6 | The Account of each security leg must be Brokerage or Other (leg-accounts R16). Bank or Cash → 400. Property and Credit are not selectable. A Custodial account is always `Brokerage`. |
-| R7 | Each security leg stores `InstrumentId` only. Instrument must exist in the same tenant. Disabled instrument on a new leg → 400. Reverse of an existing leg is allowed. Disable instrument is still allowed while holdings exist. |
+| R7 | Each security leg stores `InstrumentId` only. Instrument must exist in the same tenant. Disabled instrument on a new leg → 400. Reverse of an existing leg is allowed. Disable instrument is still allowed while holdings exist. The unit Instrument of a managed fund is on no leg of a hand entry: `stock-in`, `stock-out` and `opening-holdings` refuse it with 400 `errors.InstrumentId`, or `errors["Security[i].InstrumentId"]` on `opening-holdings`, `A unit of a managed fund is issued and cancelled by its fund.` A holding of units changes only with a line of the unit register ([fund-units.md](fund-units.md) R6, R13; accepted 2026-12-25, not landed). |
 | R8 | `OpeningHoldings` is the type of this spec. The other types that change a holding are in §5. On a Custodial account a hand `OpeningHoldings` is refused (400 `errors.AccountId` on its route, custody-modes R5, R6; transaction-create-routes R5): there it is written only by a migration batch, on an empty account, with the cost the batch carries in the instrument's quote currency (migration-batches R10, R22). Cash `Opening` rules are posting R19. |
 | R9 | `security` is an array of 1..n legs, the one list of the create routes (transaction-create-routes R20); none → 400 `errors.Security`. Each leg: `instrumentId`, `quantity` `> 0`, `cost` `≥ 0`, with the keys `errors["Security[i].Quantity"]` and the like. Duplicate instrument in the array → 400. `amount`, `cash` and `type` on the body, and `price` or `ratio` on a leg, are members the body does not have → 400 `Bad request` (transaction-create-routes R3). |
 | R10 | Cost currency is the instrument quote currency. Body must not send a currency. A later-disabled catalog currency does not rewrite stored cost currency. The cost on a holding stays per Account in the quote currency; the tax cost of the threshold test is a second figure, per Customer in NZD, worked out on read with the same release rule ([tax-cost-threshold.md](tax-cost-threshold.md) R3, R7). |
@@ -314,3 +315,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R15: the order rule is replaced by the reverse check; a ledger replay follows a reverse on either custody mode |
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R14: the cost of a past day is read by the holding walk cut at the end of the day, not from the row |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | Summary, R3, §7, §8: `POST /transactions/opening-holdings`. R8: the Custodial refusal at `errors.AccountId`. R9: a member the body or a leg does not have → 400 |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R7: `stock-in`, `stock-out` and `opening-holdings` refuse the unit Instrument of a managed fund. Accepted, not landed |
