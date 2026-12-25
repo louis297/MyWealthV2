@@ -9,7 +9,13 @@ public sealed class AdjustmentRequestDto
 
     public required Guid AccountId { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>The Customer of the Account; null on a request for a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
+
+    /// <summary>The managed fund that owns the Account; null on an Account of a Customer.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Reason { get; init; }
 

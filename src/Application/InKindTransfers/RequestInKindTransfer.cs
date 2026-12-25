@@ -201,6 +201,11 @@ public class RequestInKindTransferCommandHandler(
             throw InKindTransferRules.Error(nameof(RequestInKindTransferCommand.AccountId), InKindTransferRules.NotCustodialMessage);
         }
 
+        if (account.IsFundAccount)
+        {
+            throw InKindTransferRules.Error(nameof(RequestInKindTransferCommand.AccountId), InKindTransferRules.FundAccountMessage);
+        }
+
         await InKindTransferRules.EnsureAccountTakesTransfersAsync(db, account, cancellationToken);
         await InKindTransferRules.EnsureCustomerTakesTransferInAsync(db, account, request.ParsedDirection, cancellationToken);
 

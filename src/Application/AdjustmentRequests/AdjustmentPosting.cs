@@ -1,5 +1,6 @@
 using FluentValidation.Results;
 using MyWealthV2.Application.AccountClosures;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Transactions;
@@ -35,10 +36,10 @@ internal static class AdjustmentPosting
     }
 
     /// <summary>Adjustments R15, R5, account closure R12: the Account and its Customer accept an adjustment. Runs after
-    /// the Account lock.</summary>
-    public static async Task EnsureAccountAcceptsAsync(
-        IApplicationDbContext db, Account account, User customer, CancellationToken cancellationToken)
+    /// the Account lock. A fund account has no Customer to check (managed-funds R30).</summary>
+    public static async Task EnsureAccountAcceptsAsync(IApplicationDbContext db, OwnedAccount owned, CancellationToken cancellationToken)
     {
+        var account = owned.Account;
         if (account.Status == AccountStatus.Closed)
         {
             throw new ValidationException([
@@ -48,7 +49,7 @@ internal static class AdjustmentPosting
 
         await AccountClosing.EnsureNotClosingAsync(db, account.Id, cancellationToken);
 
-        if (customer.Status == UserStatus.Disabled)
+        if (owned.Customer is { Status: UserStatus.Disabled } customer)
         {
             throw new TargetDisabledException(
                 "user",

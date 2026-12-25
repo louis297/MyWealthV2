@@ -16,6 +16,8 @@ namespace MyWealthV2.Application.InKindTransfers;
 internal static class InKindTransferRules
 {
     public const string NotCustodialMessage = "Securities can be transferred in kind only on a Custodial account.";
+    /// <summary>Managed-funds R31.</summary>
+    public const string FundAccountMessage = "Securities are not transferred in kind into or out of a fund account.";
     public const string ClosedMessage = "Cannot post a transaction while the account is closed. Reopen the account first.";
     public const string AssignedMessage = "This account follows a portfolio. Unassign the portfolio before transferring securities.";
     public const string InstrumentNotFoundMessage = "Instrument was not found.";

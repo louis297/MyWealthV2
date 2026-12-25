@@ -129,6 +129,13 @@ public class RequestWithdrawalCommandHandler(
         // R22: the reservation is checked under the Account lock, as every posting is.
         await db.LockAccountAsync(accountId, cancellationToken);
         var account = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == accountId, cancellationToken);
+
+        // Managed-funds R31: a withdrawal is paid to a nominated bank account of a Customer.
+        if (account.IsFundAccount)
+        {
+            throw Error(nameof(RequestWithdrawalCommand.AccountId), "A withdrawal pays a customer. A fund account has none.");
+        }
+
         var customer = await db.Users.AsNoTracking().SingleAsync(row => row.Id == account.CustomerId, cancellationToken);
 
         // R20: another Customer's, another tenant's or a missing nominated bank account is 404 for the whole command.

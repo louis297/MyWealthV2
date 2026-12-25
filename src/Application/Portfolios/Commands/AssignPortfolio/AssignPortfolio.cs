@@ -138,6 +138,12 @@ public class AssignPortfolioCommandHandler(
             throw NotEligible("Only an open Custodial account can be assigned a portfolio.");
         }
 
+        // Managed-funds R31.
+        if (account.IsFundAccount)
+        {
+            throw NotEligible(ProposeRebalance.FundAccountMessage);
+        }
+
         // Account closure R13: a closing account is not assigned a portfolio.
         if (await AccountClosing.IsClosingAsync(db, account.Id, cancellationToken))
         {

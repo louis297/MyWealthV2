@@ -171,6 +171,13 @@ public class RequestAccountClosureCommandHandler(
         // R4: R5–R7 are checked and R8 or R9 written under the Account lock, as every posting is.
         await db.LockAccountAsync(accountId, cancellationToken);
         var account = await db.Accounts.SingleAsync(row => row.Id == accountId, cancellationToken);
+
+        // Managed-funds R31: a closure pays the remainder out to a Customer.
+        if (account.IsFundAccount)
+        {
+            throw Error(string.Empty, "A fund account is closed with a plain close.");
+        }
+
         var customer = await db.Users.AsNoTracking().SingleAsync(row => row.Id == account.CustomerId, cancellationToken);
 
         if (account.CustodyMode != CustodyMode.Custodial)
