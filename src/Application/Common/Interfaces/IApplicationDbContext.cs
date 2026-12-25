@@ -8,6 +8,7 @@ public interface IApplicationDbContext
 
     DbSet<Tenant> Tenants { get; }
 
+    DbSet<ManagedFund> ManagedFunds { get; }
     DbSet<ClientMoneyAccount> ClientMoneyAccounts { get; }
 
     DbSet<BankFeedCursor> BankFeedCursors { get; }

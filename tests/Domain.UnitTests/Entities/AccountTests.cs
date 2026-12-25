@@ -231,6 +231,51 @@ public class AccountTests
         account.CustodyMode.ShouldBe(CustodyMode.External);
     }
 
+    [Test]
+    public void Create_BelongsToTheCustomer_AndToNoFund()
+    {
+        var account = Account.Create(1, 2, "Everyday spending", AccountType.Bank, CustodyMode.External, Nzd());
+
+        account.ManagedFundId.ShouldBeNull();
+        account.IsFundAccount.ShouldBeFalse();
+    }
+
+    /// <summary>Managed funds R10, R11.</summary>
+    [Test]
+    public void CreateForFund_IsACustodialBrokerageAccount_WithADepositReferenceAndNoCustomer()
+    {
+        var publicId = Guid.NewGuid();
+
+        var account = Account.CreateForFund(1, 7, "  North Balanced Fund NZD ", Nzd(), Reference(), publicId);
+
+        account.TenantId.ShouldBe(1);
+        account.CustomerId.ShouldBeNull();
+        account.ManagedFundId.ShouldBe(7);
+        account.IsFundAccount.ShouldBeTrue();
+        account.Name.ShouldBe("North Balanced Fund NZD");
+        account.CustodyMode.ShouldBe(CustodyMode.Custodial);
+        account.Type.ShouldBe(AccountType.Brokerage);
+        account.Currency.ShouldBe("NZD");
+        account.DepositReference.ShouldBe(Reference());
+        account.PublicId.ShouldBe(publicId);
+        account.Status.ShouldBe(AccountStatus.Open);
+        account.DomainEvents.OfType<AccountOpened>().ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public void CreateForFund_WithoutADepositReference_Throws() =>
+        Should.Throw<DomainException>(() => Account.CreateForFund(1, 7, "Fund NZD", Nzd(), null!));
+
+    /// <summary>Managed funds R28 (a): dividends are never reinvested on a fund account.</summary>
+    [Test]
+    public void SetDividendReinvestment_OnAFundAccount_Throws()
+    {
+        var account = Account.CreateForFund(1, 7, "Fund NZD", Nzd(), Reference());
+
+        Should.Throw<DomainException>(() => account.SetDividendReinvestment(true, 3, DateTimeOffset.UtcNow))
+            .Message.ShouldBe("Dividends are not reinvested on a fund account.");
+    }
+
     private static Currency Nzd() => Currency.Create("NZD", "New Zealand Dollar", 2);
 
     private static DepositReference Reference() =>

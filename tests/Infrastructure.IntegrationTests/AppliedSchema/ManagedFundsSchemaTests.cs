@@ -1,4 +1,10 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using MyWealthV2.Domain.Common;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ValueObjects;
+using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Schema;
 using NUnit.Framework;
 using Shouldly;
@@ -220,6 +226,52 @@ public class ManagedFundsSchemaTests
             (await db.ReadAsync($"SELECT COUNT(*) FROM [{table}] WHERE [ManagedFundId] IS NULL;"))[0][0].ShouldBe(1);
         }
     }
+
+    /// <summary>R3 to R18: the fund, its account, its bank account and its safekeeping account as EF writes and reads them.</summary>
+    [Test]
+    public async Task EfRoundTrip_KeepsTheFund_AndEveryRowOfIt()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("ManagedFundsEf");
+        await db.ApplyAllAsync();
+        var nzd = Currency.Create("NZD", "New Zealand Dollar", 2);
+        var tenant = Tenant.Create("Round Trip", Code(), nzd);
+        await SaveAsync(db.ConnectionString, tenant);
+        var fund = ManagedFund.Open(
+            tenant.Id, "North Balanced Fund", nzd, new DateOnly(2027, 2, 1), "Harbour Supervisors Limited", null, new DateOnly(2026, 12, 25));
+        await SaveAsync(db.ConnectionString, fund);
+        var reference = DepositReference.TryParse("K7M3Q9PXB", out var parsed) ? parsed : throw new InvalidOperationException();
+        var account = Domain.Entities.Account.CreateForFund(tenant.Id, fund.Id, "North Balanced Fund NZD", nzd, reference);
+        var bank = ClientMoneyAccount.Create(tenant.Id, nzd, "Bank", "Fund", "SIM-NBF-NZD", "simulator", managedFundId: fund.Id);
+        var safekeeping = SafekeepingAccount.Create(tenant.Id, nzd, "Custodian", "Fund", "SIM-NBF-CUST", "simulator", managedFundId: fund.Id);
+        await SaveAsync(db.ConnectionString, account, bank, safekeeping);
+
+        await using var context = OpenDb(db.ConnectionString);
+        var stored = await context.ManagedFunds.AsNoTracking().SingleAsync();
+        (stored.PublicId, stored.TenantId, stored.Name, stored.BaseCurrency, stored.StartDate, stored.SupervisorName, stored.CustodianName,
+                stored.Status, stored.IsActive)
+            .ShouldBe((fund.PublicId, tenant.Id, "North Balanced Fund", "NZD", new DateOnly(2027, 2, 1), "Harbour Supervisors Limited", null,
+                ManagedFundStatus.Open, true));
+        stored.RowVersion.ShouldNotBeEmpty();
+        var storedAccount = await context.Accounts.AsNoTracking().SingleAsync();
+        (storedAccount.CustomerId, storedAccount.ManagedFundId, storedAccount.IsFundAccount).ShouldBe((null, fund.Id, true));
+        (await context.ClientMoneyAccounts.AsNoTracking().SingleAsync()).ManagedFundId.ShouldBe(fund.Id);
+        (await context.SafekeepingAccounts.AsNoTracking().SingleAsync()).ManagedFundId.ShouldBe(fund.Id);
+    }
+
+    private static async Task SaveAsync(string connectionString, params BaseAuditableEntity[] rows)
+    {
+        await using var context = OpenDb(connectionString);
+        foreach (var row in rows)
+        {
+            row.CreatedBy = "test";
+        }
+
+        context.AddRange(rows);
+        await Should.NotThrowAsync(() => context.SaveChangesAsync());
+    }
+
+    private static ApplicationDbContext OpenDb(string connectionString) =>
+        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options);
 
     private static string Code() => Guid.NewGuid().ToString("N")[..12];
 

@@ -53,6 +53,12 @@ public class CorporateActionEntitlement
 
     public string? NetCurrency { get; private set; }
 
+    /// <summary>Managed-funds R28: the line of the fund's bank account that is the receipt of a fund account's dividend, and
+    /// its amount; null on an account of a Customer, whose receipt is on the corporate action.</summary>
+    public int? ReceiptLineId { get; private set; }
+
+    public decimal? ReceivedAmount { get; private set; }
+
     /// <summary>An entitlement of a dividend carries its entitled quantity from the moment it is stored.</summary>
     public bool IsDividend => EntitledQuantity is not null;
 

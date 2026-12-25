@@ -55,6 +55,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
+    public DbSet<ManagedFund> ManagedFunds => Set<ManagedFund>();
     public DbSet<ClientMoneyAccount> ClientMoneyAccounts => Set<ClientMoneyAccount>();
 
     public DbSet<BankFeedCursor> BankFeedCursors => Set<BankFeedCursor>();

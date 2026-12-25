@@ -21,6 +21,10 @@ public class ClientMoneyAccount : BaseAuditableEntity
 
     public int TenantId { get; private set; }
 
+    /// <summary>Managed-funds R17: the managed fund the row holds the assets of, which makes it a fund bank account; null on
+    /// the Tenant's own. Set when the row is created and never changed.</summary>
+    public int? ManagedFundId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public string BankName { get; private set; } = string.Empty;
@@ -43,7 +47,8 @@ public class ClientMoneyAccount : BaseAuditableEntity
         string accountName,
         string accountNumber,
         string bankConnection,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        int? managedFundId = null)
     {
         if (currency is null || string.IsNullOrWhiteSpace(currency.Code))
         {

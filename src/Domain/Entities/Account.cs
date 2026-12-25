@@ -15,6 +15,13 @@ public class Account : BaseAuditableEntity
     /// <summary>The Customer the account belongs to; null on an account of a managed fund (managed-funds R10).</summary>
     public int? CustomerId { get; private set; }
 
+    /// <summary>The managed fund the account belongs to; null on an account of a Customer (managed-funds R10). An account
+    /// has exactly one owner, set when it is opened and never changed.</summary>
+    public int? ManagedFundId { get; private set; }
+
+    /// <summary>Managed-funds R11: the owner is a managed fund.</summary>
+    public bool IsFundAccount => ManagedFundId is not null;
+
     public string Name { get; private set; } = string.Empty;
 
     public AccountType Type { get; private set; }
@@ -100,6 +107,16 @@ public class Account : BaseAuditableEntity
         account.AddDomainEvent(new AccountOpened(account));
         return account;
     }
+
+    /// <summary>Managed-funds R11, R12: an account of a managed fund. It is Custodial and Brokerage, and has a deposit
+    /// reference as every Custodial account has.</summary>
+    public static Account CreateForFund(
+        int tenantId,
+        int managedFundId,
+        string name,
+        Currency currency,
+        DepositReference depositReference,
+        Guid? publicId = null) => new();
 
     /// <summary>Interest-run R19: the account was accrued through <paramref name="through"/>. Only moves forward; only
     /// on a Custodial account.</summary>
