@@ -213,5 +213,27 @@ public class ValuationRunTests : TestBase
         (await StoredAsync(failing)).Select(row => row.Date).ShouldBe(Days(opened, LastFinalDay));
     }
 
+    /// <summary>R6, R12: a transient error of the database is no failure. The day is worked out again from the database, and the
+    /// run goes on to the days after it.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ADroppedConnection_IsTriedAgain_AndTheAccountIsValuedThroughTheDate(bool atCommit)
+    {
+        var world = await CreateAsync();
+        await MakeCustodialAsync(world.AccountId, Opened);
+
+        var run = await RunDroppedOnceAsync(world.Tenant.Id, Day(4), Day(2), atCommit);
+
+        (run.AccountsProcessed, run.AccountsFailed, run.DaysValued, run.DaysIncomplete).ShouldBe((1, 0, 6, 3));
+        var stored = await StoredAsync(world.AccountId);
+        stored.Select(row => row.Date).ShouldBe(Days(new DateOnly(2026, 2, 27), Day(4)));
+        foreach (var (day, total) in Totals.Take(3))
+        {
+            stored.Single(row => row.Date == Day(day)).Total.ShouldBe(total, $"Total of {Day(day)}");
+        }
+
+        (await ValuedThroughAsync(world.AccountId)).ShouldBe(Day(4));
+    }
+
     private static decimal? Decimal(JsonElement element) => element.ValueKind == JsonValueKind.Null ? null : element.GetDecimal();
 }

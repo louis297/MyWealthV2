@@ -78,6 +78,40 @@ internal static class ValuationRunDb
         return await run.RunAsync(tenantId, throughDate, ValuationRunTrigger.Scheduled, null, CancellationToken.None);
     }
 
+    /// <summary>A run in which the database connection drops once while <paramref name="day"/> of an account is stored: when
+    /// its rows are written, or, with <paramref name="atCommit"/>, after that and before the commit. The database transaction
+    /// is rolled back and tried again, as for any transient error of SQL Server.</summary>
+    public static async Task<ValuationRun> RunDroppedOnceAsync(int tenantId, DateOnly throughDate, DateOnly day, bool atCommit)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var dropped = false;
+
+        void Drop()
+        {
+            if (!dropped && db.ChangeTracker.Entries<StoredValuation>().Any(entry => entry.Entity.Date == day))
+            {
+                dropped = true;
+                throw new TimeoutException("The connection dropped on purpose.");
+            }
+        }
+
+        if (atCommit)
+        {
+            db.SavedChanges += (_, _) => Drop();
+        }
+        else
+        {
+            db.SavingChanges += (_, _) => Drop();
+        }
+
+        var run = await services.GetRequiredService<IRunValuations>()
+            .RunAsync(tenantId, throughDate, ValuationRunTrigger.Scheduled, null, CancellationToken.None);
+        dropped.ShouldBeTrue();
+        return run;
+    }
+
     public static async Task<List<StoredValuation>> StoredAsync(Guid accountId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
