@@ -25,9 +25,17 @@ public class TradeSettlementReadAndSetAsideTests : TestBase
         var item = await ReadAsync(world.TenantAdmin, $"{Path}/{settlement.PublicId}");
 
         item.EnumerateObject().Select(property => property.Name).ShouldBe([
-            "id", "clientMoneyAccount", "connection", "brokerSettlementId", "settledDate", "fillCount", "netAmount", "broker",
-            "status", "failure", "failureDetail", "completedAt", "statementLineId", "setAside", "payments", "fills", "rowVersion"
+            "id", "clientMoneyAccount", "fundBankAccount", "managedFundId", "managedFundName", "connection", "brokerSettlementId",
+            "settledDate", "fillCount", "netAmount", "broker", "status", "failure", "failureDetail", "completedAt", "statementLineId",
+            "setAside", "payments", "fills", "rowVersion"
         ], ignoreOrder: true);
+
+        // Managed-funds R33: null in the Customers' pool.
+        foreach (var name in new[] { "fundBankAccount", "managedFundId", "managedFundName" })
+        {
+            item.GetProperty(name).ValueKind.ShouldBe(JsonValueKind.Null);
+        }
+
         item.GetProperty("id").GetGuid().ShouldBe(settlement.PublicId);
         var account = item.GetProperty("clientMoneyAccount");
         (account.GetProperty("id").GetGuid(), account.GetProperty("currency").GetString(), account.GetProperty("accountNumber").GetString())

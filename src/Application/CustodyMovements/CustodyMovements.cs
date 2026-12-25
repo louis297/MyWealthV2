@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
@@ -17,7 +18,16 @@ public sealed class CustodyMovementDto
 {
     public required Guid Id { get; init; }
 
-    public required Guid SafekeepingAccountId { get; init; }
+    /// <summary>Null on a movement of a fund safekeeping account (managed-funds R33).</summary>
+    public required Guid? SafekeepingAccountId { get; init; }
+
+    /// <summary>Null on a movement of a safekeeping account of the Customers' pool.</summary>
+    public required Guid? FundSafekeepingAccountId { get; init; }
+
+    /// <summary>The fund of the movement's safekeeping account; null in the Customers' pool.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Direction { get; init; }
 
@@ -84,7 +94,8 @@ public sealed record GetCustodyMovementsQuery(
     string? Kind = null,
     Guid? InstrumentId = null,
     Guid? SafekeepingAccountId = null,
-    Guid? TenantId = null) : IRequest<PagedList<CustodyMovementDto>>
+    Guid? TenantId = null,
+    Guid? FundSafekeepingAccountId = null) : IRequest<PagedList<CustodyMovementDto>>
 {
     internal static IReadOnlyList<string> StatusNames(string? status) =>
         string.IsNullOrWhiteSpace(status) ? [] : status.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -102,6 +113,8 @@ public class GetCustodyMovementsQueryValidator : AbstractValidator<GetCustodyMov
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
         RuleFor(query => query.TenantId).Null().WithMessage("TenantId cannot be set.");
+        RuleFor(query => query.FundSafekeepingAccountId)
+            .Null().When(query => query.SafekeepingAccountId is not null).WithMessage(PoolRecords.NotBothSafekeeping);
         RuleFor(query => query.Status)
             .Must(status => GetCustodyMovementsQuery.StatusNames(status).All(name => Names.Contains(name, StringComparer.OrdinalIgnoreCase)))
             .WithMessage($"Status must be one or more of {string.Join(", ", Names)}, comma-separated.");
@@ -144,9 +157,10 @@ public class GetCustodyMovementsQueryHandler(IApplicationDbContext db)
             query = query.Where(row => db.Instruments.Any(instrument => instrument.Id == row.InstrumentId && instrument.PublicId == instrumentId));
         }
 
-        if (request.SafekeepingAccountId is Guid safekeepingId)
+        if (request.SafekeepingAccountId is not null || request.FundSafekeepingAccountId is not null)
         {
-            query = query.Where(row => db.SafekeepingAccounts.Any(account => account.Id == row.SafekeepingAccountId && account.PublicId == safekeepingId));
+            var named = db.SafekeepingAccounts.Named(request.SafekeepingAccountId, request.FundSafekeepingAccountId).Select(account => account.Id);
+            query = query.Where(row => named.Contains(row.SafekeepingAccountId));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -187,7 +201,8 @@ internal static class CustodyMovementReader
         var userIds = rows.Where(row => row.LastActionByUserId is not null).Select(row => row.LastActionByUserId!.Value).Distinct().ToList();
 
         var safekeeping = await db.SafekeepingAccounts.AsNoTracking().Where(row => safekeepingIds.Contains(row.Id))
-            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var funds = await PoolRecords.FundsAsync(db, safekeeping.Values.Select(row => row.ManagedFundId), cancellationToken);
         var instruments = await db.Instruments.AsNoTracking().Where(row => instrumentIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new CustodyMovementInstrumentDto(row.PublicId, row.Symbol, row.Name), cancellationToken);
         var accounts = await db.Accounts.AsNoTracking().Where(row => accountIds.Contains(row.Id))
@@ -207,10 +222,16 @@ internal static class CustodyMovementReader
         var users = await db.Users.AsNoTracking().Where(row => userIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new PersonRefDto(row.PublicId, row.Name), cancellationToken);
 
+        PoolFund? FundOf(CustodyMovement row) =>
+            safekeeping[row.SafekeepingAccountId].ManagedFundId is int fundId ? funds[fundId] : null;
+
         return rows.Select(row => new CustodyMovementDto
         {
             Id = row.PublicId,
-            SafekeepingAccountId = safekeeping[row.SafekeepingAccountId],
+            SafekeepingAccountId = FundOf(row) is null ? safekeeping[row.SafekeepingAccountId].PublicId : null,
+            FundSafekeepingAccountId = FundOf(row) is null ? null : safekeeping[row.SafekeepingAccountId].PublicId,
+            ManagedFundId = FundOf(row)?.Id,
+            ManagedFundName = FundOf(row)?.Name,
             Direction = row.Direction.ToString(),
             Kind = row.Kind?.ToString(),
             Symbol = row.Symbol,

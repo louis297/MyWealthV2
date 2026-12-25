@@ -29,8 +29,10 @@ public class TradeSettlements : IEndpointGroup
         string? status = null,
         Guid? clientMoneyAccountId = null,
         bool? open = null,
-        Guid? tenantId = null) =>
-        TypedResults.Ok(await sender.Send(new GetTradeSettlementsQuery(page, pageSize, status, clientMoneyAccountId, open, tenantId)));
+        Guid? tenantId = null,
+        Guid? fundBankAccountId = null) =>
+        TypedResults.Ok(await sender.Send(
+            new GetTradeSettlementsQuery(page, pageSize, status, clientMoneyAccountId, open, tenantId, fundBankAccountId)));
 
     [EndpointSummary("Get a trade settlement")]
     [EndpointDescription("Returns one trade settlement with the platform's and the broker's figures, its fills and its payments (R16).")]
