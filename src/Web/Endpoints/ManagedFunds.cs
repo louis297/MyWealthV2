@@ -65,7 +65,7 @@ public class ManagedFunds : IEndpointGroup
     }
 
     [EndpointSummary("Change a managed fund")]
-    [EndpointDescription("Replaces the name, the start day, the supervisor's name and the custodian's name. The start day is fixed once the fund has an account. The base currency never changes.")]
+    [EndpointDescription("Replaces the name, the start day, the supervisor's name and the custodian's name. The start day is fixed once the fund has an account or has been valued. The base currency never changes.")]
     public static async Task<NoContent> ChangeManagedFund(ISender sender, Guid id, ChangeManagedFundCommand command)
     {
         command.FundId = id;

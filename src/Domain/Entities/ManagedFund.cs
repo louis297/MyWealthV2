@@ -89,8 +89,8 @@ public class ManagedFund : BaseAuditableEntity
         };
     }
 
-    /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account, and never
-    /// to a day in the past; a start day left as it is stays valid after it has passed.</summary>
+    /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account and no day of
+    /// it is valued, and never to a day in the past; a start day left as it is stays valid after it has passed.</summary>
     public void Change(
         string name,
         DateOnly startDate,
@@ -108,6 +108,11 @@ public class ManagedFund : BaseAuditableEntity
             if (hasAccount)
             {
                 throw new ManagedFundStartDateException(StartDateFixedMessage);
+            }
+
+            if (ValuedThrough is not null)
+            {
+                throw new ManagedFundStartDateException(StartDateValuedMessage);
             }
 
             EnsureNotInThePast(startDate, today);
