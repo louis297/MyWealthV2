@@ -18,6 +18,11 @@ public class ManagedFund : BaseAuditableEntity
     public const string StartDateValuedMessage = "The start day cannot change once the fund has been valued.";
     public const string ClosedMessage = "The fund is closed.";
     public const string OpenAccountMessage = "Close the accounts of the fund first.";
+    public const string HasUnitMessage = "The fund already has a unit.";
+    public const string NoUnitMessage = "The fund has no unit.";
+
+    /// <summary>Fund-units R8: the highest launch price of a unit.</summary>
+    public const decimal MaxLaunchPrice = 1_000_000m;
 
     private ManagedFund()
     {
@@ -51,6 +56,23 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>The last UTC day a fund valuation is stored for; <c>null</c> before the first (fund-valuation R6).</summary>
     public DateOnly? ValuedThrough { get; private set; }
+
+    /// <summary>The price of every pricing day on which no unit is on issue; <c>null</c> on a fund with no unit
+    /// (fund-units R8).</summary>
+    public decimal? LaunchPrice { get; private set; }
+
+    /// <summary>The last UTC day whose unit price is settled; <c>null</c> before the first and on a fund with no unit
+    /// (fund-units R33).</summary>
+    public DateOnly? PricedThrough { get; private set; }
+
+    /// <summary>Fund-units R3: the units of the fund are set up.</summary>
+    public bool HasUnit => LaunchPrice is not null;
+
+    /// <summary>Fund-units R33: the next day whose price is to be settled.</summary>
+    public DateOnly NextDayToPrice => PricedThrough?.AddDays(1) ?? StartDate;
+
+    /// <summary>Fund-units R35: the price of the last day that was valued is held, so the next day cannot be valued.</summary>
+    public bool WaitsForPrice => HasUnit && PricedThrough != ValuedThrough;
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -153,9 +175,15 @@ public class ManagedFund : BaseAuditableEntity
     public void Reopen() => Status = ManagedFundStatus.Open;
 
     /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
-    /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund.</summary>
+    /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund. Not while
+    /// the price of the last day is held (fund-units R35).</summary>
     public void MarkValued(DateOnly day)
     {
+        if (WaitsForPrice)
+        {
+            throw new DomainException("A managed fund is not valued past a day whose unit price is not settled.");
+        }
+
         if (day != (ValuedThrough?.AddDays(1) ?? StartDate))
         {
             throw new DomainException("A managed fund is valued one day at a time, from its start day, the day after the last one stored.");
@@ -163,6 +191,62 @@ public class ManagedFund : BaseAuditableEntity
 
         ValuedThrough = day;
     }
+
+    /// <summary>Fund-units R4, R8, R33: once, on an Open fund. A day that is valued already is never priced.
+    /// <paramref name="priceDecimals"/> are those of the first row of its pricing settings.</summary>
+    public void SetUpUnit(decimal launchPrice, int priceDecimals)
+    {
+        EnsureOpen();
+        EnsureHasNoUnit();
+        if (LaunchPriceRefusal(launchPrice, priceDecimals) is { } refusal)
+        {
+            throw new DomainException(refusal);
+        }
+
+        LaunchPrice = launchPrice;
+        PricedThrough = ValuedThrough;
+    }
+
+    /// <summary>Fund-units R4: throws <see cref="ManagedFundStatusException"/> on a fund that has a unit.</summary>
+    public void EnsureHasNoUnit()
+    {
+        if (HasUnit)
+        {
+            throw new ManagedFundStatusException(HasUnitMessage);
+        }
+    }
+
+    /// <summary>Fund-units R11: throws <see cref="ManagedFundStatusException"/> on a fund with no unit.</summary>
+    public void EnsureHasUnit()
+    {
+        if (!HasUnit)
+        {
+            throw new ManagedFundStatusException(NoUnitMessage);
+        }
+    }
+
+    /// <summary>Fund-units R33: the price of <paramref name="day"/> is settled. Only the next day to price, and never a day
+    /// that is not valued.</summary>
+    public void MarkPriced(DateOnly day)
+    {
+        if (!HasUnit || day != NextDayToPrice || ValuedThrough is not { } valued || day > valued)
+        {
+            throw new DomainException("The price of a unit is settled one day at a time, and never for a day that is not valued.");
+        }
+
+        PricedThrough = day;
+    }
+
+    /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
+    /// <paramref name="priceDecimals"/>.</summary>
+    public bool HasLaunchPriceAt(int priceDecimals) =>
+        LaunchPrice is not { } launchPrice || decimal.Round(launchPrice, priceDecimals, MidpointRounding.AwayFromZero) > 0m;
+
+    /// <summary>Fund-units R8: the refusal of a launch price, or none.</summary>
+    public static string? LaunchPriceRefusal(decimal launchPrice, int priceDecimals) =>
+        launchPrice is > 0m and <= MaxLaunchPrice && decimal.Round(launchPrice, priceDecimals) == launchPrice
+            ? null
+            : $"LaunchPrice must be above 0 and at most 1,000,000, with at most {priceDecimals} decimal places.";
 
     private static void EnsureNotInThePast(DateOnly startDate, DateOnly today)
     {

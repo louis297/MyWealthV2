@@ -122,11 +122,12 @@ public sealed class ProcessCorporateActionAnnouncements(
             return AnnouncementSkipReason.Invalid;
         }
 
-        // R12, R13: every Instrument of any Tenant, active or not, disabled Tenants included.
+        // R12, R13: every Instrument of any Tenant, active or not, disabled Tenants included. A unit of a managed fund takes no
+        // corporate action (fund-units R6).
         var symbol = announcement.Symbol.ToUpperInvariant();
         var currency = announcement.Currency.Trim();
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => row.Symbol.ToUpper() == symbol && row.QuoteCurrency == currency)
+            .Where(row => row.Symbol.ToUpper() == symbol && row.QuoteCurrency == currency && row.ManagedFundId == null)
             .OrderBy(row => row.Id)
             .Select(row => new { row.Id, row.TenantId })
             .ToListAsync(cancellationToken);

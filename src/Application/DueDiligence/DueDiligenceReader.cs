@@ -256,6 +256,30 @@ internal static class DueDiligenceReader
     public static DueDiligenceAddressDto? Address(Address? address) =>
         address is null ? null : new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country));
 
+    /// <summary>Fund-units R44: the address in the current submission of the record of each Customer that has one: where the
+    /// person lives, or the address of the entity.</summary>
+    public static async Task<IReadOnlyDictionary<int, DueDiligenceAddressDto>> AddressesAsync(
+        IApplicationDbContext db, int tenantId, IReadOnlyCollection<int> customerIds, CancellationToken cancellationToken)
+    {
+        var records = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTrackingWithIdentityResolution()
+            .Include(record => record.Parties)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.EntityParticulars)
+            .Where(record => record.TenantId == tenantId && customerIds.Contains(record.CustomerId))
+            .ToListAsync(cancellationToken);
+        var addresses = new Dictionary<int, DueDiligenceAddressDto>();
+        foreach (var record in records)
+        {
+            var particulars = record.CurrentSubmission.PartyParticularsOf(record.CustomerParty);
+            if (Address(particulars.Person?.Address ?? particulars.Entity?.Address) is { } address)
+            {
+                addresses[record.CustomerId] = address;
+            }
+        }
+
+        return addresses;
+    }
+
     public static DueDiligenceRelationshipDto Relationship(DueDiligenceRelationship relationship) => new(
         relationship.Purpose,
         relationship.SourceOfFunds,

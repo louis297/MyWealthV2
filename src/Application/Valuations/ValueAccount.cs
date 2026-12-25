@@ -27,8 +27,9 @@ public interface IValueAccount
 /// <summary>A valuation with the Instruments of its lines.</summary>
 public sealed record AccountValuationRead(AccountValuation Valuation, IReadOnlyDictionary<int, ValuedInstrument> Instruments);
 
-/// <summary>An Instrument of a valuation line as the item shows it.</summary>
-public sealed record ValuedInstrument(int Id, Guid PublicId, string Symbol, string Name, string QuoteCurrency);
+/// <summary>An Instrument of a valuation line as the item shows it. <paramref name="ManagedFundId"/> is the managed fund it is
+/// the unit of, as <see cref="ValueAccount"/> reads it.</summary>
+public sealed record ValuedInstrument(int Id, Guid PublicId, string Symbol, string Name, string QuoteCurrency, int? ManagedFundId = null);
 
 /// <summary>
 /// Account valuation R9–R12: the position of the day, the stored price of each line and the stored rate of each
@@ -59,11 +60,14 @@ public class ValueAccount(
         var ids = position.Lines.Select(line => line.InstrumentId).ToList();
         var instruments = (await db.Instruments.IgnoreQueryFilters().AsNoTracking()
                 .Where(instrument => ids.Contains(instrument.Id))
-                .Select(instrument => new { instrument.Id, instrument.PublicId, instrument.Symbol, instrument.Name, instrument.QuoteCurrency })
+                .Select(instrument => new
+                {
+                    instrument.Id, instrument.PublicId, instrument.Symbol, instrument.Name, instrument.QuoteCurrency, instrument.ManagedFundId
+                })
                 .ToListAsync(cancellationToken))
             .ToDictionary(
                 row => row.Id,
-                row => new ValuedInstrument(row.Id, row.PublicId, row.Symbol, row.Name, Code(row.QuoteCurrency)));
+                row => new ValuedInstrument(row.Id, row.PublicId, row.Symbol, row.Name, Code(row.QuoteCurrency), row.ManagedFundId));
 
         // R9, R10: the row with the latest AsOfDate on or before the day. Closed-day-market-data R5, R6: for a closed day
         // of the Account's Tenant, among the rows stored before the instant the day is closed since.
@@ -100,7 +104,8 @@ public class ValueAccount(
             code => currencies.TryGet(code)?.DecimalPlaces
                     ?? throw new InvalidOperationException($"Currency {code} is not in the catalog."));
 
-        var valuation = AccountValuation.Compute(position, target, decimalPlaces, prices, rates, basisChanges);
+        var fundUnits = instruments.Values.Where(row => row.ManagedFundId is not null).Select(row => row.Id).ToHashSet();
+        var valuation = AccountValuation.Compute(position, target, decimalPlaces, prices, rates, basisChanges, fundUnits);
         return new AccountValuationRead(valuation, instruments);
     }
 

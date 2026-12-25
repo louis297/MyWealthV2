@@ -441,7 +441,7 @@ Beyond PK / unique constraints already listed:
 0103_portfolio_purpose_stated_by.sql        -- Portfolios.PurposeStatedByUserId, PurposeStatedByName
 0104_managed_funds.sql                      -- ManagedFunds; Accounts.CustomerId nullable and ManagedFundId; ManagedFundId on ClientMoneyAccounts and SafekeepingAccounts; CorporateActionEntitlements.ReceiptLineId, ReceivedAmount; one more value in two CHECKs of BankStatementLines
 0105_fund_valuations.sql                    -- FundValuations, FundValuationLines; ManagedFunds.ValuedThrough; five fund counts on ValuationRuns
-0106_fund_units.sql                         -- not written yet (accepted 2026-12-25): UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
+0106_fund_units.sql                         -- UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -477,7 +477,7 @@ Tax attributes (`0061_instrument_tax_attributes.sql`, [features/instrument-tax-a
 
 Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §6; accepted and landed 2026-12-23): `Instruments.AssetCategoryNote` and the table `InstrumentAssetCategories`, in §11.40.
 
-The unit of a managed fund (§11.48; accepted 2026-12-25, not landed; script `0106`, not written yet): `Instruments.ManagedFundId int NULL`, FK `(TenantId, ManagedFundId)` → `ManagedFunds (TenantId, Id)` RESTRICT, unique filtered `(ManagedFundId) WHERE ManagedFundId IS NOT NULL`. No back-fill: no Instrument has a fund.
+The unit of a managed fund (§11.48; accepted 2026-12-25, landed 2026-12-26; script `0106`): `Instruments.ManagedFundId int NULL`, FK `(TenantId, ManagedFundId)` → `ManagedFunds (TenantId, Id)` RESTRICT, unique filtered `(ManagedFundId) WHERE ManagedFundId IS NOT NULL`. No back-fill: no Instrument has a fund.
 
 ### 11.2 Naming amendment `IsEnabled` → `IsActive` + Users derived bit
 
@@ -806,7 +806,7 @@ Feature spec: [features/valuation-run.md](features/valuation-run.md) (accepted 2
 - `StoredValuations` — `Id bigint`, `TenantId`, `AccountId`, `ValuationDate date`, `Currency char(3)`, `Cash`, `HoldingsValue`, `Total` (`decimal(18,4)`; CHECK `Total = Cash + HoldingsValue`), `Complete bit`, `UnvaluedCount` (CHECK complete iff the count is 0), `ValuationRunId`, `ValuedAt`. No audit columns. Unique `(AccountId, ValuationDate)` and `(TenantId, Id)`. FKs with `TenantId` to `Accounts` and `ValuationRuns`; `Currency` → `Currencies`; RESTRICT. Index `(TenantId, ValuationDate)` INCLUDE `(AccountId, Currency, Total, Complete)` for funds under management of a past day.
 - `StoredValuationLines` — `Id bigint`, `TenantId`, `StoredValuationId`, `InstrumentId`, `Quantity`, `LedgerQuantity` (`decimal(18,8)`), `Status` (CHECK 0–6), `PriceAmount decimal(18,8)`, `PriceCurrency char(3)`, `PriceDate date`, `PriceSource nvarchar(50)` (all four set or all null), `MarketValue decimal(18,4) NULL`, `FxRate decimal(18,8)`, `FxDate date`, `FxSource nvarchar(50)` (all three set or all null), `Value decimal(18,4) NULL` (set iff `Status = 0`); from script `0066`, `CostStatus int` (CHECK 0–2, default 2 `NotRecorded` for the rows that exist), `Cost decimal(18,4) NULL` (`≥ 0`), `CostCurrency char(3) NULL`, `AverageCost decimal(18,8) NULL` (the three set iff `CostStatus = 0`), `UnrealisedGain decimal(18,4) NULL` (set iff `Cost` and `MarketValue` are, and then `MarketValue − Cost`) ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6.1). Unique `(StoredValuationId, InstrumentId)`. FKs with `TenantId` to `StoredValuations` and `Instruments`; `PriceCurrency` and `CostCurrency` → `Currencies`; RESTRICT.
 
-Since script `0105_fund_valuations.sql` `ValuationRuns` also has `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` and CHECK `FundDaysIncomplete ≤ FundDaysValued` (§11.47). With `0106`, not written yet, it gains `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` (§11.48; accepted 2026-12-25, not landed).
+Since script `0105_fund_valuations.sql` `ValuationRuns` also has `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` and CHECK `FundDaysIncomplete ≤ FundDaysValued` (§11.47), and since `0106_fund_units.sql` `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` (§11.48; accepted 2026-12-25, landed 2026-12-26).
 
 No back-fill: `ValuedThrough` starts null and the first run values the past. No row is updated or deleted by the platform. Since script `0069_closed_day_valuations.sql` ([features/closed-day-valuations.md](features/closed-day-valuations.md), accepted 2026-11-30) a row can be of an External account, for a closed day of its Tenant; no table changes shape.
 
@@ -1120,7 +1120,7 @@ All FKs RESTRICT. No reason is written by the script: the first check writes wha
 
 Feature spec: [features/managed-funds.md](features/managed-funds.md) §6, with [ADR 0023](adr/0023-accounts-of-a-managed-fund.md). Script `0104_managed_funds.sql`. It adds one table and changes five:
 
-- `ManagedFunds` — `Id`, `PublicId` (unique), `TenantId` (FK `Tenants`), `Name nvarchar(200)`, `BaseCurrency char(3)` (FK `Currencies`), `StartDate date`, `SupervisorName nvarchar(200) NULL`, `CustodianName nvarchar(200) NULL`, `Status int` (CHECK 0–1: 0 `Open`, 1 `Closed`), `IsActive` (persisted computed, `1` iff `Status = 0`), `RowVersion`, audit. Unique `(TenantId, Name)`. Unique `(TenantId, Id)`. Since script `0105` `ValuedThrough date NULL` (§11.47). With `0106`, not written yet, it gains `LaunchPrice decimal(18,8) NULL` and `PricedThrough date NULL` (§11.48; accepted 2026-12-25, not landed).
+- `ManagedFunds` — `Id`, `PublicId` (unique), `TenantId` (FK `Tenants`), `Name nvarchar(200)`, `BaseCurrency char(3)` (FK `Currencies`), `StartDate date`, `SupervisorName nvarchar(200) NULL`, `CustodianName nvarchar(200) NULL`, `Status int` (CHECK 0–1: 0 `Open`, 1 `Closed`), `IsActive` (persisted computed, `1` iff `Status = 0`), `RowVersion`, audit. Unique `(TenantId, Name)`. Unique `(TenantId, Id)`. Since script `0105` `ValuedThrough date NULL` (§11.47). Since script `0106` `LaunchPrice decimal(18,8) NULL` and `PricedThrough date NULL` (§11.48).
 - `Accounts` — `CustomerId` becomes `NULL`; `ManagedFundId int NULL` with FK `(TenantId, ManagedFundId)` → `ManagedFunds (TenantId, Id)`. CHECK: exactly one of `CustomerId` and `ManagedFundId` is set. CHECK: `ManagedFundId IS NULL OR (CustodyMode = 1 AND Type = 2)`. Unique filtered `(ManagedFundId, Currency) WHERE ManagedFundId IS NOT NULL`. The existing FK to `Users` and the index `(TenantId, CustomerId)` stay (§11.3).
 - `ClientMoneyAccounts` — `ManagedFundId int NULL` with FK `(TenantId, ManagedFundId)` → `ManagedFunds`. `UX_ClientMoneyAccounts_TenantId_Currency_Active` is replaced by the same index with `AND ManagedFundId IS NULL`. New unique filtered `(ManagedFundId, Currency) WHERE IsActive = 1 AND ManagedFundId IS NOT NULL`. The unique index on the active account number stays, over both kinds (§11.8).
 - `SafekeepingAccounts` — as `ClientMoneyAccounts`, on its two filtered unique indexes (§11.20).
@@ -1141,9 +1141,9 @@ Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §6. Scri
 
 All FKs RESTRICT. No back-fill: no fund was valued before the script, `ValuedThrough` starts null, and the five counts of an existing run are 0. No row of the two tables is updated or deleted by the platform. The figures of a stored valuation and of an entitlement are not copied onto a line: neither ever changes, and a read takes them from the row the line names. Size: one `FundValuations` row per fund and day, and one line per fund account and per dividend that waits for its payment.
 
-### 11.48 Fund units (accepted 2026-12-25, not landed)
+### 11.48 Fund units (accepted 2026-12-25, landed 2026-12-26)
 
-Feature spec: [features/fund-units.md](features/fund-units.md) §6. Script `0106_fund_units.sql`, not written yet; the number is the next free one when it is built, and it runs after the scripts of §11.46 and §11.47. It adds three tables and changes three:
+Feature spec: [features/fund-units.md](features/fund-units.md) §6. Script `0106_fund_units.sql`. It adds three tables and changes three:
 
 - `ManagedFunds` — `LaunchPrice decimal(18,8) NULL`, `PricedThrough date NULL`. CHECK `LaunchPrice IS NULL OR LaunchPrice > 0`. CHECK `PricedThrough IS NULL OR LaunchPrice IS NOT NULL` (§11.46).
 - `Instruments` — `ManagedFundId int NULL`. FK `(TenantId, ManagedFundId)` → `ManagedFunds (TenantId, Id)`. Unique filtered `(ManagedFundId) WHERE ManagedFundId IS NOT NULL` (§11.1).
@@ -1315,7 +1315,7 @@ Script `0022_instrument_prices.sql`. Table `InstrumentPrices` in the application
 | `InstrumentId` | `int` FK → `Instruments.Id` (RESTRICT) |
 | `Price` | `decimal(18,8)`. In the instrument’s QuoteCurrency |
 | `AsOfDate` | `date`. Date the source published |
-| `Source` | `nvarchar(50)`. `'EODHD'`, or the adapter name of a market data connection (`'Simulator'`), or `'UnitPrice'` on a row of the unit Instrument of a managed fund, which the platform inserts when it publishes a unit price (§11.48; accepted 2026-12-25, not landed) |
+| `Source` | `nvarchar(50)`. `'EODHD'`, or the adapter name of a market data connection (`'Simulator'`), or `'UnitPrice'` on a row of the unit Instrument of a managed fund, which the platform inserts when it publishes a unit price (§11.48; accepted 2026-12-25, landed 2026-12-26) |
 | `FetchedAt` | `datetimeoffset`. When the job wrote the row |
 
 PK `(InstrumentId, AsOfDate)`. Index on `FetchedAt`. No PublicId. No RowVersion. No audit columns beyond `FetchedAt`. No seed in the script — the daily job populates it. Development / TestAppHost uses `TestSeed` with round, obviously-fake prices (several instruments per seed currency).
@@ -1359,7 +1359,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-25 | `0103` | Who stated the purpose of a portfolio (§11.40): `Portfolios.PurposeStatedByUserId` and `PurposeStatedByName`, with a tenant composite FK, an index and a CHECK. No back-fill. Accepted and landed ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20) |
 | 2026-12-25 | `0104` | Managed funds (§11.46): table `ManagedFunds`; `Accounts.CustomerId` nullable and `Accounts.ManagedFundId` with two CHECKs and a filtered unique index (§11.3); `ManagedFundId` on `ClientMoneyAccounts` (§11.8) and `SafekeepingAccounts` (§11.20), each with its filtered unique indexes; `CorporateActionEntitlements.ReceiptLineId` and `ReceivedAmount` (§11.15); one more value in the CHECKs on `MatchMethod` and `UnmatchedReason` of `BankStatementLines` (§11.9). No back-fill. Accepted and landed; the number is the next free one when it is built ([features/managed-funds.md](features/managed-funds.md) §6) |
 | 2026-12-25 | `0105` | Fund valuations (§11.47): tables `FundValuations` and `FundValuationLines`; `ManagedFunds.ValuedThrough` (§11.46); five fund counts on `ValuationRuns` with two CHECKs (§11.22); unique `(TenantId, Id)` on `CorporateActionEntitlements` (§11.15). No back-fill. Accepted, landed 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)) |
-| 2026-12-25 | `0106`, not written yet | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, not landed ([features/fund-units.md](features/fund-units.md)) |
+| 2026-12-25 | `0106` | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
 
 ---
 

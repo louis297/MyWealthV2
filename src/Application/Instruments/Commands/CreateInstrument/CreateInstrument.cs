@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
@@ -20,6 +21,9 @@ public class CreateInstrumentCommand : IRequest<Guid>
     public required string Name { get; init; }
 
     public required string QuoteCurrency { get; init; }
+
+    /// <summary>Refused when present: the unit of a managed fund is set up on its fund (fund-units R6).</summary>
+    public JsonElement? ManagedFundId { get; init; }
 }
 
 public class CreateInstrumentCommandValidator : AbstractValidator<CreateInstrumentCommand>
@@ -39,6 +43,9 @@ public class CreateInstrumentCommandValidator : AbstractValidator<CreateInstrume
             .Must(name => !string.IsNullOrWhiteSpace(name) && name.Trim().Length is >= 1 and <= 200)
             .WithMessage("Name must be 1 to 200 characters.");
         RuleFor(command => command.QuoteCurrency).NotEmpty();
+        RuleFor(command => command.ManagedFundId)
+            .Must(value => value is null)
+            .WithMessage(FundUnitGuard.SetUpOnFundMessage);
 
         When(_ => currentUser.Role == UserRole.SystemAdmin, () =>
         {

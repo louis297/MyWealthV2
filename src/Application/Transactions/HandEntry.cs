@@ -4,6 +4,7 @@ using MyWealthV2.Application.AccountClosures;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
@@ -53,13 +54,20 @@ internal sealed class HandEntryScope(
     public Task<int> TransactionCountAsync(CancellationToken cancellationToken) =>
         TransactionCash.CountAsync(db, Account.Id, cancellationToken);
 
-    /// <summary>An Instrument of the Account's tenant, else 404; a disabled one → 400 at <paramref name="disabledKey"/>.</summary>
-    public async Task<Instrument> ActiveInstrumentAsync(Guid publicId, string disabledKey, CancellationToken cancellationToken)
+    /// <summary>An Instrument of the Account's tenant, else 404; a disabled one, or a unit of a managed fund (fund-units R6)
+    /// → 400 at <paramref name="field"/>.</summary>
+    public Task<Instrument> ActiveInstrumentAsync(Guid publicId, string field, CancellationToken cancellationToken) =>
+        ActiveInstrumentAsync(publicId, field, field, cancellationToken);
+
+    /// <summary>As above, with a key of its own for the refusal of a unit.</summary>
+    public async Task<Instrument> ActiveInstrumentAsync(
+        Guid publicId, string disabledKey, string unitKey, CancellationToken cancellationToken)
     {
         var instrument = await db.Instruments.SingleOrDefaultAsync(
                              row => row.PublicId == publicId && row.TenantId == Tenant.Id,
                              cancellationToken)
                          ?? throw new NotFoundException("Instrument", publicId);
+        FundUnitGuard.Refuse(instrument, unitKey);
         if (!instrument.IsActive)
         {
             throw new ValidationException([new ValidationFailure(disabledKey, "Instrument is disabled.")]);

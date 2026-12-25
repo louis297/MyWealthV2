@@ -150,10 +150,12 @@ public sealed class PullCustodyMovements(
                 .Select(row => row.OutsideId)
                 .ToListAsync(token);
 
-            // R13: the Instrument of the Tenant with the symbol and the safekeeping account's currency, looked up once.
+            // R13: the Instrument of the Tenant with the symbol and the safekeeping account's currency, looked up once. No
+            // custodian holds a unit of a managed fund (fund-units R6).
             var symbols = page.Movements.Select(movement => movement.Symbol!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var instruments = (await db.Instruments.IgnoreQueryFilters().AsNoTracking()
-                    .Where(row => row.TenantId == account.TenantId && row.QuoteCurrency == account.Currency && symbols.Contains(row.Symbol))
+                    .Where(row => row.TenantId == account.TenantId && row.QuoteCurrency == account.Currency && row.ManagedFundId == null
+                                  && symbols.Contains(row.Symbol))
                     .Select(row => new { row.Id, row.Symbol })
                     .ToListAsync(token))
                 .GroupBy(row => row.Symbol, StringComparer.OrdinalIgnoreCase)

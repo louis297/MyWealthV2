@@ -21,7 +21,8 @@ public sealed record AccountValuation(
     /// Values <paramref name="position"/> in <paramref name="accountCurrency"/>. <paramref name="prices"/> holds the
     /// price row read for each Instrument (none: no row on or before the day); <paramref name="rates"/> holds the
     /// rate row read for each quote currency other than the Account's (none: no row of the pair);
-    /// <paramref name="decimalPlaces"/> gives the decimal places of each currency.
+    /// <paramref name="decimalPlaces"/> gives the decimal places of each currency. <paramref name="fundUnits"/> are the
+    /// Instruments that are the unit of a managed fund, whose price has an age limit of its own (fund-units R40).
     /// </summary>
     public static AccountValuation Compute(
         AccountPosition position,
@@ -29,12 +30,16 @@ public sealed record AccountValuation(
         IReadOnlyDictionary<string, int> decimalPlaces,
         IReadOnlyDictionary<int, StoredPrice> prices,
         IReadOnlyDictionary<string, StoredRate> rates,
-        IReadOnlyList<BasisChange> basisChanges)
+        IReadOnlyList<BasisChange> basisChanges,
+        IReadOnlySet<int>? fundUnits = null)
     {
         var currency = Code(accountCurrency);
         var lines = position.Lines
             .Select(line => WithCost(
-                Value(position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges), line.Cost))
+                Value(
+                    position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges,
+                    fundUnits?.Contains(line.InstrumentId) == true ? ValuationRules.UnitPriceMaxAgeDays : ValuationRules.MaxAgeDays),
+                line.Cost))
             .ToList();
 
         // R16: the totals add the Valued lines only; a line that is not valued is never counted as 0.
@@ -55,7 +60,8 @@ public sealed record AccountValuation(
         IReadOnlyDictionary<string, int> decimalPlaces,
         IReadOnlyDictionary<int, StoredPrice> prices,
         IReadOnlyDictionary<string, StoredRate> rates,
-        IReadOnlyList<BasisChange> basisChanges)
+        IReadOnlyList<BasisChange> basisChanges,
+        int priceMaxAgeDays)
     {
         var quantity = line.LedgerQuantity;
         if (quantity < 0m)
@@ -68,7 +74,7 @@ public sealed record AccountValuation(
             return NotValued(line, quantity, ValuationLineStatus.NoPrice);
         }
 
-        if (!ValuationRules.IsFresh(price.AsOfDate, day))
+        if (!ValuationRules.IsFresh(price.AsOfDate, day, priceMaxAgeDays))
         {
             return NotValued(line, quantity, ValuationLineStatus.StalePrice, price);
         }

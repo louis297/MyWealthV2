@@ -14,14 +14,37 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-26 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-26 | [Account valuation](features/account-valuation.md) | accepted | features |
+| 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |
+| 2026-12-26 | [Adjustments](features/adjustments.md) | accepted | features |
+| 2026-12-26 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
+| 2026-12-26 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
+| 2026-12-26 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
 | 2026-12-26 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
+| 2026-12-26 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-26 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | review | features |
 | 2026-12-26 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-26 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
+| 2026-12-26 | [Holdings](features/holdings.md) | accepted | features |
+| 2026-12-26 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
+| 2026-12-26 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
+| 2026-12-26 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
+| 2026-12-26 | [Instruments](features/instruments.md) | accepted | features |
+| 2026-12-26 | [Holding walk and ledger check](features/ledger-check.md) | accepted | features |
 | 2026-12-26 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-26 | [Market data history](features/market-data-history.md) | accepted | features |
+| 2026-12-26 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
+| 2026-12-26 | [Migration batches](features/migration-batches.md) | accepted | features |
+| 2026-12-26 | [Orders and settlement](features/orders.md) | accepted | features |
+| 2026-12-26 | [Period close](features/period-close.md) | accepted | features |
+| 2026-12-26 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
+| 2026-12-26 | [Portfolios](features/portfolios.md) | accepted | features |
+| 2026-12-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
+| 2026-12-26 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
+| 2026-12-26 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
@@ -35,59 +58,36 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-25 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-25 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
-| 2026-12-25 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-25 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-25 | [Accounts](features/accounts.md) | accepted | features |
-| 2026-12-25 | [Adjustment review](features/adjustment-review.md) | accepted | features |
-| 2026-12-25 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-25 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-25 | [Advice records](features/advice-records.md) | accepted | features |
-| 2026-12-25 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-25 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-25 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-25 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
-| 2026-12-25 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-25 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
-| 2026-12-25 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
 | 2026-12-25 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-25 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-25 | [Custody modes](features/custody-modes.md) | accepted | features |
-| 2026-12-25 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-25 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-25 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-25 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
-| 2026-12-25 | [Holdings](features/holdings.md) | accepted | features |
-| 2026-12-25 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
-| 2026-12-25 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
-| 2026-12-25 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
-| 2026-12-25 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-25 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-25 | [Internal transfers](features/internal-transfers.md) | accepted | features |
-| 2026-12-25 | [Holding walk and ledger check](features/ledger-check.md) | accepted | features |
 | 2026-12-25 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
 | 2026-12-25 | [Leg accounts](features/leg-accounts.md) | accepted | features |
-| 2026-12-25 | [Market data history](features/market-data-history.md) | accepted | features |
-| 2026-12-25 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
-| 2026-12-25 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-25 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-25 | [Net worth](features/net-worth.md) | accepted | features |
-| 2026-12-25 | [Orders and settlement](features/orders.md) | accepted | features |
-| 2026-12-25 | [Period close](features/period-close.md) | accepted | features |
-| 2026-12-25 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
-| 2026-12-25 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-25 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-25 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-25 | [Rebalance through orders](features/rebalances.md) | accepted | features |
-| 2026-12-25 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
 | 2026-12-25 | [Ledger check and ledger replay records for a TenantAdmin](features/tenant-admin-ledger-reads.md) | accepted | features |
 | 2026-12-25 | [Tenant custody modes](features/tenant-custody-modes.md) | accepted | features |
 | 2026-12-25 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-25 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-25 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
-| 2026-12-25 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
-| 2026-12-25 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-25 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-25 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-25 | [Future plans](future-plans.md) | note | . |

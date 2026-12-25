@@ -6,6 +6,7 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -305,6 +306,7 @@ public class CreateDividendCommandHandler(
         var instrument = await db.Instruments.SingleOrDefaultAsync(
                              row => row.PublicId == request.InstrumentId && row.TenantId == tenant.Id, cancellationToken)
                          ?? throw new NotFoundException("Instrument", request.InstrumentId!.Value);
+        FundUnitGuard.Refuse(instrument, nameof(CreateDividendCommand.InstrumentId));
 
         var accountCurrency = Money.Create(0m, account.Currency).Currency;
         var quote = Money.Create(0m, instrument.QuoteCurrency).Currency;

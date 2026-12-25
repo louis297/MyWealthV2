@@ -9,7 +9,8 @@ public sealed class ActiveInstrumentCatalog(ApplicationDbContext db) : IActiveIn
     public async Task<IReadOnlyList<ActiveInstrument>> ListActiveAsync(CancellationToken cancellationToken = default)
     {
         var rows = await db.Instruments.IgnoreQueryFilters()
-            .Where(instrument => instrument.IsActive)
+            // Fund-units R7: only the platform prices the unit of a managed fund.
+            .Where(instrument => instrument.IsActive && instrument.ManagedFundId == null)
             .Select(instrument => new ActiveInstrument(instrument.Id, instrument.Symbol, instrument.QuoteCurrency))
             .ToListAsync(cancellationToken);
         return rows

@@ -189,9 +189,10 @@ public static class RichSeedMarketStep
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
 
-        // R15: every active instrument of tenant demo.
+        // R15: every active instrument of tenant demo, but never a unit of a managed fund (fund-units R7).
         var instruments = await db.Instruments.AsNoTracking()
             .Where(instrument => instrument.IsActive
+                && instrument.ManagedFundId == null
                 && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
             .OrderBy(instrument => instrument.Symbol)
             .Select(instrument => new

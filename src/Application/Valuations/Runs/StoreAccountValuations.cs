@@ -13,7 +13,8 @@ namespace MyWealthV2.Application.Valuations.Runs;
 /// reads the valued-through date again, so a day is never stored twice. An External account is stored only for a
 /// closed day: after the Account lock the day's transaction reads the close date under the shared lock on the Tenant
 /// row (period-close R15), and stops the account when the day is after it, so a store and a reopening never pass each
-/// other. A failure rolls that day back and stops the account there.
+/// other. An Account waits at a day on which it holds a unit of a managed fund whose price of that day is not settled
+/// (fund-units R36). A failure rolls that day back and stops the account there.
 /// </summary>
 public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valueAccount, TimeProvider time) : IStoreAccountValuations
 {
@@ -37,6 +38,7 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
         {
             var stored = false;
             var stop = false;
+            var waits = false;
             var complete = true;
             try
             {
@@ -46,6 +48,7 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
                     db.ClearTrackedChanges();
                     stored = false;
                     stop = false;
+                    waits = false;
                     await db.LockAccountAsync(accountId, token);
                     var locked = await db.Accounts.IgnoreQueryFilters()
                         .SingleAsync(row => row.Id == accountId && row.TenantId == account.TenantId, token);
@@ -69,6 +72,12 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
                     }
 
                     var read = await valueAccount.ForDayAsync(locked, day, token);
+                    if (await HoldsAnUnpricedUnitAsync(locked.TenantId, read, day, token))
+                    {
+                        waits = true;
+                        return;
+                    }
+
                     var row = StoredValuation.From(locked.TenantId, locked.Id, read.Valuation, run.Id, time.GetUtcNow());
                     db.StoredValuations.Add(row);
                     locked.MarkValued(day, closedThrough);
@@ -88,6 +97,12 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
                 break;
             }
 
+            if (waits)
+            {
+                db.ClearTrackedChanges();
+                return new StoredDays(true, valued, incomplete, WaitsAt: day);
+            }
+
             if (stored)
             {
                 valued++;
@@ -100,6 +115,17 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
 
         db.ClearTrackedChanges();
         return new StoredDays(true, valued, incomplete);
+    }
+
+    /// <summary>Fund-units R36: the valuation of the day has a line for the unit of a fund that is not priced through
+    /// it.</summary>
+    private async Task<bool> HoldsAnUnpricedUnitAsync(int tenantId, AccountValuationRead read, DateOnly day, CancellationToken cancellationToken)
+    {
+        var fundIds = read.Instruments.Values.Where(row => row.ManagedFundId is not null).Select(row => row.ManagedFundId!.Value).ToList();
+        return fundIds.Count > 0 && await db.ManagedFunds.IgnoreQueryFilters()
+            .AnyAsync(
+                fund => fund.TenantId == tenantId && fundIds.Contains(fund.Id) && (fund.PricedThrough == null || fund.PricedThrough < day),
+                cancellationToken);
     }
 
     /// <summary>Valuation-run R3: from the day the account was opened, through the through date, or for a Closed account

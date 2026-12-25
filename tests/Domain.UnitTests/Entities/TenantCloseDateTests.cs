@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ManagedFunds;
 using NUnit.Framework;
 using Shouldly;
 
@@ -213,6 +214,27 @@ public class TenantCloseDateTests
             .ShouldBe((CloseDateChangeException.ClosedThroughField,
                 "The close date cannot move back before 2026-04-30 (UTC): valuations of External accounts are stored through that day."));
         tenant.ClosedThrough.ShouldBe(new DateOnly(2026, 4, 30));
+    }
+
+    /// <summary>Fund-units R39: a close stops before the first day whose unit price is not settled; a reopening does not.</summary>
+    [Test]
+    public void AClose_OnOrAfterTheDayOfAnUnsettledUnitPrice_IsRefused_AndAReopeningIsNot()
+    {
+        var tenant = NewTenant();
+        var unsettled = new UnsettledUnitPrice("North Balanced Fund", new DateOnly(2026, 3, 11));
+        const string message =
+            "The unit price of North Balanced Fund is not settled for 2026-03-11 yet. The period can be closed through 2026-03-10.";
+        foreach (var day in new[] { new DateOnly(2026, 3, 11), new DateOnly(2026, 3, 31) })
+        {
+            Refusal(() => tenant.ChangeCloseDate(day, null, April8, null, TinaAdmin, On10April, unsettled))
+                .ShouldBe((CloseDateChangeException.ClosedThroughField, message));
+        }
+
+        tenant.ChangeCloseDate(new DateOnly(2026, 3, 10), null, April8, null, TinaAdmin, On10April, unsettled);
+        tenant.ClosedThrough.ShouldBe(new DateOnly(2026, 3, 10));
+        tenant.ChangeCloseDate(new DateOnly(2026, 3, 31), null, April8, null, TinaAdmin, On10April);
+        tenant.ChangeCloseDate(new DateOnly(2026, 3, 20), "Checked", April18, null, TinaAdmin, On20April, unsettled)
+            .Kind.ShouldBe(CloseDateChangeKind.Reopen);
     }
 
     [Test]

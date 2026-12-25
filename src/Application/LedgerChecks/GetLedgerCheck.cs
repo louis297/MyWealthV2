@@ -1,12 +1,14 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Ledger;
+using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.LedgerChecks;
 
-/// <summary>Ledger-check R1, R24–R27; tenant-admin-ledger-reads R1, R6–R8. <paramref name="AccountId"/> is the raw
+/// <summary>Ledger-check R1, R24–R27; tenant-admin-ledger-reads R1, R6–R8; fund-units R19. <paramref name="AccountId"/> is the raw
 /// query value, so that a value that is not a GUID is a 400 on <c>errors.AccountId</c>.</summary>
 [Authorize(Policy = Policies.LedgerCheckRead)]
 public record GetLedgerCheckQuery(Guid TenantId, string? AccountId) : IRequest<LedgerCheckDto>;
@@ -21,7 +23,8 @@ public class GetLedgerCheckQueryValidator : AbstractValidator<GetLedgerCheckQuer
     }
 }
 
-public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks checks, ICurrentUser currentUser)
+public class GetLedgerCheckQueryHandler(
+    IApplicationDbContext db, ILedgerChecks checks, ICheckUnitRegister registers, ICurrentUser currentUser)
     : IRequestHandler<GetLedgerCheckQuery, LedgerCheckDto>
 {
     public async Task<LedgerCheckDto> Handle(GetLedgerCheckQuery request, CancellationToken cancellationToken)
@@ -53,13 +56,20 @@ public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks 
 
         var read = await checks.CheckAsync(tenant.Id, accountId, cancellationToken);
 
+        // Fund-units R19: every fund with a unit is compared, for one Account when one is asked for.
+        var compared = await registers.CheckAsync(tenant.Id, managedFundId: null, accountId, cancellationToken);
+        var differences = compared.SelectMany(row => row.Differences.Select(difference => (row.ManagedFundId, row.InstrumentId, difference))).ToList();
+
         // R25: only what does not agree is listed.
         var holdings = read.Holdings
             .Where(row => row.Check.Status != HoldingCheckStatus.Agrees || !row.Check.ProjectionAgrees)
             .ToList();
         var below = read.Accounts.Where(row => row.Walk.FirstBelowZero is not null).ToList();
 
-        var accountIds = holdings.Select(row => row.AccountId).Concat(below.Select(row => row.AccountId)).Distinct().ToList();
+        var accountIds = holdings.Select(row => row.AccountId)
+            .Concat(below.Select(row => row.AccountId))
+            .Concat(differences.Select(row => row.difference.AccountId))
+            .Distinct().ToList();
         var accounts = await LedgerAccountRefs.ReadAsync(db, tenant.Id, accountIds, cancellationToken);
         var instrumentIds = holdings.Select(row => row.InstrumentId).Distinct().ToList();
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
@@ -81,14 +91,55 @@ public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks 
             .Select(row => new LedgerCheckAccountDto(accounts[row.AccountId], row.Walk.Balance, CashStep(row.Walk.FirstBelowZero!)))
             .ToList();
 
+        var registerItems = await UnitRegistersAsync(tenant.Id, differences, accounts, cancellationToken);
+
         return new LedgerCheckDto(
             tenant.PublicId,
             accountPublicId,
             read.ReadAt,
-            new LedgerCheckCountsDto(read.Holdings.Count, read.Accounts.Count),
-            holdingItems.Count == 0 && accountItems.Count == 0,
+            new LedgerCheckCountsDto(read.Holdings.Count, read.Accounts.Count, compared.Count),
+            holdingItems.Count == 0 && accountItems.Count == 0 && registerItems.Count == 0,
             holdingItems,
-            accountItems);
+            accountItems,
+            registerItems);
+    }
+
+    /// <summary>Fund-units R19: by the name of the fund, then as the Accounts.</summary>
+    private async Task<IReadOnlyList<LedgerCheckUnitRegisterDto>> UnitRegistersAsync(
+        int tenantId,
+        List<(int ManagedFundId, int InstrumentId, UnitRegisterDifference Difference)> differences,
+        Dictionary<int, LedgerCheckAccountRefDto> accounts,
+        CancellationToken cancellationToken)
+    {
+        if (differences.Count == 0)
+        {
+            return [];
+        }
+
+        var units = await (
+                from unit in db.Instruments.IgnoreQueryFilters().AsNoTracking()
+                join fund in db.ManagedFunds.IgnoreQueryFilters().AsNoTracking() on unit.ManagedFundId equals fund.Id
+                where unit.TenantId == tenantId && fund.TenantId == tenantId
+                select new
+                {
+                    unit.Id,
+                    Fund = new LedgerCheckManagedFundRefDto(fund.PublicId, fund.Name),
+                    Unit = new LedgerCheckUnitRefDto(unit.PublicId, unit.Symbol)
+                })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        return differences
+            .OrderBy(row => units[row.InstrumentId].Fund.Name, StringComparer.Ordinal)
+            .ThenBy(row => row.ManagedFundId)
+            .ThenBy(row => accounts[row.Difference.AccountId].Name, StringComparer.Ordinal)
+            .ThenBy(row => row.Difference.AccountId)
+            .Select(row => new LedgerCheckUnitRegisterDto(
+                units[row.InstrumentId].Fund,
+                units[row.InstrumentId].Unit,
+                accounts[row.Difference.AccountId],
+                row.Difference.RegisterUnits,
+                row.Difference.HoldingQuantity,
+                row.Difference.Difference))
+            .ToList();
     }
 
     private static LedgerCheckHoldingDto Holding(

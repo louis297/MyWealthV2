@@ -55,9 +55,10 @@ public sealed class ReconcileSafekeepingAccount(IApplicationDbContext db, TimePr
             .ToListAsync(cancellationToken);
 
         // R51: every Instrument of the Tenant quoted in the account's currency, and the sum of its legs on every
-        // Custodial account of the account's own pool (managed-funds R33), whatever the account's status and currency.
+        // Custodial account of the account's own pool (managed-funds R33), whatever the account's status and currency. Units of
+        // a managed fund are not held at a custodian (fund-units R49).
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => row.TenantId == tenantId && row.QuoteCurrency == currency)
+            .Where(row => row.TenantId == tenantId && row.QuoteCurrency == currency && row.ManagedFundId == null)
             .Select(row => new { row.Id, row.Symbol })
             .ToListAsync(cancellationToken);
         var instrumentIds = instruments.Select(row => row.Id).ToList();

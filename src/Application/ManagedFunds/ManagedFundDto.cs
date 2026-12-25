@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.ManagedFunds.Units;
 
 namespace MyWealthV2.Application.ManagedFunds;
 
@@ -25,6 +26,9 @@ public class ManagedFundDto
 
     /// <summary>The last day a fund valuation is stored for; <c>null</c> before the first (fund-valuation R27).</summary>
     public required DateOnly? ValuedThrough { get; init; }
+
+    /// <summary>The unit of the fund; <c>null</c> for a fund with no unit (fund-units R41).</summary>
+    public required ManagedFundUnitDto? Unit { get; init; }
 
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
@@ -53,5 +57,16 @@ public sealed record ManagedFundBankAccountDto(
 
 public sealed record ManagedFundSafekeepingAccountDto(
     Guid Id, string Currency, string CustodianName, string AccountName, string AccountNumber, bool IsActive);
+
+/// <summary>Fund-units R41: the unit of a fund. <c>HeldDate</c> is the day whose price is held, <c>LastPrice</c> the latest
+/// published price, and <c>UnitsOnIssue</c> the units over every line of the register.</summary>
+public sealed record ManagedFundUnitDto(
+    Guid InstrumentId,
+    string Symbol,
+    decimal LaunchPrice,
+    DateOnly? PricedThrough,
+    DateOnly? HeldDate,
+    UnitPriceOfDayDto? LastPrice,
+    decimal UnitsOnIssue);
 
 public sealed record CreatedManagedFundDto(Guid Id);

@@ -10,6 +10,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuationByDate;
 using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
@@ -17,7 +18,7 @@ using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
 namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
-/// (docs/features/fund-valuation.md §8).</summary>
+/// (docs/features/fund-valuation.md §8), and the unit of a fund with its pricing settings (docs/features/fund-units.md §8).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -33,6 +34,21 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(OpenFundAccount, "{id}/accounts").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundValuations, "{id}/valuations").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundValuationByDate, "{id}/valuations/{date}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(SetUpFundUnit, "{id}/unit").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPricingSettings, "{id}/unit-pricing-settings").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(AddUnitPricingSettings, "{id}/unit-pricing-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPricingSettingsById, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPrices, "{id}/unit-prices").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetUnitPriceByDate, "{id}/unit-prices/{date}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(ReleaseUnitPrice, "{id}/unit-prices/{date}/release").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(StateUnitPriceValue, "{id}/unit-prices/{date}/stated-value").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ApproveUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/approve").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(PassOverUnitPrice, "{id}/unit-prices/{date}/pass").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitRegister, "{id}/unit-register").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetUnitRegisterLines, "{id}/unit-register/lines").RequireAuthorization(Policies.ManagedFundsRead);
     }
 
     [EndpointSummary("List managed funds")]
@@ -122,5 +138,160 @@ public class ManagedFunds : IEndpointGroup
     {
         var item = await sender.Send(new GetFundValuationByDateQuery(id, date, tenantId));
         return TypedResults.Ok(item);
+    }
+
+    [EndpointSummary("Set up the units of a managed fund")]
+    [EndpointDescription("Creates the unit Instrument of an Open fund, with its launch price and the first row of the pricing settings. A missing setting takes its starting value. Once per fund: the symbol and the launch price never change. TenantAdmin only.")]
+    public static async Task<Created<CreatedFundUnitDto>> SetUpFundUnit(ISender sender, Guid id, SetUpFundUnitCommand command)
+    {
+        command.FundId = id;
+        var instrumentId = await sender.Send(command);
+        return TypedResults.Created($"/instruments/{instrumentId}", new CreatedFundUnitDto(instrumentId));
+    }
+
+    [EndpointSummary("List the pricing settings of a managed fund")]
+    [EndpointDescription("Returns every row of the pricing settings of the fund: the first row, which has no effectiveFrom, then by effectiveFrom. A fund with no unit has none.")]
+    public static async Task<Ok<PagedList<UnitPricingSettingsDto>>> GetUnitPricingSettings(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null)
+    {
+        var result = await sender.Send(new GetUnitPricingSettingsQuery(id, page, pageSize, tenantId));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Add pricing settings to a managed fund")]
+    [EndpointDescription("Adds a row of pricing settings from a day after today (UTC). The body carries the whole row. TenantAdmin only.")]
+    public static async Task<Created<CreatedUnitPricingSettingsDto>> AddUnitPricingSettings(
+        ISender sender, Guid id, AddUnitPricingSettingsCommand command)
+    {
+        command.FundId = id;
+        var settingsId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/unit-pricing-settings/{settingsId}", new CreatedUnitPricingSettingsDto(settingsId));
+    }
+
+    [EndpointSummary("Get one row of the pricing settings of a managed fund")]
+    [EndpointDescription("Returns one row of the pricing settings by PublicId, with its state: InEffect or Pending.")]
+    public static async Task<Ok<UnitPricingSettingsDto>> GetUnitPricingSettingsById(
+        ISender sender, Guid id, Guid settingsId, Guid? tenantId = null)
+    {
+        var item = await sender.Send(new GetUnitPricingSettingsByIdQuery(id, settingsId, tenantId));
+        return TypedResults.Ok(item);
+    }
+
+    [EndpointSummary("Change pending pricing settings of a managed fund")]
+    [EndpointDescription("Replaces the whole of a row that has not reached its first day. A row in effect is 409 unit_pricing_settings_in_effect. TenantAdmin only.")]
+    public static async Task<NoContent> ChangeUnitPricingSettings(
+        ISender sender, Guid id, Guid settingsId, ChangeUnitPricingSettingsCommand command)
+    {
+        command.FundId = id;
+        command.SettingsId = settingsId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete pending pricing settings of a managed fund")]
+    [EndpointDescription("Deletes a row that has not reached its first day. A row in effect is 409 unit_pricing_settings_in_effect. TenantAdmin only.")]
+    public static async Task<NoContent> DeleteUnitPricingSettings(ISender sender, Guid id, Guid settingsId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteUnitPricingSettingsCommand(id, settingsId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the unit prices of a managed fund")]
+    [EndpointDescription("Returns a paged list of the unit price records of one fund, newest day first. Optional filters: status (Held, Published, NotPriced, comma-separated) and the days from and to, both inclusive.")]
+    public static async Task<Ok<PagedList<UnitPriceSummaryDto>>> GetUnitPrices(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? from = null,
+        string? to = null,
+        Guid? tenantId = null)
+    {
+        var result = await sender.Send(new GetUnitPricesQuery(id, page, pageSize, status, from, to, tenantId));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Get the unit price of a day")]
+    [EndpointDescription("Returns the unit price record of one day: the price that was worked out, why it is held, the ways out it takes now, a stated value and the decision. 404 for a day with no record.")]
+    public static async Task<Ok<UnitPriceDto>> GetUnitPriceByDate(ISender sender, Guid id, string date, Guid? tenantId = null)
+    {
+        var item = await sender.Send(new GetUnitPriceByDateQuery(id, date, tenantId));
+        return TypedResults.Ok(item);
+    }
+
+    [EndpointSummary("Release a held unit price")]
+    [EndpointDescription("Publishes the price of the day as it was worked out. Refused when the net asset value of the day is incomplete or gives no price above 0. TenantAdmin only.")]
+    public static async Task<NoContent> ReleaseUnitPrice(ISender sender, Guid id, string date, ReleaseUnitPriceCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("State the net asset value of a held day")]
+    [EndpointDescription("Puts the net asset value a person states, with its reason, on the held price of the day, in place of an earlier one. A second person approves it. TenantAdmin only.")]
+    public static async Task<NoContent> StateUnitPriceValue(ISender sender, Guid id, string date, StateUnitPriceValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Approve a stated value")]
+    [EndpointDescription("Publishes the price of the stated value. Refused for the person who stated it. TenantAdmin only.")]
+    public static async Task<NoContent> ApproveUnitPriceStatedValue(ISender sender, Guid id, string date, ApproveUnitPriceStatedValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw a stated value")]
+    [EndpointDescription("Takes the stated value off the held price of the day. TenantAdmin only.")]
+    public static async Task<NoContent> WithdrawUnitPriceStatedValue(ISender sender, Guid id, string date, WithdrawUnitPriceStatedValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Pass a day over")]
+    [EndpointDescription("Settles the held price of the day with no price: the day never gets one. TenantAdmin only.")]
+    public static async Task<NoContent> PassOverUnitPrice(ISender sender, Guid id, string date, PassOverUnitPriceCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Get the unit register of a managed fund")]
+    [EndpointDescription("Returns a paged list of the accounts that have units of the fund, sorted by customer name, with the units on issue. With date, the register at the end of that day.")]
+    public static async Task<Ok<UnitRegisterDto>> GetUnitRegister(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? date = null, Guid? tenantId = null)
+    {
+        var result = await sender.Send(new GetUnitRegisterQuery(id, page, pageSize, date, tenantId));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("List the lines of the unit register of a managed fund")]
+    [EndpointDescription("Returns a paged list of the issues and cancellations of units, newest day first. Optional filters: accountId and the days from and to, both inclusive.")]
+    public static async Task<Ok<PagedList<UnitRegisterLineDto>>> GetUnitRegisterLines(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        Guid? accountId = null,
+        string? from = null,
+        string? to = null,
+        Guid? tenantId = null)
+    {
+        var result = await sender.Send(new GetUnitRegisterLinesQuery(id, page, pageSize, accountId, from, to, tenantId));
+        return TypedResults.Ok(result);
     }
 }

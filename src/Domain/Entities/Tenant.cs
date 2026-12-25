@@ -6,6 +6,7 @@ using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -373,6 +374,8 @@ public class Tenant : BaseAuditableEntity
     /// <paramref name="lastFinalDay"/>, a reopening to before <paramref name="storedThrough"/> or to none while it is set
     /// (closed-day-valuations R15: the latest valued-through date of the Tenant's External accounts), a reopening without
     /// a note, and a note that is blank or longer than 200. A close does not read <paramref name="storedThrough"/>.
+    /// Fund-units R39: a close on or after the day of <paramref name="unsettledPrice"/> is refused too; a reopening does not
+    /// read it.
     /// </summary>
     public CloseDateChange ChangeCloseDate(
         DateOnly? closedThrough,
@@ -380,7 +383,8 @@ public class Tenant : BaseAuditableEntity
         DateOnly lastFinalDay,
         DateOnly? storedThrough,
         int changedByUserId,
-        DateTimeOffset changedAt)
+        DateTimeOffset changedAt,
+        UnsettledUnitPrice? unsettledPrice = null)
     {
         if (closedThrough == ClosedThrough)
         {
@@ -397,6 +401,14 @@ public class Tenant : BaseAuditableEntity
         }
 
         var kind = ClosedThrough is null || closedThrough > ClosedThrough ? CloseDateChangeKind.Close : CloseDateChangeKind.Reopen;
+
+        // Fund-units R39: the price row of a closed pricing day is always stored before the close.
+        if (kind == CloseDateChangeKind.Close && unsettledPrice is { } price && closedThrough >= price.Day)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                $"The unit price of {price.FundName} is not settled for {Format(price.Day)} yet. The period can be closed through {Format(price.Day.AddDays(-1))}.");
+        }
 
         // Closed-day valuations R15: a stored valuation of an External account relies on its day staying closed.
         if (kind == CloseDateChangeKind.Reopen && storedThrough is { } floor && (closedThrough is not { } to || to < floor))

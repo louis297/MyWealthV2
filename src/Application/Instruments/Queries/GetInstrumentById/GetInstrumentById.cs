@@ -23,6 +23,7 @@ public class GetInstrumentByIdQueryHandler(IApplicationDbContext db, ICurrentUse
         var row = await query.SingleOrDefaultAsync(cancellationToken)
                   ?? throw new NotFoundException("Instrument", request.Id);
 
-        return InstrumentDto.From(row.instrument, row.tenant, connections.For(row.instrument.Symbol)?.Name);
+        var funds = await UnitInstrumentFunds.ReadAsync(db, [row.instrument], cancellationToken);
+        return InstrumentDto.From(row.instrument, row.tenant, connections.For(row.instrument.Symbol)?.Name, funds.Of(row.instrument));
     }
 }

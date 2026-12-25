@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -177,7 +177,7 @@ The rule that distinguishes this slice: a migration batch posts all of its entri
 | ID | Rule |
 | --- | --- |
 | R8 | **Computed totals.** From the entries the platform works out the same four figures as R5: the number of entries; the cash per Account currency; the quantity per Instrument; the cost per instrument quote currency. The **funding total** per currency is the sum of the batch's funding lines in that currency (R12). |
-| R9 | **Issues.** A batch is **valid** when it has no issue. The issues are the rows of the table below, each with its code, the Account, Instrument, currency or total it is about, and a message. A holding of the unit Instrument of a managed fund is the issue `InstrumentIsFundUnit`, so such a batch cannot be submitted or posted ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, not landed). |
+| R9 | **Issues.** A batch is **valid** when it has no issue. The issues are the rows of the table below, each with its code, the Account, Instrument, currency or total it is about, and a message. A holding of the unit Instrument of a managed fund is the issue `InstrumentIsFundUnit`, so such a batch cannot be submitted or posted ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, landed 2026-12-26). |
 | R10 | **Empty account.** An Account is empty when no Transaction has a cash leg or a security leg on it, reversed ones included. This is the condition of posting R19 and holdings R11 for the two opening types. An empty account has no reserved cash, no order and no withdrawal, because each needs cash or a holding. An Active portfolio assignment does not make an account non-empty (R24). |
 | R11 | **When validation runs.** On every read of the batch item while it is `Draft` or `Submitted` (R29), on submit (R17) and on post, there with the Accounts locked (R21). Issues are worked out from the current state and never stored, so a receipt that reaches an account after the batch was submitted shows as `AccountNotEmpty` on the next read and stops the post. |
 
@@ -191,7 +191,7 @@ The rule that distinguishes this slice: a migration batch posts all of its entri
 | `AccountNotEmpty` | Entry | The Account is not empty (R10) |
 | `CashPrecision` | Entry | `cash` has more decimal places than the Account currency's `DecimalPlaces` (posting R8) |
 | `InstrumentInactive` | Holding | The Instrument is disabled (holdings R7) |
-| `InstrumentIsFundUnit` | Holding | The Instrument is the unit of a managed fund: a unit comes into an Account only through a line of the unit register ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, not landed) |
+| `InstrumentIsFundUnit` | Holding | The Instrument is the unit of a managed fund: a unit comes into an Account only through a line of the unit register ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, landed 2026-12-26) |
 | `InstrumentCurrencyMismatch` | Holding | The Instrument's quote currency is not the Account's currency (roadmap D20) |
 | `ControlTotalMismatch` | One total | A control total differs from the computed total; or the entries have a currency or an Instrument with no control total; or a control total above 0 names one the entries do not have. `accountCount` is one total |
 | `FundingMismatch` | One currency | The funding total of a currency differs from the computed cash total of that currency, a currency with funding and no cash included |
@@ -637,4 +637,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R26, §7, §8: a hand `Opening` / `OpeningHoldings` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/opening` and `/opening-holdings` |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R9: the issue `CustomerRestricted`, after `CustomerDisabled`. Accepted, not landed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R7: a line that names a fund account is refused as one that names no Account of the Tenant. R13: a receipt of a fund's bank account funds no batch. Accepted and landed |
-| 2026-12-25 | [fund-units.md](fund-units.md) | R9: a new issue, `InstrumentIsFundUnit`, for a holding of the unit of a managed fund. Accepted, not landed |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R9: a new issue, `InstrumentIsFundUnit`, for a holding of the unit of a managed fund. Accepted, landed 2026-12-26 |

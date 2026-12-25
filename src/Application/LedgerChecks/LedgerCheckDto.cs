@@ -8,10 +8,25 @@ public sealed record LedgerCheckDto(
     LedgerCheckCountsDto Checked,
     bool Agrees,
     IReadOnlyList<LedgerCheckHoldingDto> Holdings,
-    IReadOnlyList<LedgerCheckAccountDto> Accounts);
+    IReadOnlyList<LedgerCheckAccountDto> Accounts,
+    IReadOnlyList<LedgerCheckUnitRegisterDto> UnitRegisters);
 
-/// <summary>How many holdings and how many Accounts were walked.</summary>
-public sealed record LedgerCheckCountsDto(int Holdings, int Accounts);
+/// <summary>How many holdings and how many Accounts were walked, and the unit registers of how many managed funds were
+/// compared with the holdings.</summary>
+public sealed record LedgerCheckCountsDto(int Holdings, int Accounts, int UnitRegisters);
+
+/// <summary>Fund-units R19: an Account whose units on the register of a fund are not the units it holds.</summary>
+public sealed record LedgerCheckUnitRegisterDto(
+    LedgerCheckManagedFundRefDto ManagedFund,
+    LedgerCheckUnitRefDto Instrument,
+    LedgerCheckAccountRefDto Account,
+    decimal RegisterUnits,
+    decimal HoldingQuantity,
+    decimal Difference);
+
+public sealed record LedgerCheckManagedFundRefDto(Guid Id, string Name);
+
+public sealed record LedgerCheckUnitRefDto(Guid Id, string Symbol);
 
 /// <summary>The Account with its owner: <c>customerId</c>, or on a fund account <c>managedFundId</c> and
 /// <c>managedFundName</c> (managed-funds R15).</summary>

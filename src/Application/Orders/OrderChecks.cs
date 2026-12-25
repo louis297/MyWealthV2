@@ -5,6 +5,7 @@ using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Fees.TradeSchedules;
+using MyWealthV2.Application.Instruments;
 using MyWealthV2.Application.MarketData;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Application.Users;
@@ -108,6 +109,8 @@ internal static class OrderChecks
         {
             throw Error("InstrumentId", "Instrument was not found.");
         }
+
+        FundUnitGuard.Refuse(instrument, "InstrumentId");
 
         if (!instrument.IsActive)
         {
