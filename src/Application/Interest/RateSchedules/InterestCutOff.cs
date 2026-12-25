@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Enums;
 
@@ -27,9 +28,8 @@ public static class InterestCutOff
         CancellationToken cancellationToken)
     {
         var codes = currencies.Distinct(StringComparer.Ordinal).ToList();
-        var latest = await db.Accounts.IgnoreQueryFilters()
+        var latest = await db.Accounts.IgnoreQueryFilters().CustodialOfCustomers()
             .Where(account => account.TenantId == tenantId
-                              && account.CustodyMode == CustodyMode.Custodial
                               && account.InterestAccruedThrough != null
                               && codes.Contains(account.Currency))
             .GroupBy(account => account.Currency)

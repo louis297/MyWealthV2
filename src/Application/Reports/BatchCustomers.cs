@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Reports;
@@ -34,9 +35,8 @@ public sealed class BatchCustomers(IApplicationDbContext db)
 
         var closures = db.AccountClosures.IgnoreQueryFilters()
             .Where(closure => closure.TenantId == tenantId && closure.Status == AccountClosureStatus.Completed);
-        var expected = db.Accounts.IgnoreQueryFilters()
+        var expected = db.Accounts.IgnoreQueryFilters().CustodialOfCustomers()
             .Where(account => account.TenantId == tenantId
-                              && account.CustodyMode == CustodyMode.Custodial
                               && account.Created < afterTo
                               && (account.Status != AccountStatus.Closed
                                   || !closures.Any(closure => closure.AccountId == account.Id)

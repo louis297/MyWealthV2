@@ -129,17 +129,7 @@ public class RepairLedgerCommandHandler(
         CancellationToken cancellationToken)
     {
         var accountIds = outcomes.Select(row => row.AccountId).Distinct().ToList();
-        var accounts = await (
-                from account in db.Accounts.IgnoreQueryFilters().AsNoTracking()
-                join customer in db.Users.IgnoreQueryFilters().AsNoTracking() on account.CustomerId equals customer.Id
-                where account.TenantId == tenant.Id && accountIds.Contains(account.Id)
-                select new
-                {
-                    account.Id,
-                    Ref = new LedgerCheckAccountRefDto(
-                        account.PublicId, account.Name, customer.PublicId, account.CustodyMode.ToString(), account.Currency.Trim())
-                })
-            .ToDictionaryAsync(row => row.Id, row => row.Ref, cancellationToken);
+        var accounts = await LedgerAccountRefs.ReadAsync(db, tenant.Id, accountIds, cancellationToken);
         var instrumentIds = outcomes.Select(row => row.InstrumentId).Distinct().ToList();
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == tenant.Id && instrumentIds.Contains(row.Id))

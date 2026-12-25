@@ -13,7 +13,10 @@ public sealed record LedgerCheckDto(
 /// <summary>How many holdings and how many Accounts were walked.</summary>
 public sealed record LedgerCheckCountsDto(int Holdings, int Accounts);
 
-public sealed record LedgerCheckAccountRefDto(Guid Id, string Name, Guid CustomerId, string CustodyMode, string Currency);
+/// <summary>The Account with its owner: <c>customerId</c>, or on a fund account <c>managedFundId</c> and
+/// <c>managedFundName</c> (managed-funds R15).</summary>
+public sealed record LedgerCheckAccountRefDto(
+    Guid Id, string Name, Guid? CustomerId, Guid? ManagedFundId, string? ManagedFundName, string CustodyMode, string Currency);
 
 public sealed record LedgerCheckInstrumentRefDto(Guid Id, string Symbol, string Name, string QuoteCurrency);
 

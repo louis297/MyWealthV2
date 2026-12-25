@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
@@ -90,10 +91,10 @@ public class RunAdvisoryFees(
         return stored;
     }
 
-    /// <summary>R18: the Custodial accounts of the Tenant that are Open and not closing (account-closure R11).</summary>
+    /// <summary>R18: the Custodial accounts of Customers of the Tenant that are Open and not closing (account-closure R11);
+    /// a fund account pays no advisory fee (managed-funds R35).</summary>
     private IQueryable<Account> EligibleAccounts(int tenantId) =>
-        db.Accounts.IgnoreQueryFilters().Where(account => account.TenantId == tenantId
-            && account.CustodyMode == CustodyMode.Custodial
+        db.Accounts.IgnoreQueryFilters().CustodialOfCustomers().Where(account => account.TenantId == tenantId
             && account.Status == AccountStatus.Open
             && !db.AccountClosures.IgnoreQueryFilters().Any(closure =>
                 closure.AccountId == account.Id && closure.Status == AccountClosureStatus.InProgress));

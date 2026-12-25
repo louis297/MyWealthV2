@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
@@ -39,7 +40,7 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
                 await db.LockAccountAsync(account.Id, token);
                 var locked = await db.Accounts.IgnoreQueryFilters()
                     .SingleAsync(row => row.Id == account.Id && row.TenantId == account.TenantId, token);
-                if (locked.CustodyMode != CustodyMode.Custodial)
+                if (!locked.IsCustodialOfCustomer())
                 {
                     return;
                 }

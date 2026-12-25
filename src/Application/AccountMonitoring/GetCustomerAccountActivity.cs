@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -73,8 +74,8 @@ public class GetCustomerAccountActivityQueryHandler(
         var customer = await CustomerScope.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
         var to = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var since = to.AddDays(-364);
-        var custodial = db.Accounts.AsNoTracking()
-            .Where(account => account.CustomerId == customer.Id && account.CustodyMode == CustodyMode.Custodial)
+        var custodial = db.Accounts.AsNoTracking().CustodialOfCustomers()
+            .Where(account => account.CustomerId == customer.Id)
             .Select(account => account.Id);
 
         // §4.3: a deposit by its value date; a reversed one is left out.

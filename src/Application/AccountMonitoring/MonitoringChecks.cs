@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -306,8 +307,8 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
                 from transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking()
                 where transaction.Type != TransactionType.Reversal && transaction.BankReceiptDetail != null
                 from leg in transaction.CashLegs
-                join account in db.Accounts.IgnoreQueryFilters() on leg.AccountId equals account.Id
-                where account.CustomerId == customerId && account.CustodyMode == CustodyMode.Custodial
+                join account in db.Accounts.IgnoreQueryFilters().CustodialOfCustomers() on leg.AccountId equals account.Id
+                where account.CustomerId == customerId
                 select new
                 {
                     transaction.Id,
@@ -336,8 +337,8 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
     {
         var rows = await (
                 from withdrawal in db.Withdrawals.IgnoreQueryFilters().AsNoTracking()
-                join account in db.Accounts.IgnoreQueryFilters() on withdrawal.AccountId equals account.Id
-                where account.CustomerId == customerId && account.CustodyMode == CustodyMode.Custodial
+                join account in db.Accounts.IgnoreQueryFilters().CustodialOfCustomers() on withdrawal.AccountId equals account.Id
+                where account.CustomerId == customerId
                 select new NewWithdrawal(
                     withdrawal.Id, account.Id, account.CustomerId!.Value, withdrawal.RequestedAt, withdrawal.NominatedBankAccountId,
                     withdrawal.Amount, withdrawal.Currency, withdrawal.Status))
@@ -365,11 +366,12 @@ public class MonitoringChecks(IApplicationDbContext db, ICurrencyCatalog currenc
         return new CustomerContext(record, approved, approved?.RiskRatingBand ?? RiskBand.High);
     }
 
-    /// <summary>R16, R17: the new facts of Custodial accounts of the Tenant, recorded at or after <paramref name="since"/>.</summary>
+    /// <summary>R16, R17: the new facts of Custodial accounts of Customers of the Tenant, recorded at or after
+    /// <paramref name="since"/>. A fund account is not monitored (managed-funds R35).</summary>
     private async Task<NewFacts> NewFactsAsync(int tenantId, DateTimeOffset since, CancellationToken cancellationToken)
     {
-        var custodial = db.Accounts.IgnoreQueryFilters().AsNoTracking()
-            .Where(account => account.TenantId == tenantId && account.CustodyMode == CustodyMode.Custodial);
+        var custodial = db.Accounts.IgnoreQueryFilters().AsNoTracking().CustodialOfCustomers()
+            .Where(account => account.TenantId == tenantId);
 
         var deposits = await (
                 from transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking()

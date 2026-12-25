@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
@@ -18,7 +19,7 @@ internal static class NetWorthReader
         CancellationToken cancellationToken)
     {
         var accounts = await (
-            from account in db.Accounts.AsNoTracking()
+            from account in db.Accounts.AsNoTracking().OfCustomers()
             join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
             where account.TenantId == tenantId
                   && account.IsActive

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Interest.Accruals;
@@ -79,11 +80,11 @@ public class RunInterest(
         return stored;
     }
 
-    /// <summary>R20: Open Custodial accounts of the Tenant that are not closing.</summary>
+    /// <summary>R20: Open Custodial accounts of Customers of the Tenant that are not closing; a fund account earns what its
+    /// own bank pays (managed-funds R23, R35).</summary>
     private IQueryable<Account> EligibleAccounts(int tenantId) =>
-        db.Accounts.IgnoreQueryFilters().Where(account =>
+        db.Accounts.IgnoreQueryFilters().CustodialOfCustomers().Where(account =>
             account.TenantId == tenantId
-            && account.CustodyMode == CustodyMode.Custodial
             && account.Status == AccountStatus.Open
             && !db.AccountClosures.IgnoreQueryFilters().Any(closure =>
                 closure.AccountId == account.Id && closure.Status == AccountClosureStatus.InProgress));
