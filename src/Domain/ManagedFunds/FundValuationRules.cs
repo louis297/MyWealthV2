@@ -74,4 +74,8 @@ public static class FundValuationRules
             _ => false
         };
     }
+
+    /// <summary>R11: what the posting of <paramref name="entitlement"/> adds to the cash of the fund account: the gross less
+    /// the foreign tax. No New Zealand tax is taken off, and the imputation credit is not money the fund will receive.</summary>
+    public static decimal DividendAmount(CorporateActionEntitlement entitlement) => throw new NotImplementedException();
 }

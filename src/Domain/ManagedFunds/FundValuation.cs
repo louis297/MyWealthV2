@@ -1,0 +1,113 @@
+using MyWealthV2.Domain.Valuations;
+
+namespace MyWealthV2.Domain.ManagedFunds;
+
+/// <summary>
+/// The net asset value of one managed fund at the end of one UTC day, in the fund's base currency, as the valuation run
+/// stored it (docs/features/fund-valuation.md R2, R19), with its lines, the run that stored it and when. Never changed
+/// after it is stored (R20).
+/// </summary>
+public class FundValuation
+{
+    private readonly List<FundValuationLine> _lines = [];
+
+    private FundValuation()
+    {
+    }
+
+    public long Id { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int ManagedFundId { get; private set; }
+
+    public DateOnly Date { get; private set; }
+
+    public string BaseCurrency { get; private set; } = string.Empty;
+
+    /// <summary>The sum of the values of the <see cref="FundValuationLineStatus.Counted"/> asset lines (R13).</summary>
+    public decimal Assets { get; private set; }
+
+    public decimal Liabilities { get; private set; }
+
+    public decimal NetAssetValue { get; private set; }
+
+    /// <summary>R14: every line is counted, and every stored valuation it read is complete.</summary>
+    public bool Complete { get; private set; }
+
+    public int IncompleteLines { get; private set; }
+
+    public int ValuationRunId { get; private set; }
+
+    public DateTimeOffset ValuedAt { get; private set; }
+
+    public IReadOnlyList<FundValuationLine> Lines => _lines;
+
+    /// <summary>R13, R14, R19: the fund valuation of <paramref name="fund"/> and <paramref name="day"/> from its
+    /// <paramref name="lines"/>, stored by the run <paramref name="runId"/> at <paramref name="at"/>. The only way to build
+    /// one.</summary>
+    public static FundValuation From(
+        ManagedFund fund, DateOnly day, IReadOnlyCollection<FundValuationLine> lines, int runId, DateTimeOffset at)
+    {
+        throw new NotImplementedException();
+    }
+}
+
+/// <summary>One line of a fund valuation (docs/features/fund-valuation.md R8, R11, R12): the row it read, its amount in its
+/// own currency, and its value in the base currency with the rate row it used. The figures of the row it read are not
+/// copied: neither a stored valuation nor the source amounts of an entitlement ever change (R19).</summary>
+public class FundValuationLine
+{
+    private FundValuationLine()
+    {
+    }
+
+    public long Id { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public long FundValuationId { get; private set; }
+
+    public FundValuationLineKind Kind { get; private set; }
+
+    /// <summary>The fund account the line is about.</summary>
+    public int AccountId { get; private set; }
+
+    /// <summary>The stored valuation an <see cref="FundValuationLineKind.Account"/> line read.</summary>
+    public long? StoredValuationId { get; private set; }
+
+    /// <summary>The entitlement a <see cref="FundValuationLineKind.DividendReceivable"/> line read.</summary>
+    public long? CorporateActionEntitlementId { get; private set; }
+
+    public string Currency { get; private set; } = string.Empty;
+
+    public decimal Amount { get; private set; }
+
+    public FundValuationLineStatus Status { get; private set; }
+
+    public decimal? FxRate { get; private set; }
+
+    public DateOnly? FxDate { get; private set; }
+
+    public string? FxSource { get; private set; }
+
+    public decimal? Value { get; private set; }
+
+    public FundValuationLineSide Side => SideOf(Kind);
+
+    /// <summary>R13: the side of a kind.</summary>
+    public static FundValuationLineSide SideOf(FundValuationLineKind kind) => throw new NotImplementedException();
+
+    /// <summary>R8: the line of a fund account: the total of its stored valuation of the day, as stored.</summary>
+    public static FundValuationLine ForAccount(StoredValuation valuation, FundLineFold fold)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R11: the line of a dividend that has gone ex and is not booked, in its quote
+    /// <paramref name="currency"/>.</summary>
+    public static FundValuationLine ForDividend(CorporateActionEntitlement entitlement, string currency, FundLineFold fold)
+    {
+        throw new NotImplementedException();
+    }
+}

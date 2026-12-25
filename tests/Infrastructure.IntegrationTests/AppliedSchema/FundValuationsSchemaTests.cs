@@ -1,4 +1,8 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
+using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Schema;
 using NUnit.Framework;
 using Shouldly;
@@ -177,6 +181,44 @@ public class FundValuationsSchemaTests
             {dividend.Replace("@valuation", "@next", StringComparison.Ordinal)}
             SELECT COUNT(*) FROM [FundValuationLines] WHERE [CorporateActionEntitlementId] = @entitlement;
             """)).ShouldBe(2);
+    }
+
+    [Test]
+    public async Task EfRead_KeepsAFundValuationWithItsLines_TheDayOfTheFund_AndTheCountsOfTheRun()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("FundValuationsEf");
+        await db.ApplyAllAsync();
+        var row = (await db.ReadAsync($"""
+            {World()}{Valuation(complete: 0, incompleteLines: 1)}
+            {Line(currency: "USD", amount: "60.47", fx: Rate, value: "100")}
+            {Line(kind: 1, stored: "NULL", entitlement: "@entitlement", currency: "USD", amount: "1224", status: 1, value: "NULL")}
+            UPDATE [ManagedFunds] SET [ValuedThrough] = '2027-02-03' WHERE [Id] = @fund;
+            UPDATE [ValuationRuns] SET [FundsProcessed] = 5, [FundsFailed] = 1, [FundsWaiting] = 2, [FundDaysValued] = 4, [FundDaysIncomplete] = 3
+            WHERE [Id] = @run;
+            SELECT @valuation, @fund, @run, @account, @stored, @entitlement;
+            """)).Single();
+        var (fundId, runId, accountId) = (Convert.ToInt32(row[1]), Convert.ToInt32(row[2]), Convert.ToInt32(row[3]));
+
+        await using var context = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(db.ConnectionString).Options);
+        var valuation = await context.Set<FundValuation>().IgnoreQueryFilters().AsNoTracking().Include(item => item.Lines).SingleAsync();
+        (valuation.Id, valuation.ManagedFundId, valuation.Date, valuation.BaseCurrency, valuation.ValuationRunId)
+            .ShouldBe(((long)row[0], fundId, new DateOnly(2027, 2, 3), "NZD", runId));
+        (valuation.Assets, valuation.Liabilities, valuation.NetAssetValue, valuation.Complete, valuation.IncompleteLines)
+            .ShouldBe((100m, 0m, 100m, false, 1));
+        var account = valuation.Lines.Single(line => line.Kind == FundValuationLineKind.Account);
+        (account.AccountId, account.StoredValuationId, account.CorporateActionEntitlementId, account.Currency, account.Amount)
+            .ShouldBe((accountId, (long)row[4], null, "USD", 60.47m));
+        (account.Status, account.FxRate, account.FxDate, account.FxSource, account.Value)
+            .ShouldBe((FundValuationLineStatus.Counted, 1.6537m, new DateOnly(2027, 2, 3), "Frankfurter", 100m));
+        var dividend = valuation.Lines.Single(line => line.Kind == FundValuationLineKind.DividendReceivable);
+        (dividend.StoredValuationId, dividend.CorporateActionEntitlementId, dividend.Status, dividend.FxRate, dividend.Value)
+            .ShouldBe((null, (long)row[5], FundValuationLineStatus.NoRate, null, null));
+
+        (await context.Set<ManagedFund>().IgnoreQueryFilters().AsNoTracking().SingleAsync(fund => fund.Id == fundId))
+            .ValuedThrough.ShouldBe(new DateOnly(2027, 2, 3));
+        var run = await context.ValuationRuns.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == runId);
+        (run.FundsProcessed, run.FundsFailed, run.FundsWaiting, run.FundDaysValued, run.FundDaysIncomplete).ShouldBe((5, 1, 2, 4, 3));
     }
 
     /// <summary>§6: no back-fill. A fund and a run that the script met have no day valued and five counts of 0.</summary>

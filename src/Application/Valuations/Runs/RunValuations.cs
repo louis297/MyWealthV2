@@ -75,7 +75,11 @@ public class RunValuations(
 
         db.ClearTrackedChanges();
         var stored = await db.ValuationRuns.IgnoreQueryFilters().SingleAsync(row => row.Id == runId, cancellationToken);
-        stored.Complete(processed, failed, days, incomplete, time.GetUtcNow());
+        stored.Complete(
+            new ValuationRunCounts(
+                processed, failed, days, incomplete,
+                FundsProcessed: 0, FundsFailed: 0, FundsWaiting: 0, FundDaysValued: 0, FundDaysIncomplete: 0),
+            time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         return stored;
     }

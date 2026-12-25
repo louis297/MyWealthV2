@@ -48,6 +48,9 @@ public class ManagedFund : BaseAuditableEntity
         private set { }
     }
 
+    /// <summary>The last UTC day a fund valuation is stored for; <c>null</c> before the first (fund-valuation R6).</summary>
+    public DateOnly? ValuedThrough { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R4, R5: an Open fund with no account. <paramref name="today"/> is the current UTC day.</summary>
@@ -142,6 +145,10 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>R7: nothing changes on an Open fund.</summary>
     public void Reopen() => Status = ManagedFundStatus.Open;
+
+    /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
+    /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund.</summary>
+    public void MarkValued(DateOnly day) => throw new NotImplementedException();
 
     private static void EnsureNotInThePast(DateOnly startDate, DateOnly today)
     {

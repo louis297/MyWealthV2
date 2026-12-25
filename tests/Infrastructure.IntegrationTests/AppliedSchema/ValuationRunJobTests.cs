@@ -9,6 +9,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Valuations.Runs;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Accounts;
 using MyWealthV2.Infrastructure.Data;
@@ -199,7 +200,7 @@ public class ValuationRunJobTests
             {
                 var run = ValuationRun.Start(tenantId, throughDate, trigger, ranByUserId, DateTimeOffset.UtcNow);
                 var failed = tenantId == accountFailureTenant ? 1 : 0;
-                run.Complete(failed, failed, 0, 0, DateTimeOffset.UtcNow);
+                run.Complete(new ValuationRunCounts(failed, failed, 0, 0, 0, 0, 0, 0, 0), DateTimeOffset.UtcNow);
                 return Task.FromResult(run);
             }
 

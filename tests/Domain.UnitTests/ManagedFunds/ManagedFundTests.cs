@@ -7,7 +7,8 @@ using Shouldly;
 
 namespace MyWealthV2.Domain.UnitTests.ManagedFunds;
 
-/// <summary>Managed funds R4, R6, R7 (docs/features/managed-funds.md §4.2, §5).</summary>
+/// <summary>Managed funds R4, R6, R7 (docs/features/managed-funds.md §4.2, §5), and the day a fund is valued through
+/// (fund-valuation R6).</summary>
 public class ManagedFundTests
 {
     private static readonly DateOnly Today = new(2026, 12, 25);
@@ -203,6 +204,37 @@ public class ManagedFundTests
         fund.Reopen();
         fund.Status.ShouldBe(ManagedFundStatus.Open);
         fund.IsActive.ShouldBeTrue();
+    }
+
+    /// <summary>Fund-valuation R6: the start day first, then each day after the last one, without a gap.</summary>
+    [Test]
+    public void MarkValued_TakesTheStartDayFirst_ThenOnlyTheNextDay()
+    {
+        var fund = Opened();
+        fund.ValuedThrough.ShouldBeNull();
+        Should.Throw<DomainException>(() => fund.MarkValued(StartDate.AddDays(-1)));
+        Should.Throw<DomainException>(() => fund.MarkValued(StartDate.AddDays(1)));
+        fund.ValuedThrough.ShouldBeNull();
+
+        fund.MarkValued(StartDate);
+        fund.ValuedThrough.ShouldBe(StartDate);
+
+        Should.Throw<DomainException>(() => fund.MarkValued(StartDate));
+        Should.Throw<DomainException>(() => fund.MarkValued(StartDate.AddDays(2)));
+        fund.MarkValued(StartDate.AddDays(1));
+        fund.ValuedThrough.ShouldBe(StartDate.AddDays(1));
+    }
+
+    /// <summary>Fund-valuation R5: a Closed fund is still valued.</summary>
+    [Test]
+    public void MarkValued_WorksOnAClosedFund()
+    {
+        var fund = Opened();
+        fund.Close(hasOpenAccount: false);
+
+        fund.MarkValued(StartDate);
+
+        fund.ValuedThrough.ShouldBe(StartDate);
     }
 
     private static ManagedFund Opened() =>
