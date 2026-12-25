@@ -402,6 +402,14 @@ public class Tenant : BaseAuditableEntity
 
         var kind = ClosedThrough is null || closedThrough > ClosedThrough ? CloseDateChangeKind.Close : CloseDateChangeKind.Reopen;
 
+        // Fund-units R39: the price row of a closed pricing day is always stored before the close.
+        if (kind == CloseDateChangeKind.Close && unsettledPrice is { } price && closedThrough >= price.Day)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                $"The unit price of {price.FundName} is not settled for {Format(price.Day)} yet. The period can be closed through {Format(price.Day.AddDays(-1))}.");
+        }
+
         // Closed-day valuations R15: a stored valuation of an External account relies on its day staying closed.
         if (kind == CloseDateChangeKind.Reopen && storedThrough is { } floor && (closedThrough is not { } to || to < floor))
         {

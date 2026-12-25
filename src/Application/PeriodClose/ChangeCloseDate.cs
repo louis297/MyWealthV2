@@ -9,6 +9,7 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Valuations;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -63,7 +64,7 @@ public class ChangeCloseDateCommandValidator : AbstractValidator<ChangeCloseDate
 }
 
 /// <summary>
-/// R7–R12 and closed-day-valuations R15, R16: reads the clock once and, under an exclusive lock on the Tenant row,
+/// R7–R12, closed-day-valuations R15, R16 and fund-units R39: reads the clock once and, under an exclusive lock on the Tenant row,
 /// reads the stored-through date, changes the date and adds its record in one database transaction. Two changes at
 /// once run one after the other, each judged against the date it finds.
 /// </summary>
@@ -88,11 +89,19 @@ public class ChangeCloseDateCommandHandler(IApplicationDbContext db, ICurrentUse
             var storedThrough = await db.Accounts.IgnoreQueryFilters()
                 .Where(account => account.TenantId == tenantId && account.CustodyMode == CustodyMode.External)
                 .MaxAsync(account => account.ValuedThrough, token);
+
+            // Fund-units R39: a price that is settled after this read only moves the bound forward.
+            var units = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
+                .Where(fund => fund.TenantId == tenantId && fund.LaunchPrice != null)
+                .ToListAsync(token);
+            var unsettled = units.OrderBy(fund => fund.NextDayToPrice).ThenBy(fund => fund.Id)
+                .Select(fund => new UnsettledUnitPrice(fund.Name, fund.NextDayToPrice))
+                .FirstOrDefault();
             var now = time.GetUtcNow();
             try
             {
                 change = tenant.ChangeCloseDate(
-                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), storedThrough, person, now);
+                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), storedThrough, person, now, unsettled);
             }
             catch (CloseDateChangeException exception)
             {
