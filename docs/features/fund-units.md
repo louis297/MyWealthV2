@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-25
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/reports-roadmap.md
@@ -47,7 +47,7 @@ related:
 
 # Fund units: the unit, the unit register and the unit price
 
-Item **MF3** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 3 of its §9: "the unit, the register and the unit price". It writes the roadmap's **Q1**, **Q8** and **Q10** as rules, the half of **Q12** that is about a price, the setting that **Q7** left to this item, and the points of the item's "Also decide". It builds on [managed-funds.md](managed-funds.md) (MF1) and [fund-valuation.md](fund-valuation.md) (MF2), both accepted on 2026-12-25 and not landed.
+Item **MF3** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 3 of its §9: "the unit, the register and the unit price". It writes the roadmap's **Q1**, **Q8** and **Q10** as rules, the half of **Q12** that is about a price, the setting that **Q7** left to this item, and the points of the item's "Also decide". It builds on [managed-funds.md](managed-funds.md) (MF1) and [fund-valuation.md](fund-valuation.md) (MF2), both accepted on 2026-12-25 and landed.
 
 After MF2 a managed fund has a net asset value for every day. Nothing divides it. A fund cannot be owned in parts, so nobody can come in or go out.
 

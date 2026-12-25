@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-25
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -36,7 +36,7 @@ related:
 
 # Fund valuation: the net asset value of a day
 
-Item **MF2** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 2 of its §9: "the net asset value of a day". It writes the roadmap's **Q6** as rules, refines **Q7**, and answers the points of the item's "Also decide". It builds on [managed-funds.md](managed-funds.md) (MF1, accepted 2026-12-25, not landed).
+Item **MF2** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 2 of its §9: "the net asset value of a day". It writes the roadmap's **Q6** as rules, refines **Q7**, and answers the points of the item's "Also decide". It builds on [managed-funds.md](managed-funds.md) (MF1, accepted and landed 2026-12-25).
 
 After MF1 a managed fund has fund accounts, and each fund account has a stored valuation for every day ([managed-funds.md](managed-funds.md) R34). The fund itself has no figure. A stored valuation is in the account's own currency, and it leaves out what the account has earned and has not been paid ([account-valuation.md](account-valuation.md) R6). That is "a known understatement" in a report. In a price it is an error: people come in and go out at it.
 
@@ -44,9 +44,9 @@ This slice adds the **fund valuation**: for every day of a managed fund, one sto
 
 It is a figure and nothing more. A fund has no units and no price (MF3), nobody deals (MF4), no fee accrues (MF5) and no page shows it (MF6). Nobody writes anything by hand in this slice.
 
-New: the tables `FundValuations` and `FundValuationLines`, one column on `ManagedFunds` and five on `ValuationRuns` (one script); a second step of the valuation run; two routes under `/managed-funds/{id}/valuations`; two glossary terms. No permission, problem code, domain event, outbox event, port, job, queue, AppHost resource or setting. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
+New: the tables `FundValuations` and `FundValuationLines`, one column on `ManagedFunds`, five on `ValuationRuns` and a unique key on `CorporateActionEntitlements` (one script); a second step of the valuation run; two routes under `/managed-funds/{id}/valuations`; two glossary terms. No permission, problem code, domain event, outbox event, port, job, queue, AppHost resource or setting. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-25), not landed.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-25, and with them the answer Q6 of the roadmap, and Q7 as this spec refines it. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-25), landed 2026-12-26.** It is a build contract. Where the code and its tests are: §13. The twenty points of §11 were confirmed as recommended on 2026-12-25, and with them the answer Q6 of the roadmap, and Q7 as this spec refines it. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec says that a figure of the platform is the net asset value of a registered scheme, that the way the platform values assets is the methodology of a fund's governing document, or that a firm which uses it meets the law (roadmap P9). §11 names what was read.
 
@@ -172,7 +172,7 @@ What the example shows:
 | R2 | **Net asset value and fund valuation.** The **net asset value** of a managed fund on a day is the value of the fund's assets less its liabilities at the end of that UTC day, in the fund's base currency ([managed-funds.md](managed-funds.md) R4). A **fund valuation** is the stored record of it for one fund and one day: the day, the base currency, `assets`, `liabilities`, `netAssetValue`, whether it is complete, and its lines. A day is a UTC date and ends at 00:00 UTC of the next ([account-valuation.md](account-valuation.md) R2). The words are **net asset value**, never "NAV" in a field or a label, and **fund valuation**; a *stored valuation* stays the record of one Account (roadmap Q24). |
 | R3 | **One source** (roadmap Q6, P6). A fund valuation reads the stored valuations of the fund's accounts of that day ([valuation-run.md](valuation-run.md) R8), the dividend entitlements of R10 and the stored rate rows of R12. It reads no price, no ledger leg and no `GET /accounts/{id}/valuation`, and it values nothing again. A stored valuation exists only for a day up to the last final day, the platform's UTC date minus 2 days ([valuation-run.md](valuation-run.md) R4), so the net asset value of day `d` is worked out on `d + 2` at the earliest. The wait is what makes every input a row that no longer changes ([market-data-history.md](market-data-history.md) R4). |
 | R4 | **Every calendar day** (refines roadmap Q7). A fund valuation is stored for every UTC calendar day from the fund's first day (R5), whatever the weekday. There is no list of holidays and no setting. On a day with no new close, the stored valuations of the accounts carry the last close inside the age limit ([account-valuation.md](account-valuation.md) R11), and the fund valuation carries what they carry. A **pricing day**, a day whose net asset value becomes a unit price and on which the fund deals, is a setting that the unit of a fund adds with the price, Monday to Friday at the start; this slice has no such word in a field. The word is pricing day because a *valuation day* is the UTC date a valuation is for, and a fund valuation exists for every one ([fund-units.md](fund-units.md) R9, R12; accepted 2026-12-25, not landed). |
-| R5 | **The days of a fund.** The **first day** is the fund's `startDate` ([managed-funds.md](managed-funds.md) R4). The **last day** is the through date of the run (R22). A fund is valued whatever its status: a Closed fund has a row for every day, as a Closed fund account has ([valuation-run.md](valuation-run.md) R3). A day on which the fund has no account yet is stored with no line, `assets` 0 and `complete` `true`. The stored valuations that a fund account has for days before the fund's start day are not read. |
+| R5 | **The days of a fund.** The **first day** is the fund's `startDate` ([managed-funds.md](managed-funds.md) R4), which does not change once a day of the fund is stored ([managed-funds.md](managed-funds.md) R6). The **last day** is the through date of the run (R22). A fund is valued whatever its status: a Closed fund has a row for every day, as a Closed fund account has ([valuation-run.md](valuation-run.md) R3). A day on which the fund has no account yet is stored with no line, `assets` 0 and `complete` `true`. The stored valuations that a fund account has for days before the fund's start day are not read. |
 | R6 | **Valued through.** A fund has `valuedThrough`: the last day a fund valuation is stored for, `null` before the first. The days of a fund are stored in order, without a gap: the next day stored is the day after `valuedThrough`, or the first day when it is `null`. It only moves forward, one day with each fund valuation. So a missing row always means "not valued yet". |
 
 ### 4.3 What a fund valuation counts
@@ -250,13 +250,13 @@ Policies: none new. The reads take `managed-funds.read`.
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `FundValuation` | entity (new, `src/Domain/ManagedFunds`) | `TenantId`, `ManagedFundId`, `Date`, `BaseCurrency`, `Assets`, `Liabilities`, `NetAssetValue`, `Complete`, `IncompleteLines`, `ValuationRunId`, `ValuedAt`, `Lines`. `From(fund, day, lines, runId, at)` works out the totals (R13, R14); there is no other way to build one and no method changes one (R20). `long` id, no audit columns, as `StoredValuation` |
-| `FundValuationLine` | entity (new) | `Kind`, `AccountId`, `StoredValuationId?`, `CorporateActionEntitlementId?`, `Currency`, `Amount`, `Status`, the rate (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, fold)`. `Side` is derived from `Kind` |
+| `FundValuationLine` | entity (new) | `Kind`, `AccountId`, `StoredValuationId?`, `CorporateActionEntitlementId?`, `Currency`, `Amount`, `Status`, the rate (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, currency, fold)`. `Side` is derived from `Kind` |
 | `FundValuationLineKind` | enum (new) | `Account = 0`, `DividendReceivable = 1` |
 | `FundValuationLineSide` | enum (new) | `Asset = 0`, `Liability = 1`. Not stored |
 | `FundValuationLineStatus` | enum (new) | `Counted = 0`, `NoRate = 1`, `StaleRate = 2` |
-| `FundValuationRules` | static (new) | `Fold(amount, currency, baseCurrency, rateRow?, day)` (R12); `ExDay(corporateAction)` and `CountsOn(entitlement, postedAt?, day)` (R10). No I/O |
-| `ManagedFund` | aggregate (existing, MF1) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null` (R6) |
-| `ValuationRun` | aggregate (existing) | Five counts more (R22); `Complete(counts, at)` takes them |
+| `FundValuationRules` | static (new) | `Fold(amount, currency, baseCurrency, decimalPlaces, rateRow?, day)` (R12), on `FxFold.Line`, which folds a holding too; `ExDay(corporateAction)` and `CountsOn(entitlement, exDay, bookedAt?, day)` (R10); `DividendAmount(entitlement)` (R11). No I/O |
+| `ManagedFund` | aggregate (existing, MF1) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null` (R6). `Change` refuses another `StartDate` once it is set (R5) |
+| `ValuationRun` | aggregate (existing) | Five counts more (R22); `Complete(counts, at)` takes a `ValuationRunCounts`, in which failed and waiting funds together are not more than the processed ones |
 | `StoredValuation`, `CorporateActionEntitlement`, `ValuationRules` | existing | No change. `ValuationRules.MaxAgeDays` and `LastFinalDay` are read |
 
 ```text
@@ -297,8 +297,9 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | --- | --- | --- |
 | `ManagedFunds` | alter. Add `ValuedThrough date NULL` | none |
 | `ValuationRuns` | alter. Add `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued`, `FundDaysIncomplete`, each `int NOT NULL DEFAULT 0` | CHECK each `≥ 0`; CHECK `FundDaysIncomplete ≤ FundDaysValued` |
+| `CorporateActionEntitlements` | alter. No column | UQ `(TenantId, Id)`, which the FK of a line needs |
 | `FundValuations` | add (columns below) | PK `Id`. UQ `(ManagedFundId, ValuationDate)`. UQ `(TenantId, Id)`. FK `(TenantId, ManagedFundId)` → `ManagedFunds (TenantId, Id)`, `(TenantId, ValuationRunId)` → `ValuationRuns`, `BaseCurrency` → `Currencies`. Index `(TenantId, ValuationDate)` |
-| `FundValuationLines` | add (columns below) | PK `Id`. FK `(TenantId, FundValuationId)` → `FundValuations (TenantId, Id)`, `(TenantId, AccountId)` → `Accounts`, `(TenantId, StoredValuationId)` → `StoredValuations (TenantId, Id)`, `(TenantId, CorporateActionEntitlementId)` → `CorporateActionEntitlements`, `Currency` → `Currencies`. Unique filtered `(FundValuationId, StoredValuationId)` and `(FundValuationId, CorporateActionEntitlementId)`, each where its second column is not null |
+| `FundValuationLines` | add (columns below) | PK `Id`. FK `(TenantId, FundValuationId)` → `FundValuations (TenantId, Id)`, `(TenantId, AccountId)` → `Accounts`, `(TenantId, StoredValuationId)` → `StoredValuations (TenantId, Id)`, `(TenantId, CorporateActionEntitlementId)` → `CorporateActionEntitlements`, `Currency` → `Currencies`. Unique filtered `(FundValuationId, StoredValuationId)` and `(FundValuationId, CorporateActionEntitlementId)`, each where its second column is not null. Index `(FundValuationId)` for a read of the lines of a day |
 
 `FundValuations`:
 
@@ -327,7 +328,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | Kind | int | no | `FundValuationLineKind`, CHECK 0–1 |
 | AccountId | int | no | The fund account the line is about |
 | StoredValuationId | bigint | yes | Set if and only if `Kind = 0` (CHECK) |
-| CorporateActionEntitlementId | as `CorporateActionEntitlements.Id` | yes | Set if and only if `Kind = 1` (CHECK) |
+| CorporateActionEntitlementId | bigint | yes | Set if and only if `Kind = 1` (CHECK) |
 | Currency | char(3) | no | |
 | Amount | decimal(18,4) | no | CHECK `≥ 0` |
 | Status | int | no | `FundValuationLineStatus`, CHECK 0–2 |
@@ -336,11 +337,11 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | FxSource | nvarchar(50) | yes | As `FxRates.Source` |
 | Value | decimal(18,4) | yes | CHECK `(Status = 0 AND Value IS NOT NULL) OR (Status <> 0 AND Value IS NULL)` |
 
-Every FK is RESTRICT. No back-fill: no fund exists before MF1 lands, and `ValuedThrough` starts `null`. The five new counts of an existing run are 0.
+Every FK is RESTRICT. No back-fill: `ValuedThrough` starts `null`. The five new counts of an existing run are 0.
 
 Size: one `FundValuations` row per fund and day, and one line per fund account and per dividend that waits: about 365 rows and a few times that in lines per fund a year.
 
-Script: `database/schema/0105_fund_valuations.sql`, or the next free number when it is built. It runs after the script of [managed-funds.md](managed-funds.md) §6.
+Script: `database/schema/0105_fund_valuations.sql`.
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -506,19 +507,7 @@ The pages of a valuation run in the Back Office show a run item that now has fiv
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `ManagedFunds`. The change touches the valuation run, so the partition `Valuations` runs with it.
-
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `ManagedFunds/FundValuationRulesTests` | R12: the same currency; an amount of 0 with no rate; `NoRate`; a row 4 days old is fresh and 5 days old is `StaleRate`; the rounding of 1,224.00 × 1.6537 to 2,024.13 and of 252,004.00 × 1.6612 to 418,629.04. R10: the ex day of a `Manual` and of a `Feed` dividend; `Pending`; `Posted` before the end of the day, and at 00:00 UTC of the next; `NotApplied` |
-| Domain.UnitTests | `ManagedFunds/FundValuationTests` | R13, R14: each row of §1.1 from its lines, to the cent; a line with no rate is left out of the totals and makes the day incomplete; an incomplete stored valuation is counted at its total and makes the day incomplete; no line → 0 and complete. `ManagedFund.MarkValued`: only the next day; the start day first |
-| Application.FunctionalTests | `ManagedFunds/FundValuationRunTests` | R5 to R9, R15 to R24: a run stores every day from the start day through the last final day, a Saturday among them; a day before the first account; a Closed fund is valued; a missing stored valuation of one account makes the fund wait and the next run catches up; an incomplete account day is stored and never worked out again; a second run stores nothing; a manual run and a second manual run at the same time store each day once; the five counts of the run; a Tenant with a fund and no Custodial account gets a run; a rate row inserted later changes no stored day |
-| Application.FunctionalTests | `ManagedFunds/FundValuationDividendTests` | R10, R11: a dividend held by the fund is a line from its ex day through the day before its `Dividend` is booked, and on no day is it both a line and cash; the amount has no New Zealand tax and no imputation credit; a `Manual` dividend entered after its ex-date counts from the first day stored after it and changes no stored day; an entitlement of a Customer's account is never a line |
-| Application.FunctionalTests | `ManagedFunds/FundValuationReadTests` | R1, R25 to R28: the series with each filter and its 400s; the item of a day with its lines in order; 404 for a day not stored; each role; no Bearer → 401 not 302; the two-tenant fixture: another Tenant's fund id → 404; `valuedThrough` on the fund item |
-| Application.FunctionalTests | `ManagedFunds/CountedOnceTests` (more cases) | R31: with fund valuations stored, each figure of managed-funds R35 equals the figure without the fund |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/FundValuationsSchemaTests` | The two tables with their keys; the tenant composite keys; one fund valuation per fund and day; the CHECKs on the totals, on `Complete`, on the line's source by kind and on `Value` by `Status`; the defaults of the five counts |
-
-No Simulator.Tests: the simulator does not change. No portal test: no page changes. The new functional fixtures are `[Parallelizable]`.
+The tests are the executable form of §4; §13 says where each part is tested. The feature partition is `ManagedFunds`. The slice changes the valuation run, so the partition `Valuations` runs with it, and those of the features that read a run (`BackOffice`, `AdvisoryFees`). The new functional fixtures are `[Parallelizable]`. The example of §1.1 is in the future and no run values a day that is not final, so its figures are proved to the cent in the domain tests, and the functional tests use past days. There is no test of the simulator or of a portal: neither changes.
 
 ---
 
@@ -614,6 +603,13 @@ Found on 2026-12-25 while the docs of §12 were changed. Each is written into th
 - **The Back Office page of a valuation run** ([valuation-run.md](valuation-run.md) §9) lists the four counts of a run. It ignores the five new ones until MF6, as §9 says.
 - **[compliance-role.md](compliance-role.md) R9 counts nineteen permissions.** Still nineteen: the two reads take `managed-funds.read`.
 
+### Found while building
+
+- **The start day has to stay once a day is stored.** [managed-funds.md](managed-funds.md) R6 fixed it only when the fund has an account, and a fund with no account is valued from its start day (R5). A new start day would have left stored days before it, or a gap after it. `PUT /managed-funds/{id}` now refuses it: 400 `errors.StartDate`, `The start day cannot change once the fund has been valued.`
+- **A run changes the `rowVersion` of a fund.** `MarkValued` writes the fund row, as it does an Account's. An edit that a person started before a run answers 409 `stale_row_version` and has to be read again.
+- **`CorporateActionEntitlements` had no key on `(TenantId, Id)`.** The composite FK of a line needs one (§6).
+- **The unique indexes of a line are filtered, so they do not serve a read of the lines of a day.** A plain index on `FundValuationId` does (§6).
+
 Still open, not this slice:
 
 - The unit, the register and the price; the pricing days; what holds a price back and who releases it: they have a spec, [fund-units.md](fund-units.md) (accepted 2026-12-25, not landed). It says "pricing day" where this spec said "valuation day" for a day a fund is priced on
@@ -627,12 +623,12 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-25). The rows marked "with the code" changed when it landed.
 
 | Doc | Change |
 | --- | --- |
 | [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) | §9 row 2: accepted. MF2: its spec and what it decided. §8: Q6 is written as a rule; Q7 is refined, and its setting moves to MF3. MF3 and MF5: the notes of "Found while writing" on the order inside the run. §11: the two documents that are now held and read |
-| [managed-funds.md](managed-funds.md) | R8 and §8.1: `valuedThrough` on the fund item. R34: the fund valuation is the reader it names. "Still open": the net asset value has a spec. History row |
+| [managed-funds.md](managed-funds.md) | R8 and §8.1: `valuedThrough` on the fund item. R34: the fund valuation is the reader it names. "Still open": the net asset value has a spec. With the code: R6, the start day is fixed once a day is stored. History row |
 | [valuation-run.md](valuation-run.md) | R13: the second step and the five counts. R14: a Tenant with a managed fund gets a run; a failed fund fails the job. R22: the run item. R25: the fund valuation is a reader of the stored valuation of a day. §6: the five columns. History row |
 | [account-valuation.md](account-valuation.md) | R6: for a managed fund the fund valuation counts a dividend that has gone ex; a stored valuation still does not. History row |
 | [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) | Q8 (its §7) and §6: the understatement is closed for a managed fund by this spec, for a dividend; not for an Account of a Customer |
@@ -651,18 +647,22 @@ Each doc was changed in place when this spec was accepted (2026-12-25). The rows
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green. The slice is built after [managed-funds.md](managed-funds.md) has landed.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on the shared `FundWorld` with `FundValuationDb` and `FundDividends`.
 
-1. The fold of a line and which dividends count on a day, in Domain (R10, R12).
-2. `FundValuation` from its lines: the totals and "complete"; `ManagedFund.MarkValued` (R6, R13, R14).
-3. The script and the mapping: the two tables, `ValuedThrough`, the five counts (§6).
-4. Value a fund through a date: the account lines, waiting, an incomplete day, exactly once (R5 to R9, R15 to R21).
-5. The dividend line (R10, R11).
-6. The second step of the valuation run, the daily job and the counts (R22 to R24).
-7. The two reads and `valuedThrough` on the fund item (R1, R25 to R28).
-8. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0105_fund_valuations.sql`; `src/Infrastructure/Data/Configurations/FundValuationConfiguration.cs`, `ManagedFundConfiguration.cs` | integration `AppliedSchema/FundValuationsSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The fold of a line, the ex day and the days a dividend counts (R10 to R12) | `src/Domain/ManagedFunds/FundValuationRules.cs`; `src/Domain/Valuations/FxFold.cs` | unit `ManagedFunds/FundValuationRulesTests.cs` |
+| The lines, the totals and "complete" (R13, R14); the day a fund is valued through (R6) | `src/Domain/ManagedFunds/FundValuation.cs`; `src/Domain/Entities/ManagedFund.cs` | unit `ManagedFunds/FundValuationTests.cs`, `ManagedFunds/ManagedFundTests.cs` |
+| Value a fund through a date (R5 to R9, R15 to R21) | `src/Application/ManagedFunds/Valuations/StoreFundValuations.cs` | functional `FundValuationRunTests.cs` |
+| The dividend line (R10, R11) | the same file | functional `FundValuationDividendTests.cs` |
+| The second step of the run and its counts (R22, R24) | `src/Application/Valuations/Runs/RunValuations.cs`, `ValuationRunDto.cs`; `src/Domain/Entities/ValuationRun.cs`, `src/Domain/Valuations/ValuationRunCounts.cs` | unit `Valuations/ValuationRunTests.cs`; functional `FundValuationRunTests.cs`, `Valuations/GetValuationRunsTests.cs` |
+| The daily job (R23) | `src/Infrastructure/Valuations/ValuationRunJob.cs` | integration `AppliedSchema/ValuationRunJobTests.cs` |
+| The two reads and `valuedThrough` (R1, R25 to R28) | `src/Application/ManagedFunds/Valuations/`, `ManagedFundReader.cs`; `src/Web/Endpoints/ManagedFunds.cs` | functional `FundValuationReadTests.cs` |
+| The start day of a valued fund (R5) | `src/Domain/Entities/ManagedFund.cs` | unit `ManagedFunds/ManagedFundTests.cs`; functional `ManagedFundsTests.cs` |
+| Nothing else changes (R31) | | functional `CountedOnceTests.cs` |
 
 ---
 
@@ -673,3 +673,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | 2026-12-25 | Written, for review. Twenty points wait for confirmation |
 | 2026-12-25 | Accepted. The twenty points of §11 confirmed as recommended, Q6 and Q7 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11 |
 | 2026-12-25 | [fund-units.md](fund-units.md) accepted: R4, R29 and §2, "pricing day" in the place of "valuation day" for a day a fund is priced on. R16, R17: a fund with a unit also waits at a held price, and `MarkValued` holds it. R22: the order of a run is three steps, `fundsWaiting` has two causes, three counts more. "Still open": the unit and the price have a spec. Accepted, not landed |
+| 2026-12-26 | Landed. "Found while building" added to §11: the start day is fixed once a day is stored (R5), a unique key and an index more (§6). §5 has the signatures as built. §10 says what is tested and §13 where; the test plan and the suggested commits they held are gone |

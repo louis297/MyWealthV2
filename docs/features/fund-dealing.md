@@ -4,7 +4,7 @@ status: review
 language: en
 owner: ""
 created: 2026-12-25
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -52,7 +52,7 @@ related:
 
 # Fund dealing: applications and redemptions
 
-Item **MF4** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 4 of its §9: "applications and redemptions". It writes the roadmap's **Q5** and **Q9** as rules and the points of the item's "Also decide", and it answers what the three specs before it left to it: [managed-funds.md](managed-funds.md) (MF1) R2, R20 and R22, [fund-valuation.md](fund-valuation.md) (MF2) R30, and [fund-units.md](fund-units.md) (MF3) R48. All three are accepted (2026-12-25) and not landed.
+Item **MF4** of [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md), step 4 of its §9: "applications and redemptions". It writes the roadmap's **Q5** and **Q9** as rules and the points of the item's "Also decide", and it answers what the three specs before it left to it: [managed-funds.md](managed-funds.md) (MF1) R2, R20 and R22, [fund-valuation.md](fund-valuation.md) (MF2) R30, and [fund-units.md](fund-units.md) (MF3) R48. All three are accepted (2026-12-25); the first two have landed and the third has not.
 
 After MF3 a managed fund has a unit, a price for each pricing day and a unit register. The register is empty: nothing issues a unit, so nobody can come in or go out.
 
