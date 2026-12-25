@@ -317,7 +317,8 @@ public class ManagedFundsTests : TestBase
         (HttpMethod.Post, FundHttp.Path, FundHttp.Body("Another Fund")),
         (HttpMethod.Put, $"{FundHttp.Path}/{fundId}", new { name = "Another Fund", startDate = FundHttp.StartDate, rowVersion }),
         (HttpMethod.Post, $"{FundHttp.Path}/{fundId}/close", new { rowVersion }),
-        (HttpMethod.Post, $"{FundHttp.Path}/{fundId}/reopen", new { rowVersion })
+        (HttpMethod.Post, $"{FundHttp.Path}/{fundId}/reopen", new { rowVersion }),
+        (HttpMethod.Post, $"{FundHttp.Path}/{fundId}/accounts", new { currency = "USD" })
     ];
 
     private sealed record Firm(Tenant Tenant, string AdminToken);

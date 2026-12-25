@@ -1,6 +1,7 @@
 using FluentValidation;
 using MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.CloseManagedFund;
+using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using NUnit.Framework;
@@ -45,6 +46,44 @@ public class ManagedFundValidatorTests
         }).ShouldBe([
             ("TenantId", "TenantId cannot be set."), ("Id", "Id cannot be set."), ("Status", "Status cannot be set."),
             ("IsActive", "IsActive cannot be set.")
+        ], ignoreOrder: true);
+
+    [Test]
+    public void OpenAccount_WithACurrency_AndWithOrWithoutAName_IsValid()
+    {
+        Failures(new OpenFundAccountCommandValidator(), new OpenFundAccountCommand { Currency = "USD" }).ShouldBeEmpty();
+        Failures(new OpenFundAccountCommandValidator(), new OpenFundAccountCommand { Currency = "USD", Name = new string('n', 200) })
+            .ShouldBeEmpty();
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(null)]
+    public void OpenAccount_WithoutACurrency_IsRefused(string? currency) =>
+        Failures(new OpenFundAccountCommandValidator(), new OpenFundAccountCommand { Currency = currency })
+            .Select(row => row.Field).ShouldBe(["Currency"]);
+
+    [Test]
+    public void OpenAccount_WithANameThatIsBlankOrTooLong_IsRefused()
+    {
+        foreach (var name in new[] { "  ", new string('n', 201) })
+        {
+            Failures(new OpenFundAccountCommandValidator(), new OpenFundAccountCommand { Currency = "USD", Name = name })
+                .ShouldBe([("Name", "Name must be 1 to 200 characters.")]);
+        }
+    }
+
+    [Test]
+    public void OpenAccount_WithAFieldTheServerSets_IsRefused() =>
+        Failures(new OpenFundAccountCommandValidator(), new OpenFundAccountCommand
+        {
+            Currency = "USD", TenantId = Guid.NewGuid(), CustomerId = Guid.NewGuid(), Type = "Bank", CustodyMode = "External", Status = "Open",
+            IsActive = true, DepositReference = "K7M3Q9PXB"
+        }).ShouldBe([
+            ("TenantId", "TenantId cannot be set."), ("CustomerId", "CustomerId cannot be set. A fund account has no customer."),
+            ("Type", "Type cannot be set. A fund account is Brokerage."),
+            ("CustodyMode", "CustodyMode cannot be set. A fund account is Custodial."), ("Status", "Status cannot be set."),
+            ("IsActive", "IsActive cannot be set."), ("DepositReference", "DepositReference cannot be set. The server draws it.")
         ], ignoreOrder: true);
 
     [Test]

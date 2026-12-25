@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds;
 using MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.CloseManagedFund;
+using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
@@ -24,6 +26,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPut(ChangeManagedFund, "{id}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(CloseManagedFund, "{id}/close").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(ReopenManagedFund, "{id}/reopen").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(OpenFundAccount, "{id}/accounts").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -80,5 +83,14 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         await sender.Send(command);
         return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Open an account of a managed fund")]
+    [EndpointDescription("Opens the Custodial account of the fund in one currency. The fund needs an active bank account in the currency. TenantAdmin only.")]
+    public static async Task<Created<CreatedAccountDto>> OpenFundAccount(ISender sender, Guid id, OpenFundAccountCommand command)
+    {
+        command.FundId = id;
+        var accountId = await sender.Send(command);
+        return TypedResults.Created($"/accounts/{accountId}", new CreatedAccountDto(accountId));
     }
 }

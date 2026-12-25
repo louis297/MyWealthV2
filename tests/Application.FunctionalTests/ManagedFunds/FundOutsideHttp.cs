@@ -57,29 +57,58 @@ internal static class FundOutsideHttp
             HttpMethod.Post, $"{Path(tenantId, fundId, kind)}/{id}/{(active ? "enable" : "disable")}", systemToken, new { rowVersion });
     }
 
-    /// <summary>A fund of <paramref name="tenantId"/> with an active bank account and an active safekeeping account in
-    /// <paramref name="currency"/>, written straight to the database: what a flow of a Customer must never read.</summary>
-    public static async Task<(ManagedFund Fund, ClientMoneyAccount Bank, SafekeepingAccount Safekeeping)> InsertFundAsync(
-        int tenantId, string currency = "USD", string name = "North Balanced Fund")
+    /// <summary>A fund of <paramref name="tenantId"/> with an active bank account and an active safekeeping account in USD,
+    /// written straight to the database: what a flow of a Customer must never read.</summary>
+    public static Task<ManagedFund> InsertFundAsync(int tenantId) => InsertFundAsync(tenantId, "North Balanced Fund", "USD");
+
+    /// <summary>A fund with an active bank account and an active safekeeping account in each of
+    /// <paramref name="currencies"/>, written straight to the database.</summary>
+    public static async Task<ManagedFund> InsertFundAsync(int tenantId, string name, params string[] currencies)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var catalogCurrency = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == currency);
+        var baseCurrency = await CurrencyAsync(db, currencies.FirstOrDefault() ?? "NZD");
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var fund = ManagedFund.Open(tenantId, name, catalogCurrency, today, null, null, today);
+        var fund = ManagedFund.Open(tenantId, name, baseCurrency, today, null, null, today);
         fund.CreatedBy = "test";
         db.ManagedFunds.Add(fund);
         await db.SaveChangesAsync();
-        var bank = ClientMoneyAccount.Create(
-            tenantId, catalogCurrency, "Harbour Bank", $"Harbour Custody - {name}", ClientMoneyHttp.UniqueNumber(), ClientMoneyHttp.Connection,
-            managedFundId: fund.Id);
-        var safekeeping = SafekeepingAccount.Create(
-            tenantId, catalogCurrency, "Harbour Custody", name, SafekeepingHttp.UniqueNumber(), SafekeepingHttp.Connection,
-            managedFundId: fund.Id);
-        bank.CreatedBy = safekeeping.CreatedBy = "test";
-        db.ClientMoneyAccounts.Add(bank);
-        db.SafekeepingAccounts.Add(safekeeping);
+        foreach (var code in currencies)
+        {
+            var currency = await CurrencyAsync(db, code);
+            var bank = ClientMoneyAccount.Create(
+                tenantId, currency, "Harbour Bank", $"Harbour Custody - {name}", ClientMoneyHttp.UniqueNumber(), ClientMoneyHttp.Connection,
+                managedFundId: fund.Id);
+            var safekeeping = SafekeepingAccount.Create(
+                tenantId, currency, "Harbour Custody", name, SafekeepingHttp.UniqueNumber(), SafekeepingHttp.Connection,
+                managedFundId: fund.Id);
+            bank.CreatedBy = safekeeping.CreatedBy = "test";
+            db.ClientMoneyAccounts.Add(bank);
+            db.SafekeepingAccounts.Add(safekeeping);
+        }
+
         await db.SaveChangesAsync();
-        return (fund, bank, safekeeping);
+        return fund;
     }
+
+    /// <summary>The active bank account of the fund in <paramref name="currency"/>.</summary>
+    public static async Task<ClientMoneyAccount> BankAccountAsync(ManagedFund fund, string currency = "USD")
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.ClientMoneyAccounts.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(row => row.ManagedFundId == fund.Id && row.Currency == currency && row.IsActive);
+    }
+
+    /// <summary>The active safekeeping account of the fund in <paramref name="currency"/>.</summary>
+    public static async Task<SafekeepingAccount> SafekeepingAccountAsync(ManagedFund fund, string currency = "USD")
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(row => row.ManagedFundId == fund.Id && row.Currency == currency && row.IsActive);
+    }
+
+    private static Task<Currency> CurrencyAsync(ApplicationDbContext db, string code) =>
+        db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == code);
 }
