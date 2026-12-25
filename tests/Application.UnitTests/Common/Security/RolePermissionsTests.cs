@@ -460,4 +460,23 @@ public class RolePermissionsTests
             .Where(role => RolePermissions.Has(role, policy, complianceReserved))
             .ToList();
     }
+
+    /// <summary>Managed-funds R1, R2: who reads a fund and who works on one, whether or not the Tenant reserves
+    /// compliance.</summary>
+    [TestCase(UserRole.SystemAdmin, true, false)]
+    [TestCase(UserRole.TenantAdmin, true, true)]
+    [TestCase(UserRole.ComplianceOfficer, true, false)]
+    [TestCase(UserRole.Adviser, false, false)]
+    [TestCase(UserRole.Customer, false, false)]
+    [TestCase(UserRole.SimulatorOperator, false, false)]
+    public void ManagedFunds_AreReadByThreeRoles_AndManagedByTheTenantAdmin(UserRole role, bool reads, bool manages)
+    {
+        Policies.ManagedFundsRead.ShouldBe("managed-funds.read");
+        Policies.ManagedFundsManage.ShouldBe("managed-funds.manage");
+        foreach (var reserved in new[] { false, true })
+        {
+            RolePermissions.Has(role, Policies.ManagedFundsRead, reserved).ShouldBe(reads);
+            RolePermissions.Has(role, Policies.ManagedFundsManage, reserved).ShouldBe(manages);
+        }
+    }
 }

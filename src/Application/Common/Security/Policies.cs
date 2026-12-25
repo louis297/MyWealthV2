@@ -116,4 +116,12 @@ public static class Policies
     /// <summary>Advice-records R2: write a fact find, record and withdraw a risk profile assessment, preview a set of
     /// answers, and write, give, decide on and withdraw an advice record. Held by the TenantAdmin and the Adviser.</summary>
     public const string AdviceManage = "advice.manage";
+
+    /// <summary>Managed-funds R1, R13: read the funds of the Tenant and their accounts. Held by the SystemAdmin, the
+    /// TenantAdmin and the ComplianceOfficer. It is no compliance permission.</summary>
+    public const string ManagedFundsRead = "managed-funds.read";
+
+    /// <summary>Managed-funds R1, R2, R13: open and change a fund, and write on its accounts beside the permission of the
+    /// route. Held by the TenantAdmin only.</summary>
+    public const string ManagedFundsManage = "managed-funds.manage";
 }

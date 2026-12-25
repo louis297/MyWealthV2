@@ -1,0 +1,54 @@
+using System.Text.Json.Serialization;
+
+namespace MyWealthV2.Application.ManagedFunds;
+
+/// <summary>Managed funds R8 (docs/features/managed-funds.md §8.1): a fund as a list item has it.</summary>
+public class ManagedFundDto
+{
+    public required Guid Id { get; init; }
+
+    public required Guid TenantId { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string BaseCurrency { get; init; }
+
+    public required DateOnly StartDate { get; init; }
+
+    public required string? SupervisorName { get; init; }
+
+    public required string? CustodianName { get; init; }
+
+    public required string Status { get; init; }
+
+    public required bool IsActive { get; init; }
+
+    /// <summary>The fund accounts, sorted by currency.</summary>
+    [JsonPropertyOrder(1)]
+    public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }
+
+    [JsonPropertyOrder(4)]
+    public required string RowVersion { get; init; }
+}
+
+/// <summary>The fund read by itself: a list item has no bank account and no safekeeping account (R8).</summary>
+public sealed class ManagedFundDetailDto : ManagedFundDto
+{
+    /// <summary>R17: active and inactive.</summary>
+    [JsonPropertyOrder(2)]
+    public required IReadOnlyList<ManagedFundBankAccountDto> BankAccounts { get; init; }
+
+    /// <summary>R18: active and inactive.</summary>
+    [JsonPropertyOrder(3)]
+    public required IReadOnlyList<ManagedFundSafekeepingAccountDto> SafekeepingAccounts { get; init; }
+}
+
+public sealed record ManagedFundAccountDto(Guid Id, string Currency, string Name, string Status);
+
+public sealed record ManagedFundBankAccountDto(
+    Guid Id, string Currency, string BankName, string AccountName, string AccountNumber, bool IsActive);
+
+public sealed record ManagedFundSafekeepingAccountDto(
+    Guid Id, string Currency, string CustodianName, string AccountName, string AccountNumber, bool IsActive);
+
+public sealed record CreatedManagedFundDto(Guid Id);
