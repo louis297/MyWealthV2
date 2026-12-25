@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
@@ -16,6 +17,7 @@ namespace MyWealthV2.Application.Valuations.Runs;
 public class RunValuations(
     IApplicationDbContext db,
     IStoreAccountValuations store,
+    IStoreFundValuations funds,
     TimeProvider time,
     ILogger<RunValuations> logger) : IRunValuations
 {
@@ -73,6 +75,7 @@ public class RunValuations(
             }
         }
 
+        _ = funds;
         db.ClearTrackedChanges();
         var stored = await db.ValuationRuns.IgnoreQueryFilters().SingleAsync(row => row.Id == runId, cancellationToken);
         stored.Complete(
