@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Docs index
@@ -14,6 +14,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-26 | [Account valuation](features/account-valuation.md) | accepted | features |
+| 2026-12-26 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
+| 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
+| 2026-12-26 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | review | features |
+| 2026-12-26 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
+| 2026-12-26 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
+| 2026-12-26 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-25 | [ADR 0023: An Account may belong to a managed fund, and Custodial accounts fall into custody pools](adr/0023-accounts-of-a-managed-fund.md) | accepted | adr |
@@ -27,7 +36,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-25 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
 | 2026-12-25 | [Account performance](features/account-performance.md) | accepted | features |
-| 2026-12-25 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-25 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-25 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-25 | [Adjustment review](features/adjustment-review.md) | accepted | features |
@@ -41,19 +49,13 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-25 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-12-25 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
-| 2026-12-25 | [A compliance role](features/compliance-role.md) | accepted | features |
-| 2026-12-25 | [Corporate actions](features/corporate-actions.md) | accepted | features |
 | 2026-12-25 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-25 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-25 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-25 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-25 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-25 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
-| 2026-12-25 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
-| 2026-12-25 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | review | features |
-| 2026-12-25 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
-| 2026-12-25 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-25 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [Holdings](features/holdings.md) | accepted | features |
@@ -66,7 +68,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Holding walk and ledger check](features/ledger-check.md) | accepted | features |
 | 2026-12-25 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
 | 2026-12-25 | [Leg accounts](features/leg-accounts.md) | accepted | features |
-| 2026-12-25 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-25 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-25 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
 | 2026-12-25 | [Migration batches](features/migration-batches.md) | accepted | features |
@@ -87,7 +88,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-25 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
 | 2026-12-25 | [Valuation history](features/valuation-history.md) | accepted | features |
-| 2026-12-25 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-25 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-25 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-25 | [Future plans](future-plans.md) | note | . |

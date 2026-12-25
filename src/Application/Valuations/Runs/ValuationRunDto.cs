@@ -11,7 +11,12 @@ public sealed record ValuationRunDto(
     int AccountsProcessed,
     int AccountsFailed,
     int DaysValued,
-    int DaysIncomplete);
+    int DaysIncomplete,
+    int FundsProcessed,
+    int FundsFailed,
+    int FundsWaiting,
+    int FundDaysValued,
+    int FundDaysIncomplete);
 
 public sealed record ValuationRunPersonDto(Guid Id, string Name);
 

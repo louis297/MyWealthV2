@@ -32,7 +32,8 @@ namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 /// <summary>
 /// Managed-funds R34 to R36: a fund account that holds cash and a holding is valued and is in the ledger, and is in no
 /// figure about Customers. One test per row of R35: the figure is read in a Tenant whose fund has no account, then again
-/// with a fund account of fifty times the size, after the same runs, and must be the same.
+/// with a fund account of fifty times the size, after the same runs, and must be the same. The second run also stores the
+/// fund valuations of the fund, which no figure about Customers reads (fund-valuation R31).
 /// </summary>
 [Parallelizable]
 public partial class CountedOnceTests : TestBase
@@ -80,11 +81,12 @@ public partial class CountedOnceTests : TestBase
         await ValuationRunDb.SetCreatedAsync(accountId, First);
     }
 
-    /// <summary>The fund account: 5,000,000.00 and 5,000 units from <see cref="First"/>.</summary>
+    /// <summary>The fund account: 5,000,000.00 and 5,000 units from <see cref="First"/>, the start day of the fund.</summary>
     private static async Task<Guid> AddFundAccountAsync(World world)
     {
         var id = await world.Funds.OpenAsync();
         await FillAsync(id, world.Instrument, 5_000_000m, 5_000m);
+        await FundValuationDb.StartOnAsync(world.Funds.FundId, First);
         return id;
     }
 
@@ -106,6 +108,8 @@ public partial class CountedOnceTests : TestBase
 
         await AddFundAccountAsync(world);
         await RunAsync(world);
+        (await FundValuationDb.StoredAsync(world.Funds.FundId)).ShouldAllBe(row => row.NetAssetValue == 5_100_000m && row.Complete);
+        (await FundValuationDb.ValuedThroughAsync(world.Funds.FundId)).ShouldBe(Last);
 
         (await read()).ShouldBe(without);
     }

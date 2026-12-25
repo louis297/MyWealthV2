@@ -1,0 +1,86 @@
+using System.Text.Json.Serialization;
+using MyWealthV2.Application.Valuations;
+
+namespace MyWealthV2.Application.ManagedFunds.Valuations;
+
+/// <summary>Fund valuation R25 (docs/features/fund-valuation.md §8.1): a day as a list item has it.</summary>
+public sealed record FundValuationSummaryDto(
+    DateOnly Date,
+    string BaseCurrency,
+    decimal Assets,
+    decimal Liabilities,
+    decimal NetAssetValue,
+    bool Complete,
+    int IncompleteLines);
+
+/// <summary>Fund valuation R26: one day with its lines, the run that stored it and when.</summary>
+public sealed record FundValuationDto(
+    Guid ManagedFundId,
+    DateOnly Date,
+    string BaseCurrency,
+    decimal Assets,
+    decimal Liabilities,
+    decimal NetAssetValue,
+    bool Complete,
+    int IncompleteLines,
+    IReadOnlyList<FundValuationLineDto> Lines,
+    Guid RunId,
+    DateTimeOffset ValuedAt);
+
+/// <summary>R26: a line with the fields of its kind; a field of the other kind is left out. <c>fx</c> and <c>value</c> are
+/// always written, <c>null</c> when there is none.</summary>
+public sealed class FundValuationLineDto
+{
+    public required string Kind { get; init; }
+
+    public required string Side { get; init; }
+
+    public required Guid AccountId { get; init; }
+
+    public required string AccountName { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? CorporateActionId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? InstrumentId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Symbol { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? ExDay { get; init; }
+
+    public required string Currency { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? GrossAmount { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? ForeignTax { get; init; }
+
+    public required decimal Amount { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Cash { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? HoldingsValue { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ValuationComplete { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? UnvaluedCount { get; init; }
+
+    public required string Status { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required AccountValuationFxDto? Fx { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required decimal? Value { get; init; }
+}

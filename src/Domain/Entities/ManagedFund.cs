@@ -15,6 +15,7 @@ public class ManagedFund : BaseAuditableEntity
 
     public const string StartDateInThePastMessage = "StartDate cannot be in the past.";
     public const string StartDateFixedMessage = "The start day cannot change once the fund has an account.";
+    public const string StartDateValuedMessage = "The start day cannot change once the fund has been valued.";
     public const string ClosedMessage = "The fund is closed.";
     public const string OpenAccountMessage = "Close the accounts of the fund first.";
 
@@ -47,6 +48,9 @@ public class ManagedFund : BaseAuditableEntity
         get => Status == ManagedFundStatus.Open;
         private set { }
     }
+
+    /// <summary>The last UTC day a fund valuation is stored for; <c>null</c> before the first (fund-valuation R6).</summary>
+    public DateOnly? ValuedThrough { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -85,8 +89,8 @@ public class ManagedFund : BaseAuditableEntity
         };
     }
 
-    /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account, and never
-    /// to a day in the past; a start day left as it is stays valid after it has passed.</summary>
+    /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account and no day of
+    /// it is valued, and never to a day in the past; a start day left as it is stays valid after it has passed.</summary>
     public void Change(
         string name,
         DateOnly startDate,
@@ -104,6 +108,11 @@ public class ManagedFund : BaseAuditableEntity
             if (hasAccount)
             {
                 throw new ManagedFundStartDateException(StartDateFixedMessage);
+            }
+
+            if (ValuedThrough is not null)
+            {
+                throw new ManagedFundStartDateException(StartDateValuedMessage);
             }
 
             EnsureNotInThePast(startDate, today);
@@ -142,6 +151,18 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>R7: nothing changes on an Open fund.</summary>
     public void Reopen() => Status = ManagedFundStatus.Open;
+
+    /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
+    /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund.</summary>
+    public void MarkValued(DateOnly day)
+    {
+        if (day != (ValuedThrough?.AddDays(1) ?? StartDate))
+        {
+            throw new DomainException("A managed fund is valued one day at a time, from its start day, the day after the last one stored.");
+        }
+
+        ValuedThrough = day;
+    }
 
     private static void EnsureNotInThePast(DateOnly startDate, DateOnly today)
     {

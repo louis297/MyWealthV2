@@ -1,0 +1,21 @@
+using MyWealthV2.Domain.Entities;
+
+namespace MyWealthV2.Application.ManagedFunds.Valuations;
+
+/// <summary>The one place a fund valuation is stored (docs/features/fund-valuation.md §7).</summary>
+public interface IStoreFundValuations
+{
+    /// <summary>R5, R6, R15 to R21: values and stores <paramref name="fund"/> for each day after its valued-through date, or
+    /// from its start day, up to <paramref name="throughDate"/>, one database transaction per day. The fund waits at a day
+    /// for which an account has no stored valuation. A failure stops the fund at that day and is returned, not
+    /// thrown.</summary>
+    Task<StoredFundDays> ValueThroughAsync(ManagedFund fund, DateOnly throughDate, ValuationRun run, CancellationToken cancellationToken);
+}
+
+/// <summary>What <see cref="IStoreFundValuations.ValueThroughAsync"/> did for one fund: whether it had a day to value, the
+/// days it stored and how many of them were incomplete, the day it waits at, and the day and error it stopped at.</summary>
+public sealed record StoredFundDays(
+    bool HadDays, int Valued, int Incomplete, DateOnly? WaitsAt = null, DateOnly? FailedDay = null, Exception? Failure = null)
+{
+    public static readonly StoredFundDays None = new(false, 0, 0);
+}

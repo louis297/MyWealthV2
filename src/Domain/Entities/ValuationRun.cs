@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Valuations;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -33,6 +35,20 @@ public class ValuationRun : BaseAuditableEntity
 
     public int DaysIncomplete { get; private set; }
 
+    /// <summary>The managed funds that had at least one day to value, a failed or a waiting one included (fund-valuation
+    /// R22).</summary>
+    public int FundsProcessed { get; private set; }
+
+    public int FundsFailed { get; private set; }
+
+    /// <summary>The managed funds that stopped at a day for which an account has no stored valuation (fund-valuation
+    /// R16).</summary>
+    public int FundsWaiting { get; private set; }
+
+    public int FundDaysValued { get; private set; }
+
+    public int FundDaysIncomplete { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
@@ -62,24 +78,33 @@ public class ValuationRun : BaseAuditableEntity
         };
     }
 
-    /// <summary>R13: the run ended with these counts; once.</summary>
-    public void Complete(int accountsProcessed, int accountsFailed, int daysValued, int daysIncomplete, DateTimeOffset completedAt)
+    /// <summary>R13 and fund-valuation R22: the run ended with these counts; once.</summary>
+    public void Complete(ValuationRunCounts counts, DateTimeOffset completedAt)
     {
+        ArgumentNullException.ThrowIfNull(counts);
         if (CompletedAt is not null)
         {
             throw new DomainException("A valuation run ends once.");
         }
 
-        if (accountsProcessed < 0 || accountsFailed < 0 || daysValued < 0 || daysIncomplete < 0
-            || accountsFailed > accountsProcessed || daysIncomplete > daysValued)
+        if (counts.AccountsProcessed < 0 || counts.AccountsFailed < 0 || counts.DaysValued < 0 || counts.DaysIncomplete < 0
+            || counts.AccountsFailed > counts.AccountsProcessed || counts.DaysIncomplete > counts.DaysValued
+            || counts.FundsProcessed < 0 || counts.FundsFailed < 0 || counts.FundsWaiting < 0
+            || counts.FundDaysValued < 0 || counts.FundDaysIncomplete < 0
+            || counts.FundsFailed + counts.FundsWaiting > counts.FundsProcessed || counts.FundDaysIncomplete > counts.FundDaysValued)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
 
-        AccountsProcessed = accountsProcessed;
-        AccountsFailed = accountsFailed;
-        DaysValued = daysValued;
-        DaysIncomplete = daysIncomplete;
+        AccountsProcessed = counts.AccountsProcessed;
+        AccountsFailed = counts.AccountsFailed;
+        DaysValued = counts.DaysValued;
+        DaysIncomplete = counts.DaysIncomplete;
+        FundsProcessed = counts.FundsProcessed;
+        FundsFailed = counts.FundsFailed;
+        FundsWaiting = counts.FundsWaiting;
+        FundDaysValued = counts.FundDaysValued;
+        FundDaysIncomplete = counts.FundDaysIncomplete;
         CompletedAt = completedAt;
     }
 }

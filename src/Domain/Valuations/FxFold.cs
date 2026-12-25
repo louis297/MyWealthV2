@@ -25,7 +25,7 @@ public static class FxFold
     {
         var lines = totals
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
-            .Select(entry => Line(entry.Key, entry.Value, reportingCurrency, decimalPlaces, rates, day))
+            .Select(entry => Line(entry.Key, entry.Value, reportingCurrency, decimalPlaces, rates.GetValueOrDefault(entry.Key), day))
             .ToList();
         var total = lines.Where(line => line.Status == FoldLineStatus.Folded).Sum(line => line.Value!.Value);
         return new FoldedTotal(reportingCurrency, lines, total, lines.All(line => line.Status == FoldLineStatus.Folded));
@@ -50,20 +50,17 @@ public static class FxFold
             : value;
     }
 
-    private static FoldLine Line(
-        string currency,
-        decimal total,
-        string reportingCurrency,
-        int decimalPlaces,
-        IReadOnlyDictionary<string, StoredRate> rates,
-        DateOnly day)
+    /// <summary>The fold of one amount: <paramref name="total"/> in <paramref name="currency"/>, with the stored row of the
+    /// directed pair into the reporting currency as of <paramref name="day"/>, or none.</summary>
+    public static FoldLine Line(
+        string currency, decimal total, string reportingCurrency, int decimalPlaces, StoredRate? rate, DateOnly day)
     {
         if (currency == reportingCurrency)
         {
             return new FoldLine(currency, total, FoldLineStatus.Folded, null, total);
         }
 
-        if (!rates.TryGetValue(currency, out var rate))
+        if (rate is null)
         {
             return new FoldLine(currency, total, FoldLineStatus.NoRate, null, null);
         }

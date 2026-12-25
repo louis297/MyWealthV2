@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -219,6 +220,23 @@ public class ManagedFundsTests : TestBase
             "StartDate",
             "The start day cannot change once the fund has an account.");
         (await ChangeAsync(firm, fundId, "North Growth Fund", FundHttp.StartDate, rowVersion)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>The fund has no account and is valued from its start day all the same (fund-valuation R5).</summary>
+    [Test]
+    public async Task Change_OfTheStartDay_IsRefusedOnceTheFundIsValued()
+    {
+        var firm = await FirmAsync("fund-start-valued");
+        var fundId = await FundHttp.OpenAsync(firm.AdminToken);
+        await FundValuationDb.StartOnAsync(fundId, FundValuationDb.Last);
+        await ValuationRunDb.RunAsync(firm.Tenant.Id, FundValuationDb.Last);
+        var rowVersion = await FundHttp.RowVersionAsync(firm.AdminToken, fundId);
+
+        await FundHttp.ShouldRefuseAsync(
+            await ChangeAsync(firm, fundId, "North Balanced Fund", FundHttp.StartDate, rowVersion),
+            "StartDate",
+            "The start day cannot change once the fund has been valued.");
+        (await ChangeAsync(firm, fundId, "North Growth Fund", FundValuationDb.Last, rowVersion)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
     [Test]
