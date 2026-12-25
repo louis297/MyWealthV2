@@ -123,7 +123,8 @@ public class RunValuations(
         stored.Complete(
             new ValuationRunCounts(
                 processed, failed, days, incomplete,
-                fundsProcessed, fundsFailed, fundsWaiting, fundDays, fundDaysIncomplete),
+                fundsProcessed, fundsFailed, fundsWaiting, fundDays, fundDaysIncomplete,
+                AccountsWaiting: 0, UnitPricesPublished: 0, UnitPricesHeld: 0),
             time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         return stored;

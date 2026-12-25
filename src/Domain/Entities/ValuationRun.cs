@@ -42,12 +42,22 @@ public class ValuationRun : BaseAuditableEntity
     public int FundsFailed { get; private set; }
 
     /// <summary>The managed funds that stopped at a day for which an account has no stored valuation (fund-valuation
-    /// R16).</summary>
+    /// R16), or because the price of the day before is held (fund-units R35).</summary>
     public int FundsWaiting { get; private set; }
 
     public int FundDaysValued { get; private set; }
 
     public int FundDaysIncomplete { get; private set; }
+
+    /// <summary>The Accounts that stopped at a day because they hold a unit whose price of that day is not settled (fund-units
+    /// R36).</summary>
+    public int AccountsWaiting { get; private set; }
+
+    /// <summary>The unit prices the run worked out and published (fund-units R37).</summary>
+    public int UnitPricesPublished { get; private set; }
+
+    /// <summary>The unit prices the run worked out and held back (fund-units R37).</summary>
+    public int UnitPricesHeld { get; private set; }
 
     public static ValuationRun Start(
         int tenantId,

@@ -133,6 +133,22 @@ public class AccountValuationStatusTests
         line.Status.ShouldBe(ValuationLineStatus.StalePrice);
     }
 
+    /// <summary>Fund-units R40: a unit of a managed fund has 6 days; its rate, and the price of another Instrument, keep
+    /// 4.</summary>
+    [TestCase(-6, 0, true, ValuationLineStatus.Valued)]
+    [TestCase(-7, 0, true, ValuationLineStatus.StalePrice)]
+    [TestCase(-6, -5, true, ValuationLineStatus.StaleRate)]
+    [TestCase(-5, 0, false, ValuationLineStatus.StalePrice)]
+    public void TheAgeLimitOfAUnitPrice_IsItsOwn(int priceDay, int rateDay, bool isUnit, ValuationLineStatus expected)
+    {
+        var line = AccountValuation.Compute(
+            new AccountPosition(Today, 0m, [new PositionLine(7, 5m)]), "NZD", DecimalPlaces,
+            new Dictionary<int, StoredPrice> { [7] = PriceOn(priceDay) }, new Dictionary<string, StoredRate> { ["USD"] = RateOn(rateDay) }, [],
+            new HashSet<int> { isUnit ? 7 : 8 }).Lines.Single();
+
+        line.Status.ShouldBe(expected);
+    }
+
     [Test]
     public void TheLinesThatAreValued_StillAddUp_WhenAnotherIsNot()
     {

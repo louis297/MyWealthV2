@@ -8,6 +8,10 @@ public static class ValuationRules
     /// fx-conversions R10.</summary>
     public const int MaxAgeDays = 4;
 
+    /// <summary>Fund-units R40: the most calendar days the price row of a unit of a managed fund may be older than the day. It
+    /// is published two days after its day.</summary>
+    public const int UnitPriceMaxAgeDays = 6;
+
     /// <summary>True when <paramref name="day"/> minus <paramref name="asOfDate"/> is at most
     /// <see cref="MaxAgeDays"/>.</summary>
     public static bool IsFresh(DateOnly asOfDate, DateOnly day) => day.DayNumber - asOfDate.DayNumber <= MaxAgeDays;

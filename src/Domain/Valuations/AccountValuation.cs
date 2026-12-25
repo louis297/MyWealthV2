@@ -21,7 +21,8 @@ public sealed record AccountValuation(
     /// Values <paramref name="position"/> in <paramref name="accountCurrency"/>. <paramref name="prices"/> holds the
     /// price row read for each Instrument (none: no row on or before the day); <paramref name="rates"/> holds the
     /// rate row read for each quote currency other than the Account's (none: no row of the pair);
-    /// <paramref name="decimalPlaces"/> gives the decimal places of each currency.
+    /// <paramref name="decimalPlaces"/> gives the decimal places of each currency. <paramref name="fundUnits"/> are the
+    /// Instruments that are the unit of a managed fund, whose price has an age limit of its own (fund-units R40).
     /// </summary>
     public static AccountValuation Compute(
         AccountPosition position,
@@ -29,7 +30,8 @@ public sealed record AccountValuation(
         IReadOnlyDictionary<string, int> decimalPlaces,
         IReadOnlyDictionary<int, StoredPrice> prices,
         IReadOnlyDictionary<string, StoredRate> rates,
-        IReadOnlyList<BasisChange> basisChanges)
+        IReadOnlyList<BasisChange> basisChanges,
+        IReadOnlySet<int>? fundUnits = null)
     {
         var currency = Code(accountCurrency);
         var lines = position.Lines

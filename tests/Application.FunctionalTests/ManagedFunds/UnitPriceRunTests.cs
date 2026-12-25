@@ -1,3 +1,5 @@
+using System.Net;
+using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.ManagedFunds;
 using static MyWealthV2.Application.FunctionalTests.ManagedFunds.FundUnitWorld;
@@ -5,8 +7,8 @@ using static MyWealthV2.Application.FunctionalTests.ManagedFunds.FundValuationDb
 
 namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 
-/// <summary>Fund units R20 to R27, R33 and R35 (docs/features/fund-units.md): the valuation run prices the unit of a managed
-/// fund on each pricing day, right after the fund valuation of the day.</summary>
+/// <summary>Fund units R20 to R27 and R33 to R38 (docs/features/fund-units.md): the valuation run prices the unit of a managed
+/// fund on each pricing day, right after the fund valuation of the day and before the accounts that hold it are valued.</summary>
 [Parallelizable]
 public class UnitPriceRunTests : TestBase
 {
@@ -189,5 +191,53 @@ public class UnitPriceRunTests : TestBase
 
         Counts(await world.RunAsync(2)).ShouldBe((1, 0, 0, 2, 0));
         (await FundUnitDb.PriceRowsAsync(world.FundId)).Select(row => row.AsOfDate).ShouldBe([Monday, Day(1), Day(2)]);
+    }
+
+    /// <summary>R34, R36, R37: the funds are priced before the accounts that hold their units are valued, and only those wait
+    /// for a held price.</summary>
+    [Test]
+    public async Task AnAccountThatHoldsUnits_IsValuedAtThePriceOfTheDay_InTheSameRun_AndWaitsForAHeldOne()
+    {
+        var world = await FundUnitWorld.CreateAsync();
+        var holder = await world.LaunchAsync();
+        var other = await world.OpenHolderAsync("Cash only");
+        await world.ChangeAsync(1, 4_180m);
+        await world.ChangeAsync(2, 60_000m);
+
+        var run = await world.RunAsync(3);
+
+        var stored = (await ValuationRunDb.StoredAsync(holder)).ShouldHaveSingleItem();
+        (stored.Date, stored.Total, stored.Complete).ShouldBe((Day(1), 1_004_200m, true));
+        var line = stored.Lines.ShouldHaveSingleItem();
+        (line.PriceAmount, line.PriceDate, line.PriceSource).ShouldBe((1.0042m, Day(1), "UnitPrice"));
+        (await ValuationRunDb.ValuedThroughAsync(holder)).ShouldBe(Day(1));
+        (await ValuationRunDb.ValuedThroughAsync(other)).ShouldBe(Day(3));
+
+        // The fund account, the holder and the other account; the fund stored two days and waits at the third.
+        (run.AccountsProcessed, run.AccountsFailed, run.AccountsWaiting, run.DaysValued).ShouldBe((3, 0, 1, 7));
+        Counts(run).ShouldBe((1, 0, 1, 2, 0));
+        (run.UnitPricesPublished, run.UnitPricesHeld).ShouldBe((1, 1));
+        var item = await FundHttp.JsonAsync(
+            await TenantHttp.Send(HttpMethod.Get, $"/valuation-runs/{run.PublicId}", world.Admin), HttpStatusCode.OK);
+        new[] { "accountsWaiting", "unitPricesPublished", "unitPricesHeld" }
+            .Select(field => item.TryGetProperty(field, out var count) ? count.GetInt32() : -1).ShouldBe([1, 1, 1]);
+
+        // The next run finds the price still held, and the holder with no day to store.
+        var again = await world.RunAsync(3);
+        (again.AccountsWaiting, again.DaysValued, again.UnitPricesHeld).ShouldBe((1, 0, 0));
+    }
+
+    /// <summary>R27, R36, R40: on a day with no price of its own a unit is valued at the last one, up to 6 days old.</summary>
+    [Test]
+    public async Task ADayThatIsNotAPricingDay_ValuesTheUnitsAtTheLastPrice()
+    {
+        var world = await FundUnitWorld.CreateAsync(settings: new { pricingWeekdays = new[] { "Monday" } });
+        var holder = await world.LaunchAsync();
+
+        (await world.RunAsync(6)).AccountsWaiting.ShouldBe(0);
+
+        var stored = await ValuationRunDb.StoredAsync(holder);
+        stored.Select(row => (row.Date, row.Total, row.Complete)).ShouldBe(Enumerable.Range(1, 6).Select(day => (Day(day), 1_000_000m, true)));
+        stored.ShouldAllBe(row => row.Lines[0].PriceDate == Monday);
     }
 }
