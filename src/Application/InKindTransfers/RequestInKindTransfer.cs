@@ -187,7 +187,7 @@ public class RequestInKindTransferCommandHandler(
         }
 
         // R22: the Account is in scope, or the whole command is 404.
-        var accountId = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var accountId = await AccountScope.Writable(db, currentUser).AsNoTracking()
                             .Where(row => row.PublicId == request.AccountId)
                             .Select(row => (int?)row.Id)
                             .SingleOrDefaultAsync(cancellationToken)
@@ -199,6 +199,11 @@ public class RequestInKindTransferCommandHandler(
         if (account.CustodyMode != CustodyMode.Custodial)
         {
             throw InKindTransferRules.Error(nameof(RequestInKindTransferCommand.AccountId), InKindTransferRules.NotCustodialMessage);
+        }
+
+        if (account.IsFundAccount)
+        {
+            throw InKindTransferRules.Error(nameof(RequestInKindTransferCommand.AccountId), InKindTransferRules.FundAccountMessage);
         }
 
         await InKindTransferRules.EnsureAccountTakesTransfersAsync(db, account, cancellationToken);

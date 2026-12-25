@@ -8,6 +8,7 @@ public interface IApplicationDbContext
 
     DbSet<Tenant> Tenants { get; }
 
+    DbSet<ManagedFund> ManagedFunds { get; }
     DbSet<ClientMoneyAccount> ClientMoneyAccounts { get; }
 
     DbSet<BankFeedCursor> BankFeedCursors { get; }
@@ -241,6 +242,11 @@ public interface IApplicationDbContext
     /// <summary>Portfolios R33: an update lock on the Portfolio row, held to the end of the database transaction, so that no
     /// account is assigned a portfolio while it is disabled. Taken before the lock of any Account.</summary>
     Task LockPortfolioAsync(int portfolioId, CancellationToken cancellationToken);
+
+    /// <summary>Managed funds R7, R12, R14: an update lock on the managed fund's row, held to the end of the database
+    /// transaction, so that no account of the fund is opened or reopened while the fund is closed. Taken before the lock of
+    /// any Account.</summary>
+    Task LockManagedFundAsync(int managedFundId, CancellationToken cancellationToken);
 
     /// <summary>Period-close R12, R15 and closed-day-valuations R16: an exclusive lock on the Tenant row, held to the end
     /// of the database transaction, so that two changes of the close date run one after the other, and an entry or a

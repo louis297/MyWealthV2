@@ -3,8 +3,9 @@ title: "ADR 0020: Custody mode on the Account"
 status: accepted
 language: en
 date: 2026-11-17
-updated: 2026-12-15
+updated: 2026-12-25
 related:
+  - 0023-accounts-of-a-managed-fund.md
   - 0011-ledger-cash-holdings-reversal.md
   - 0005-shared-database-tenantid-isolation.md
   - ../features/account-custody-mode.md
@@ -86,4 +87,5 @@ The first slice adds the attribute only: [features/account-custody-mode.md](../f
 - Net worth, the two reports and the portals showing the two modes as two groups (the read-model change of the Consequences): [features/custody-mode-grouping.md](../features/custody-mode-grouping.md), accepted 2026-11-18 and landed 2026-11-19. This ADR does not change.
 - The legal structure of the holder (the last line of the Consequences): [features/due-diligence-records.md](../features/due-diligence-records.md) R5, accepted 2026-12-12, landed 2026-12-12. It is `holderKind` on the due diligence record of a Customer, with `Individual` open and `Company` and `Trust` reserved; it is not on the Account. This ADR does not change.
 - The kinds of holder `Company` and `Trust`: [features/due-diligence-entities.md](../features/due-diligence-entities.md) R4 to R6, accepted 2026-12-15, landed 2026-12-15. Both are open on the due diligence record, with the Customer party as an entity and related parties behind it; joint holders are still not a kind. The kind is fixed once the record has a decision. This ADR does not change.
+- Who owns an Account, a second dimension beside the custody mode: [ADR 0023](0023-accounts-of-a-managed-fund.md), accepted 2026-12-25 with [features/managed-funds.md](../features/managed-funds.md) (accepted and landed 2026-12-25). An Account belongs to a Customer or to a managed fund, and a fund account is `Custodial`. On a fund account `Custodial` says where the numbers come from and which controls apply, as here; it does not say that the firm holds the assets. This ADR does not change.
 - Related ADRs: 0011 (account container, item 6), 0005 (tenancy)

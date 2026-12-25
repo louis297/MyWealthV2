@@ -1,0 +1,35 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using MyWealthV2.Domain.Entities;
+
+namespace MyWealthV2.Infrastructure.Data.Configurations;
+
+/// <summary>Managed funds §6: a managed fund of a Tenant (script 0104).</summary>
+public class ManagedFundConfiguration : IEntityTypeConfiguration<ManagedFund>
+{
+    public void Configure(EntityTypeBuilder<ManagedFund> builder)
+    {
+        builder.ToTable("ManagedFunds");
+        builder.Property(fund => fund.PublicId).IsRequired();
+        builder.Property(fund => fund.Name).HasMaxLength(ManagedFund.NameMaxLength).IsRequired();
+        builder.Property(fund => fund.BaseCurrency).HasColumnType("char(3)").IsFixedLength().IsRequired();
+        builder.Property(fund => fund.SupervisorName).HasMaxLength(ManagedFund.SupervisorNameMaxLength);
+        builder.Property(fund => fund.CustodianName).HasMaxLength(ManagedFund.CustodianNameMaxLength);
+        builder.Property(fund => fund.IsActive)
+            .HasComputedColumnSql(
+                "ISNULL(CAST(CASE WHEN [Status] = 0 THEN 1 ELSE 0 END AS bit), 0)",
+                stored: true);
+        builder.Property(fund => fund.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(fund => fund.RowVersion).IsRowVersion();
+        builder.HasIndex(fund => fund.PublicId).IsUnique();
+        builder.HasIndex(fund => new { fund.TenantId, fund.Name }).IsUnique();
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(fund => fund.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Currency>()
+            .WithMany()
+            .HasForeignKey(fund => fund.BaseCurrency)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

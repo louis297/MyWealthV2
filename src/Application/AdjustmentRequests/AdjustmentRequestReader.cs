@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Domain.Entities;
@@ -7,11 +8,12 @@ namespace MyWealthV2.Application.AdjustmentRequests;
 /// <summary>Scope and item of adjustment requests (adjustment-review R1, R19).</summary>
 internal static class AdjustmentRequestReader
 {
-    /// <summary>R1: the requests of the caller's Tenant.</summary>
+    /// <summary>R1: the requests of the caller's Tenant, on the Accounts the caller may read (managed-funds R13).</summary>
     public static IQueryable<AdjustmentRequest> Scope(IApplicationDbContext db, ICurrentUser currentUser)
     {
         var tenantId = currentUser.TenantId;
-        return db.AdjustmentRequests.Where(row => row.TenantId == tenantId);
+        var accounts = AccountScope.Readable(db, currentUser);
+        return db.AdjustmentRequests.Where(row => row.TenantId == tenantId && accounts.Any(account => account.Id == row.AccountId));
     }
 
     public static async Task<List<AdjustmentRequestDto>> ToDtosAsync(
@@ -25,12 +27,9 @@ internal static class AdjustmentRequestReader
             .ToList();
         var transactionIds = rows.Where(row => row.TransactionId is not null).Select(row => row.TransactionId!.Value).ToList();
 
-        var accounts = await (
-                from account in db.Accounts.AsNoTracking()
-                join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
-                where accountIds.Contains(account.Id)
-                select new { account.Id, account.PublicId, account.Currency, CustomerPublicId = customer.PublicId })
-            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var accounts = await OwnedAccount.Query(db).AsNoTracking()
+            .Where(row => accountIds.Contains(row.Account.Id))
+            .ToDictionaryAsync(row => row.Account.Id, cancellationToken);
         var instruments = await db.Instruments.AsNoTracking()
             .Where(row => instrumentIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, cancellationToken);
@@ -48,13 +47,15 @@ internal static class AdjustmentRequestReader
             return new AdjustmentRequestDto
             {
                 Id = row.PublicId,
-                AccountId = account.PublicId,
-                CustomerId = account.CustomerPublicId,
+                AccountId = account.Account.PublicId,
+                CustomerId = account.Customer?.PublicId,
+                ManagedFundId = account.Fund?.PublicId,
+                ManagedFundName = account.Fund?.Name,
                 Reason = row.Reason.ToString(),
                 Memo = row.Memo,
                 Reference = row.Reference,
                 Amount = row.CashAmount,
-                Currency = account.Currency.Trim(),
+                Currency = account.Account.Currency.Trim(),
                 Security = instrument is null
                     ? null
                     : new AdjustmentRequestSecurityDto

@@ -32,9 +32,21 @@ public static class CustodyRules
     public const string CustodialTransferMessage = "Cash can be transferred between Custodial accounts of the same customer only.";
 
     /// <summary>Withdrawals R47: an <c>InternalTransfer</c> between Custodial accounts stays with one Customer; it would
-    /// otherwise be a third-party payment (roadmap X4). External accounts are not limited.</summary>
-    public static bool AllowsCustodialTransfer(CustodyMode custodyMode, int fromCustomerId, int toCustomerId) =>
-        custodyMode == CustodyMode.External || fromCustomerId == toCustomerId;
+    /// otherwise be a third-party payment (roadmap X4). External accounts are not limited. A fund account has no Customer, so
+    /// it takes none.</summary>
+    public static bool AllowsCustodialTransfer(CustodyMode custodyMode, int? fromCustomerId, int? toCustomerId) =>
+        custodyMode == CustodyMode.External || (fromCustomerId is not null && fromCustomerId == toCustomerId);
+
+    /// <summary>Managed-funds R26: a conversion stays between two Accounts of one owner, a Customer or a fund.</summary>
+    public static bool AllowsConversion(
+        (int? CustomerId, int? ManagedFundId) from, (int? CustomerId, int? ManagedFundId) to) => from == to;
+
+    /// <summary>Managed-funds R26: the <c>errors.ToAccountId</c> message for a conversion between a fund account and an Account
+    /// of another owner.</summary>
+    public const string FundConversionMessage = "A conversion stays between two accounts of one owner.";
+
+    /// <summary>Managed-funds R26: the <c>errors.ToAccountId</c> message for a transfer with a fund account on either side.</summary>
+    public const string FundTransferMessage = "Cash is not transferred into or out of a fund account.";
 
     private const string InterestMessage = "Interest cannot be entered by hand on a Custodial account.";
     private const string OpeningMessage = "Opening balances on a Custodial account come from a migration batch.";

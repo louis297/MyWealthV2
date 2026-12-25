@@ -53,6 +53,12 @@ public class CorporateActionEntitlement
 
     public string? NetCurrency { get; private set; }
 
+    /// <summary>Managed-funds R28: the line of the fund's bank account that is the receipt of a fund account's dividend, and
+    /// its amount; null on an account of a Customer, whose receipt is on the corporate action.</summary>
+    public int? ReceiptLineId { get; private set; }
+
+    public decimal? ReceivedAmount { get; private set; }
+
     /// <summary>An entitlement of a dividend carries its entitled quantity from the moment it is stored.</summary>
     public bool IsDividend => EntitledQuantity is not null;
 
@@ -166,6 +172,25 @@ public class CorporateActionEntitlement
         NetAmount = netAmount;
         NetCurrency = Money.Create(0m, netCurrency).Currency;
         PostedAt = at.ToUniversalTime();
+    }
+
+    /// <summary>Managed-funds R28: the entitlement of a fund account takes the receipt of the fund's dividend, the statement
+    /// line <paramref name="lineId"/> of <paramref name="amount"/>. Once, and only while it waits for its payment.</summary>
+    public void TakeReceipt(int lineId, decimal amount)
+    {
+        EnsurePending();
+        if (!IsDividend || ReceiptLineId is not null)
+        {
+            throw new DomainException("Only a dividend entitlement that waits for its payment can take a receipt, once.");
+        }
+
+        if (amount <= 0m)
+        {
+            throw new DomainException("A dividend receipt is above 0.");
+        }
+
+        ReceiptLineId = lineId;
+        ReceivedAmount = amount;
     }
 
     /// <summary>Dividends R30: this entitlement's share of the delivered shares.</summary>

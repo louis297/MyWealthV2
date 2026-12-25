@@ -68,7 +68,6 @@ internal static class OrderChecks
     {
         var db = services.Db;
         var account = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == accountId, cancellationToken);
-        var customer = await db.Users.AsNoTracking().SingleAsync(row => row.Id == account.CustomerId, cancellationToken);
 
         // R7: a Custodial account that is Open, not closing, of a Customer who is not Disabled.
         if (account.CustodyMode != CustodyMode.Custodial)
@@ -82,19 +81,11 @@ internal static class OrderChecks
         }
 
         await AccountClosing.EnsureNotClosingAsync(db, account.Id, cancellationToken);
-        if (customer.Status == UserStatus.Disabled)
-        {
-            throw new TargetDisabledException(
-                "user",
-                customer.PublicId,
-                "User is disabled",
-                "Cannot place an order while the customer is disabled. Enable the customer first.");
-        }
 
-        // Due-diligence-decision R33: a restriction refuses what comes in, a buy; a sale is the way out.
-        if (side == OrderSide.Buy)
+        // Managed-funds R21: a fund account has no Customer to check.
+        if (account.CustomerId is int customerId)
         {
-            await CustomerRestrictions.EnsureNotRestrictedAsync(db, customer.Id, "place a buy order", cancellationToken);
+            await EnsureCustomerMayTradeAsync(db, customerId, side, cancellationToken);
         }
 
         // R7: the Tenant names a broker connection that is configured on this host.
@@ -148,9 +139,12 @@ internal static class OrderChecks
                 $"The latest price of {instrument.Symbol} is from {priceDate.Value:yyyy-MM-dd}. An order needs a price from the last {OrderRules.ReferencePriceMaxAgeDays} days.");
         }
 
-        // R11: the fee terms are those of the day the order is placed.
+        // R11: the fee terms are those of the day the order is placed. Managed-funds R24: the schedule is the fee of the firm
+        // to its Customers, so the order of a fund account has none.
         var places = services.Currencies.TryGet(quote)?.DecimalPlaces ?? 2;
-        var schedule = await ApplicableTradeFeeSchedule.ForAsync(db, account.TenantId, quote, today, cancellationToken);
+        var schedule = account.IsFundAccount
+            ? null
+            : await ApplicableTradeFeeSchedule.ForAsync(db, account.TenantId, quote, today, cancellationToken);
         var fees = new OrderFeeTerms(schedule, places);
 
         var referencePrice = price.Amount;
@@ -189,6 +183,27 @@ internal static class OrderChecks
         return new OrderQuote(
             account, instrument, side, quantity, quote, referencePrice, priceDate.Value, priceLimit, fees, connection,
             estimatedGross, fees.FeeFor(estimatedGross), maximumGross, maximumFee, availableCash, availableQuantity);
+    }
+
+    /// <summary>R7, due-diligence-decision R33: the Customer of the Account is not Disabled, and for a buy not restricted.</summary>
+    private static async Task EnsureCustomerMayTradeAsync(
+        IApplicationDbContext db, int customerId, OrderSide side, CancellationToken cancellationToken)
+    {
+        var customer = await db.Users.AsNoTracking().SingleAsync(row => row.Id == customerId, cancellationToken);
+        if (customer.Status == UserStatus.Disabled)
+        {
+            throw new TargetDisabledException(
+                "user",
+                customer.PublicId,
+                "User is disabled",
+                "Cannot place an order while the customer is disabled. Enable the customer first.");
+        }
+
+        // A restriction refuses what comes in, a buy; a sale is the way out.
+        if (side == OrderSide.Buy)
+        {
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, customer.Id, "place a buy order", cancellationToken);
+        }
     }
 
     public static string Amount(decimal amount, int places) => amount.ToString($"F{places}", CultureInfo.InvariantCulture);

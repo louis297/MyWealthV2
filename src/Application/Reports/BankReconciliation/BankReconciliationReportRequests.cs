@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -6,7 +7,8 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Reports.BankReconciliation;
 
 /// <summary>
-/// The request and schedule side of the Bank Reconciliation Report: a client money account of the caller's Tenant.
+/// The request and schedule side of the Bank Reconciliation Report: a client money account, or a fund bank account, of the
+/// caller's Tenant.
 /// </summary>
 public sealed class BankReconciliationReportRequests(IApplicationDbContext db) : IScheduledReportRequests
 {
@@ -43,10 +45,10 @@ public sealed class BankReconciliationReportRequests(IApplicationDbContext db) :
         int tenantId,
         CancellationToken cancellationToken)
     {
-        var clientMoneyAccountId = BankReconciliationBinder.Bind(parameters).ClientMoneyAccountId;
-        var accountExists = await db.ClientMoneyAccounts.AsNoTracking().AnyAsync(
-            row => row.PublicId == clientMoneyAccountId && row.TenantId == tenantId,
-            cancellationToken);
+        var binding = BankReconciliationBinder.Bind(parameters);
+        var accountExists = await db.ClientMoneyAccounts.AsNoTracking()
+            .Named(binding.ClientMoneyAccountId, binding.FundBankAccountId)
+            .AnyAsync(row => row.TenantId == tenantId, cancellationToken);
         return accountExists ? new ScheduledRun(parameters.GetRawText()) : null;
     }
 

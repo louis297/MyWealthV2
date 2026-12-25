@@ -261,9 +261,15 @@ public sealed class TransactionCashDto
 
     public required string AccountName { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>Null on a leg of a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
 
-    public required string CustomerName { get; init; }
+    public required string? CustomerName { get; init; }
+
+    /// <summary>The managed fund that owns the leg's account; null on an Account of a Customer.</summary>
+    public Guid? ManagedFundId { get; init; }
+
+    public string? ManagedFundName { get; init; }
 
     /// <summary><c>Principal</c>, <c>Fee</c> (trade-fees §8.1) or <c>Tax</c> (interest-run R34).</summary>
     public required string Role { get; init; }
@@ -318,9 +324,15 @@ public sealed class TransactionSecurityDto
 
     public required string AccountName { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>Null on a leg of a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
 
-    public required string CustomerName { get; init; }
+    public required string? CustomerName { get; init; }
+
+    /// <summary>The managed fund that owns the leg's account; null on an Account of a Customer.</summary>
+    public Guid? ManagedFundId { get; init; }
+
+    public string? ManagedFundName { get; init; }
 
     public required Guid InstrumentId { get; init; }
 

@@ -12,13 +12,13 @@ namespace MyWealthV2.Application.AccountClosures;
 /// <summary>Scope and item of account closures (account-closure R1, R25–R27).</summary>
 internal static class AccountClosureReader
 {
-    /// <summary>R1: the internal id of the Account of the path, in the caller's scope, or 404.</summary>
+    /// <summary>R1: the internal id of the Account of the path in <paramref name="scope"/>, the Accounts the caller may read
+    /// or write, or 404.</summary>
     public static async Task<int> AccountIdAsync(
-        IApplicationDbContext db,
-        ICurrentUser currentUser,
+        IQueryable<Account> scope,
         Guid accountPublicId,
         CancellationToken cancellationToken) =>
-        await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        await scope.AsNoTracking()
             .Where(row => row.PublicId == accountPublicId)
             .Select(row => (int?)row.Id)
             .SingleOrDefaultAsync(cancellationToken)

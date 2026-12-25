@@ -855,6 +855,52 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of the bank's interest on a fund bank account (managed-funds R23).</summary>
+    public const string BankInterestMemo = "Bank interest";
+
+    /// <summary>
+    /// The bank's interest on a fund bank account, the income of the fund (managed-funds R23, R29): one <c>Interest</c> cash
+    /// leg of the line's amount, source <c>BankFeed</c>, memo <see cref="BankInterestMemo"/>, no reference, the bank receipt
+    /// detail, and neither an interest detail nor a <c>Tax</c> leg. Flows build it without the manual entry matrix
+    /// (custody-modes R7).
+    /// </summary>
+    public static Transaction PostBankInterest(
+        int tenantId,
+        int accountId,
+        string accountCurrency,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        BankReceipt receipt)
+    {
+        if (amount <= 0)
+        {
+            throw new DomainException("The bank's interest must be greater than zero.");
+        }
+
+        if (source.Kind != TransactionSourceKind.BankFeed)
+        {
+            throw new DomainException("The bank's interest comes from the bank feed.");
+        }
+
+        var currency = Money.Create(0m, accountCurrency).Currency;
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = TransactionType.Interest,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = BankInterestMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(tenantId, accountId, amount, currency)],
+            BankReceiptDetail = TransactionBankReceiptDetail.Create(tenantId, receipt)
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";
 

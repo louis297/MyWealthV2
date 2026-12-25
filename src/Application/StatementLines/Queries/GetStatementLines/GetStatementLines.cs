@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -15,7 +16,8 @@ public sealed record GetStatementLinesQuery(
     Guid? ClientMoneyAccountId = null,
     Guid? TenantId = null,
     string? Direction = null,
-    string? Kind = null) : IRequest<PagedList<StatementLineDto>>
+    string? Kind = null,
+    Guid? FundBankAccountId = null) : IRequest<PagedList<StatementLineDto>>
 {
     /// <summary>The status names in <see cref="Status"/>, comma-separated; empty when there is no filter.</summary>
     internal static IReadOnlyList<string> StatusNames(string? status) =>
@@ -33,6 +35,8 @@ public class GetStatementLinesQueryValidator : AbstractValidator<GetStatementLin
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
         RuleFor(query => query.TenantId).Null().WithMessage("TenantId cannot be set.");
+        RuleFor(query => query.FundBankAccountId)
+            .Null().When(query => query.ClientMoneyAccountId is not null).WithMessage(PoolRecords.NotBothBanks);
         RuleFor(query => query.Status)
             .Must(status => GetStatementLinesQuery.StatusNames(status)
                 .All(name => Names.Contains(name, StringComparer.OrdinalIgnoreCase)))
@@ -85,10 +89,10 @@ public class GetStatementLinesQueryHandler(IApplicationDbContext db, ICurrentUse
             query = query.Where(row => row.Currency == currency);
         }
 
-        if (request.ClientMoneyAccountId is Guid clientMoneyAccountId)
+        if (request.ClientMoneyAccountId is not null || request.FundBankAccountId is not null)
         {
-            query = query.Where(row => db.ClientMoneyAccounts.Any(account =>
-                account.Id == row.ClientMoneyAccountId && account.PublicId == clientMoneyAccountId));
+            var named = db.ClientMoneyAccounts.Named(request.ClientMoneyAccountId, request.FundBankAccountId).Select(account => account.Id);
+            query = query.Where(row => named.Contains(row.ClientMoneyAccountId));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

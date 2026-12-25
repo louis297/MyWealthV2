@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -190,9 +191,14 @@ public class RequestAdjustmentCommandHandler(
     {
         AdjustmentPosting.EnsureTenantActive(tenant);
 
-        var (account, customer) = await LoadAccountAsync(request.AccountId!.Value, tenant.Id, cancellationToken);
+        // R1: the Account in the caller's tenant, else 404; a fund account needs managed-funds.manage too (managed-funds R30).
+        var owned = await AccountScope.WritableWithOwner(db, currentUser)
+                        .SingleOrDefaultAsync(
+                            row => row.Account.PublicId == request.AccountId && row.Account.TenantId == tenant.Id, cancellationToken)
+                    ?? throw new NotFoundException("Account", request.AccountId!.Value);
+        var account = owned.Account;
         await db.LockAccountAsync(account.Id, cancellationToken);
-        await AdjustmentPosting.EnsureAccountAcceptsAsync(db, account, customer, cancellationToken);
+        await AdjustmentPosting.EnsureAccountAcceptsAsync(db, owned, cancellationToken);
 
         var existing = await FindRecordAsync(tenant.Id, key, cancellationToken);
         if (existing is not null)
@@ -243,19 +249,6 @@ public class RequestAdjustmentCommandHandler(
             now));
         await db.SaveChangesAsync(cancellationToken);
         return new IdempotentResult(201, body);
-    }
-
-    /// <summary>R1: the Account in the caller's tenant, else 404.</summary>
-    private async Task<(Account Account, User Customer)> LoadAccountAsync(
-        Guid accountPublicId, int tenantId, CancellationToken cancellationToken)
-    {
-        var row = await (
-                      from account in db.Accounts
-                      join customer in db.Users on account.CustomerId equals customer.Id
-                      where account.PublicId == accountPublicId && account.TenantId == tenantId
-                      select new { account, customer }).SingleOrDefaultAsync(cancellationToken)
-                  ?? throw new NotFoundException("Account", accountPublicId);
-        return (row.account, row.customer);
     }
 
     private static IdempotentResult ReplayOrConflict(IdempotencyRecord existing, string hash)

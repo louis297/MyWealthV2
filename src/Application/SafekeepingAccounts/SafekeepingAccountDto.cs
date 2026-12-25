@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.SafekeepingAccounts;
@@ -6,6 +7,10 @@ namespace MyWealthV2.Application.SafekeepingAccounts;
 public sealed class SafekeepingAccountDto
 {
     public required Guid Id { get; init; }
+
+    /// <summary>Managed-funds R18: the fund, on a fund safekeeping account only; a safekeeping account has no such field.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ManagedFundId { get; init; }
 
     public required string Currency { get; init; }
 
@@ -24,9 +29,10 @@ public sealed class SafekeepingAccountDto
 
     public required string RowVersion { get; init; }
 
-    public static SafekeepingAccountDto From(SafekeepingAccount row, CustodianFeedCursor? cursor) => new()
+    public static SafekeepingAccountDto From(SafekeepingAccount row, CustodianFeedCursor? cursor, Guid? managedFundId = null) => new()
     {
         Id = row.PublicId,
+        ManagedFundId = managedFundId,
         Currency = row.Currency,
         CustodianName = row.CustodianName,
         AccountName = row.AccountName,

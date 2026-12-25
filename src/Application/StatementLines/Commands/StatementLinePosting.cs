@@ -25,7 +25,7 @@ internal static class StatementLinePosting
         await AccountClosing.EnsureNotClosingAsync(db, account.Id, cancellationToken);
 
         var customer = await BankDeposits.CustomerAsync(db, account, cancellationToken);
-        if (BankDeposits.IsDisabled(customer))
+        if (customer is not null && BankDeposits.IsDisabled(customer))
         {
             throw new TargetDisabledException(
                 "user",

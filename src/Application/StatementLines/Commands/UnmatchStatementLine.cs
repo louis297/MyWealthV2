@@ -1,8 +1,10 @@
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.ValueObjects;
@@ -54,6 +56,12 @@ public class UnmatchStatementLineCommandHandler(
         {
             await MigrationBatchFunding.UnmatchAsync(db, line, request.Note!, actor, time.GetUtcNow(), cancellationToken);
             return;
+        }
+
+        // Managed-funds R23: matched by hand, the bank's interest on a fund bank account is the fund's income too.
+        if (BankDeposits.IsFundInterest(line, await BankDeposits.PoolAsync(db, line, cancellationToken)))
+        {
+            StatementLineActions.Guard(() => throw new StatementLineStatusException(BankStatementLine.InterestUnmatchMessage));
         }
 
         var accountId = line.MatchedAccountId!.Value;

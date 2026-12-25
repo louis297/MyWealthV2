@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.AdjustmentRequests;
@@ -89,27 +91,25 @@ public class ApproveAdjustmentRequestCommandHandler(
             // R9: the checks of the request again, on the locked state, except the request shape.
             var tenant = await AdjustmentRequestChange.TenantAsync(db, currentUser, token);
             AdjustmentPosting.EnsureTenantActive(tenant);
-            var row = await (
-                    from account in db.Accounts
-                    join customer in db.Users on account.CustomerId equals customer.Id
-                    where account.Id == adjustmentRequest.AccountId
-                    select new { account, customer })
-                .SingleAsync(token);
-            await AdjustmentPosting.EnsureAccountAcceptsAsync(db, row.account, row.customer, token);
+            var owned = await AccountScope.WritableWithOwner(db, currentUser)
+                            .SingleOrDefaultAsync(row => row.Account.Id == adjustmentRequest.AccountId, token)
+                        ?? throw new NotFoundException("Adjustment request", request.Id);
+            var account = owned.Account;
+            await AdjustmentPosting.EnsureAccountAcceptsAsync(db, owned, token);
 
             AdjustmentHoldingChange? holdingChange = null;
             if (adjustmentRequest.InstrumentId is int instrumentId)
             {
                 var instrument = await db.Instruments.SingleAsync(item => item.Id == instrumentId, token);
                 holdingChange = await AdjustmentPosting.HoldingChangeAsync(
-                    db, instrument, row.account.Id, adjustmentRequest.QuantityChange!.Value, adjustmentRequest.CostChange!.Value, token);
+                    db, instrument, account.Id, adjustmentRequest.QuantityChange!.Value, adjustmentRequest.CostChange!.Value, token);
             }
 
             var transaction = await AdjustmentPosting.BuildAsync(
                 db,
                 catalog,
                 tenant.Id,
-                row.account,
+                account,
                 adjustmentRequest.Reason,
                 adjustmentRequest.Memo,
                 adjustmentRequest.Reference,
@@ -125,13 +125,13 @@ public class ApproveAdjustmentRequestCommandHandler(
             if (transaction.SecurityLegs.Count > 0)
             {
                 await HoldingProjection.SyncAsync(
-                    db, tenant.Id, row.account.Id, transaction.SecurityLegs.Select(leg => leg.InstrumentId), token);
+                    db, tenant.Id, account.Id, transaction.SecurityLegs.Select(leg => leg.InstrumentId), token);
                 await db.SaveChangesAsync(token);
             }
 
-            var sumAfter = await TransactionCash.SumAsync(db, row.account.Id, token);
+            var sumAfter = await TransactionCash.SumAsync(db, account.Id, token);
             await AdjustmentPosting.EnsureCashAfterAsync(
-                db, catalog, row.account, sumAfter, transaction.CashLegs.Sum(leg => leg.Amount), token);
+                db, catalog, account, sumAfter, transaction.CashLegs.Sum(leg => leg.Amount), token);
 
             AdjustmentRequestChange.Guard(() => adjustmentRequest.Approve(actor, now, request.Note, transaction.Id));
             await AdjustmentRequestChange.SaveAsync(db, token);

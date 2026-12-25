@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.ClientMoneyAccounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
@@ -12,15 +13,19 @@ internal static class BankReconciliationReader
     public static int CurrentTenantId(ICurrentUser currentUser) =>
         currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
 
-    /// <summary>The client money account of the current tenant; another tenant's or a missing one is 404.</summary>
+    /// <summary>The client money account, or the fund bank account, of the current tenant; another tenant's, one of the
+    /// other kind or a missing one is 404.</summary>
     public static async Task<ClientMoneyAccount> FindAccountAsync(
         IApplicationDbContext db,
         int tenantId,
-        Guid id,
+        Guid? clientMoneyAccountId,
+        Guid? fundBankAccountId,
         CancellationToken cancellationToken) =>
-        await db.ClientMoneyAccounts.AsNoTracking()
-            .SingleOrDefaultAsync(row => row.PublicId == id && row.TenantId == tenantId, cancellationToken)
-        ?? throw new NotFoundException("Client money account", id);
+        await db.ClientMoneyAccounts.AsNoTracking().Named(clientMoneyAccountId, fundBankAccountId)
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId, cancellationToken)
+        ?? (fundBankAccountId is { } ofFund
+            ? throw new NotFoundException("Fund bank account", ofFund)
+            : throw new NotFoundException("Client money account", clientMoneyAccountId!));
 
     public static BankReconciliationAccountDto Account(ClientMoneyAccount account) => new(
         account.PublicId,
@@ -35,8 +40,8 @@ internal static class BankReconciliationReader
         IReadOnlyList<BankReconciliation> runs,
         CancellationToken cancellationToken)
     {
-        var (accounts, people) = await LookupsAsync(db, runs, cancellationToken);
-        return runs.Select(run => (BankReconciliationListItemDto)ListItem(run, accounts, people)).ToList();
+        var lookups = await LookupsAsync(db, runs, cancellationToken);
+        return runs.Select(run => ListItem(run, lookups)).ToList();
     }
 
     public static async Task<BankReconciliationDto> ToDtoAsync(
@@ -44,7 +49,7 @@ internal static class BankReconciliationReader
         BankReconciliation run,
         CancellationToken cancellationToken)
     {
-        var (accounts, people) = await LookupsAsync(db, [run], cancellationToken);
+        var lookups = await LookupsAsync(db, [run], cancellationToken);
         var items = await db.BankReconciliationItems.AsNoTracking()
             .Where(row => row.TenantId == run.TenantId && row.ReconciliationId == run.Id)
             .OrderBy(row => row.Position)
@@ -59,11 +64,14 @@ internal static class BankReconciliationReader
             .Where(row => row.TenantId == run.TenantId && otherIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
 
-        var item = ListItem(run, accounts, people);
+        var item = ListItem(run, lookups);
         return new BankReconciliationDto
         {
             Id = item.Id,
             ClientMoneyAccount = item.ClientMoneyAccount,
+            FundBankAccount = item.FundBankAccount,
+            ManagedFundId = item.ManagedFundId,
+            ManagedFundName = item.ManagedFundName,
             Trigger = item.Trigger,
             RanAt = item.RanAt,
             RanBy = item.RanBy,
@@ -93,36 +101,48 @@ internal static class BankReconciliationReader
                         row.UnmatchedReason?.ToString(),
                         row.Note)
                     : null,
-                row.OtherClientMoneyAccountId is int other ? others[other] : null)).ToList()
+                // An account of the run's own pool, so of its kind (managed-funds R32).
+                row.OtherClientMoneyAccountId is int other && item.FundBankAccount is null ? others[other] : null,
+                row.OtherClientMoneyAccountId is int ofFund && item.FundBankAccount is not null ? others[ofFund] : null)).ToList()
         };
     }
 
-    private static BankReconciliationListItemDto ListItem(
-        BankReconciliation run,
-        IReadOnlyDictionary<int, ClientMoneyAccount> accounts,
-        IReadOnlyDictionary<int, BankReconciliationPersonDto> people) => new()
+    private static BankReconciliationListItemDto ListItem(BankReconciliation run, Lookups lookups)
     {
-        Id = run.PublicId,
-        ClientMoneyAccount = Account(accounts[run.ClientMoneyAccountId]),
-        Trigger = run.Trigger.ToString(),
-        RanAt = run.RanAt,
-        RanBy = run.RanByUserId is int userId ? people.GetValueOrDefault(userId) : null,
-        Status = run.Status.ToString(),
-        BankBalance = run.BankBalance,
-        BalanceAt = run.BalanceAt,
-        OpeningBalance = run.OpeningBalance,
-        StatementLinesTotal = run.StatementLinesTotal,
-        CustodialCash = run.CustodialCash,
-        Difference = run.Difference,
-        Totals = new BankReconciliationTotalsDto(
-            new BankReconciliationTotalDto(run.BreakCount, run.BreakTotal),
-            new BankReconciliationTotalDto(run.TimingCount, run.TimingTotal),
-            new BankReconciliationTotalDto(run.KnownCount, run.KnownTotal)),
-        ReservedCash = run.ReservedCash
-    };
+        var account = lookups.Accounts[run.ClientMoneyAccountId];
+        var fund = account.ManagedFundId is int fundId ? lookups.Funds[fundId] : null;
+        return new BankReconciliationListItemDto
+        {
+            Id = run.PublicId,
+            ClientMoneyAccount = fund is null ? Account(account) : null,
+            FundBankAccount = fund is null ? null : Account(account),
+            ManagedFundId = fund?.Id,
+            ManagedFundName = fund?.Name,
+            Trigger = run.Trigger.ToString(),
+            RanAt = run.RanAt,
+            RanBy = run.RanByUserId is int userId ? lookups.People.GetValueOrDefault(userId) : null,
+            Status = run.Status.ToString(),
+            BankBalance = run.BankBalance,
+            BalanceAt = run.BalanceAt,
+            OpeningBalance = run.OpeningBalance,
+            StatementLinesTotal = run.StatementLinesTotal,
+            CustodialCash = run.CustodialCash,
+            Difference = run.Difference,
+            Totals = new BankReconciliationTotalsDto(
+                new BankReconciliationTotalDto(run.BreakCount, run.BreakTotal),
+                new BankReconciliationTotalDto(run.TimingCount, run.TimingTotal),
+                new BankReconciliationTotalDto(run.KnownCount, run.KnownTotal)),
+            ReservedCash = run.ReservedCash
+        };
+    }
 
-    private static async Task<(Dictionary<int, ClientMoneyAccount> Accounts, Dictionary<int, BankReconciliationPersonDto> People)>
-        LookupsAsync(IApplicationDbContext db, IReadOnlyList<BankReconciliation> runs, CancellationToken cancellationToken)
+    private sealed record Lookups(
+        Dictionary<int, ClientMoneyAccount> Accounts,
+        Dictionary<int, PoolFund> Funds,
+        Dictionary<int, BankReconciliationPersonDto> People);
+
+    private static async Task<Lookups> LookupsAsync(
+        IApplicationDbContext db, IReadOnlyList<BankReconciliation> runs, CancellationToken cancellationToken)
     {
         var accountIds = runs.Select(run => run.ClientMoneyAccountId).Distinct().ToList();
         var userIds = runs.Where(run => run.RanByUserId is not null).Select(run => run.RanByUserId!.Value).Distinct().ToList();
@@ -132,6 +152,7 @@ internal static class BankReconciliationReader
         var people = await db.Users.AsNoTracking()
             .Where(row => userIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => new BankReconciliationPersonDto(row.PublicId, row.Name), cancellationToken);
-        return (accounts, people);
+        return new Lookups(
+            accounts, await PoolRecords.FundsAsync(db, accounts.Values.Select(row => row.ManagedFundId), cancellationToken), people);
     }
 }

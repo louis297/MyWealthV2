@@ -23,6 +23,8 @@ public sealed class ProposeRebalance(
 {
     public const string InProgressMessage = "A rebalance of this account is in progress. Cancel it or wait until it has ended.";
     public const string NotEligibleMessage = "The account is not an open Custodial account with an active portfolio.";
+    /// <summary>Managed-funds R31.</summary>
+    public const string FundAccountMessage = "A fund account cannot follow a portfolio.";
     public const string NoBrokerConnectionMessage = "The firm has no broker connection, so a rebalance cannot place orders.";
 
     /// <summary>The Account's open rebalance, or null.</summary>
@@ -137,7 +139,7 @@ public sealed class ProposeRebalance(
         }
 
         // Due-diligence-decision R33, R36: a rebalance buys, so a restriction stops it at every step.
-        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId, cancellationToken))
+        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId!.Value, cancellationToken))
         {
             return ("account_not_eligible", RestrictedMessage);
         }

@@ -29,9 +29,10 @@ public class CustodyMovements : IEndpointGroup
         string? kind = null,
         Guid? instrumentId = null,
         Guid? safekeepingAccountId = null,
-        Guid? tenantId = null) =>
+        Guid? tenantId = null,
+        Guid? fundSafekeepingAccountId = null) =>
         TypedResults.Ok(await sender.Send(new GetCustodyMovementsQuery(page, pageSize, status, direction, kind, instrumentId,
-            safekeepingAccountId, tenantId)));
+            safekeepingAccountId, tenantId, fundSafekeepingAccountId)));
 
     [EndpointSummary("Get a custody movement")]
     [EndpointDescription("Returns one custody movement of the Tenant (R19).")]

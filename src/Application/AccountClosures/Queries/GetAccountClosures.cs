@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -46,7 +47,7 @@ public class GetAccountClosuresQueryHandler(IApplicationDbContext db, ICurrentUs
 {
     public async Task<PagedList<AccountClosureDto>> Handle(GetAccountClosuresQuery request, CancellationToken cancellationToken)
     {
-        var accountId = await AccountClosureReader.AccountIdAsync(db, currentUser, request.AccountId, cancellationToken);
+        var accountId = await AccountClosureReader.AccountIdAsync(AccountScope.Readable(db, currentUser), request.AccountId, cancellationToken);
         var query = db.AccountClosures.AsNoTracking().Where(row => row.AccountId == accountId);
         var statuses = GetAccountClosuresQuery.StatusNames(request.Status)
             .Select(name => Enum.Parse<AccountClosureStatus>(name, ignoreCase: true))
@@ -80,7 +81,7 @@ public class GetAccountClosureByIdQueryHandler(IApplicationDbContext db, ICurren
 {
     public async Task<AccountClosureDto> Handle(GetAccountClosureByIdQuery request, CancellationToken cancellationToken)
     {
-        var accountId = await AccountClosureReader.AccountIdAsync(db, currentUser, request.AccountId, cancellationToken);
+        var accountId = await AccountClosureReader.AccountIdAsync(AccountScope.Readable(db, currentUser), request.AccountId, cancellationToken);
         // R1: a closure id that is not a closure of this Account is 404.
         var row = await db.AccountClosures.AsNoTracking()
                       .SingleOrDefaultAsync(item => item.PublicId == request.Id && item.AccountId == accountId, cancellationToken)

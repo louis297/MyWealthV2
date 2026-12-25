@@ -5,7 +5,16 @@ public sealed class StatementLineDto
 {
     public required Guid Id { get; init; }
 
-    public required Guid ClientMoneyAccountId { get; init; }
+    /// <summary>The client money account the line is on; null on a line of a fund bank account (managed-funds R33).</summary>
+    public required Guid? ClientMoneyAccountId { get; init; }
+
+    /// <summary>The fund bank account the line is on; null on a line of a client money account.</summary>
+    public required Guid? FundBankAccountId { get; init; }
+
+    /// <summary>The fund of the line's bank account, which owns the Account of its match too (managed-funds R15, R20).</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Currency { get; init; }
 
@@ -63,6 +72,7 @@ public sealed class StatementLineMatchDto
 {
     public Guid? AccountId { get; init; }
 
+    /// <summary>Also null on a match to a fund account, which has no Customer (managed-funds R15).</summary>
     public Guid? CustomerId { get; init; }
 
     public Guid? TransactionId { get; init; }

@@ -56,6 +56,36 @@ public class BankDepositTests
             TenantId, AccountId, "USD", 1m, BookedAt, TransactionSource.Rebalance(Guid.NewGuid()), Receipt));
     }
 
+    /// <summary>Managed-funds R23, R29: the bank's interest on a fund bank account.</summary>
+    [Test]
+    public void PostBankInterest_IsOneInterestLeg_WithTheDetailOfAReceipt_AndNoTax()
+    {
+        var interest = Interest(12.34m, TransactionSource.BankFeed(LineId));
+
+        interest.Type.ShouldBe(TransactionType.Interest);
+        interest.TenantId.ShouldBe(TenantId);
+        interest.BookedAt.ShouldBe(BookedAt);
+        interest.Memo.ShouldBe("Bank interest");
+        interest.Reference.ShouldBeNull();
+        interest.Source.ShouldBe(TransactionSource.BankFeed(LineId));
+        var leg = interest.CashLegs.ShouldHaveSingleItem();
+        (leg.AccountId, leg.Amount, leg.Currency, leg.Role).ShouldBe((AccountId, 12.34m, "USD", CashLegRole.Principal));
+        interest.BankReceiptDetail.ShouldNotBeNull().PayerName.ShouldBe("J SMITH");
+        interest.InterestDetail.ShouldBeNull();
+        interest.TaxDetails.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void PostBankInterest_RefusesAnAmountNotAboveZero_AndAnotherSource()
+    {
+        Should.Throw<DomainException>(() => Interest(0m, TransactionSource.BankFeed(LineId)));
+        Should.Throw<DomainException>(() => Interest(-1m, TransactionSource.BankFeed(LineId)));
+        Should.Throw<DomainException>(() => Interest(1m, TransactionSource.Manual));
+    }
+
+    private static Transaction Interest(decimal amount, TransactionSource source) =>
+        Transaction.PostBankInterest(TenantId, AccountId, "USD", amount, BookedAt, source, Receipt);
+
     [Test]
     public void BankFeedSource_NeedsTheLineId() =>
         Should.Throw<DomainException>(() => TransactionSource.BankFeed(Guid.Empty));

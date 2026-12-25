@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-03
-last_updated: 2026-12-05
+last_updated: 2026-12-25
 related:
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - net-worth.md
@@ -20,6 +20,7 @@ related:
   - ../domain-model.md
   - ../api-design.md
   - ../glossary.md
+  - managed-funds.md
 ---
 
 # Fold of the net-worth breakdowns
@@ -184,7 +185,7 @@ Each figure is right by the rule of the fold: its own amount times the rate, rou
 | R4 | **`folded` on an entry.** Each entry of `byCustomer`, `byAccountType` and `byCustodyMode` gains `folded`: `{ currency, total, complete, currencies }`, the shape of the top-level `folded` (valuation-history R14, R12). Its input is the `net` of each entry of the entry's own `currencies`. The lines and the total follow valuation-history R10 and R11, with the rows of R3. `complete` is `true` when every line is `Folded`. `currency` is the reporting currency. The lines are sorted by currency code. |
 | R5 | **An entry that is partly folded** (roadmap Q10). `total` is the sum of the `value` of the `Folded` lines. A line that is not `Folded` is listed with its `total` in its own currency, its `status` (`NoRate` or `StaleRate`), the row in `fx` for `StaleRate`, and no `value`; the entry has `complete` `false`. It is never counted at a rate of 1 or a value of 0. An entry with no `Folded` line has `total` 0 and `complete` `false`. A currency in which the entry's amount is 0 is still a line, as at the top level: an Open account with no money makes one (custody-mode-grouping R5). |
 | R6 | **Funds under management and External assets, folded.** `folded` of the `Custodial` entry of `byCustodyMode` is the scope's funds under management of now in the reporting currency. `folded` of the `External` entry is its External assets. Both fold `net`, which is `assets.total` while no account has a liability (net-worth R8). They are figures of now at today's rates; the series of a past day is a different figure (valuation-history R5, and its "Found while writing"). |
-| R7 | **Adding up.** In its own currency, each amount of the entries of one breakdown adds up to the top-level amount: every Open account of the scope is in exactly one entry of each breakdown (custody-mode-grouping R6, and the same for `byCustomer` and `byAccountType`). In the reporting currency, each entry is rounded on its own (valuation-history R10), so the `folded.total` of the entries of one breakdown add up to the top-level `folded.total` only to within rounding: the difference is less than one minor unit of the reporting currency for each entry and each folded currency (example 2). The server changes no figure to make them equal. The currencies that are not folded are the same: the top-level `folded` is complete exactly when every entry of a breakdown is. |
+| R7 | **Adding up.** In its own currency, each amount of the entries of one breakdown adds up to the top-level amount: every Open account of the scope is in exactly one entry of each breakdown (custody-mode-grouping R6, and the same for `byCustomer` and `byAccountType`). The accounts of the scope are Accounts of Customers (net-worth R3, R9): a fund account is in no entry of any breakdown, in no top-level amount and in no item of `topHoldings` ([managed-funds.md](managed-funds.md) R35; accepted and landed 2026-12-25). In the reporting currency, each entry is rounded on its own (valuation-history R10), so the `folded.total` of the entries of one breakdown add up to the top-level `folded.total` only to within rounding: the difference is less than one minor unit of the reporting currency for each entry and each folded currency (example 2). The server changes no figure to make them equal. The currencies that are not folded are the same: the top-level `folded` is complete exactly when every entry of a breakdown is. |
 
 ### 4.4 Top holdings
 
@@ -467,3 +468,13 @@ Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 | [glossary.md](../glossary.md) | "FX fold": also each breakdown entry and each top holding of net worth now. "Funds under management" and "External assets": of now, also one figure in the reporting currency. "Net worth": the top holdings are ranked by their value in the reporting currency, at most 10. "Share of net worth": the values a later page divides are sent here |
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI4 and its row of §8: accepted. §2 "The fold" and "Dashboard, breakdowns" |
 | [features/README.md](README.md), [adviser-portal/README.md](../adviser-portal/README.md), [README.md](../README.md) | Status: UI4 accepted |
+
+---
+
+## 13. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/net-worth-breakdown-fold.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R7: the accounts of the scope are Accounts of Customers; a fund account is in no entry of a breakdown. Accepted and landed |

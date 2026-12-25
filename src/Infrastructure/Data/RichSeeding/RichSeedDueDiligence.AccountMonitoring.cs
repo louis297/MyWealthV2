@@ -144,7 +144,7 @@ public static partial class RichSeedDueDiligence
                 join payee in db.NominatedBankAccounts.IgnoreQueryFilters() on row.NominatedBankAccountId equals payee.Id
                 where person.Email.StartsWith("rich-customer-") && payee.ReviewedAt != null
                 orderby row.Id
-                select new { row.Id, row.AccountId, row.RequestedAt, account.TenantId, account.CustomerId, payee.PublicId, payee.ReviewedAt })
+                select new { row.Id, row.AccountId, row.RequestedAt, account.TenantId, CustomerId = person.Id, payee.PublicId, payee.ReviewedAt })
             .FirstOrDefaultAsync(cancellationToken);
         if (withdrawal is null)
         {

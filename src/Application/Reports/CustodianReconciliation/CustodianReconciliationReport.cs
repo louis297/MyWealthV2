@@ -31,7 +31,7 @@ public static class CustodianReconciliationReport
             report.NotOfTheDay(snapshot),
             report.Sections(),
             tenantName,
-            $"{Title}, {run.SafekeepingAccount.AccountNumber}, run of {Instant(run.RanAt)}");
+            $"{Title}, {run.CustodianAccount.AccountNumber}, run of {Instant(run.RanAt)}");
     }
 
     private sealed class Report(CustodianReconciliationDto run, string tenantName, DateTimeOffset generatedAt)
@@ -41,16 +41,19 @@ public static class CustodianReconciliationReport
         /// <summary>R11.</summary>
         public List<string> Header()
         {
-            var account = run.SafekeepingAccount;
-            var header = new List<string>
-            {
-                $"Tenant: {tenantName}",
-                $"Safekeeping account: {account.CustodianName}, {account.AccountName}, {account.AccountNumber}, {account.Currency}"
+            var account = run.CustodianAccount;
+            var header = new List<string> { $"Tenant: {tenantName}" };
+            if (run.ManagedFundName is { } fund)
+                header.Add($"Managed fund: {fund}");
+
+            header.AddRange(
+            [
+                $"{(run.FundSafekeepingAccount is null ? "Safekeeping account" : "Fund safekeeping account")}: {account.CustodianName}, {account.AccountName}, {account.AccountNumber}, {account.Currency}"
                 + (account.IsActive ? "" : " (inactive)"),
                 $"Run: {Instant(run.RanAt)}, by {(run.Trigger == "Scheduled" || run.RanBy is null ? "the daily run" : run.RanBy.Name)}",
                 $"Run id: {run.Id}",
                 $"Status: {Status()}"
-            };
+            ]);
             if (!NoPositions && run.PositionsAt is { } positionsAt)
                 header.Add($"Positions as at: {Instant(positionsAt)}");
 
@@ -82,6 +85,10 @@ public static class CustodianReconciliationReport
             sections.Add(new("5. What to know about this report", WhatToKnow()));
             return sections;
         }
+
+        /// <summary>R15 (a): the accounts the platform side adds up: those of the run's pool (managed-funds R33).</summary>
+        private string Holders() =>
+            run.ManagedFundName is { } fund ? $"the account of the managed fund {fund}" : "every account held on the platform";
 
         private string Status() => run.Status switch
         {
@@ -131,7 +138,7 @@ public static class CustodianReconciliationReport
         private List<PerformanceBlock> WhatToKnow()
         {
             var platform =
-                $"On the platform is the quantity of each instrument quoted in {run.SafekeepingAccount.Currency} on every account held on the platform, at {Instant(run.RanAt)}. Accounts held elsewhere are not counted.";
+                $"On the platform is the quantity of each instrument quoted in {run.CustodianAccount.Currency} on {Holders()}, at {Instant(run.RanAt)}. Accounts held elsewhere are not counted.";
             var a = NoPositions || run.PositionsAt is not { } positionsAt
                 ? platform
                 : $"At the custodian is the position the custodian reported for this account, for the movements the platform had stored at {Instant(positionsAt)}. {platform}";

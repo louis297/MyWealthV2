@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-07
+last_updated: 2026-12-25
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -23,6 +23,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - market-data-on-demand.md
+  - fund-units.md
 ---
 
 # Market data history
@@ -144,9 +145,9 @@ Amendment to [instrument-prices.md](instrument-prices.md) R5 and [fx-rates.md](f
 
 | ID | Rule |
 | --- | --- |
-| R4 | **Final.** A row of `InstrumentPrices` or `FxRates` is **final** when its `AsOfDate` is two or more days before the platform's UTC date. A final row is never updated or deleted. A missing row of such a date may be inserted. Such a row is still inserted when a Tenant has closed its date; it is then a late row for that Tenant's closed day, and a read as of that day leaves it out ([closed-day-market-data](closed-day-market-data.md) R4, R5). |
+| R4 | **Final.** A row of `InstrumentPrices` or `FxRates` is **final** when its `AsOfDate` is two or more days before the platform's UTC date. A final row is never updated or deleted. A missing row of such a date may be inserted. Such a row is still inserted when a Tenant has closed its date; it is then a late row for that Tenant's closed day, and a read as of that day leaves it out ([closed-day-market-data](closed-day-market-data.md) R4, R5). A price row of the unit Instrument of a managed fund is inserted when the unit price of its day is published, which is on the second day after the day at the earliest: it is final when it is written and is never updated ([fund-units.md](fund-units.md) R24, R26; accepted 2026-12-25, not landed). |
 | R5 | **Today and yesterday.** A row dated today or yesterday (UTC) may be updated: `Price` or `Rate`, `Source` and `FetchedAt` take the new values, as instrument-prices R5 and fx-rates R5 say today. So a price or rate of day `D` can still change on `D + 1`, and is fixed from `D + 2` on. |
-| R6 | **Every job follows it.** R4 and R5 hold for `instrument-price-sync`, `market-data-sync:{connection}`, `fx-rate-sync` and `fx-rate-history-sync`. A job that gets a value for a date whose row is final leaves the row as it is and writes no log line for it. A connection's run writes today's row only (simulated-instruments R10), so nothing changes for it. `TestSeed` and `webapi --seed-demo` are not jobs and are not bound by this rule. The market data sync command `worker --sync-market-data` runs the code of three of these jobs and is bound by R4 and R5 as they are. The rich seed is not a job either; its top-up run only inserts rows after the latest row of a series and updates none ([market-data-on-demand.md](market-data-on-demand.md) R5, R10; accepted 2026-12-07, not landed). |
+| R6 | **Every job follows it.** R4 and R5 hold for `instrument-price-sync`, `market-data-sync:{connection}`, `fx-rate-sync` and `fx-rate-history-sync`. A job that gets a value for a date whose row is final leaves the row as it is and writes no log line for it. A connection's run writes today's row only (simulated-instruments R10), so nothing changes for it. `TestSeed` and `webapi --seed-demo` are not jobs and are not bound by this rule. The market data sync command `worker --sync-market-data` runs the code of three of these jobs and is bound by R4 and R5 as they are. The rich seed is not a job either; its top-up run only inserts rows after the latest row of a series and updates none ([market-data-on-demand.md](market-data-on-demand.md) R5, R10; accepted 2026-12-07, not landed). No job of this rule writes a row of the unit Instrument of a managed fund: its one writer is the publication of a unit price ([fund-units.md](fund-units.md) R7, R24; accepted 2026-12-25, not landed). |
 | R7 | **The price is the unadjusted close** (roadmap Q2). `Price` is the `close` field of the EODHD bar, as today: the price as traded on that date, not adjusted for any later split or dividend. `adjusted_close` is never read or stored. A bar without a `date` or a `close`, or with a `close` that is not `> 0`, is skipped. |
 
 ### 4.3 Price history
@@ -183,7 +184,7 @@ Amendment to [fx-rates.md](fx-rates.md) R5, §2 (Out) and §11, and [ADR 0019](.
 
 | ID | Rule |
 | --- | --- |
-| R19 | **Prices of one instrument.** `GET /instruments/{id}/prices` (`instruments.read`) → 200 list envelope of `{ date, price, currency, source, fetchedAt }`, sorted by `date` descending. `currency` is the instrument's `QuoteCurrency`. The instrument is found as `GET /instruments/{id}` finds it: a TenantAdmin or Adviser gets 404 for another Tenant's or a missing id; a SystemAdmin may read any Tenant's instrument; a Customer gets 403. An inactive instrument is readable: its rows stay (instrument-prices R3). |
+| R19 | **Prices of one instrument.** `GET /instruments/{id}/prices` (`instruments.read`) → 200 list envelope of `{ date, price, currency, source, fetchedAt }`, sorted by `date` descending. `currency` is the instrument's `QuoteCurrency`. The instrument is found as `GET /instruments/{id}` finds it: a TenantAdmin or Adviser gets 404 for another Tenant's or a missing id; a SystemAdmin may read any Tenant's instrument; a Customer gets 403. An inactive instrument is readable: its rows stay (instrument-prices R3). The published prices of the unit Instrument of a managed fund are listed as any rows, with `source` `UnitPrice`; a day with no published price has no row ([fund-units.md](fund-units.md) R24, R27; accepted 2026-12-25, not landed). |
 | R20 | **Rates of one pair.** `GET /fx-rates?base={code}&quote={code}` → 200 list envelope of `{ date, base, quote, rate, source, fetchedAt }`, sorted by `date` descending. Any authenticated caller, as `GET /currencies`: rates are platform reference data with no Tenant. `base` and `quote` are required, three letters, compared without regard to case, and must be codes of the catalog, active or not; otherwise 400 `errors.Base` or `errors.Quote`. The same code twice → 400 `errors.Quote` (`No rate is stored for a currency against itself.`). |
 | R21 | **Range and paging, both routes.** Optional `from` and `to` as `yyyy-MM-dd`, both inclusive; a value that is not a date → 400 `errors.From` or `errors.To`; `from` after `to` → 400 `errors.From`. `page` default 1, `pageSize` default 20, at most 100. No rows is an empty page, not 404. |
 | R22 | **The row a read would choose.** Because the list is newest first, `?to={date}&pageSize=1` answers the row that `IMarketData` or `IFxRate` reads as of that date for a day that is not closed for the Tenant, or an empty page when there is none. For a closed day the row a read takes is the newest listed row whose `fetchedAt` is before the instant the day is closed since ([closed-day-market-data](closed-day-market-data.md) R16). There is no separate "as of" route. |
@@ -395,3 +396,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-cost-threshold.md](tax-cost-threshold.md) | R2: what the floor date must cover for the tax cost |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R4: a row inserted later is a late row for a day closed before, and is still inserted. R22: narrowed for a closed day. §2 Out and "Still open" |
 | 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | R6: the market data sync command is bound by R4 and R5; a top-up run of the rich seed inserts and never updates |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R4, R6: a price row of a unit Instrument is inserted final by the platform and never updated; no job writes one. R19: the read lists it as any row. Accepted, not landed |

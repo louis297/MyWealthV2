@@ -15,6 +15,8 @@ related:
   - features/outside-date-booking.md
   - features/compliance-role.md
   - features/due-diligence-reliance.md
+  - features/managed-funds.md
+  - features/fund-units.md
 ---
 
 # Domain model
@@ -249,7 +251,7 @@ Session stack, four roles, and User / Tenant invariants do not change in Phase 2
 - **After a posting, cash must not go negative on non-Credit accounts. Credit may be negative** (liability).
 - **Day-to-day holding quantity and cost are not edited by hand.** The only entry that may write quantity and cost directly is Opening — lock the shape when that slice opens; keep the name.
 - Instruments are a **tenant catalog**. Adviser may create and read; update / disable is TenantAdmin or SystemAdmin. `QuoteCurrency` locks after create. Cost currency = quote currency.
-- An Account is a value container under a Customer. `Account.Currency` is the cash-ledger booking currency and is immutable after open. `Account.Type` is immutable after open. Openable in Phase 2: Bank / Cash / Brokerage / Other. Reserved, not selectable in Phase 2: Property / Credit. Type does **not** replace the cash ledger: balance comes from cash postings, not from summing rows because `AccountType == Bank`.
+- An Account is a value container under a Customer, or under a managed fund of the Tenant (a **fund account**; §8.49, [features/managed-funds.md](features/managed-funds.md) R10, accepted and landed 2026-12-25). `Account.Currency` is the cash-ledger booking currency and is immutable after open. `Account.Type` is immutable after open. Openable in Phase 2: Bank / Cash / Brokerage / Other. Reserved, not selectable in Phase 2: Property / Credit. Type does **not** replace the cash ledger: balance comes from cash postings, not from summing rows because `AccountType == Bank`.
 - Bank, Cash, and Credit accounts must not hold Instruments. Brokerage, Property, and Other may. “No holdings” is any Instrument, not only listed equities. Phase 2 must not open Property or Credit.
 - Credit counts as a liability in net worth. Closed accounts are excluded. Net worth returns per-currency arrays; no FX fold into one number. Current point-in-time read model accepted and landed in [features/net-worth.md](features/net-worth.md) (`GET /net-worth`, `GET /users/customers/{id}/net-worth`, `af422c2`).
 - Market data goes through the `IMarketData` port, implemented by the instrument-prices slice (local table, not a live call). Missing → empty. FX goes through `IFxRate`, implemented by the fx-rates slice (local table, not a live call). Same currency = 1. Cross-currency is never silently 1. Missing pair throws `FxRateNotFoundException`.
@@ -269,6 +271,16 @@ Tenant
         Rebalance                  one run towards the targets, through orders   [accepted]
 ```
 
+Beside the Customer, accepted and landed 2026-12-25 ([features/managed-funds.md](features/managed-funds.md)):
+
+```text
+Tenant
+  └── ManagedFund                  a pool of assets the firm manages; not a User
+        └── Account                a fund account: Custodial, Brokerage, one per currency
+```
+
+An Account hangs under a Customer or under a managed fund, never both (§8.49). A fund account has the Transactions, the legs and the Holdings of any Account, and no portfolio, assignment or rebalance.
+
 A Transaction may carry security legs on the same header. `OpeningHoldings` / `StockIn` / `StockOut` are security only. `Buy` / `Sell` are cash plus security ([features/buy-sell.md](features/buy-sell.md)). `Split` / `Bonus` / `Scrip` are security only: the client sends the new total quantity, the leg stores the signed delta at cost `0`, and holding total cost does not move ([features/split.md](features/split.md)). Reversal is a new Transaction. The Reversal points at the original (`OriginalTransactionId`); the original points at the Reversal (`ReversedByTransactionId`, single write, then immutable again). Quantity 0 deletes the `Holdings` row. A split reverse that would leave quantity `≤ 0` is rejected.
 
 Locked in [features/holdings.md](features/holdings.md), landed `676e77a`:
@@ -285,8 +297,8 @@ Lock those when the matching slice opens.
 
 ### 8.3 Join to Phase-1 people (said now so Phase 2 does not reshape User)
 
-- An Account belongs to a Customer, and through that Customer to a Tenant. Adviser visibility stays the `AdviserId` scope. Do not add a second adviser FK on Account unless a slice proves it needs one.
-- Disable Customer: reject if an Account is still open (guard added in Phase 2).
+- An Account belongs to a Customer, and through that Customer to a Tenant; or it belongs to a managed fund of a Tenant and to no Customer (§8.49, [features/managed-funds.md](features/managed-funds.md) R10, R13; accepted and landed 2026-12-25). Adviser visibility stays the `AdviserId` scope, and an Adviser sees no fund account. Do not add a second adviser FK on Account unless a slice proves it needs one.
+- Disable Customer: reject if an Account is still open (guard added in Phase 2). A fund account has no Customer and is never read by this guard.
 - A Customer who can obtain tokens does not receive ledger-write policies. TenantAdmin and SystemAdmin receive manage policies; Adviser receives create/read where the spec says so.
 
 ### 8.4 Instrument (accepted — instruments slice)
@@ -329,6 +341,8 @@ Invariants of the tax attributes:
 
 Asset categories ([features/portfolio-purpose.md](features/portfolio-purpose.md) §5; accepted and landed 2026-12-23): `Instrument.AssetCategories`, `AssetCategoryNote` and `SetAssetCategories`, with the child `InstrumentAssetCategory` and the enum `AssetCategory`. They are in §8.44.
 
+The unit of a managed fund ([features/fund-units.md](features/fund-units.md) §5; accepted 2026-12-25, not landed): `Instrument.ManagedFundId` (`int?`), set by `Instrument.CreateUnit(tenantId, managedFundId, symbol, name, quoteCurrency)` and never changed, and `IsFundUnit`. A fund has at most one unit Instrument, and an Instrument is the unit of at most one fund, of its own Tenant, quoted in the fund's base currency. `Rename`, `Disable` and `Enable` are refused for a unit; `RenameForFund(name)` is the fund's. The platform alone prices a unit (§8.51), and the flows that trade or move an Instrument ask `IsFundUnit` in one Application guard and refuse it.
+
 Where an instrument's price comes from is a fact about its symbol and the configuration, not a field on the aggregate ([features/simulated-instruments.md](features/simulated-instruments.md) §5):
 
 | Type | Kind | Notes |
@@ -345,7 +359,7 @@ Invariants: an instrument is served by at most one connection; a price row writt
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `Account` | Aggregate | Container under a Customer. Not a cash row. |
+| `Account` | Aggregate | Container under a Customer or under a managed fund (the owner; §8.49). Not a cash row. |
 | `AccountStatus` | Enum | `Open`, `Closed` |
 | `AccountType` | Enum | `Bank`, `Cash`, `Brokerage`, `Other`, `Property`, `Credit` |
 | `CustodyMode` | Enum | `External`, `Custodial`. [features/account-custody-mode.md](features/account-custody-mode.md), ADR 0020. |
@@ -353,20 +367,20 @@ Invariants: an instrument is served by at most one connection; a price row writt
 
 Invariants of every Account:
 
-- `TenantId` and `CustomerId` required. No second adviser FK.
+- `TenantId` required. An Account has exactly one owner of its own Tenant: `CustomerId` or `ManagedFundId` (both `int?`), set on create and immutable. `Create(...)` makes an Account of a Customer; `CreateForFund(tenantId, managedFundId, name, currency, depositReference)` makes a fund account, `Custodial` and `Brokerage`; `IsFundAccount` ([features/managed-funds.md](features/managed-funds.md) R10, R11; accepted and landed 2026-12-25). No second adviser FK.
 - `Type`, `Currency` and `CustodyMode` are set on create and immutable.
 - Create may select Bank / Cash / Brokerage / Other only.
 - `Status` is the machine. `IsActive` is derived (`Open` → 1, `Closed` → 0), persisted computed.
 - HTTP close / reopen. No physical delete. Close requires cash `SUM = 0` and no `Holdings` rows ([features/holdings.md](features/holdings.md)).
-- Disable Customer rejects while any account is active.
+- Disable Customer rejects while any account of that Customer is active.
 - An Account has `ReinvestDividends`, with who changed it and when ([features/dividends.md](features/dividends.md)).
 
 Invariants of a Custodial account ([features/custody-modes.md](features/custody-modes.md)):
 
 - It is a `Brokerage` account: `Create` refuses `Custodial` with any other type. An External account may have any openable type.
-- It has a `DepositReference`, and an External account has none: `Create` takes an optional `DepositReference` and refuses a Custodial account without one or an External account with one. The reference never changes. Uniqueness on the platform is held by Application and a unique index. A Custodial account is opened only in a currency with an active client money account at the time of open; Application holds that check, and reopen does not repeat it ([features/client-money-accounts.md](features/client-money-accounts.md)).
+- It has a `DepositReference`, and an External account has none: `Create` takes an optional `DepositReference` and refuses a Custodial account without one or an External account with one. The reference never changes. Uniqueness on the platform is held by Application and a unique index. A Custodial account is opened only in a currency with an active client money account at the time of open; Application holds that check, and reopen does not repeat it ([features/client-money-accounts.md](features/client-money-accounts.md)). For a fund account the check reads the active fund bank account of its fund in the currency (§8.49).
 - An Active `AccountPortfolioAssignment` is on a Custodial account (held by Application).
-- It is closed only by an `AccountClosure` (§8.13); the plain close is refused for it in Application. While a closure is `InProgress` the Account is **closing**: it stays Open but accepts no hand write and no portfolio assignment, and deposit matching sends its receipts to suspense ([features/account-closure.md](features/account-closure.md)).
+- An Account of a Customer is closed only by an `AccountClosure` (§8.13); the plain close is refused for it in Application. A fund account has no account closure: `Close()` on it is the plain close, once it has no cash, no holding, no live order and no `Pending` entitlement ([features/managed-funds.md](features/managed-funds.md) R14). While a closure is `InProgress` the Account is **closing**: it stays Open but accepts no hand write and no portfolio assignment, and deposit matching sends its receipts to suspense ([features/account-closure.md](features/account-closure.md)).
 - It has `InterestAccruedThrough` (`DateOnly?`): the last UTC day its daily accrual was worked out for. `MarkInterestAccrued(through)` only moves it forward and is refused on an External account. Only Open Custodial accounts that are not closing are accrued (§8.14, [features/interest-run.md](features/interest-run.md)).
 - It has `ValuedThrough` (`DateOnly?`): the last UTC day a stored valuation exists for, on either custody mode. `MarkValued(day, closedThrough)` moves it to the day after it (or sets the first day) and nothing else; on an External account it is refused for a day after `closedThrough` or with no close date (§8.23, [features/valuation-run.md](features/valuation-run.md), [features/closed-day-valuations.md](features/closed-day-valuations.md) R6).
 - It has `AdvisoryFeeAccruedThrough` (`DateOnly?`): the last UTC day its advisory fee accrual was worked out for. `MarkAdvisoryFeeAccrued(through)` only moves it forward, is refused on an External account and is never after `ValuedThrough`. Only Open Custodial accounts that are not closing are accrued (§8.29, [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)).
@@ -385,7 +399,9 @@ Figures of a Custodial account. None is stored on the Account; Application works
 | Unsettled quantity | The quantity of posted buy fills not settled and not broken | — |
 | Transferable quantity | Available quantity minus unsettled quantity, never below 0 (`TransferableQuantity`) | What an in-kind transfer out may take ([features/in-kind-transfers.md](features/in-kind-transfers.md) R43–R45) |
 
-Field rules: [features/accounts.md](features/accounts.md), [features/account-custody-mode.md](features/account-custody-mode.md), [features/custody-modes.md](features/custody-modes.md).
+A fund account is a Custodial account in every invariant above but the closure. It is never accrued by the interest run or the advisory fee run, and it gets no portfolio assignment: Application leaves it out of each (§8.49, [features/managed-funds.md](features/managed-funds.md) R31, R35).
+
+Field rules: [features/accounts.md](features/accounts.md), [features/account-custody-mode.md](features/account-custody-mode.md), [features/custody-modes.md](features/custody-modes.md), [features/managed-funds.md](features/managed-funds.md).
 
 ### 8.6 Transaction (accepted — posting slice; landed)
 
@@ -466,6 +482,8 @@ Sources. A person's entry has source `Manual`. Every other kind is written by th
 
 Every factory other than `PostInterest`, `PostDividend`, `PostEnteredInterest`, `PostEnteredDividend` and `Reverse` refuses a `Tax` leg.
 
+On a fund account (accepted and landed 2026-12-25; [features/managed-funds.md](features/managed-funds.md) R20, R23, R26, R29): `PostBankInterest` posts the bank's interest of a fund bank account, source `BankFeed`: one `Principal` `Interest` cash leg of the line's amount, a bank receipt detail, no interest detail and no `Tax` leg. `PostDividend` takes "no New Zealand tax" for a fund account: the gross and the `ForeignWithholding` leg, and no `Rwt` or `Nrwt` leg. The leg accounts of one Transaction are in one custody pool, or are all External. `CustodyRules` holds the owner rule of a conversion (two accounts of one owner) and of a transfer (no fund account) beside the custody mode rule; the manual entry matrix does not change (§8.49).
+
 Field rules: [features/posting.md](features/posting.md), [features/holdings.md](features/holdings.md), [features/buy-sell.md](features/buy-sell.md), [features/split.md](features/split.md), [features/leg-accounts.md](features/leg-accounts.md), and the specs named above.
 
 ### 8.7 Trade fee schedule (accepted — trade-fees slice)
@@ -486,6 +504,8 @@ Invariant: no schedule write changes which row applies to a posted `Buy` / `Sell
 
 Invariants: at most one active client money account per (Tenant, currency), and an account number is active on at most one row on the platform. Both span rows, so Application holds them, with filtered unique indexes as the backstop; the aggregate does not. Field rules: [features/client-money-accounts.md](features/client-money-accounts.md).
 
+Custody pool (accepted and landed 2026-12-25; [features/managed-funds.md](features/managed-funds.md) R16, R17, R19): `ClientMoneyAccount` gains `ManagedFundId` (`int?`), set when the row is created and never changed. A row with no fund is a client money account and belongs to the Customers' pool. A row with a fund is a **fund bank account** of that managed fund; it is not a client money account, and no rule or route for client money accounts reads it. "At most one active per (Tenant, currency)" counts the rows with no fund; a managed fund has at most one active fund bank account per currency. The account number is unique among the active rows of both kinds. The bank account of a Custodial account is the active bank account of its custody pool in the Account's currency (§8.49).
+
 ### 8.9 Bank statement line (accepted — deposit-matching slice)
 
 | Type | Kind | Notes |
@@ -493,8 +513,8 @@ Invariants: at most one active client money account per (Tenant, currency), and 
 | `BankStatementLine` | Aggregate | One line of a client money account's statement, stored once per (connection, outside id). Tenant, client money account, kind, value date, direction, amount, currency, payer, masked payer account, reference text, end-to-end id, the outside id it returns (all immutable, from the port); status, unmatched reason, the current match, the last action. No event. |
 | `BankStatementLineStatus` | Enum | `Received`, `Matched`, `Unmatched`, `Ignored`, `ReturnRequested`, `ReturnSent`, `Returned` |
 | `StatementLineKind` | Enum | `Transfer` (0), `Interest` (1) |
-| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7) |
-| `UnmatchedReason` | Enum | `NoReference` (0), `UnknownReference` (1), `SeveralReferences` (2), `CurrencyMismatch` (3), `AccountClosed` (4), `CustomerDisabled` (5), `AmountPrecision` (6), `PaymentMismatch` (7), `UnknownPayment` (8), `UnknownReturn` (9), `RecallNotCovered` (10), `ReturnRejected` (11), `AccountClosing` (12), `SettlementMismatch` (13), `DividendMismatch` (14) |
+| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7); `Interest` (8; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) |
+| `UnmatchedReason` | Enum | `NoReference` (0), `UnknownReference` (1), `SeveralReferences` (2), `CurrencyMismatch` (3), `AccountClosed` (4), `CustomerDisabled` (5), `AmountPrecision` (6), `PaymentMismatch` (7), `UnknownPayment` (8), `UnknownReturn` (9), `RecallNotCovered` (10), `ReturnRejected` (11), `AccountClosing` (12), `SettlementMismatch` (13), `DividendMismatch` (14), `CustomerRestricted` (15); `NoFundAccount` (16; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) |
 | `BankFeedCursor` | Entity | Per client money account: the opaque cursor and the feed status (last success, last failure and its kind); the statement balance the bank sent with the last stored page, its time, and the opening balance, set once by the first page with a balance (`StorePage`). A page without a balance clears the balance and keeps the opening ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | `DepositReferenceScanner` | Domain service | Deposit reference candidates in a free-text reference (tokens and the whole text, Crockford mapping, check symbol). |
 
@@ -546,7 +566,7 @@ Invariants: a withdrawal is approved or rejected by someone other than its reque
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `BankReconciliation` | Aggregate | One run for one client money account at one instant: the bank side (statement balance with its time, opening balance, total of the stored lines), the platform side (cash of every Custodial account of the Tenant in the currency), the difference, the items, totals per class, status (`Agreed`, `Breaks`, `NoBankBalance`), trigger (`Scheduled`, `Manual`), who ran it, and information (reserved cash, payments in flight, feed status, the open trade settlements). Built by `Compute(inputs, …)` from `ReconciliationInputs`; no other method. |
+| `BankReconciliation` | Aggregate | One run for one client money account, or one fund bank account, at one instant: the bank side (statement balance with its time, opening balance, total of the stored lines), the platform side (cash of every Custodial account of the bank account's custody pool in the currency), the difference, the items, totals per class, status (`Agreed`, `Breaks`, `NoBankBalance`), trigger (`Scheduled`, `Manual`), who ran it, and information (reserved cash, payments in flight, feed status, the open trade settlements). Built by `Compute(inputs, …)` from `ReconciliationInputs`; no other method. |
 | `BankReconciliationItem` | Entity (child) | Kind, class, signed amount (its effect on bank minus platform), count, and the statement line as it was at the run, or the other client money account. |
 | `ReconciliationItemClass` | Enum | `Break`, `Timing`, `Known`; one fixed class per kind |
 | `ReconciliationItemKind` | Enum | The table below |
@@ -560,6 +580,8 @@ Invariants: a withdrawal is approved or rejected by someone other than its reque
 Kinds 12–14 come from [features/interest-run.md](features/interest-run.md), 15–18 from [features/trade-settlement.md](features/trade-settlement.md), 19 from [features/migration-batches.md](features/migration-batches.md), 20–21 from [features/dividends.md](features/dividends.md).
 
 Invariants: the items of an `Agreed` or `Breaks` run add up to bank balance minus Custodial cash; a run is `Agreed` exactly when it has no Break item; a run and its items never change; a run counts only its own Tenant's accounts and lines. No domain event. Field rules: [features/bank-reconciliation.md](features/bank-reconciliation.md).
+
+Custody pool (accepted and landed 2026-12-25; [features/managed-funds.md](features/managed-funds.md) R19, R32): a run of bank account A reads the Custodial accounts, the reserved cash, the payments in flight and the open settlements of A's custody pool only. For a client money account that is every Custodial account of a Customer, and never a fund account. For a fund bank account it is the fund's one account in that currency. An `OtherClientMoneyAccount` item names another bank account of the same pool, never one of another pool. The kinds `InterestCredited`, `TaxWithheld`, `AdvisoryFees` and `TradeFees` do not arise in a run of a fund bank account.
 
 ### 8.13 Account closure (accepted — account-closure slice)
 
@@ -598,7 +620,7 @@ Invariants: an `(Account, day)` has at most one accrual row, never after the acc
 | `CorporateActionOrigin` | Enum | `Manual`, `Feed` |
 | `CorporateActionStatus` | Enum | `Announced`, `Effective`, `Applied`, `Cancelled` |
 | `CorporateActionRatio` | Value object | `New`, `Held` (1–10 000). `IsValidFor(kind)`: a split needs `New > Held`, a consolidation `New < Held`. `Apply(kind, quantity)` → `RoundDown(quantity × factor, 8)`, multiply first. `Text` → `2 for 1` |
-| `CorporateActionEntitlement` | Entity | One per corporate action and Custodial account that held the instrument when the action took effect: `Pending`, then `Posted` (quantities and the Transaction) or `NotApplied` (`EntitlementReason`: `NoHolding`, `TooSmall`, `NothingToPay`), once. On a dividend it also stores the entitled quantity, gross, imputation credit, foreign tax, `Reinvests`, the participating and reinvested quantities and the net |
+| `CorporateActionEntitlement` | Entity | One per corporate action and Custodial account, of every custody pool, that held the instrument when the action took effect: `Pending`, then `Posted` (quantities and the Transaction) or `NotApplied` (`EntitlementReason`: `NoHolding`, `TooSmall`, `NothingToPay`), once. On a dividend it also stores the entitled quantity, gross, imputation credit, foreign tax, `Reinvests`, the participating and reinvested quantities and the net |
 | `CorporateActionAnnouncement` | Aggregate (platform data) | One version of one event at a party, unique per (connection, outside id): party action id, version, party status, symbol, currency, kind (none when unknown), ratio, dates. `Received`, then `Processed` or `Skipped` with a reason |
 | `DividendTerms` | Value object | On a dividend: amount per share, `DividendTaxSource` (`NewZealand` or `Foreign`), imputation credit per share, foreign tax rate, optional reinvestment price |
 | `ReinvestmentElectionStatus` / `ElectionRejectReason` | Enums | `None`, `Pending`, `Accepted`, `Rejected`, `Lapsed`; `UnknownCorporateAction`, `NoPlan`, `NotEntitled`, `TooLate`, `Other` |
@@ -606,7 +628,9 @@ Invariants: an `(Account, day)` has at most one accrual row, never after the acc
 
 A dividend ([features/dividends.md](features/dividends.md) §5) also holds its receipt (statement line and amount), `PaidAt`, and its election: the status, its quantity, safekeeping account, attempts, reject reason, the shares received and the release. `TryPay` makes it paid once it has its receipt, its election is not `Pending`, and with `Accepted` it has its shares or was released. `Allocate` shares the delivered shares out exactly.
 
-Invariants: a `Feed` action is unique per (Instrument, connection, party action id); a live `Manual` action per (Instrument, kind, ex-date); a corporate action has a ratio if and only if its kind is not `Dividend`; an account has at most one entitlement per action; an entitlement is `Posted` iff it has a Transaction with source `CorporateAction`; an entitlement posting of a split, consolidation or bonus never changes a holding's total cost; a dividend entitlement is posted only when its dividend is paid; the reinvested quantities add up to the shares received. Field rules: [features/corporate-actions.md](features/corporate-actions.md), [features/dividends.md](features/dividends.md).
+A dividend and a fund account (accepted and landed 2026-12-25; [features/managed-funds.md](features/managed-funds.md) R27 to R29): the receipt, the expected amount, the election and "paid" of a dividend are about the Customers' pool; they read the entitlements of the Accounts of Customers and the client money account only. The entitlement of a fund account has a receipt of its own: `ReceiptLineId?` and `ReceivedAmount?`, set once by `TakeReceipt(lineId, amount)` from a line of the fund bank account. It is posted once it has that receipt, whatever the state of the Customers' payment, with no `Rwt` and no `Nrwt` leg, and it never reinvests. A dividend is `Applied` when no entitlement of any pool is `Pending`.
+
+Invariants: a `Feed` action is unique per (Instrument, connection, party action id); a live `Manual` action per (Instrument, kind, ex-date); a corporate action has a ratio if and only if its kind is not `Dividend`; an account has at most one entitlement per action; an entitlement is `Posted` iff it has a Transaction with source `CorporateAction`; an entitlement posting of a split, consolidation or bonus never changes a holding's total cost; a dividend entitlement of an Account of a Customer is posted only when its dividend is paid, and that of a fund account only when it has its receipt; a fund account has at most one entitlement per corporate action, and an entitlement at most one receipt; the reinvested quantities add up to the shares received. Field rules: [features/corporate-actions.md](features/corporate-actions.md), [features/dividends.md](features/dividends.md).
 
 ### 8.16 Orders and execution reports (accepted — orders slice)
 
@@ -675,7 +699,7 @@ Invariants: a batch is posted only from `Submitted`, by a person other than its 
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `SafekeepingAccount` | Aggregate | A Tenant's pooled account at a custodian for the securities quoted in one currency: currency, custodian name, account name, account number, custodian connection, `IsActive`. `Create`, `Disable`, `Enable`. Never edited. At most one active per Tenant and currency; an active account number is unique on the platform (Application and filtered unique indexes) |
+| `SafekeepingAccount` | Aggregate | A Tenant's pooled account at a custodian for the securities of its Customers' Custodial accounts quoted in one currency; with `ManagedFundId` (`int?`, set on create, never changed; accepted and landed 2026-12-25) the row is a **fund safekeeping account** of that managed fund instead: currency, custodian name, account name, account number, custodian connection, `IsActive`. `Create`, `Disable`, `Enable`. Never edited. At most one active per Tenant and currency; an active account number is unique on the platform (Application and filtered unique indexes) |
 | `CustodianFeedCursor` | Entity | One per safekeeping account: cursor, last success, last failure and its kind, `PositionsAt`. `StorePage`, `RecordFailure` |
 | `CustodianPosition` | Entity | The custodian's quantity per symbol in a safekeeping account; replaced as a set with every page of the feed |
 | `CustodyMovement` | Aggregate | The custodian's inbound record of one change of its position: outside id (unique per connection), direction, kind, symbol, currency, Instrument, quantity, settlement date, instruction id, trade reference, corporate action reference, counterparty, status (`Received`, `Matched`, `Unmatched`, `Ignored`), match method (`Transfer`, `Trade`, `CorporateAction`) with its links, or the unmatched reason; last action. `Receive`, `MatchToTransfer`, `MatchToFill`, `MatchToCorporateAction`, `Leave`, `Ignore`, `Reopen`; `SignedQuantity` |
@@ -685,6 +709,8 @@ Invariants: a batch is posted only from `Submitted`, by a person other than its 
 | `TransferableQuantity` | Static | `Of(quantity, reserved, unsettled)` and `Allows` |
 
 Invariants: a transfer is approved or rejected by a person other than its requester; it is `Completed` if and only if it has a Transaction with source `InKindTransfer` and an in-kind transfer detail, written in the database transaction that matched a custody movement to it; a fill has at most one movement matched to it; the five components of a reconciliation line add up to its difference, and a run never changes. No domain event is added. Field rules: [features/in-kind-transfers.md](features/in-kind-transfers.md).
+
+Custody pool (accepted and landed 2026-12-25; [features/managed-funds.md](features/managed-funds.md) R16, R18 to R20, R33): a safekeeping account with no fund belongs to the Customers' pool, and "at most one active per Tenant and currency" counts those rows; a managed fund has at most one active fund safekeeping account per currency, and the account number is unique among the active rows of both kinds. The safekeeping account of a Custodial account for an Instrument is the active one of its custody pool in the quote currency. A custody movement is matched only to a fill whose order carries its safekeeping account, or to a corporate action of its Tenant: each custodian reports its own `CorporateAction` movement, and each is matched to the one corporate action. The platform side of a `CustodianReconciliation` is the security legs of the Custodial accounts of the safekeeping account's pool. An in-kind transfer names an Account of a Customer.
 
 ### 8.21 Adjustment requests (accepted — adjustment-review slice)
 
@@ -703,7 +729,7 @@ A read model, not an entity: nothing is stored and no event is raised. Types in 
 | --- | --- | --- |
 | `LedgerDay` | Static rule | `End(day)`: 00:00 UTC of the next day. `Last(day)`: `End(day)` less one tick, the last instant of the day, where a flow books a late record ([features/outside-date-booking.md](features/outside-date-booking.md) R12). `Of(instant)`: the UTC date. The one place that says which day a `bookedAt` belongs to |
 | `AccountPosition` | Value | A day, the cash, and one `PositionLine` per Instrument with a quantity other than 0: its ledger quantity and its `PositionCost`, from the cash legs and the security legs booked before the day ended. `CutAt` is the instant the position was cut at, which the ex-date rule compares a posting's `bookedAt` with: the end of the day for a position of a day; the start or end of a tax year for the tax year read (§8.24) |
-| `ValuationRules` | Static | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)` |
+| `ValuationRules` | Static | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)`. `UnitPriceMaxAgeDays = 6`, the limit of a price row of the unit Instrument of a managed fund (§8.51; accepted 2026-12-25, not landed) |
 | `ValuationLineStatus` | Enum | `Valued`, `NoPrice`, `StalePrice`, `NoRate`, `StaleRate`, `PriceBeforeCorporateAction`, `NegativeQuantity` |
 | `BasisChange` | Value | One entitlement posting of a `Manual` corporate action on the Account: Instrument, ex-date, `bookedAt`, kind and ratio |
 | `PositionCost` | Value | What a position knows of the cost of one line: the cost at the end of the holding walk cut at the end of the day, or none after a fault, and the Instrument's quote currency. A position built without cost (the tax year read) has none ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md)) |
@@ -731,7 +757,7 @@ Types in `src/Domain/Valuations` and `src/Domain/Entities`. No domain event: a s
 | --- | --- | --- |
 | `StoredValuation` | Entity | The valuation of one Account for one day as the run stored it (a Custodial account for a final day, an External account for a closed day): day, the Account's currency, `Cash`, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`, the run that stored it, `ValuedAt` and its lines. `From(tenantId, accountId, valuation, runId, at)` copies an `AccountValuation` (§8.22); no method changes one. `long` id, no audit columns |
 | `StoredValuationLine` | Entity | One line of the valuation: Instrument, quantity, ledger quantity, status, the price row (amount, currency, date, source), market value, the rate row (rate, date, source), value, and the cost status, cost, cost currency, average cost and unrealised gain; a line stored before [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) is `NotRecorded` |
-| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once |
+| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once. With the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete`, and `Complete(counts, at)` takes them (§8.50; accepted 2026-12-25, not landed). With the unit of a fund it has three counts more, `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld` (§8.51; accepted 2026-12-25, not landed) |
 | `ValuationRunTrigger` | Enum | `Scheduled`, `Manual` |
 | `ValuationRules.LastFinalDay` | Static | `today` minus 2 days: the latest day a stored valuation may be made for |
 | `ValuationRules.FirstDay`, `ValuationRules.LastDay` | Static | The first and the last day of an Account for a run through a date, by custody mode: a Custodial account from the day of `Created`, through the date or the day its closure completed; an External account from the earlier of the day of `Created` and of its earliest `bookedAt`, through the earlier of the date and the close date (none with no close date), and a Closed one not after the day of its latest `bookedAt` ([features/closed-day-valuations.md](features/closed-day-valuations.md) R4, R5). They read no clock and no store |
@@ -1217,6 +1243,103 @@ Feature spec: [features/advice-review.md](features/advice-review.md) §5. Why th
 
 Invariants: a reason of a kind other than `RaisedByPerson` has a fact key and no person, and a `RaisedByPerson` reason a person, a note and no key; a Customer has at most one reason per kind and fact key; a reason names an advice record and an assignment as its kind asks; a `Closed` reason has how, who and when, and names an advice record exactly when it was closed by `NewAdvice` and a decision exactly when by `Decision`; the two numbers of the settings are `null` or 1 to 120. The closings are called beside the give and the withdrawal of an `AdviceRecord` (§8.45), the new advice line and the removal of an `AccountPortfolioAssignment`. No domain event.
 
+### 8.49 Managed fund and custody pool (accepted and landed 2026-12-25 — managed-funds slice)
+
+Feature spec: [features/managed-funds.md](features/managed-funds.md) §5, with [ADR 0023](adr/0023-accounts-of-a-managed-fund.md). A managed fund is a record of one Tenant, beside a Customer: a pool of assets that the firm manages and that is not the firm's and not one Customer's. It is not a `User`: it has no login, no Adviser, no due diligence record, no tax profile and no nominated bank account. It owns Accounts. It has no units, no price and no net asset value in this slice.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `ManagedFund` | Aggregate | Tenant, `Name`, `BaseCurrency`, `StartDate` (`DateOnly`), `SupervisorName?`, `CustodianName?`, `Status`, derived `IsActive`, `RowVersion`. `Open(tenantId, name, baseCurrency, startDate, supervisorName, custodianName)`; `Change(name, startDate, supervisorName, custodianName, hasAccount)`: the start day changes only while the fund has no account, and the base currency never; `Close(hasOpenAccount)`, refused while an account of the fund is Open; `Reopen()`. Close and reopen are idempotent. Never deleted. With the fund valuation it also has `ValuedThrough` (`DateOnly?`) and `MarkValued(day)` (§8.50; accepted 2026-12-25, not landed). With its unit it also has `LaunchPrice` (`decimal?`), `PricedThrough` (`DateOnly?`), `SetUpUnit(launchPrice)` and `MarkPriced(day)` (§8.51; accepted 2026-12-25, not landed) |
+| `ManagedFundStatus` | Enum | `Open` (0), `Closed` (1) |
+| `Account` (§8.5) | Aggregate (changed) | The owner: `CustomerId` or `ManagedFundId`. `CreateForFund(…)`, `IsFundAccount`, the plain `Close()` of a fund account |
+| `ClientMoneyAccount` (§8.8), `SafekeepingAccount` (§8.20) | Aggregates (changed) | `ManagedFundId` (`int?`), set on create and never changed. A row with a fund is a fund bank account or a fund safekeeping account |
+| `CustodyPool` | Value object | The pool of a Custodial account, a bank account row or a safekeeping account row: the Tenant and the fund, or no fund for the Customers' pool. Two things are in the same pool when their Tenant and their fund are equal. An External account has none. It is derived, not stored |
+| `CustodyRules` (§8.6) | Static (changed) | The owner rule of a conversion and of a transfer beside the custody mode rule. The manual entry matrix does not change |
+| `CorporateActionEntitlement` (§8.15) | Entity (changed) | `ReceiptLineId?`, `ReceivedAmount?`; `TakeReceipt(lineId, amount)` for the entitlement of a fund account |
+| `Transaction` (§8.6) | Aggregate (changed) | Factory `PostBankInterest(…)`. `PostDividend` takes "no New Zealand tax" for a fund account |
+| `StatementLineMatchMethod`, `UnmatchedReason` (§8.9) | Enums (changed) | `Interest` and `NoFundAccount`, each with the next free value |
+
+Custody pools. The Custodial accounts of a Tenant fall into custody pools, and every Custodial account is in exactly one. The **Customers' pool** holds every Custodial account of a Customer, with the client money accounts and the safekeeping accounts of the Tenant. Each managed fund has a pool of its own: its fund accounts, its fund bank accounts and its fund safekeeping accounts. Everything that hangs on one of those outside accounts belongs to its pool: a bank statement line, a feed cursor, an outgoing payment, a trade settlement, a bank reconciliation, a custody movement, a custodian position, a custodian reconciliation. Nothing crosses a pool: a statement line is matched only to an Account, a trade settlement, a payment or a dividend entitlement of its own pool, and an order settles and delivers through the bank account and the safekeeping account of its Account's pool. A rule about what the firm does for its Customers (funds under management, the advisory fee, the interest the firm credits, net worth, account monitoring, the reports about Customers) reads the Customers' pool only; Application has one named query filter for it, and no sum writes `CustodyMode == Custodial` by itself. A fund account is valued by the valuation run (§8.23) and is covered by the ledger check, a ledger replay and the close date (§8.25 to §8.27) as any Account.
+
+Invariants:
+
+- An Account has exactly one owner, of its own Tenant. A fund account is `Custodial` and `Brokerage`.
+- A fund has at most one account per currency, Open or Closed.
+- A fund's name is unique in its Tenant without regard to case.
+- A fund has at most one active fund bank account and at most one active fund safekeeping account per currency. A Tenant has at most one active client money account and one active safekeeping account per currency, as before.
+- The leg accounts of a Transaction are in one custody pool, or are all External.
+- A fund account has at most one entitlement per corporate action, and an entitlement has at most one receipt.
+- A Closed fund has no Open account.
+
+No domain event is added. `AccountOpened`, `AccountClosed` and `AccountReopened` are raised for a fund account as for any Account. Field rules: [features/managed-funds.md](features/managed-funds.md).
+
+### 8.50 Fund valuation (accepted 2026-12-25, not landed — fund-valuation slice)
+
+Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §5. The stored record of the net asset value of one managed fund for one UTC day, in the fund's base currency: the assets less the liabilities. It reads the stored valuations of the fund's accounts of that day (§8.23) and the dividend entitlements of the fund's accounts (§8.15), and values nothing again. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `FundValuation` | Entity | `TenantId`, `ManagedFundId`, `Date`, `BaseCurrency`, `Assets`, `Liabilities`, `NetAssetValue`, `Complete`, `IncompleteLines`, the run that stored it, `ValuedAt` and its lines. `From(fund, day, lines, runId, at)` works out the totals; there is no other way to build one and no method changes one. `long` id, no audit columns, as `StoredValuation` |
+| `FundValuationLine` | Entity | `Kind`, `AccountId`, the stored valuation it read (`StoredValuationId?`) or the entitlement it read (`CorporateActionEntitlementId?`), `Currency`, `Amount`, `Status`, the rate row (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, fold)`. Its side is derived from its kind |
+| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) |
+| `FundValuationLineSide` | Enum | `Asset` (0), `Liability` (1). Not stored. No kind of liability exists yet |
+| `FundValuationLineStatus` | Enum | `Counted` (0), `NoRate` (1), `StaleRate` (2) |
+| `FundValuationRules` | Static | `Fold(amount, currency, baseCurrency, rateRow?, day)`: the same currency or an amount of 0 is counted with no rate; no row is `NoRate`; a row more than `ValuationRules.MaxAgeDays` older than the day is `StaleRate`; else the value is the amount times the rate, rounded to the decimal places of the base currency, away from zero. `ExDay(corporateAction)`: the `exDate` of a `Manual` dividend, the UTC date of `effectiveAt` of a `Feed` dividend. `CountsOn(entitlement, postedAt?, day)`: the ex day is on or before the day, the entitlement was not posted by the end of the day, and it is not `NotApplied`. No I/O |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only to the day after `ValuedThrough`, or to `StartDate` when it is `null`. For a fund with a unit it is refused unless `PricedThrough` equals `ValuedThrough`: a fund waits at a held price (§8.51; accepted 2026-12-25, not landed) |
+| `ValuationRun` (§8.23) | Aggregate (changed) | The five counts of the fund step |
+
+Invariants:
+
+- A `(fund, day)` has at most one fund valuation.
+- The fund valuations of a fund cover every day from its start day to `ValuedThrough`, without a gap, and none is after `ValuedThrough`.
+- No fund valuation is of a day after the last final day of the moment it was stored.
+- A line has a `Value` if and only if it is `Counted`. `NetAssetValue` equals `Assets` minus `Liabilities`, and each total is the sum of the values of the `Counted` lines of its side.
+- `Complete` is `true` if and only if `IncompleteLines` is 0.
+- An `Account` line names a stored valuation of the same day and of a fund account of the same fund. A `DividendReceivable` line names an entitlement of a fund account of the same fund. A stored valuation and an entitlement have at most one line in one fund valuation.
+- A fund valuation is never changed.
+
+No domain event: a fund valuation is not posted and nothing listens to it. Field rules: [features/fund-valuation.md](features/fund-valuation.md).
+
+### 8.51 Fund units: the unit, the unit register and the unit price (accepted 2026-12-25, not landed — fund-units slice)
+
+Feature spec: [features/fund-units.md](features/fund-units.md) §5. A managed fund has at most one **unit**: an Instrument of its Tenant that the platform creates and prices (§8.4). The **unit register** is the list of lines that issue and cancel units for an Account, and the units on issue are their sum. For each **pricing day** of the fund the platform stores a **unit price**: the net asset value of the day (§8.50) divided by the units on issue at the end of the day before, published as a price row of the unit Instrument or held for a person. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `LaunchPrice` (`decimal?`) and `PricedThrough` (`DateOnly?`). `SetUpUnit(launchPrice)`: once, on an Open fund; sets `PricedThrough` to `ValuedThrough`. `MarkPriced(day)`: only to the day after `PricedThrough`, or to `StartDate` when it is `null`, and never past `ValuedThrough`. `MarkValued(day)` (§8.50) is refused for a fund with a unit unless `PricedThrough` equals `ValuedThrough` |
+| `Instrument` (§8.4) | Aggregate (changed) | `ManagedFundId` (`int?`), `CreateUnit(…)`, `IsFundUnit`, `RenameForFund(name)`; `Rename`, `Disable` and `Enable` are refused for a unit |
+| `UnitPricingSettings` | Aggregate | `TenantId`, `ManagedFundId`, `EffectiveFrom` (`DateOnly?`, `null` on the first row), `PricingWeekdays`, `PriceDecimals`, `UnitDecimals`, `PriceMoveLimitPercent`, `RowVersion`. `First(...)`, `From(effectiveFrom, ...)`, `Change(..., today)`; `IsInEffect(today)`. A row in effect is never changed |
+| `PricingWeekdays` | Value object | A set of 1 to 7 weekdays. `Contains(day)` |
+| `UnitRegisterLine` | Entity | `TenantId`, `ManagedFundId`, `AccountId`, `Date`, `Kind`, `Units`, `RecordedAt`. `Issue(...)` and `Cancel(...)`; no method changes one. `long` id, no audit columns. No flow writes one in this slice |
+| `UnitRegisterLineKind` | Enum | `Issue` (0), `Cancellation` (1) |
+| `UnitRegister` | Static | `UnitsOn(lines, day?)` per Account and in all; `Differences(registerUnits, holdingQuantities)`, the register check. No I/O |
+| `UnitPrice` | Aggregate | `TenantId`, `ManagedFundId`, `Date`, `Status`, `Basis`, `FundValuationId`, `UnitPricingSettingsId`, `PriceDecimals`, `UnitsOnIssue`, `NetAssetValue`, `WorkedOutPrice?`, `PreviousPrice?`, `PreviousPriceDate?`, `HoldReasons`, `Price?`, `PublishedAt?`, the stated value (figure, price, reason, person, time), the decision (kind, reason, person, time), `ValuationRunId`, `WorkedOutAt`, `RowVersion`. `WorkOut(...)` builds it `Published` or `Held`; `Release(...)`, `StateValue(...)`, `ApproveStatedValue(by, ...)`, `WithdrawStatedValue()` and `PassOver(...)` are the ways out of a held price. Nothing changes a record that is `Published` or `NotPriced` |
+| `UnitPriceStatus` | Enum | `Held` (0), `Published` (1), `NotPriced` (2) |
+| `UnitPriceBasis` | Enum | `Launch` (0), `NetAssetValue` (1), `StatedValue` (2) |
+| `UnitPriceHoldReasons` | Flags enum | `IncompleteValuation` (1), `NoValue` (2), `PriceMove` (4), `RegisterDiffers` (8) |
+| `UnitPriceDecisionKind` | Enum | `Released` (0), `StatedValueApproved` (1), `PassedOver` (2) |
+| `UnitPriceRules` | Static | `Price(netAssetValue, units, decimals)`, rounded half away from zero; `MovePercent(price, previous)`; `ExceedsMoveLimit(price, previous, limitPercent)`, which multiplies and never divides; `HoldReasons(...)`. No I/O |
+| `ValuationRules` (§8.22) | Static (changed) | `UnitPriceMaxAgeDays = 6` |
+| `ValuationRun` (§8.23) | Aggregate (changed) | `AccountsWaiting`, `UnitPricesPublished`, `UnitPricesHeld` |
+
+The order of a valuation run. A run takes three steps: every fund account of the Tenant, then every managed fund with its fund valuation and, for a fund with a unit, the price of each pricing day in the same database transaction, then every other Account. A fund with a unit is taken for a day only when the price of the day before is settled (the day is not a pricing day, or its record is `Published` or `NotPriced`); an Account that holds units is not stored for a day whose price is not settled.
+
+Invariants:
+
+- A fund has at most one unit Instrument, and an Instrument is the unit of at most one fund, of its own Tenant. A unit Instrument is quoted in the base currency of its fund.
+- A fund has a launch price if and only if it has a unit.
+- A fund has exactly one settings row with no `EffectiveFrom` once it has a unit, and at most one row per `EffectiveFrom`.
+- A `(fund, day)` has at most one unit price. A day that is not a pricing day has none.
+- A fund has at most one `Held` unit price, and it is of the day after `PricedThrough`.
+- `PricedThrough` is `ValuedThrough`, or the day before it.
+- A unit price has a `Price` if and only if it is `Published`. A `Published` unit price has exactly one price row of the unit Instrument, of its day, with its price and the source `UnitPrice`; no other price row of a unit Instrument exists.
+- A `Published` or `NotPriced` unit price is never changed. A price row of a unit Instrument is never changed.
+- The person who approved a stated value is not the person who stated it.
+- A register line is never changed. The units of an Account are never below 0 at the end of a day. A line is not dated before the latest pricing day of its fund that has a unit price.
+- A register line names a Custodial account of a Customer of the fund's Tenant.
+
+No domain event: a price is read where prices are, and nothing is posted to the ledger by this slice. Field rules: [features/fund-units.md](features/fund-units.md).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1384,3 +1507,6 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-24 | §8.46: `DisclosureDays`. A version of a disclosure statement or of an adviser statement counts from the day in New Zealand on which it was written, and no longer from the UTC day ([features/advice-disclosure.md](features/advice-disclosure.md) R18, R29) |
 | 2026-12-24 | §8.43: `RiskQuestionnaireVersion.TakesAnswersOf`, an earlier version takes answers up to the day in New Zealand on which the next was written ([features/risk-profiles.md](features/risk-profiles.md) R21). §8.45: a recommendation for a new account serves one account at a time ([features/advice-assignments.md](features/advice-assignments.md) R6, R7) |
 | 2026-12-25 | §8.44: `Portfolio` keeps the person who stated its purpose, `PurposeAuthor`. The advice record: a recommendation with the match `NotStated` needs a reason, as one with `NotNamed` does ([features/portfolio-purpose.md](features/portfolio-purpose.md) R20, [features/advice-records.md](features/advice-records.md) R23) |
+| 2026-12-25 | Managed funds (§8.49, with §8.1 to §8.3, §8.5, §8.6, §8.8, §8.9, §8.12, §8.15, §8.20): `ManagedFund` with `ManagedFundStatus`; the owner of an `Account`, a Customer or a managed fund, with `CreateForFund` and `IsFundAccount`; `CustodyPool`, derived; `ManagedFundId` on `ClientMoneyAccount` and `SafekeepingAccount`; the receipt of a fund account's `CorporateActionEntitlement`; `Transaction.PostBankInterest`; the owner rule in `CustodyRules`; the match method `Interest` and the unmatched reason `NoFundAccount`. No domain event. Accepted and landed ([features/managed-funds.md](features/managed-funds.md), [ADR 0023](adr/0023-accounts-of-a-managed-fund.md)) |
+| 2026-12-25 | Fund valuation (§8.50, with §8.23 and §8.49): `FundValuation` and `FundValuationLine`, with the enums `FundValuationLineKind`, `FundValuationLineSide` and `FundValuationLineStatus`, and `FundValuationRules`; `ValuedThrough` and `MarkValued` on `ManagedFund`; five counts more on `ValuationRun`. No domain event. Accepted, not landed ([features/fund-valuation.md](features/fund-valuation.md)) |
+| 2026-12-25 | Fund units (§8.51, with §8.4, §8.22, §8.23, §8.49 and §8.50): the unit of a managed fund as an `Instrument` with `ManagedFundId`; `UnitPricingSettings` with `PricingWeekdays`; `UnitRegisterLine` with `UnitRegisterLineKind` and `UnitRegister`; `UnitPrice` with `UnitPriceStatus`, `UnitPriceBasis`, `UnitPriceHoldReasons`, `UnitPriceDecisionKind` and `UnitPriceRules`; `LaunchPrice`, `PricedThrough`, `SetUpUnit` and `MarkPriced` on `ManagedFund`, and the guard on `MarkValued`; `UnitPriceMaxAgeDays`; three counts more on `ValuationRun`. Accepted, not landed ([features/fund-units.md](features/fund-units.md)) |

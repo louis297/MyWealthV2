@@ -33,33 +33,13 @@ public class GetClientMoneyAccountsQueryHandler(IApplicationDbContext db)
     {
         var tenant = await ClientMoneyAccountLookup.TenantAsync(db, request.TenantId, cancellationToken);
 
-        var query = db.ClientMoneyAccounts.AsNoTracking().Where(row => row.TenantId == tenant.Id);
+        var query = db.ClientMoneyAccounts.AsNoTracking().Where(row => row.TenantId == tenant.Id && row.ManagedFundId == null);
         if (bool.TryParse(request.EnabledOnly, out var enabledOnly) && enabledOnly)
         {
             query = query.Where(row => row.IsActive);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderBy(row => row.Currency)
-            .ThenByDescending(row => row.IsActive)
-            .ThenByDescending(row => row.Created)
-            .ThenByDescending(row => row.Id)
-            .Skip((request.Page - 1) * request.PageSize)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
-
-        var ids = items.Select(row => row.Id).ToList();
-        var cursors = await db.BankFeedCursors.AsNoTracking()
-            .Where(row => ids.Contains(row.ClientMoneyAccountId))
-            .ToDictionaryAsync(row => row.ClientMoneyAccountId, cancellationToken);
-
-        return new PagedList<ClientMoneyAccountDto>
-        {
-            Items = items.Select(row => ClientMoneyAccountDto.From(row, tenant, cursors.GetValueOrDefault(row.Id))).ToList(),
-            Page = request.Page,
-            PageSize = request.PageSize,
-            TotalCount = totalCount
-        };
+        return await ClientMoneyAccountLookup.PageAsync(
+            db, query, (row, cursor) => ClientMoneyAccountDto.From(row, tenant, cursor), request.Page, request.PageSize, cancellationToken);
     }
 }

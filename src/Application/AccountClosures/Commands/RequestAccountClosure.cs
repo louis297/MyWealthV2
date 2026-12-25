@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.AdvisoryFees;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -165,11 +166,18 @@ public class RequestAccountClosureCommandHandler(
         }
 
         // R3: the Account of the path is in scope, or the whole command is 404.
-        var accountId = await AccountClosureReader.AccountIdAsync(db, currentUser, request.PathAccountId, cancellationToken);
+        var accountId = await AccountClosureReader.AccountIdAsync(AccountScope.Writable(db, currentUser), request.PathAccountId, cancellationToken);
 
         // R4: R5–R7 are checked and R8 or R9 written under the Account lock, as every posting is.
         await db.LockAccountAsync(accountId, cancellationToken);
         var account = await db.Accounts.SingleAsync(row => row.Id == accountId, cancellationToken);
+
+        // Managed-funds R31: a closure pays the remainder out to a Customer.
+        if (account.IsFundAccount)
+        {
+            throw Error(string.Empty, "A fund account is closed with a plain close.");
+        }
+
         var customer = await db.Users.AsNoTracking().SingleAsync(row => row.Id == account.CustomerId, cancellationToken);
 
         if (account.CustodyMode != CustodyMode.Custodial)
@@ -345,7 +353,7 @@ public class RequestAccountClosureCommandHandler(
                 $"The account has {payout.ToString($"F{places}", CultureInfo.InvariantCulture)} {currency} to pay out. Choose a verified bank account.");
         }
 
-        var nominated = await NominatedPayee.FindAsync(db, tenantId, account.CustomerId, nominatedId, cancellationToken);
+        var nominated = await NominatedPayee.FindAsync(db, tenantId, account.CustomerId!.Value, nominatedId, cancellationToken);
         NominatedPayee.EnsurePayable(nominated, currency);
 
         // Withdrawals R23: the reference is the deposit reference, so the Customer recognises the payment.

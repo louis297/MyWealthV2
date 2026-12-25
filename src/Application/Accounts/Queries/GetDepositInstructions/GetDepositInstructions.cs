@@ -26,7 +26,7 @@ public class GetDepositInstructionsQueryHandler(IApplicationDbContext db, ICurre
 {
     public async Task<DepositInstructionsDto> Handle(GetDepositInstructionsQuery request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var account = await AccountScope.Readable(db, currentUser).AsNoTracking()
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
 
@@ -37,20 +37,15 @@ public class GetDepositInstructionsQueryHandler(IApplicationDbContext db, ICurre
             throw new NotFoundException("Deposit instructions", request.AccountId);
         }
 
-        var clientMoneyAccount = await db.ClientMoneyAccounts.AsNoTracking()
-                                     .SingleOrDefaultAsync(
-                                         row => row.TenantId == account.TenantId
-                                                && row.Currency == account.Currency
-                                                && row.IsActive,
-                                         cancellationToken)
-                                 ?? throw new NotFoundException("Deposit instructions", request.AccountId);
+        var bankAccount = await PoolAccounts.BankAccountAsync(db, account, account.Currency, cancellationToken)
+                          ?? throw new NotFoundException("Deposit instructions", request.AccountId);
 
         return new DepositInstructionsDto(
             account.PublicId,
             account.Currency,
             account.DepositReference.Value,
-            clientMoneyAccount.BankName,
-            clientMoneyAccount.AccountName,
-            clientMoneyAccount.AccountNumber);
+            bankAccount.BankName,
+            bankAccount.AccountName,
+            bankAccount.AccountNumber);
     }
 }

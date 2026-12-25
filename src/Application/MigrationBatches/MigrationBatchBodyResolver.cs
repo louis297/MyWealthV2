@@ -1,4 +1,5 @@
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.MigrationBatches.Commands;
 using MyWealthV2.Domain.Migrations;
@@ -23,7 +24,8 @@ internal static class MigrationBatchBodyResolver
             .Concat((totals.Quantity ?? []).Select(row => row.InstrumentId!.Value))
             .Distinct()
             .ToList();
-        var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
+        // Managed-funds R31: a batch opens Accounts of Customers, so a fund account is no Account here.
+        var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking().OfCustomers()
             .Where(account => account.TenantId == tenantId && accountIds.Contains(account.PublicId))
             .ToDictionaryAsync(account => account.PublicId, account => account.Id, cancellationToken);
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()

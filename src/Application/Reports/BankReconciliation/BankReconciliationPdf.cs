@@ -53,7 +53,7 @@ public static class BankReconciliationPdf
     {
         QuestPDF.Settings.License = LicenseType.Community;
         var run = model.Run;
-        var account = run.ClientMoneyAccount;
+        var account = run.BankAccount;
         string Money(decimal? amount) => amount is decimal value
             ? CashAmountText.Format(value, account.Currency, model.DecimalPlaces)
             : "-";
@@ -70,9 +70,14 @@ public static class BankReconciliationPdf
                     column.Spacing(4);
                     column.Item().Text("Bank reconciliation").Bold().FontSize(16);
                     column.Item().Text($"Tenant: {model.TenantName}");
+                    if (run.ManagedFundName is { } fund)
+                    {
+                        column.Item().Text($"Managed fund: {fund}");
+                    }
+
                     column.Item().Text($"Generated: {Format(model.GeneratedAt)} UTC");
                     column.Item().Text(
-                        $"Client money account: {account.BankName}, {account.AccountName}, {account.AccountNumber}, {account.Currency}");
+                        $"{(run.FundBankAccount is null ? "Client money account" : "Fund bank account")}: {account.BankName}, {account.AccountName}, {account.AccountNumber}, {account.Currency}");
                     column.Item().Text($"Ran at: {Format(run.RanAt)} UTC");
                     column.Item().Text($"Trigger: {run.Trigger}");
                     column.Item().Text($"Status: {run.Status}");

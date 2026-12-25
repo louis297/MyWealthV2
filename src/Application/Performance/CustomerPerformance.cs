@@ -1,4 +1,5 @@
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
@@ -192,10 +193,8 @@ public class CustomerPerformance(
             new(new CustomerPeriod(status, null, null, null, null, null), tenant, currency, scope, accounts, []);
 
         // R2: the Custodial accounts of the Customer, whatever the status of the Account or of the Customer.
-        var scope = db.Accounts.IgnoreQueryFilters()
-            .Where(account => account.TenantId == tenantId
-                              && account.CustomerId == customer.Id
-                              && account.CustodyMode == CustodyMode.Custodial);
+        var scope = db.Accounts.IgnoreQueryFilters().CustodialOfCustomers()
+            .Where(account => account.TenantId == tenantId && account.CustomerId == customer.Id);
         var accounts = await scope.AsNoTracking().OrderBy(account => account.Created).ThenBy(account => account.Id).ToListAsync(cancellationToken);
         if (accounts.Count == 0)
         {

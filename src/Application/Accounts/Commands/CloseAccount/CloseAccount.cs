@@ -2,6 +2,8 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.CorporateActions;
+using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -30,7 +32,7 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
 {
     public async Task Handle(CloseAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
                       ?? throw new NotFoundException("Account", request.Id);
 
@@ -41,8 +43,9 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
         }
 
         // Account closure R22: an Open Custodial account is closed only by an account closure, for every caller.
-        // A Closed one is still 204 (accounts R12).
-        if (account.CustodyMode == CustodyMode.Custodial && account.Status == AccountStatus.Open)
+        // A Closed one is still 204 (accounts R12). A fund account has no Customer to pay out to: it is closed here, empty
+        // (managed-funds R14).
+        if (account.CustodyMode == CustodyMode.Custodial && !account.IsFundAccount && account.Status == AccountStatus.Open)
         {
             throw new ValidationException([
                 new ValidationFailure(string.Empty, "A Custodial account is closed with an account closure.")
@@ -67,8 +70,31 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
                 ]);
             }
 
+            if (account.IsFundAccount)
+            {
+                await EnsureNothingWaitsAsync(account.Id, token);
+            }
+
             account.Close();
             await db.SaveChangesAsync(token);
         }, cancellationToken);
+    }
+
+    /// <summary>Managed-funds R14: a fund account with a live order or a <c>Pending</c> entitlement stays Open.</summary>
+    private async Task EnsureNothingWaitsAsync(int accountId, CancellationToken cancellationToken)
+    {
+        if (await OrderReservations.HasLiveOrderAsync(db, accountId, cancellationToken))
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, "Cannot close an account while it has an open order.")
+            ]);
+        }
+
+        if (await PendingDividends.AnyAsync(db, accountId, cancellationToken))
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, "Cannot close an account while a dividend waits to be posted.")
+            ]);
+        }
     }
 }

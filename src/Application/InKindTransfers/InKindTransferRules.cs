@@ -1,9 +1,11 @@
 using FluentValidation.Results;
 using MyWealthV2.Application.AccountClosures;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Custodian;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -14,6 +16,8 @@ namespace MyWealthV2.Application.InKindTransfers;
 internal static class InKindTransferRules
 {
     public const string NotCustodialMessage = "Securities can be transferred in kind only on a Custodial account.";
+    /// <summary>Managed-funds R31.</summary>
+    public const string FundAccountMessage = "Securities are not transferred in kind into or out of a fund account.";
     public const string ClosedMessage = "Cannot post a transaction while the account is closed. Reopen the account first.";
     public const string AssignedMessage = "This account follows a portfolio. Unassign the portfolio before transferring securities.";
     public const string InstrumentNotFoundMessage = "Instrument was not found.";
@@ -33,7 +37,7 @@ internal static class InKindTransferRules
     {
         if (direction == TransferDirection.In)
         {
-            await CustomerRestrictions.EnsureNotRestrictedAsync(db, account.CustomerId, "transfer securities in", cancellationToken);
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, account.CustomerId!.Value, "transfer securities in", cancellationToken);
         }
     }
 
@@ -71,8 +75,7 @@ internal static class InKindTransferRules
         IApplicationDbContext db, ICustodianConnections connections, int tenantId, string currency, string symbol,
         CancellationToken cancellationToken)
     {
-        var row = await db.SafekeepingAccounts.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(account => account.TenantId == tenantId && account.IsActive && account.Currency == currency, cancellationToken);
+        var row = await PoolAccounts.SafekeepingAccountAsync(db, CustodyPool.OfCustomers(tenantId), currency, cancellationToken);
         if (row is null || !connections.IsConfigured(row.CustodianConnection))
         {
             throw Error("InstrumentId", NoSafekeepingMessage(currency, symbol));

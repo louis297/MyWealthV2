@@ -57,7 +57,7 @@ internal static class RichSeedFirmWorkChecks
             .Where(account => Demo(db).Contains(account.TenantId) && account.CustodyMode == CustodyMode.Custodial
                               && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
             .OrderBy(account => account.Id)
-            .Select(account => account.CustomerId)
+            .Select(account => account.CustomerId!.Value)
             .FirstAsync();
 
         // Trade-confirmation R35: the Trade Confirmation on for the same Customer.

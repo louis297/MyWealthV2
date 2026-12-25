@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-14
+last_updated: 2026-12-25
 related:
   - ../roadmaps/custodial-roadmap.md
   - adjustments.md
@@ -24,6 +24,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - transaction-create-routes.md
+  - fund-units.md
 ---
 
 # Adjustment review
@@ -112,7 +113,7 @@ The rule that distinguishes this slice: the review happens **before** the Transa
 | --- | --- |
 | R2 | **What it is.** An adjustment request is a Tenant's record of one adjustment a person asks for: the fields of an adjustment (adjustments R6–R10), the person who asked, and a status. It is not a Transaction. It changes no balance, holding or reservation until it is approved (R9). |
 | R3 | **Request.** `POST /adjustment-requests` → 201 `{ "id" }` with `Location: /adjustment-requests/{id}`, status `Requested`. The body is the body `POST /transactions/adjustment` took (adjustments §8.1): `accountId`, `reason`, `memo`, optional `reference`, optional `amount`, optional `security: { instrumentId, quantityChange, costChange }`. `Idempotency-Key` is required, with the rules of adjustments R20. |
-| R4 | **Checked when requested.** The request runs every check of adjustments R3 and R5–R15 as amended (available cash, reserved quantity, a closing account), in the order of adjustments §4.2, on the state at that moment and with the Account row locked. Each refusal has the response it has today (adjustments §8.2), and a refused request stores nothing. The check tells the requester early what cannot be posted. It promises nothing about the approval, which checks again (R9). The available cash it checks counts the unpaid advisory fee for a negative amount ([advisory-fee-collection.md](advisory-fee-collection.md) R17). |
+| R4 | **Checked when requested.** The request runs every check of adjustments R3 and R5–R15 as amended (available cash, reserved quantity, a closing account), in the order of adjustments §4.2, on the state at that moment and with the Account row locked. Each refusal has the response it has today (adjustments §8.2), and a refused request stores nothing. The check tells the requester early what cannot be posted. It promises nothing about the approval, which checks again (R9). The available cash it checks counts the unpaid advisory fee for a negative amount ([advisory-fee-collection.md](advisory-fee-collection.md) R17). A request whose `security` part names the unit Instrument of a managed fund is refused with 400 `errors.Security`, as adjustments R10 says ([fund-units.md](fund-units.md) R6; accepted 2026-12-25, not landed). |
 | R5 | **No reservation.** An open request reserves no cash and no quantity. Available cash, withdrawable cash, available quantity and transferable quantity do not count it. |
 | R6 | **Statuses.** `Requested` → `Approved`, `Rejected` or `Cancelled`. A request is **open** while it is `Requested`. The three end statuses never change, and the fields of a request never change after it is stored. An Account may have several open requests. |
 
@@ -407,3 +408,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R4, R9: a negative amount counts the unpaid advisory fee |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14: the refusal on `POST /transactions` is removed with that route |
 | 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R9: a restriction of the Customer does not stop an adjustment request. No rule changed. Accepted, not landed |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R4: a request with a `security` part for the unit Instrument of a managed fund is refused. Accepted, not landed |

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-11-26
+last_updated: 2026-12-25
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -22,6 +22,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - deposit-matching.md
+  - managed-funds.md
 ---
 
 # Client money accounts and deposit references
@@ -41,6 +42,8 @@ Notes from landing:
 - BO16 "a 400 is shown at its field": the Back Office page tests only render a page; none submits an interactive form. The rule is proven in two parts: `ValidationErrors.From` maps a 400 `errors` body to its fields (unit test), and the page passes that map to each field's error text.
 - D32: a deposit instructions read that fails with a status other than 404 shows "Deposit instructions could not be loaded." The 404 sentence is as specified.
 
+A **fund bank account**, the bank account that holds the cash of one managed fund in one currency, is stored beside the client money accounts and follows their rules. It is not a client money account: it belongs to the custody pool of its fund, it has routes of its own, and no route or field of this spec returns or counts it ([managed-funds.md](managed-funds.md) R16, R17; accepted and landed 2026-12-25).
+
 Nothing in this slice moves money. Deposits are still entered by hand as `TransferIn` until roadmap B3 and B4 read the bank statement and match receipts by the deposit reference. This slice gives those flows the two things they match on.
 
 ---
@@ -54,7 +57,7 @@ Nothing in this slice moves money. Deposits are still entered by hand as `Transf
 | Set by | SystemAdmin (`tenants.manage`), in the Back Office or Scalar | The server, when the account is opened |
 | Changes | Never. Only disable and enable | Never, also not on close or reopen |
 | Read by | SystemAdmin (full list); everyone who can read a Custodial account (through its deposit instructions); the Tenant's people see only which currencies have one | Everyone who can read the account |
-| Rule | At most one active per (Tenant, currency). A Custodial account opens only in a currency that has one | Only Custodial accounts have one. Unique on the platform |
+| Rule | At most one active per (Tenant, currency), among the rows that belong to no managed fund. A Custodial account of a Customer opens only in a currency that has one | Only Custodial accounts have one. Unique on the platform |
 
 The rule that distinguishes this slice: from now on a Custodial account can exist only where the firm has a real bank account to receive its cash. Existing Custodial accounts are not touched by that rule; they get a deposit reference from the script.
 
@@ -112,8 +115,8 @@ The rule that distinguishes this slice: from now on a Custodial account can exis
 | R1 | **Access.** Every client money account route requires `tenants.manage` (SystemAdmin only). TenantAdmin, Adviser and Customer → 403. Missing / dead Bearer → 401, never 302. Path `{tenantId}` and `{id}` are PublicIds. Unknown tenant → 404. An `{id}` that is not a client money account of `{tenantId}` → 404, also when it belongs to another tenant. |
 | R2 | **Fields.** A client money account has `currency`, `bankName`, `accountName`, `accountNumber` and `isActive`. `currency`: required, an **enabled** catalog code ([currencies.md](currencies.md)), stored upper-case. `bankName`: required, trimmed, 1–100 characters. `accountName` (the name the bank account is held in, for example "North Advisory Ltd Client Funds Trust Account"): required, trimmed, 1–140. `accountNumber`: required, trimmed, 1–34 characters of letters, digits, spaces and hyphens, with no two spaces in a row; it holds whatever the bank publishes (an NZ account number, a BSB and account number, an IBAN). Each field outside its rule → 400 `errors.<Field>`. Create also requires `bankConnection`, the name of a bank connection in configuration; unknown → 400 `errors.BankConnection` (deposit-matching R1, R2). `GET /bank-connections` (`tenants.manage`) lists the configured ones. |
 | R3 | **Full account number.** The account number is stored and returned in full, not masked. Customers need the whole number to pay in, and it is not a Customer's personal data. |
-| R4 | **One active per currency.** A Tenant has at most one active client money account per currency. Create in a currency that already has an active one → 400 `errors.Currency` with the message `The tenant already has an active client money account in USD.` (with the code). Enable when another active one exists in the same currency → 400 with the same message. Inactive rows in that currency do not count. |
-| R5 | **Account number unique among active rows.** No two active client money accounts on the platform have the same `accountNumber` (compared without regard to case). Create or enable that would break it → 400 `errors.AccountNumber` with the message `This account number is already in use by an active client money account.` The message does not say which tenant has it. Inactive rows do not count, so a corrected row can reuse the number of the row it replaces. |
+| R4 | **One active per currency.** A Tenant has at most one active client money account per currency. Create in a currency that already has an active one → 400 `errors.Currency` with the message `The tenant already has an active client money account in USD.` (with the code). Enable when another active one exists in the same currency → 400 with the same message. Inactive rows in that currency do not count, and neither does a fund bank account: the rule is about the rows that belong to no managed fund, and a fund has at most one active fund bank account per currency by a rule of its own ([managed-funds.md](managed-funds.md) R17; accepted and landed 2026-12-25). |
+| R5 | **Account number unique among active rows.** No two active client money accounts on the platform have the same `accountNumber` (compared without regard to case). Create or enable that would break it → 400 `errors.AccountNumber` with the message `This account number is already in use by an active client money account.` The message does not say which tenant has it. Inactive rows do not count, so a corrected row can reuse the number of the row it replaces. The rule holds over client money accounts and fund bank accounts together: an active row of either kind never has the account number of an active row of the other, so the cash of a managed fund and the trust account are never one bank account ([managed-funds.md](managed-funds.md) R17; accepted and landed 2026-12-25). |
 | R6 | **Create.** `POST /tenants/{tenantId}/client-money-accounts` with the R2 fields → 201 `{ "id" }`, `Location` on the item route. The new row is active. A disabled tenant → 400 `disabled` / `target=tenant` (api-design §4.1). The body must not carry `isActive`, `tenantId` or `id` (400). |
 | R7 | **No edit.** There is no PUT. `currency`, `bankName`, `accountName` and `accountNumber` never change after create. A wrong detail is corrected by disabling the row and creating a new one. Deposit instructions a Customer has seen therefore always belong to one stored row. `bankConnection` never changes either. Script `0040` set `simulator` on every row that existed before it. |
 | R8 | **Disable and enable.** `POST …/{id}/disable` and `POST …/{id}/enable` with `rowVersion` → 204. Missing `rowVersion` → 400; stale → 409 `stale_row_version`. Already in the target state → 204, nothing written (idempotent like accounts R12). Enable checks R4 and R5. Disable is always allowed, also while Custodial accounts in that currency exist (R13). |
@@ -124,7 +127,7 @@ The rule that distinguishes this slice: from now on a Custodial account can exis
 
 | ID | Rule |
 | --- | --- |
-| R11 | **Needs a client money account.** `POST /accounts` with `custodyMode: "Custodial"` and a `currency` in which the account's Tenant has no active client money account → 400 `errors.Currency` with the message `The tenant has no active client money account in USD, so a Custodial account cannot be opened in USD.` (with the code). No account is written. An External account is not checked. |
+| R11 | **Needs a client money account.** `POST /accounts` with `custodyMode: "Custodial"` and a `currency` in which the account's Tenant has no active client money account → 400 `errors.Currency` with the message `The tenant has no active client money account in USD, so a Custodial account cannot be opened in USD.` (with the code). No account is written. An External account is not checked. The rule is for an Account of a Customer: a fund account is opened on its fund and needs an active fund bank account in the currency, not a client money account ([managed-funds.md](managed-funds.md) R12; accepted and landed 2026-12-25). |
 | R12 | **Order.** R11 runs in the `CreateAccount` handler directly after the allowed custody modes check (tenant-custody-modes R7), so after every check that already runs before it (tenant, disabled tenant, Customer, disabled Customer, currency). A Tenant that does not allow Custodial accounts still gets the tenant-custody-modes message. The validator rules on `type` and `custodyMode` still run first. |
 | R13 | **Only new accounts.** R11 reads the client money accounts only on `POST /accounts`. Disabling the last client money account of a currency changes no existing Custodial account in that currency: every route works as before, **reopen** included. Only their deposit instructions are unavailable (R21). The same pattern as tenant-custody-modes R9. |
 
@@ -143,10 +146,10 @@ The rule that distinguishes this slice: from now on a Custodial account can exis
 
 | ID | Rule |
 | --- | --- |
-| R20 | **Route.** `GET /accounts/{id}/deposit-instructions` requires `accounts.read`, with the visibility of `GET /accounts/{id}`: TenantAdmin the tenant, Adviser assigned Customers, Customer own accounts, SystemAdmin any tenant. An account the caller cannot see → 404. |
-| R21 | **Available or 404.** The route returns 200 when the account is Open, Custodial, and its Tenant has an active client money account in the account's currency. Otherwise 404: an External account, a Closed account, or no active client money account in that currency. The 404 carries no problem `code` (api-design §4.2 C1). |
-| R22 | **Body.** `{ accountId, currency, reference, bankName, accountName, accountNumber }`: the account's PublicId, currency and deposit reference, and the three details of the active client money account in that currency. No client money account id, no tenant id. |
-| R23 | **Tenant item.** The tenant item on `GET /tenants`, `GET /tenants/{id}` and `GET /tenants/by-code/{code}` gains `clientMoneyCurrencies`: the currency codes in which the Tenant has an active client money account, sorted A–Z, `[]` when none. It carries no bank details. TenantAdmin and Adviser read it on their own firm's item (tenants R1a), which is how the Adviser Portal knows which currencies a Custodial account can be opened in. |
+| R20 | **Route.** `GET /accounts/{id}/deposit-instructions` requires `accounts.read`, with the visibility of `GET /accounts/{id}`: TenantAdmin the tenant, Adviser assigned Customers, Customer own accounts, SystemAdmin any tenant. An account the caller cannot see → 404. A fund account is read within its own scope ([managed-funds.md](managed-funds.md) R13, R14; accepted and landed 2026-12-25). |
+| R21 | **Available or 404.** The route returns 200 when the account is Open, Custodial, and its Tenant has an active client money account in the account's currency. Otherwise 404: an External account, a Closed account, or no active client money account in that currency. The 404 carries no problem `code` (api-design §4.2 C1). For a fund account the bank account that is read is the active fund bank account of its fund in the account's currency, the bank account of the Account's custody pool ([managed-funds.md](managed-funds.md) R14, R19; accepted and landed 2026-12-25). |
+| R22 | **Body.** `{ accountId, currency, reference, bankName, accountName, accountNumber }`: the account's PublicId, currency and deposit reference, and the three details of the active client money account in that currency. No client money account id, no tenant id. On a fund account the three details are those of the fund bank account ([managed-funds.md](managed-funds.md) R14, R19; accepted and landed 2026-12-25). |
+| R23 | **Tenant item.** The tenant item on `GET /tenants`, `GET /tenants/{id}` and `GET /tenants/by-code/{code}` gains `clientMoneyCurrencies`: the currency codes in which the Tenant has an active client money account, sorted A–Z, `[]` when none. It carries no bank details. TenantAdmin and Adviser read it on their own firm's item (tenants R1a), which is how the Adviser Portal knows which currencies a Custodial account can be opened in. A fund bank account is not counted: a currency in which only a managed fund has a bank account is not in the list ([managed-funds.md](managed-funds.md) R17; accepted and landed 2026-12-25). |
 
 Policies: none added. `tenants.manage` writes and lists client money accounts. `accounts.read` reads deposit instructions. `tenants.read` reads `clientMoneyCurrencies` on the own firm's item. Neither BFF's allow-list changes: the Adviser Portal BFF already proxies `/tenants` and `/accounts`, the Customer Portal BFF `/accounts`.
 
@@ -491,3 +494,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-11-20 | [deposit-matching.md](deposit-matching.md) | R2, R7, R10, §8.1, §11: the bank connection and the bank feed status of a client money account |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | The opening text and §1: a fund bank account is stored beside the client money accounts and is not one. R4: one active per Tenant and currency among the rows with no managed fund. R5: the account number is unique over both kinds. R11: for an Account of a Customer. R20 to R22: the deposit instructions of a fund account carry its fund bank account. R23: `clientMoneyCurrencies` counts no fund bank account. Accepted and landed |

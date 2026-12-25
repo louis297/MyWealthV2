@@ -158,7 +158,7 @@ public static class SeedBase
         foreach (var code in ClientMoneyCurrencies)
         {
             var exists = await db.ClientMoneyAccounts.AnyAsync(
-                row => row.TenantId == tenant.Id && row.Currency == code && row.IsActive, cancellationToken);
+                row => row.TenantId == tenant.Id && row.ManagedFundId == null && row.Currency == code && row.IsActive, cancellationToken);
             if (exists)
             {
                 continue;
@@ -192,7 +192,7 @@ public static class SeedBase
         foreach (var code in ClientMoneyCurrencies)
         {
             var exists = await db.SafekeepingAccounts.AnyAsync(
-                row => row.TenantId == tenant.Id && row.Currency == code && row.IsActive, cancellationToken);
+                row => row.TenantId == tenant.Id && row.ManagedFundId == null && row.Currency == code && row.IsActive, cancellationToken);
             if (exists)
             {
                 continue;

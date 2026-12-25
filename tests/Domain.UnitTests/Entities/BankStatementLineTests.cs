@@ -87,6 +87,33 @@ public class BankStatementLineTests
         debit.Status.ShouldBe(BankStatementLineStatus.Received);
     }
 
+    /// <summary>Managed-funds R23: the bank's interest on a fund bank account.</summary>
+    [Test]
+    public void MarkBankInterest_MatchesAReceivedCreditInterestLine_AndTakesNoUndo()
+    {
+        var line = Interest(StatementLineKind.Interest, BankLineDirection.Credit);
+
+        line.MarkBankInterest(11, 21, At);
+
+        line.Status.ShouldBe(BankStatementLineStatus.Matched);
+        (line.MatchMethod, line.MatchedAccountId, line.MatchedTransactionId, line.MatchedAt)
+            .ShouldBe((StatementLineMatchMethod.Interest, 11, 21, At));
+        Should.Throw<StatementLineStatusException>(line.EnsureCanUnmatch)
+            .Message.ShouldBe("This line is the bank's interest and cannot be unmatched. Correct it with an adjustment.");
+        Should.Throw<DomainException>(() => line.MarkBankInterest(11, 21, At));
+    }
+
+    [Test]
+    public void MarkBankInterest_RefusesATransferAndADebit()
+    {
+        Should.Throw<DomainException>(() => Interest(StatementLineKind.Transfer, BankLineDirection.Credit).MarkBankInterest(11, 21, At));
+        Should.Throw<DomainException>(() => Interest(StatementLineKind.Interest, BankLineDirection.Debit).MarkBankInterest(11, 21, At));
+    }
+
+    private static BankStatementLine Interest(StatementLineKind kind, BankLineDirection direction) =>
+        BankStatementLine.Receive(
+            3, 9, "simulator", "w-L1", new DateOnly(2026, 12, 31), direction, 5.2m, "USD", "Bank interest", null, null, At, kind: kind);
+
     [Test]
     public void LinkReturnedLine_KeepsTheStoredLine()
     {

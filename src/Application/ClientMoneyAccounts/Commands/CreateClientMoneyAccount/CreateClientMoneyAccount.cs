@@ -1,12 +1,11 @@
 using System.Text.Json.Serialization;
-using FluentValidation.Results;
 using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
-using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.ClientMoneyAccounts.Commands.CreateClientMoneyAccount;
 
@@ -84,23 +83,6 @@ public class CreateClientMoneyAccountCommandHandler(IApplicationDbContext db, IC
                 "Cannot add a client money account while the tenant is disabled. Enable the tenant first.");
         }
 
-        var currency = catalog.TryGet(request.Currency!);
-        if (currency is null || !currency.IsActive)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateClientMoneyAccountCommand.Currency),
-                    "Currency must be an enabled catalog code.")
-            ]);
-        }
-
-        var accountNumber = request.AccountNumber!.Trim();
-        await ClientMoneyAccountRules.EnsureCanBeActiveAsync(
-            db, tenant.Id, currency.Code, accountNumber, exceptId: null, cancellationToken);
-
-        var row = ClientMoneyAccount.Create(
-            tenant.Id, currency, request.BankName!, request.AccountName!, accountNumber, request.BankConnection!);
-        db.ClientMoneyAccounts.Add(row);
-        await db.SaveChangesAsync(cancellationToken);
-        return row.PublicId;
+        return await ClientMoneyAccountWrites.AddAsync(db, catalog, CustodyPool.OfCustomers(tenant.Id), request, cancellationToken);
     }
 }

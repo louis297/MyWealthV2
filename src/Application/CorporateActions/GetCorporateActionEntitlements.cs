@@ -13,9 +13,15 @@ public sealed class CorporateActionEntitlementDto
 
     public required string AccountName { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>The Customer of the Account; both null on a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
 
-    public required string CustomerName { get; init; }
+    public required string? CustomerName { get; init; }
+
+    /// <summary>The managed fund that owns the Account; both null on an Account of a Customer.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Status { get; init; }
 
@@ -47,6 +53,11 @@ public sealed class CorporateActionEntitlementDto
     public decimal? NetAmount { get; init; }
 
     public string? NetCurrency { get; init; }
+
+    /// <summary>Managed-funds R28: the receipt of a fund account's dividend; both null on an Account of a Customer.</summary>
+    public decimal? ReceivedAmount { get; init; }
+
+    public Guid? StatementLineId { get; init; }
 }
 
 /// <summary>Corporate-actions R36: the entitlements of one corporate action the caller can see, account order.</summary>
@@ -82,7 +93,7 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
                        ?? throw new Common.Exceptions.NotFoundException("CorporateAction", request.Id);
 
         // R36: a TenantAdmin sees every entitlement, an Adviser those of assigned Customers' accounts.
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
+        var accounts = AccountScope.Readable(db, currentUser);
         var query = db.CorporateActionEntitlements.AsNoTracking()
             .Where(entitlement => entitlement.CorporateActionId == actionId
                                   && accounts.Any(account => account.Id == entitlement.AccountId));
@@ -98,19 +109,18 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await (
                 from entitlement in query
-                join account in db.Accounts.AsNoTracking() on entitlement.AccountId equals account.Id
-                join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
+                join owned in OwnedAccount.Query(db) on entitlement.AccountId equals owned.Account.Id
                 join transaction in db.Transactions.AsNoTracking() on entitlement.TransactionId equals transaction.Id into postings
                 from transaction in postings.DefaultIfEmpty()
                 orderby entitlement.AccountId
                 select new
                 {
                     entitlement,
-                    AccountId = account.PublicId,
-                    AccountName = account.Name,
-                    CustomerId = customer.PublicId,
-                    CustomerName = customer.Name,
+                    owned,
                     TransactionId = transaction == null ? (Guid?)null : transaction.PublicId,
+                    StatementLineId = db.BankStatementLines.Where(line => line.Id == entitlement.ReceiptLineId)
+                        .Select(line => (Guid?)line.PublicId)
+                        .FirstOrDefault(),
                     QuoteCurrency = db.CorporateActions.Where(action => action.Id == entitlement.CorporateActionId)
                         .Join(db.Instruments, action => action.InstrumentId, instrument => instrument.Id, (action, instrument) => instrument.QuoteCurrency)
                         .FirstOrDefault()
@@ -123,10 +133,12 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
         {
             Items = rows.Select(row => new CorporateActionEntitlementDto
             {
-                AccountId = row.AccountId,
-                AccountName = row.AccountName,
-                CustomerId = row.CustomerId,
-                CustomerName = row.CustomerName,
+                AccountId = row.owned.Account.PublicId,
+                AccountName = row.owned.Account.Name,
+                CustomerId = row.owned.Customer?.PublicId,
+                CustomerName = row.owned.Customer?.Name,
+                ManagedFundId = row.owned.Fund?.PublicId,
+                ManagedFundName = row.owned.Fund?.Name,
                 Status = row.entitlement.Status.ToString(),
                 Reason = row.entitlement.Reason?.ToString(),
                 QuantityBefore = row.entitlement.QuantityBefore,
@@ -141,7 +153,9 @@ public class GetCorporateActionEntitlementsQueryHandler(IApplicationDbContext db
                 ParticipatingQuantity = row.entitlement.ParticipatingQuantity,
                 ReinvestedQuantity = row.entitlement.ReinvestedQuantity,
                 NetAmount = row.entitlement.NetAmount,
-                NetCurrency = row.entitlement.NetCurrency?.Trim()
+                NetCurrency = row.entitlement.NetCurrency?.Trim(),
+                ReceivedAmount = row.entitlement.ReceivedAmount,
+                StatementLineId = row.StatementLineId
             }).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,

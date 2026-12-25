@@ -4,6 +4,8 @@ namespace MyWealthV2.Domain.Entities;
 
 public class Account : BaseAuditableEntity
 {
+    public const int NameMaxLength = 200;
+
     private Account()
     {
     }
@@ -12,7 +14,15 @@ public class Account : BaseAuditableEntity
 
     public int TenantId { get; private set; }
 
-    public int CustomerId { get; private set; }
+    /// <summary>The Customer the account belongs to; null on an account of a managed fund (managed-funds R10).</summary>
+    public int? CustomerId { get; private set; }
+
+    /// <summary>The managed fund the account belongs to; null on an account of a Customer (managed-funds R10). An account
+    /// has exactly one owner, set when it is opened and never changed.</summary>
+    public int? ManagedFundId { get; private set; }
+
+    /// <summary>Managed-funds R11: the owner is a managed fund.</summary>
+    public bool IsFundAccount => ManagedFundId is not null;
 
     public string Name { get; private set; } = string.Empty;
 
@@ -54,6 +64,9 @@ public class Account : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>Managed-funds R28 (a): the entitlement of a fund account never reinvests.</summary>
+    public const string FundReinvestmentMessage = "Dividends are not reinvested on a fund account.";
+
     /// <summary>Custody modes R3: a Custodial account is a Brokerage account.</summary>
     public const string CustodialTypeMessage = "A Custodial account must be a Brokerage account.";
 
@@ -91,6 +104,38 @@ public class Account : BaseAuditableEntity
             Name = NormaliseName(name),
             Type = type,
             CustodyMode = custodyMode,
+            Currency = currency.Code,
+            DepositReference = depositReference,
+            PublicId = publicId ?? Guid.NewGuid(),
+            Status = AccountStatus.Open
+        };
+        account.AddDomainEvent(new AccountOpened(account));
+        return account;
+    }
+
+    /// <summary>Managed-funds R11, R12: an account of a managed fund. It is Custodial and Brokerage, and has a deposit
+    /// reference as every Custodial account has.</summary>
+    public static Account CreateForFund(
+        int tenantId,
+        int managedFundId,
+        string name,
+        Currency currency,
+        DepositReference depositReference,
+        Guid? publicId = null)
+    {
+        EnsureCurrency(currency);
+        if (depositReference is null)
+        {
+            throw new DomainException("A Custodial account needs a deposit reference.");
+        }
+
+        var account = new Account
+        {
+            TenantId = tenantId,
+            ManagedFundId = managedFundId,
+            Name = NormaliseName(name),
+            Type = AccountType.Brokerage,
+            CustodyMode = CustodyMode.Custodial,
             Currency = currency.Code,
             DepositReference = depositReference,
             PublicId = publicId ?? Guid.NewGuid(),
@@ -166,6 +211,11 @@ public class Account : BaseAuditableEntity
             throw new DomainException("Dividends are reinvested only on a Custodial account.");
         }
 
+        if (IsFundAccount)
+        {
+            throw new DomainException(FundReinvestmentMessage);
+        }
+
         if (Status != AccountStatus.Open)
         {
             throw new DomainException("Cannot change the election of a closed account. Reopen the account first.");
@@ -206,7 +256,7 @@ public class Account : BaseAuditableEntity
     private static string NormaliseName(string name)
     {
         var trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length is < 1 or > 200)
+        if (trimmed.Length is < 1 or > NameMaxLength)
         {
             throw new DomainException("Name is required.");
         }

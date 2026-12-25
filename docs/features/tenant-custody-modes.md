@@ -4,12 +4,13 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-18
-last_updated: 2026-11-26
+last_updated: 2026-12-25
 related:
   - tenants.md
   - account-custody-mode.md
   - custody-modes.md
   - accounts.md
+  - managed-funds.md
   - demo-tenant-seed.md
   - ../adr/0020-account-custody-mode.md
   - ../backoffice/back-office.md
@@ -25,7 +26,7 @@ related:
 
 Amendment to [tenants.md](tenants.md) and to account open in [accounts.md](accounts.md) on `webapi`. It is the third slice of the custody modes thread ([future-plans.md](../future-plans.md) §9), after [account-custody-mode.md](account-custody-mode.md) and [custody-modes.md](custody-modes.md). [ADR 0020](../adr/0020-account-custody-mode.md) item 1 allows a Tenant one setting: which custody modes its accounts may be opened with. This slice ships that setting.
 
-SystemAdmin sets the **allowed custody modes** of a Tenant on `POST /tenants` and `PUT /tenants/{id}`, and in the Back Office. `POST /accounts` refuses a custody mode the Tenant does not allow. Nothing else reads the setting. Script `0033_tenants_allowed_custody_modes.sql`. No new route, no new policy, no problem code.
+SystemAdmin sets the **allowed custody modes** of a Tenant on `POST /tenants` and `PUT /tenants/{id}`, and in the Back Office. `POST /accounts` refuses a custody mode the Tenant does not allow. The open of a fund account reads the setting too ([managed-funds.md](managed-funds.md) R12; accepted and landed 2026-12-25). Nothing else reads it. Script `0033_tenants_allowed_custody_modes.sql`. No new route, no new policy, no problem code.
 
 **Status is `accepted` (2026-11-18) and landed** on branch `feature/tenant-custody-modes`: `Tenant.SetAllowedCustodyModes` and `Allows`, script `0033_tenants_allowed_custody_modes.sql`, `allowedCustodyModes` on the tenant routes and item, the check on `POST /accounts`, the Back Office tenant pages and the Adviser Portal New account form. The amendments in tenants, accounts and demo-tenant-seed, in the Back Office and Adviser Portal page contracts, in domain-model, database-design, api-design and the glossary are in force from the same change.
 
@@ -100,9 +101,9 @@ The platform operator decides which kinds of account a firm may open: External a
 
 | ID | Rule |
 | --- | --- |
-| R7 | **Check on open.** `POST /accounts` with a `custodyMode` that the account's Tenant does not allow → 400 with `errors.CustodyMode` and the message `The tenant does not allow {custodyMode} accounts.` (for example `The tenant does not allow Custodial accounts.`). No account is written. The Tenant is the caller's own for TenantAdmin and Adviser, and the one named by `tenantId` for SystemAdmin. |
+| R7 | **Check on open.** `POST /accounts` with a `custodyMode` that the account's Tenant does not allow → 400 with `errors.CustodyMode` and the message `The tenant does not allow {custodyMode} accounts.` (for example `The tenant does not allow Custodial accounts.`). No account is written. The Tenant is the caller's own for TenantAdmin and Adviser, and the one named by `tenantId` for SystemAdmin. The open of a fund account, `POST /managed-funds/{id}/accounts`, makes the same check with the same answer: a fund account is `Custodial`, so a Tenant that does not allow `Custodial` opens none. There it runs after the checks on the fund and on the currency, and before the check on the fund bank account ([managed-funds.md](managed-funds.md) R12; accepted and landed 2026-12-25). |
 | R8 | **Order.** Request-shape validation runs first, as today: an unknown `custodyMode` and `Custodial` with a type other than `Brokerage` are still refused by the validator (account-custody-mode R3, custody-modes R3), whatever the Tenant allows. In the handler, R7 runs after the Tenant is resolved (SystemAdmin: unknown `tenantId` → 404), after the Disabled-tenant check, after the Customer lookup (a Customer the caller cannot see is still 404) and the Disabled-Customer check, and after the currency check (accounts R9). |
-| R9 | **Only new accounts.** Changing the setting changes no Account, Transaction, holding or portfolio assignment. Only `POST /accounts` reads it. On an existing account of a mode the Tenant no longer allows, every route works as before: transactions and reverse, transfers and conversions between two such accounts, rename, close, **reopen**, portfolio assignment and rebalance of a Custodial account, and every read. The same pattern as a disabled currency: it blocks a new reference, and existing references stay. |
+| R9 | **Only new accounts.** Changing the setting changes no Account, Transaction, holding or portfolio assignment. Only `POST /accounts` and the open of a fund account read it (R7; [managed-funds.md](managed-funds.md) R12; accepted and landed 2026-12-25). A fund account that exists stays, and may be reopened, as any account of a mode the Tenant no longer allows. On an existing account of a mode the Tenant no longer allows, every route works as before: transactions and reverse, transfers and conversions between two such accounts, rename, close, **reopen**, portfolio assignment and rebalance of a Custodial account, and every read. The same pattern as a disabled currency: it blocks a new reference, and existing references stay. |
 | R10 | **No other effect.** The setting does not change the manual entry matrix, the same-custody-mode rule, the `bookedAt` rule or portfolio eligibility ([custody-modes.md](custody-modes.md) §4). It raises no domain event and writes no outbox row. A Disabled Tenant keeps its setting. |
 
 Policies: none added. `tenants.manage` writes the setting. `tenants.read` reads it on the own firm's item. `accounts.create` is checked against it.
@@ -305,7 +306,7 @@ No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) item 1 decided that 
 | --- | --- |
 | Values | `External`, `Custodial` or both; never none |
 | Writer | SystemAdmin (`tenants.manage`); required on create, optional on update |
-| Reader of the rule | `POST /accounts` only |
+| Reader of the rule | `POST /accounts`, and the open of a fund account ([managed-funds.md](managed-funds.md) R12; accepted and landed 2026-12-25) |
 | Narrowing | Changes no existing data and no other route; reopen still allowed |
 | Existing Tenants | Both, by script `0033` |
 | Storage | Two bit columns, DEFAULT 1 kept, CHECK at least one |
@@ -326,3 +327,13 @@ Still open, not this slice:
 - Caller-supplied numbers on External accounts (custody modes slice 4)
 - Read-model and report grouping by custody mode (slice 5)
 - Any further per-tenant feature flags
+
+---
+
+## 12. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/tenant-custody-modes.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R7, R9, §11: the open of a fund account reads the setting too. Accepted and landed |

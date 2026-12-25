@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-01
-last_updated: 2026-12-01
+last_updated: 2026-12-25
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -30,6 +30,7 @@ related:
   - ../domain-model.md
   - ../api-design.md
   - ../glossary.md
+  - fund-units.md
 ---
 
 # Prices and rates of a closed day
@@ -197,7 +198,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R3 | **Closed since.** A closed day `d` of a Tenant (period-close R5) is **closed since** one instant: the `changedAt` of the earliest close date change of the Tenant from which on every change, itself too, has a `closedThroughAfter` of `d` or later. That change is the close that last took `d` into the closed period. A later close, and a reopening to `d` or to a later date, leave the instant as it is. A reopening to before `d` makes `d` not closed, and the next close that reaches `d` gives it a new instant (example 2). A day that is not closed has no such instant. The instant is worked out from the close date changes on each read. They are never updated or deleted, and the latest one gives the close date (period-close R9). Nothing is stored. |
-| R4 | **Late row.** A row of `InstrumentPrices` or of `FxRates` is **late** for a closed day `d` of a Tenant when its `FetchedAt` is at or after the instant `d` is closed since. A close date is not later than the last final day (period-close R7), so every row dated `d` or earlier was final when `d` was closed (market-data-history R4). A row with a later `FetchedAt` is therefore a missing row that was inserted afterwards. A row is late for a day of a Tenant, never in itself: the same row can be late for one Tenant and not for another, and late for one day and not for a later one (§11 "Found while writing"). |
+| R4 | **Late row.** A row of `InstrumentPrices` or of `FxRates` is **late** for a closed day `d` of a Tenant when its `FetchedAt` is at or after the instant `d` is closed since. A close date is not later than the last final day (period-close R7), so every row dated `d` or earlier was final when `d` was closed (market-data-history R4). A row with a later `FetchedAt` is therefore a missing row that was inserted afterwards. A row is late for a day of a Tenant, never in itself: the same row can be late for one Tenant and not for another, and late for one day and not for a later one (§11 "Found while writing"). A price row of the unit Instrument of a managed fund is written when the unit price of its day is published, which may be many days after the day. It is not late for a closed pricing day all the same: a period is not closed past a day whose unit price is not settled, so the row of a closed pricing day is stored before the close ([fund-units.md](fund-units.md) R39; accepted 2026-12-25, not landed). |
 | R5 | **The read of a closed day.** A read of a price or of a rate as of a closed day `d` of a Tenant leaves out every row that is late for `d`. It takes the row with the latest `AsOfDate` on or before `d` among the rows whose `FetchedAt` is before the instant of R3. Everything after that is as it is: the age limit, the status of a line and the rounding are applied to the row that was taken (account-valuation R9–R11, R14–R16; tax-year-events R18, R21). A read as of a day that is not closed takes the row with the latest `AsOfDate` on or before the day among all rows, as today. |
 | R6 | **Whose close date.** The Tenant of R5 is the Tenant of what is read: of the Account that is valued, of the Customer whose tax year is read, of the funds that are folded. It is not the caller's. A SystemAdmin and a job get the answer a TenantAdmin of that Tenant gets. A price row belongs to an Instrument of that Tenant. A rate row has no Tenant (fx-rates R8), and each Tenant reads it by its own close date. |
 | R7 | **Which reads.** R5 holds wherever a price or a rate is read as of a past day for a Tenant: (a) the valuation of a day (account-valuation R9, R10), and so the valuation read, a stored valuation when the run makes it (valuation-run R8, closed-day-valuations R8) and an External account on the Adviser Balances Report of a past date (valuation-history R17); (b) the tax year read: the opening and the closing value (tax-year-events R22) and the rate of each amount (tax-year-events R18), and so the threshold test, the tax cost, FIF income, the income summary and both tax reports; (c) the fold of a day of funds under management (valuation-history R10). It does not reach a read as of today: net worth now and its fold, the Adviser Balances Report of now, an order and its preview, a rebalance, an FX quote. Nor a write: a flow books on an open day, and a hand entry is not dated into the closed period (period-close R13, R14), so no Transaction takes a rate as of a closed day. |
@@ -469,3 +470,11 @@ Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-12-01). The commits are in git.
+
+---
+
+## 14. History
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R4: a note that the price row of a closed pricing day of a unit Instrument is stored before the close. No rule changed. Accepted, not landed |

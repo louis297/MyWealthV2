@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -15,7 +16,8 @@ public sealed record GetTradeSettlementsQuery(
     string? Status = null,
     Guid? ClientMoneyAccountId = null,
     bool? Open = null,
-    Guid? TenantId = null) : IRequest<PagedList<TradeSettlementDto>>
+    Guid? TenantId = null,
+    Guid? FundBankAccountId = null) : IRequest<PagedList<TradeSettlementDto>>
 {
     internal static IReadOnlyList<string> Names(string? value) =>
         string.IsNullOrWhiteSpace(value)
@@ -36,6 +38,8 @@ public class GetTradeSettlementsQueryValidator : AbstractValidator<GetTradeSettl
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
         RuleFor(query => query.TenantId).Null().WithMessage("TenantId cannot be set.");
+        RuleFor(query => query.FundBankAccountId)
+            .Null().When(query => query.ClientMoneyAccountId is not null).WithMessage(PoolRecords.NotBothBanks);
         RuleFor(query => query.Status)
             .Must(status => GetTradeSettlementsQuery.Names(status).All(name => Statuses.Contains(name, StringComparer.OrdinalIgnoreCase)))
             .WithMessage($"Status must be one or more of {string.Join(", ", Statuses)}, comma-separated.");
@@ -57,9 +61,10 @@ public class GetTradeSettlementsQueryHandler(IApplicationDbContext db, ICurrentU
             query = query.Where(row => statuses.Contains(row.Status));
         }
 
-        if (request.ClientMoneyAccountId is Guid clientMoneyId)
+        if (request.ClientMoneyAccountId is not null || request.FundBankAccountId is not null)
         {
-            query = query.Where(row => db.ClientMoneyAccounts.Any(account => account.Id == row.ClientMoneyAccountId && account.PublicId == clientMoneyId));
+            var named = db.ClientMoneyAccounts.Named(request.ClientMoneyAccountId, request.FundBankAccountId).Select(account => account.Id);
+            query = query.Where(row => named.Contains(row.ClientMoneyAccountId));
         }
 
         if (request.Open == true)
@@ -120,7 +125,8 @@ internal static class TradeSettlementReader
         var clientMoneyIds = rows.Select(row => row.ClientMoneyAccountId).Distinct().ToList();
         var clientMoney = await db.ClientMoneyAccounts.AsNoTracking()
             .Where(row => clientMoneyIds.Contains(row.Id))
-            .ToDictionaryAsync(row => row.Id, row => new TradeSettlementClientMoneyDto(row.PublicId, row.Currency.Trim(), row.AccountNumber), cancellationToken);
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var funds = await PoolRecords.FundsAsync(db, clientMoney.Values.Select(row => row.ManagedFundId), cancellationToken);
         var userIds = rows.Where(row => row.SetAsideByUserId is not null).Select(row => row.SetAsideByUserId!.Value).Distinct().ToList();
         var users = await db.Users.AsNoTracking()
             .Where(row => userIds.Contains(row.Id))
@@ -171,10 +177,21 @@ internal static class TradeSettlementReader
                     .ToList());
         }
 
+        PoolFund? FundOf(TradeSettlement row) =>
+            clientMoney[row.ClientMoneyAccountId].ManagedFundId is int fundId ? funds[fundId] : null;
+        TradeSettlementClientMoneyDto AccountOf(TradeSettlement row)
+        {
+            var account = clientMoney[row.ClientMoneyAccountId];
+            return new TradeSettlementClientMoneyDto(account.PublicId, account.Currency.Trim(), account.AccountNumber);
+        }
+
         return rows.Select(row => new TradeSettlementDto
         {
             Id = row.PublicId,
-            ClientMoneyAccount = clientMoney[row.ClientMoneyAccountId],
+            ClientMoneyAccount = FundOf(row) is null ? AccountOf(row) : null,
+            FundBankAccount = FundOf(row) is null ? null : AccountOf(row),
+            ManagedFundId = FundOf(row)?.Id,
+            ManagedFundName = FundOf(row)?.Name,
             Connection = row.Connection,
             BrokerSettlementId = row.BrokerSettlementId,
             SettledDate = row.SettledDate,

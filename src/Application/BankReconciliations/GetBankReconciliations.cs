@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.ClientMoneyAccounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
@@ -15,7 +16,8 @@ public sealed record GetBankReconciliationsQuery(
     string? Status = null,
     DateOnly? From = null,
     DateOnly? To = null,
-    Guid? TenantId = null) : IRequest<PagedList<BankReconciliationListItemDto>>
+    Guid? TenantId = null,
+    Guid? FundBankAccountId = null) : IRequest<PagedList<BankReconciliationListItemDto>>
 {
     internal static IReadOnlyList<string> StatusNames(string? status) =>
         string.IsNullOrWhiteSpace(status)
@@ -32,6 +34,8 @@ public sealed class GetBankReconciliationsQueryValidator : AbstractValidator<Get
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
         RuleFor(query => query.TenantId).Null().WithMessage("TenantId cannot be set.");
+        RuleFor(query => query.FundBankAccountId)
+            .Null().When(query => query.ClientMoneyAccountId is not null).WithMessage(PoolRecords.NotBothBanks);
         RuleFor(query => query.Status)
             .Must(status => GetBankReconciliationsQuery.StatusNames(status)
                 .All(name => Names.Contains(name, StringComparer.OrdinalIgnoreCase)))
@@ -52,10 +56,10 @@ public sealed class GetBankReconciliationsQueryHandler(IApplicationDbContext db,
         var tenantId = BankReconciliationReader.CurrentTenantId(currentUser);
         var query = db.BankReconciliations.AsNoTracking().Where(row => row.TenantId == tenantId);
 
-        if (request.ClientMoneyAccountId is Guid clientMoneyAccountId)
+        if (request.ClientMoneyAccountId is not null || request.FundBankAccountId is not null)
         {
-            query = query.Where(row => db.ClientMoneyAccounts.Any(account =>
-                account.Id == row.ClientMoneyAccountId && account.PublicId == clientMoneyAccountId));
+            var named = db.ClientMoneyAccounts.Named(request.ClientMoneyAccountId, request.FundBankAccountId).Select(account => account.Id);
+            query = query.Where(row => named.Contains(row.ClientMoneyAccountId));
         }
 
         var statuses = GetBankReconciliationsQuery.StatusNames(request.Status)

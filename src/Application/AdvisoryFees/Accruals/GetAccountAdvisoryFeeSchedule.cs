@@ -19,9 +19,9 @@ public class GetAccountAdvisoryFeeScheduleQueryHandler(IApplicationDbContext db,
         GetAccountAdvisoryFeeScheduleQuery request, CancellationToken cancellationToken)
     {
         var account = await ValuationAccounts.FindAsync(db, currentUser, request.AccountId, cancellationToken);
-        if (account.CustodyMode != CustodyMode.Custodial)
+        if (account.CustodyMode != CustodyMode.Custodial || account.IsFundAccount)
         {
-            // R27: an External account pays no advisory fee.
+            // R27: an External account pays no advisory fee, and a fund account none (managed-funds R14).
             return new AccountAdvisoryFeeScheduleDto(account.Currency, null, []);
         }
 

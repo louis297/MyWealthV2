@@ -7,6 +7,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -24,6 +25,10 @@ public sealed class MatchStatementLineCommand : IRequest
     public Guid? AccountId { get; init; }
 
     public const string TargetMessage = "Give an account, a migration batch or a dividend.";
+
+    /// <summary>Managed-funds R22: the Account is in another custody pool than the line's bank account.</summary>
+    public const string OtherPoolMessage =
+        "This receipt is in another bank account than the one that holds the cash of this account.";
 
     /// <summary>Migration-batches R13: the batch this receipt funds, in place of an account.</summary>
     public Guid? MigrationBatchId { get; init; }
@@ -161,12 +166,18 @@ public class MatchStatementLineCommandHandler(
         StatementLineActions.Guard(line.EnsureCanMatchByHand);
         var actor = StatementLineActions.ActorId(currentUser);
 
-        var account = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var account = await AccountScope.Writable(db, currentUser).AsNoTracking()
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId!.Value);
         if (account.CustodyMode != CustodyMode.Custodial)
         {
             throw AccountIdError("A receipt can be matched only to a Custodial account.");
+        }
+
+        // Managed-funds R20, R22: a receipt is cash of the pool whose bank account holds it.
+        if (CustodyPool.Of(account) != await BankDeposits.PoolAsync(db, line, cancellationToken))
+        {
+            throw AccountIdError(MatchStatementLineCommand.OtherPoolMessage);
         }
 
         if (!string.Equals(account.Currency.Trim(), line.Currency, StringComparison.OrdinalIgnoreCase))
@@ -179,8 +190,12 @@ public class MatchStatementLineCommandHandler(
             await db.LockAccountAsync(account.Id, token);
             var locked = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == account.Id, token);
             await StatementLinePosting.EnsureCanPostAsync(db, locked, token);
-            await CustomerRestrictions.EnsureNotRestrictedAsync(
-                db, locked.CustomerId, "match a receipt to an account of the customer", token);
+            if (locked.CustomerId is int customerId)
+            {
+                await CustomerRestrictions.EnsureNotRestrictedAsync(
+                    db, customerId, "match a receipt to an account of the customer", token);
+            }
+
             if (!BankDeposits.AmountFits(catalog, line))
             {
                 throw AccountIdError($"This receipt has more decimal places than {line.Currency} allows.");

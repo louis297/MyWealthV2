@@ -5,7 +5,8 @@ namespace MyWealthV2.Domain.Entities;
 /// <summary>
 /// The trust bank account a Tenant holds Customers' cash in, for one currency
 /// (docs/features/client-money-accounts.md §5). The four details and the bank connection it is read through
-/// (docs/features/deposit-matching.md R2) never change; only disable and enable.
+/// (docs/features/deposit-matching.md R2) never change; only disable and enable. A row with a managed fund is a fund bank
+/// account instead: the bank account in which the fund's custodian holds its cash (docs/features/managed-funds.md R17).
 /// </summary>
 public class ClientMoneyAccount : BaseAuditableEntity
 {
@@ -20,6 +21,10 @@ public class ClientMoneyAccount : BaseAuditableEntity
     public Guid PublicId { get; private set; }
 
     public int TenantId { get; private set; }
+
+    /// <summary>Managed-funds R17: the managed fund the row holds the assets of, which makes it a fund bank account; null on
+    /// the Tenant's own. Set when the row is created and never changed.</summary>
+    public int? ManagedFundId { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -43,7 +48,8 @@ public class ClientMoneyAccount : BaseAuditableEntity
         string accountName,
         string accountNumber,
         string bankConnection,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        int? managedFundId = null)
     {
         if (currency is null || string.IsNullOrWhiteSpace(currency.Code))
         {
@@ -69,6 +75,7 @@ public class ClientMoneyAccount : BaseAuditableEntity
             AccountName = NormaliseText(accountName, AccountNameMaxLength, "Account name"),
             AccountNumber = NormaliseAccountNumber(accountNumber),
             BankConnection = bankConnection,
+            ManagedFundId = managedFundId,
             PublicId = publicId ?? Guid.NewGuid(),
             IsActive = true
         };

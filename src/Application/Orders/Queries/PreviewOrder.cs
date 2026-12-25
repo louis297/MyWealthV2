@@ -79,7 +79,7 @@ public class PreviewOrderQueryHandler(
     public async Task<OrderPreviewDto> Handle(PreviewOrderQuery request, CancellationToken cancellationToken)
     {
         // R1, R7: the Account is in scope, or the preview is 404.
-        var accountId = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var accountId = await AccountScope.Writable(db, currentUser).AsNoTracking()
                             .Where(row => row.PublicId == request.AccountId)
                             .Select(row => (int?)row.Id)
                             .SingleOrDefaultAsync(cancellationToken)

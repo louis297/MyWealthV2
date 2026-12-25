@@ -1,6 +1,7 @@
 using MyWealthV2.Application.AccountClosures;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -128,10 +129,7 @@ public class ApproveWithdrawalCommandHandler(IApplicationDbContext db, ICurrentU
                 throw WithdrawalChange.Error("NominatedBankAccountId", "The bank account is no longer verified.");
             }
 
-            var clientMoney = await db.ClientMoneyAccounts.AsNoTracking()
-                                  .SingleOrDefaultAsync(row => row.TenantId == withdrawal.TenantId
-                                                               && row.Currency == withdrawal.Currency
-                                                               && row.IsActive, token)
+            var clientMoney = await PoolAccounts.BankAccountAsync(db, account, withdrawal.Currency, token)
                               ?? throw WithdrawalChange.Error(
                                   "AccountId", $"There is no active client money account in {withdrawal.Currency} to pay from.");
 

@@ -4,8 +4,9 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 related:
+  - managed-funds.md
   - ../roadmaps/reports-roadmap.md
   - ../future-plans.md
   - reports.md
@@ -171,7 +172,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R10 | **A confirmation per fill** (roadmap Q8). When `OrderFillPosted` is handled, the handler reads the fill, its order and the Account of the order. The Customer of the document is the Customer of that Account, whatever their status. The confirmation is made when the report is turned on for that Customer at that moment (R6, R28) and the fill is `Posted`. A fill that is already `Broken` when its event is handled gets no confirmation: the trade no longer stands. Every fill counts alike: of an order a person placed and of a rebalance order (orders R5), a buy and a sell, the first fill of an order and a later one. An order filled in three parts has three confirmations. |
+| R10 | **A confirmation per fill** (roadmap Q8). When `OrderFillPosted` is handled, the handler reads the fill, its order and the Account of the order. The Customer of the document is the Customer of that Account, whatever their status. The confirmation is made when the report is turned on for that Customer at that moment (R6, R28) and the fill is `Posted`. A fill that is already `Broken` when its event is handled gets no confirmation: the trade no longer stands. Every fill counts alike: of an order a person placed and of a rebalance order (orders R5), a buy and a sell, the first fill of an order and a later one. An order filled in three parts has three confirmations. A fill of a fund account makes no document: the Account has no Customer, the event is skipped, and no failed execution is stored ([managed-funds.md](managed-funds.md) R24; accepted and landed 2026-12-25). |
 | R11 | **What has none.** A fill that is `Pending` has none until it is posted. A `Buy` or `Sell` that is not a fill has none: a trade typed on an External account, where the firm made no trade; a trade with the source `Manual`, `Seed`, `Migration` or `Rebalance` from before orders. No other type of Transaction has one. The Reversal of a fill is the subject of R12, not of a confirmation. |
 | R12 | **A cancellation notice follows its confirmation.** When `OrderFillBroken` is handled, the notice is made when the fill has an execution with the key `{fillId}:Confirmation` that is not `Failed`. The automatic report of the Customer is not read: a Customer who holds a confirmation is told that the trade was cancelled, also when the report was turned off in between. A fill with no confirmation, or with only failed ones, gets no notice. One fill has at most one notice (R7). |
 | R13 | **The snapshot.** `{ "customerId": "uuid", "orderId": "uuid", "fillId": "uuid", "document": "Confirmation" }`, or `"Cancellation"`. `customerId` is there so that the visibility and the `customerId` filter of executions work as for any Customer-scoped report (reports R18, §8.1). No date, no `asOf`. |
@@ -587,3 +588,4 @@ What changed in this file after it landed. The text of each change is in git.
 | --- | --- | --- |
 | 2026-12-23 | [advice-document.md](advice-document.md) | R5, R28, §7: the event side of a report says whether it reads the choice of a Customer, and the trade confirmation does; the service that stores an execution for an event takes a person. No rule of a confirmation changed. Accepted, not landed |
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R10: a fill of a fund account makes no document and no failed execution. Accepted and landed |

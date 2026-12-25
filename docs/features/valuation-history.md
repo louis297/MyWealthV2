@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-10
+last_updated: 2026-12-25
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -28,6 +28,8 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - managed-funds.md
+  - fund-units.md
 ---
 
 # Valuation history
@@ -178,10 +180,10 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 | ID | Rule |
 | --- | --- |
 | R3 | **Route.** `GET /net-worth/funds-under-management?from=&to=` → 200 with the item of R12. `from` and `to` are days (`yyyy-MM-dd`), inclusive. `to` defaults to the last final day (valuation-run R4); `from` defaults to `to` minus 89 days. Not a date → 400 `errors.From` / `errors.To`. `to` after the last final day → 400 `errors.To` (`Funds under management can be read only up to the day before yesterday.`). `from` after `to` → 400 `errors.From`. More than 366 days → 400 `errors.From` (`A series covers at most 366 days.`). There is no earliest date. |
-| R4 | **The accounts of the scope.** The Custodial accounts of the Customers in the scope now (R1), whatever the status of the Account or the Customer. An Adviser's series is the history of the Customers assigned to them now, not of the book as it was on each day: the platform keeps no history of assignments. External accounts are never counted (roadmap Q6), also not their stored closed days ([closed-day-valuations](closed-day-valuations.md) R22). The movement of funds under management reads the same accounts for the same scopes, and gives the firm one entry per Adviser by the same assignment ([funds-under-management-report.md](funds-under-management-report.md) R2, R15, R16; accepted 2026-12-10, landed 2026-12-10). |
+| R4 | **The accounts of the scope.** The Custodial accounts of the Customers in the scope now (R1), whatever the status of the Account or the Customer. An Adviser's series is the history of the Customers assigned to them now, not of the book as it was on each day: the platform keeps no history of assignments. External accounts are never counted (roadmap Q6), also not their stored closed days ([closed-day-valuations](closed-day-valuations.md) R22). A fund account is a Custodial account of no Customer: it is never counted, in any scope and whoever asks, though it has stored valuations ([managed-funds.md](managed-funds.md) R35; accepted and landed 2026-12-25). The movement of funds under management reads the same accounts for the same scopes, and gives the firm one entry per Adviser by the same assignment ([funds-under-management-report.md](funds-under-management-report.md) R2, R15, R16; accepted 2026-12-10, landed 2026-12-10). |
 | R5 | **What a day counts.** For day `d`, the stored valuations of `d` of the accounts of R4 (valuation-run R8). Per currency, `total` is the sum of their `total`, not rounded again (it is already rounded line by line, account-valuation R15). Nothing is valued again: a stored valuation is read as it was stored, and a price or rate row inserted after it was stored changes nothing (valuation-run R10). |
 | R6 | **Expected accounts.** An account of R4 is **expected** on day `d` when `d` is on or after its first day (the UTC date of `Accounts.Created`) and, for a Closed account, on or before the UTC date of `CompletedAt` of its latest completed account closure: the days valuation-run R3 stores for it. A reopened account is expected again from its first day on, and its Closed days are stored as empty days. `accounts` on a day is the number of accounts expected on it. The performance of a Customer counts the same accounts on the same days ([customer-performance.md](customer-performance.md) R3). |
-| R7 | **Complete.** A day is **complete** when every account expected on it has a stored valuation of `d` and each of them is complete, and every currency of the day is `Folded` (R10). `incompleteAccounts` is the number of stored valuations of the day with `complete` `false`; `missingAccounts` the number of expected accounts with no stored valuation of `d` (a run failed, or has not reached the day). An incomplete day still has its totals; they leave the missing parts out. This refines the completeness of valuation-run R26, which did not exclude a Closed account after its closure (§11 point 5); R26 was reworded to match. |
+| R7 | **Complete.** A day is **complete** when every account expected on it has a stored valuation of `d` and each of them is complete, and every currency of the day is `Folded` (R10). `incompleteAccounts` is the number of stored valuations of the day with `complete` `false`; `missingAccounts` the number of expected accounts with no stored valuation of `d` (a run failed, or has not reached the day, or the account holds units of a managed fund whose unit price of the day is held: [fund-units.md](fund-units.md) R36; accepted 2026-12-25, not landed). An incomplete day still has its totals; they leave the missing parts out. This refines the completeness of valuation-run R26, which did not exclude a Closed account after its closure (§11 point 5); R26 was reworded to match. |
 | R8 | **Every day of the range.** The series has one item per calendar day from `from` to `to`, oldest first, also for a day with no expected account (`accounts` 0, no currency, `total` 0, `complete` `true`). There is no paging. |
 
 ### 4.3 The fold
@@ -507,3 +509,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | R16: `period` refused on a request. R20: a schedule takes a schedule period and no `date`, with the new message; the generator refuses a `date` after the last final day. §2 Out, point 8 and "Still open": the relative date. Accepted, not landed |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R4, R12, §7, "Found while writing" and "Still open": the movement of funds under management reads the accounts and the days of the series, calls `FoldedDays`, and follows the assignment of now. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | §7: fee income is a fourth caller of `FoldedDays`. Accepted, not landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R4: a fund account is never counted in funds under management. No figure of a Tenant with no managed fund changes. Accepted and landed |
+| 2026-12-25 | [fund-units.md](fund-units.md) | R7: a held unit price is a cause of a missing account. No rule changed. Accepted, not landed |

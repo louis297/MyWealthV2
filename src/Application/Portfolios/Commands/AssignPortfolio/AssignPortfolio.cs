@@ -55,7 +55,7 @@ public class AssignPortfolioCommandHandler(
 {
     public async Task<RebalanceProposalDto> Handle(AssignPortfolioCommand request, CancellationToken cancellationToken)
     {
-        var found = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var found = await AccountScope.Writable(db, currentUser).AsNoTracking()
             .Where(row => row.PublicId == request.AccountId)
             .Select(row => new { row.Id, row.TenantId })
             .SingleOrDefaultAsync(cancellationToken)
@@ -136,6 +136,12 @@ public class AssignPortfolioCommandHandler(
         if (account.Status != AccountStatus.Open || account.CustodyMode != CustodyMode.Custodial)
         {
             throw NotEligible("Only an open Custodial account can be assigned a portfolio.");
+        }
+
+        // Managed-funds R31.
+        if (account.IsFundAccount)
+        {
+            throw NotEligible(ProposeRebalance.FundAccountMessage);
         }
 
         // Account closure R13: a closing account is not assigned a portfolio.

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-04
+last_updated: 2026-12-25
 related:
   - posting.md
   - holdings.md
@@ -21,6 +21,7 @@ related:
   - ../glossary.md
   - custody-modes.md
   - in-kind-transfers.md
+  - managed-funds.md
 ---
 
 # Leg accounts
@@ -99,9 +100,9 @@ Visibility and authority are derived from leg accounts:
 | R3 | A Transaction has at least one leg. Every leg account is in the header's tenant (application dual check, as posting R5 does today for the single Account). |
 | R4 | **Leg accounts in this increment.** Every existing type builds its legs on the single `accountId` from the create body. A Reversal builds each opposite leg on the same Account as the original leg. No type in this increment produces legs on two Accounts. Since [internal-transfers.md](internal-transfers.md) and [fx-conversions.md](fx-conversions.md), `InternalTransfer` and `FxConversion` build legs on two Accounts; every other type still builds its legs on one. |
 | R5 | **Create.** The body keeps top-level `accountId` for every existing type. Application builds the legs from `type` (unchanged) and stamps that Account on each leg. Clients never send a legs array. |
-| R6 | **Write authority.** Create and reverse require the caller to see every leg account (TenantAdmin: same tenant; Adviser: assigned Customer; SystemAdmin: any). One leg account outside scope → 404 for the whole command. Nothing is written. |
-| R7 | **Read visibility.** Get and list return a Transaction if the caller can see at least one leg account. Otherwise get → 404 and list omits it. The item's `cash` and `security` arrays contain only legs on Accounts the caller can see. Legs on other Accounts are omitted; the response gives no count, account id, customer id or name for them. Customer = own accounts only (Customer Portal amendment). |
-| R8 | **Account and Customer state.** Posting R6 (Account Closed → 400) and R7 (Customer Disabled → 400 `disabled` / `target=user`) apply to every leg account and its Customer, on create and on reverse. |
+| R6 | **Write authority.** Create and reverse require the caller to see every leg account (TenantAdmin: same tenant; Adviser: assigned Customer; SystemAdmin: any). One leg account outside scope → 404 for the whole command. Nothing is written. A leg account that is a fund account is in scope for a write only for a caller of the fund's Tenant who holds `managed-funds.manage` beside the permission of the route; for every other caller, an Adviser too, it is outside scope → 404 ([managed-funds.md](managed-funds.md) R13; accepted and landed 2026-12-25). |
+| R7 | **Read visibility.** Get and list return a Transaction if the caller can see at least one leg account. Otherwise get → 404 and list omits it. The item's `cash` and `security` arrays contain only legs on Accounts the caller can see. Legs on other Accounts are omitted; the response gives no count, account id, customer id or name for them. Customer = own accounts only (Customer Portal amendment). A fund account is visible to a caller who holds `managed-funds.read` and whose Tenant is the fund's, and to a SystemAdmin; to every other caller it is an Account they cannot see. On a leg of a fund account `customerId` and `customerName` are `null` ([managed-funds.md](managed-funds.md) R13, R15; accepted and landed 2026-12-25). |
+| R8 | **Account and Customer state.** Posting R6 (Account Closed → 400) and R7 (Customer Disabled → 400 `disabled` / `target=user`) apply to every leg account and its Customer, on create and on reverse. The Customer check is for a leg account that has a Customer: a fund account has none and is not refused for it ([managed-funds.md](managed-funds.md) R21; accepted and landed 2026-12-25). |
 | R9 | **Currency.** Posting R8 applies per cash leg: the leg's currency equals the leg account's `Account.Currency`. |
 | R10 | **Cash `SUM`.** Cash balance of an Account is `SUM(TransactionCashLegs.Amount WHERE AccountId = account)`. Posting R9 (`SUM ≥ 0` after insert) is checked for every leg account touched by the command. |
 | R11 | **Locking.** The command locks every leg account row before inserting and summing, in ascending `Accounts.Id` order. Same rule for create and reverse. Replaces "lock the Account row" in posting R9 / R22, holdings R14, buy-sell R15. |
@@ -309,3 +310,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | §12: what "in-kind transfer" still leaves open |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `accountName`, `customerName`, `symbol` and `instrumentName` on the legs (S1). §9: the pages read the names from the legs |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R6, R7: the scope of a leg account that is a fund account; no Customer on its legs. R8: the Disabled-Customer check is for a leg account that has a Customer. Accepted and landed |

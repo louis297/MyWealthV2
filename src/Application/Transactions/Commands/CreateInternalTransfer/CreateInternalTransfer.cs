@@ -176,6 +176,14 @@ public class CreateInternalTransferCommandHandler(
         var from = await LoadAccountAsync(request.FromAccountId!.Value, tenant.Id, cancellationToken);
         var to = await LoadAccountAsync(request.ToAccountId!.Value, tenant.Id, cancellationToken);
 
+        // Managed-funds R26: a fund has one account per currency, so no transfer inside a fund exists.
+        if (from.Account.IsFundAccount || to.Account.IsFundAccount)
+        {
+            throw new ValidationException([
+                new ValidationFailure(nameof(CreateInternalTransferCommand.ToAccountId), CustodyRules.FundTransferMessage)
+            ]);
+        }
+
         // R10: lock both Account rows in ascending Accounts.Id order.
         foreach (var accountId in new[] { from.Account.Id, to.Account.Id }.Order())
         {
@@ -197,7 +205,7 @@ public class CreateInternalTransferCommandHandler(
 
         foreach (var side in new[] { from, to })
         {
-            if (side.Customer.Status == UserStatus.Disabled)
+            if (side.Customer is { Status: UserStatus.Disabled })
             {
                 throw new TargetDisabledException(
                     "user",
@@ -228,7 +236,7 @@ public class CreateInternalTransferCommandHandler(
         }
 
         // Withdrawals R47 (roadmap D14): cash moves between Custodial accounts of one Customer only.
-        if (!CustodyRules.AllowsCustodialTransfer(from.Account.CustodyMode, from.Customer.Id, to.Customer.Id))
+        if (!CustodyRules.AllowsCustodialTransfer(from.Account.CustodyMode, from.Account.CustomerId, to.Account.CustomerId))
         {
             throw new ValidationException([
                 new ValidationFailure(nameof(CreateInternalTransferCommand.ToAccountId), CustodyRules.CustodialTransferMessage)
@@ -338,22 +346,13 @@ public class CreateInternalTransferCommandHandler(
                ?? throw new NotFoundException("Tenant", tenantId);
     }
 
-    private async Task<(Account Account, User Customer)> LoadAccountAsync(
+    private async Task<OwnedAccount> LoadAccountAsync(
         Guid accountPublicId,
         int tenantId,
-        CancellationToken cancellationToken)
-    {
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var row = await (
-            from account in db.Accounts
-            join customer in db.Users on account.CustomerId equals customer.Id
-            where account.PublicId == accountPublicId
-                  && account.TenantId == tenantId
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-            select new { account, customer }).SingleOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Account", accountPublicId);
-        return (row.account, row.customer);
-    }
+        CancellationToken cancellationToken) =>
+        await AccountScope.WritableWithOwner(db, currentUser)
+            .SingleOrDefaultAsync(row => row.Account.PublicId == accountPublicId && row.Account.TenantId == tenantId, cancellationToken)
+        ?? throw new NotFoundException("Account", accountPublicId);
 
     private static bool IsUniqueConstraint(ValidationException exception) =>
         exception.Errors.Values.Any(messages => messages.Contains("A unique constraint was violated."));

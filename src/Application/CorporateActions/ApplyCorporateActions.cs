@@ -114,14 +114,17 @@ public sealed class ApplyCorporateActions(
         {
             var action = row.Action;
 
-            // Dividends R36: a dividend's entitlements are posted only once it is paid.
-            if (action.Kind == CorporateActionKind.Dividend && action.PaidAt is null)
-            {
-                continue;
-            }
-
+            // Dividends R36: the Customers' entitlements of a dividend are posted only once it is paid. Managed-funds R28: the
+            // entitlement of a fund account is posted once it has its own receipt, whatever the state of the other pools.
+            var everyAccount = action.Kind != CorporateActionKind.Dividend;
+            var customersPaid = action.PaidAt is not null;
             var pending = await db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
                 .Where(entitlement => entitlement.CorporateActionId == action.Id && entitlement.Status == EntitlementStatus.Pending)
+                .Where(entitlement => everyAccount
+                                      || (db.Accounts.IgnoreQueryFilters()
+                                          .Any(account => account.Id == entitlement.AccountId && account.ManagedFundId != null)
+                                          ? entitlement.ReceiptLineId != null
+                                          : customersPaid))
                 .OrderBy(entitlement => entitlement.AccountId)
                 .Select(entitlement => new { entitlement.Id, entitlement.AccountId })
                 .ToListAsync(cancellationToken);
@@ -272,14 +275,12 @@ public sealed class ApplyCorporateActions(
                 }
             }
 
-            var profile = await db.CustomerTaxProfiles.IgnoreQueryFilters()
-                              .SingleOrDefaultAsync(row => row.UserId == account.CustomerId, token)
-                          ?? CustomerTaxProfile.NotProvided;
+            var tax = await WithholdingAsync(account, terms, token);
             var posting = Transaction.PostDividend(
                 action.TenantId, accountId, accountCurrency, places, action.InstrumentId, symbol, quoteCurrency, terms,
                 action.ExDate, action.RecordDate, action.PaymentDate, entitlement.EntitledQuantity!.Value,
                 new DividendSourceAmounts(entitlement.GrossAmount!.Value, entitlement.ImputationCredit!.Value, entitlement.ForeignTax!.Value),
-                DividendWithholding.For(profile.TaxResidency, terms.TaxSource), entitlement.ReinvestedQuantity, rate, now,
+                tax, entitlement.ReinvestedQuantity, rate, now,
                 TransactionSource.CorporateAction(action.PublicId));
             posting.CreatedBy = SystemActor.Name;
             foreach (var leg in posting.CashLegs)
@@ -308,7 +309,23 @@ public sealed class ApplyCorporateActions(
         return outcome;
     }
 
-    /// <summary>R24: an <c>Effective</c> action with no <c>Pending</c> entitlement left is <c>Applied</c>.</summary>
+    /// <summary>Dividends R33: the New Zealand tax by the Customer's residency now. Managed-funds R29: none on a fund account,
+    /// which has no tax profile and is not a Customer who gave none.</summary>
+    private async Task<DividendTax?> WithholdingAsync(Account account, DividendTerms terms, CancellationToken cancellationToken)
+    {
+        if (account.IsFundAccount)
+        {
+            return null;
+        }
+
+        var profile = await db.CustomerTaxProfiles.IgnoreQueryFilters()
+                          .SingleOrDefaultAsync(row => row.UserId == account.CustomerId, cancellationToken)
+                      ?? CustomerTaxProfile.NotProvided;
+        return DividendWithholding.For(profile.TaxResidency, terms.TaxSource);
+    }
+
+    /// <summary>R24: an <c>Effective</c> action with no <c>Pending</c> entitlement left, in any custody pool, is
+    /// <c>Applied</c>.</summary>
     private async Task MarkAppliedWhenDoneAsync(int actionId, CancellationToken cancellationToken)
     {
         db.ClearTrackedChanges();

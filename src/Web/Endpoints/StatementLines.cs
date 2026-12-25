@@ -83,10 +83,11 @@ public class StatementLines : IEndpointGroup
         Guid? clientMoneyAccountId = null,
         Guid? tenantId = null,
         string? direction = null,
-        string? kind = null)
+        string? kind = null,
+        Guid? fundBankAccountId = null)
     {
         var result = await sender.Send(
-            new GetStatementLinesQuery(page, pageSize, status, currency, clientMoneyAccountId, tenantId, direction, kind));
+            new GetStatementLinesQuery(page, pageSize, status, currency, clientMoneyAccountId, tenantId, direction, kind, fundBankAccountId));
         return TypedResults.Ok(result);
     }
 

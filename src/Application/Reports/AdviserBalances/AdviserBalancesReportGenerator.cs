@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FluentValidation.Results;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
@@ -55,7 +56,7 @@ public sealed class AdviserBalancesReportGenerator(
         }
 
         var accounts = await (
-            from account in db.Accounts.AsNoTracking()
+            from account in db.Accounts.AsNoTracking().OfCustomers()
             join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
             where account.TenantId == execution.TenantId
                   && customer.Role == UserRole.Customer
@@ -149,7 +150,7 @@ public sealed class AdviserBalancesReportGenerator(
     {
         var tenantId = execution.TenantId;
         var rows = await (
-            from account in db.Accounts.IgnoreQueryFilters().AsNoTracking()
+            from account in db.Accounts.IgnoreQueryFilters().AsNoTracking().OfCustomers()
             join customer in db.Users.IgnoreQueryFilters().AsNoTracking() on account.CustomerId equals customer.Id
             where account.TenantId == tenantId
                   && customer.TenantId == tenantId

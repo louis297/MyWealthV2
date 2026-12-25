@@ -225,8 +225,8 @@ public static class RichSeedFirmWork
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var demo = db.Tenants.Where(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode).Select(tenant => tenant.Id);
         return (
-            await db.ClientMoneyAccounts.AsNoTracking().Where(row => row.IsActive && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken),
-            await db.SafekeepingAccounts.AsNoTracking().Where(row => row.IsActive && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken));
+            await db.ClientMoneyAccounts.AsNoTracking().Where(row => row.IsActive && row.ManagedFundId == null && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken),
+            await db.SafekeepingAccounts.AsNoTracking().Where(row => row.IsActive && row.ManagedFundId == null && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken));
     }
 
     private static async Task<Guid> ReportAsync(IServiceProvider services, string code, CancellationToken cancellationToken)

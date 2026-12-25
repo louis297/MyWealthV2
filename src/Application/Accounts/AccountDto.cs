@@ -9,10 +9,17 @@ public sealed class AccountDto
 
     public required Guid TenantId { get; init; }
 
-    public required Guid CustomerId { get; init; }
+    /// <summary>Null on a fund account (managed-funds R15).</summary>
+    public required Guid? CustomerId { get; init; }
 
-    /// <summary>The Customer's name as stored at the read; never stored on the Account (accounts-list-filters R2–R4).</summary>
-    public required string CustomerName { get; init; }
+    /// <summary>The Customer's name as stored at the read; never stored on the Account (accounts-list-filters R2–R4). Null
+    /// on a fund account.</summary>
+    public required string? CustomerName { get; init; }
+
+    /// <summary>The managed fund that owns a fund account; null on an Account of a Customer (managed-funds R15).</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Name { get; init; }
 
@@ -78,10 +85,9 @@ public sealed class AccountDto
     /// <summary>Dividends R52: the number of <c>Pending</c> dividend entitlements of the account.</summary>
     public int PendingDividends { get; init; }
 
-    public static AccountDto From(
-        Account account,
+    internal static AccountDto From(
+        OwnedAccount owned,
         Tenant tenant,
-        User customer,
         decimal cashBalance,
         decimal reservedCash,
         AccountClosureSummaryDto? closure = null,
@@ -91,33 +97,35 @@ public sealed class AccountDto
         decimal accruedAdvisoryFee = 0m,
         decimal unpaidAdvisoryFee = 0m) => new()
     {
-        Id = account.PublicId,
+        Id = owned.Account.PublicId,
         TenantId = tenant.PublicId,
-        CustomerId = customer.PublicId,
-        CustomerName = customer.Name,
-        Name = account.Name,
-        Type = account.Type.ToString(),
-        CustodyMode = account.CustodyMode.ToString(),
-        Currency = account.Currency,
-        DepositReference = account.DepositReference?.Value,
+        CustomerId = owned.Customer?.PublicId,
+        CustomerName = owned.Customer?.Name,
+        ManagedFundId = owned.Fund?.PublicId,
+        ManagedFundName = owned.Fund?.Name,
+        Name = owned.Account.Name,
+        Type = owned.Account.Type.ToString(),
+        CustodyMode = owned.Account.CustodyMode.ToString(),
+        Currency = owned.Account.Currency,
+        DepositReference = owned.Account.DepositReference?.Value,
         CashBalance = cashBalance,
         ReservedCash = reservedCash,
         AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, unpaidAdvisoryFee),
         UnsettledCash = unsettledCash,
-        WithdrawableCash = account.CustodyMode == Domain.Enums.CustodyMode.Custodial
+        WithdrawableCash = owned.Account.CustodyMode == Domain.Enums.CustodyMode.Custodial
             ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, unpaidAdvisoryFee, unsettledCash)
             : cashBalance,
-        Status = account.Status.ToString(),
-        IsActive = account.IsActive,
-        RowVersion = Convert.ToBase64String(account.RowVersion ?? []),
+        Status = owned.Account.Status.ToString(),
+        IsActive = owned.Account.IsActive,
+        RowVersion = Convert.ToBase64String(owned.Account.RowVersion ?? []),
         Closure = closure,
         AccruedInterest = accruedInterest,
-        InterestAccruedThrough = account.InterestAccruedThrough,
-        ValuedThrough = account.ValuedThrough,
+        InterestAccruedThrough = owned.Account.InterestAccruedThrough,
+        ValuedThrough = owned.Account.ValuedThrough,
         AccruedAdvisoryFee = accruedAdvisoryFee,
-        AdvisoryFeeAccruedThrough = account.AdvisoryFeeAccruedThrough,
+        AdvisoryFeeAccruedThrough = owned.Account.AdvisoryFeeAccruedThrough,
         UnpaidAdvisoryFee = unpaidAdvisoryFee,
-        ReinvestDividends = account.ReinvestDividends,
+        ReinvestDividends = owned.Account.ReinvestDividends,
         PendingDividends = pendingDividends
     };
 }

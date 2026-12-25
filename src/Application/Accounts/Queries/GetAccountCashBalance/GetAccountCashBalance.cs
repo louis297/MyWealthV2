@@ -16,22 +16,8 @@ public class GetAccountCashBalanceQueryHandler(IApplicationDbContext db, ICurren
         GetAccountCashBalanceQuery request,
         CancellationToken cancellationToken)
     {
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var selfCustomerId = AccountScope.SelfCustomerId(currentUser);
-        var query =
-            from account in db.Accounts.AsNoTracking()
-            join customer in db.Users.AsNoTracking() on account.CustomerId equals customer.Id
-            where account.PublicId == request.Id
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-                  && (selfCustomerId == null || customer.Id == selfCustomerId)
-            select account;
-
-        if (currentUser.Role != UserRole.SystemAdmin)
-        {
-            query = query.Where(account => account.TenantId == currentUser.TenantId);
-        }
-
-        var row = await query.SingleOrDefaultAsync(cancellationToken)
+        var row = await AccountScope.Readable(db, currentUser).AsNoTracking()
+                      .SingleOrDefaultAsync(account => account.PublicId == request.Id, cancellationToken)
                   ?? throw new NotFoundException("Account", request.Id);
         var cashBalance = await TransactionCash.SumAsync(db, row.Id, cancellationToken);
         var reserved = await AccountCash.ReservedAsync(db, row.Id, cancellationToken);

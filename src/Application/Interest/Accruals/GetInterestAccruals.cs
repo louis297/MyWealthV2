@@ -43,7 +43,7 @@ public class GetInterestAccrualsQueryHandler(IApplicationDbContext db, ICurrentU
 {
     public async Task<PagedList<InterestAccrualDto>> Handle(GetInterestAccrualsQuery request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser).AsNoTracking()
+        var account = await AccountScope.Readable(db, currentUser).AsNoTracking()
                           .Select(row => new { row.Id, row.PublicId })
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);

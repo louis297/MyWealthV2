@@ -1,4 +1,5 @@
 using FluentValidation.Results;
+using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -38,6 +39,16 @@ internal static class MigrationBatchFunding
         var batch = await MigrationBatchRules.Scope(db, currentUser)
                         .SingleOrDefaultAsync(row => row.PublicId == migrationBatchId, cancellationToken)
                     ?? throw new NotFoundException("MigrationBatch", migrationBatchId);
+
+        // Migration-batches R13, managed-funds R20: a batch opens Accounts of Customers, so a fund's money cannot pay for it.
+        if ((await BankDeposits.PoolAsync(db, line, cancellationToken)).ManagedFundId is not null)
+        {
+            throw new ValidationException([
+                new ValidationFailure(
+                    nameof(MatchStatementLineCommand.MigrationBatchId), "A receipt of a managed fund cannot fund a migration batch.")
+            ]);
+        }
+
         var now = time.GetUtcNow();
         try
         {

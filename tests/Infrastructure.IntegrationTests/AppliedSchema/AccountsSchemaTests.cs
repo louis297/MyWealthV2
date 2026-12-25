@@ -37,7 +37,8 @@ public class AccountsSchemaTests
         columns.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "TenantId", "CustomerId", "Name", "Type", "Status", "Currency", "IsActive",
             "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "CustodyMode", "DepositReference", "InterestAccruedThrough",
-            "ReinvestDividends", "ReinvestDividendsChangedByUserId", "ReinvestDividendsChangedAt", "ValuedThrough", "AdvisoryFeeAccruedThrough"
+            "ReinvestDividends", "ReinvestDividendsChangedByUserId", "ReinvestDividendsChangedAt", "ValuedThrough", "AdvisoryFeeAccruedThrough",
+            "ManagedFundId"
         ]);
 
         Column(columns, "Id").ShouldSatisfyAllConditions(
@@ -49,7 +50,7 @@ public class AccountsSchemaTests
         Column(columns, "TenantId").Type.ShouldBe("int");
         Column(columns, "TenantId").Nullable.ShouldBe("NO");
         Column(columns, "CustomerId").Type.ShouldBe("int");
-        Column(columns, "CustomerId").Nullable.ShouldBe("NO");
+        Column(columns, "CustomerId").Nullable.ShouldBe("YES");
         Column(columns, "Name").ShouldSatisfyAllConditions(
             column => column.Type.ShouldBe("nvarchar"),
             column => column.Length.ShouldBe(200),
@@ -156,6 +157,8 @@ public class AccountsSchemaTests
 
         rows.ShouldBe([
             ("FK_Accounts_Currencies_Currency", "Currencies", "Code", 0),
+            ("FK_Accounts_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds", "TenantId", 0),
+            ("FK_Accounts_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds", "Id", 0),
             ("FK_Accounts_Tenants_TenantId", "Tenants", "Id", 0),
             ("FK_Accounts_Users_TenantId_CustomerId", "Users", "TenantId", 0),
             ("FK_Accounts_Users_TenantId_CustomerId", "Users", "Id", 0),

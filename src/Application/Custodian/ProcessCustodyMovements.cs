@@ -154,16 +154,22 @@ public sealed class ProcessCustodyMovements(
         movement.MatchToCorporateAction(actionId.Value);
 
         // Dividends R28: the new shares of an accepted reinvestment election; any other movement is matched and not used.
+        // Managed-funds R28: the election is of the Customers' pool, so shares on a fund's account are not for it.
         var action = await db.CorporateActions.IgnoreQueryFilters().SingleAsync(row => row.Id == actionId.Value, cancellationToken);
         if (action.Kind == CorporateActionKind.Dividend
             && action.ElectionStatus == ReinvestmentElectionStatus.Accepted
             && action.SharesReceived is null
-            && movement.Direction == CustodyMovementDirection.In)
+            && movement.Direction == CustodyMovementDirection.In
+            && await IsOfCustomersAsync(movement, cancellationToken))
         {
             action.TakeShares(movement.Id, movement.Quantity);
             await PayDividend.TryAsync(db, action, time.GetUtcNow(), cancellationToken);
         }
     }
+
+    private Task<bool> IsOfCustomersAsync(CustodyMovement movement, CancellationToken cancellationToken) =>
+        db.SafekeepingAccounts.IgnoreQueryFilters().AnyAsync(
+            row => row.Id == movement.SafekeepingAccountId && row.ManagedFundId == null, cancellationToken);
 
     /// <summary>R36–R40: the movement confirms its transfer and posts its Transaction, or waits in suspense.</summary>
     private async Task ConfirmTransferAsync(CustodyMovement movement, InKindTransfer transfer, CancellationToken cancellationToken)

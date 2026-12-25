@@ -1,6 +1,9 @@
 using System.Data;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.CorporateActions;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Orders;
@@ -8,7 +11,8 @@ using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.BankReconciliations;
 
-/// <summary>Runs one bank reconciliation of a client money account (bank-reconciliation R6–R15).</summary>
+/// <summary>Runs one bank reconciliation of a client money account or of a fund bank account (bank-reconciliation R6–R15;
+/// managed-funds R32).</summary>
 public interface IReconcileClientMoneyAccount
 {
     /// <summary>Reads the inputs at SNAPSHOT, computes the run and stores it; answers the run's PublicId.</summary>
@@ -68,6 +72,9 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             .SingleAsync(row => row.Id == clientMoneyAccountId, cancellationToken);
         var tenantId = account.TenantId;
         var currency = account.Currency;
+
+        // Managed-funds R32: the other side is the Custodial accounts of the account's own pool, never of another one.
+        var poolAccounts = db.Accounts.IgnoreQueryFilters().CustodialIn(CustodyPool.Of(account));
         var cursor = await db.BankFeedCursors.AsNoTracking()
             .SingleOrDefaultAsync(row => row.ClientMoneyAccountId == account.Id, cancellationToken);
 
@@ -92,14 +99,11 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             .ToListAsync(cancellationToken);
         lines.AddRange(migrationLines);
 
-        // R8: every cash leg of every role on the Tenant's Custodial accounts in the currency, whatever their status.
+        // R8: every cash leg of every role on the pool's Custodial accounts in the currency, whatever their status.
         var custodialLegs =
             from leg in db.TransactionCashLegs.IgnoreQueryFilters()
-            join cashAccount in db.Accounts.IgnoreQueryFilters() on leg.AccountId equals cashAccount.Id
-            where cashAccount.TenantId == tenantId
-                  && cashAccount.CustodyMode == CustodyMode.Custodial
-                  && leg.TenantId == tenantId
-                  && leg.Currency == currency
+            join cashAccount in poolAccounts on leg.AccountId equals cashAccount.Id
+            where leg.TenantId == tenantId && leg.Currency == currency
             select leg;
         var custodialCash = await custodialLegs.SumAsync(leg => (decimal?)leg.Amount, cancellationToken) ?? 0m;
 
@@ -140,10 +144,23 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 {
                     action.PublicId,
                     Received = action.ReceivedAmount ?? 0m,
-                    HasPending = db.CorporateActionEntitlements.IgnoreQueryFilters()
+                    HasPending = PoolEntitlements.OfCustomers(db)
                         .Any(entitlement => entitlement.CorporateActionId == action.Id && entitlement.Status == EntitlementStatus.Pending)
                 })
             .ToListAsync(cancellationToken);
+
+        // Managed-funds R28: on a fund bank account the receipt is that of the fund's one entitlement.
+        receivedDividends.AddRange(await (
+                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters()
+                join line in accountLines on entitlement.ReceiptLineId equals (int?)line.Id
+                join action in db.CorporateActions.IgnoreQueryFilters() on entitlement.CorporateActionId equals action.Id
+                select new
+                {
+                    action.PublicId,
+                    Received = entitlement.ReceivedAmount ?? 0m,
+                    HasPending = entitlement.Status == EntitlementStatus.Pending
+                })
+            .ToListAsync(cancellationToken));
         var receivedIds = receivedDividends.Select(row => (Guid?)row.PublicId).ToHashSet();
         var dividendTax = dividendLegs
             .Where(leg => leg.Role == CashLegRole.Tax && leg.TaxKind is TaxKind.Rwt or TaxKind.Nrwt)
@@ -352,9 +369,8 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
         // R14: information, not items.
         var reserved = await (
                 from withdrawal in db.Withdrawals.IgnoreQueryFilters()
-                join cashAccount in db.Accounts.IgnoreQueryFilters() on withdrawal.AccountId equals cashAccount.Id
+                join cashAccount in poolAccounts on withdrawal.AccountId equals cashAccount.Id
                 where withdrawal.TenantId == tenantId
-                      && cashAccount.CustodyMode == CustodyMode.Custodial
                       && withdrawal.Currency == currency
                       && OpenWithdrawals.Contains(withdrawal.Status)
                 select (decimal?)withdrawal.Amount)

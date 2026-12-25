@@ -42,6 +42,14 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
             .WithMany()
             .HasForeignKey(account => account.CustomerId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(account => new { account.ManagedFundId, account.Currency })
+            .IsUnique()
+            .HasFilter("[ManagedFundId] IS NOT NULL")
+            .HasDatabaseName("UX_Accounts_ManagedFundId_Currency");
+        builder.HasOne<ManagedFund>()
+            .WithMany()
+            .HasForeignKey(account => account.ManagedFundId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(account => account.Currency)

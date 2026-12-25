@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Domain.DueDiligence;
@@ -85,11 +86,11 @@ public sealed class DueDiligenceRegisterReader(IApplicationDbContext db)
         var openAlerts = alerts.Where(alert => alert.Status == MonitoringAlertStatus.Open)
             .GroupBy(alert => alert.CustomerId)
             .ToDictionary(group => group.Key, group => group.Count());
-        var firstAccounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
+        var firstAccounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking().OfCustomers()
             .Where(account => account.TenantId == tenantId)
             .GroupBy(account => account.CustomerId)
             .Select(group => new { CustomerId = group.Key, First = group.Min(account => account.Created) })
-            .ToDictionaryAsync(row => row.CustomerId, row => row.First, cancellationToken);
+            .ToDictionaryAsync(row => row.CustomerId!.Value, row => row.First, cancellationToken);
         var ends = await db.BusinessRelationshipEnds.IgnoreQueryFilters().AsNoTracking()
             .Where(end => end.TenantId == tenantId && end.WithdrawnAt == null)
             .ToDictionaryAsync(end => end.CustomerId, end => end.EndedOn, cancellationToken);

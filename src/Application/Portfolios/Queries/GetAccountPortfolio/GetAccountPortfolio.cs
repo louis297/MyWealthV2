@@ -16,7 +16,7 @@ public class GetAccountPortfolioQueryHandler(IApplicationDbContext db, ICurrentU
 {
     public async Task<AccountPortfolioDto> Handle(GetAccountPortfolioQuery request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Readable(db, currentUser)
             .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
             ?? throw new NotFoundException("Account", request.AccountId);
         var assignment = await db.AccountPortfolioAssignments.AsNoTracking()

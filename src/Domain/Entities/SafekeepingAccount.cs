@@ -5,7 +5,8 @@ namespace MyWealthV2.Domain.Entities;
 /// <summary>
 /// The account at a custodian in which a firm holds, together, the securities quoted in one currency of all its
 /// Custodial accounts (docs/features/in-kind-transfers.md R3–R5). The details and the custodian connection never
-/// change; only disable and enable. One active per Tenant and currency is held by Application and an index.
+/// change; only disable and enable. One active per Tenant and currency is held by Application and an index. A row with a
+/// managed fund is a fund safekeeping account instead (docs/features/managed-funds.md R18).
 /// </summary>
 public class SafekeepingAccount : BaseAuditableEntity
 {
@@ -20,6 +21,10 @@ public class SafekeepingAccount : BaseAuditableEntity
     public Guid PublicId { get; private set; }
 
     public int TenantId { get; private set; }
+
+    /// <summary>Managed-funds R18: the managed fund the row holds the assets of, which makes it a fund safekeeping account; null on
+    /// the Tenant's own. Set when the row is created and never changed.</summary>
+    public int? ManagedFundId { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -43,7 +48,8 @@ public class SafekeepingAccount : BaseAuditableEntity
         string accountName,
         string accountNumber,
         string custodianConnection,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        int? managedFundId = null)
     {
         if (currency is null || string.IsNullOrWhiteSpace(currency.Code))
         {
@@ -75,6 +81,7 @@ public class SafekeepingAccount : BaseAuditableEntity
             AccountName = Text(accountName, AccountNameMaxLength, "Account name"),
             AccountNumber = accountNumber.Trim(),
             CustodianConnection = custodianConnection,
+            ManagedFundId = managedFundId,
             PublicId = publicId ?? Guid.NewGuid(),
             IsActive = true
         };

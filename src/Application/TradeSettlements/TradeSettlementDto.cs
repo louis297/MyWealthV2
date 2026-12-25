@@ -9,7 +9,16 @@ public sealed record TradeSettlementDto
 {
     public required Guid Id { get; init; }
 
-    public required TradeSettlementClientMoneyDto ClientMoneyAccount { get; init; }
+    /// <summary>Null on a settlement of a fund bank account (managed-funds R33).</summary>
+    public required TradeSettlementClientMoneyDto? ClientMoneyAccount { get; init; }
+
+    /// <summary>Null on a settlement of a client money account.</summary>
+    public required TradeSettlementClientMoneyDto? FundBankAccount { get; init; }
+
+    /// <summary>The fund whose orders are settled; null in the Customers' pool.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
 
     public required string Connection { get; init; }
 

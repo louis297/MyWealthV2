@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
@@ -22,7 +23,7 @@ public class AccountInterest(IApplicationDbContext db, ICurrencyCatalog currenci
         Guid runPublicId,
         CancellationToken cancellationToken)
     {
-        if (account.CustodyMode != CustodyMode.Custodial)
+        if (!account.IsCustodialOfCustomer())
         {
             return new AccountInterestResult(0, null);
         }
@@ -130,7 +131,7 @@ public class AccountInterest(IApplicationDbContext db, ICurrencyCatalog currenci
             places,
             accrued,
             new InterestPeriod(rows[0].Date, rows[^1].Date, rows.Count),
-            profile.WithholdingFor(await HolderKinds.OfAsync(db, account.CustomerId, cancellationToken)),
+            profile.WithholdingFor(await HolderKinds.OfAsync(db, account.CustomerId!.Value, cancellationToken)),
             time.GetUtcNow(),
             TransactionSource.InterestRun(runPublicId));
         posting.CreatedBy = SystemActor.Name;

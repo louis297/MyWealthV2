@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-06
+last_updated: 2026-12-25
 related:
   - leg-accounts.md
   - posting.md
@@ -24,6 +24,7 @@ related:
   - in-kind-transfers.md
   - period-close.md
   - transaction-create-routes.md
+  - managed-funds.md
 ---
 
 # Internal transfers
@@ -89,7 +90,7 @@ A TenantAdmin or Adviser moves cash from one Open Account to another Open Accoun
 | R5 | **Different Accounts.** `fromAccountId = toAccountId` → 400. |
 | R6 | **Same tenant.** Both Accounts are in the command's tenant. An Account in another tenant, a missing Account, or (Adviser) an Account of an unassigned Customer → 404 for the whole command (leg-accounts R6). Nothing is written. |
 | R7 | **Same currency.** `fromAccount.Currency ≠ toAccount.Currency` → 400. No FX is applied. Amount precision follows posting R8. |
-| R8 | **Account types.** Any Phase-2 type (Bank, Cash, Brokerage, Other) may send to or receive from any other Phase-2 type. The from Account and the to Account have the same custody mode, else 400 `errors.ToAccountId` (custody-modes R8); the factory takes both custody modes and refuses different ones. A movement between a Custodial and an External account is not a transfer: it is a withdrawal or a deposit on the Custodial side and, if recorded, a `TransferOut` or `TransferIn` on the External side, not linked. Between two Custodial accounts both must belong to the same Customer, else 400 `errors.ToAccountId` with the message `Cash can be transferred between Custodial accounts of the same customer only.` (withdrawals R47): a transfer to another Customer's Custodial account would let cash leave through that Customer's own nominated bank account, around the review of a third-party payment. Transfers made before that rule stay and can still be reversed. A closing account (an account closure `InProgress`) on either side, and the reverse of one with a leg on a closing account, → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key, directly after the Closed-account check (account-closure R12). |
+| R8 | **Account types.** Any Phase-2 type (Bank, Cash, Brokerage, Other) may send to or receive from any other Phase-2 type. The from Account and the to Account have the same custody mode, else 400 `errors.ToAccountId` (custody-modes R8); the factory takes both custody modes and refuses different ones. A movement between a Custodial and an External account is not a transfer: it is a withdrawal or a deposit on the Custodial side and, if recorded, a `TransferOut` or `TransferIn` on the External side, not linked. Between two Custodial accounts both must belong to the same Customer, else 400 `errors.ToAccountId` with the message `Cash can be transferred between Custodial accounts of the same customer only.` (withdrawals R47): a transfer to another Customer's Custodial account would let cash leave through that Customer's own nominated bank account, around the review of a third-party payment. Transfers made before that rule stay and can still be reversed. A fund account on either side → 400 `errors.ToAccountId` with the message `Cash is not transferred into or out of a fund account.`, for every caller: a managed fund has one account per currency, so no transfer inside a fund exists, and nothing crosses a custody pool ([managed-funds.md](managed-funds.md) R20, R26, R31; accepted and landed 2026-12-25). A closing account (an account closure `InProgress`) on either side, and the reverse of one with a leg on a closing account, → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key, directly after the Closed-account check (account-closure R12). |
 | R9 | **State.** Both Accounts must be Open (else 400). Both Customers must not be Disabled (else 400 `disabled` / `target=user`). Same rule on reverse (leg-accounts R8). |
 | R10 | **Cash `SUM`.** After insert, the from Account's `SUM ≥ 0` (else 400). Checked inside the command with both Account rows locked in ascending `Accounts.Id` order (leg-accounts R10, R11). On a Custodial from Account the test is stricter. Its **available cash** (cash `SUM` minus reserved cash) must stay `≥ 0` (withdrawals R36, R37). And the cash that leaves must come from its withdrawable cash: after the transfer, available cash must not be below unsettled cash, else 400 under the same key with the message `Cash from sales that have not settled cannot leave the account: 500.00 USD settles later.` (orders R45); without it, unsettled cash could move to another account of the Customer and be withdrawn there. The to side and the reverse of a transfer are not checked this way. Between two External accounts the from Account is also checked from the entry's own step on, in the order of `bookedAt`, then the id, with a reversed pair left out; the to Account receives cash and is not ([backdated-entries](backdated-entries.md) R6–R10). On a Custodial from Account available cash counts the unpaid advisory fee ([advisory-fee-collection.md](advisory-fee-collection.md) R17); the to side is never refused for it (R18). |
 | R11 | **Opening.** An `InternalTransfer` leg counts as another transaction on both Accounts. After an Account sends or receives a transfer, cash `Opening` on it → 400 (posting R19, leg-accounts R13). No exception. |
@@ -298,3 +299,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R10: the from side counts the unpaid advisory fee; the to side never |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R19: to the return of a Customer a transfer between two of their Custodial accounts is an internal movement (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R2: the refusal on `POST /transactions` is removed with that route; §8.2 and §11 follow |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R8: a transfer with a fund account on either side is refused. Accepted and landed |

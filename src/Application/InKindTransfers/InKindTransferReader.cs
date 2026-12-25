@@ -12,7 +12,7 @@ internal static class InKindTransferReader
     /// <summary>R1: the transfers of the Accounts in the caller's scope, as withdrawals R17.</summary>
     public static IQueryable<InKindTransfer> Scope(IApplicationDbContext db, ICurrentUser currentUser)
     {
-        var accounts = AccountScope.ManagedAccounts(db, currentUser);
+        var accounts = AccountScope.Readable(db, currentUser);
         return db.InKindTransfers.Where(row => accounts.Any(account => account.Id == row.AccountId));
     }
 

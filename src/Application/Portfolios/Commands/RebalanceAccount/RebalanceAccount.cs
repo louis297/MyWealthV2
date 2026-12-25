@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Accounts;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Rebalances;
@@ -21,9 +22,15 @@ public class RebalanceAccountCommandHandler(IApplicationDbContext db, ICurrentUs
 {
     public async Task<RebalanceProposalDto> Handle(RebalanceAccountCommand request, CancellationToken cancellationToken)
     {
-        var account = await AccountScope.ManagedAccounts(db, currentUser)
+        var account = await AccountScope.Writable(db, currentUser)
                           .SingleOrDefaultAsync(row => row.PublicId == request.AccountId, cancellationToken)
                       ?? throw new NotFoundException("Account", request.AccountId);
+        // Managed-funds R31: refused here, so that no Failed rebalance is stored for a fund account.
+        if (account.IsFundAccount)
+        {
+            throw new RebalanceException("account_not_eligible", ProposeRebalance.FundAccountMessage);
+        }
+
         Rebalance? rebalance = null;
         await db.ExecuteInTransactionAsync(async token =>
         {

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-10
+last_updated: 2026-12-25
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -39,6 +39,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - managed-funds.md
 ---
 
 # Funds under management report
@@ -183,7 +184,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R2 | **The accounts.** The Custodial accounts of the Customers in the scope now, whatever the status of the Account or of the Customer: the accounts of valuation-history R4. An External account is never counted, also not for its stored closed days. An account is **expected** on a day by valuation-history R6. |
+| R2 | **The accounts.** The Custodial accounts of the Customers in the scope now, whatever the status of the Account or of the Customer: the accounts of valuation-history R4. An External account is never counted, also not for its stored closed days. A fund account is a Custodial account of no Customer: it is never counted, in the series, the movement or the report, whoever asks ([managed-funds.md](managed-funds.md) R35; accepted and landed 2026-12-25). An account is **expected** on a day by valuation-history R6. |
 | R3 | **The period.** `from` and `to` are days (`yyyy-MM-dd`), inclusive, both required: 400 `errors.From`, `From is required.`; 400 `errors.To`, `To is required.` Not a date → 400 `errors.From` / `errors.To`. `to` after the last final day (valuation-run R4) → 400 `errors.To`, `The movement of funds under management can be read only up to the day before yesterday.` `from` after `to` → 400 `errors.From`. More than 366 days → 400 `errors.From`, `A period covers at most 366 days.` There is no earliest date. The period is kept as it was asked for: it is not moved to the first day that has money, as the period of a return is (customer-performance R5). `dayCount` is the number of days from `from` to `to`. |
 | R4 | **The start and the end.** The **opening day** is the day before `from`; the closing day is `to`. `start` is the opening day and `end` the closing day, each as one day of the funds under management series for the scope (valuation-history R5–R11): `{ date, currencies, total, complete, accounts, incompleteAccounts, missingAccounts }`, and `customers`, the number of Customers with at least one account expected on that day. A day with no expected account has a `total` of 0, no currency, and is complete. |
 | R5 | **An incomplete end is shown and not used.** The `total` of a day that is not complete leaves the missing parts out (valuation-history R7). The read gives it as the series does, with `complete` `false` and the reason in the three counts and the status of each currency line. It is never used in a result: R11. |
@@ -689,3 +690,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R10: the fees of the movement are `collected`, `tradeFees` and `taken` of fee income. R23: a third report of scope `Tenant`. §2 Out, "Found while writing" and "Still open": fee income has its spec. Accepted, not landed |
+| 2026-12-25 | [managed-funds.md](managed-funds.md) | R2: a fund account is never counted in the series, the movement or the report. Accepted and landed |
