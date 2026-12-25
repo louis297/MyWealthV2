@@ -16,21 +16,22 @@ concurrency:
 # Shards 1, 2, 3 and seeds name their folders; the "rest" shard runs every test not in them,
 # so a new folder is never left out. The seed folders have a shard of their own because their
 # whole-run fixtures take about 6 minutes each and would otherwise start late and end last.
-# The lists were balanced on the test times of CI run 51803298162 (2026-12-26): about 122
-# summed test minutes for each of 1, 2 and 3, 107 for rest, which takes the new folders, and
-# 5 for seeds. A runner gets through about 13 of them in a minute. Move folders between the
-# lists, or add a shard, when one shard grows much slower than the others.
+# The lists were balanced on the average of four CI runs (2026-12-26): about 110 summed test
+# minutes for each of 1, 2 and 3, 100 for rest, which takes the new folders, and 6 for seeds.
+# A runner gets through about 12 of them in a minute. Move folders between the lists, or add a
+# shard, when one shard is much slower than the others over several runs: the same tests can
+# take twice as long on one runner as on another.
 env:
   FUNCTIONAL_NAMESPACE: MyWealthV2.Application.FunctionalTests
   FUNCTIONAL_SHARD_1: >-
-    AdvisoryFees BffCustomer Broker Countries Fees Fx LedgerChecks Portfolios Rebalances
-    TaxYears Transactions
+    AccountClosures AccountMonitoring AdvisoryFees BffCustomer Broker Countries Fees Fx
+    LedgerChecks Portfolios Rebalances TaxYears Transactions
   FUNCTIONAL_SHARD_2: >-
     BankReconciliations Bff Custody DueDiligence InKindTransfers NominatedBankAccounts
     Performance Users Valuations
   FUNCTIONAL_SHARD_3: >-
-    Accounts AdjustmentRequests CorporateActions MigrationBatches NetWorth PeriodClose
-    Reports Tenants TradeSettlements Withdrawals
+    Accounts AdjustmentRequests CorporateActions Instruments MigrationBatches NetWorth
+    PeriodClose Reports Tenants TradeSettlements Withdrawals
   FUNCTIONAL_SHARD_SEEDS: RichSeed ShowcaseSeed
 
 jobs:
