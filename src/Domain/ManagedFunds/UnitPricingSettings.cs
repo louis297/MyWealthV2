@@ -13,7 +13,8 @@ public class UnitPricingSettings : BaseAuditableEntity
     public const int StartingUnitDecimals = 4;
     public const decimal StartingPriceMoveLimitPercent = 5m;
 
-    public const string DecimalsRule = "must be a whole number from 0 to 8.";
+    public const string PriceDecimalsMessage = "PriceDecimals must be a whole number from 0 to 8.";
+    public const string UnitDecimalsMessage = "UnitDecimals must be a whole number from 0 to 8.";
     public const string PriceMoveLimitMessage = "PriceMoveLimitPercent must be above 0 and at most 100, with at most 2 decimal places.";
     public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
 
@@ -41,24 +42,91 @@ public class UnitPricingSettings : BaseAuditableEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R10: the row that is stored when the units of the fund are set up.</summary>
-    public static UnitPricingSettings First(ManagedFund fund, UnitPricingTerms terms) => throw new NotImplementedException();
+    public static UnitPricingSettings First(ManagedFund fund, UnitPricingTerms terms) => New(fund, null, terms);
 
     /// <summary>R11: a row from <paramref name="effectiveFrom"/>, a day after <paramref name="today"/>.</summary>
-    public static UnitPricingSettings From(ManagedFund fund, DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today) =>
-        throw new NotImplementedException();
+    public static UnitPricingSettings From(ManagedFund fund, DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today)
+    {
+        EnsureAfterToday(effectiveFrom, today);
+        return New(fund, effectiveFrom, terms);
+    }
 
     /// <summary>R11: the first row, or one whose first day is on or before <paramref name="today"/>.</summary>
-    public bool IsInEffect(DateOnly today) => throw new NotImplementedException();
+    public bool IsInEffect(DateOnly today) => EffectiveFrom is not { } from || from <= today;
 
     /// <summary>R11: replaces the whole of a pending row.</summary>
-    public void Change(DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today) => throw new NotImplementedException();
+    public void Change(DateOnly effectiveFrom, UnitPricingTerms terms, DateOnly today)
+    {
+        EnsurePending(today);
+        EnsureAfterToday(effectiveFrom, today);
+        Apply(terms);
+        EffectiveFrom = effectiveFrom;
+    }
 
-    /// <summary>R11: refuses the delete of a row in effect.</summary>
-    public void EnsureDeletable(DateOnly today) => throw new NotImplementedException();
+    /// <summary>R11: refuses the change and the delete of a row in effect.</summary>
+    public void EnsurePending(DateOnly today)
+    {
+        if (IsInEffect(today))
+        {
+            throw new UnitPricingSettingsInEffectException();
+        }
+    }
 
     /// <summary>R10: the row of <paramref name="day"/> among the <paramref name="rows"/> of one fund.</summary>
-    public static UnitPricingSettings On(IEnumerable<UnitPricingSettings> rows, DateOnly day) => throw new NotImplementedException();
+    public static UnitPricingSettings On(IEnumerable<UnitPricingSettings> rows, DateOnly day) =>
+        rows.Where(row => row.EffectiveFrom is not { } from || from <= day)
+            .MaxBy(row => row.EffectiveFrom ?? DateOnly.MinValue)
+        ?? throw new DomainException("A fund with a unit has a first row of pricing settings.");
 
     /// <summary>R12: whether <paramref name="day"/> is a pricing day by this row, which is the row of that day.</summary>
-    public bool IsPricingDay(DateOnly day) => throw new NotImplementedException();
+    public bool IsPricingDay(DateOnly day) => PricingWeekdays.Contains(day);
+
+    private static UnitPricingSettings New(ManagedFund fund, DateOnly? effectiveFrom, UnitPricingTerms terms)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var row = new UnitPricingSettings
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            EffectiveFrom = effectiveFrom
+        };
+        row.Apply(terms);
+        return row;
+    }
+
+    private void Apply(UnitPricingTerms terms)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        if (terms.PriceDecimals is < 0 or > MaxDecimals)
+        {
+            throw new DomainException(PriceDecimalsMessage);
+        }
+
+        if (terms.UnitDecimals is < 0 or > MaxDecimals)
+        {
+            throw new DomainException(UnitDecimalsMessage);
+        }
+
+        if (!IsMoveLimit(terms.PriceMoveLimitPercent))
+        {
+            throw new DomainException(PriceMoveLimitMessage);
+        }
+
+        PricingWeekdays = terms.PricingWeekdays;
+        PriceDecimals = terms.PriceDecimals;
+        UnitDecimals = terms.UnitDecimals;
+        PriceMoveLimitPercent = terms.PriceMoveLimitPercent;
+    }
+
+    /// <summary>R9: above 0 and at most 100, with at most 2 decimals.</summary>
+    public static bool IsMoveLimit(decimal percent) => percent is > 0m and <= 100m && decimal.Round(percent, 2) == percent;
+
+    private static void EnsureAfterToday(DateOnly effectiveFrom, DateOnly today)
+    {
+        if (effectiveFrom <= today)
+        {
+            throw new DomainException(EffectiveFromMessage);
+        }
+    }
 }

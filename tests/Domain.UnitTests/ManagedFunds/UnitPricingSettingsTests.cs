@@ -123,7 +123,7 @@ public class UnitPricingSettingsTests
         row.PricingWeekdays.Days.ShouldBe([DayOfWeek.Wednesday]);
         Should.Throw<DomainException>(() => row.Change(Today, Terms(), Today)).Message.ShouldBe("EffectiveFrom must be after today (UTC).");
         row.EffectiveFrom.ShouldBe(Monday.AddDays(7));
-        Should.NotThrow(() => row.EnsureDeletable(Today));
+        Should.NotThrow(() => row.EnsurePending(Today));
     }
 
     [Test]
@@ -133,9 +133,9 @@ public class UnitPricingSettingsTests
         var reached = UnitPricingSettings.From(Fund(), Monday, Terms(), Today);
 
         Should.Throw<UnitPricingSettingsInEffectException>(() => first.Change(Monday, Terms(), Today));
-        Should.Throw<UnitPricingSettingsInEffectException>(() => first.EnsureDeletable(Today));
+        Should.Throw<UnitPricingSettingsInEffectException>(() => first.EnsurePending(Today));
         Should.Throw<UnitPricingSettingsInEffectException>(() => reached.Change(Monday.AddDays(9), Terms(), Monday));
-        Should.Throw<UnitPricingSettingsInEffectException>(() => reached.EnsureDeletable(Monday));
+        Should.Throw<UnitPricingSettingsInEffectException>(() => reached.EnsurePending(Monday));
     }
 
     /// <summary>R10: the row with the latest first day on or before the day, or the first row.</summary>
