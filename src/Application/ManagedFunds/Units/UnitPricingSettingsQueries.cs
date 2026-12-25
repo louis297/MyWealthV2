@@ -16,7 +16,18 @@ public sealed record UnitPricingSettingsDto(
     int UnitDecimals,
     decimal PriceMoveLimitPercent,
     string State,
-    string RowVersion);
+    string RowVersion)
+{
+    public static UnitPricingSettingsDto From(UnitPricingSettings row, DateOnly today) => new(
+        row.PublicId,
+        row.EffectiveFrom,
+        row.PricingWeekdays.Days.Select(day => day.ToString()).ToList(),
+        row.PriceDecimals,
+        row.UnitDecimals,
+        row.PriceMoveLimitPercent,
+        row.IsInEffect(today) ? "InEffect" : "Pending",
+        Convert.ToBase64String(row.RowVersion ?? []));
+}
 
 public sealed record CreatedUnitPricingSettingsDto(Guid Id);
 
@@ -33,18 +44,45 @@ public class GetUnitPricingSettingsQueryValidator : AbstractValidator<GetUnitPri
     }
 }
 
-public class GetUnitPricingSettingsQueryHandler : IRequestHandler<GetUnitPricingSettingsQuery, PagedList<UnitPricingSettingsDto>>
+public class GetUnitPricingSettingsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<GetUnitPricingSettingsQuery, PagedList<UnitPricingSettingsDto>>
 {
-    public Task<PagedList<UnitPricingSettingsDto>> Handle(GetUnitPricingSettingsQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<PagedList<UnitPricingSettingsDto>> Handle(GetUnitPricingSettingsQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        var query = db.UnitPricingSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.ManagedFundId == fund.Id && row.TenantId == fund.TenantId);
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        // SQL Server sorts NULL first, which is the first row of the fund.
+        var rows = await query.OrderBy(row => row.EffectiveFrom)
+            .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        var today = UnitPricingSettingsRules.Today(time);
+        return new PagedList<UnitPricingSettingsDto>
+        {
+            Items = rows.Select(row => UnitPricingSettingsDto.From(row, today)).ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
 }
 
 /// <summary>Fund-units R46: one row of the fund.</summary>
 [Authorize(Policy = Policies.ManagedFundsRead)]
 public record GetUnitPricingSettingsByIdQuery(Guid FundId, Guid SettingsId) : IRequest<UnitPricingSettingsDto>;
 
-public class GetUnitPricingSettingsByIdQueryHandler : IRequestHandler<GetUnitPricingSettingsByIdQuery, UnitPricingSettingsDto>
+public class GetUnitPricingSettingsByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<GetUnitPricingSettingsByIdQuery, UnitPricingSettingsDto>
 {
-    public Task<UnitPricingSettingsDto> Handle(GetUnitPricingSettingsByIdQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<UnitPricingSettingsDto> Handle(GetUnitPricingSettingsByIdQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        var row = await db.UnitPricingSettings.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(
+                      item => item.ManagedFundId == fund.Id && item.TenantId == fund.TenantId && item.PublicId == request.SettingsId,
+                      cancellationToken)
+                  ?? throw new NotFoundException("Unit pricing settings", request.SettingsId);
+        return UnitPricingSettingsDto.From(row, UnitPricingSettingsRules.Today(time));
+    }
 }

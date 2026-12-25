@@ -5,7 +5,7 @@ using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
 
-/// <summary>Managed funds R6: the whole of the four fields of a fund.</summary>
+/// <summary>Managed funds R6: the whole of the four fields of a fund. Its unit Instrument follows the name (fund-units R5).</summary>
 [Authorize(Policy = Policies.ManagedFundsManage)]
 public class ChangeManagedFundCommand : IRequest
 {
@@ -57,6 +57,12 @@ public class ChangeManagedFundCommandHandler(IApplicationDbContext db, ICurrentU
         ManagedFundRules.Apply(() => fund.Change(
             request.Name!, request.StartDate!.Value, request.SupervisorName, request.CustodianName, hasAccount,
             DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)));
+        if (fund.HasUnit)
+        {
+            var unit = await db.Instruments.SingleAsync(row => row.ManagedFundId == fund.Id, cancellationToken);
+            unit.RenameForFund(fund.Name);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 }

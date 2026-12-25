@@ -97,11 +97,13 @@ public class GetInstrumentsQueryHandler(IApplicationDbContext db, ICurrentUser c
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
+        var funds = await UnitInstrumentFunds.ReadAsync(db, items.Select(row => row.instrument), cancellationToken);
 
         return new PagedList<InstrumentDto>
         {
             Items = items
-                .Select(row => InstrumentDto.From(row.instrument, row.tenant, connections.For(row.instrument.Symbol)?.Name))
+                .Select(row => InstrumentDto.From(
+                    row.instrument, row.tenant, connections.For(row.instrument.Symbol)?.Name, funds.Of(row.instrument)))
                 .ToList(),
             Page = request.Page,
             PageSize = request.PageSize,

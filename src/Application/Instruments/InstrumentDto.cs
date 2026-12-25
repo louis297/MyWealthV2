@@ -38,7 +38,9 @@ public sealed class InstrumentDto
     /// <summary>Portfolio-purpose R10: the note of the asset categories, or <c>null</c>.</summary>
     public string? AssetCategoryNote { get; init; }
 
-    public static InstrumentDto From(Instrument instrument, Tenant tenant, string? marketDataConnection = null) => new()
+    /// <summary><paramref name="fund"/> is the managed fund of a unit Instrument. No connection serves a unit, whatever its
+    /// symbol ends with (fund-units R5, R7).</summary>
+    public static InstrumentDto From(Instrument instrument, Tenant tenant, string? marketDataConnection = null, ManagedFund? fund = null) => new()
     {
         Id = instrument.PublicId,
         TenantId = tenant.PublicId,
@@ -47,7 +49,9 @@ public sealed class InstrumentDto
         QuoteCurrency = instrument.QuoteCurrency,
         IsActive = instrument.IsActive,
         RowVersion = Convert.ToBase64String(instrument.RowVersion ?? []),
-        MarketDataConnection = marketDataConnection,
+        MarketDataConnection = instrument.IsFundUnit ? null : marketDataConnection,
+        ManagedFundId = fund?.PublicId,
+        ManagedFundName = fund?.Name,
         IssuerCountry = instrument.IssuerCountry,
         FifTreatments = instrument.FifTreatments
             .OrderBy(row => row.TaxYear)

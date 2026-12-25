@@ -60,7 +60,7 @@ public class UnitPricingSettings : BaseAuditableEntity
     {
         EnsurePending(today);
         EnsureAfterToday(effectiveFrom, today);
-        Apply(terms);
+        Apply(fund, terms);
         EffectiveFrom = effectiveFrom;
     }
 
@@ -92,12 +92,13 @@ public class UnitPricingSettings : BaseAuditableEntity
             ManagedFundId = fund.Id,
             EffectiveFrom = effectiveFrom
         };
-        row.Apply(terms);
+        row.Apply(fund, terms);
         return row;
     }
 
-    private void Apply(UnitPricingTerms terms)
+    private void Apply(ManagedFund fund, UnitPricingTerms terms)
     {
+        ArgumentNullException.ThrowIfNull(fund);
         ArgumentNullException.ThrowIfNull(terms);
         if (terms.PriceDecimals is < 0 or > MaxDecimals)
         {
@@ -112,6 +113,11 @@ public class UnitPricingSettings : BaseAuditableEntity
         if (!IsMoveLimit(terms.PriceMoveLimitPercent))
         {
             throw new DomainException(PriceMoveLimitMessage);
+        }
+
+        if (!fund.HasLaunchPriceAt(terms.PriceDecimals))
+        {
+            throw new DomainException(LaunchPriceLostMessage);
         }
 
         PricingWeekdays = terms.PricingWeekdays;

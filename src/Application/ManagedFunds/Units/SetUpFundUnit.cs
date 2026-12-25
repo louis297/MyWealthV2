@@ -39,10 +39,68 @@ public sealed record CreatedFundUnitDto(Guid Id);
 
 public class SetUpFundUnitCommandValidator : AbstractValidator<SetUpFundUnitCommand>
 {
+    public SetUpFundUnitCommandValidator()
+    {
+        // R4: the fund is checked before the fields, so the handler checks the rest in the order of the rule.
+        RuleFor(command => command.RowVersion).NotEmpty();
+    }
 }
 
-public class SetUpFundUnitCommandHandler : IRequestHandler<SetUpFundUnitCommand, Guid>
+public partial class SetUpFundUnitCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, MarketDataConnections connections, TimeProvider time)
+    : IRequestHandler<SetUpFundUnitCommand, Guid>
 {
-    public Task<Guid> Handle(SetUpFundUnitCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<Guid> Handle(SetUpFundUnitCommand request, CancellationToken cancellationToken)
+    {
+        var fund = await ManagedFundRules.FindOwnAsync(db, currentUser, request.FundId, cancellationToken);
+        ManagedFundRules.EnsureCurrent(fund, request.RowVersion);
+        ManagedFundRules.Apply(fund.EnsureOpen);
+        ManagedFundRules.Apply(fund.EnsureHasNoUnit);
+        var symbol = await SymbolAsync(fund.TenantId, request.Symbol, cancellationToken);
+        if (UnitPricingTermsInput.Failures(request, wholeRow: false) is { Count: > 0 } failures)
+        {
+            throw new ValidationException(failures);
+        }
+
+        var terms = UnitPricingTermsInput.Terms(request);
+        if (ManagedFund.LaunchPriceRefusal(request.LaunchPrice ?? 0m, terms.PriceDecimals) is { } refusal)
+        {
+            throw ManagedFundRules.Error(nameof(request.LaunchPrice), refusal);
+        }
+
+        // One save, so one database transaction. The row version of the fund refuses it when a run valued a day meanwhile.
+        fund.SetUpUnit(request.LaunchPrice!.Value, terms.PriceDecimals);
+        var unit = Instrument.CreateUnit(fund, symbol, TaxYear.Of(time.GetUtcNow()));
+        db.Instruments.Add(unit);
+        db.UnitPricingSettings.Add(UnitPricingSettings.First(fund, terms));
+        await db.SaveChangesAsync(cancellationToken);
+        return unit.PublicId;
+    }
+
+    /// <summary>R5: shaped as any symbol, not one that a market data connection prices, and free in the Tenant.</summary>
+    private async Task<string> SymbolAsync(int tenantId, string? value, CancellationToken cancellationToken)
+    {
+        var symbol = value?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (!SymbolPattern().IsMatch(symbol))
+        {
+            throw ManagedFundRules.Error(nameof(SetUpFundUnitCommand.Symbol), "Symbol must be 1 to 32 characters in [A-Z0-9.-].");
+        }
+
+        if (connections.All.FirstOrDefault(connection => symbol.EndsWith(connection.SymbolSuffix, StringComparison.OrdinalIgnoreCase)) is { } served)
+        {
+            throw ManagedFundRules.Error(
+                nameof(SetUpFundUnitCommand.Symbol),
+                $"A symbol that ends in {served.SymbolSuffix.ToUpperInvariant()} is priced by a market data connection.");
+        }
+
+        if (await db.Instruments.AsNoTracking().AnyAsync(row => row.TenantId == tenantId && row.Symbol == symbol, cancellationToken))
+        {
+            throw ManagedFundRules.Error(nameof(SetUpFundUnitCommand.Symbol), "Symbol must be unique inside the tenant.");
+        }
+
+        return symbol;
+    }
+
+    [GeneratedRegex(@"^[A-Z0-9.-]{1,32}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex SymbolPattern();
 }
