@@ -13,9 +13,10 @@ public sealed record CustodyPool(int TenantId, int? ManagedFundId)
     public static CustodyPool OfCustomers(int tenantId) => new(tenantId, null);
 
     /// <summary>The pool of a Custodial account; null for an External account, which is in none.</summary>
-    public static CustodyPool? Of(Account account) => null;
+    public static CustodyPool? Of(Account account) =>
+        account.CustodyMode == CustodyMode.Custodial ? new CustodyPool(account.TenantId, account.ManagedFundId) : null;
 
-    public static CustodyPool Of(ClientMoneyAccount account) => new(0, null);
+    public static CustodyPool Of(ClientMoneyAccount account) => new(account.TenantId, account.ManagedFundId);
 
-    public static CustodyPool Of(SafekeepingAccount account) => new(0, null);
+    public static CustodyPool Of(SafekeepingAccount account) => new(account.TenantId, account.ManagedFundId);
 }

@@ -72,8 +72,17 @@ public class CorporateActionEntitlementConfiguration : IEntityTypeConfiguration<
         builder.Property(entitlement => entitlement.ReinvestedQuantity).HasColumnType("decimal(18,8)");
         builder.Property(entitlement => entitlement.NetAmount).HasColumnType("decimal(18,4)");
         builder.Property(entitlement => entitlement.NetCurrency).HasColumnType("char(3)").IsFixedLength();
+        builder.Property(entitlement => entitlement.ReceivedAmount).HasColumnType("decimal(18,4)");
         builder.Property(entitlement => entitlement.RowVersion).IsRowVersion();
         builder.HasIndex(entitlement => new { entitlement.CorporateActionId, entitlement.AccountId }).IsUnique();
+        builder.HasIndex(entitlement => entitlement.ReceiptLineId)
+            .IsUnique()
+            .HasFilter("[ReceiptLineId] IS NOT NULL")
+            .HasDatabaseName("UX_CorporateActionEntitlements_ReceiptLineId");
+        builder.HasOne<BankStatementLine>()
+            .WithMany()
+            .HasForeignKey(entitlement => entitlement.ReceiptLineId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()
             .HasForeignKey(entitlement => entitlement.TenantId)

@@ -22,12 +22,20 @@ public class ClientMoneyAccountConfiguration : IEntityTypeConfiguration<ClientMo
         builder.HasIndex(row => row.PublicId).IsUnique();
         builder.HasIndex(row => new { row.TenantId, row.Currency })
             .IsUnique()
-            .HasFilter("[IsActive] = 1")
+            .HasFilter("[IsActive] = 1 AND [ManagedFundId] IS NULL")
             .HasDatabaseName("UX_ClientMoneyAccounts_TenantId_Currency_Active");
+        builder.HasIndex(row => new { row.ManagedFundId, row.Currency })
+            .IsUnique()
+            .HasFilter("[IsActive] = 1 AND [ManagedFundId] IS NOT NULL")
+            .HasDatabaseName("UX_ClientMoneyAccounts_ManagedFundId_Currency_Active");
         builder.HasIndex(row => row.AccountNumber)
             .IsUnique()
             .HasFilter("[IsActive] = 1")
             .HasDatabaseName("UX_ClientMoneyAccounts_AccountNumber_Active");
+        builder.HasOne<ManagedFund>()
+            .WithMany()
+            .HasForeignKey(row => row.ManagedFundId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()
             .HasForeignKey(row => row.TenantId)

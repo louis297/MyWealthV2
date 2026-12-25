@@ -62,6 +62,9 @@ public class Account : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>Managed-funds R28 (a): the entitlement of a fund account never reinvests.</summary>
+    public const string FundReinvestmentMessage = "Dividends are not reinvested on a fund account.";
+
     /// <summary>Custody modes R3: a Custodial account is a Brokerage account.</summary>
     public const string CustodialTypeMessage = "A Custodial account must be a Brokerage account.";
 
@@ -116,7 +119,29 @@ public class Account : BaseAuditableEntity
         string name,
         Currency currency,
         DepositReference depositReference,
-        Guid? publicId = null) => new();
+        Guid? publicId = null)
+    {
+        EnsureCurrency(currency);
+        if (depositReference is null)
+        {
+            throw new DomainException("A Custodial account needs a deposit reference.");
+        }
+
+        var account = new Account
+        {
+            TenantId = tenantId,
+            ManagedFundId = managedFundId,
+            Name = NormaliseName(name),
+            Type = AccountType.Brokerage,
+            CustodyMode = CustodyMode.Custodial,
+            Currency = currency.Code,
+            DepositReference = depositReference,
+            PublicId = publicId ?? Guid.NewGuid(),
+            Status = AccountStatus.Open
+        };
+        account.AddDomainEvent(new AccountOpened(account));
+        return account;
+    }
 
     /// <summary>Interest-run R19: the account was accrued through <paramref name="through"/>. Only moves forward; only
     /// on a Custodial account.</summary>
@@ -182,6 +207,11 @@ public class Account : BaseAuditableEntity
         if (CustodyMode != CustodyMode.Custodial)
         {
             throw new DomainException("Dividends are reinvested only on a Custodial account.");
+        }
+
+        if (IsFundAccount)
+        {
+            throw new DomainException(FundReinvestmentMessage);
         }
 
         if (Status != AccountStatus.Open)
