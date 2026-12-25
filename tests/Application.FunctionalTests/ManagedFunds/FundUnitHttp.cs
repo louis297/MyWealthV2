@@ -55,6 +55,20 @@ internal static class FundUnitHttp
         (await FundHttp.JsonAsync(await TenantHttp.Send(HttpMethod.Get, SettingsPath(fundId), accessToken), HttpStatusCode.OK))
         .GetProperty("items").EnumerateArray().ToList();
 
+    /// <summary>One of the five writes on a held price: <c>release</c>, <c>stated-value</c>, <c>stated-value/approve</c>,
+    /// <c>stated-value/withdraw</c> or <c>pass</c>, with the current <c>rowVersion</c> of the record of the day when the body
+    /// carries none.</summary>
+    public static async Task<HttpResponseMessage> DecideAsync(
+        string? accessToken, Guid fundId, DateOnly day, string action, object? with = null)
+    {
+        var record = (await FundUnitDb.PricesAsync(fundId)).SingleOrDefault(row => row.Date == day);
+        var body = new Dictionary<string, object?> { ["rowVersion"] = Convert.ToBase64String(record?.RowVersion ?? [1, 2, 3, 4, 5, 6, 7, 8]) };
+        return await TenantHttp.Send(HttpMethod.Post, PricePath(fundId, day, action), accessToken, With(body, with));
+    }
+
+    public static string PricePath(Guid fundId, DateOnly day, string? action = null) =>
+        $"{FundHttp.Path}/{fundId}/unit-prices/{day:yyyy-MM-dd}{(action is null ? "" : $"/{action}")}";
+
     private static Dictionary<string, object?> With(Dictionary<string, object?> body, object? with)
     {
         foreach (var field in with?.GetType().GetProperties() ?? [])

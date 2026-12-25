@@ -40,6 +40,11 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetUnitPricingSettingsById, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPut(ChangeUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteUnitPricingSettings, "{id}/unit-pricing-settings/{settingsId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ReleaseUnitPrice, "{id}/unit-prices/{date}/release").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(StateUnitPriceValue, "{id}/unit-prices/{date}/stated-value").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ApproveUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/approve").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(PassOverUnitPrice, "{id}/unit-prices/{date}/pass").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -184,6 +189,56 @@ public class ManagedFunds : IEndpointGroup
     public static async Task<NoContent> DeleteUnitPricingSettings(ISender sender, Guid id, Guid settingsId, Guid? tenantId = null)
     {
         await sender.Send(new DeleteUnitPricingSettingsCommand(id, settingsId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Release a held unit price")]
+    [EndpointDescription("Publishes the price of the day as it was worked out. Refused when the net asset value of the day is incomplete or gives no price above 0. TenantAdmin only.")]
+    public static async Task<NoContent> ReleaseUnitPrice(ISender sender, Guid id, string date, ReleaseUnitPriceCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("State the net asset value of a held day")]
+    [EndpointDescription("Puts the net asset value a person states, with its reason, on the held price of the day, in place of an earlier one. A second person approves it. TenantAdmin only.")]
+    public static async Task<NoContent> StateUnitPriceValue(ISender sender, Guid id, string date, StateUnitPriceValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Approve a stated value")]
+    [EndpointDescription("Publishes the price of the stated value. Refused for the person who stated it. TenantAdmin only.")]
+    public static async Task<NoContent> ApproveUnitPriceStatedValue(ISender sender, Guid id, string date, ApproveUnitPriceStatedValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw a stated value")]
+    [EndpointDescription("Takes the stated value off the held price of the day. TenantAdmin only.")]
+    public static async Task<NoContent> WithdrawUnitPriceStatedValue(ISender sender, Guid id, string date, WithdrawUnitPriceStatedValueCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Pass a day over")]
+    [EndpointDescription("Settles the held price of the day with no price: the day never gets one. TenantAdmin only.")]
+    public static async Task<NoContent> PassOverUnitPrice(ISender sender, Guid id, string date, PassOverUnitPriceCommand command)
+    {
+        command.FundId = id;
+        command.Date = date;
+        await sender.Send(command);
         return TypedResults.NoContent();
     }
 }
