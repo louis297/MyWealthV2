@@ -15,7 +15,7 @@ public sealed record MigrationAccountState(
     bool CustomerRestricted = false);
 
 /// <summary>The state of a holding's Instrument that the issues read (R9).</summary>
-public sealed record MigrationInstrumentState(int InstrumentId, string Symbol, bool IsActive, string QuoteCurrency);
+public sealed record MigrationInstrumentState(int InstrumentId, string Symbol, bool IsActive, string QuoteCurrency, bool IsFundUnit = false);
 
 /// <summary>What <see cref="MigrationBatchValidation.Compute"/> reads: the batch's control totals and entries, the
 /// state of their Accounts and Instruments, and the amount and currency of each funding line.</summary>

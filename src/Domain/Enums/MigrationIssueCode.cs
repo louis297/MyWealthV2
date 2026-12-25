@@ -35,5 +35,9 @@ public enum MigrationIssueCode
 
     /// <summary>The Account's Customer is restricted (due-diligence-decision R33); reported after
     /// <see cref="CustomerDisabled"/>.</summary>
-    CustomerRestricted = 10
+    CustomerRestricted = 10,
+
+    /// <summary>The Instrument is the unit of a managed fund (fund-units R6); reported after
+    /// <see cref="InstrumentInactive"/>.</summary>
+    InstrumentIsFundUnit = 11
 }

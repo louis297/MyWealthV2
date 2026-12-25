@@ -162,6 +162,24 @@ public class MigrationBatchValidationTests
             .ShouldBe((MigrationIssueCode.InstrumentInactive, (int?)Jones, (int?)Bnd, "BND is disabled."));
     }
 
+    /// <summary>Fund units R6: a unit comes into an Account only through the unit register.</summary>
+    [Test]
+    public void AUnitOfAManagedFund_IsAnIssueAboutTheHolding()
+    {
+        var issues = Issues(Valid() with
+        {
+            Instruments = new Dictionary<int, MigrationInstrumentState>(Instruments)
+            {
+                [Bnd] = new MigrationInstrumentState(Bnd, "BND", true, "USD", IsFundUnit: true)
+            }
+        });
+
+        issues.ShouldHaveSingleItem();
+        (issues[0].Code, issues[0].AccountId, issues[0].InstrumentId, issues[0].Message)
+            .ShouldBe((MigrationIssueCode.InstrumentIsFundUnit, (int?)Jones, (int?)Bnd,
+                "BND is a unit of a managed fund, which is issued and cancelled by its fund."));
+    }
+
     [Test]
     public void AnInstrumentInAnotherCurrency_IsAnIssueAboutTheHolding()
     {

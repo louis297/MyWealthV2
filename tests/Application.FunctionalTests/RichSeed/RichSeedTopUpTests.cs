@@ -137,6 +137,48 @@ public class RichSeedTopUpTests : TestBase
         }
     }
 
+    // Fund-units R7: only the platform prices a unit, so the top-up continues no series of one.
+    [Test]
+    public async Task TheTopUp_WritesNoRowOfAUnitOfAManagedFund()
+    {
+        var unit = await UnitWithARowAsync(EarlierRunDay, RichSeedMarket.Source);
+
+        (await RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Settings, CancellationToken.None))
+            .ShouldBe(RichSeedResult.AlreadySeeded);
+
+        (await DaysOfAsync(unit)).ShouldBe([EarlierRunDay]);
+    }
+
+    // Fund-units R7: nor does the market step continue the prices of a unit backwards.
+    [Test]
+    public async Task TheMarketStep_WritesNoRowOfAUnitOfAManagedFund()
+    {
+        var unit = await UnitWithARowAsync(RunDay.AddDays(-3), "UnitPrice");
+
+        await RichSeedMarketStep.RunAsync(FunctionalTestSetup.WebApiServices, Settings, new SeedWindow(RunDay), CancellationToken.None);
+
+        (await DaysOfAsync(unit)).ShouldBe([RunDay.AddDays(-3)]);
+    }
+
+    private static async Task<int> UnitWithARowAsync(DateOnly day, string source)
+    {
+        var unit = await ManagedFunds.FundUnitDb.InsertAsync(await DemoTenantIdAsync());
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.InstrumentPrices.Add(
+            new InstrumentPrice { InstrumentId = unit.Id, Price = 1m, AsOfDate = day, Source = source, FetchedAt = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        return unit.Id;
+    }
+
+    private static async Task<List<DateOnly>> DaysOfAsync(int instrumentId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.InstrumentPrices.AsNoTracking().Where(row => row.InstrumentId == instrumentId)
+            .OrderBy(row => row.AsOfDate).Select(row => row.AsOfDate).ToListAsync();
+    }
+
     // Story 1, orders R10: a rebalance of the demo Custodial account in "Demo Growth", refused for a stale price, is
     // accepted after the top-up.
     [Test]
