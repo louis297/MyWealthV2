@@ -85,10 +85,11 @@ public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks 
             tenant.PublicId,
             accountPublicId,
             read.ReadAt,
-            new LedgerCheckCountsDto(read.Holdings.Count, read.Accounts.Count),
+            new LedgerCheckCountsDto(read.Holdings.Count, read.Accounts.Count, 0),
             holdingItems.Count == 0 && accountItems.Count == 0,
             holdingItems,
-            accountItems);
+            accountItems,
+            []);
     }
 
     private static LedgerCheckHoldingDto Holding(
