@@ -1,6 +1,8 @@
 using System.Data;
+using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -53,7 +55,7 @@ public sealed class ReconcileSafekeepingAccount(IApplicationDbContext db, TimePr
             .ToListAsync(cancellationToken);
 
         // R51: every Instrument of the Tenant quoted in the account's currency, and the sum of its legs on every
-        // Custodial account of the Tenant, whatever the account's status and currency.
+        // Custodial account of the account's own pool (managed-funds R33), whatever the account's status and currency.
         var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == tenantId && row.QuoteCurrency == currency)
             .Select(row => new { row.Id, row.Symbol })
@@ -61,8 +63,8 @@ public sealed class ReconcileSafekeepingAccount(IApplicationDbContext db, TimePr
         var instrumentIds = instruments.Select(row => row.Id).ToList();
         var legs = await (
                 from leg in db.TransactionSecurityLegs.IgnoreQueryFilters()
-                join holder in db.Accounts.IgnoreQueryFilters() on leg.AccountId equals holder.Id
-                where holder.TenantId == tenantId && holder.CustodyMode == CustodyMode.Custodial && instrumentIds.Contains(leg.InstrumentId)
+                join holder in db.Accounts.IgnoreQueryFilters().CustodialIn(CustodyPool.Of(account)) on leg.AccountId equals holder.Id
+                where instrumentIds.Contains(leg.InstrumentId)
                 group leg by leg.InstrumentId into grouped
                 select new { InstrumentId = grouped.Key, Quantity = grouped.Sum(leg => leg.Quantity) })
             .ToDictionaryAsync(row => row.InstrumentId, row => row.Quantity, cancellationToken);

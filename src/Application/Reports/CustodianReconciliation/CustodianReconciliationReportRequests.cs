@@ -9,7 +9,7 @@ namespace MyWealthV2.Application.Reports.CustodianReconciliation;
 
 /// <summary>
 /// The request and schedule side of the Custodian Reconciliation Report
-/// (docs/features/custodian-reconciliation-report.md R2–R5, R7): a safekeeping account of the caller's Tenant, and a
+/// (docs/features/custodian-reconciliation-report.md R2–R5, R7): a safekeeping account, or a fund safekeeping account, of the caller's Tenant, and a
 /// run of it when one is named. The policy of the Tenant scope, checked by the pipeline, is the whole scope check of a
 /// schedule.
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class CustodianReconciliationReportRequests(IApplicationDbContext 
                 .AnyAsync(row => row.TenantId == caller.TenantId && row.SafekeepingAccountId == account.Id, cancellationToken))
         {
             throw new ValidationException([
-                new ValidationFailure("safekeepingAccountId", CustodianReconciliationBinder.NoRunMessage)
+                new ValidationFailure(binding.AccountField, CustodianReconciliationBinder.NoRunMessage)
             ]);
         }
 

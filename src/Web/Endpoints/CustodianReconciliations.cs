@@ -19,7 +19,7 @@ public class CustodianReconciliations : IEndpointGroup
     }
 
     [EndpointSummary("Custodian reconciliation overview")]
-    [EndpointDescription("One entry per safekeeping account that is active or has a run, with its latest run (R59).")]
+    [EndpointDescription("One entry per safekeeping account and per fund safekeeping account that is active or has a run, with its latest run (R59).")]
     public static async Task<Ok<PagedList<CustodianReconciliationOverviewDto>>> GetOverview(ISender sender, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(new GetCustodianReconciliationOverviewQuery(tenantId)));
 
@@ -30,11 +30,12 @@ public class CustodianReconciliations : IEndpointGroup
         int page = 1,
         int pageSize = 20,
         Guid? safekeepingAccountId = null,
+        Guid? fundSafekeepingAccountId = null,
         string? status = null,
         DateOnly? from = null,
         DateOnly? to = null,
         Guid? tenantId = null) =>
-        TypedResults.Ok(await sender.Send(new GetCustodianReconciliationsQuery(page, pageSize, safekeepingAccountId, status, from, to, tenantId)));
+        TypedResults.Ok(await sender.Send(new GetCustodianReconciliationsQuery(page, pageSize, safekeepingAccountId, status, from, to, tenantId, fundSafekeepingAccountId)));
 
     [EndpointSummary("Get a custodian reconciliation")]
     [EndpointDescription("One run with every line (R59).")]
@@ -42,7 +43,7 @@ public class CustodianReconciliations : IEndpointGroup
         TypedResults.Ok(await sender.Send(new GetCustodianReconciliationByIdQuery(id)));
 
     [EndpointSummary("Run a custodian reconciliation now")]
-    [EndpointDescription("Runs a custodian reconciliation of one active safekeeping account at once (R58).")]
+    [EndpointDescription("Runs a custodian reconciliation of one active safekeeping account, or of one active fund safekeeping account (`fundSafekeepingAccountId` in its place), at once (R58).")]
     public static async Task<Created<CreatedCustodianReconciliationDto>> RunCustodianReconciliation(
         ISender sender, RunCustodianReconciliationCommand command)
     {

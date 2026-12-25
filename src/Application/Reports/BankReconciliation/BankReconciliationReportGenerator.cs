@@ -39,7 +39,7 @@ public sealed class BankReconciliationReportGenerator(
                       .FirstOrDefaultAsync(cancellationToken)
                   ?? throw new InvalidOperationException(NoRunMessage);
         var dto = await BankReconciliationReader.ToDtoAsync(db, run, cancellationToken);
-        var places = currencies.TryGet(dto.ClientMoneyAccount.Currency)?.DecimalPlaces ?? 2;
+        var places = currencies.TryGet(dto.BankAccount.Currency)?.DecimalPlaces ?? 2;
 
         return BankReconciliationPdf.Render(new BankReconciliationPdfModel(
             tenant.Name, time.GetUtcNow(), dto, run.Status == BankReconciliationStatus.NoBankBalance, places));

@@ -23,7 +23,7 @@ public class BankReconciliationPdfTests
     [TestCase("AdvisoryFees", "Known", "Advisory fees held in the trust account")]
     public void AnItem_PrintsTheLabelOfItsKind_NotTheKindItself(string kind, string itemClass, string label)
     {
-        var pdf = BankReconciliationPdf.Render(Model(new BankReconciliationItemDto(kind, itemClass, 12.5m, 1, null, null)));
+        var pdf = BankReconciliationPdf.Render(Model(new BankReconciliationItemDto(kind, itemClass, 12.5m, 1, null, null, null)));
 
         var text = Text(pdf);
         text.ShouldContain($"{label}: ");
@@ -45,6 +45,9 @@ public class BankReconciliationPdfTests
             Id = Guid.Parse("0f3c2a71-5b8e-4d29-9a61-7c4e2b9d1f08"),
             ClientMoneyAccount = new BankReconciliationAccountDto(
                 Guid.Parse("4a7d1e92-3c5b-4f80-b2e6-9d1a8c7f3e15"), "NZD", "Simulator Bank", "Demo Advisory Trust", "SIM-DEMO-NZD", true),
+            FundBankAccount = null,
+            ManagedFundId = null,
+            ManagedFundName = null,
             Trigger = "Daily",
             RanAt = RanAt,
             RanBy = null,

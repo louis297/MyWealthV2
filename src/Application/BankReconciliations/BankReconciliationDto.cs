@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using MyWealthV2.Application.ClientMoneyAccounts;
 
 namespace MyWealthV2.Application.BankReconciliations;
 
-/// <summary>The client money account of a run or an overview entry (bank-reconciliation R19).</summary>
+/// <summary>The client money account, or the fund bank account, of a run or an overview entry (bank-reconciliation R19;
+/// managed-funds R33).</summary>
 public sealed record BankReconciliationAccountDto(
     Guid Id,
     string Currency,
@@ -27,7 +29,20 @@ public class BankReconciliationListItemDto
 {
     public required Guid Id { get; init; }
 
-    public required BankReconciliationAccountDto ClientMoneyAccount { get; init; }
+    /// <summary>Null on a run of a fund bank account (managed-funds R33).</summary>
+    public required BankReconciliationAccountDto? ClientMoneyAccount { get; init; }
+
+    /// <summary>Null on a run of a client money account.</summary>
+    public required BankReconciliationAccountDto? FundBankAccount { get; init; }
+
+    /// <summary>The fund of the run; null in the Customers' pool.</summary>
+    public required Guid? ManagedFundId { get; init; }
+
+    public required string? ManagedFundName { get; init; }
+
+    /// <summary>The bank account the run is of, of either kind.</summary>
+    [JsonIgnore]
+    public BankReconciliationAccountDto BankAccount => ClientMoneyAccount ?? FundBankAccount!;
 
     public required string Trigger { get; init; }
 
@@ -76,16 +91,22 @@ public sealed record BankReconciliationLineDto(
     string? UnmatchedReason,
     string? Note);
 
+/// <summary>An item; the last two name the other bank account of the same pool, in the field of its kind (managed-funds R32,
+/// R33).</summary>
 public sealed record BankReconciliationItemDto(
     string Kind,
     string Class,
     decimal Amount,
     int Count,
     BankReconciliationLineDto? StatementLine,
-    Guid? ClientMoneyAccountId);
+    Guid? ClientMoneyAccountId,
+    Guid? FundBankAccountId);
 
-/// <summary>One entry of the overview (R19).</summary>
+/// <summary>One entry of the overview (R19), of a client money account or of a fund bank account (managed-funds R33).</summary>
 public sealed record BankReconciliationOverviewDto(
-    BankReconciliationAccountDto ClientMoneyAccount,
+    BankReconciliationAccountDto? ClientMoneyAccount,
+    BankReconciliationAccountDto? FundBankAccount,
+    Guid? ManagedFundId,
+    string? ManagedFundName,
     ClientMoneyAccountFeedDto? BankFeed,
     BankReconciliationListItemDto? Latest);

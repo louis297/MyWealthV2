@@ -18,7 +18,7 @@ public class BankReconciliations : IEndpointGroup
             .AddEndpointFilter(new KnownQueryKeysFilter("tenantId"));
         groupBuilder.MapGet(GetBankReconciliations).RequireAuthorization(Policies.BankReconciliationsManage)
             .AddEndpointFilter(new KnownQueryKeysFilter(
-                "page", "pageSize", "clientMoneyAccountId", "status", "from", "to", "tenantId"));
+                "page", "pageSize", "clientMoneyAccountId", "fundBankAccountId", "status", "from", "to", "tenantId"));
         groupBuilder.MapPost(RunBankReconciliation).RequireAuthorization(Policies.BankReconciliationsManage)
             .AddEndpointFilter(new KnownQueryKeysFilter());
         groupBuilder.MapGet(GetBankReconciliation, "{id}").RequireAuthorization(Policies.BankReconciliationsManage)
@@ -26,7 +26,7 @@ public class BankReconciliations : IEndpointGroup
     }
 
     [EndpointSummary("Run a bank reconciliation now")]
-    [EndpointDescription("Reconciles one client money account of the current tenant at once and stores the run (R17).")]
+    [EndpointDescription("Reconciles one client money account, or one fund bank account (`fundBankAccountId` in its place), of the current tenant at once and stores the run (R17).")]
     public static async Task<Created<CreatedIdDto>> RunBankReconciliation(ISender sender, RunBankReconciliationCommand command)
     {
         var id = await sender.Send(command);
@@ -39,7 +39,7 @@ public class BankReconciliations : IEndpointGroup
         TypedResults.Ok(await sender.Send(new GetBankReconciliationByIdQuery(id)));
 
     [EndpointSummary("Overview of bank reconciliations")]
-    [EndpointDescription("Returns each client money account of the current tenant with its latest run (R19). TenantAdmin only.")]
+    [EndpointDescription("Returns each client money account and each fund bank account of the current tenant with its latest run (R19). TenantAdmin only.")]
     public static async Task<Ok<PagedList<BankReconciliationOverviewDto>>> GetBankReconciliationOverview(
         ISender sender,
         Guid? tenantId = null) =>
@@ -52,10 +52,11 @@ public class BankReconciliations : IEndpointGroup
         int page = 1,
         int pageSize = 20,
         Guid? clientMoneyAccountId = null,
+        Guid? fundBankAccountId = null,
         string? status = null,
         DateOnly? from = null,
         DateOnly? to = null,
         Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(
-            new GetBankReconciliationsQuery(page, pageSize, clientMoneyAccountId, status, from, to, tenantId)));
+            new GetBankReconciliationsQuery(page, pageSize, clientMoneyAccountId, status, from, to, tenantId, fundBankAccountId)));
 }

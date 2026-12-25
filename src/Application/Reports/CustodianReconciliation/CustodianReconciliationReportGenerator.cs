@@ -36,7 +36,7 @@ public sealed class CustodianReconciliationReportGenerator(IApplicationDbContext
 
         var run = await runs.OrderByDescending(row => row.RanAt).ThenByDescending(row => row.Id).FirstOrDefaultAsync(cancellationToken)
                   ?? throw new ValidationException([
-                      new ValidationFailure("safekeepingAccountId", CustodianReconciliationBinder.NoRunMessage)
+                      new ValidationFailure(binding.AccountField, CustodianReconciliationBinder.NoRunMessage)
                   ]);
 
         // R8: the fields the route gives.

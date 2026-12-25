@@ -20,10 +20,10 @@ internal static class CustodianReportFixture
     public const string TenantName = "Demo Advisory";
 
     public static CustodianReconciliationBinding Newest { get; } =
-        new(AccountId, null, $$"""{"safekeepingAccountId":"{{AccountId}}"}""");
+        new(AccountId, null, null, $$"""{"safekeepingAccountId":"{{AccountId}}"}""");
 
     public static CustodianReconciliationBinding Named { get; } =
-        new(AccountId, RunId, $$"""{"safekeepingAccountId":"{{AccountId}}","reconciliationId":"{{RunId}}"}""");
+        new(AccountId, null, RunId, $$"""{"safekeepingAccountId":"{{AccountId}}","reconciliationId":"{{RunId}}"}""");
 
     public static CustodianReconciliationAccountDto Account { get; } =
         new(AccountId, "USD", "Simulator Custody", "Demo Advisory Nominees", "SIM-DEMO-CUSTODY-USD", true);
@@ -38,6 +38,9 @@ internal static class CustodianReportFixture
     {
         Id = RunId,
         SafekeepingAccount = Account,
+        FundSafekeepingAccount = null,
+        ManagedFundId = null,
+        ManagedFundName = null,
         Trigger = "Manual",
         RanAt = RanAt,
         RanBy = new PersonRefDto(Guid.NewGuid(), "Avery Admin"),
@@ -62,6 +65,9 @@ internal static class CustodianReportFixture
     {
         Id = RunId,
         SafekeepingAccount = Account,
+        FundSafekeepingAccount = null,
+        ManagedFundId = null,
+        ManagedFundName = null,
         Trigger = "Scheduled",
         RanAt = RanAt,
         RanBy = null,
@@ -89,6 +95,9 @@ internal static class CustodianReportFixture
     {
         Id = run.Id,
         SafekeepingAccount = account ?? run.SafekeepingAccount,
+        FundSafekeepingAccount = null,
+        ManagedFundId = null,
+        ManagedFundName = null,
         Trigger = trigger ?? run.Trigger,
         RanAt = run.RanAt,
         RanBy = trigger == "Scheduled" ? null : ranBy ?? run.RanBy,
