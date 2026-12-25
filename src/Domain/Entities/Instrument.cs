@@ -69,14 +69,37 @@ public class Instrument : BaseAuditableEntity
     /// <summary>Fund-units R5: the unit of <paramref name="fund"/>: its name, quoted in its base currency, active, of an
     /// issuer in New Zealand and <see cref="FifTreatment.NotForeign"/> for <paramref name="taxYear"/>. Raises no event
     /// (R49).</summary>
-    public static Instrument CreateUnit(ManagedFund fund, string symbol, int taxYear, Guid? publicId = null) =>
-        throw new NotImplementedException();
+    public static Instrument CreateUnit(ManagedFund fund, string symbol, int taxYear, Guid? publicId = null)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var unit = new Instrument
+        {
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Symbol = NormaliseSymbol(symbol),
+            Name = NormaliseName(fund.Name),
+            QuoteCurrency = fund.BaseCurrency.Trim(),
+            PublicId = publicId ?? Guid.NewGuid(),
+            IsActive = true
+        };
+        unit.SetTaxAttributes(Countries.NewZealand, [new FifTreatmentInput(taxYear, FifTreatment.NotForeign, null)], taxYear);
+        return unit;
+    }
 
     /// <summary>Fund-units R5: the name of a unit follows the name of its fund.</summary>
-    public void RenameForFund(string name) => throw new NotImplementedException();
+    public void RenameForFund(string name)
+    {
+        if (!IsFundUnit)
+        {
+            throw new DomainException("Only the unit of a managed fund takes the name of a fund.");
+        }
+
+        Name = NormaliseName(name);
+    }
 
     public void Rename(string? name, string? symbol)
     {
+        EnsureNotFundUnit();
         if (name is not null)
         {
             Name = NormaliseName(name);
@@ -90,6 +113,7 @@ public class Instrument : BaseAuditableEntity
 
     public void Disable()
     {
+        EnsureNotFundUnit();
         if (!IsActive)
         {
             return;
@@ -101,6 +125,7 @@ public class Instrument : BaseAuditableEntity
 
     public void Enable()
     {
+        EnsureNotFundUnit();
         if (IsActive)
         {
             return;
@@ -338,6 +363,15 @@ public class Instrument : BaseAuditableEntity
         }
 
         return trimmed;
+    }
+
+    /// <summary>Fund-units R6.</summary>
+    private void EnsureNotFundUnit()
+    {
+        if (IsFundUnit)
+        {
+            throw new DomainException(UnitChangedOnFundMessage);
+        }
     }
 
     private static void EnsureQuoteCurrency(Currency currency)
