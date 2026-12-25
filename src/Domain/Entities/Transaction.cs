@@ -855,6 +855,24 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of the bank's interest on a fund bank account (managed-funds R23).</summary>
+    public const string BankInterestMemo = "Bank interest";
+
+    /// <summary>
+    /// The bank's interest on a fund bank account, the income of the fund (managed-funds R23, R29): one <c>Interest</c> cash
+    /// leg of the line's amount, source <c>BankFeed</c>, memo <see cref="BankInterestMemo"/>, no reference, the bank receipt
+    /// detail, and neither an interest detail nor a <c>Tax</c> leg. Flows build it without the manual entry matrix
+    /// (custody-modes R7).
+    /// </summary>
+    public static Transaction PostBankInterest(
+        int tenantId,
+        int accountId,
+        string accountCurrency,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        BankReceipt receipt) => throw new NotImplementedException();
+
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";
 

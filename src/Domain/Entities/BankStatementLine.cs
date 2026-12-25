@@ -209,6 +209,9 @@ public class BankStatementLine : BaseAuditableEntity
         SetMatch(accountId, transactionId, StatementLineMatchMethod.Reference, at);
     }
 
+    /// <summary>Managed-funds R23: the bank's interest on a fund bank account; it is posted as the fund's income.</summary>
+    public void MarkBankInterest(int accountId, int transactionId, DateTimeOffset at) => throw new NotImplementedException();
+
     /// <summary>Withdrawals R40: the debit line of a withdrawal's payment; its payout is posted.</summary>
     public void MarkPayout(int accountId, int transactionId, int withdrawalId, DateTimeOffset at)
     {

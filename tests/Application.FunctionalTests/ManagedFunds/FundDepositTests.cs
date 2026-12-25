@@ -243,6 +243,103 @@ public class FundDepositTests : TestBase
         FundHttp.Text(await StatementLineHttp.GetAsync(world.Admin, Id(line)), "status").ShouldBe("Unmatched");
     }
 
+    /// <summary>A line of the bank's interest, pulled and processed; its item.</summary>
+    private static async Task<JsonElement> InterestAsync(World world, ClientMoneyAccount at, decimal amount, string? reference = null)
+    {
+        var line = BankFeedHttp.Feed.Add(at.AccountNumber, new BankFeedLine(
+            "interest-" + Guid.NewGuid().ToString("N"), DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Credit, amount,
+            at.Currency.Trim(), "Harbour Bank", null, reference, Kind: StatementLineKind.Interest));
+        await RunAsync();
+        return await ItemAsync(world, line);
+    }
+
+    /// <summary>R23: one <c>Interest</c> on the account from the line, and no undo of the match.</summary>
+    private static async Task ShouldBeIncomeAsync(World world, JsonElement item, string method, Guid accountId, decimal amount)
+    {
+        FundHttp.Text(item, "status").ShouldBe("Matched", item.ToString());
+        FundHttp.Text(item.GetProperty("match"), "method").ShouldBe(method);
+        FundHttp.Text(item.GetProperty("match"), "accountId").ShouldBe(accountId.ToString());
+        var posted = (await BankFeedHttp.TransactionsOfLineAsync(Id(item))).Single();
+        posted.PublicId.ToString().ShouldBe(FundHttp.Text(item.GetProperty("match"), "transactionId"));
+        posted.Type.ShouldBe(TransactionType.Interest);
+        posted.Memo.ShouldBe("Bank interest");
+        posted.CashLegs.Single().Amount.ShouldBe(amount);
+        posted.CashLegs.Single().Role.ShouldBe(CashLegRole.Principal);
+        posted.BankReceiptDetail.ShouldNotBeNull();
+
+        await FundHttp.ShouldRefuseAsync(
+            await StatementLineHttp.ActAsync(world.Admin, Id(item), "unmatch", new() { ["note"] = "Wrong" }),
+            "Status", "This line is the bank's interest and cannot be unmatched. Correct it with an adjustment.");
+    }
+
+    [Test]
+    public async Task TheBanksInterest_OnAFundBankAccount_IsTheIncomeOfTheFund()
+    {
+        var world = await World.CreateAsync();
+
+        // The reference says nothing: interest belongs to the fund whose cash earned it.
+        var ofTheFund = await InterestAsync(world, world.FundBank, 12.34m, await BankFeedHttp.DepositReferenceAsync(world.Ned));
+        var ofTheCustomers = await InterestAsync(world, world.ClientMoney, 5m);
+
+        await ShouldBeIncomeAsync(world, ofTheFund, "Interest", world.FundAccount, 12.34m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(12.34m);
+        (await FundAccountHttp.CashAsync(world.Admin, world.Ned)).ShouldBe(0m);
+        FundHttp.Text(ofTheCustomers, "status").ShouldBe("Ignored");
+        var transaction = (await FundHttp.JsonAsync(
+                await StatementLineHttp.Send(HttpMethod.Get, $"/transactions?accountId={world.FundAccount}", world.Admin), HttpStatusCode.OK))
+            .GetProperty("items").EnumerateArray().Single();
+        FundHttp.Text(transaction, "type").ShouldBe("Interest");
+        transaction.GetProperty("cash").EnumerateArray().Select(leg => FundHttp.Text(leg, "role")).ShouldBe(["Principal"]);
+
+        // The bank takes it back: the fund's income is reversed as a deposit is (bank-returns R3).
+        var stored = (await BankFeedHttp.LinesAsync(world.FundBank.Id)).Single();
+        BankFeedHttp.Feed.Add(world.FundBank.AccountNumber, new BankFeedLine(
+            "recall-1", DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Debit, 12.34m, "USD", "Harbour Bank", null, null,
+            ReturnOf: stored.OutsideId));
+        await RunAsync();
+        (await FundAccountHttp.CashAsync(world.Admin, world.FundAccount)).ShouldBe(0m);
+    }
+
+    [Test]
+    public async Task InterestThatHasNoAccount_WaitsForAMatchByHand_AndIsThenTheSameIncome()
+    {
+        var world = await World.CreateAsync();
+        var bare = await FundOutsideHttp.InsertFundAsync(world.Funds.Tenant.Id, "Bare Fund", "USD");
+        var bank = await FundOutsideHttp.BankAccountAsync(bare);
+        var line = await InterestAsync(world, bank, 7.5m);
+        ShouldBeUnmatched(line, UnmatchedReason.NoFundAccount);
+
+        var account = await world.Funds.OpenAsync(fundId: bare.PublicId);
+        var matched = await MatchAsync(world, line, account);
+        matched.StatusCode.ShouldBe(HttpStatusCode.NoContent, await matched.Content.ReadAsStringAsync());
+
+        await ShouldBeIncomeAsync(world, await StatementLineHttp.GetAsync(world.Admin, Id(line)), "Manual", account, 7.5m);
+        ShouldBeUnmatched(await InterestAsync(world, bank, 1.005m), UnmatchedReason.AmountPrecision);
+
+        (await FundAccountHttp.SetOpenAsync(world.Admin, world.FundAccount, open: false)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        ShouldBeUnmatched(await InterestAsync(world, world.FundBank, 3m), UnmatchedReason.AccountClosed);
+    }
+
+    /// <summary>The interest on a client money account is the firm's. Reopened and matched by hand, it is a deposit, as today.</summary>
+    [Test]
+    public async Task InterestOnAClientMoneyAccount_MatchedByHand_StaysADepositThatCanBeUndone()
+    {
+        var world = await World.CreateAsync();
+        var line = await InterestAsync(world, world.ClientMoney, 5m);
+        foreach (var (action, body) in new[]
+                 {
+                     ("reopen", new Dictionary<string, object?>()), ("match", new Dictionary<string, object?> { ["accountId"] = world.Ned }),
+                     ("unmatch", new Dictionary<string, object?> { ["note"] = "Wrong" })
+                 })
+        {
+            var answer = await StatementLineHttp.ActAsync(world.Admin, Id(line), action, body);
+            answer.StatusCode.ShouldBe(HttpStatusCode.NoContent, $"{action}: {await answer.Content.ReadAsStringAsync()}");
+        }
+
+        (await BankFeedHttp.TransactionsOfLineAsync(Id(line))).Select(row => row.Type)
+            .ShouldBe([TransactionType.TransferIn, TransactionType.Reversal]);
+    }
+
     /// <summary>R32: the other bank account that an item names is one of the fund's own, by its own field.</summary>
     [Test]
     public async Task AfterTheFundChangesItsBankAccount_TheRunNamesTheOldOne_AndNeverTheCustomers()

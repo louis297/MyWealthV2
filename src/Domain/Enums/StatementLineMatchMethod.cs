@@ -19,5 +19,8 @@ public enum StatementLineMatchMethod
     Migration = 6,
 
     /// <summary>The custodian's payment of a dividend for the firm's whole position (dividends R24, R26).</summary>
-    Dividend = 7
+    Dividend = 7,
+
+    /// <summary>The bank's interest on a fund bank account, posted as the income of the fund (managed-funds R23).</summary>
+    Interest = 8
 }

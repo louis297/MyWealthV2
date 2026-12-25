@@ -38,5 +38,9 @@ public enum UnmatchedReason
 
     /// <summary>The reference names an Account of a restricted Customer (due-diligence-decision R33); tested directly
     /// after <see cref="CustomerDisabled"/>.</summary>
-    CustomerRestricted = 15
+    CustomerRestricted = 15,
+
+    /// <summary>The bank's interest on a fund bank account in a currency in which the fund has no account (managed-funds
+    /// R23).</summary>
+    NoFundAccount = 16
 }
