@@ -32,13 +32,14 @@ public class StoreFundValuations(IApplicationDbContext db, IFxRate fxRates, ICur
         var incomplete = 0;
         for (var day = first; day <= throughDate; day = day.AddDays(1))
         {
-            db.ClearTrackedChanges();
             FundValuation? stored = null;
             var waits = false;
             try
             {
                 await db.ExecuteInTransactionAsync(async token =>
                 {
+                    // A retried transaction starts from the database, not from what the failed one left tracked.
+                    db.ClearTrackedChanges();
                     stored = null;
                     waits = false;
                     await db.LockManagedFundAsync(fundId, token);
