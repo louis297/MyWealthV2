@@ -61,3 +61,26 @@ export function rejectedWords(item: DealingInstruction): string | null {
   }
   return item.kind === "Application" ? "The amount buys no unit at the price of the day." : "The account held no unit when it was dealt.";
 }
+
+export const directionWords: Record<string, string> = {
+  Applications: "Applications: the client money account pays the fund",
+  Redemptions: "Redemptions: the fund pays the client money account",
+};
+
+export const settlementStatusWords: Record<string, string> = {
+  AwaitingCash: "Waiting for cash in the fund",
+  AwaitingPayment: "Payment sent to the bank",
+  AwaitingReceipt: "Paid, not yet received",
+  PaymentFailed: "Payment failed",
+  Completed: "Completed",
+};
+
+export const settlementFailureWords: Record<string, string> = {
+  NoBankAccount: "A bank account is missing",
+  PaymentRejected: "The bank rejected the payment",
+  PaymentReturned: "The payment came back",
+};
+
+/** The two statuses that wait for a TenantAdmin have the one tone of the pages of a fund. */
+export const settlementTone = (status: string): StatusTone =>
+  status === "AwaitingCash" || status === "PaymentFailed" ? "attention" : status === "Completed" ? "done" : "neutral";
