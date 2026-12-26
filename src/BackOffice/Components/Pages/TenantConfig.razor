@@ -423,6 +423,11 @@ else
     </MudSimpleTable>
 }
 
+@foreach (var sentence in ManagedFundText.WaitingForAPrice(managedFunds))
+{
+    <MudText Color="Color.Warning" Class="mt-2">@sentence</MudText>
+}
+
 <MudText Typo="Typo.h6" Class="mt-6 mb-2">Run through a date</MudText>
 <MudPaper Class="pa-4" Outlined="true">
     <EditForm Model="valuationForm" OnValidSubmit="StartValuationRun" FormName="valuation-run">

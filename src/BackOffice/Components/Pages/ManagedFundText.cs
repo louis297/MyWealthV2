@@ -21,6 +21,15 @@ public static class ManagedFundText
     public static string ValuedThrough(ManagedFundItem fund) =>
         fund.ValuedThrough is { } day ? LedgerText.Date(day) : "Not valued yet";
 
+    /// <summary>BO-F9: one sentence for each fund with a held price, under the valuation runs.</summary>
+    public static IReadOnlyList<string> WaitingForAPrice(IReadOnlyList<ManagedFundItem> funds) =>
+        [
+            .. from fund in funds
+            where fund.Unit?.HeldDate is not null
+            select $"The unit price of {fund.Name} is held for {LedgerText.Date(fund.Unit!.HeldDate!.Value)}. A TenantAdmin settles it in the Adviser Portal; "
+                   + "the fund and the accounts that hold its units wait until then. A run after that deals the instructions that waited."
+        ];
+
     /// <summary>BO-F1, BO-F2: "Unit price held: 2027-05-17", or null for a fund with no held price.</summary>
     public static string? Held(ManagedFundItem fund) =>
         fund.Unit?.HeldDate is { } day ? $"Unit price held: {LedgerText.Date(day)}" : null;
