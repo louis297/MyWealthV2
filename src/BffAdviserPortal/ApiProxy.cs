@@ -48,7 +48,10 @@ public static class ApiProxy
         "/suspicion-records",
         "/reliance-arrangements",
         "/advice-records",
-        "/advice-review-reasons"
+        "/advice-review-reasons",
+        "/managed-funds",
+        "/dealing-instructions",
+        "/dealing-funds"
     ];
 
     public static WebApplication MapBffApi(this WebApplication app)
