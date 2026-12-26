@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
+import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Activity,
   type CustomerOrder,
+  type Holding,
   useGetAccountOrdersQuery,
   useGetAccountPortfolioQuery,
   useGetAccountClosureQuery,
@@ -16,6 +18,7 @@ import {
   useGetAccountInKindTransfersQuery,
   useGetActivityQuery,
   useGetCashBalanceQuery,
+  useGetDealingFundsQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
@@ -288,6 +291,8 @@ export function AccountDetailPage() {
   const withdrawals = useGetAccountWithdrawalsQuery(id, { skip: !custodial });
   const orders = useGetAccountOrdersQuery(id, { skip: !custodial });
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
+  // customer-portal-fund-units C140, C151: which holdings are units; a failed read leaves the holdings as they are.
+  const funds = useGetDealingFundsQuery(undefined, { skip: !custodial || !holdings.data?.items.length }).data?.items ?? [];
   // customer-portal-advice C124: a 404 means that the account follows no portfolio, and the page says nothing.
   const advice = useGetAccountPortfolioQuery(id, { skip: !custodial }).data?.advice;
   // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
@@ -307,6 +312,7 @@ export function AccountDetailPage() {
   }
 
   const holdingsItems = holdings.data?.items ?? [];
+  const fundOf = (holding: Holding) => funds.find((fund) => fund.instrumentId === holding.instrumentId);
   // C24: open withdrawals, and those requested in the last 90 days.
   const shownWithdrawals = (withdrawals.data?.items ?? []).filter((item) =>
     openStatuses.has(item.status) || Date.now() - new Date(item.requestedAt).getTime() <= ninetyDays);
@@ -509,21 +515,27 @@ export function AccountDetailPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {holdingsItems.map((holding) => (
-                    <TableRow key={holding.id}>
-                      <TableCell>{holding.symbol}</TableCell>
-                      <TableCell numeric>
-                        {holding.quantity}
-                        {(holding.reservedQuantity ?? 0) > 0 ? (
-                          <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
-                        ) : null}
-                        {(holding.unsettledQuantity ?? 0) > 0 ? (
-                          // C41: bought and not settled yet.
-                          <p className="text-muted-foreground text-xs">{`${holding.unsettledQuantity} not settled yet`}</p>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {holdingsItems.map((holding) => {
+                    const fund = fundOf(holding);
+                    return (
+                      <TableRow key={holding.id}>
+                        <TableCell>
+                          {holding.symbol}
+                          {fund ? <UnitHoldingLines fund={fund} /> : null}
+                        </TableCell>
+                        <TableCell numeric>
+                          {holding.quantity}
+                          {(holding.reservedQuantity ?? 0) > 0 ? (
+                            <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
+                          ) : null}
+                          {(holding.unsettledQuantity ?? 0) > 0 ? (
+                            // C41: bought and not settled yet.
+                            <p className="text-muted-foreground text-xs">{`${holding.unsettledQuantity} not settled yet`}</p>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>

@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import type { DealingFund, Holding } from "@/features/accounts/accountsApi";
 import { accountId, adviceWorld, renderAdvice } from "@/test/advice";
@@ -66,13 +66,21 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       return `${request.method} ${url.pathname.replace(/^\/api/, "")}${url.search}`;
     });
 
-  /** Until the holdings are read and no read is under way, so that a test can say what the page does not show. */
-  const atRest = () =>
-    waitFor(() => {
-      const reads = Object.values(store.getState().api.queries);
-      expect(reads.some((read) => read?.endpointName === "getHoldings")).toBe(true);
-      expect(reads.filter((read) => read?.status === "pending")).toEqual([]);
-    });
+  const reads = () => Object.values(store.getState().api.queries);
+
+  /** Until the holdings are read, no read is under way, and the page has drawn the answers and asked for nothing more: then a
+   * test can say what the page does not show. The store tells the page of an answer in the next frame. */
+  const atRest = async () => {
+    let known = -1;
+    while (known !== reads().length) {
+      await waitFor(() => {
+        expect(reads().some((read) => read?.endpointName === "getHoldings")).toBe(true);
+        expect(reads().filter((read) => read?.status === "pending")).toEqual([]);
+      });
+      known = reads().length;
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    }
+  };
 
   return { sent, atRest };
 }

@@ -364,6 +364,10 @@ export const accountsApi = api.injectEndpoints({
     getHoldings: builder.query<{ items: Holding[] }, string>({
       query: (id) => `/accounts/${id}/holdings`,
     }),
+    /** customer-portal-fund-units C140: the Open funds of the Customer's firm that have a unit. */
+    getDealingFunds: builder.query<PagedList<DealingFund>, void>({
+      query: () => "/dealing-funds?pageSize=100",
+    }),
     getActivity: builder.query<PagedList<Activity>, string>({
       query: (id) => `/transactions?accountId=${encodeURIComponent(id)}&page=1&pageSize=20`,
       providesTags: ["Transaction"],
@@ -385,6 +389,7 @@ export const {
   useGetCashBalanceQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
+  useGetDealingFundsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,
   useGetAdvisoryFeeChargesQuery,
