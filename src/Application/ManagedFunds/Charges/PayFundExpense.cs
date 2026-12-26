@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -8,7 +9,12 @@ namespace MyWealthV2.Application.ManagedFunds.Charges;
 /// <summary>Fund-charges R25: a TenantAdmin has the fund pay what an expense has accrued through the last stored day and was not
 /// paid. The request takes no amount.</summary>
 [Authorize(Policy = Policies.ManagedFundsManage)]
-public sealed record PayFundExpenseCommand(Guid FundId, Guid ExpenseId) : IRequest<Guid>;
+public sealed record PayFundExpenseCommand(Guid FundId, Guid ExpenseId, Guid? TenantId = null) : IRequest<Guid>;
+
+public class PayFundExpenseCommandValidator : AbstractValidator<PayFundExpenseCommand>
+{
+    public PayFundExpenseCommandValidator() => this.RefuseTenant(command => command.TenantId);
+}
 
 public class PayFundExpenseCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies)
     : IRequestHandler<PayFundExpenseCommand, Guid>

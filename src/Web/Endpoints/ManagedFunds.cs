@@ -465,9 +465,10 @@ public class ManagedFunds : IEndpointGroup
 
     [EndpointSummary("Pay what an expense of a managed fund has accrued")]
     [EndpointDescription("Stores the payment of what the expense has accrued through the last day the fund is valued for and was not paid, to the bank account of the firm. It takes no amount. 400 when nothing is accrued and unpaid (R25).")]
-    public static async Task<Created<CreatedFundChargePaymentDto>> PayFundExpense(ISender sender, Guid id, Guid expenseId)
+    public static async Task<Created<CreatedFundChargePaymentDto>> PayFundExpense(
+        ISender sender, Guid id, Guid expenseId, Guid? tenantId = null)
     {
-        var paymentId = await sender.Send(new PayFundExpenseCommand(id, expenseId));
+        var paymentId = await sender.Send(new PayFundExpenseCommand(id, expenseId, tenantId));
         return TypedResults.Created($"/managed-funds/{id}/fund-charge-payments/{paymentId}", new CreatedFundChargePaymentDto(paymentId));
     }
 
