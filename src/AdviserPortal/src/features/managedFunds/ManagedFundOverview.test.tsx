@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { officer } from "@/test/complianceOfficer";
 import { feeUser, json, problem } from "@/test/fees";
-import { F, fund, fundAccountId, page, queriesTo, renderFund, requestsOf, sentTo, tableRows, unit, valuation } from "@/test/managedFunds";
+import { F, fund, fundAccountId, page, queriesTo, renderFund, requestsOf, sentTo, tableRows, valuation } from "@/test/managedFunds";
 
 const bank = (currency: string, isActive = true) => ({
   id: `b-${currency}`, currency, bankName: "Simulator Bank", accountName: "Example", accountNumber: `SIM-${currency}`, isActive,

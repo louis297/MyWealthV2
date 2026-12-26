@@ -113,7 +113,10 @@ export function ManagedFundPage() {
       </div>
       <HeldNotice fund={fund} base={base} />
       <Messages messages={messages} />
-      <PageTabs label="Fund pages" tabs={[{ to: base, label: "Overview", end: true }]} />
+      <PageTabs label="Fund pages" tabs={[
+          { to: base, label: "Overview", end: true },
+          { to: `${base}/valuations`, label: "Valuation" },
+        ]} />
       <Outlet context={{ fund, base, mayWrite, mayChange: mayWrite && open, readAgain: () => void refetch() } satisfies FundPageContext} />
       {closing ? (
         <FundDialog
