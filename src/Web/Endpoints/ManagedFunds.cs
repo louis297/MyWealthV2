@@ -3,6 +3,7 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.CloseManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
@@ -19,8 +20,9 @@ using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
 namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
-/// (docs/features/fund-valuation.md §8), the unit of a fund with its pricing settings (docs/features/fund-units.md §8), and the
-/// payments of its applications and redemptions (docs/features/fund-dealing.md R25, R44).</summary>
+/// (docs/features/fund-valuation.md §8), the unit of a fund with its pricing settings (docs/features/fund-units.md §8), the
+/// payments of its applications and redemptions (docs/features/fund-dealing.md R25, R44), and its management fee rate and
+/// expenses (docs/features/fund-charges.md §8).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -54,6 +56,18 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetDealingSettlements, "{id}/dealing-settlements").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetDealingSettlement, "{id}/dealing-settlements/{settlementId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(PayDealingSettlement, "{id}/dealing-settlements/{settlementId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetManagementFeeRates, "{id}/management-fee-rates").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(AddManagementFeeRate, "{id}/management-fee-rates").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetManagementFeeRateById, "{id}/management-fee-rates/{rateId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeManagementFeeRate, "{id}/management-fee-rates/{rateId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteManagementFeeRate, "{id}/management-fee-rates/{rateId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundExpenses, "{id}/expenses").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(EnterFundExpense, "{id}/expenses").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundExpenseById, "{id}/expenses/{expenseId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangeFundExpense, "{id}/expenses/{expenseId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteFundExpense, "{id}/expenses/{expenseId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ApproveFundExpense, "{id}/expenses/{expenseId}/approve").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(StopFundExpense, "{id}/expenses/{expenseId}/stop").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -325,6 +339,105 @@ public class ManagedFunds : IEndpointGroup
     {
         command.FundId = id;
         command.SettlementId = settlementId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the management fee rates of a managed fund")]
+    [EndpointDescription("Returns every rate of the fund by effectiveFrom. The rate of a day is the row with the latest effectiveFrom on or before it (fund-charges R4, R36).")]
+    public static async Task<Ok<PagedList<ManagementFeeRateDto>>> GetManagementFeeRates(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetManagementFeeRatesQuery(id, page, pageSize, tenantId)));
+
+    [EndpointSummary("Add a management fee rate to a managed fund")]
+    [EndpointDescription("Adds a rate per year, in percent, from a day after today (UTC). A rate of 0 stops the fee. TenantAdmin only (R5).")]
+    public static async Task<Created<CreatedManagementFeeRateDto>> AddManagementFeeRate(
+        ISender sender, Guid id, AddManagementFeeRateCommand command)
+    {
+        command.FundId = id;
+        var rateId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/management-fee-rates/{rateId}", new CreatedManagementFeeRateDto(rateId));
+    }
+
+    [EndpointSummary("Get a management fee rate of a managed fund")]
+    [EndpointDescription("Returns one rate by PublicId, with its state: InEffect or Pending (R36).")]
+    public static async Task<Ok<ManagementFeeRateDto>> GetManagementFeeRateById(
+        ISender sender, Guid id, Guid rateId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetManagementFeeRateByIdQuery(id, rateId, tenantId)));
+
+    [EndpointSummary("Change a pending management fee rate of a managed fund")]
+    [EndpointDescription("Replaces both fields of a rate that has not reached its first day. A rate in effect is 409 management_fee_rate_in_effect. TenantAdmin only (R5).")]
+    public static async Task<NoContent> ChangeManagementFeeRate(
+        ISender sender, Guid id, Guid rateId, ChangeManagementFeeRateCommand command)
+    {
+        command.FundId = id;
+        command.RateId = rateId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete a pending management fee rate of a managed fund")]
+    [EndpointDescription("Deletes a rate that has not reached its first day. A rate in effect is 409 management_fee_rate_in_effect. TenantAdmin only (R5).")]
+    public static async Task<NoContent> DeleteManagementFeeRate(ISender sender, Guid id, Guid rateId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteManagementFeeRateCommand(id, rateId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the expenses of a managed fund")]
+    [EndpointDescription("Returns the expenses of the fund, the latest first day first, each with what it has accrued, what was paid and what a request to pay would pay now. Optional filter: status (Proposed, Approved, comma-separated) (R37).")]
+    public static async Task<Ok<PagedList<FundExpenseDto>>> GetFundExpenses(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? status = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundExpensesQuery(id, page, pageSize, status, tenantId)));
+
+    [EndpointSummary("Enter an expense of a managed fund")]
+    [EndpointDescription("Enters an amount for a period of at most 366 days that starts after today (UTC). It accrues nothing until a second person approves it. TenantAdmin only (R7, R8).")]
+    public static async Task<Created<CreatedFundExpenseDto>> EnterFundExpense(ISender sender, Guid id, EnterFundExpenseCommand command)
+    {
+        command.FundId = id;
+        var expenseId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/expenses/{expenseId}", new CreatedFundExpenseDto(expenseId));
+    }
+
+    [EndpointSummary("Get an expense of a managed fund")]
+    [EndpointDescription("Returns one expense by PublicId (R37).")]
+    public static async Task<Ok<FundExpenseDto>> GetFundExpenseById(ISender sender, Guid id, Guid expenseId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundExpenseByIdQuery(id, expenseId, tenantId)));
+
+    [EndpointSummary("Change a proposed expense of a managed fund")]
+    [EndpointDescription("Replaces the whole of an expense that is not approved. The caller becomes the person who entered it. TenantAdmin only (R8).")]
+    public static async Task<NoContent> ChangeFundExpense(ISender sender, Guid id, Guid expenseId, ChangeFundExpenseCommand command)
+    {
+        command.FundId = id;
+        command.ExpenseId = expenseId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete a proposed expense of a managed fund")]
+    [EndpointDescription("Deletes an expense that is not approved. TenantAdmin only (R8).")]
+    public static async Task<NoContent> DeleteFundExpense(ISender sender, Guid id, Guid expenseId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteFundExpenseCommand(id, expenseId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Approve an expense of a managed fund")]
+    [EndpointDescription("Approves a proposed expense before its first day. Refused for the person who entered it. TenantAdmin only (R9).")]
+    public static async Task<NoContent> ApproveFundExpense(ISender sender, Guid id, Guid expenseId, ApproveFundExpenseCommand command)
+    {
+        command.FundId = id;
+        command.ExpenseId = expenseId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Stop an expense of a managed fund")]
+    [EndpointDescription("Brings the last day of an approved expense forward, to today (UTC) at the earliest. Its daily amount does not change. TenantAdmin only (R10).")]
+    public static async Task<NoContent> StopFundExpense(ISender sender, Guid id, Guid expenseId, StopFundExpenseCommand command)
+    {
+        command.FundId = id;
+        command.ExpenseId = expenseId;
         await sender.Send(command);
         return TypedResults.NoContent();
     }
