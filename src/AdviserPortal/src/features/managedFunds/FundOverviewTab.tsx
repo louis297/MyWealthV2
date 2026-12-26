@@ -7,6 +7,8 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { accountStatusTone } from "@/features/accounts/accountStatus";
 import { FieldMessages, noProblems, problemsOf, type Problems } from "@/features/dueDiligence/problems";
+import { useGetFundExpensesQuery } from "@/features/fundCharges/fundChargesApi";
+import { rateText } from "@/features/fundCharges/fundChargeText";
 import { formatUnitPrice, useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import {
@@ -46,6 +48,20 @@ function NetAssetValue({ fund, base }: { fund: ManagedFundDetail; base: string }
   );
 }
 
+/** adviser-portal-fund-charges FC15: the charges that wait for a person, each only when there is one. */
+function ChargesThatWait({ fund, base }: { fund: ManagedFundDetail; base: string }) {
+  const proposed = useGetFundExpensesQuery({ fundId: fund.id, status: "Proposed", pageSize: 1 }).data?.totalCount ?? 0;
+  const sentences = [
+    fund.openFundChargePayments > 0 ? `${fund.openFundChargePayments} payment(s) of fund charges are not paid.` : null,
+    proposed > 0 ? `${proposed} expense(s) wait for a second person.` : null,
+  ].filter((sentence) => sentence !== null);
+  return sentences.map((sentence) => (
+    <p key={sentence} className={`text-sm ${waitsClass}`}>
+      <Link to={`${base}/charges`} className={recordLinkClass}>{sentence}</Link>
+    </p>
+  ));
+}
+
 function TheFund() {
   const { fund, base } = useFundPage();
   const { unit } = fund;
@@ -61,6 +77,7 @@ function TheFund() {
             <DetailItem label="Net asset value">
               <NetAssetValue fund={fund} base={base} />
             </DetailItem>
+            <DetailItem label="Management fee">{fund.managementFee ? rateText(fund.managementFee.ratePercent) : "None"}</DetailItem>
             {unit ? (
               <>
                 <DetailItem label="Unit">{unit.symbol}</DetailItem>
@@ -84,6 +101,7 @@ function TheFund() {
         </CardContent>
       </Card>
       <Muted>The value and the price of a day are worked out two days after it, when its prices and exchange rates no longer change.</Muted>
+      <ChargesThatWait fund={fund} base={base} />
     </Section>
   );
 }

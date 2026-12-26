@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isNotFound } from "@/features/dueDiligence/problems";
+import { accruedText } from "@/features/fundCharges/fundChargeText";
 import { useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type FundValuationLine, useGetFundValuationQuery } from "@/features/managedFunds/managedFundsApi";
@@ -26,10 +27,10 @@ const lineStatusWords: Record<string, string> = {
   StaleRate: "The exchange rate is too old",
 };
 
-type LineProps = { line: FundValuationLine; day: string; amount: (value: number, currency: string) => string };
+type LineProps = { line: FundValuationLine; day: string; base: string; amount: (value: number, currency: string) => string };
 
 /** What a line is, with the detail of its kind under it (FU13). */
-function What({ line, day, amount }: LineProps) {
+function What({ line, day, base, amount }: LineProps) {
   const details: ReactNode[] = [];
   let what: ReactNode = kindWords[line.kind] ?? line.kind;
   if (line.kind === "Account" && line.accountId) {
@@ -45,6 +46,17 @@ function What({ line, day, amount }: LineProps) {
       <Link to={`/corporate-actions/${line.corporateActionId}`} className={recordLinkClass}>Corporate action</Link>,
     );
   }
+  // adviser-portal-fund-charges FC17: a charge names no account.
+  if (line.kind === "ExpensePayable" && line.fundExpenseId) {
+    what = (
+      <Link to={`${base}/charges/expenses/${line.fundExpenseId}`} className={recordLinkClass}>
+        {`${kindWords.ExpensePayable}: ${line.fundExpenseName}`}
+      </Link>
+    );
+  }
+  if (line.accrued != null) {
+    details.push(`Accrued ${accruedText(line.accrued)}, paid ${amount(line.paid ?? 0, line.currency)}`);
+  }
   return (
     <>
       {what}
@@ -56,6 +68,7 @@ function What({ line, day, amount }: LineProps) {
 }
 
 function Lines({ title, lines, day, baseCurrency }: { title: string; lines: FundValuationLine[]; day: string; baseCurrency: string }) {
+  const { base } = useFundPage();
   const { amount } = useMoney();
   return (
     <Card className="gap-0 py-0">
@@ -75,7 +88,7 @@ function Lines({ title, lines, day, baseCurrency }: { title: string; lines: Fund
             {lines.map((line, index) => (
               <TableRow key={index}>
                 <TableCell className="min-w-56 whitespace-normal">
-                  <What line={line} day={day} amount={amount} />
+                  <What line={line} day={day} base={base} amount={amount} />
                 </TableCell>
                 <TableCell>{line.currency}</TableCell>
                 <TableCell numeric>{amount(line.amount, line.currency)}</TableCell>
