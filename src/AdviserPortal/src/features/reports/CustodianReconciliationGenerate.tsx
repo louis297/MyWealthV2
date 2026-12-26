@@ -40,7 +40,7 @@ export function SafekeepingAccountField({
 }) {
   const { data } = useGetCustodianReconciliationOverviewQuery();
   const accounts = (data?.items ?? [])
-    .map((entry) => entry.safekeepingAccount)
+    .flatMap((entry) => entry.safekeepingAccount ?? [])
     .filter((account) => !activeOnly || account.isActive || account.id === keep);
   return (
     <SelectField id={id} label="Safekeeping account" width="long" value={value} onChange={(event) => onChange(event.target.value)} required>
@@ -75,7 +75,7 @@ export function CustodianReconciliationGenerate({
   const [requestReport, { isLoading }] = useRequestReportMutation();
   const overview = useGetCustodianReconciliationOverviewQuery();
   const entries = overview.data?.items ?? [];
-  const entry = entries.find((item) => item.safekeepingAccount.id === safekeepingAccountId);
+  const entry = entries.find((item) => item.safekeepingAccount?.id === safekeepingAccountId);
   const hasRun = entry?.latest != null;
   const runs = useGetCustodianReconciliationsQuery({ safekeepingAccountId }, { skip: !hasRun });
   const noAccount = overview.isSuccess && entries.length === 0;
@@ -142,7 +142,7 @@ export function CustodianReconciliationGenerate({
  */
 export function CustodianReportParameters({ parameters }: { parameters: Record<string, unknown> }) {
   const { data } = useGetCustodianReconciliationOverviewQuery();
-  const account = data?.items.find((entry) => entry.safekeepingAccount.id === parameters.safekeepingAccountId)?.safekeepingAccount;
+  const account = data?.items.find((entry) => entry.safekeepingAccount?.id === parameters.safekeepingAccountId)?.safekeepingAccount;
   if (!account) {
     return null;
   }

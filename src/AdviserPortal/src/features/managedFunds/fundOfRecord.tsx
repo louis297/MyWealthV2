@@ -1,0 +1,15 @@
+/** managed-funds R33: the fund of a bank, custodian or ledger record. Both are null on a record of the Customers' pool. */
+export type FundOfRecord = { managedFundId: string | null; managedFundName: string | null };
+
+/** adviser-portal-managed-funds FU38: under the account of a fund's record, whose account it is. Nothing in the
+ * Customers' pool. */
+export function FundAccountOf({ kind, record }: { kind: "bank" | "safekeeping"; record: FundOfRecord }) {
+  return record.managedFundId ? (
+    <span className="block text-muted-foreground text-xs">{`Fund ${kind} account of ${record.managedFundName}`}</span>
+  ) : null;
+}
+
+/** FU38: the rows of the Customers' pool first, then each fund's by the name of the fund, each in the order they came. */
+export function inPoolOrder<T extends FundOfRecord>(rows: readonly T[]): T[] {
+  return [...rows].sort((one, other) => (one.managedFundName ?? "").localeCompare(other.managedFundName ?? ""));
+}

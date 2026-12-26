@@ -19,7 +19,7 @@ export function ClientMoneyAccountField({
   return (
     <SelectField id={id} label="Client money account" width="long" value={value} onChange={(event) => onChange(event.target.value)} required>
       <SelectItem value="">Select a client money account</SelectItem>
-      {(data?.items ?? []).map(({ clientMoneyAccount: account }) => (
+      {(data?.items ?? []).flatMap((entry) => entry.clientMoneyAccount ?? []).map((account) => (
         <SelectItem key={account.id} value={account.id}>
           {`${account.currency} · ${account.accountNumber}${account.isActive ? "" : " (inactive)"}`}
         </SelectItem>

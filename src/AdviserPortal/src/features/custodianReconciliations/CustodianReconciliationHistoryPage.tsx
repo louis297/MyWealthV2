@@ -4,7 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CustodianReconciliationTabs } from "@/features/custodianReconciliations/CustodianReconciliationTabs";
 import { custodianRunStatusLabel, custodianRunStatusTone } from "@/features/custodianReconciliations/custodianReconciliationLabels";
-import { useGetCustodianReconciliationsQuery } from "@/features/custodianReconciliations/custodianReconciliationsApi";
+import { reconciledSafekeepingAccount, useGetCustodianReconciliationsQuery } from "@/features/custodianReconciliations/custodianReconciliationsApi";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -12,8 +13,9 @@ import { formatInstant } from "@/shared/time/instant";
 export function CustodianReconciliationHistoryPage() {
   const [params, setParams] = useSearchParams();
   const safekeepingAccountId = params.get("safekeepingAccountId") ?? undefined;
+  const fundSafekeepingAccountId = params.get("fundSafekeepingAccountId") ?? undefined;
   const page = Number(params.get("page") ?? "1") || 1;
-  const { data } = useGetCustodianReconciliationsQuery({ safekeepingAccountId, page });
+  const { data } = useGetCustodianReconciliationsQuery({ safekeepingAccountId, fundSafekeepingAccountId, page });
 
   return (
     <Page>
@@ -37,7 +39,10 @@ export function CustodianReconciliationHistoryPage() {
                   <TableCell>
                     <Link to={`/custodian-reconciliations/${run.id}`} className={recordLinkClass}>{formatInstant(run.ranAt)}</Link>
                   </TableCell>
-                  <TableCell>{run.safekeepingAccount.accountNumber}</TableCell>
+                  <TableCell>
+                    {reconciledSafekeepingAccount(run).accountNumber}
+                    <FundAccountOf kind="safekeeping" record={run} />
+                  </TableCell>
                   <TableCell>{run.ranBy ? run.ranBy.name : "Daily run"}</TableCell>
                   <TableCell>
                     <StatusBadge status={custodianRunStatusLabel(run)} tone={custodianRunStatusTone(run)} />

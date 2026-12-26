@@ -9,9 +9,10 @@ import {
   runStatusTone,
   unexplainedSentence,
 } from "@/features/bankReconciliations/bankReconciliationLabels";
-import { useGetBankReconciliationQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
+import { reconciledBankAccount, useGetBankReconciliationQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
 import { forbiddenSentence } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus, reasonLabel, statusLabel } from "@/features/statementLines/statementLineLabels";
 import { formatAmount } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -36,7 +37,8 @@ export function BankReconciliationDetailPage() {
     return <Muted>Loading…</Muted>;
   }
 
-  const account = run.clientMoneyAccount;
+  const account = reconciledBankAccount(run);
+  const accountField = run.managedFundId ? "fundBankAccountId" : "clientMoneyAccountId";
   const places = currencies.data?.find((item) => item.code === account.currency)?.decimalPlaces;
   const amount = (value: number | null) => (value === null ? "" : `${formatAmount(value, places)} ${account.currency}`);
 
@@ -44,9 +46,14 @@ export function BankReconciliationDetailPage() {
     <Page>
       <PageHeading
         title="Bank reconciliation"
-        description={`${account.bankName} · ${account.accountName} · ${account.accountNumber} · ${account.currency}`}
+        description={
+          <>
+            {`${account.bankName} · ${account.accountName} · ${account.accountNumber} · ${account.currency}`}
+            <FundAccountOf kind="bank" record={run} />
+          </>
+        }
         actions={
-          <Link to={`/bank-reconciliations/history?clientMoneyAccountId=${account.id}`} className={recordLinkClass}>
+          <Link to={`/bank-reconciliations/history?${accountField}=${account.id}`} className={recordLinkClass}>
             History
           </Link>
         }

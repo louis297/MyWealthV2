@@ -565,7 +565,7 @@ describe("A bank reconciliation of a fund (adviser-portal-managed-funds FU38)", 
     const row = await screen.findByRole("row", { name: /SIM-FUND-NZD/ });
     expect(row).toHaveTextContent(words);
     expect(row).toHaveTextContent("12,512.40");
-    expect(screen.getAllByRole("row").slice(1).map((item) => /SIM-[A-Z]+-[A-Z]+/.exec(item.textContent ?? "")?.[0]))
+    expect(screen.getAllByRole("row").slice(1).map((item) => /SIM-[A-Z]+-[A-Z]{3}/.exec(item.textContent ?? "")?.[0]))
       .toEqual(["SIM-DEMO-USD", "SIM-DEMO-NZD", "SIM-OLD-USD", "SIM-ACTIVE-NZD", "SIM-FUND-NZD"]);
 
     fireEvent.click(within(row).getByRole("button", { name: "Run now" }));
