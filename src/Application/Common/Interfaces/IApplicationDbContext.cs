@@ -95,6 +95,10 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.UnitPrice> UnitPrices { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.DealingInstruction> DealingInstructions { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.DealingSettlement> DealingSettlements { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }
@@ -212,6 +216,8 @@ public interface IApplicationDbContext
     DbSet<TransactionCorporateActionDetail> TransactionCorporateActionDetails { get; }
 
     DbSet<TransactionDividendDetail> TransactionDividendDetails { get; }
+
+    DbSet<TransactionUnitDealingDetail> TransactionUnitDealingDetails { get; }
 
     DbSet<TransactionExecutionDetail> TransactionExecutionDetails { get; }
 

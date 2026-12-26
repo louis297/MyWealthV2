@@ -195,12 +195,13 @@ public class FundDealingSchemaTests
     public async Task AFund_HasOneSettlementPerDayAndDirection()
     {
         (await RunAsync($"""
-            {World()}{Settlement()}{Settlement(direction: 1, reference: "DS-2")}{Settlement(day: "2027-02-16", reference: "DS-3")}
+            {World()}{Settlement()}{Settlement(direction: 1, reference: "DS-2", variable: "second")}{Settlement(day: "2027-02-16", reference: "DS-3", variable: "third")}
             SELECT COUNT(*) FROM [DealingSettlements] WHERE [ManagedFundId] = @fund;
             """)).ShouldBe(3);
         await ShouldViolate(
-            $"""{World()}{Settlement()}{Settlement(reference: "DS-2")}""", 2627, "UQ_DealingSettlements_ManagedFundId_PricingDay_Direction");
-        await ShouldViolate($"{World()}{Settlement()}{Settlement(direction: 1)}", 2627, "UQ_DealingSettlements_TenantId_Reference");
+            $"""{World()}{Settlement()}{Settlement(reference: "DS-2", variable: "second")}""", 2627, "UQ_DealingSettlements_ManagedFundId_PricingDay_Direction");
+        await ShouldViolate(
+            $"""{World()}{Settlement()}{Settlement(direction: 1, variable: "second")}""", 2627, "UQ_DealingSettlements_TenantId_Reference");
     }
 
     /// <summary>R19: a line of either reason names its instruction, and an instruction has one line.</summary>
@@ -273,7 +274,7 @@ public class FundDealingSchemaTests
         await ShouldViolate($"""{World()}{Settlement()}{Line("2, NULL, NULL, 17, @settlement, NULL")}""", 547, "CK_BankStatementLines_Match");
         await ShouldViolate($"""{World()}{Line("1, 9, SYSDATETIMEOFFSET(), NULL, NULL, NULL")}""", 547, "CK_BankStatementLines_Match");
         await ShouldViolate(
-            $"""{World()}{Settlement()}{Line("1, 9, SYSDATETIMEOFFSET(), NULL, @settlement, @a_buy").Replace("@account", "@a_brokerage", StringComparison.Ordinal)}""",
+            $"""{World()}{Settlement()}{Line("1, 9, SYSDATETIMEOFFSET(), NULL, @settlement, @a_buy", account: "@a_brokerage")}""",
             547, "CK_BankStatementLines_Match");
     }
 
@@ -460,7 +461,7 @@ public class FundDealingSchemaTests
             ([PublicId], [TenantId], [ManagedFundId], [PricingDay], [Direction], [Currency], [Amount], [ClientMoneyAccountId], [FundBankAccountId],
              [Reference], [Status], [Created], [CreatedBy])
         VALUES (NEWID(), @a_tenant, @fund, '{day}', {direction}, 'NZD', 10000, @client_money, @fund_bank, '{reference}', 1, SYSDATETIMEOFFSET(), N'test');
-        {(variable == "settlement" && reference != "DS-1" ? "" : $"DECLARE @{variable} int = SCOPE_IDENTITY();")}
+        DECLARE @{variable} int = SCOPE_IDENTITY();
 
         """;
 
@@ -475,8 +476,8 @@ public class FundDealingSchemaTests
 
     private static string Transaction(int type, int sourceKind, string source = "NEWID()") => $"""
 
-        INSERT INTO [Transactions] ([PublicId], [TenantId], [Type], [SourceKind], [SourcePublicId], [BookedAt], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, {type}, {sourceKind}, {source}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+        INSERT INTO [Transactions] ([PublicId], [TenantId], [Type], [SourceKind], [SourcePublicId], [BookedAt], [Created], [CreatedBy], [LastModified])
+        VALUES (NEWID(), @a_tenant, {type}, {sourceKind}, {source}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
         DECLARE @deal int = SCOPE_IDENTITY();
 
         """;
@@ -506,14 +507,13 @@ public class FundDealingSchemaTests
 
     /// <summary>A credit line of the fund bank account: status, method, matched at, unmatched reason, settlement and matched
     /// Transaction.</summary>
-    private static string Line(string values) => $"""
+    private static string Line(string values, string account = "NULL") => $"""
 
-        DECLARE @account int = NULL;
         INSERT INTO [BankStatementLines]
             ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency], [ReceivedAt],
              [Created], [CreatedBy], [MatchedAccountId], [Status], [MatchMethod], [MatchedAt], [UnmatchedReason], [DealingSettlementId], [MatchedTransactionId])
         VALUES (NEWID(), @a_tenant, @fund_bank, N'simulator', CONVERT(nvarchar(100), NEWID()), '2027-02-17', 0, 10000, 'NZD', SYSDATETIMEOFFSET(),
-                SYSDATETIMEOFFSET(), N'test', @account, {values});
+                SYSDATETIMEOFFSET(), N'test', {account}, {values});
 
         """;
 

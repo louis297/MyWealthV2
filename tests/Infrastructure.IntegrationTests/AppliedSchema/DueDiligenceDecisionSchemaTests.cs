@@ -177,12 +177,13 @@ public class DueDiligenceDecisionSchemaTests
             """, "CK_CustomerRestrictions_Lift");
     }
 
+    /// <summary>CustomerRestricted is 16; the check ends at 17, the reason that fund dealing adds.</summary>
     [Test]
-    public async Task AStatementLine_TakesTheReasonCustomerRestricted_AndNot17()
+    public async Task AStatementLine_TakesTheReasonCustomerRestricted_AndNot18()
     {
         (await RunAsync("""
             SELECT COUNT(*) FROM sys.check_constraints
-            WHERE [name] = 'CK_BankStatementLines_UnmatchedReason' AND [definition] LIKE '%16%';
+            WHERE [name] = 'CK_BankStatementLines_UnmatchedReason' AND [definition] LIKE '%17%';
             """)).ShouldBe(1);
     }
 

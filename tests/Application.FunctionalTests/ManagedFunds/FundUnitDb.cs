@@ -41,24 +41,34 @@ internal static class FundUnitDb
         return unit;
     }
 
-    /// <summary>Units issued to an Account, on a line of the register and, unless <paramref name="holding"/> is false, as a
-    /// holding of the Account, as MF4 will write them together.</summary>
-    public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true)
-    {
-        await AddLineAsync(UnitRegisterLine.Issue, UnitRegisterLineReason.Application, fundId, accountId, day, units);
-        if (holding)
-        {
-            await HoldAsync(fundId, accountId, day, units);
-        }
-    }
+    /// <summary>Units issued to an Account at a price of 1, on a line of the register and, unless <paramref name="holding"/> is
+    /// false, by the Transaction that pays for them and gives the Account the holding.</summary>
+    public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true) =>
+        await AddLineAsync(
+            UnitRegisterLine.Issue, UnitRegisterLineReason.Application, fundId, accountId, day, units,
+            holding
+                ? await PostedBeforeTheEntryCheck.InsertUnitIssueAsync(
+                    accountId, await UnitAsync(fundId), day, units, FundValuationDb.At(day, 12).ToString("o"))
+                : await TokenAsync(accountId, day));
 
     /// <summary>Units of an Account cancelled, on a line of the register only.</summary>
-    public static Task CancelAsync(Guid fundId, Guid accountId, DateOnly day, decimal units) =>
-        AddLineAsync(UnitRegisterLine.Cancel, UnitRegisterLineReason.Redemption, fundId, accountId, day, units);
+    public static async Task CancelAsync(Guid fundId, Guid accountId, DateOnly day, decimal units) =>
+        await AddLineAsync(
+            UnitRegisterLine.Cancel, UnitRegisterLineReason.Redemption, fundId, accountId, day, units, await TokenAsync(accountId, day));
 
+    /// <summary>A Transaction that moves no unit, for a line that disagrees with the holdings: a line has to name one.</summary>
+    private static async Task<int> TokenAsync(Guid accountId, DateOnly day)
+    {
+        var publicId = await PostedBeforeTheEntryCheck.InsertCashAsync(accountId, "TransferIn", 1m, FundValuationDb.At(day, 12).ToString("o"));
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Transactions.IgnoreQueryFilters()
+            .Where(row => row.PublicId == publicId).Select(row => row.Id).SingleAsync();
+    }
+
+    /// <summary>The line, with an instruction that was dealt at a price of 1 and names it. Nothing hears of the deal.</summary>
     private static async Task AddLineAsync(
         Func<ManagedFund, Account, DateOnly, decimal, UnitPricingSettings, DateOnly?, IReadOnlyCollection<UnitRegisterLine>, UnitRegisterSource, DateTimeOffset, UnitRegisterLine> line,
-        UnitRegisterLineReason reason, Guid fundId, Guid accountId, DateOnly day, decimal units)
+        UnitRegisterLineReason reason, Guid fundId, Guid accountId, DateOnly day, decimal units, int transactionId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -68,10 +78,22 @@ internal static class FundUnitDb
         var latest = await db.UnitPrices.IgnoreQueryFilters().Where(row => row.ManagedFundId == fund.Id).MaxAsync(row => (DateOnly?)row.Date);
         var lines = await db.UnitRegisterLines.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id && row.AccountId == account.Id).ToListAsync();
-        // The columns of the source come with the script of fund-dealing, so nothing has to exist behind it yet.
-        db.UnitRegisterLines.Add(line(
-            fund, account, day, units, UnitPricingSettings.On(settings, day), latest, lines, new UnitRegisterSource(reason, 1, 1),
-            DateTimeOffset.UtcNow));
+        var user = await db.DomainUsers.IgnoreQueryFilters().Where(row => row.TenantId == fund.TenantId).Select(row => row.Id).FirstAsync();
+        var now = DateTimeOffset.UtcNow;
+        var pricingDay = new DealingDay(day, FundValuationDb.At(day.AddDays(1), 2));
+        var instruction = reason == UnitRegisterLineReason.Application
+            ? DealingInstruction.EnterApplication(fund, account, units, pricingDay, null, user, now)
+            : DealingInstruction.EnterRedemption(fund, account, RedemptionForm.Units, units, pricingDay, null, user, now);
+        instruction.CreatedBy = "test";
+        db.DealingInstructions.Add(instruction);
+        await db.SaveChangesAsync();
+        var written = line(
+            fund, account, day, units, UnitPricingSettings.On(settings, day), latest, lines,
+            new UnitRegisterSource(reason, instruction.Id, transactionId), now);
+        db.UnitRegisterLines.Add(written);
+        await db.SaveChangesAsync();
+        instruction.MarkDealt(new UnitDeal(units, 1m, units, false), transactionId, written.Id, now);
+        instruction.ClearDomainEvents();
         await db.SaveChangesAsync();
     }
 

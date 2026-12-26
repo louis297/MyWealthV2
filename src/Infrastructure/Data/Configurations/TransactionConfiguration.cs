@@ -83,8 +83,11 @@ public class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
             .HasForeignKey<TransactionCorporateActionDetail>(detail => detail.TransactionId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_TransactionCorporateActionDetails_Transactions_TenantId_TransactionId");
-        // Fund-dealing R21: its table comes with the script of that slice.
-        builder.Ignore(transaction => transaction.UnitDealingDetail);
+        builder.HasOne(transaction => transaction.UnitDealingDetail)
+            .WithOne()
+            .HasForeignKey<TransactionUnitDealingDetail>(detail => detail.TransactionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_TransactionUnitDealingDetails_Transactions_TenantId_TransactionId");
         builder.HasOne(transaction => transaction.DividendDetail)
             .WithOne()
             .HasForeignKey<TransactionDividendDetail>(detail => detail.TransactionId)
