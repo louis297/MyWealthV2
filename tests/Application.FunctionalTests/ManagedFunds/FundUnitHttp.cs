@@ -30,7 +30,10 @@ internal static class FundUnitHttp
             ["pricingWeekdays"] = MondayToFriday,
             ["priceDecimals"] = 4,
             ["unitDecimals"] = 4,
-            ["priceMoveLimitPercent"] = 3.00m
+            ["priceMoveLimitPercent"] = 3.00m,
+            ["cutOffTime"] = "02:00",
+            ["minimumApplicationAmount"] = 0m,
+            ["minimumHoldingUnits"] = 0m
         };
         return With(body, with);
     }
