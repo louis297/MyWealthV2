@@ -547,6 +547,12 @@ export function AccountDetailPage() {
             </CardContent>
           </Card>
         ) : null}
+        {holdingsItems.some(fundOf) ? (
+          // customer-portal-fund-units C143.
+          <Muted>
+            The price of a day is worked out two days after it. Units are issued and redeemed by the fund, through your adviser.
+          </Muted>
+        ) : null}
       </Section>
       {custodial && shownOrders.length > 0 ? (
         <Section title="Orders">
