@@ -22,5 +22,9 @@ public enum StatementLineMatchMethod
     Dividend = 7,
 
     /// <summary>The bank's interest on a fund bank account, posted as the income of the fund (managed-funds R23).</summary>
-    Interest = 8
+    Interest = 8,
+
+    /// <summary>The money of a dealing settlement, paid or received by a bank account of the Customers or of a managed fund
+    /// (fund-dealing R27, R28).</summary>
+    DealingSettlement = 9
 }

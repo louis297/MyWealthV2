@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
@@ -19,6 +20,11 @@ public class BankStatementLineConfiguration : IEntityTypeConfiguration<BankState
         builder.Property(line => line.PayerName).HasMaxLength(BankStatementLine.FreeTextMaxLength);
         builder.Property(line => line.PayerAccountMasked).HasMaxLength(BankStatementLine.PayerAccountMaxLength);
         builder.Property(line => line.ReferenceText).HasMaxLength(BankStatementLine.FreeTextMaxLength);
+        builder.HasOne<DealingSettlement>()
+            .WithMany()
+            .HasForeignKey(line => line.DealingSettlementId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TradeSettlement>()
             .WithMany()
             .HasForeignKey(line => line.TradeSettlementId)

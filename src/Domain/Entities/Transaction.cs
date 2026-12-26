@@ -911,6 +911,28 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of what a fund received for the applications of a pricing day (fund-dealing R28).</summary>
+    public const string DealingReceiptMemo = "Applications";
+
+    /// <summary>The memo of what a fund paid for the redemptions of a pricing day (fund-dealing R27).</summary>
+    public const string DealingPaymentMemo = "Redemptions";
+
+    /// <summary>
+    /// The money of an <c>Applications</c> settlement on the account of the fund (fund-dealing R28): one <c>TransferIn</c> cash
+    /// leg, source <c>DealingSettlement</c>, memo <see cref="DealingReceiptMemo"/> and the bank receipt detail.
+    /// </summary>
+    public static Transaction PostDealingReceipt(
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankReceipt receipt) =>
+        throw new NotImplementedException();
+
+    /// <summary>
+    /// The money of a <c>Redemptions</c> settlement on the account of the fund (fund-dealing R27): one <c>TransferOut</c> cash leg
+    /// of <c>−amount</c>, source <c>DealingSettlement</c>, memo <see cref="DealingPaymentMemo"/> and the payment detail.
+    /// </summary>
+    public static Transaction PostDealingPayment(
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment) =>
+        throw new NotImplementedException();
+
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";
 
