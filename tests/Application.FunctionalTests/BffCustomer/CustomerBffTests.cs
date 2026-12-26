@@ -131,6 +131,8 @@ public class CustomerBffTests : TestBase
         (await _bff.GetAsync("/api/suspicion-records")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         // A Customer reads no reliance arrangement (due-diligence-reliance R35; adviser-portal-due-diligence-reliance S1).
         (await _bff.GetAsync("/api/reliance-arrangements")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // A Customer reads no page of a fund (customer-portal-fund-units S1; managed-funds R1).
+        (await _bff.GetAsync("/api/managed-funds")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -207,7 +209,7 @@ public class CustomerBffTests : TestBase
 
         // bff-customer-portal amendment 2026-11-23 (orders): /orders is on the allow-list too; in-kind-transfers R20
         // adds /in-kind-transfers.
-        foreach (var path in new[] { "/api/nominated-bank-accounts", "/api/withdrawals", "/api/orders", "/api/in-kind-transfers" })
+        foreach (var path in new[] { "/api/nominated-bank-accounts", "/api/withdrawals", "/api/orders", "/api/in-kind-transfers", "/api/dealing-funds", "/api/dealing-instructions" })
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, path);
             request.Headers.TryAddWithoutValidation("Cookie", session);
@@ -215,6 +217,25 @@ public class CustomerBffTests : TestBase
             response.StatusCode.ShouldBe(HttpStatusCode.OK, path);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             json.RootElement.GetProperty("items").GetArrayLength().ShouldBe(0);
+        }
+
+        // customer-portal-fund-units S1 (R20): the two prefixes of dealing are proxied for GET only.
+        foreach (var path in new[] { "/api/dealing-funds", "/api/dealing-instructions", $"/api/dealing-instructions/{Guid.NewGuid()}/cancel" })
+        {
+            foreach (var header in new[] { true, false })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent(new { }) };
+                request.Headers.TryAddWithoutValidation("Cookie", session);
+                if (header)
+                {
+                    request.Headers.TryAddWithoutValidation("X-MyWealth-Request", "1");
+                }
+
+                var response = await _bff.SendAsync(request);
+                response.StatusCode.ShouldBe(HttpStatusCode.NotFound, path);
+                using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                problem.RootElement.GetProperty("type").GetString().ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.5.5");
+            }
         }
     }
 
