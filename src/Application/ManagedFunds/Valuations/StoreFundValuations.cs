@@ -126,6 +126,12 @@ public class StoreFundValuations(
                             locked, FundValuationRules.DividendAmount(entitlement), currency, rates, day, token)));
                     }
 
+                    foreach (var (settlement, accountId) in await SettlementsAsync(locked, day, token))
+                    {
+                        lines.Add(FundValuationLine.ForSettlement(
+                            settlement, accountId, await FoldAsync(locked, settlement.Amount, settlement.Currency, rates, day, token)));
+                    }
+
                     var at = time.GetUtcNow();
                     var row = FundValuation.From(locked, day, lines, run.Id, at);
                     db.FundValuations.Add(row);
@@ -220,6 +226,31 @@ public class StoreFundValuations(
                           && FundValuationRules.DividendAmount(row.entitlement) != 0m)
             .Select(row => (row.entitlement, row.QuoteCurrency))
             .ToList();
+    }
+
+    /// <summary>Fund-dealing R32: the dealing settlements of an earlier pricing day whose money is not in the cash of the fund at the
+    /// end of <paramref name="day"/>, with the fund's account in their currency, which is the base currency. A payment that came
+    /// back by then is not in it either. Whatever their status is: the money is owed until it is booked.</summary>
+    private async Task<List<(DealingSettlement Settlement, int AccountId)>> SettlementsAsync(
+        ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
+    {
+        var end = LedgerDay.End(day);
+        var rows = await (
+                from settlement in db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { settlement.TenantId, FundId = (int?)settlement.ManagedFundId, settlement.Currency }
+                    equals new { account.TenantId, FundId = account.ManagedFundId, account.Currency }
+                where settlement.TenantId == fund.TenantId && settlement.ManagedFundId == fund.Id && settlement.PricingDay < day
+                      && ((from leg in db.TransactionCashLegs.IgnoreQueryFilters()
+                              join posting in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals posting.Id
+                              where leg.AccountId == account.Id && posting.BookedAt < end
+                                    && posting.SourceKind == TransactionSourceKind.DealingSettlement
+                                    && posting.SourcePublicId == settlement.PublicId
+                              select (decimal?)leg.Amount).Sum() ?? 0m) == 0m
+                orderby settlement.PricingDay, settlement.Direction
+                select new { settlement, AccountId = account.Id })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => (row.settlement, row.AccountId)).ToList();
     }
 
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>

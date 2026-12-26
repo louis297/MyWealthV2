@@ -182,7 +182,8 @@ public class UnitPrice : BaseAuditableEntity
             PreviousPrice = previous?.Price,
             PreviousPriceDate = previous?.Date,
             HoldReasons = UnitPriceRules.HoldReasons(
-                basis, valuation.Complete, workedOut, previous?.Price, settings.PriceMoveLimitPercent, registerDiffers),
+                basis, valuation.Complete, workedOut, previous?.Price, settings.PriceMoveLimitPercent, registerDiffers,
+                valueWithoutUnits: applicationsWait && valuation.NetAssetValue != 0m),
             ValuationRunId = valuation.ValuationRunId,
             WorkedOutAt = at
         };

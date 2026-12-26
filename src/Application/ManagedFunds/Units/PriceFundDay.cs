@@ -24,8 +24,8 @@ public interface IPriceFundDay
         ManagedFund fund, FundValuation valuation, bool registerDiffers, DateTimeOffset at, CancellationToken cancellationToken);
 }
 
-/// <summary>Fund-units R20 to R25 and R33. Reads the units on issue, the settings of the day and the last published price, and
-/// nothing of the ledger. Reads ignore the tenant filter and name the Tenant themselves.</summary>
+/// <summary>Fund-units R20 to R25 and R33. Reads the units on issue, the settings of the day, the last published price and whether
+/// an application waits for the day (fund-dealing R33), and nothing of the ledger. Reads ignore the tenant filter and name the Tenant themselves.</summary>
 public sealed class PriceFundDay(IApplicationDbContext db, ICheckUnitRegister register, IPublishUnitPrice publish) : IPriceFundDay
 {
     public async Task<bool?> RegisterDiffersAsync(int tenantId, int managedFundId, DateOnly day, CancellationToken cancellationToken)
@@ -65,8 +65,12 @@ public sealed class PriceFundDay(IApplicationDbContext db, ICheckUnitRegister re
                           && row.Date < day)
             .OrderByDescending(row => row.Date)
             .FirstOrDefaultAsync(cancellationToken);
+        var applicationsWait = await db.DealingInstructions.IgnoreQueryFilters()
+            .AnyAsync(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.PricingDay == day
+                             && row.Kind == DealingInstructionKind.Application && row.Status == DealingInstructionStatus.Waiting,
+                cancellationToken);
         var price = UnitPrice.WorkOut(
-            fund, valuation, UnitRegister.OnIssue(lines, before), settings, previous, registerDiffers, at);
+            fund, valuation, UnitRegister.OnIssue(lines, before), settings, previous, registerDiffers, at, applicationsWait);
         price.CreatedBy = SystemActor.Name;
         db.UnitPrices.Add(price);
         if (price.Status == UnitPriceStatus.Published)

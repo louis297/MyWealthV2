@@ -23,7 +23,8 @@ internal static class FundValuationReader
     }
 
     /// <summary>R26: assets before liabilities, then the <c>Account</c> lines by currency, then the
-    /// <c>DividendReceivable</c> lines by symbol and corporate action.</summary>
+    /// <c>DividendReceivable</c> lines by symbol and corporate action. The lines of dealing settlements are by pricing day
+    /// (fund-dealing R45).</summary>
     public static async Task<FundValuationDto> ItemAsync(
         IApplicationDbContext db, ManagedFund fund, FundValuation stored, CancellationToken cancellationToken)
     {
@@ -55,6 +56,11 @@ internal static class FundValuationReader
                     instrument.Name
                 })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var settlementIds = stored.Lines.Where(line => line.DealingSettlementId != null).Select(line => line.DealingSettlementId!.Value).ToList();
+        var settlements = await db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && settlementIds.Contains(row.Id))
+            .Select(row => new { row.Id, row.PublicId, row.PricingDay, row.Direction })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
         var runId = await db.ValuationRuns.IgnoreQueryFilters().Where(run => run.Id == stored.ValuationRunId)
             .Select(run => run.PublicId).SingleAsync(cancellationToken);
 
@@ -64,6 +70,7 @@ internal static class FundValuationReader
                 var account = accounts[line.AccountId];
                 var valuation = line.StoredValuationId is { } valuationId ? valuations[valuationId] : null;
                 var dividend = line.CorporateActionEntitlementId is { } entitlementId ? dividends[entitlementId] : null;
+                var settlement = line.DealingSettlementId is { } settlementId ? settlements[settlementId] : null;
                 return (line.Side, line.Kind, Item: new FundValuationLineDto
                 {
                     Kind = line.Kind.ToString(),
@@ -75,6 +82,9 @@ internal static class FundValuationReader
                     Symbol = dividend?.Symbol,
                     Name = dividend?.Name,
                     ExDay = dividend is null ? null : FundValuationRules.ExDay(dividend.Action),
+                    DealingSettlementId = settlement?.PublicId,
+                    PricingDay = settlement?.PricingDay,
+                    Direction = settlement?.Direction.ToString(),
                     Currency = line.Currency,
                     GrossAmount = dividend?.GrossAmount,
                     ForeignTax = dividend?.ForeignTax,
@@ -92,6 +102,7 @@ internal static class FundValuationReader
             .ThenBy(line => line.Kind)
             .ThenBy(line => line.Kind == FundValuationLineKind.Account ? line.Item.Currency : line.Item.Symbol, StringComparer.Ordinal)
             .ThenBy(line => line.Item.CorporateActionId)
+            .ThenBy(line => line.Item.PricingDay)
             .Select(line => line.Item)
             .ToList();
 

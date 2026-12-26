@@ -54,6 +54,17 @@ public sealed class FundValuationLineDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? ExDay { get; init; }
 
+    /// <summary>The dealing settlement of an <c>ApplicationsReceivable</c> or a <c>RedemptionsPayable</c> line (fund-dealing
+    /// R45).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DealingSettlementId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? PricingDay { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Direction { get; init; }
+
     public required string Currency { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

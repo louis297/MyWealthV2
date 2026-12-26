@@ -33,7 +33,7 @@ public static class UnitPriceRules
         var reasons = registerDiffers ? UnitPriceHoldReasons.RegisterDiffers : UnitPriceHoldReasons.None;
         if (basis == UnitPriceBasis.Launch)
         {
-            return reasons;
+            return valueWithoutUnits ? reasons | UnitPriceHoldReasons.ValueWithoutUnits : reasons;
         }
 
         var price = workedOutPrice ?? throw new DomainException("A price is worked out before it is checked.");

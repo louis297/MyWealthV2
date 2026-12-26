@@ -136,7 +136,9 @@ public class FundValuationLine
     /// <summary>R13: the side of a kind.</summary>
     public static FundValuationLineSide SideOf(FundValuationLineKind kind) => kind switch
     {
-        FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable => FundValuationLineSide.Asset,
+        FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable
+            or FundValuationLineKind.ApplicationsReceivable => FundValuationLineSide.Asset,
+        FundValuationLineKind.RedemptionsPayable => FundValuationLineSide.Liability,
         _ => throw new DomainException("Unknown fund valuation line kind.")
     };
 
@@ -163,8 +165,18 @@ public class FundValuationLine
 
     /// <summary>Fund-dealing R32: the line of a settlement whose money is not booked on the account of the fund in its base
     /// currency, <paramref name="accountId"/>.</summary>
-    public static FundValuationLine ForSettlement(DealingSettlement settlement, int accountId, FundLineFold fold) =>
-        throw new NotImplementedException();
+    public static FundValuationLine ForSettlement(DealingSettlement settlement, int accountId, FundLineFold fold)
+    {
+        ArgumentNullException.ThrowIfNull(settlement);
+        var line = New(
+            settlement.TenantId,
+            settlement.Direction == DealingDirection.Applications
+                ? FundValuationLineKind.ApplicationsReceivable
+                : FundValuationLineKind.RedemptionsPayable,
+            accountId, settlement.Currency, settlement.Amount, fold);
+        line.DealingSettlementId = settlement.Id;
+        return line;
+    }
 
     private static FundValuationLine New(
         int tenantId, FundValuationLineKind kind, int accountId, string currency, decimal amount, FundLineFold fold)
