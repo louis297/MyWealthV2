@@ -141,7 +141,8 @@ internal static class StatementFixture
         TransactionCorporateActionDto? corporateAction = null,
         TransactionInKindTransferDto? inKindTransfer = null,
         TransactionMigrationDto? migration = null,
-        TransactionAdjustmentDto? adjustment = null) =>
+        TransactionAdjustmentDto? adjustment = null,
+        TransactionUnitDealingDto? unitDealing = null) =>
         new()
         {
             Id = id,
@@ -163,7 +164,8 @@ internal static class StatementFixture
             CorporateAction = corporateAction,
             InKindTransfer = inKindTransfer,
             Migration = migration,
-            Adjustment = adjustment
+            Adjustment = adjustment,
+            UnitDealing = unitDealing
         };
 
     public static TransactionCashDto Cash(

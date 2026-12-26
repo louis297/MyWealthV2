@@ -72,6 +72,9 @@ public sealed class TransactionDto
     /// <summary>Dividends R50: the dividend behind a <c>Dividend</c> and its Reversal; otherwise null.</summary>
     public TransactionDividendDto? Dividend { get; init; }
 
+    /// <summary>Fund-dealing R45: the deal behind a <c>UnitIssue</c> or a <c>UnitCancellation</c>; otherwise null.</summary>
+    public TransactionUnitDealingDto? UnitDealing { get; init; }
+
     /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
     /// otherwise null.</summary>
     public TransactionLedgerReplayDto? LedgerReplay { get; init; }
@@ -115,6 +118,16 @@ public sealed record TransactionInKindTransferDto(
 
 /// <summary>Migration-batches R31: the date the previous provider's statement was taken and the provider.</summary>
 public sealed record TransactionMigrationDto(string AsOfDate, string PreviousProvider);
+
+/// <summary>Fund-dealing R45: an application or a redemption that was dealt: the fund, the instruction, and the units at the price of
+/// the pricing day.</summary>
+public sealed record TransactionUnitDealingDto(
+    Guid ManagedFundId,
+    string ManagedFundName,
+    Guid DealingInstructionId,
+    string PricingDay,
+    decimal UnitPrice,
+    decimal Units);
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto
