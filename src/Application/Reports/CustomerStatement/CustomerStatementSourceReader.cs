@@ -173,7 +173,8 @@ public sealed class CustomerStatementSourceReader(IApplicationDbContext db, ICur
             Migration = legs.Migration.GetValueOrDefault(row.Id),
             InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.Id),
             Dividend = legs.Dividend.GetValueOrDefault(row.Id),
-            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.Id)
+            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.Id),
+            UnitDealing = legs.UnitDealing.GetValueOrDefault(row.Id)
         });
     }
 }

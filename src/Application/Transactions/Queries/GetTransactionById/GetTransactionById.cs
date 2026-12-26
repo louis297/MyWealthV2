@@ -78,7 +78,8 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),
             InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.transaction.Id),
             Dividend = legs.Dividend.GetValueOrDefault(row.transaction.Id),
-            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id)
+            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id),
+            UnitDealing = legs.UnitDealing.GetValueOrDefault(row.transaction.Id)
         };
     }
 }
