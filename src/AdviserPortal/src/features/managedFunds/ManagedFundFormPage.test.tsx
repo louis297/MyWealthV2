@@ -53,7 +53,7 @@ describe("The form of a new fund (adviser-portal-managed-funds FU4)", () => {
     await screen.findByRole("heading", { level: 1, name: "New fund" });
     const form = screen.getByRole("button", { name: "Save" }).closest("form")!;
     expect(notStandard(form)).toEqual({ Name: "long", "Base currency": "short", "Start day": "short", Supervisor: "long", Custodian: "long" });
-    expect(formActions(form)).toEqual(["Save", "Cancel"]);
+    expect(formActions(form)).toEqual([["Save", "Cancel"]]);
   });
 });
 
