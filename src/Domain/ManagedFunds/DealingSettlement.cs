@@ -57,35 +57,142 @@ public class DealingSettlement : BaseAuditableEntity
     public bool IsCompleted => Status == DealingSettlementStatus.Completed;
 
     /// <summary>R24, R25: the bank account the payment is made from.</summary>
-    public int? PayingAccountId => null;
+    public int? PayingAccountId => Direction == DealingDirection.Applications ? ClientMoneyAccountId : FundBankAccountId;
 
     /// <summary>R28: the bank account the money arrives in.</summary>
-    public int? ReceivingAccountId => null;
+    public int? ReceivingAccountId => Direction == DealingDirection.Applications ? FundBankAccountId : ClientMoneyAccountId;
 
     /// <summary>R23, R24: the money of the applications of <paramref name="pricingDay"/>, to be paid at once.</summary>
     public static DealingSettlement ForApplications(
         ManagedFund fund, DateOnly pricingDay, decimal amount, ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank) =>
-        throw new NotImplementedException();
+        New(DealingDirection.Applications, DealingSettlementStatus.AwaitingPayment, fund, pricingDay, amount, clientMoney, fundBank);
 
     /// <summary>R23, R25: the money of the redemptions of <paramref name="pricingDay"/>. It awaits the fund's cash until
     /// <see cref="StartPayment"/>.</summary>
     public static DealingSettlement ForRedemptions(
         ManagedFund fund, DateOnly pricingDay, decimal amount, ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank) =>
-        throw new NotImplementedException();
+        New(DealingDirection.Redemptions, DealingSettlementStatus.AwaitingCash, fund, pricingDay, amount, clientMoney, fundBank);
 
     /// <summary>R25: a payment is stored with it, from <see cref="DealingSettlementStatus.AwaitingCash"/> or after a failure,
     /// between the bank accounts that are active now.</summary>
-    public void StartPayment(ClientMoneyAccount clientMoney, ClientMoneyAccount fundBank) => throw new NotImplementedException();
+    public void StartPayment(ClientMoneyAccount clientMoney, ClientMoneyAccount fundBank)
+    {
+        ArgumentNullException.ThrowIfNull(clientMoney);
+        ArgumentNullException.ThrowIfNull(fundBank);
+        EnsureCanBePaid();
+        SetBankAccounts(clientMoney, fundBank);
+        Status = DealingSettlementStatus.AwaitingPayment;
+        Failure = null;
+    }
+
+    /// <summary>R25: throws <see cref="DealingSettlementStatusException"/> unless a payment can be stored with it. One whose
+    /// money has arrived is not paid a second time.</summary>
+    public void EnsureCanBePaid()
+    {
+        if (Status is not (DealingSettlementStatus.AwaitingCash or DealingSettlementStatus.PaymentFailed) || ReceivedAt is not null)
+        {
+            throw new DealingSettlementStatusException($"This settlement is {Status} and cannot be paid again.");
+        }
+    }
 
     /// <summary>R27: the debit line of its payment was matched.</summary>
-    public void MarkPaid(DateTimeOffset at) => throw new NotImplementedException();
+    public void MarkPaid(DateTimeOffset at)
+    {
+        EnsureStatus(DealingSettlementStatus.AwaitingPayment, "be paid");
+        PaidAt = at;
+        Status = ReceivedAt is null ? DealingSettlementStatus.AwaitingReceipt : DealingSettlementStatus.Completed;
+    }
 
     /// <summary>R28: the credit line with its reference was matched; it may come before the debit line.</summary>
-    public void MarkReceived(DateTimeOffset at) => throw new NotImplementedException();
+    public void MarkReceived(DateTimeOffset at)
+    {
+        if (ReceivedAt is not null)
+        {
+            throw new DealingSettlementStatusException("The money of this settlement was received already.");
+        }
+
+        ReceivedAt = at;
+        if (PaidAt is not null)
+        {
+            Status = DealingSettlementStatus.Completed;
+        }
+    }
 
     /// <summary>R26: the bank refused its payment.</summary>
-    public void RejectPayment() => throw new NotImplementedException();
+    public void RejectPayment()
+    {
+        EnsureStatus(DealingSettlementStatus.AwaitingPayment, "have its payment refused");
+        Fail(DealingSettlementFailure.PaymentRejected);
+    }
 
     /// <summary>R29: its payment came back before it was received.</summary>
-    public void ReturnPayment() => throw new NotImplementedException();
+    public void ReturnPayment()
+    {
+        EnsureStatus(DealingSettlementStatus.AwaitingReceipt, "have its payment returned");
+        PaidAt = null;
+        Fail(DealingSettlementFailure.PaymentReturned);
+    }
+
+    private static DealingSettlement New(
+        DealingDirection direction, DealingSettlementStatus status, ManagedFund fund, DateOnly pricingDay, decimal amount,
+        ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        if (amount <= 0m)
+        {
+            throw new DomainException("A dealing settlement moves more than 0.");
+        }
+
+        var publicId = Guid.NewGuid();
+        var settlement = new DealingSettlement
+        {
+            PublicId = publicId,
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            PricingDay = pricingDay,
+            Direction = direction,
+            Currency = fund.BaseCurrency.Trim(),
+            Amount = amount,
+            Reference = ReferencePrefix + publicId.ToString("N")[..12].ToUpperInvariant(),
+            Status = status
+        };
+        settlement.SetBankAccounts(clientMoney, fundBank);
+        if (clientMoney is null || fundBank is null)
+        {
+            settlement.Fail(DealingSettlementFailure.NoBankAccount);
+        }
+
+        return settlement;
+    }
+
+    private void SetBankAccounts(ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank)
+    {
+        if (!IsOf(clientMoney, null) || !IsOf(fundBank, ManagedFundId))
+        {
+            throw new DomainException(
+                "A dealing settlement is between a client money account and a fund bank account of its fund, in the fund's base currency.");
+        }
+
+        ClientMoneyAccountId = clientMoney?.Id;
+        FundBankAccountId = fundBank?.Id;
+    }
+
+    private bool IsOf(ClientMoneyAccount? bank, int? managedFundId) =>
+        bank is null
+        || (bank.TenantId == TenantId && bank.ManagedFundId == managedFundId
+            && string.Equals(bank.Currency.Trim(), Currency, StringComparison.OrdinalIgnoreCase));
+
+    private void Fail(DealingSettlementFailure failure)
+    {
+        Status = DealingSettlementStatus.PaymentFailed;
+        Failure = failure;
+    }
+
+    private void EnsureStatus(DealingSettlementStatus from, string change)
+    {
+        if (Status != from)
+        {
+            throw new DealingSettlementStatusException($"This settlement is {Status} and cannot {change}.");
+        }
+    }
 }
