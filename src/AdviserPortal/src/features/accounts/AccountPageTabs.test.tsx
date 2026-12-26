@@ -512,6 +512,8 @@ describe("each tab reads what it shows (PS5, PS35)", () => {
     orders: "/orders",
     transfers: "/in-kind-transfers",
     withdrawals: "/withdrawals",
+    // adviser-portal-fund-dealing UD19: the applications and redemptions that wait.
+    instructions: "/dealing-instructions",
     adjustments: "/adjustment-requests",
     deposit: `/accounts/${accountId}/deposit-instructions`,
     portfolios: "/portfolios",
@@ -520,7 +522,7 @@ describe("each tab reads what it shows (PS5, PS35)", () => {
     accruals: `/accounts/${accountId}/advisory-fee-accruals`,
   };
   type Read = keyof typeof reads;
-  const overview: Read[] = ["chart", "orders", "transfers", "withdrawals", "adjustments"];
+  const overview: Read[] = ["chart", "orders", "transfers", "withdrawals", "instructions", "adjustments"];
   const holdings: Read[] = ["holdings"];
   const activity: Read[] = ["activity"];
   const valuation: Read[] = ["day"];

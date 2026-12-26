@@ -383,8 +383,13 @@ export function AccountOverviewTab() {
           <DetailGrid>
             <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
             {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
-              // D69: withdrawals and orders.
-              <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
+              // D69: withdrawals and orders; adviser-portal-fund-dealing UD19: applications that wait.
+              <DetailItem label="Reserved">
+                {formatMoney(data.reservedCash ?? 0, data.currency, places)}
+                {ofFund ? null : (
+                  <span className="text-muted-foreground mt-1 block text-xs">For open withdrawals, orders and applications.</span>
+                )}
+              </DetailItem>
             ) : null}
             {isCustodial(data) && !ofFund && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
               // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.

@@ -11,6 +11,7 @@ import {
   CalendarSearchIcon,
   ChartPieIcon,
   ClipboardListIcon,
+  CoinsIcon,
   FileChartColumnIcon,
   HandCoinsIcon,
   ImportIcon,
@@ -58,6 +59,7 @@ import {
   canManageStatementLines,
   canManageTradeSettlements,
   canReadAdvice,
+  canReadDealingInstructions,
   canReadLedgerCheck,
   canReadManagedFunds,
   canReadReviewReasons,
@@ -215,7 +217,11 @@ export const navGroups: NavGroup[] = [
     // adviser-portal-managed-funds FU1, FU2: the count is of the Open funds with a held unit price, for a TenantAdmin.
     id: "managed-funds",
     label: "Managed funds",
-    items: [{ to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" }],
+    // adviser-portal-fund-dealing UD12: Unit dealing has no count. It is the only item of an Adviser here.
+    items: [
+      { to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" },
+      { to: "/dealing-instructions", label: "Unit dealing", icon: CoinsIcon, visible: canReadDealingInstructions },
+    ],
   },
   {
     id: "ledger",

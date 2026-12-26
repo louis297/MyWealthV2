@@ -20,6 +20,7 @@ export function FundDialog({
   sentences,
   fields = [],
   action,
+  dismiss = "Cancel",
   send,
   onDone,
   onConflict,
@@ -31,6 +32,8 @@ export function FundDialog({
   fields?: DialogField[];
   /** The words of the button that sends. */
   action: string;
+  /** The words of the button that closes it with nothing sent. */
+  dismiss?: string;
   send: (values: Record<string, string>) => Promise<unknown>;
   onDone?: () => void;
   onConflict?: () => void;
@@ -94,7 +97,7 @@ export function FundDialog({
         <Messages messages={problems.general} />
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {dismiss}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void onConfirm()}>
             {action}

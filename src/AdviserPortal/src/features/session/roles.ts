@@ -228,6 +228,11 @@ export function canReadManagedFunds(role: string | null | undefined) {
   return role === roles.tenantAdmin || role === roles.complianceOfficer;
 }
 
+/** dealing-instructions.read: the applications and redemptions in the caller's scope (adviser-portal-fund-dealing UD12). */
+export function canReadDealingInstructions(role: string | null | undefined) {
+  return role === roles.tenantAdmin || role === roles.adviser || role === roles.complianceOfficer;
+}
+
 /** managed-funds.manage: every form and every action of the page of a fund (adviser-portal-managed-funds FU20, FU30). */
 export function canManageManagedFunds(role: string | null | undefined) {
   return role === roles.tenantAdmin;
