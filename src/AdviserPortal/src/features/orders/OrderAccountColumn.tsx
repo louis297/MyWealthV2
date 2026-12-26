@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { Account, AccountHolding } from "@/features/accounts/accountsApi";
 import type { OrderPreview } from "@/features/orders/ordersApi";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 import { formatMoney } from "@/shared/format/money";
 import { cn } from "cn";
 
@@ -20,16 +21,18 @@ function ColumnCard({ title, children }: { title: string; children?: ReactNode }
   );
 }
 
-/** adviser-portal-place-order PO11: the account, its Customer, the custody tag, the type and the currency. */
+/** adviser-portal-place-order PO11: the account, its Customer or its fund, the custody tag, the type and the currency. */
 export function AccountCard({ account }: { account: Account }) {
   return (
     <ColumnCard title="Account">
       <Link to={`/accounts/${account.id}`} className={recordLinkClass}>
         {account.name}
       </Link>
-      <Link to={`/customers/${account.customerId}`} className="break-words underline-offset-4 hover:underline">
-        {account.customerName}
-      </Link>
+      <OwnerCell row={account} customer={(customerId) => (
+        <Link to={`/customers/${customerId}`} className="break-words underline-offset-4 hover:underline">
+          {account.customerName}
+        </Link>
+      )} />
       <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
         <CustodyTag custodyMode={account.custodyMode} />
         <span>{`${account.type} · ${account.currency}`}</span>

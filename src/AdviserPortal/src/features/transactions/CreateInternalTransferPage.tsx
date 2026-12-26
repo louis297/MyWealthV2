@@ -14,6 +14,7 @@ import { toUtcIso } from "@/shared/time/instant";
 import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
 import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
+import { CustomersOnly } from "@/features/managedFunds/fundOfRecord";
 import { cn } from "cn";
 
 type ChosenCustomer = { id: string; name: string };
@@ -105,6 +106,9 @@ export function CreateInternalTransferPage() {
   }
 
   const from = source.data;
+  if (from.customerId === null) {
+    return <CustomersOnly />;
+  }
   const custodial = isCustodial(from);
   const candidates = accounts.data?.items ?? [];
   const destination = candidates.find((item) => item.id === toAccountId && ineligibleReason(item, from) === null);

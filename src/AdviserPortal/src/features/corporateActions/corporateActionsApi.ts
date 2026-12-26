@@ -72,8 +72,11 @@ export type CorporateAction = {
 export type CorporateActionEntitlement = {
   accountId: string;
   accountName: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   status: "Pending" | "Posted" | "NotApplied";
   reason: "NoHolding" | "TooSmall" | "NothingToPay" | null;
   quantityBefore: number | null;

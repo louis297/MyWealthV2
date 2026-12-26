@@ -14,6 +14,7 @@ import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecks
 import { adjustmentReasonLabel } from "@/features/transactions/ReverseTransactionButton";
 import { formatInstant } from "@/shared/time/instant";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 
 function AccountName({ id }: { id: string }) {
   const { data } = useGetAccountQuery(id);
@@ -50,7 +51,7 @@ export function AdjustmentRequestsTable({ items, compact = false }: { items: Adj
                 </TableCell>
                 {compact ? null : (
                   <TableCell>
-                    <CustomerName id={item.customerId} />
+                    <OwnerCell row={item} customer={(id) => <CustomerName id={id} />} />
                   </TableCell>
                 )}
                 {compact ? null : (

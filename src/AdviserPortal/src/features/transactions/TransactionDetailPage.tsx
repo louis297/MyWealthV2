@@ -25,6 +25,7 @@ import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 import { formatInstant } from "@/shared/time/instant";
 
 /**
@@ -243,9 +244,11 @@ export function TransactionDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
-                          {leg.customerName}
-                        </Link>
+                        <OwnerCell row={leg} customer={(customerId) => (
+                          <Link to={`/customers/${customerId}`} className={recordLinkClass}>
+                            {leg.customerName}
+                          </Link>
+                        )} />
                       </TableCell>
                       <TableCell>{leg.role}</TableCell>
                       <TableCell numeric>
@@ -297,9 +300,11 @@ export function TransactionDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
-                          {leg.customerName}
-                        </Link>
+                        <OwnerCell row={leg} customer={(customerId) => (
+                          <Link to={`/customers/${customerId}`} className={recordLinkClass}>
+                            {leg.customerName}
+                          </Link>
+                        )} />
                       </TableCell>
                       <TableCell>
                         <p>{leg.symbol}</p>

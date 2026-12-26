@@ -23,6 +23,7 @@ import { useGetAccountQuery, useGetAccountsQuery } from "@/features/accounts/acc
 import { useGetCustomerQuery, useGetCustomersQuery } from "@/features/customers/customersApi";
 import { NameSearchField, type NameSearchRow } from "@/features/transactions/NameSearchField";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 
 function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
@@ -60,14 +61,14 @@ function securityText(security: TransactionSecurity[], places: (code: string) =>
     .join(", ");
 }
 
-/** Distinct leg accounts and customers with their names, in leg order (names-not-ids B4). */
+/** Distinct leg accounts and owners with their names, in leg order (names-not-ids B4). An owner is a Customer or the fund
+ * of a fund account (adviser-portal-managed-funds FU36). */
 function legOwners(item: Transaction) {
   const legs = [...item.cash, ...item.security];
-  const distinct = (pairs: { id: string; name: string }[]) =>
-    [...new Map(pairs.map((pair) => [pair.id, pair])).values()];
+  const distinct = <T extends { id: string }>(pairs: T[]) => [...new Map(pairs.map((pair) => [pair.id, pair])).values()];
   return {
     accounts: distinct(legs.map((leg) => ({ id: leg.accountId, name: leg.accountName }))),
-    customers: distinct(legs.map((leg) => ({ id: leg.customerId, name: leg.customerName }))),
+    owners: distinct(legs.map((leg) => ({ id: leg.managedFundId ?? leg.customerId ?? "", leg }))),
   };
 }
 
@@ -217,10 +218,12 @@ export function TransactionsListPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          {owners.customers.map((customer) => (
-                            <Link key={customer.id} to={`/customers/${customer.id}`} className={recordLinkClass}>
-                              {customer.name}
-                            </Link>
+                          {owners.owners.map(({ id, leg }) => (
+                            <OwnerCell key={id} row={leg} customer={(customerId) => (
+                              <Link to={`/customers/${customerId}`} className={recordLinkClass}>
+                                {leg.customerName}
+                              </Link>
+                            )} />
                           ))}
                         </div>
                       </TableCell>

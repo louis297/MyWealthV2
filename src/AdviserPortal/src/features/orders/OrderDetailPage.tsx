@@ -29,6 +29,7 @@ import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { OrderStatus } from "@/features/orders/OrdersTable";
 import { TradeDocumentsList } from "@/features/reports/TradeDocuments";
 import { roles } from "@/features/session/roles";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -84,8 +85,8 @@ export function OrderDetailPage() {
             <DetailItem label="Status">
               <OrderStatus order={data} needsAttention={attention} />
             </DetailItem>
-            <DetailItem label="Customer">
-              <CustomerName id={data.customerId} />
+            <DetailItem label={data.managedFundId ? "Fund" : "Customer"}>
+              <OwnerCell row={data} customer={(customerId) => <CustomerName id={customerId} />} />
             </DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${data.accountId}`} className={recordLinkClass}>
@@ -108,7 +109,7 @@ export function OrderDetailPage() {
             </DetailItem>
             <DetailItem label="Placed">{`${formatInstant(data.placedAt)} by ${data.placedBy.name}`}</DetailItem>
             {data.memo ? <DetailItem label="Memo">{data.memo}</DetailItem> : null}
-            {data.adviceRecord ? (
+            {data.adviceRecord && data.customerId ? (
               <DetailItem label="Advice">
                 <Link to={recordRoute(data.customerId, data.adviceRecord.id)} className={recordLinkClass}>
                   {recordName(data.adviceRecord)}

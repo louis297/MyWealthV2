@@ -7,7 +7,10 @@ type PersonRef = { id: string; name: string };
 export type AdjustmentRequest = {
   id: string;
   accountId: string;
-  customerId: string;
+  customerId: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   reason: string;
   memo: string;
   reference: string | null;

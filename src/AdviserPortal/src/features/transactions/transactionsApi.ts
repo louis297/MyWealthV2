@@ -18,8 +18,11 @@ export type TransactionCash = {
   accountId: string;
   /** names-not-ids S1: the names as stored at the read. */
   accountName: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   /** `Principal`, `Fee` (trade-fees §8.1) or `Tax` (interest-run R34). */
   role: string;
   /** In the Account currency. */
@@ -53,8 +56,11 @@ export type TransactionSecurity = {
   accountId: string;
   /** names-not-ids S1: the names as stored at the read. */
   accountName: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   instrumentId: string;
   symbol: string;
   instrumentName: string;
