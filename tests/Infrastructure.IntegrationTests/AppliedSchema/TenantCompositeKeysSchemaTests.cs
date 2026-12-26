@@ -1302,9 +1302,59 @@ public class TenantCompositeKeysSchemaTests
         ("FK_UnitPricingSettings_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
             ManagedFundRow("{p}") + UnitPricingSettingsRow(fund: "@{p}_fund")),
         ("FK_UnitRegisterLines_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
-            ManagedFundRow("{p}") + UnitRegisterLineRow(fund: "@{p}_fund")),
+            OwnFundRow() + ManagedFundRow("{p}") + DealingInstructionRow() + UnitRegisterLineRow(fund: "@{p}_fund")),
         ("FK_UnitRegisterLines_Accounts_TenantId_AccountId", "Accounts",
-            ManagedFundRow("a") + UnitRegisterLineRow(account: "@{p}_brokerage")),
+            OwnFundRow() + DealingInstructionRow() + UnitRegisterLineRow(account: "@{p}_brokerage")),
+        ("FK_UnitRegisterLines_DealingInstructions_TenantId_DealingInstructionId", "DealingInstructions",
+            OwnFundRow() + ManagedFundRow("{p}")
+            + DealingInstructionRow("@{p}_tenant", "@{p}_fund", "@{p}_brokerage", "@{p}_adviser") + UnitRegisterLineRow()),
+        ("FK_UnitRegisterLines_Transactions_TenantId_TransactionId", "Transactions",
+            OwnFundRow() + DealingInstructionRow() + UnitRegisterLineRow(transaction: "@{p}_buy")),
+        ("FK_DealingInstructions_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + DealingInstructionRow(fund: "@{p}_fund")),
+        ("FK_DealingInstructions_Accounts_TenantId_AccountId", "Accounts",
+            OwnFundRow() + DealingInstructionRow(account: "@{p}_brokerage")),
+        ("FK_DealingInstructions_Users_TenantId_EnteredByUserId", "Users",
+            OwnFundRow() + DealingInstructionRow(enteredBy: "@{p}_adviser")),
+        ("FK_DealingInstructions_Users_TenantId_CancelledByUserId", "Users", OwnFundRow() + DealingInstructionRow() + """
+            UPDATE [DealingInstructions] SET [Status] = 2, [CancelledByUserId] = @{p}_adviser, [CancelledAt] = SYSDATETIMEOFFSET()
+            WHERE [Id] = @instruction;
+            """),
+        ("FK_DealingInstructions_Transactions_TenantId_TransactionId", "Transactions",
+            OwnFundRow() + DealingInstructionRow() + UnitRegisterLineRow() + Dealt("@{p}_buy", "NULL")),
+        ("FK_DealingInstructions_DealingSettlements_TenantId_DealingSettlementId", "DealingSettlements",
+            OwnFundRow() + ManagedFundRow("{p}") + DealingSettlementRow("@{p}_tenant", "@{p}_fund") + DealingInstructionRow() + UnitRegisterLineRow()
+            + Dealt("@a_buy", "@dsettlement")),
+        ("FK_DealingSettlements_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + DealingSettlementRow(fund: "@{p}_fund")),
+        ("FK_DealingSettlements_ClientMoneyAccounts_TenantId_ClientMoneyAccountId", "ClientMoneyAccounts",
+            OwnFundRow() + ClientMoney("@{p}_tenant", "pcma", "NZD") + DealingSettlementRow(clientMoney: "@pcma")),
+        ("FK_DealingSettlements_ClientMoneyAccounts_TenantId_FundBankAccountId", "ClientMoneyAccounts",
+            OwnFundRow() + ClientMoney("@{p}_tenant", "pcma", "NZD") + DealingSettlementRow(fundBank: "@pcma")),
+        ("FK_TransactionUnitDealingDetails_Transactions_TenantId_TransactionId", "Transactions",
+            OwnFundRow() + UnitDealingDetailRow("@{p}_buy", "@own_fund")),
+        ("FK_TransactionUnitDealingDetails_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + UnitDealingDetailRow("@a_buy", "@{p}_fund")),
+        ("FK_FundValuationLines_DealingSettlements_TenantId_DealingSettlementId", "DealingSettlements",
+            OwnUnitRows() + ManagedFundRow("{p}") + DealingSettlementRow("@{p}_tenant", "@{p}_fund") + """
+            INSERT INTO [FundValuationLines]
+                ([TenantId], [FundValuationId], [Kind], [AccountId], [DealingSettlementId], [Currency], [Amount], [Status], [Value])
+            VALUES (@a_tenant, @own_fvaluation, 2, @a_brokerage, @dsettlement, 'NZD', 5, 0, 5);
+            """),
+        ("FK_OutgoingPayments_DealingSettlements_TenantId_DealingSettlementId", "DealingSettlements",
+            ClientMoney("@a_tenant", "cma") + ManagedFundRow("{p}") + DealingSettlementRow("@{p}_tenant", "@{p}_fund") + """
+            INSERT INTO [OutgoingPayments]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [Kind], [InstructionPublicId], [DealingSettlementId], [Amount], [Currency], [Status], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @cma, N'simulator', 3, NEWID(), @dsettlement, 5, 'NZD', 0, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_BankStatementLines_DealingSettlements_TenantId_DealingSettlementId", "DealingSettlements",
+            ClientMoney("@a_tenant", "cma") + ManagedFundRow("{p}") + DealingSettlementRow("@{p}_tenant", "@{p}_fund") + """
+            INSERT INTO [BankStatementLines]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
+                 [ReceivedAt], [Status], [MatchMethod], [MatchedAt], [DealingSettlementId], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @cma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 1, 5, 'NZD',
+                    SYSDATETIMEOFFSET(), 1, 9, SYSDATETIMEOFFSET(), @dsettlement, SYSDATETIMEOFFSET(), N'test');
+            """),
         ("FK_UnitPrices_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
             OwnUnitRows() + ManagedFundRow("{p}") + UnitPriceRow(fund: "@{p}_fund")),
         ("FK_UnitPrices_FundValuations_TenantId_FundValuationId", "FundValuations",
@@ -1345,10 +1395,60 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
-    /// <summary>A register line of tenant <c>a</c> (script 0106).</summary>
-    private static string UnitRegisterLineRow(string fund = "@a_fund", string account = "@a_brokerage") => $"""
-        INSERT INTO [UnitRegisterLines] ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt])
-        VALUES (NEWID(), @a_tenant, {fund}, {account}, '2027-02-01', 0, 10, SYSDATETIMEOFFSET());
+    /// <summary>A register line of tenant <c>a</c> in <c>@uline</c>, for the instruction of <see cref="DealingInstructionRow"/>
+    /// (scripts 0106, 0107).</summary>
+    private static string UnitRegisterLineRow(
+        string fund = "@own_fund", string account = "@a_brokerage", string transaction = "@a_buy") => $"""
+        INSERT INTO [UnitRegisterLines]
+            ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt], [Reason], [DealingInstructionId], [TransactionId])
+        VALUES (NEWID(), @a_tenant, {fund}, {account}, '2027-02-01', 0, 10, SYSDATETIMEOFFSET(), 0, @instruction, {transaction});
+        DECLARE @uline bigint = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A fund of tenant <c>a</c> in <c>@own_fund</c>, beside the one a case makes with <see cref="ManagedFundRow"/>.</summary>
+    private static string OwnFundRow() => ManagedFundRow("a")
+        .Replace("N'Fund'", "N'Own fund'", StringComparison.Ordinal)
+        .Replace("@a_fund", "@own_fund", StringComparison.Ordinal);
+
+    /// <summary>An application that waits, in <c>@instruction</c> (script 0107).</summary>
+    private static string DealingInstructionRow(
+        string tenant = "@a_tenant", string fund = "@own_fund", string account = "@a_brokerage", string enteredBy = "@a_adviser") => $"""
+        INSERT INTO [DealingInstructions]
+            ([PublicId], [TenantId], [ManagedFundId], [AccountId], [Kind], [RequestedAmount], [PricingDay], [FirstPricingDay], [CutOffAt], [Status],
+             [EnteredByUserId], [EnteredAt], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, {account}, 0, 10, '2027-02-01', '2027-02-01', '2027-02-02T02:00:00Z', 0, {enteredBy},
+                SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+        DECLARE @instruction int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The instruction of <see cref="DealingInstructionRow"/> is dealt, on the line of
+    /// <see cref="UnitRegisterLineRow"/>.</summary>
+    private static string Dealt(string transaction, string settlement) => $"""
+        UPDATE [DealingInstructions]
+        SET [Status] = 1, [Units] = 10, [Price] = 1, [Amount] = 10, [DealtAt] = SYSDATETIMEOFFSET(), [TransactionId] = {transaction},
+            [UnitRegisterLineId] = @uline, [DealingSettlementId] = {settlement}
+        WHERE [Id] = @instruction;
+
+        """;
+
+    /// <summary>A dealing settlement in <c>@dsettlement</c> that failed for want of a bank account, so that it may name none
+    /// (script 0107).</summary>
+    private static string DealingSettlementRow(
+        string tenant = "@a_tenant", string fund = "@own_fund", string clientMoney = "NULL", string fundBank = "NULL") => $"""
+        INSERT INTO [DealingSettlements]
+            ([PublicId], [TenantId], [ManagedFundId], [PricingDay], [Direction], [Currency], [Amount], [ClientMoneyAccountId], [FundBankAccountId],
+             [Reference], [Status], [Failure], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, '2027-02-01', 0, 'NZD', 5, {clientMoney}, {fundBank}, 'DS-1', 3, 0, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @dsettlement int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A unit dealing detail of tenant <c>a</c> (script 0107).</summary>
+    private static string UnitDealingDetailRow(string transaction, string fund) => $"""
+        INSERT INTO [TransactionUnitDealingDetails] ([TransactionId], [TenantId], [ManagedFundId], [PricingDay], [UnitPrice], [Units])
+        VALUES ({transaction}, @a_tenant, {fund}, '2027-02-01', 1, 10);
 
         """;
 
@@ -2419,7 +2519,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
