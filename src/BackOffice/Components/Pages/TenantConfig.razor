@@ -205,6 +205,40 @@ else
     </EditForm>
 </MudPaper>
 
+@* back-office-managed-funds BO-F1. *@
+<MudText Typo="Typo.h5" Class="mt-8 mb-2">Managed funds</MudText>
+
+@if (managedFunds.Count == 0)
+{
+    <MudText>@ManagedFundText.NoFund</MudText>
+}
+else
+{
+    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+        <thead>
+            <tr><th>Name</th><th>Base currency</th><th>Status</th><th>Start day</th><th>Valued through</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var fund in managedFunds)
+        {
+            <tr data-managed-fund="@fund.Id">
+                <td><MudLink Href="@($"/tenants/{TenantId}/managed-funds/{fund.Id}")">@fund.Name</MudLink></td>
+                <td>@fund.BaseCurrency</td>
+                <td>@fund.Status</td>
+                <td>@LedgerText.Date(fund.StartDate)</td>
+                <td>@ManagedFundText.ValuedThrough(fund)</td>
+                <td>
+                    @if (ManagedFundText.Held(fund) is { } held)
+                    {
+                        <span class="mud-warning-text">@held</span>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+}
+
 <MudText Typo="Typo.h5" Class="mt-8 mb-2">Interest runs</MudText>
 
 @if (interestRuns.Count == 0)
@@ -372,6 +406,7 @@ else
     private readonly AdvisoryFeeRunForm advisoryFeeForm = new();
     private IReadOnlyDictionary<string, string> advisoryFeeErrors = new Dictionary<string, string>();
     private IReadOnlyList<SafekeepingAccountItem> safekeepingAccounts = [];
+    private IReadOnlyList<ManagedFundItem> managedFunds = [];
     private IReadOnlyList<CustodianConnectionItem> custodianConnections = [];
     private IReadOnlyDictionary<string, string> safekeepingErrors = new Dictionary<string, string>();
     private readonly SafekeepingAccountForm newSafekeeping = new();
@@ -414,6 +449,7 @@ else
                 .Order(StringComparer.Ordinal)
                 .ToList();
             safekeepingAccounts = await Api.ListSafekeepingAccountsAsync(TenantId);
+            managedFunds = await Api.ListManagedFundsAsync(TenantId);
             error = null;
         }
         catch (PlatformApiException exception)
