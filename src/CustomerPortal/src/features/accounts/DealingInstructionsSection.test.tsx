@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { accountId } from "@/test/advice";
+import { accountId, me } from "@/test/advice";
 import { dealt, instruction, redemption, renderUnits, shareHolding, type UnitWorld } from "@/test/units";
 
 const title = "Applications and redemptions";
@@ -149,5 +149,34 @@ describe("a dealt redemption whose money has not arrived (customer-portal-fund-u
       "Waiting for its price",
     ]);
     expect(outcomeOf(rows[0])).toMatchObject({ tone: "done", result: "9,245.5621 units at 1.0816, 10,000.00 NZD" });
+  });
+});
+
+describe("a rejected and a cancelled instruction (customer-portal-fund-units C147)", () => {
+  it("says why an instruction was not carried out, and that one was cancelled, with no result", async () => {
+    const { rows } = await sectionOf({
+      instructions: [
+        instruction({ status: "Rejected", rejectedReason: "NoUnits" }),
+        redemption({ status: "Rejected", rejectedReason: "NoUnits" }),
+        instruction({ id: "d-3", status: "Cancelled" }),
+      ],
+    });
+
+    expect(rows.map(outcomeOf)).toEqual([
+      { badge: "Not carried out", tone: "failed", status: "Not carried out The amount was too small for one unit.", result: "" },
+      { badge: "Not carried out", tone: "failed", status: "Not carried out The account held no units.", result: "" },
+      { badge: "Cancelled", tone: "neutral", status: "Cancelled", result: "" },
+    ]);
+  });
+
+  it("shows no name of a person and no memo, whatever the server sends", async () => {
+    const people = { enteredBy: { id: "p-1", name: "Avery Adviser" }, cancelledBy: { id: "p-1", name: "Avery Adviser" }, memo: "Agreed by phone" };
+    const { section } = await sectionOf({
+      instructions: [{ ...instruction({ status: "Cancelled" }), ...people }, { ...redemption({ status: "Rejected", rejectedReason: "NoUnits" }), ...people }],
+    });
+
+    for (const text of ["Avery Adviser", "Agreed by phone", me.name]) {
+      expect(section).not.toHaveTextContent(text);
+    }
   });
 });
