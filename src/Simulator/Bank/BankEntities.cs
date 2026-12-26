@@ -24,8 +24,9 @@ public sealed class BankAccount
     };
 }
 
-/// <summary>One line on a bank account (deposit-matching R41): a receipt, a payment out (withdrawals R53), the return
-/// of a payment (R54), a receipt sent back to its payer (bank-returns R13) or a recall of a receipt (R14).</summary>
+/// <summary>One line on a bank account (deposit-matching R41): a receipt, a payment out (withdrawals R53), the arrival of one
+/// from another account of the bank (fund-dealing R31), the return of a payment (R54), a receipt sent back to its payer
+/// (bank-returns R13) or a recall of a receipt (R14).</summary>
 public sealed class BankLine
 {
     public const int CreditDirection = 0;
@@ -88,6 +89,23 @@ public sealed class BankLine
         ValueDate = valueDate,
         PayerName = payment.PayeeName,
         PayerAccount = payment.PayeeAccountNumber,
+        Reference = payment.Reference,
+        PostedAt = postedAt,
+        AvailableAt = postedAt,
+        EndToEndId = payment.InstructionId
+    };
+
+    /// <summary>Fund-dealing R31: the same payment on the account that it pays, with the payer in the payer fields. The
+    /// instruction id is the end-to-end id of both lines.</summary>
+    public static BankLine PaymentArrival(string outsideId, BankPayment payment, BankAccount payer, int payeeAccountId, DateOnly valueDate, DateTimeOffset postedAt) => new()
+    {
+        OutsideId = outsideId,
+        BankAccountId = payeeAccountId,
+        Direction = CreditDirection,
+        Amount = payment.Amount,
+        ValueDate = valueDate,
+        PayerName = payer.Name,
+        PayerAccount = payer.AccountNumber,
         Reference = payment.Reference,
         PostedAt = postedAt,
         AvailableAt = postedAt,

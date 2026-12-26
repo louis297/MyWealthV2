@@ -348,8 +348,13 @@ public static class BankControlEndpoints
         var line = receipt is not null
             ? BankLine.ReceiptReturn(world.TakeLineOutsideId(), payment, receipt, valueDate, simulatorNow)
             : BankLine.Payment(world.TakeLineOutsideId(), payment, valueDate, simulatorNow);
+        // Fund-dealing R31: it arrives on the payee's account of this bank.
+        var payer = await db.BankAccounts.AsNoTracking().SingleAsync(row => row.Id == payment.BankAccountId, http.RequestAborted);
+        var arrival = await BankTransfers.PayeeAccountIdAsync(db, payment, payer, http.RequestAborted) is int payeeId
+            ? BankLine.PaymentArrival(world.TakeLineOutsideId(), payment, payer, payeeId, valueDate, simulatorNow)
+            : null;
         return await SaveWithLineAsync(db, http, world, realNow, line, ControlActions.BankPaymentExecuted, new { paymentId },
-            payment, () => payment.Executed(line.Id));
+            payment, () => payment.Executed(line.Id), arrival);
     }
 
     /// <summary>Bank-returns R14: the payer's bank takes back a receipt, as a debit line that names it, available
@@ -442,11 +447,16 @@ public static class BankControlEndpoints
         var world = await db.Worlds.SingleAsync(http.RequestAborted);
         var realNow = time.GetUtcNow();
         var simulatorNow = world.Now(realNow);
+        var valueDate = DateOnly.FromDateTime(simulatorNow.UtcDateTime);
         var line = BankLine.PaymentReturn(
-            world.TakeLineOutsideId(), payment, debitLineId, reason, DateOnly.FromDateTime(simulatorNow.UtcDateTime),
-            simulatorNow, simulatorNow + availableAfter.Value);
+            world.TakeLineOutsideId(), payment, debitLineId, reason, valueDate, simulatorNow, simulatorNow + availableAfter.Value);
+        // Fund-dealing R31: the money leaves the payee's account of this bank again.
+        var payer = await db.BankAccounts.AsNoTracking().SingleAsync(row => row.Id == payment.BankAccountId, http.RequestAborted);
+        var taken = await BankTransfers.ArrivalAsync(db, payment, payer, http.RequestAborted) is { } arrival
+            ? BankLine.Recall(world.TakeLineOutsideId(), arrival, reason, valueDate, simulatorNow, simulatorNow + availableAfter.Value)
+            : null;
         return await SaveWithLineAsync(db, http, world, realNow, line, ControlActions.BankPaymentReturned,
-            new { paymentId, reason, body.AvailableAfter }, payment, () => payment.Returned(line.Id));
+            new { paymentId, reason, body.AvailableAfter }, payment, () => payment.Returned(line.Id), taken);
     }
 
     /// <summary>Withdrawals R55: the payments, newest first, with the lines they caused.</summary>
@@ -482,8 +492,9 @@ public static class BankControlEndpoints
         return Results.Ok(new PaymentPage(items, number, size, total));
     }
 
-    /// <summary>Adds <paramref name="line"/>, links it with <paramref name="link"/> and logs the action, in one
-    /// transaction. A concurrent write on the world row is 409.</summary>
+    /// <summary>Adds <paramref name="line"/>, and <paramref name="onOtherAccount"/> when the payment also moves the payee's account
+    /// of this bank, links the first with <paramref name="link"/> and logs the action, in one transaction. A concurrent write on
+    /// the world row is 409.</summary>
     private static async Task<IResult> SaveWithLineAsync(
         SimulatorDbContext db,
         HttpContext http,
@@ -493,7 +504,8 @@ public static class BankControlEndpoints
         string action,
         object detail,
         BankPayment payment,
-        Action link)
+        Action link,
+        BankLine? onOtherAccount = null)
     {
         try
         {
@@ -501,6 +513,11 @@ public static class BankControlEndpoints
             {
                 await using var transaction = await db.Database.BeginTransactionAsync(http.RequestAborted);
                 db.BankLines.Add(line);
+                if (onOtherAccount is not null)
+                {
+                    db.BankLines.Add(onOtherAccount);
+                }
+
                 Log(db, http, world, realNow, action, detail);
                 await db.SaveChangesAsync(http.RequestAborted);
                 link();
