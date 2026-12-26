@@ -700,7 +700,10 @@ export function AccountDetailPage() {
                           <TradeDocumentLink name="Cancellation notice" document={row.execution.documents?.cancellation} />
                         ) : null}
                         {row.unitDealing ? (
-                          <p className="text-muted-foreground text-xs">{`Pricing day ${row.unitDealing.pricingDay}`}</p>
+                          <>
+                            <p className="text-muted-foreground text-xs">{`Pricing day ${row.unitDealing.pricingDay}`}</p>
+                            <TradeDocumentLink name="Unit confirmation" document={row.unitDealing.documents.confirmation} />
+                          </>
                         ) : null}
                         {row.type === "TransferIn" && row.bankReceipt ? (
                           <p className="text-muted-foreground text-xs">{`Value date ${row.bankReceipt.valueDate}`}</p>

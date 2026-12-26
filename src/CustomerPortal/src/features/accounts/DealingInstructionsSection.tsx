@@ -2,6 +2,7 @@ import { Muted, Section, StatusBadge, type StatusTone } from "@/components/porta
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type DealingInstruction, useGetAccountDealingInstructionsQuery } from "@/features/accounts/accountsApi";
+import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
 import { formatUnits } from "@/features/accounts/unitFormat";
 import { formatMoney, formatNumber } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -47,7 +48,7 @@ function resultOf({ status, units, price, amount, currency }: DealingInstruction
     : null;
 }
 
-/** customer-portal-fund-units C144 to C147: the Customer's applications for units and redemptions on an account held on the
+/** customer-portal-fund-units C144 to C147, C150: the Customer's applications for units and redemptions on an account held on the
  * platform. Nothing is drawn when there are none, or when the read failed (C151). */
 export function DealingInstructionsSection({ accountId }: { accountId: string }) {
   const { data } = useGetAccountDealingInstructionsQuery(accountId);
@@ -90,7 +91,12 @@ export function DealingInstructionsSection({ accountId }: { accountId: string })
                       <StatusBadge status={word} tone={tone} />
                       {note ? <p className="text-muted-foreground text-xs whitespace-normal">{note}</p> : null}
                     </TableCell>
-                    <TableCell>{resultOf(item)}</TableCell>
+                    <TableCell>
+                      {resultOf(item)}
+                      {item.status === "Dealt" ? (
+                        <TradeDocumentLink name="Unit confirmation" document={item.documents.confirmation} />
+                      ) : null}
+                    </TableCell>
                   </TableRow>
                 );
               })}
