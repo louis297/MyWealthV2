@@ -16,17 +16,27 @@ function askedFor({ form, requestedAmount, requestedUnits, currency }: DealingIn
   return form === "Units" ? `${formatUnits(requestedUnits ?? 0)} units` : formatMoney(requestedAmount ?? 0, currency);
 }
 
-/** C145, C146: the word of a status for the Customer, what it asks of them, and a sentence that follows the word. */
-function statusOf({ kind, status, settled }: DealingInstruction): { word: string; tone: StatusTone; note?: string } {
-  switch (status) {
+/** C147: the words of a reason, the only one of fund-dealing R17. */
+function reasonOf({ kind, rejectedReason }: DealingInstruction) {
+  if (rejectedReason !== "NoUnits") {
+    return undefined;
+  }
+  return kind === "Application" ? "The amount was too small for one unit." : "The account held no units.";
+}
+
+/** C145 to C147: the word of a status for the Customer, what it asks of them, and a sentence that follows the word. */
+function statusOf(item: DealingInstruction): { word: string; tone: StatusTone; note?: string } {
+  switch (item.status) {
     case "Waiting":
       return { word: "Waiting for its price", tone: "progress" };
     case "Dealt":
-      return kind === "Redemption" && !settled
+      return item.kind === "Redemption" && !item.settled
         ? { word: "Done.", tone: "done", note: "The money can be withdrawn once the fund has paid it." }
         : { word: "Done", tone: "done" };
+    case "Rejected":
+      return { word: "Not carried out", tone: "failed", note: reasonOf(item) };
     default:
-      return { word: status, tone: "neutral" };
+      return { word: item.status, tone: "neutral" };
   }
 }
 
