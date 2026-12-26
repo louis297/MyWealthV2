@@ -55,6 +55,7 @@ import {
 import { shortDay } from "@/features/orders/orderLabels";
 import { rateLine } from "@/features/transactions/fxFormat";
 import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
+import { typeWords } from "@/features/transactions/transactionTypes";
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
 import { formatAmount, formatMoney, sumAmounts } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
@@ -696,7 +697,7 @@ export function AccountActivityTab() {
                   <TableCell>
                     {/* names-not-ids Decision 6: a Transaction is linked by its type. */}
                     <Link to={`/transactions/${item.id}`} className={recordLinkClass}>
-                      {item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}
+                      {item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : typeWords(item.type)}
                     </Link>
                   </TableCell>
                   <TableCell>

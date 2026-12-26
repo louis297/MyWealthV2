@@ -151,7 +151,7 @@ export function StatementLinesListPage() {
                       <TableCell>
                         <StatusBadge status={statusLabel(item.status)} tone={statementLineStatusTone(item.status)} />
                       </TableCell>
-                      <TableCell>{item.status === "Unmatched" ? reasonLabel(item.unmatchedReason) : ""}</TableCell>
+                      <TableCell>{item.status === "Unmatched" ? reasonLabel(item.unmatchedReason, item.reference) : ""}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

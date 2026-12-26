@@ -26,6 +26,7 @@ import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
 import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
+import { UnitDealingBlock } from "@/features/unitDealing/UnitDealingBlock";
 import { formatInstant } from "@/shared/time/instant";
 
 /**
@@ -193,6 +194,7 @@ export function TransactionDetailPage() {
               </Section>
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
+            {data.unitDealing ? <UnitDealingBlock deal={data.unitDealing} currency={data.cash[0]?.currency} /> : null}
             {data.advisoryFee ? <AdvisoryFeeCollectionBlock transaction={data} places={places} /> : null}
             {/* external-income D113: a hand Interest with tax has no interest detail. */}
             {!data.interest && data.type === "Interest" && data.cash.some((leg) => leg.role === "Tax")

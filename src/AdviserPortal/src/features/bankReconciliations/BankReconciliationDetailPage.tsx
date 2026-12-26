@@ -126,6 +126,12 @@ export function BankReconciliationDetailPage() {
             {`Open trade settlements: ${run.openSettlements.count}, net ${amount(run.openSettlements.amount)}`}
           </p>
         ) : null}
+        {run.openDealingSettlements && run.openDealingSettlements.count > 0 ? (
+          // adviser-portal-fund-dealing UD28.
+          <p className="text-sm">
+            {`Open dealing settlements: ${run.openDealingSettlements.count}, ${amount(run.openDealingSettlements.amount)}`}
+          </p>
+        ) : null}
       </Section>
     </Page>
   );

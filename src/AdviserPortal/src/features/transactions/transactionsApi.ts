@@ -131,6 +131,19 @@ export type Transaction = {
   ledgerReplay?: { restatedLegs: number } | null;
   /** advisory-fee-collection R29: the charge behind a `Fee` of kind `Advisory`; otherwise null. */
   advisoryFee?: TransactionAdvisoryFee | null;
+  /** fund-dealing R45: the deal behind a `UnitIssue` or a `UnitCancellation`; otherwise null. */
+  unitDealing?: TransactionUnitDealing | null;
+};
+
+/** fund-dealing R45. */
+export type TransactionUnitDealing = {
+  managedFundId: string;
+  managedFundName: string;
+  dealingInstructionId: string;
+  pricingDay: string;
+  unitPrice: number;
+  units: number;
+  documents: { confirmation: { executionId: string; status: string } | null };
 };
 
 /** advisory-fee-collection R29. */

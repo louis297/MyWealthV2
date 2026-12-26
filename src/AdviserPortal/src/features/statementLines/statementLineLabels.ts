@@ -26,8 +26,13 @@ export function statementLineStatusTone(status: string): StatusTone {
   }
 }
 
-/** D34: the reason labels of an unmatched receipt. */
-export function reasonLabel(reason: string | null | undefined) {
+/** fund-dealing R28: whether a line names a dealing settlement. The platform's reference of one starts with `DS-`. */
+export const namesDealingSettlement = (reference: string | null | undefined) => /^\s*DS-/i.test(reference ?? "");
+
+/** D34: the reason labels of an unmatched receipt. `SettlementMismatch` is one code for a trade settlement and a dealing
+ * settlement, which the reference of the line tells apart (adviser-portal-fund-dealing UD28); `undefined` is a line with no
+ * reference read. */
+export function reasonLabel(reason: string | null | undefined, reference?: string | null) {
   switch (reason) {
     case "NoReference":
       return "No valid reference";
@@ -59,7 +64,11 @@ export function reasonLabel(reason: string | null | undefined) {
     case "AccountClosing":
       return "Account being closed";
     case "SettlementMismatch":
-      return "Does not match the trade settlement";
+      return reference === undefined
+        ? "Does not match the settlement it names"
+        : namesDealingSettlement(reference)
+          ? "The amount is not that of the dealing settlement it names"
+          : "Does not match the trade settlement";
     case "DividendMismatch":
       return "Names a dividend but does not fit it";
     // adviser-portal-managed-funds FU39: managed-funds R22, fund-units R46.
@@ -72,8 +81,9 @@ export function reasonLabel(reason: string | null | undefined) {
   }
 }
 
-/** D78: what a TenantAdmin does with a receipt that does not match its trade settlement. */
-export const settlementMismatchSentence = "Return it to the broker, or ignore it with a note.";
+/** D78: what a TenantAdmin does with a receipt that does not match its trade settlement or its dealing settlement. */
+export const settlementMismatchSentence = (reference: string | null) =>
+  `Return it to the ${namesDealingSettlement(reference) ? "payer" : "broker"}, or ignore it with a note.`;
 
 /** D35: the label of the last action. */
 export function actionLabel(action: string) {
@@ -126,6 +136,9 @@ export function methodLabel(method: string) {
       return "Recalled by the payer's bank";
     case "Settlement":
       return "Trade settlement";
+    // adviser-portal-fund-dealing UD28.
+    case "DealingSettlement":
+      return "Dealing settlement";
     case "Migration":
       return "Migration batch";
     case "Dividend":

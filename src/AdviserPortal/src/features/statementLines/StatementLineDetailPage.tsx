@@ -38,8 +38,8 @@ export const adjustSentence = "Correct the account with an adjustment, then igno
 
 /** D50: a match the platform made for a payment, a returned payment or a recall is undone only by its flow. */
 // dividends D98: a receipt matched to a dividend offers no action either; nor does the interest of a fund's bank
-// (managed-funds R23).
-const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest"];
+// (managed-funds R23), nor does the money of a dealing settlement (adviser-portal-fund-dealing UD28).
+const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest", "DealingSettlement"];
 
 /** D35, D50: one bank statement line with its match, its last action and the actions its status allows (R23,
  * bank-returns R9). */
@@ -170,7 +170,7 @@ export function StatementLineDetailPage() {
               ) : null}
             </DetailItem>
             {line.status === "Unmatched" || line.unmatchedReason ? (
-              <DetailItem label="Reason">{reasonLabel(line.unmatchedReason)}</DetailItem>
+              <DetailItem label="Reason">{reasonLabel(line.unmatchedReason, line.reference)}</DetailItem>
             ) : null}
             <DetailItem label="Amount">{formatMoney(line.amount, line.currency, places)}</DetailItem>
             <DetailItem label="Direction">{line.direction}</DetailItem>
@@ -211,11 +211,22 @@ export function StatementLineDetailPage() {
                 <Link to={`/trade-settlements/${line.tradeSettlementId}`} className={recordLinkClass}>Trade settlement</Link>
               </DetailItem>
             ) : null}
+            {line.dealingSettlementId && line.dealingSettlementFundId ? (
+              // adviser-portal-fund-dealing UD28.
+              <DetailItem label="Dealing settlement">
+                <Link
+                  to={`/managed-funds/${line.dealingSettlementFundId}/dealing/settlements/${line.dealingSettlementId}`}
+                  className={recordLinkClass}
+                >
+                  Dealing settlement
+                </Link>
+              </DetailItem>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>
       {line.status === "Unmatched" && line.unmatchedReason === "SettlementMismatch" ? (
-        <p className="text-sm">{settlementMismatchSentence}</p>
+        <p className="text-sm">{settlementMismatchSentence(line.reference)}</p>
       ) : null}
       {line.status === "Unmatched" && line.unmatchedReason === "RecallNotCovered" ? (
         <p className="text-sm">

@@ -342,7 +342,9 @@ describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-
   });
 
   it.each(["apply", "redeem"])("shows /forbidden on the form %s of an account", async (form) => {
-    renderPortal(officer(), appRoutes, `/accounts/${officerWorld.custodialId}/${form}`, world);
+    // The gate stands under the header of the account, so the account is read first.
+    const me = officerWorld.officer();
+    renderPortal(me, appRoutes, `/accounts/${officerWorld.custodialId}/${form}`, officerWorld.signedIn(me));
 
     expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
   });

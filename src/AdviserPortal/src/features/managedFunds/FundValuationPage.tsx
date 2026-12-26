@@ -26,10 +26,10 @@ const lineStatusWords: Record<string, string> = {
   StaleRate: "The exchange rate is too old",
 };
 
-type LineProps = { line: FundValuationLine; day: string; amount: (value: number, currency: string) => string };
+type LineProps = { line: FundValuationLine; day: string; base: string; amount: (value: number, currency: string) => string };
 
 /** What a line is, with the detail of its kind under it (FU13). */
-function What({ line, day, amount }: LineProps) {
+function What({ line, day, base, amount }: LineProps) {
   const details: ReactNode[] = [];
   let what: ReactNode = kindWords[line.kind] ?? line.kind;
   if (line.kind === "Account" && line.accountId) {
@@ -44,6 +44,12 @@ function What({ line, day, amount }: LineProps) {
       `Gross ${amount(line.grossAmount ?? 0, line.currency)}, foreign tax ${amount(line.foreignTax ?? 0, line.currency)}`,
       <Link to={`/corporate-actions/${line.corporateActionId}`} className={recordLinkClass}>Corporate action</Link>,
     );
+  } else if (line.dealingSettlementId) {
+    // adviser-portal-fund-dealing UD27: the money of the applications or of the redemptions of a pricing day.
+    details.push(
+      `Pricing day ${line.pricingDay}`,
+      <Link to={`${base}/dealing/settlements/${line.dealingSettlementId}`} className={recordLinkClass}>Dealing settlement</Link>,
+    );
   }
   return (
     <>
@@ -57,6 +63,7 @@ function What({ line, day, amount }: LineProps) {
 
 function Lines({ title, lines, day, baseCurrency }: { title: string; lines: FundValuationLine[]; day: string; baseCurrency: string }) {
   const { amount } = useMoney();
+  const { base } = useFundPage();
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
@@ -75,7 +82,7 @@ function Lines({ title, lines, day, baseCurrency }: { title: string; lines: Fund
             {lines.map((line, index) => (
               <TableRow key={index}>
                 <TableCell className="min-w-56 whitespace-normal">
-                  <What line={line} day={day} amount={amount} />
+                  <What line={line} day={day} base={base} amount={amount} />
                 </TableCell>
                 <TableCell>{line.currency}</TableCell>
                 <TableCell numeric>{amount(line.amount, line.currency)}</TableCell>

@@ -1,4 +1,5 @@
 import type { LedgerFigure } from "@/features/ledgerCheck/ledgerApi";
+import { typeWords } from "@/features/transactions/transactionTypes";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
 /** adviser-portal-ledger-check "Numbers, dates and times" and "Messages". */
@@ -79,10 +80,8 @@ export function readLine(readAt: string, checked: { holdings: number; accounts: 
     counted(checked.unitRegisters, "unit register")} checked.`;
 }
 
-/** The label the transactions list shows for a type: the type as it is. */
-export function typeLabel(type: string) {
-  return type;
-}
+/** The label the transactions list shows for a type: the type as it is, or its words (adviser-portal-fund-dealing UD25). */
+export const typeLabel = typeWords;
 
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

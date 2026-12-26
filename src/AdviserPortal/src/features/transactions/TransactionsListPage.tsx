@@ -21,6 +21,7 @@ import { Pager } from "@/shared/components/Pager";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useGetAccountQuery, useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { useGetCustomerQuery, useGetCustomersQuery } from "@/features/customers/customersApi";
+import { typeWords } from "@/features/transactions/transactionTypes";
 import { NameSearchField, type NameSearchRow } from "@/features/transactions/NameSearchField";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
@@ -201,7 +202,7 @@ export function TransactionsListPage() {
                     <TableRow key={item.id}>
                       <TableCell>
                         <Link to={`/transactions/${item.id}`} className={recordLinkClass}>
-                          {item.corporateAction || item.dividend || item.advisoryFee ? transactionTypeLabel(item) : item.type}
+                          {item.corporateAction || item.dividend || item.advisoryFee ? transactionTypeLabel(item) : typeWords(item.type)}
                         </Link>
                       </TableCell>
                       <TableCell>
