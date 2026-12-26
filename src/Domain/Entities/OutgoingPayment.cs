@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.ManagedFunds;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -34,6 +36,10 @@ public class OutgoingPayment : BaseAuditableEntity
     /// <summary>The trade settlement whose net it pays to the broker; set only on a
     /// <see cref="OutgoingPaymentKind.TradeSettlement"/> (trade-settlement R12).</summary>
     public int? TradeSettlementId { get; private set; }
+
+    /// <summary>The dealing settlement whose money it moves; set only on a
+    /// <see cref="OutgoingPaymentKind.DealingSettlement"/> (fund-dealing R24, R25).</summary>
+    public int? DealingSettlementId { get; private set; }
 
     public decimal Amount { get; private set; }
 
@@ -159,6 +165,11 @@ public class OutgoingPayment : BaseAuditableEntity
             PublicId = publicId
         };
     }
+
+    /// <summary>Fund-dealing R24, R25: the money of a dealing settlement, <c>Pending</c>, from the bank account that pays it,
+    /// with its own PublicId as the instruction id and the settlement's reference. No person approves it.</summary>
+    public static OutgoingPayment ForDealingSettlement(DealingSettlement settlement, ClientMoneyAccount payingAccount) =>
+        throw new NotImplementedException();
 
     /// <summary>R32: an attempt is recorded and committed before the call.</summary>
     public void RecordAttempt(DateTimeOffset at)

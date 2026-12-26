@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
@@ -32,6 +33,11 @@ public class OutgoingPaymentConfiguration : IEntityTypeConfiguration<OutgoingPay
         builder.HasOne<TradeSettlement>()
             .WithMany()
             .HasForeignKey(row => row.TradeSettlementId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DealingSettlement>()
+            .WithMany()
+            .HasForeignKey(row => row.DealingSettlementId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Currency>()

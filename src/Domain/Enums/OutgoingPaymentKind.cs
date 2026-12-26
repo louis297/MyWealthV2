@@ -10,5 +10,9 @@ public enum OutgoingPaymentKind
     ReceiptReturn = 1,
 
     /// <summary>The firm's net of a trade settlement, paid to the broker (trade-settlement R12).</summary>
-    TradeSettlement = 2
+    TradeSettlement = 2,
+
+    /// <summary>The money of the applications or of the redemptions of a pricing day, paid between the bank account of the
+    /// Customers and that of a managed fund (fund-dealing R24, R25).</summary>
+    DealingSettlement = 3
 }

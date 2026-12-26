@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.ManagedFunds;
 using NUnit.Framework;
@@ -199,5 +200,41 @@ public class DealingSettlementTests
         settlement.MarkReceived(Later);
         Should.Throw<DealingSettlementStatusException>(() => settlement.StartPayment(OfCustomers(), OfFund()))
             .Message.ShouldBe("This settlement is Completed and cannot be paid again.");
+    }
+
+    /// <summary>R24, R25: <c>Pending</c>, from the bank account that pays, with a new instruction id and the reference.</summary>
+    [Test]
+    public void ItsPayment_IsMadeFromTheSideThatPays_WithTheReference()
+    {
+        var applications = Saved(Applications());
+        var redemptions = Saved(Redemptions());
+        redemptions.StartPayment(OfCustomers(), OfFund());
+
+        foreach (var (settlement, payer) in new[] { (applications, OfCustomers()), (redemptions, OfFund()) })
+        {
+            var payment = OutgoingPayment.ForDealingSettlement(settlement, payer);
+
+            (payment.TenantId, payment.ClientMoneyAccountId, payment.Connection, payment.Kind, payment.DealingSettlementId)
+                .ShouldBe((DealingFixtures.TenantId, payer.Id, payer.BankConnection, OutgoingPaymentKind.DealingSettlement, settlement.Id));
+            (payment.WithdrawalId, payment.ReturnOfLineId, payment.TradeSettlementId).ShouldBe((null, null, null));
+            (payment.Amount, payment.Currency, payment.Reference, payment.Status)
+                .ShouldBe((settlement.Amount, "NZD", settlement.Reference, OutgoingPaymentStatus.Pending));
+            payment.InstructionPublicId.ShouldBe(payment.PublicId);
+            payment.PublicId.ShouldNotBe(settlement.PublicId);
+        }
+    }
+
+    [Test]
+    public void OnlyASettlementThatAwaitsItsPayment_IsPaid_AndFromItsOwnBankAccount()
+    {
+        Should.Throw<DomainException>(() => OutgoingPayment.ForDealingSettlement(Applications(), OfCustomers()));
+        Should.Throw<DomainException>(() => OutgoingPayment.ForDealingSettlement(Saved(Applications()), OfFund()));
+        Should.Throw<DomainException>(() => OutgoingPayment.ForDealingSettlement(Saved(Redemptions()), OfFund()));
+    }
+
+    private static DealingSettlement Saved(DealingSettlement settlement)
+    {
+        settlement.Id = 60;
+        return settlement;
     }
 }
