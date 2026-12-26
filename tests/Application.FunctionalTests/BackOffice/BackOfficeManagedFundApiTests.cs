@@ -108,6 +108,44 @@ public partial class BackOfficeApiTests
         ]);
     }
 
+    /// <summary>BO-F5: the calls of BO30 under the routes of the fund.</summary>
+    [Test]
+    public async Task FundSafekeepingAccountCalls_UseTheRoutesOfTheFund_AndSendTheRowVersion()
+    {
+        var rowId = Guid.Parse("88888888-8888-8888-8888-8888888888c1");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{rowId}}","managedFundId":"{{ManagedFundId}}","currency":"USD","custodianName":"Harbour Custody","accountName":"North Balanced Fund","accountNumber":"SIM-NBF-CUST-USD","custodianConnection":"simulator","isActive":true,"custodianFeed":{"lastSucceededAt":"2027-05-20T02:01:07Z","lastFailedAt":null,"lastFailure":null,"positionsAt":"2027-05-20T02:00:00Z"},"rowVersion":"rv1"}],"page":1,"pageSize":100,"totalCount":1}
+            """);
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{rowId}}"}""");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var listed = await platform.ListFundSafekeepingAccountsAsync(TenantId, ManagedFundId);
+        var created = await platform.CreateFundSafekeepingAccountAsync(
+            TenantId, ManagedFundId, "USD", "Harbour Custody", "North Balanced Fund", "SIM-NBF-CUST-USD", "simulator");
+        await platform.DisableFundSafekeepingAccountAsync(TenantId, ManagedFundId, rowId, "rv1");
+        await platform.EnableFundSafekeepingAccountAsync(TenantId, ManagedFundId, rowId, "rv2");
+
+        Calls(api).ShouldBe([
+            $"GET /tenants/{TenantId}/managed-funds/{ManagedFundId}/safekeeping-accounts?pageSize=100",
+            $"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/safekeeping-accounts",
+            $"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/safekeeping-accounts/{rowId}/disable",
+            $"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/safekeeping-accounts/{rowId}/enable"
+        ]);
+        var row = listed.ShouldHaveSingleItem();
+        (row.Id, row.Currency, row.CustodianName, row.CustodianConnection, row.RowVersion).ShouldBe((rowId, "USD", "Harbour Custody", "simulator", "rv1"));
+        row.CustodianFeed.ShouldNotBeNull().PositionsAt.ShouldBe(new DateTimeOffset(2027, 5, 20, 2, 0, 0, TimeSpan.Zero));
+        created.ShouldBe(rowId);
+        Members(api.Requests[1]).ShouldBe([
+            ("currency", "USD"), ("custodianName", "Harbour Custody"), ("accountName", "North Balanced Fund"),
+            ("accountNumber", "SIM-NBF-CUST-USD"), ("custodianConnection", "simulator")
+        ]);
+        Members(api.Requests[2]).ShouldBe([("rowVersion", "rv1")]);
+        Members(api.Requests[3]).ShouldBe([("rowVersion", "rv2")]);
+    }
+
     /// <summary>BO-F6: the four fields of a new account, and the <c>rowVersion</c> of a row.</summary>
     [Test]
     public async Task FirmBankAccountCalls_UseTheTenantRoutes_AndSendTheRowVersion()

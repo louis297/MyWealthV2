@@ -172,6 +172,28 @@ public interface IPlatformApi
 
     Task EnableFundBankAccountAsync(Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
+    /// <summary>The safekeeping accounts of a managed fund, with the feed of each (back-office-managed-funds BO-F5).</summary>
+    Task<IReadOnlyList<SafekeepingAccountItem>> ListFundSafekeepingAccountsAsync(
+        Guid tenantId,
+        Guid fundId,
+        CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateFundSafekeepingAccountAsync(
+        Guid tenantId,
+        Guid fundId,
+        string currency,
+        string custodianName,
+        string accountName,
+        string accountNumber,
+        string custodianConnection,
+        CancellationToken cancellationToken = default);
+
+    Task DisableFundSafekeepingAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableFundSafekeepingAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
     Task<Guid> CreateSafekeepingAccountAsync(
         Guid tenantId,
         string currency,

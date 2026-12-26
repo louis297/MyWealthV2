@@ -31,6 +31,8 @@ public partial class BackOfficePageTests
     private static readonly Guid FundBankNzdId = Guid.Parse("88888888-8888-8888-8888-8888888888b1");
     private static readonly Guid FundBankAudId = Guid.Parse("88888888-8888-8888-8888-8888888888b2");
     private static readonly Guid FundBankUsdId = Guid.Parse("88888888-8888-8888-8888-8888888888b3");
+    private static readonly Guid FundCustodyUsdId = Guid.Parse("88888888-8888-8888-8888-8888888888c1");
+    private static readonly Guid FundCustodyNzdId = Guid.Parse("88888888-8888-8888-8888-8888888888c2");
     private static readonly Guid FundRecordId = Guid.Parse("abababab-0000-0000-0000-0000000000f0");
 
     private static readonly LedgerAccountRef FundAccount = new(
@@ -300,6 +302,7 @@ public partial class BackOfficePageTests
         }
 
         _api.FundBankAccountLists.ShouldNotContain((TenantId, BalancedFundId));
+        _api.FundSafekeepingLists.ShouldNotContain((TenantId, BalancedFundId));
     }
 
     /// <summary>BO-F3: the bank accounts of the fund, with the connection and the statement of each.</summary>
@@ -443,6 +446,113 @@ public partial class BackOfficePageTests
         {
             _api.BankConnections = [new("simulator", "Simulator")];
         }
+    }
+
+    /// <summary>BO-F5: the safekeeping accounts of the fund, with the feed and the time of the positions of each.</summary>
+    [Test]
+    public async Task ManagedFund_ListsItsSafekeepingAccounts_WithTheirFeedAndPositions()
+    {
+        var section = SafekeepingSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}"));
+
+        section.ShouldContain(
+            "The account at a custodian in which the securities of this fund are held. It is not the firm's safekeeping account.");
+        Headers(section).ShouldBe(["Currency", "Custodian", "Account name", "Account number", "Connection", "Feed", "Positions as at", "Active", ""]);
+        Cells(section, $"data-fund-safekeeping-account=\"{FundCustodyUsdId}\"").ShouldBe(
+            ["USD", "Harbour Custody", "North Balanced Fund", "SIM-NBF-CUST-USD", "simulator", "Read 2027-05-20 02:01 UTC", "2027-05-20 02:00 UTC",
+                "Yes", "Disable"]);
+        Cells(section, $"data-fund-safekeeping-account=\"{FundCustodyNzdId}\"").ShouldBe(
+            ["NZD", "Old Custody", "North Balanced Fund NZD", "OLD-NBF-CUST-NZD", "simulator",
+                "Failing since 2027-05-20 03:05 UTC: The custodian does not know this account", "—", "No", "Enable"]);
+
+        var none = SafekeepingSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{CashFundId}"));
+        none.ShouldContain("No fund safekeeping accounts.");
+        none.ShouldNotContain("<table");
+    }
+
+    /// <summary>BO-F5: each write goes to the routes of the fund, and the table is read again.</summary>
+    [Test]
+    public async Task ManagedFund_AddsDisablesAndEnablesASafekeepingAccount_AndReadsTheTableAgain()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+        Labels(AddForm(SafekeepingSection(await page.MarkupAsync()), "safekeeping")).ShouldBe(
+            ["Currency", "Custodian name", "Account name", "Account number", "Custodian connection"]);
+        _api.FundWrites.Clear();
+        var before = _api.FundSafekeepingLists.Count;
+
+        await page.FillAsync("Add fund safekeeping account", "Custodian name", "New Custody");
+        await page.FillAsync("Add fund safekeeping account", "Account name", "New name");
+        await page.FillAsync("Add fund safekeeping account", "Account number", "NEW-2");
+        await page.SubmitAsync("Add fund safekeeping account");
+        await page.ClickAsync("data-fund-safekeeping-account", FundCustodyUsdId.ToString(), "Disable");
+        await page.ClickAsync("data-fund-safekeeping-account", FundCustodyNzdId.ToString(), "Enable");
+
+        _api.FundWrites.ShouldBe([
+            $"add safekeeping {FundTenantId} {BalancedFundId} NZD|New Custody|New name|NEW-2|simulator",
+            $"disable safekeeping {FundTenantId} {BalancedFundId} {FundCustodyUsdId} fund-custody-rv1",
+            $"enable safekeeping {FundTenantId} {BalancedFundId} {FundCustodyNzdId} fund-custody-rv2"
+        ]);
+        _api.FundSafekeepingLists.Count.ShouldBe(before + 3);
+        (await page.MarkupAsync()).ShouldNotContain("value=\"NEW-2\"");
+    }
+
+    /// <summary>BO-F5: a 400 is at its field, and the sentence of a Closed fund over the form of the account it is about.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsARefusedSafekeepingAccount_AtItsField_OrOverItsForm()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+
+        await SubmitRefusedAsync(page, "Add fund safekeeping account", Refusal("CustodianName", "Custodian name must be 1 to 100 characters."));
+        var atField = await page.MarkupAsync();
+        await SubmitRefusedAsync(page, "Add fund safekeeping account", Refusal("", "A closed managed fund cannot be changed."));
+        var overForm = await page.MarkupAsync();
+
+        Regex.IsMatch(
+                AddForm(SafekeepingSection(atField), "safekeeping"),
+                "mud-input-helper-text[^>]*mud-input-error[^>]*>.*?Custodian name must be 1 to 100 characters\\.", RegexOptions.Singleline)
+            .ShouldBeTrue("the message is at a field");
+        var section = SafekeepingSection(overForm);
+        section.IndexOf("A closed managed fund cannot be changed.", StringComparison.Ordinal).ShouldBeInRange(
+            section.IndexOf("</table>", StringComparison.Ordinal), section.IndexOf("<form", StringComparison.Ordinal));
+        section.ShouldNotContain("Custodian name must be", customMessage: "the refusal before is gone");
+        BankSection(overForm).ShouldNotContain("A closed managed fund cannot be changed.");
+    }
+
+    /// <summary>BO-F5: no new account on a Closed fund.</summary>
+    [Test]
+    public async Task ManagedFund_ThatIsClosed_HasNoFormForASafekeepingAccount()
+    {
+        var closed = SafekeepingSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{OldFundId}"));
+
+        closed.ShouldNotContain("Add fund safekeeping account");
+        closed.ShouldNotContain("<form");
+        ButtonLabels(closed).ShouldBe(["Disable", "Enable"]);
+    }
+
+    /// <summary>BO-F13: the page of a fund writes its bank and safekeeping accounts and nothing else, and the Back Office has no call
+    /// that writes a fund, a price, an instruction or a charge.</summary>
+    [Test]
+    public async Task ManagedFund_HasNoWriteOnTheFundItself()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}");
+
+        ButtonLabels(body).ShouldBe([
+            "Disable", "Disable", "Enable", "Add fund bank account", "Disable", "Enable", "Add fund safekeeping account"
+        ]);
+        typeof(IPlatformApi).GetMethods().Select(method => method.Name)
+            .Where(name => Regex.IsMatch(name, "Fund|Price|Dealing|Instruction|Charge|Expense"))
+            .Except(typeof(IPlatformApi).GetMethods().Select(method => method.Name).Where(name => name.StartsWith("Get") || name.StartsWith("List")))
+            .Order().ShouldBe([
+                "CreateFundBankAccountAsync", "CreateFundSafekeepingAccountAsync", "DisableFundBankAccountAsync", "DisableFundSafekeepingAccountAsync",
+                "EnableFundBankAccountAsync", "EnableFundSafekeepingAccountAsync"
+            ]);
+    }
+
+    /// <summary>The section of the safekeeping accounts of a fund, to the end of the page.</summary>
+    private static string SafekeepingSection(string body)
+    {
+        var start = body.IndexOf(">Fund safekeeping accounts<", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "no section Fund safekeeping accounts");
+        return body[start..];
     }
 
     private static async Task FillBankAccountAsync(LivePage page)
@@ -669,6 +779,42 @@ public partial class BackOfficePageTests
         public Task EnableFundBankAccountAsync(
             Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
             WriteFund($"enable bank {tenantId} {fundId} {id} {rowVersion}");
+
+        public List<(Guid TenantId, Guid FundId)> FundSafekeepingLists { get; } = [];
+
+        public Task<IReadOnlyList<SafekeepingAccountItem>> ListFundSafekeepingAccountsAsync(
+            Guid tenantId, Guid fundId, CancellationToken cancellationToken = default)
+        {
+            FundSafekeepingLists.Add((tenantId, fundId));
+            var at = new DateTimeOffset(2027, 5, 20, 2, 1, 7, TimeSpan.Zero);
+            return Task.FromResult<IReadOnlyList<SafekeepingAccountItem>>(fundId == CashFundId
+                ? []
+                :
+                [
+                    new SafekeepingAccountItem(
+                        FundCustodyUsdId, "USD", "Harbour Custody", "North Balanced Fund", "SIM-NBF-CUST-USD", "simulator", true, "fund-custody-rv1",
+                        new CustodianFeedState(at, null, null, at.AddMinutes(-1))),
+                    new SafekeepingAccountItem(
+                        FundCustodyNzdId, "NZD", "Old Custody", "North Balanced Fund NZD", "OLD-NBF-CUST-NZD", "simulator", false, "fund-custody-rv2",
+                        new CustodianFeedState(null, at.AddMinutes(64), "UnknownAccount", null))
+                ]);
+        }
+
+        public async Task<Guid> CreateFundSafekeepingAccountAsync(
+            Guid tenantId, Guid fundId, string currency, string custodianName, string accountName, string accountNumber, string custodianConnection,
+            CancellationToken cancellationToken = default)
+        {
+            await WriteFund($"add safekeeping {tenantId} {fundId} {currency}|{custodianName}|{accountName}|{accountNumber}|{custodianConnection}");
+            return FundCustodyUsdId;
+        }
+
+        public Task DisableFundSafekeepingAccountAsync(
+            Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            WriteFund($"disable safekeeping {tenantId} {fundId} {id} {rowVersion}");
+
+        public Task EnableFundSafekeepingAccountAsync(
+            Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            WriteFund($"enable safekeeping {tenantId} {fundId} {id} {rowVersion}");
 
         private Task WriteFund(string write)
         {
