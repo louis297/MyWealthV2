@@ -103,6 +103,10 @@ public class FundChargeRulesTests
         (first, FundChargeRules.PaymentAmount(0.009m, first, 2)).ShouldBe((0.01m, 0m));
     }
 
+    [Test]
+    public void TheAverageBase_IsTheSumOfTheBasesOverTheDays_ToFourDecimals() =>
+        FundChargeRules.AverageBase((29 * Monday) + Tuesday + Wednesday, 31).ShouldBe(1_095_279.0323m);
+
     [TestCase("2027-03-31", "2027-03-31")]
     [TestCase("2027-04-01", "2027-03-31")]
     [TestCase("2027-03-30", "2027-02-28")]

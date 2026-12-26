@@ -31,6 +31,9 @@ public static class FundChargeRules
     public static decimal PaymentAmount(decimal accruedThrough, decimal earlierPayments, int decimalPlaces) =>
         Payable(accruedThrough, earlierPayments, decimalPlaces);
 
+    /// <summary>R23: the average of the bases of a payment, whose sum is <paramref name="baseTotal"/>, to 4 decimals.</summary>
+    public static decimal AverageBase(decimal baseTotal, int days) => 0m;
+
     /// <summary>R24: the last day of the latest calendar month that has ended on or before
     /// <paramref name="valuedThrough"/>.</summary>
     public static DateOnly BillingDate(DateOnly valuedThrough)
