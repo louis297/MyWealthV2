@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - managed-funds.md
   - ../roadmaps/reports-roadmap.md
@@ -32,6 +32,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - fund-dealing.md
 ---
 
 # Trade confirmation
@@ -162,7 +163,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R4 | **Two domain events.** `OrderFillPosted` is raised by the `Order` when one of its fills becomes `Posted` (orders R31). `OrderFillBroken` is raised by the `Order` when a fill that is `Posted` becomes `Broken`, with the outcome `Reversed` or `NotApplied` (trade-settlement R29, R30). A `Pending` fill that is broken (`NotPosted`) raises nothing, and neither does a later try or a resolution by hand. Each event carries four values and no entity: `TenantId`, the PublicId of the order, the PublicId of the fill, and `OccurredAt`, the platform time. Each is stored in the outbox in the database transaction that changed the fill (outbox R1), with its Tenant in the column. |
-| R5 | **The event side of a report.** A report that the platform makes from a domain event has an **event side** beside its request side (§7), as a report that takes a batch has a batch side (report-batches R4). In this slice: `customer-trade-confirmation`. The handlers of a report's events are in its folder; the outbox delivers to them on the `worker` (outbox R2). No handler runs on `webapi`. Since [advice-document.md](advice-document.md) (R8; accepted and landed 2026-12-23) the event side also says whether the report reads the choice of a Customer: this report does. |
+| R5 | **The event side of a report.** A report that the platform makes from a domain event has an **event side** beside its request side (§7), as a report that takes a batch has a batch side (report-batches R4). In this slice: `customer-trade-confirmation`. The handlers of a report's events are in its folder; the outbox delivers to them on the `worker` (outbox R2). No handler runs on `webapi`. Since [advice-document.md](advice-document.md) (R8; accepted and landed 2026-12-23) the event side also says whether the report reads the choice of a Customer: this report does. A third report has an event side, `customer-unit-confirmation`, and reads no choice ([fund-dealing.md](fund-dealing.md) R37, R38; accepted 2026-12-26, not landed). |
 | R6 | **Storing the execution.** A handler works out the Customer, the snapshot and the event key of the document (R10–R13) and hands them to one service, which stores an execution only when all of these hold at that moment: the report is active, is granted to the Tenant of the event and allows the trigger `event`; and, when the handler asks for it, the report is turned on for the Customer as an automatic report (R28). Otherwise it stores nothing and the event is done: nothing records that a document was not made, as nothing records a schedule that did not run for a revoked grant (reports §7.1). The execution has the trigger kind `Event`, no person, no schedule, `CreatedBy` `system`, the snapshot and the event key. Its job is then queued as the job of a request is (`ReportJob.Execute`, reports R10). |
 | R7 | **Event key, and once.** An execution made for an event stores an **event key**: a text of at most 100 characters that names the document within its report. For this report it is the PublicId of the fill, a colon and the document: `{fillId}:Confirmation` or `{fillId}:Cancellation`. Among the executions of one Tenant and one report that are not `Failed`, an event key is unique; the database enforces it. When the service of R6 finds an execution with the key that is not `Failed`, it stores nothing; when that execution is still `Queued` it queues its job again, in case the first delivery stopped between the two. So an event that is delivered twice makes one document (outbox R3). A `Failed` execution does not hold the key, which is what lets a person have the document made again (R27). |
 | R8 | **The trigger kind `Event`.** An execution has it if and only if it has an event key. The schema has allowed the value since the first script of reports; no execution has had it. The execution item returns it as `triggerKind`. |
@@ -219,7 +220,7 @@ The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points: i
 
 | ID | Rule |
 | --- | --- |
-| R28 | **A report made by an event is an automatic report** (roadmap P11; report-batches R35). The choice of on or off per Customer and report, its default of off, who writes it and who reads it are those of report-batches R31 to R33. What changes: the reports that have a choice are those that take a batch **or have an event side**. So `GET /users/customers/{id}/automatic-reports` also lists `customer-trade-confirmation` when it is active and granted, and `PUT /users/customers/{id}/automatic-reports/{reportId}` takes its id. No field is added. Since [advice-document.md](advice-document.md) (R8; accepted and landed 2026-12-23) this holds for a report whose event side reads the choice. The advice document, the second report made by an event, reads none and has no choice. |
+| R28 | **A report made by an event is an automatic report** (roadmap P11; report-batches R35). The choice of on or off per Customer and report, its default of off, who writes it and who reads it are those of report-batches R31 to R33. What changes: the reports that have a choice are those that take a batch **or have an event side**. So `GET /users/customers/{id}/automatic-reports` also lists `customer-trade-confirmation` when it is active and granted, and `PUT /users/customers/{id}/automatic-reports/{reportId}` takes its id. No field is added. Since [advice-document.md](advice-document.md) (R8; accepted and landed 2026-12-23) this holds for a report whose event side reads the choice. The advice document, the second report made by an event, reads none and has no choice. So the Unit Confirmation is not an automatic report either ([fund-dealing.md](fund-dealing.md) R38; accepted 2026-12-26, not landed). |
 | R29 | **When the choice counts.** It is read when the event of a fill is handled, which is seconds after the fill was posted (§9.1), and not again. Turning the report on makes no confirmation for a trade that was posted before; turning it off stops none that is queued, and stops no cancellation notice (R12). |
 
 ### 4.8 The portals
@@ -589,3 +590,4 @@ What changed in this file after it landed. The text of each change is in git.
 | 2026-12-23 | [advice-document.md](advice-document.md) | R5, R28, §7: the event side of a report says whether it reads the choice of a Customer, and the trade confirmation does; the service that stores an execution for an event takes a person. No rule of a confirmation changed. Accepted, not landed |
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R10: a fill of a fund account makes no document and no failed execution. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R5, R28: a third report with an event side, which reads no choice of the Customer. Accepted, not landed |

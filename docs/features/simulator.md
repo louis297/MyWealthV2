@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-16
+last_updated: 2026-12-26
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -29,6 +29,7 @@ related:
   - dividends.md
   - due-diligence-screening.md
   - due-diligence-identity-checks.md
+  - fund-dealing.md
 ---
 
 # Simulator
@@ -169,7 +170,7 @@ This spec owns the host, the world, the clock and the two surfaces. Each party w
 - Accounts are opened by `POST /control/bank/accounts` or from configuration `Simulator:Bank:StandingAccounts`, again after every reset. Its own books: `GET /control/bank/accounts` (with `statementBalance`) and `GET /control/bank/accounts/{accountNumber}/statement-lines` (with `kind`).
 - Receipts: `POST /control/bank/receipts`, with an optional delay into the feed and an optional second delivery. Charges: `POST /control/bank/charges` `{ accountNumber, amount, reference?, valueDate?, availableAfter?, omitFromFeed? }` adds a debit line that is a fee the bank takes (no payee, no `endToEndId`, no `returnOf`). Interest: `POST /control/bank/interest` → 201 `{ id }` adds a **credit** line of kind `Interest` with payer name `Bank interest`, for the amount the operator types (`> 0`, at most 4 decimal places), with optional `reference` (default `Interest`), `valueDate`, `availableAfter` and `omitFromFeed`; the simulator does not compute interest from a rate. Receipts and charges take `omitFromFeed`: the line is in the bank's books and in `balance` but the feed never returns it.
 - Recall: `POST /control/bank/lines/{outsideId}/recall` `{ reason, availableAfter? }` adds a debit line with `returnOf` and `returnReason`.
-- Payments: party route `POST /party/bank/accounts/{accountNumber}/payments`, idempotent on the platform's `instructionId`. It takes a `payee`, or `returnOf` (the outside id of a credit line on that account) in its place: an executed return is a debit line with `endToEndId` and `returnOf`, payer fields = the original payer; a return of no credit line, of a return line, or of a line already returned or recalled is rejected with reason `UnknownLine`. Control routes `POST /control/bank/payment-mode` (`Execute`, `Hold`, `Reject`), `POST /control/bank/payments/{paymentId}/execute`, `POST /control/bank/payments/{paymentId}/return` and `GET /control/bank/payments`. An executed payment is a debit line in the feed, carrying the instruction id as `endToEndId`; a return is a credit line with `returnOf`. A broker settlement's receipt is a credit line on the trust account.
+- Payments: party route `POST /party/bank/accounts/{accountNumber}/payments`, idempotent on the platform's `instructionId`. It takes a `payee`, or `returnOf` (the outside id of a credit line on that account) in its place: an executed return is a debit line with `endToEndId` and `returnOf`, payer fields = the original payer; a return of no credit line, of a return line, or of a line already returned or recalled is rejected with reason `UnknownLine`. Control routes `POST /control/bank/payment-mode` (`Execute`, `Hold`, `Reject`), `POST /control/bank/payments/{paymentId}/execute`, `POST /control/bank/payments/{paymentId}/return` and `GET /control/bank/payments`. An executed payment is a debit line in the feed, carrying the instruction id as `endToEndId`; a return is a credit line with `returnOf`. A broker settlement's receipt is a credit line on the trust account. An executed payment to a payee that is one of the simulator's own bank accounts, in the same currency, also adds a credit line there, and its return a debit line with `returnOf` ([fund-dealing.md](fund-dealing.md) R31; accepted 2026-12-26, not landed).
 - Feed: `GET /party/bank/accounts/{accountNumber}/statement-lines?after=&limit=`, with `balance` on every page and `"kind": "Interest"` on an interest line.
 - Ids: outside ids `{WorldId:N}-L{n}`, payment ids `{WorldId:N}-P{n}`. Reset: empties the bank tables and the payments, opens the standing accounts, and sets the payment mode to `Execute`; the platform's next reconciliation shows the old world's lines as a statement difference (bank-reconciliation R30).
 - Log actions: `BankAccountOpened`, `BankReceiptAdded`, `BankPaymentModeChanged`, `BankPaymentExecuted`, `BankPaymentReturned`, `BankReceiptRecalled`, `BankChargeAdded`, `BankInterestPaid`. A payment received on the party port is not a control action.
@@ -493,3 +494,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-15 | [due-diligence-screening.md](due-diligence-screening.md) | Landed: §4.6, the screening provider, and §9.2, its connection and the two standing entries of the AppHost. A country is checked as two upper-case letters, since the simulator holds no list of countries. No rule changed |
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | §4.6: a sixth party, the identity check provider. §9.2: its connection and its standing records. Accepted, not landed |
 | 2026-12-16 | [due-diligence-identity-checks.md](due-diligence-identity-checks.md) | §4.6, §9.2: landed as written. The routes say `identity-checks`; a record id is `{WorldId:N}-IR{n}` and a reference `{WorldId:N}-IC{n}`; the hash of a check is SHA-256 of the body as it was read |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | §4.6: a payment to one of the bank's own accounts adds the credit line there, and its return the debit line. Accepted, not landed |

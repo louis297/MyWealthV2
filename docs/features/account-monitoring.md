@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-16
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -45,6 +45,7 @@ related:
   - compliance-role.md
   - due-diligence-reliance.md
   - managed-funds.md
+  - fund-dealing.md
 ---
 
 # Account monitoring: alerts and suspicion records
@@ -255,7 +256,7 @@ Six rules. The check writes the first five; a person writes the sixth. Words use
 | R13 | **`NewPayee`: a withdrawal to a bank account verified days ago.** For each withdrawal, when the check first reads it: the UTC day of the request minus the UTC day on which its nominated bank account was verified (withdrawals R7, R12) is less than `newPayeeDays` of the band. Fact key: the withdrawal. Detail: `nominatedBankAccount` (its id), `verifiedOn`, `requestedOn` and `days`. The withdrawal of an account closure is a withdrawal (account-closure R8). |
 | R14 | **`OwnerChange`: securities change their beneficial owner.** For each in-kind transfer, in either direction, when the check first reads it: `changesBeneficialOwner` is `true` (in-kind-transfers R21). Fact key: the transfer. Detail: `direction`. No number of this rule depends on the band. The flag is what the person who requested the transfer said; the platform works out no owner. |
 | R15 | **`RaisedByPerson`.** `POST /monitoring-alerts` with `{ "customerId", "accountId", "note" }` → 201 `{ "id" }`. `customerId` is required: a Customer in the caller's scope, else 404. `accountId` is optional: an Account of that Customer, Custodial or External, else 400 `errors.AccountId`, `AccountId must be an account of this customer.` `note` is required: trimmed, 1 to 2,000 characters, else 400 `errors.Note`. It says what the person saw. The alert keeps the caller, with the name as it is then, and the time. It has no fact key, no subject and no band. An Adviser who raises one gets its id and cannot read it afterwards (R1): the note goes to the people who decide, and the answer does not come back through the platform. This is the place for what [due-diligence-review.md](due-diligence-review.md) R9 keeps out of a review reason. A body with any field this rule does not name → 400. |
-| R16 | **What the rules read, and what they leave.** They read the facts of Custodial accounts only, and of those the Custodial accounts of Customers only: a fund account has no Customer and none of its facts is read ([managed-funds.md](managed-funds.md) R35; accepted and landed 2026-12-25). A Customer with no approved submission has no name and no expectation that the firm stands behind, so `PayerName` and `ExpectedDeposits` are not worked out for them; the other three are, with the numbers of the band `High` (R32). No rule reads an order, a fill, a conversion, a transfer between two accounts of the Customer, interest, a dividend, a fee, a migration entry, a hand entry or a receipt in suspense. No rule reads a restriction, a hit or a review reason. A fact that no rule reads raises nothing, and a person who sees something in one raises an alert by hand. |
+| R16 | **What the rules read, and what they leave.** They read the facts of Custodial accounts only, and of those the Custodial accounts of Customers only: a fund account has no Customer and none of its facts is read ([managed-funds.md](managed-funds.md) R35; accepted and landed 2026-12-25). A Customer with no approved submission has no name and no expectation that the firm stands behind, so `PayerName` and `ExpectedDeposits` are not worked out for them; the other three are, with the numbers of the band `High` (R32). No rule reads an order, a fill, a conversion, a transfer between two accounts of the Customer, interest, a dividend, a fee, a migration entry, a hand entry or a receipt in suspense. No rule reads a restriction, a hit or a review reason. A fact that no rule reads raises nothing, and a person who sees something in one raises an alert by hand. No rule reads an application or a redemption: they move nothing into or out of the platform ([fund-dealing.md](fund-dealing.md) R47; accepted 2026-12-26, not landed). |
 
 ### 4.4 The monitoring check
 
@@ -870,3 +871,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | §9 and "Still open": the settings of a Tenant in the Back Office are that file. No rule changed. Accepted, not landed |
 | 2026-12-18 | [back-office-due-diligence.md](../backoffice/back-office-due-diligence.md) | The row above landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R16, R17: the rules and the check read the facts of the Custodial accounts of Customers; a fund account is in neither. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R16: a note, no rule reads a dealing instruction. No rule changed. Accepted, not landed |

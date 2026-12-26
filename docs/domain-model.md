@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-25
+updated: 2026-12-26
 related:
   - README.md
   - glossary.md
@@ -17,6 +17,7 @@ related:
   - features/due-diligence-reliance.md
   - features/managed-funds.md
   - features/fund-units.md
+  - features/fund-dealing.md
 ---
 
 # Domain model
@@ -214,6 +215,7 @@ Events are written to `OutboxMessages` in the same database transaction as the b
 | `OrderFillPosted` | A fill of an order became `Posted`. Payload: `TenantId`, the PublicIds of the order and the fill, `OccurredAt`; no entity. Raised by `Order`. Its handler makes the trade confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R10; accepted 2026-12-09, landed 2026-12-09) |
 | `OrderFillBroken` | A `Posted` fill became `Broken`, with the outcome `Reversed` or `NotApplied`. The same payload. Its handler makes the cancellation notice of a fill that has a confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R12; accepted 2026-12-09, landed 2026-12-09) |
 | `AdviceRecordGiven` | An advice record became `Given`. Payload: `TenantId`, the PublicId of the record, `OccurredAt`; no entity. Raised by `AdviceRecord.Give`. Its handler makes the advice document ([features/advice-document.md](features/advice-document.md) R5, R6; accepted and landed 2026-12-23) |
+| `DealingInstructionDealt` | A dealing instruction became `Dealt`. Payload: `TenantId`, the PublicId of the instruction, `OccurredAt`; no entity. Raised by `DealingInstruction`. Its handler makes the Unit Confirmation ([features/fund-dealing.md](features/fund-dealing.md) R38; accepted 2026-12-26, not landed) |
 
 The two events of an order fill are the first of the ledger domain that a handler reads. An event carries values, not an entity.
 
@@ -410,7 +412,7 @@ Field rules: [features/accounts.md](features/accounts.md), [features/account-cus
 | `Transaction` | Aggregate | Business-event header in a tenant. Has no Account and no Customer; it belongs to its leg accounts. Not a capture row that later copies into a journal. Has no status. A hand entry on an External account is posted from the position of its holding at its own place, which Application passes to `PostSell`, `PostStockOut` and `PostSplit` ([features/backdated-entries.md](features/backdated-entries.md) R13, R14). |
 | `TransactionCashLeg` | Entity | Cash accounting line on one Account (`AccountId`). Has a role (`CashLegRole`). At most one `Principal` leg per `(Transaction, Account)`. Absent on `OpeningHoldings`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`. |
 | `TransactionSecurityLeg` | Entity | Security accounting line on one Account (`AccountId`). Exactly one on `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`; at most one on an `Adjustment`; one on a `Dividend` with a reinvestment. Quantity is signed. Its cost has an internal setter called only by `Transaction.RestateReleasedCost` ([features/ledger-replay.md](features/ledger-replay.md)). |
-| `TransactionType` | Enum | `TransferIn` (0), `TransferOut` (1), `Interest` (2), `CloseOut` (3), `Opening` (4), `Reversal` (5), `Dividend` (6), `Buy` (7), `Sell` (8), `OpeningHoldings` (9), `StockIn` (10), `StockOut` (11), `Split` (12), `Bonus` (13), `Scrip` (14), `InternalTransfer` (15), `FxConversion` (16), `Adjustment` (17), `Fee` (18, a standalone fee: one `Fee` cash leg; [features/advisory-fee-collection.md](features/advisory-fee-collection.md)). |
+| `TransactionType` | Enum | `TransferIn` (0), `TransferOut` (1), `Interest` (2), `CloseOut` (3), `Opening` (4), `Reversal` (5), `Dividend` (6), `Buy` (7), `Sell` (8), `OpeningHoldings` (9), `StockIn` (10), `StockOut` (11), `Split` (12), `Bonus` (13), `Scrip` (14), `InternalTransfer` (15), `FxConversion` (16), `Adjustment` (17), `Fee` (18, a standalone fee: one `Fee` cash leg; [features/advisory-fee-collection.md](features/advisory-fee-collection.md)). With dealing: `UnitIssue` (19) and `UnitCancellation` (20), each with one security leg of a unit Instrument and at most one `Principal` cash leg ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed). |
 | `CashLegRole` | Enum | `Principal` (0); `Fee` (1), a trade fee on `Buy` / `Sell`, with one fee detail ([features/trade-fees.md](features/trade-fees.md)); `Tax` (2), withholding tax on an interest posting or a `Dividend`, always negative, with one tax detail; `Reinvestment` (3), the reinvested part of a `Dividend` ([features/dividends.md](features/dividends.md)). |
 | `FeeKind` / `TaxKind` | Enums | Fee kinds: `Brokerage` (0), `Advisory` (1; its fee detail names an advisory fee charge and no schedule, §8.29). Tax kinds: `Rwt` (0), `Nrwt` (1), `ForeignWithholding` (2). |
 | `TransactionSource` | Value object | Who wrote the Transaction: a `TransactionSourceKind` and an optional PublicId. Every factory and `Reverse` take it as a required parameter; it never changes. A Reversal has the source passed to `Reverse`, not the original's ([features/transaction-source.md](features/transaction-source.md)). |
@@ -435,6 +437,7 @@ Details. Each is immutable, a child of the `Transaction` unless the row says oth
 | `TransactionMigrationDetail` | Exactly one on a migrated `Opening` or `OpeningHoldings` | As-of date, previous provider ([features/migration-batches.md](features/migration-batches.md)) |
 | `TransactionInKindTransferDetail` | Exactly one on the `StockIn` / `StockOut` of an in-kind transfer | Transfer PublicId, counterparty name, masked counterparty account, `changesBeneficialOwner`, `acquiredOn`, settlement date, custodian reference ([features/in-kind-transfers.md](features/in-kind-transfers.md) R38) |
 | `TransactionDividendDetail` | Exactly one on a `Dividend` | Instrument, entitled quantity, amount per share and currency, tax source, imputation credit, the dates, the reinvested quantity and price ([features/dividends.md](features/dividends.md)). The amount per share and the ex-date are optional on a hand-entered dividend ([features/external-income.md](features/external-income.md)) |
+| `TransactionUnitDealingDetail` | Exactly one on a `UnitIssue` or a `UnitCancellation` | The managed fund, the pricing day, the unit price and the units ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
 
 Invariants:
 
@@ -479,6 +482,8 @@ Sources. A person's entry has source `Manual`. Every other kind is written by th
 | `InKindTransfer` (10) | The in-kind transfer | `PostTransferIn` / `PostTransferOut` | A `StockIn` with one security leg of `+quantity` and the transfer's cost; a `StockOut` with one leg of `−quantity` at the holding's average cost. An in-kind transfer detail ([features/in-kind-transfers.md](features/in-kind-transfers.md) R37, R41) |
 | `AdjustmentRequest` (11) | The adjustment request | `PostAdjustment` | An `Adjustment`, only from the approval of a request ([features/adjustment-review.md](features/adjustment-review.md)) |
 | `AdvisoryFeeRun` (12) | The advisory fee run | `PostAdvisoryFee` | A `Fee`: one `Fee` cash leg of `−amount` with a fee detail of kind `Advisory` naming the charge; not hand-reversible ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R10–R12) |
+| `DealingInstruction` (13) | The dealing instruction | `PostUnitIssue` / `PostUnitCancellation` | A `UnitIssue`: a `Principal` cash leg of `−amount` and a security leg of `+units` whose cost is the amount. A `UnitCancellation`: a security leg of `−units` with the released average cost and a `Principal` cash leg of `+amount`, left out when it is 0. Each with a unit dealing detail. `Reverse` refuses both ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
+| `DealingSettlement` (14) | The dealing settlement | `PostDealingReceipt` / `PostDealingPayment` | The entry of the fund account: a `TransferIn` with a bank receipt detail, or a `TransferOut` with a payment detail, undone by a returned payment ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
 
 Every factory other than `PostInterest`, `PostDividend`, `PostEnteredInterest`, `PostEnteredDividend` and `Reverse` refuses a `Tax` leg.
 
@@ -513,8 +518,8 @@ Custody pool (accepted and landed 2026-12-25; [features/managed-funds.md](featur
 | `BankStatementLine` | Aggregate | One line of a client money account's statement, stored once per (connection, outside id). Tenant, client money account, kind, value date, direction, amount, currency, payer, masked payer account, reference text, end-to-end id, the outside id it returns (all immutable, from the port); status, unmatched reason, the current match, the last action. No event. |
 | `BankStatementLineStatus` | Enum | `Received`, `Matched`, `Unmatched`, `Ignored`, `ReturnRequested`, `ReturnSent`, `Returned` |
 | `StatementLineKind` | Enum | `Transfer` (0), `Interest` (1) |
-| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7); `Interest` (8; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) |
-| `UnmatchedReason` | Enum | `NoReference` (0), `UnknownReference` (1), `SeveralReferences` (2), `CurrencyMismatch` (3), `AccountClosed` (4), `CustomerDisabled` (5), `AmountPrecision` (6), `PaymentMismatch` (7), `UnknownPayment` (8), `UnknownReturn` (9), `RecallNotCovered` (10), `ReturnRejected` (11), `AccountClosing` (12), `SettlementMismatch` (13), `DividendMismatch` (14), `CustomerRestricted` (15); `NoFundAccount` (16; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) |
+| `StatementLineMatchMethod` | Enum | `Reference` (0), `Manual` (1), `Payment` (2), `PaymentReturn` (3), `Recall` (4), `Settlement` (5), `Migration` (6), `Dividend` (7); `Interest` (8; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) `DealingSettlement` (9) ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
+| `UnmatchedReason` | Enum | `NoReference` (0), `UnknownReference` (1), `SeveralReferences` (2), `CurrencyMismatch` (3), `AccountClosed` (4), `CustomerDisabled` (5), `AmountPrecision` (6), `PaymentMismatch` (7), `UnknownPayment` (8), `UnknownReturn` (9), `RecallNotCovered` (10), `ReturnRejected` (11), `AccountClosing` (12), `SettlementMismatch` (13), `DividendMismatch` (14), `CustomerRestricted` (15); `NoFundAccount` (16; accepted and landed 2026-12-25, [features/managed-funds.md](features/managed-funds.md) R23) `FundHasUnit` (17) ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
 | `BankFeedCursor` | Entity | Per client money account: the opaque cursor and the feed status (last success, last failure and its kind); the statement balance the bank sent with the last stored page, its time, and the opening balance, set once by the first page with a balance (`StorePage`). A page without a balance clears the balance and keeps the opening ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | `DepositReferenceScanner` | Domain service | Deposit reference candidates in a free-text reference (tokens and the whole text, Crockford mapping, check symbol). |
 
@@ -529,6 +534,7 @@ What a `Matched` line is matched to, and the methods that do it:
 | `Settlement` | A trade settlement | `MarkSettlement` | — | [features/trade-settlement.md](features/trade-settlement.md) |
 | `Migration` | A migration batch | — | `MatchToMigrationBatch`; `Unmatch` and the recall of a funding line clear it | [features/migration-batches.md](features/migration-batches.md) |
 | `Dividend` | A dividend, as its receipt | `MarkDividendReceipt` | `MatchToDividend` | [features/dividends.md](features/dividends.md) |
+| `DealingSettlement` | A dealing settlement; its returned payment has the method `PaymentReturn` | `MarkDealingSettlement`; `MarkDealingSettlementReturn` | — | [features/fund-dealing.md](features/fund-dealing.md) (accepted 2026-12-26, not landed) |
 
 Other methods: `MarkUnmatched`, `MarkPaymentMismatch`, `MarkDividendMismatch` and `MarkUnknown` leave a line `Unmatched` with its reason. `Ignore`, `Reopen` and `RequestReturn` are the TenantAdmin's. `MarkReturnSent`, `MarkReturnRejected` and `MarkReturned` follow a receipt return. `SetAsideAsBankInterest(at)` moves a `Received` credit line of kind `Interest` to `Ignored` with the note `Bank interest` and no person; `Reopen` works on it as on any ignored line ([features/interest-run.md](features/interest-run.md)).
 
@@ -557,7 +563,7 @@ Invariants: the details never change; a correction is a new row. Verify and reje
 | --- | --- | --- |
 | `Withdrawal` | Aggregate | An instruction to pay cash from a Custodial account to a verified nominated bank account of the same Customer (roadmap D3: an instruction is its own aggregate, not a Transaction). Account, nominated bank account, amount, currency, reference, memo, status (`Requested`, `Approved`, `Sent`, `Paid`, `Rejected`, `Cancelled`, `Failed`, `Returned`), requester, decision (`Approved`, `Rejected`, `Cancelled`, by, at, note), payout and return Transactions, failure and return reasons. Open while `Requested`, `Approved` or `Sent`. |
 | `OutgoingPayment` | Aggregate | One payment the platform asks a bank to make from a client money account: kind, connection, instruction PublicId, amount, reference, status (`Pending`, `Accepted`, `Rejected`, `Cancelled`, `Paid`, `Returned`), attempts, last attempt and failure, the bank's payment id, reject reason. Exactly one of a withdrawal, a returned statement line and a trade settlement is set, by kind. |
-| `OutgoingPaymentKind` | Enum | `Withdrawal` (0): the instruction PublicId is the withdrawal's. `ReceiptReturn` (1): `ForReceiptReturn(line, clientMoneyAccount)`, its own PublicId as instruction id, the line's amount and currency, no reference and no payee ([features/bank-returns.md](features/bank-returns.md)). `TradeSettlement` (2): `ForTradeSettlement(settlement, payee, reference?)`, its own PublicId as instruction id ([features/trade-settlement.md](features/trade-settlement.md)). |
+| `OutgoingPaymentKind` | Enum | `Withdrawal` (0): the instruction PublicId is the withdrawal's. `ReceiptReturn` (1): `ForReceiptReturn(line, clientMoneyAccount)`, its own PublicId as instruction id, the line's amount and currency, no reference and no payee ([features/bank-returns.md](features/bank-returns.md)). `TradeSettlement` (2): `ForTradeSettlement(settlement, payee, reference?)`, its own PublicId as instruction id ([features/trade-settlement.md](features/trade-settlement.md)). `DealingSettlement` (3): `ForDealingSettlement(settlement, payer, payee)`, its own PublicId as instruction id and the settlement's reference ([features/fund-dealing.md](features/fund-dealing.md); accepted 2026-12-26, not landed) |
 | `PaymentRejectReason` | Enum | `InvalidAccount`, `AccountClosed`, `InsufficientFunds`, `Refused`, `UnknownLine` |
 
 Invariants: a withdrawal is approved or rejected by someone other than its requester. It is cancelled only while `Requested`, or `Approved` with an outgoing payment that has no send attempt. A withdrawal has at most one payout and at most one return Reversal. An outgoing payment is unique on its instruction PublicId (a unique index). A statement line has at most one open (`Pending` or `Accepted`) return payment, and a trade settlement at most one open payment, each held by a filtered unique index. No domain event. Field rules: [features/withdrawals.md](features/withdrawals.md).
@@ -574,10 +580,10 @@ Invariants: a withdrawal is approved or rejected by someone other than its reque
 | Class | Kinds |
 | --- | --- |
 | Break | `Unexplained` (0), `StatementDifference` (1), `Suspense` (2), `TradesNeedingAction` (16), `UnbookedFills` (17) |
-| Timing | `NotProcessed` (3), `ReturnInProgress` (4), `UnsettledTrades` (15), `MigrationNotPosted` (19), `DividendsNotPosted` (20) |
+| Timing | `NotProcessed` (3), `ReturnInProgress` (4), `UnsettledTrades` (15), `MigrationNotPosted` (19), `DividendsNotPosted` (20), `UnitDealingUnsettled` (23) |
 | Known | `OpeningBalance` (5), `Ignored` (6), `Trades` (7), `FxConversions` (8), `Adjustments` (9), `OtherLedgerCash` (10), `OtherClientMoneyAccount` (11), `BankInterest` (12), `InterestCredited` (13), `TaxWithheld` (14), `TradeFees` (18), `DividendDifference` (21), `AdvisoryFees` (22) |
 
-Kinds 12–14 come from [features/interest-run.md](features/interest-run.md), 15–18 from [features/trade-settlement.md](features/trade-settlement.md), 19 from [features/migration-batches.md](features/migration-batches.md), 20–21 from [features/dividends.md](features/dividends.md).
+Kinds 12–14 come from [features/interest-run.md](features/interest-run.md), 15–18 from [features/trade-settlement.md](features/trade-settlement.md), 19 from [features/migration-batches.md](features/migration-batches.md), 20–21 from [features/dividends.md](features/dividends.md), 23 from [features/fund-dealing.md](features/fund-dealing.md) (accepted 2026-12-26, not landed).
 
 Invariants: the items of an `Agreed` or `Breaks` run add up to bank balance minus Custodial cash; a run is `Agreed` exactly when it has no Break item; a run and its items never change; a run counts only its own Tenant's accounts and lines. No domain event. Field rules: [features/bank-reconciliation.md](features/bank-reconciliation.md).
 
@@ -1281,7 +1287,7 @@ Feature spec: [features/fund-valuation.md](features/fund-valuation.md) §5. The 
 | --- | --- | --- |
 | `FundValuation` | Entity | `TenantId`, `ManagedFundId`, `Date`, `BaseCurrency`, `Assets`, `Liabilities`, `NetAssetValue`, `Complete`, `IncompleteLines`, the run that stored it, `ValuedAt` and its lines. `From(fund, day, lines, runId, at)` works out the totals; there is no other way to build one and no method changes one. `long` id, no audit columns, as `StoredValuation` |
 | `FundValuationLine` | Entity | `Kind`, `AccountId`, the stored valuation it read (`StoredValuationId?`) or the entitlement it read (`CorporateActionEntitlementId?`), `Currency`, `Amount`, `Status`, the rate row (rate, date, source), `Value?`. `ForAccount(storedValuation, fold)` and `ForDividend(entitlement, currency, fold)`. Its side is derived from its kind |
-| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) |
+| `FundValuationLineKind` | Enum | `Account` (0), `DividendReceivable` (1) `ApplicationsReceivable` (2, asset) and `RedemptionsPayable` (3, liability) (§8.52; accepted 2026-12-26, not landed) |
 | `FundValuationLineSide` | Enum | `Asset` (0), `Liability` (1). Not stored. No kind of liability exists yet |
 | `FundValuationLineStatus` | Enum | `Counted` (0), `NoRate` (1), `StaleRate` (2) |
 | `FundValuationRules` | Static | `Fold(amount, currency, baseCurrency, decimalPlaces, rateRow?, day)`: the same currency or an amount of 0 is counted with no rate; no row is `NoRate`; a row more than `ValuationRules.MaxAgeDays` older than the day is `StaleRate`; else the value is the amount times the rate, rounded to the decimal places of the base currency, away from zero. `ExDay(corporateAction)`: the `exDate` of a `Manual` dividend, the UTC date of `effectiveAt` of a `Feed` dividend. `CountsOn(entitlement, exDay, bookedAt?, day)`: the ex day is on or before the day, the entitlement was not posted by the end of the day, and it is not `NotApplied`. `DividendAmount(entitlement)`: the gross amount less the foreign tax. No I/O |
@@ -1316,7 +1322,7 @@ Feature spec: [features/fund-units.md](features/fund-units.md) §5. A managed fu
 | `UnitPrice` | Aggregate | `TenantId`, `ManagedFundId`, `Date`, `Status`, `Basis`, `FundValuationId`, `UnitPricingSettingsId`, `PriceDecimals`, `UnitsOnIssue`, `NetAssetValue`, `WorkedOutPrice?`, `PreviousPrice?`, `PreviousPriceDate?`, `HoldReasons`, `Price?`, `PublishedAt?`, the stated value (figure, price, reason, person, time), the decision (kind, reason, person, time), `ValuationRunId`, `WorkedOutAt`, `RowVersion`. `WorkOut(...)` builds it `Published` or `Held`; `Release(fund, ...)`, `StateValue(...)`, `ApproveStatedValue(by, at)`, `WithdrawStatedValue()` and `PassOver(...)` are the ways out of a held price. Nothing changes a record that is `Published` or `NotPriced` |
 | `UnitPriceStatus` | Enum | `Held` (0), `Published` (1), `NotPriced` (2) |
 | `UnitPriceBasis` | Enum | `Launch` (0), `NetAssetValue` (1), `StatedValue` (2) |
-| `UnitPriceHoldReasons` | Flags enum | `IncompleteValuation` (1), `NoValue` (2), `PriceMove` (4), `RegisterDiffers` (8) |
+| `UnitPriceHoldReasons` | Flags enum | `IncompleteValuation` (1), `NoValue` (2), `PriceMove` (4), `RegisterDiffers` (8) `ValueWithoutUnits` (16) (§8.52; accepted 2026-12-26, not landed) |
 | `UnitPriceDecisionKind` | Enum | `Released` (0), `StatedValueApproved` (1), `PassedOver` (2) |
 | `UnitPriceWayOut` | Enum | `Release`, `StateValue`, `PassOver`: what `UnitPrice.Allowed` lists for a held record. Not stored |
 | `UnitPriceRules` | Static | `Price(netAssetValue, units, decimals)`, rounded half away from zero; `MovePercent(price, previous)`; `ExceedsMoveLimit(price, previous, limitPercent)`, which multiplies and never divides; `HoldReasons(...)`. No I/O |
@@ -1341,6 +1347,34 @@ Invariants:
 - A register line names a Custodial account of a Customer of the fund's Tenant.
 
 No domain event: a price is read where prices are, and nothing is posted to the ledger by this slice. Field rules: [features/fund-units.md](features/fund-units.md).
+
+### 8.52 Fund dealing: the dealing instruction and the dealing settlement (accepted 2026-12-26, not landed — fund-dealing slice)
+
+Feature spec: [features/fund-dealing.md](features/fund-dealing.md) §5. An **application** asks for units of a managed fund for an amount of money, and a **redemption** for units to be cancelled against money. Each waits for the unit price of its pricing day (§8.51), and the valuation run deals it at that price: a register line and a Transaction of the Customer's Account. A **dealing settlement** then moves the money of a pricing day between the Customers' pool and the pool of the fund (§8.49), as one payment per direction. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DealingInstruction` | Aggregate | `TenantId`, `ManagedFundId`, `AccountId`, `Kind`, `Form?`, `RequestedAmount?`, `RequestedUnits?`, `PricingDay`, `FirstPricingDay`, `CutOffAt`, `Status`, the deal (`Units?`, `Price?`, `Amount?`, `AllUnits`, `DealtAt?`, `TransactionId?`, `UnitRegisterLineId?`, `DealingSettlementId?`), `RejectedReason?`, who entered and who cancelled it with the times, `Memo?`, `RowVersion`. `EnterApplication(...)`, `EnterRedemption(...)`, `Cancel(by, now)`, `MoveTo(pricingDay)`, the deal of each kind and the rejection. Raises `DealingInstructionDealt` |
+| `DealingInstructionKind`, `RedemptionForm`, `DealingInstructionStatus`, `DealingRejectedReason` | Enums | `Application` (0), `Redemption` (1). `Units` (0), `Amount` (1), `All` (2). `Waiting` (0), `Dealt` (1), `Cancelled` (2), `Rejected` (3). `NoUnits` (0) |
+| `DealingRules` | Static | The cut-off of a day and the pricing day of an entry; the units of an application, rounded down; the units and the money of a redemption; the reserved units of an Account. No I/O |
+| `DealingSettlement` | Aggregate | `TenantId`, `ManagedFundId`, `PricingDay`, `Direction`, `Currency`, `Amount`, the client money account and the fund bank account, `Reference`, `Status`, `Failure?`, `PaidAt?`, `ReceivedAt?`, `RowVersion`. `ForApplications(...)`, `ForRedemptions(...)`, `StartPayment()`, `AwaitCash()`, `MarkPaid(at)`, `MarkReceived(at)`, `FailPayment(failure)`, `PaymentReturned()` |
+| `DealingDirection`, `DealingSettlementStatus`, `DealingSettlementFailure` | Enums | `Applications` (0), `Redemptions` (1). `AwaitingCash` (0), `AwaitingPayment` (1), `AwaitingReceipt` (2), `PaymentFailed` (3), `Completed` (4). `NoBankAccount` (0), `PaymentRejected` (1), `PaymentReturned` (2) |
+| `UnitPricingSettings` (§8.51) | Aggregate (changed) | `CutOffTime` (`TimeOnly`, 02:00 at the start), `MinimumApplicationAmount`, `MinimumHoldingUnits` |
+| `UnitRegisterLine` (§8.51) | Entity (changed) | `Reason` (`UnitRegisterLineReason`: `Application` (0), `Redemption` (1)), `DealingInstructionId?`, `TransactionId` |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `DealtThrough` (`DateOnly?`), set with `PricedThrough` when the units are set up. `MarkDealt(day)`: only to `PricedThrough`. `MarkValued` and `MarkPriced` are refused unless `DealtThrough` equals `PricedThrough` |
+| `ValuationRun` (§8.23) | Aggregate (changed) | `InstructionsDealt`, `InstructionsRejected` |
+| `BankReconciliation` (§8.12) | Aggregate (changed) | `OpenDealingSettlementsCount`, `OpenDealingSettlementsAmount` |
+
+Invariants:
+
+- An instruction names a Custodial account of a Customer and a fund of the same Tenant, in the fund's base currency.
+- A `Dealt` instruction has units, a price, an amount, one Transaction and one register line, and a dealing settlement if and only if its amount is above 0. No other instruction has any of them. Its price is the `Published` unit price of its pricing day.
+- A `Waiting` application reserves its amount as cash of its Account. The reserved units of an Account in a fund are at most the units it holds.
+- `DealtThrough` is `PricedThrough` or the day before it. No `Waiting` instruction has a pricing day on or before `DealtThrough`.
+- A fund has at most one dealing settlement per pricing day and direction. Its amount is the sum of the amounts of its instructions, and above 0. It has at most one open payment.
+- A register line with the reason `Application` or `Redemption` names its instruction.
+
+Field rules: [features/fund-dealing.md](features/fund-dealing.md).
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -1513,3 +1547,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-25 | Fund valuation (§8.50, with §8.23 and §8.49): `FundValuation` and `FundValuationLine`, with the enums `FundValuationLineKind`, `FundValuationLineSide` and `FundValuationLineStatus`, and `FundValuationRules`; `ValuedThrough` and `MarkValued` on `ManagedFund`; five counts more on `ValuationRun`. No domain event. Accepted, landed 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)) |
 | 2026-12-25 | Fund units (§8.51, with §8.4, §8.22, §8.23, §8.49 and §8.50): the unit of a managed fund as an `Instrument` with `ManagedFundId`; `UnitPricingSettings` with `PricingWeekdays`; `UnitRegisterLine` with `UnitRegisterLineKind` and `UnitRegister`; `UnitPrice` with `UnitPriceStatus`, `UnitPriceBasis`, `UnitPriceHoldReasons`, `UnitPriceDecisionKind` and `UnitPriceRules`; `LaunchPrice`, `PricedThrough`, `SetUpUnit` and `MarkPriced` on `ManagedFund`, and the guard on `MarkValued`; `UnitPriceMaxAgeDays`; three counts more on `ValuationRun`. Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
 | 2026-12-26 | Fund units landed: the signatures of §8.4 and §8.51 as built, `UnitPriceWayOut`, `UnsettledUnitPrice` and the last parameter of `Tenant.ChangeCloseDate` (§4.1) |
+| 2026-12-26 | Fund dealing (§8.52, with §6, §8.6, §8.9, §8.11, §8.12, §8.23, §8.49, §8.50 and §8.51): `DealingInstruction`, `DealingSettlement` and `DealingRules` with their enums; two Transaction types with `TransactionUnitDealingDetail`; two source kinds, one payment kind, one match method, one unmatched reason, one reconciliation item kind, two kinds of a fund valuation line and one hold reason; `DealtThrough` and `MarkDealt`; three fields on the pricing settings; the reason and the source of a register line; the domain event `DealingInstructionDealt`. Accepted, not landed ([features/fund-dealing.md](features/fund-dealing.md)) |

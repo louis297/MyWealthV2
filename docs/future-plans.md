@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-25
+updated: 2026-12-26
 related:
   - README.md
   - function-plan.md
@@ -193,7 +193,7 @@ The firm runs a fund of its own: Customers hold units, and the platform works ou
 
 Today: the platform trades and holds the Instruments of the catalog for a Customer. The price of an Instrument comes from a market data connection; the platform works out no price. A fund that a Customer holds is an Instrument like any other, with a published unit price ([fif-roadmap.md](roadmaps/fif-roadmap.md) §2). The tax of a portfolio investment entity (PIE) is not built; listed PIE dividends are out of [features/dividends.md](features/dividends.md).
 
-Recorded in discussion (2026-12-22) as one of three candidates, with advice (§14, landed since) and §16, for the next large direction. Advice was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It has a plan: [managed-fund-roadmap.md](roadmaps/managed-fund-roadmap.md) (`note`, 2026-12-25), with twelve items in an order, nine candidates and its own questions. Its first item, MF1, the fund and its accounts, was accepted and landed on 2026-12-25 ([features/managed-funds.md](features/managed-funds.md), with [ADR 0023](adr/0023-accounts-of-a-managed-fund.md)); the answers that it writes as rules are confirmed. Its second item, MF2, the net asset value of a day, was accepted on the same day and landed on 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)); Q6 and Q7 of the plan are confirmed with it. Its third item, MF3, the unit, the register and the unit price, was accepted on the same day and landed on 2026-12-26 ([features/fund-units.md](features/fund-units.md)); Q1, Q8 and Q10 are confirmed with it, and Q12 for a price. No other answer is. The plan owns the detail; the lists below are the first sketch.
+Recorded in discussion (2026-12-22) as one of three candidates, with advice (§14, landed since) and §16, for the next large direction. Advice was planned first; this one is not chosen. It is the most algorithmic of the three, and it adds a second kind of product. It has a plan: [managed-fund-roadmap.md](roadmaps/managed-fund-roadmap.md) (`note`, 2026-12-25), with twelve items in an order, nine candidates and its own questions. Its first item, MF1, the fund and its accounts, was accepted and landed on 2026-12-25 ([features/managed-funds.md](features/managed-funds.md), with [ADR 0023](adr/0023-accounts-of-a-managed-fund.md)); the answers that it writes as rules are confirmed. Its second item, MF2, the net asset value of a day, was accepted on the same day and landed on 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)); Q6 and Q7 of the plan are confirmed with it. Its third item, MF3, the unit, the register and the unit price, was accepted on the same day and landed on 2026-12-26 ([features/fund-units.md](features/fund-units.md)); Q1, Q8 and Q10 are confirmed with it, and Q12 for a price. Its fourth item, MF4, applications and redemptions, was accepted on 2026-12-26 and is not built ([features/fund-dealing.md](features/fund-dealing.md)); Q5 and Q9 are confirmed with it. No other answer is. The plan owns the detail; the lists below are the first sketch.
 
 What it may hold:
 

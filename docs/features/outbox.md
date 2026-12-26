@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-01
-last_updated: 2026-12-23
+last_updated: 2026-12-26
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -16,6 +16,7 @@ related:
   - ../fixes/domain-event-dispatch.md
   - reports.md
   - trade-confirmation.md
+  - fund-dealing.md
 ---
 
 # Outbox
@@ -76,7 +77,7 @@ Domain changes and the domain events they raise commit together in `OutboxMessag
 | R7 | `TenantId` is a column. Platform or cross-tenant events store null. |
 | R8 | Processing is not on the `webapi` request path. |
 | R9 | First slice stores no `JobId`, target, `CorrelationId`, or aggregate id columns. |
-| R10 | Reports event enqueue stays a MediatR handler. This slice does not bind concrete report events. The first handlers that make a report are those of the trade confirmation, on `OrderFillPosted` and `OrderFillBroken` ([trade-confirmation.md](trade-confirmation.md) R4–R9; accepted 2026-12-09, landed 2026-12-09). The next is the handler of the advice document, on `AdviceRecordGiven` ([advice-document.md](advice-document.md) R5, R6; accepted and landed 2026-12-23). |
+| R10 | Reports event enqueue stays a MediatR handler. This slice does not bind concrete report events. The first handlers that make a report are those of the trade confirmation, on `OrderFillPosted` and `OrderFillBroken` ([trade-confirmation.md](trade-confirmation.md) R4–R9; accepted 2026-12-09, landed 2026-12-09). The next is the handler of the advice document, on `AdviceRecordGiven` ([advice-document.md](advice-document.md) R5, R6; accepted and landed 2026-12-23). And the handler of the Unit Confirmation, on `DealingInstructionDealt` ([fund-dealing.md](fund-dealing.md) R38; accepted 2026-12-26, not landed). |
 
 ---
 
@@ -205,6 +206,7 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change here |
 | --- | --- | --- |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R10: a fourth event with a handler that makes a report, `DealingInstructionDealt`. No rule changed. Accepted, not landed |
 | 2026-12-23 | [advice-document.md](advice-document.md) | Landed as written. No rule changed |
 | 2026-12-23 | [advice-document.md](advice-document.md) | R10: a third event with a handler that makes a report, `AdviceRecordGiven`. No rule changed. Accepted, not landed |
 | 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | Landed. Found while building it: the `worker` did not register MediatR, so `OutboxProcessor` resolved no `IMediator` there and every message it claimed failed, then was dead-lettered, the token revocations included. The worker now registers the handlers of domain events (`AddOutboxEventHandlers` in Application), and no request handler. No rule changed: R2 already put the handlers on the worker. Messages already dead-lettered stay so (manual replay is still open) |

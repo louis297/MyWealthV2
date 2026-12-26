@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-25
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -46,6 +46,7 @@ related:
   - transaction-create-routes.md
   - compliance-role.md
   - managed-funds.md
+  - fund-dealing.md
 ---
 
 # Posting
@@ -154,7 +155,7 @@ Which types a person may enter by hand depends on the custody mode of the Accoun
 | R4 | TenantAdmin / Adviser: tenant = token `TenantId`. Create / list must **omit** `tenantId` (400 if present). Missing current tenant → 404. Current tenant disabled → 403 on every verb, reads included (identity-auth §4.5). SystemAdmin naming a disabled tenant on **create** → 400 `disabled` / `target=tenant`. |
 | R4a | SystemAdmin: create and list **require** `tenantId` (tenant PublicId). Omitted → 400. Unknown tenant → 404. Get / reverse use transaction PublicId only and may cross tenants. |
 | R5 | A Transaction belongs to the Accounts its legs book into, all in the header's tenant. The header has no `AccountId`; every leg has its own (leg-accounts R2, R3). On each create route of [transaction-create-routes.md](transaction-create-routes.md) the body's `accountId` (Account PublicId) is the Account of every leg (leg-accounts R5). Missing / other-tenant / Adviser-unassigned Customer of a leg account → 404 for the whole command (leg-accounts R6). A leg account that is a fund account is in scope for a caller who holds `managed-funds.read` in the fund's Tenant, a write on it also needs `managed-funds.manage`, and for every other caller it is an account that is not theirs → 404 ([managed-funds.md](managed-funds.md) R13; accepted and landed 2026-12-25). |
-| R6 | Create or reverse while a leg account is **Closed** → 400 ordinary `errors` (leg-accounts R8). Reopen the account first. Close / reopen stay on `/accounts`. Directly after this check, a leg account that is **closing** (an account closure `InProgress`) → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key (account-closure R12). No idempotency record is written. |
+| R6 | Create or reverse while a leg account is **Closed** → 400 ordinary `errors` (leg-accounts R8). Reopen the account first. Close / reopen stay on `/accounts`. Directly after this check, a leg account that is **closing** (an account closure `InProgress`) → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key (account-closure R12). No idempotency record is written. A dealt application or redemption is posted by the platform and is not a hand entry: `UnitIssue` and `UnitCancellation` have no create route ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, not landed). |
 | R7 | Create or reverse while the Customer of a leg account is Disabled → 400 `disabled` / `target=user` (leg-accounts R8). List / get of existing rows still work. The check is for a leg account that has a Customer: a fund account has none and is not refused for it ([managed-funds.md](managed-funds.md) R21; accepted and landed 2026-12-25). |
 | R8 | A cash amount is a signed book amount in the currency of the leg's Account only (leg-accounts R9). The body must not send a different currency. Store `decimal(18,4)` + `char(3)`. Application uses Domain `Money` for currency equality; direction lives on the signed decimal, not inside `Money`. On `POST /transactions/transfer-out` and `/close-out` the caller sends `amount` above 0 and the server books the leg at minus it (transaction-create-routes R12, R21); the leg is still signed. The caller's `amount` has no more decimal places than the Account currency's `DecimalPlaces`, else 400 `errors.Amount`; `CloseOut` is exempt, because its amount must equal the current `SUM` ([ledger-write-guards](../fixes/ledger-write-guards.md)). |
 | R9 | After insert, the cash `SUM` of every leg account the command touched must be `≥ 0` (leg-accounts R10). No Credit account is opened. Violation → 400. Compute in the same command, with every leg account row locked (R22). No persisted balance column. On a Custodial account the test is stricter: every write that lowers cash must leave **available cash** `≥ 0`, the cash `SUM` minus the cash reserved for open withdrawals and live buy orders (withdrawals R36, R37; orders R39). The payout of a withdrawal is the one exception: it releases its own reservation. On an External account a hand entry that takes cash is also checked from its own step on: with the entry in its place in the order of `bookedAt`, then the id, no balance after its own step or a later one is below 0, with a reversed Transaction and its Reversal left out ([backdated-entries](backdated-entries.md) R6–R9). On a Custodial account a flow's entry booked on its outside date that takes cash is checked from its own step on, as booked, a reversed pair counted ([outside-date-booking](outside-date-booking.md) R16). On a Custodial account available cash is the cash balance minus reserved cash minus the unpaid advisory fee ([advisory-fee-collection.md](advisory-fee-collection.md) R16). |
@@ -497,3 +498,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the Transactions of the Tenant and writes none. No rule changed. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R5: the scope of a leg account that is a fund account. R7: the Disabled-Customer check is for a leg account that has a Customer. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R6: the two Transaction types of a deal have no create route. Accepted, not landed |

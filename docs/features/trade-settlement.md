@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - trade-confirmation.md
   - managed-funds.md
@@ -36,6 +36,7 @@ related:
   - dividends.md
   - period-close.md
   - outside-date-booking.md
+  - fund-dealing.md
 ---
 
 # Trade settlement cash and broken trades
@@ -207,9 +208,9 @@ Amendment to [withdrawals.md](withdrawals.md) R31–R33, [bank-returns.md](bank-
 | --- | --- |
 | R17 | **Sending.** The send step (withdrawals R32) sends `TradeSettlement` payments too, with the same rules for order, attempts, disabled Tenants and inactive client money accounts. `Accepted` → the payment is `Accepted`; the settlement does not change. `Rejected` → the payment is `Rejected` and the settlement `PaymentFailed` with failure `PaymentRejected` and the reason's name. A failure of the call leaves the payment `Pending` for the next run. |
 | R18 | **Settlement paid.** A debit line whose `endToEndId` is the instruction id of a `TradeSettlement` payment of the line's Tenant and client money account, `Pending` with an attempt or `Accepted`, with the same amount: in one database transaction the line becomes `Matched` with the new method `Settlement` (no Account, no Transaction, the trade settlement), the payment `Paid` and the settlement `Completed`. A different amount, or a payment in any other state → `Unmatched` with `PaymentMismatch`. This case joins the classification of bank-returns R2 next to the receipt return. |
-| R19 | **Settlement received.** A credit line with no `returnOf` and kind `Transfer`, whose reference text, trimmed and compared without regard to case, equals the broker settlement id of a trade settlement of the line's Tenant and client money account, is settlement cash and is never matched as a deposit. When that settlement is `AwaitingReceipt` and the amount equals its `netAmount`: the line becomes `Matched` with method `Settlement` and the settlement `Completed`. Otherwise (another amount, or a settlement in any other status) the line becomes `Unmatched` with the new reason `SettlementMismatch`, and the settlement does not change. A TenantAdmin handles that line like any receipt, normally with request return (bank-returns R5); the broker then pays the right amount. This check runs after the `Interest` rule (interest-run R40) and before deposit matching. The dividend receipt rule (dividends R24) runs next, after this rule and before deposit matching. |
+| R19 | **Settlement received.** A credit line with no `returnOf` and kind `Transfer`, whose reference text, trimmed and compared without regard to case, equals the broker settlement id of a trade settlement of the line's Tenant and client money account, is settlement cash and is never matched as a deposit. When that settlement is `AwaitingReceipt` and the amount equals its `netAmount`: the line becomes `Matched` with method `Settlement` and the settlement `Completed`. Otherwise (another amount, or a settlement in any other status) the line becomes `Unmatched` with the new reason `SettlementMismatch`, and the settlement does not change. A TenantAdmin handles that line like any receipt, normally with request return (bank-returns R5); the broker then pays the right amount. This check runs after the `Interest` rule (interest-run R40) and before deposit matching. The dividend receipt rule (dividends R24) runs next, after this rule and before deposit matching. The reference of a dealing settlement is looked up in the same place, and its mismatch has the same reason, `SettlementMismatch` ([fund-dealing.md](fund-dealing.md) R28; accepted 2026-12-26, not landed). |
 | R20 | **Settlement payment returned.** A credit line whose `returnOf` is the debit line of a `Paid` settlement payment, with the same amount: the line becomes `Matched` with method `PaymentReturn` (no Account, no Transaction, the trade settlement), the payment `Returned`, and the settlement `PaymentFailed` with failure `PaymentReturned` and the line's `returnReason`. A different amount → `Unmatched` with `PaymentMismatch`. |
-| R21 | **Statement line additions.** Match method `Settlement = 5`; unmatched reason `SettlementMismatch = 13`. A `Matched` line has an Account and a Transaction, or a related line (bank-returns R10), or a trade settlement. The statement line item gains `tradeSettlementId`. A line matched to a trade settlement accepts no action: only R20 undoes it. Since migration batches and dividends a `Matched` line has exactly one target: an Account with its Transaction, a related line, a trade settlement, a migration batch, or a corporate action (a dividend); `CK_BankStatementLines_Match` has the five arms. |
+| R21 | **Statement line additions.** Match method `Settlement = 5`; unmatched reason `SettlementMismatch = 13`. A `Matched` line has an Account and a Transaction, or a related line (bank-returns R10), or a trade settlement. The statement line item gains `tradeSettlementId`. A line matched to a trade settlement accepts no action: only R20 undoes it. Since migration batches and dividends a `Matched` line has exactly one target: an Account with its Transaction, a related line, a trade settlement, a migration batch, or a corporate action (a dividend); `CK_BankStatementLines_Match` has the five arms. A sixth target: a dealing settlement. A line matched to one accepts no action either ([fund-dealing.md](fund-dealing.md) R27, R28; accepted 2026-12-26, not landed). |
 
 ### 4.6 Bank reconciliation
 
@@ -558,3 +559,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R28–R30: a posted fill that is broken raises `OrderFillBroken`, a `Pending` one raises nothing. R34: `documents`. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R25: the trade fees taken to date of the Fee Income Report are the `Fee` legs of the fills. Accepted, not landed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R3: the settlement account is the bank account of the Account's custody pool. R8, R10: a trade settlement of a fund bank account. R16: the filter `fundBankAccountId` and the name of the managed fund on the item. R25: `TradeFees` does not arise for a managed fund. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R19, R21: the dealing settlement rule beside this one, and a sixth target of a `Matched` line. Accepted, not landed |

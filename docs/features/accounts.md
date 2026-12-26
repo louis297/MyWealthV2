@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-21
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -31,6 +31,7 @@ related:
   - due-diligence-file-and-register.md
   - compliance-role.md
   - managed-funds.md
+  - fund-dealing.md
 ---
 
 # Accounts
@@ -151,6 +152,7 @@ An account belongs to one Customer or to one managed fund. This file is about an
 | `advisoryFeeAccruedThrough` | The last UTC day its advisory fee was accrued through; `null` before the first time and on an External account. Never after `valuedThrough`. It only moves forward | `null` | advisory-fee-accrual R17, R25 |
 | `reinvestDividends` | `false` when opened; set by `PUT /accounts/{accountId}/dividend-reinvestment`, with who last changed it and when | `false` | dividends R17 |
 | `pendingDividends` | The number of `Pending` dividend entitlements | `0` | dividends R52 |
+| `reservedUnits` | A list of `{ managedFundId, symbol, units }`: the units that waiting redemptions reserve, empty when there are none | An empty list | [fund-dealing.md](fund-dealing.md) R10, R45 (accepted 2026-12-26, not landed) |
 
 `GET /accounts/{id}/cash-balance` carries the four cash fields too.
 
@@ -496,3 +498,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: a ComplianceOfficer reads the Accounts of the Tenant and writes none. No rule changed. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | §1, R5, §5, §11: an account belongs to one Customer or to one managed fund; `POST /accounts` opens an Account of a Customer. R1, R17, R18: the scope of a fund account; the `managedFundId` filter; the list leaves fund accounts out. R6, R19, R22: the checks on the Customer and on the client money account are for an Account of a Customer. R16: a fund account closes by the plain close. R23, §8, §8.1: `managedFundId`, `managedFundName`; the fields on a fund account; the route that opens one. §6.1: `CustomerId` nullable, `ManagedFundId`. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R23: `reservedUnits` on the account item. Accepted, not landed |

@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-25
+updated: 2026-12-26
 related:
   - README.md
   - glossary.md
@@ -18,6 +18,7 @@ related:
   - features/due-diligence-reliance.md
   - features/managed-funds.md
   - features/fund-units.md
+  - features/fund-dealing.md
 ---
 
 # Database design
@@ -442,6 +443,7 @@ Beyond PK / unique constraints already listed:
 0104_managed_funds.sql                      -- ManagedFunds; Accounts.CustomerId nullable and ManagedFundId; ManagedFundId on ClientMoneyAccounts and SafekeepingAccounts; CorporateActionEntitlements.ReceiptLineId, ReceivedAmount; one more value in two CHECKs of BankStatementLines
 0105_fund_valuations.sql                    -- FundValuations, FundValuationLines; ManagedFunds.ValuedThrough; five fund counts on ValuationRuns
 0106_fund_units.sql                         -- UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
+0107_fund_dealing.sql                       -- not written yet (accepted 2026-12-26): DealingInstructions, DealingSettlements, TransactionUnitDealingDetails; columns on nine tables; a Reports row
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1154,6 +1156,23 @@ Feature spec: [features/fund-units.md](features/fund-units.md) §6. Script `0106
 
 All FKs RESTRICT. `InstrumentPrices` does not change: a row of a unit Instrument has `Source` = `UnitPrice` (§14.3). No back-fill: no fund has a unit before the script, `LaunchPrice` and `PricedThrough` start null, no Instrument has a fund, and the three counts of an existing run are 0. No register line and no `Published` or `NotPriced` unit price is updated or deleted by the platform. These are held by the domain and the application, since they span rows or need a read: that a unit Instrument is quoted in the base currency of its fund; that a register line names a Custodial account of a Customer; that the units of an Account are never below 0; that a line is not dated before the latest priced day; that a `Published` unit price has its one price row. Size: one `UnitPrices` row per fund and pricing day, about 260 a year; a handful of settings rows per fund; one register line per issue or cancellation.
 
+### 11.49 Fund dealing (accepted 2026-12-26, not landed)
+
+Feature spec: [features/fund-dealing.md](features/fund-dealing.md) §6, which has every column of the two new tables. Script `0107_fund_dealing.sql`, not written yet; the number is the next free one when it is built, and it runs after the script of §11.48. It adds three tables, changes the columns of nine and inserts one catalog row:
+
+- `DealingInstructions` — one row per application or redemption. `PublicId` (unique), `TenantId`, `ManagedFundId`, `AccountId`, `Kind int` (CHECK 0–1), `Form int NULL` (CHECK 0–2; set iff `Kind = 1`), `RequestedAmount decimal(18,4) NULL`, `RequestedUnits decimal(18,8) NULL`, `PricingDay date`, `FirstPricingDay date`, `CutOffAt datetimeoffset`, `Status int` (CHECK 0–3), the deal (`Units`, `Price`, `Amount`, `AllUnits`, `DealtAt`, `TransactionId`, `UnitRegisterLineId`, `DealingSettlementId`), `RejectedReason int NULL`, the two people with their times, `Memo nvarchar(200) NULL`, `RowVersion`, audit. Unique `(TenantId, Id)`.
+- `DealingSettlements` — one row per fund, pricing day and direction. `PublicId` (unique), `TenantId`, `ManagedFundId`, `PricingDay date`, `Direction int` (CHECK 0–1), `Currency char(3)`, `Amount decimal(18,4)` (CHECK `> 0`), `ClientMoneyAccountId int NULL`, `FundBankAccountId int NULL`, `Reference varchar(18)`, `Status int` (CHECK 0–4), `Failure int NULL` (CHECK 0–2), `PaidAt`, `ReceivedAt`, `RowVersion`, audit. Unique `(TenantId, Id)`, `(ManagedFundId, PricingDay, Direction)` and `(TenantId, Reference)`.
+- `TransactionUnitDealingDetails` — `TransactionId` (PK, FK), `TenantId`, `ManagedFundId`, `PricingDay date`, `UnitPrice decimal(18,8)`, `Units decimal(18,8)`. One row per `UnitIssue` and `UnitCancellation` (§11.4).
+- `UnitPricingSettings` — `CutOffTime time(0) NOT NULL DEFAULT '02:00'`, `MinimumApplicationAmount decimal(18,4) NOT NULL DEFAULT 0`, `MinimumHoldingUnits decimal(18,8) NOT NULL DEFAULT 0` (§11.48).
+- `UnitRegisterLines` — `Reason int NOT NULL` (CHECK 0–1), `DealingInstructionId int NULL` (unique filtered), `TransactionId int NOT NULL` (§11.48).
+- `ManagedFunds` — `DealtThrough date NULL`, CHECK set only with `PricedThrough` and never after it (§11.46). A fund that has a unit when the script runs gets `DealtThrough` = `PricedThrough`.
+- `FundValuationLines` — `DealingSettlementId int NULL`, and the two line kinds in its CHECKs (§11.47). `UnitPrices` — CHECK `HoldReasons` 0–31 (§11.48).
+- `OutgoingPayments` — `DealingSettlementId int NULL`, a fourth arm of `CK_OutgoingPayments_Target`, and a unique filtered index for one open payment per settlement (§11.11). `BankStatementLines` — `DealingSettlementId int NULL`, a sixth arm of `CK_BankStatementLines_Match`, and one value more for `MatchMethod` and for `UnmatchedReason` (§11.9).
+- `ValuationRuns` — `InstructionsDealt`, `InstructionsRejected`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` (§11.22). `BankReconciliations` — `OpenDealingSettlementsCount int NOT NULL DEFAULT 0`, `OpenDealingSettlementsAmount decimal(18,4) NOT NULL DEFAULT 0`; `BankReconciliationItems` — CHECK `Kind` 0–23.
+- `Transactions` — the CHECKs on `Type` and on `SourceKind` take two values more each (§11.4). `Reports` — the row `customer-unit-confirmation` (§14).
+
+All FKs RESTRICT. No other back-fill. Size: a few instructions per Customer and year, at most two settlements per fund and pricing day.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1360,6 +1379,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-25 | `0104` | Managed funds (§11.46): table `ManagedFunds`; `Accounts.CustomerId` nullable and `Accounts.ManagedFundId` with two CHECKs and a filtered unique index (§11.3); `ManagedFundId` on `ClientMoneyAccounts` (§11.8) and `SafekeepingAccounts` (§11.20), each with its filtered unique indexes; `CorporateActionEntitlements.ReceiptLineId` and `ReceivedAmount` (§11.15); one more value in the CHECKs on `MatchMethod` and `UnmatchedReason` of `BankStatementLines` (§11.9). No back-fill. Accepted and landed; the number is the next free one when it is built ([features/managed-funds.md](features/managed-funds.md) §6) |
 | 2026-12-25 | `0105` | Fund valuations (§11.47): tables `FundValuations` and `FundValuationLines`; `ManagedFunds.ValuedThrough` (§11.46); five fund counts on `ValuationRuns` with two CHECKs (§11.22); unique `(TenantId, Id)` on `CorporateActionEntitlements` (§11.15). No back-fill. Accepted, landed 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)) |
 | 2026-12-25 | `0106` | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
+| 2026-12-26 | `0107`, not written yet | Fund dealing (§11.49): tables `DealingInstructions`, `DealingSettlements` and `TransactionUnitDealingDetails`; columns on nine tables; more values in the CHECKs of `Transactions`, `OutgoingPayments`, `BankStatementLines`, `FundValuationLines`, `UnitPrices` and `BankReconciliationItems`; one `Reports` row. Accepted, not landed ([features/fund-dealing.md](features/fund-dealing.md)) |
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: "Fund dealing: applications and redemptions"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-25
@@ -41,6 +41,7 @@ related:
   - advice-document.md
   - customer-statement.md
   - account-performance.md
+  - tax-year-events.md
   - funds-under-management-report.md
   - simulator.md
   - outbox.md
@@ -60,9 +61,9 @@ This slice adds the two instructions that do. An **application** asks for units 
 
 It is the first flow that moves money between a Customer and something that is not the Customer's, the first writer of a register line, and the first payment out of a fund.
 
-New: the tables `DealingInstructions` and `DealingSettlements`, a detail of a Transaction, and columns on eight tables (one script); two types of Transaction and two kinds of its source; a dealing step in the valuation run; two kinds of line of a fund valuation; one hold reason of a unit price; one kind of outgoing payment, one match method and one unmatched reason of a statement line; one item kind of a bank reconciliation; two permissions; one domain event; one catalog report made by that event; the routes of §8; one change to the simulator; seven glossary terms. No port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list or a seed.
+New: the tables `DealingInstructions` and `DealingSettlements`, a detail of a Transaction, and columns on nine tables (one script); two types of Transaction and two kinds of its source; a dealing step in the valuation run; two kinds of line of a fund valuation; one hold reason of a unit price; one kind of outgoing payment, one match method and one unmatched reason of a statement line; one item kind of a bank reconciliation; two permissions; one domain event; one catalog report made by that event; the routes of §8; one change to the simulator; seven glossary terms. No port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list or a seed.
 
-**Status is `review`.** It is not a build contract. The thirty-two points of §11 wait for confirmation, and with them the answers Q5 and Q9 of the roadmap, which are not confirmed. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-26), not landed.** It is a build contract. The thirty-two points of §11 were confirmed as recommended on 2026-12-26, and with them the answers Q5 and Q9 of the roadmap. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec says that the platform's dealing is the way a registered scheme issues and redeems, that its document is the confirmation the Regulations ask for, that money it reserves is held on trust as the Act asks, or that a firm which uses it meets the law (roadmap P9). §11 names what was read.
 
@@ -243,7 +244,7 @@ What the example shows:
 | R18 | **A day with no price.** An instruction whose `pricingDay` turns out to have no price moves to the next pricing day of the fund after it, and stays `Waiting` with its reservation. This is the case of a day that a TenantAdmin passed over ([fund-units.md](fund-units.md) R31), and of a day that is no longer a pricing day because a pending settings row was changed after the instruction was entered. The instruction keeps `firstPricingDay` and `cutOffAt` as they were, so it still cannot be cancelled. It is not dealt at an earlier price and not at the price of the day it was moved on. |
 | R19 | **The register line.** Dealing writes one register line per instruction ([fund-units.md](fund-units.md) R13 to R16): `Issue` for an application, `Cancellation` for a redemption, with the Account, the units and `date` = the instruction's `pricingDay`. A line gains two fields: `reason`, `Application` or `Redemption` in this slice, and its source: the dealing instruction and the Transaction that moved the units. The line and the Transaction are written in the same database transaction, so the register and the holdings agree at every moment ([fund-units.md](fund-units.md) R18). The line is dated on the pricing day and written after it, which [fund-units.md](fund-units.md) R15 allows until the next pricing day has a unit price record: R13 holds that order. |
 | R20 | **Booked at the platform time.** The `bookedAt` of a `UnitIssue` and of a `UnitCancellation` is the platform time at which the instruction is dealt, read after the lock ([custody-modes.md](custody-modes.md) R12). It is never the pricing day. A deal is made two days after its pricing day at the earliest, and no day before yesterday is ever open for a booking on a Custodial account ([outside-date-booking.md](outside-date-booking.md) R6, R7): the stored valuation, the interest accrual and the advisory fee accrual of that day may be stored, and none of them changes. So the pricing day is a fact of the deal, kept in the detail of the Transaction (R21) and on the register line, as the trade date of a fill that is posted late is kept in its execution detail. Between its pricing day and its deal, an application is cash in the Customer's account and a redemption is units there; the register says who holds how many units on a day, and the ledger says what was booked when. This refines the roadmap, which recommended postings that carry the pricing day. |
-| R21 | **Two Transaction types.** `UnitIssue` and `UnitCancellation`, each with the next free value. Each has one security leg of the unit Instrument and at most one `Principal` cash leg, both on the same Account, with the source `DealingInstruction` (a new source kind) and the instruction's PublicId. Each carries a **unit dealing detail**: the managed fund, the pricing day, the unit price and the units. The cost of the holding follows the rules of a `Buy` and of a `Sell` ([holdings.md](holdings.md)): a `UnitIssue` adds its amount as cost, and a `UnitCancellation` releases cost by `AverageCost.Release`. Built by `Transaction.PostUnitIssue` and `Transaction.PostUnitCancellation`, without the manual entry matrix ([custody-modes.md](custody-modes.md) R7). `CreatedBy` is the worker's system name. No route creates either, no fee leg and no tax leg is written, and a hand reverse of either is refused: 400 under the empty `errors` key, `An issue or a cancellation of units is corrected by its fund.` To the return of an account and to funds under management the legs of both are no external flow: they have the effect of the legs of a `Buy` and of a `Sell` ([account-performance.md](account-performance.md) R7). MF7 and MF9 use the two types for an issue and a cancellation that is not a deal. |
+| R21 | **Two Transaction types.** `UnitIssue` and `UnitCancellation`, each with the next free value. Each has one security leg of the unit Instrument and at most one `Principal` cash leg, both on the same Account, with the source `DealingInstruction` (a new source kind) and the instruction's PublicId. Each carries a **unit dealing detail**: the managed fund, the pricing day, the unit price and the units. The cost of the holding follows the rules of a `Buy` and of a `Sell` ([holdings.md](holdings.md)): a `UnitIssue` adds its amount as cost, and a `UnitCancellation` releases cost by `AverageCost.Release`. Built by `Transaction.PostUnitIssue` and `Transaction.PostUnitCancellation`, without the manual entry matrix ([custody-modes.md](custody-modes.md) R7). `CreatedBy` is the worker's system name. No route creates either, no fee leg and no tax leg is written, and a hand reverse of either is refused: 400 under the empty `errors` key, `An issue or a cancellation of units is corrected by its fund.` To the return of an account and to funds under management the legs of both are no external flow: they have the effect of the legs of a `Buy` and of a `Sell` ([account-performance.md](account-performance.md) R7). MF7 and MF9 use the two types for an issue and a cancellation that is not a deal. To the tax-year ledger a `UnitIssue` is an acquisition and a `UnitCancellation` a disposal, with the amount of the cash leg, or 0 when there is none ([tax-year-events.md](tax-year-events.md) R9, R10). |
 | R22 | **A failure.** A failure while one instruction is dealt (any exception) rolls that instruction back and is logged with its PublicId. The fund stops there: `dealtThrough` stays, the fund is counted as failed ([fund-valuation.md](fund-valuation.md) R21), and the next run goes on at that instruction. The instructions dealt before it stay dealt. The stored run gains two counts, `instructionsDealt` and `instructionsRejected`. |
 
 ### 4.4 The money between the two pools
@@ -378,6 +379,8 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | `OutgoingPayments` | alter. Add `DealingSettlementId int NULL` | FK. The CHECK "exactly one of" gains the arm of the kind `DealingSettlement`. Unique filtered: one open payment per settlement |
 | `BankStatementLines` | alter. Add `DealingSettlementId int NULL` | FK. `CK_BankStatementLines_Match` gains its arm |
 | `ValuationRuns` | alter. Add `InstructionsDealt`, `InstructionsRejected`, each `int NOT NULL DEFAULT 0` | CHECK each `≥ 0` |
+| `BankReconciliations` | alter. Add `OpenDealingSettlementsCount int NOT NULL DEFAULT 0`, `OpenDealingSettlementsAmount decimal(18,4) NOT NULL DEFAULT 0` (R35) | |
+| `BankReconciliationItems` | alter | CHECK `Kind` gains the new kind |
 | `Reports` | insert the catalog row of R37 | |
 
 `DealingInstructions`:
@@ -702,7 +705,7 @@ No new ADR. [ADR 0023](../adr/0023-accounts-of-a-managed-fund.md) decision 5 kee
 | Deposits by reference | Not matched to a fund that has a unit |
 | The document | A Unit Confirmation per dealt instruction, made by the event, whatever the Customer chose |
 | Permissions | `dealing-instructions.read`, `dealing-instructions.place` |
-| Script | One: two tables, a detail table, columns on eight tables, a catalog row |
+| Script | One: two tables, a detail table, columns on nine tables, a catalog row |
 | Ports, jobs, pages, seeds | None |
 
 ### What was read for this spec
@@ -722,9 +725,9 @@ Not read for this spec: the regulations made under section 87(3)(a) on how appli
 
 Nothing read gives a cut-off time, a least application or a least holding. R4 gives starting values, and each is the platform's choice.
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. Points 1 and 2 are answers of the roadmap's §8, which are not confirmed.
+Each point states the recommendation, written into the rules above, and the alternative. All thirty-two were confirmed as recommended on 2026-12-26, with the acceptance. Points 1 and 2 are answers of the roadmap's §8, Q5 and Q9, confirmed with them.
 
 1. **Who may invest** (R8; roadmap Q5). Recommended: as the roadmap, a Customer of the fund's Tenant through an Open Custodial account in the fund's base currency, with the refusals of a buy order for an application. Alternative: none seen inside the plan; others are candidate MF17.
 2. **The cut-off is a time of day in UTC, and an instruction can be cancelled until it** (R4, R5, R11; roadmap Q9). Recommended: as the roadmap. The starting value is 02:00 UTC, the early afternoon in New Zealand; nothing read gives a time. Alternative: a cut-off at 00:00 only, so that nothing entered on a day gets that day's price.
@@ -759,7 +762,7 @@ Each point states the recommendation, written into the rules above, and the alte
 31. **An Adviser reads a list of the funds that can be dealt in, and nothing else of a fund** (R43; [managed-funds.md](managed-funds.md) R2). Recommended: `GET /dealing-funds`. Alternative: `managed-funds.read` for an Adviser, which opens the fund's accounts and its register.
 32. **The simulator's bank credits its own account when it is the payee** (R31). Recommended: without it no test and no showcase can settle a deal. Alternative: an operator adds the credit line by hand on the control surface.
 
-Seven glossary terms are new, in [glossary.md](../glossary.md) as "In review": **Application**, **Redemption**, **Dealing instruction**, **Cut-off**, **Dealing settlement**, **Reserved units** and **Unit Confirmation**.
+Seven glossary terms are new, in [glossary.md](../glossary.md): **Application**, **Redemption**, **Dealing instruction**, **Cut-off**, **Dealing settlement**, **Reserved units** and **Unit Confirmation**.
 
 ### Found while writing
 
@@ -776,6 +779,13 @@ Seven glossary terms are new, in [glossary.md](../glossary.md) as "In review": *
 - **A switch from one fund to another takes two instructions and about four days.** The money of the redemption is unsettled until it arrives, and an application needs withdrawable cash.
 - **`cutOffAt` is the cut-off of the first pricing day.** An instruction that was moved keeps it, so `canCancel` stays `false`.
 
+### Found at acceptance
+
+- **The run of a bank reconciliation had no column for `openDealingSettlements`.** R35 records a count and a sum, and §6 did not name them. Two columns on `BankReconciliations` are added to §6, as trade settlement added its two.
+- **The tax-year ledger knows no type for a unit.** [tax-year-events.md](tax-year-events.md) R9 gives no event for a type that is not in its table, so the units of a Customer would be missing from the year with nothing said. A `UnitIssue` is an `Acquisition` and a `UnitCancellation` a `Disposal`, as a `Buy` and a `Sell` are (R21). A unit is a New Zealand Instrument (`NotForeign`), so no figure of FIF income changes.
+- **The guards of R13 come with the dealing step.** `MarkValued` and `MarkPriced` may wait for `dealtThrough` only once something moves it, so §13 builds the date first and the two guards with the step.
+- **Some folders of §10 have other names in the code.** The performance tests are in `Performance/`, the statement's in `Reports/CustomerStatement/`, and the confirmation gets `Reports/UnitConfirmation/`.
+
 Still open, not this slice:
 
 - The pages, the estimate on the form, the BFF allow-lists and the seeds (MF6)
@@ -791,7 +801,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-26), except the rows marked "with the code".
 
 | Doc | Change |
 | --- | --- |
@@ -812,6 +822,7 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [period-close.md](period-close.md) | A note at R7: no new bound (R47). History row |
 | [account-performance.md](account-performance.md), [customer-performance.md](customer-performance.md), [funds-under-management-report.md](funds-under-management-report.md) | R7: the legs of the two types have the effect of the legs of a `Buy` and a `Sell`. History rows |
 | [customer-statement.md](customer-statement.md) | R18, R19, R22: the entries "Units issued" and "Units redeemed", with the fund, the units, the price and the pricing day from the detail. History row |
+| [tax-year-events.md](tax-year-events.md) | R9, R10: a `UnitIssue` is an acquisition and a `UnitCancellation` a disposal. History row |
 | [trade-confirmation.md](trade-confirmation.md), [reports.md](reports.md), [advice-document.md](advice-document.md) | R5, R28: a third report with an event side, which reads no choice of the Customer. The catalog row. History rows |
 | [compliance-role.md](compliance-role.md) | R9, R12: `dealing-instructions.read`, twenty permissions; the reads of the dealing settlements are among what `managed-funds.read` opens. History row |
 | [account-monitoring.md](account-monitoring.md) | A note at R16: no rule reads a dealing instruction. No rule changes. History row |
@@ -821,7 +832,7 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md), the portal specs, [rich-demo-seed.md](rich-demo-seed.md) | None. MF6 |
 | [api-design.md](../api-design.md) | §3.1: the two permissions. §6: the rows "Dealing instructions" and "Dealing funds"; the dealing settlements on the row "Managed funds"; the items of R45. Change log |
 | [domain-model.md](../domain-model.md) | A new section: the instruction, the settlement and their enums. The sections of MF1 to MF3: `DealtThrough`, the settings fields, the line's reason, the line kinds, the hold reason. §8.6, §8.9: the Transaction types, the source kinds, the payment kind, the match method and the reason. Change log |
-| [database-design.md](../database-design.md) | The script. A new section for the two tables and the detail table; the columns on the eight tables. Change log |
+| [database-design.md](../database-design.md) | The script. A new section for the two tables and the detail table; the columns on the nine tables. Change log |
 | [glossary.md](../glossary.md) | The seven terms: accepted. "Reserved cash", "Unsettled cash", "Order", "Unit register", "Custody pool" and "Outgoing payment": a pointer each |
 | [function-plan.md](../function-plan.md) | §7: the row "A managed fund of the firm". With the code: §3, what is built |
 | [features/README.md](README.md), [README.md](../README.md) | Status: MF4 accepted. "Current work" of the README names this spec |
@@ -855,3 +866,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | Date | Change |
 | --- | --- |
 | 2026-12-25 | Written, for review. Thirty-two points wait for confirmation |
+| 2026-12-26 | Accepted. The thirty-two points of §11 confirmed as recommended, Q5 and Q9 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: two columns on `BankReconciliations` in §6, and the tax-year ledger in R21 |

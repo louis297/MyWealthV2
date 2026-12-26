@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -33,6 +33,7 @@ related:
   - ../glossary.md
   - in-kind-transfers.md
   - managed-funds.md
+  - fund-dealing.md
 ---
 
 # Rebalance through orders
@@ -172,7 +173,7 @@ The rule that distinguishes this slice: a rebalance decides what to trade, and t
 
 | ID | Rule |
 | --- | --- |
-| R6 | **Who can be rebalanced.** The Account is Open, Custodial and has an Active assignment (custody-modes R15); its Customer is not Disabled and not restricted (`The account's customer is restricted.`; [due-diligence-decision.md](due-diligence-decision.md) R33; accepted 2026-12-14, landed 2026-12-14) and its Tenant is active (orders R7); else `account_not_eligible`. The portfolio is active, else `portfolio_inactive`. The Tenant names a broker connection that is configured on the host (orders R2, R3), else the new code `no_broker_connection` (`The firm has no broker connection, so a rebalance cannot place orders.`). These are checked when a rebalance is proposed, when it is confirmed and before every wave. A fund account is not eligible: it has no Customer and takes no assignment, and `POST /accounts/{id}/rebalance` on it → 400 `account_not_eligible` with the message `A fund account cannot follow a portfolio.`, for every caller. The rebalance job reads Active assignments, so it never reads a fund account ([managed-funds.md](managed-funds.md) R31, R35; accepted and landed 2026-12-25). |
+| R6 | **Who can be rebalanced.** The Account is Open, Custodial and has an Active assignment (custody-modes R15); its Customer is not Disabled and not restricted (`The account's customer is restricted.`; [due-diligence-decision.md](due-diligence-decision.md) R33; accepted 2026-12-14, landed 2026-12-14) and its Tenant is active (orders R7); else `account_not_eligible`. The portfolio is active, else `portfolio_inactive`. The Tenant names a broker connection that is configured on the host (orders R2, R3), else the new code `no_broker_connection` (`The firm has no broker connection, so a rebalance cannot place orders.`). These are checked when a rebalance is proposed, when it is confirmed and before every wave. A fund account is not eligible: it has no Customer and takes no assignment, and `POST /accounts/{id}/rebalance` on it → 400 `account_not_eligible` with the message `A fund account cannot follow a portfolio.`, for every caller. The rebalance job reads Active assignments, so it never reads a fund account ([managed-funds.md](managed-funds.md) R31, R35; accepted and landed 2026-12-25). An account that holds units of a managed fund is not assigned a portfolio, so no rebalance meets a unit ([fund-dealing.md](fund-dealing.md) R36; accepted 2026-12-26, not landed). |
 | R7 | **The plan.** Portfolios R8, R10, R14, R19–R21 and trade-fees R25–R29 stand: `V` is available cash (withdrawals R35) plus the market value of the holdings in the portfolio base currency; sell every holding outside the targets in full; then bring each target line to `(weight / 100) × V × (1 − residual)`; trades below the minimum trade are skipped; the fee of each trade is estimated from the schedule of the UTC date. A plan is made against a set of targets and settings, with the latest stored prices and rates. Its outcome is a list of sells and buys, nothing to trade, or a failure with a code. |
 | R8 | **What orders add to the plan.** Each of these fails the whole plan, as a missing price does (portfolios R10): an Instrument the plan would trade is not active → `instrument_inactive`; its latest price is more than 4 days old (orders R10) → `stale_price`, with the message of orders R10; a target line's Instrument is quoted in another currency than the Account's (roadmap D20, orders R9) → `currency_mismatch` (`BHP.AX is quoted in AUD and this account is in NZD. A rebalance buys only instruments quoted in the account's currency.`). A holding quoted in another currency is still sold (orders R9, R34). `missing_price`, `missing_fx` and `insufficient_cash` keep their meaning. |
 | R9 | **A proposal.** A plan with trades is stored as a `Proposed` rebalance: the portfolio, a copy of its target lines, minimum trade and cash residual (the rebalance's **own targets**), `V` and the cash it was planned with, and one **line** per Instrument that is held or is a target: the quantity held, its weight now, its target weight (`null` outside the targets), and, when the plan trades it, the side, the quantity, the reference price with its date, the estimated gross and the estimated fee. The lines are never changed afterwards. A proposal places no order and reserves nothing. A plan with nothing to trade is stored as `NoChange`, and a failed plan as `Failed` with its code and message; both have no lines. |
@@ -552,3 +553,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-24 | [advice-review.md](advice-review.md) | None of its rules: a Customer who is due for advice review loses no proposal, confirmation or wave (its R9), and a change of the weights that raises a reason proposes its rebalances as before (its R17). Accepted, not landed |
 | 2026-12-24 | [advice-review.md](advice-review.md) | Landed. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R6: a fund account is not eligible for a rebalance. Accepted and landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R6: a pointer, an account that holds units is not assigned a portfolio. Accepted, not landed |

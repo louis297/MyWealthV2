@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-12-02
+last_updated: 2026-12-26
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -41,6 +41,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - fund-dealing.md
 ---
 
 # Booking on the outside date
@@ -233,7 +234,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R4 | **Outside date.** The outside date of a record is the date the outside party gave for the movement itself. It is one date per record, already stored with it and already copied to the detail of its Transaction: the table below. |
+| R4 | **Outside date.** The outside date of a record is the date the outside party gave for the movement itself. It is one date per record, already stored with it and already copied to the detail of its Transaction: the table below. A deal of units has no outside date: it is booked at the platform time. The `TransferIn` and the `TransferOut` of a dealing settlement take the booking time of a deposit and of a payout, by the value date of the line ([fund-dealing.md](fund-dealing.md) R20, R27, R28; accepted 2026-12-26, not landed). |
 | R5 | **Read as a UTC date.** A day is a UTC date everywhere on the platform ([utc-instants](../fixes/utc-instants.md), account-valuation R2), and an outside date is compared with the platform's UTC date as it is written. The platform holds no time zone, calendar or cut-off time of a party (ADR 0021 rule 11). So the date of a party east of UTC is often tomorrow, and that of a party west of UTC is sometimes yesterday; R11 gives the first the platform time and the second its own day. |
 | R6 | **Open day.** For a Custodial account at the platform time `t`, the **first open day** is the day after the latest of: the last final day at `t` (`ValuationRules.LastFinalDay`, the UTC date of `t` minus 2 days; valuation-run R4), the Account's `valuedThrough` (valuation-run R5), the Account's `interestAccruedThrough` (interest-run R19), the Account's `advisoryFeeAccruedThrough` (advisory-fee-accrual R17), and the UTC date on which its latest account closure completed (account-closure R9, R17); a date that is `null` does not count. It is never before the UTC date of `Accounts.Created`, the first day of the Account (valuation-run R3). A day `d` is an **open day** of the Account when it is not before the first open day and not after the UTC date of `t`. An External account has no open days: the term is not used there. |
 | R7 | **At most yesterday and today.** The last final day is the day before yesterday, so no day before yesterday is ever open. Yesterday is open unless a stored-through date of the Account has reached it, the Account was created today, or its account closure completed yesterday or today. Today is open unless a stored-through date has reached it, which only a manual interest run with `Interest:AllowFutureAsOfDates` can do (interest-run R32). When no day is open, every flow books at the platform time, which is never refused by this spec (R14). |
@@ -629,3 +630,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R6: `advisoryFeeAccruedThrough`. R8: the first slice that added a date. R27: a note on the new date |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R38: a `Fee` Transaction keeps the platform time |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R4: a deal of units has no outside date; the two entries of a dealing settlement book as a deposit and a payout. Accepted, not landed |
