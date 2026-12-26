@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -129,6 +130,10 @@ public sealed class DealingInstructionDetailDto : DealingInstructionDto
 
     [JsonPropertyOrder(1)]
     public DateTimeOffset? CancelledAt { get; }
+
+    /// <summary>R40: the Unit Confirmation of the deal.</summary>
+    [JsonPropertyOrder(1)]
+    public UnitDocumentsDto Documents { get; init; } = new(null);
 
     [JsonPropertyOrder(2)]
     public string RowVersion { get; }

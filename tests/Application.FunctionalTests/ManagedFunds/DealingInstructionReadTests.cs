@@ -29,7 +29,7 @@ public class DealingInstructionReadTests : TestBase
         item.EnumerateObject().Select(field => field.Name).ShouldBe(
             [
                 .. ListFields, "firstPricingDay", "canCancel", "enteredBy", "memo", "allUnits", "dealtAt", "settled", "transactionId",
-                "dealingSettlementId", "rejectedReason", "cancelledBy", "cancelledAt", "rowVersion"
+                "dealingSettlementId", "rejectedReason", "cancelledBy", "cancelledAt", "documents", "rowVersion"
             ],
             ignoreOrder: true);
         var customer = world.Fund.People.Customer;

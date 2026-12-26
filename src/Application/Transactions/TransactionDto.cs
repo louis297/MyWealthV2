@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Transactions;
@@ -127,7 +128,11 @@ public sealed record TransactionUnitDealingDto(
     Guid DealingInstructionId,
     string PricingDay,
     decimal UnitPrice,
-    decimal Units);
+    decimal Units)
+{
+    /// <summary>Fund-dealing R40: the Unit Confirmation of the deal.</summary>
+    public UnitDocumentsDto Documents { get; init; } = new(null);
+}
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto
