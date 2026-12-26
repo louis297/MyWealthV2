@@ -117,8 +117,11 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
             from line in db.UnitRegisterLines.IgnoreQueryFilters().AsNoTracking()
             join account in db.Accounts.IgnoreQueryFilters() on line.AccountId equals account.Id
             join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
+            join transaction in db.Transactions.IgnoreQueryFilters() on line.TransactionId equals transaction.Id
+            join instruction in db.DealingInstructions.IgnoreQueryFilters() on line.DealingInstructionId equals instruction.Id into instructions
+            from instruction in instructions.DefaultIfEmpty()
             where line.TenantId == fund.TenantId && line.ManagedFundId == fund.Id
-            select new { line, account, customer };
+            select new { line, account, customer, TransactionId = transaction.PublicId, InstructionId = (Guid?)instruction.PublicId };
         if (request.AccountId is { } accountId)
         {
             query = query.Where(row => row.account.PublicId == accountId);
@@ -140,7 +143,8 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
             .Select(row => new UnitRegisterLineDto(
                 row.line.PublicId, row.account.PublicId, row.account.Name, row.customer.PublicId, row.customer.Name,
-                row.line.Date, row.line.Kind.ToString(), row.line.Units, row.line.RecordedAt))
+                row.line.Date, row.line.Kind.ToString(), row.line.Units, row.line.RecordedAt, row.line.Reason.ToString(),
+                row.InstructionId, row.TransactionId))
             .ToListAsync(cancellationToken);
         return new PagedList<UnitRegisterLineDto>
         {
