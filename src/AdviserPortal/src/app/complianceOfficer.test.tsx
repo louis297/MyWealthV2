@@ -6,6 +6,9 @@ import { customer, customerId, noRecord, notApprovedReview, renderPortal, sent, 
 import { feeUser, json } from "@/test/fees";
 import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
+import {
+  F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
+} from "@/test/managedFunds";
 import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
@@ -240,6 +243,69 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
   });
 });
 
+describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-managed-funds FU1, FU30)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  /** A fund on which a TenantAdmin has every action of the cut: a currency with no account, a held price and a row not in effect yet. */
+  const heldDate = "2026-12-23";
+  const ofFund = fund({ accounts: [{ id: fundAccountId, currency: "NZD", name: "Example Balanced Fund NZD", status: "Open" }], unit: { ...unit, heldDate } });
+  const reads = fundReads({
+    "/managed-funds": pageOf([ofFund]),
+    [F]: ofFund,
+    [`${F}/valuations`]: pageOf([valuation()]),
+    [`${F}/valuations/2026-12-24`]: { ...valuation(), managedFundId: "x", lines: [], valuedAt: "2026-12-26T13:02:00Z" },
+    [`${F}/unit-prices`]: pageOf([unitPrice({ date: heldDate, status: "Held", price: null, holdReasons: ["RegisterDiffers"] })]),
+    [`${F}/unit-prices/${heldDate}`]: unitPriceRecord({
+      status: "Held", price: null, holdReasons: ["RegisterDiffers"], allowed: ["Release", "StateValue", "PassOver"],
+      statedValue: {
+        netAssetValue: 1, price: 1, movePercent: 1, reason: "Checked", statedBy: { id: "x", name: "Ann Other" }, statedAt: "2026-12-25T20:00:00Z",
+      },
+    }),
+    [`${F}/unit-register`]: { managedFundId: "x", date: null, unitsOnIssue: 0, items: [], page: 1, pageSize: 20, totalCount: 0 },
+    [`${F}/unit-pricing-settings`]: pageOf([settingsRow(), settingsRow({ id: "s-2", effectiveFrom: "2027-02-01", state: "Pending" })]),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+  const actions =
+    /^(New fund|Edit|Close|Reopen|Set up the units|Open an account|Release .*|State a value|Approve .*|Withdraw .*|Pass the day over|New settings from a day|Remove|Save)$/;
+
+  it.each([
+    ["/managed-funds", "Funds", fundName],
+    [F, fundName, "Where the assets are held"],
+    [`${F}/valuations`, fundName, "2026-12-24"],
+    [`${F}/valuations/2026-12-24`, fundName, "Fund valuation of 2026-12-24"],
+    [`${F}/unit-prices`, fundName, heldDate],
+    [`${F}/unit-prices/${heldDate}`, fundName, "This price is held"],
+    [`${F}/register`, fundName, "Nobody holds a unit of this fund."],
+    [`${F}/settings`, fundName, "Not yet in effect"],
+  ])("opens %s with no action, and marks Funds as current", async (path, title, shown) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    const main = screen.getByRole("main");
+    expect(within(main).queryAllByRole("button", { name: actions })).toEqual([]);
+    expect(within(main).queryAllByRole("link", { name: actions })).toEqual([]);
+    expect(main.querySelectorAll("form")).toHaveLength(0);
+    // The ledger check is a page of a TenantAdmin only.
+    expect(within(main).queryByRole("link", { name: "Open the ledger check" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Funds/ })).toHaveAttribute("aria-current", "page");
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each(["/managed-funds/new", `${F}/edit`, `${F}/unit/new`, `${F}/settings/pricing/new`, `${F}/settings/pricing/s-2/edit`])(
+    "shows /forbidden on the form %s",
+    async (path) => {
+      renderPortal(officer(), appRoutes, path, world);
+
+      expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+    },
+  );
+});
+
 describe("the pages of an account and of what moved on it for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO6, CO7)", () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -267,7 +333,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
     },
   );
 
-  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its ten items", async (path) => {
+  it.each(pages)("marks the nav item Customers as current on %s, and the nav has its eleven items", async (path) => {
     const me = officerWorld.officer();
     renderPortal(me, appRoutes, path, officerWorld.signedIn(me));
 
@@ -288,6 +354,7 @@ describe("the pages of an account and of what moved on it for a ComplianceOffice
       "/monitoring-alerts",
       "/suspicion-records",
       "/reliance-arrangements",
+      "/managed-funds",
       "/disclosure-statement",
     ]);
   });

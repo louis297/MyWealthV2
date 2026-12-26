@@ -2,7 +2,7 @@ import { within } from "@testing-library/react";
 import { expect } from "vitest";
 import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import type { CurrentUser } from "@/features/session/sessionSlice";
-import { feeUser, json, renderFees, stubBrowser } from "@/test/fees";
+import { feeUser, type Handler, json, renderFees, stubBrowser } from "@/test/fees";
 
 /** The fund that the tests of a row of a managed fund read (adviser-portal-managed-funds FU33 to FU41). */
 export const fundId = "f0f0f0f0-0000-0000-0000-000000000001";
@@ -100,25 +100,30 @@ export const F = `/managed-funds/${fundId}`;
 type Answers = Record<string, unknown | ((request: Request) => Response | Promise<Response>)>;
 
 /**
- * Renders the pages of a fund at `path` (`F` and what follows it). The reads of the fund are answered; `answers` adds to them or
- * replaces them, by "METHOD /path" or by "/path" for a GET. A value is sent as JSON; a function gives the answer itself.
+ * The reads of the fund; `answers` adds to them or replaces them, by "METHOD /path" or by "/path" for a GET. A value is sent as
+ * JSON; a function gives the answer itself.
  */
-export function renderFund(path: string, answers: Answers = {}, me: CurrentUser = feeUser()) {
-  stubBrowser(path);
+export function fundReads(answers: Answers = {}): Handler {
   const world: Answers = {
     [F]: fund(),
     [`${F}/valuations`]: page([]),
     [`${F}/unit-prices`]: page([]),
     ...answers,
   };
-  return renderFees(me, [managedFundRoutes, forbidden], path, async (request) => {
+  return (request) => {
     const key = `${request.method} ${pathOf(request)}`;
     const answer = world[key] ?? (request.method === "GET" ? world[pathOf(request)] : undefined);
     if (typeof answer === "function") {
       return (answer as (request: Request) => Response | Promise<Response>)(request);
     }
     return answer instanceof Response ? answer.clone() : answer === undefined ? undefined : json(answer);
-  });
+  };
+}
+
+/** Renders the pages of a fund at `path` (`F` and what follows it), with the reads of the fund answered. */
+export function renderFund(path: string, answers: Answers = {}, me: CurrentUser = feeUser()) {
+  stubBrowser(path);
+  return renderFees(me, [managedFundRoutes, forbidden], path, fundReads(answers));
 }
 
 export const noContent = () => new Response(null, { status: 204 });
@@ -166,3 +171,13 @@ export const settingsRow = (overrides: Record<string, unknown> = {}) => ({
   priceMoveLimitPercent: 5, cutOffTime: "02:00", minimumApplicationAmount: 0, minimumHoldingUnits: 0, state: "InEffect", rowVersion: "AAAS",
   ...overrides,
 });
+
+/** adviser-portal-managed-funds FU2: the list of the Open funds, `held` of them with a held price, one priced and one with no unit. */
+export function fundsWithHeldPrices(held: number) {
+  const items = [
+    ...Array.from({ length: held }, (_, index) => fund({ id: `held-${index}`, unit: { ...unit, heldDate: "2026-12-23" } })),
+    fund(),
+    fund({ id: "no-unit", unit: null }),
+  ];
+  return { items, page: 1, pageSize: 100, totalCount: items.length };
+}

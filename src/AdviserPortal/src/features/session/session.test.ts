@@ -88,6 +88,14 @@ describe("startLogin host", () => {
     expect(window.location.assign).toHaveBeenCalledWith("/bff/login?returnUrl=%2Freports");
   });
 
+  it.each(["/managed-funds", "/managed-funds/f0f0/unit-prices/2026-12-23"])("keeps %s as the login return path (managed funds, Routes)", (path) => {
+    vi.stubEnv("VITE_BFF_HTTP", "");
+
+    startLogin(path);
+
+    expect(window.location.assign).toHaveBeenCalledWith(`/bff/login?returnUrl=${encodeURIComponent(path)}`);
+  });
+
   it("keeps /portfolios as the login return path", () => {
     vi.stubEnv("VITE_BFF_HTTP", "");
 

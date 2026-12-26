@@ -19,6 +19,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { fundsWithHeldPrices } from "@/test/managedFunds";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -207,6 +208,8 @@ const adminNav: [string, ...[string, string][]][] = [
     ["Transfers", "/transfers"],
     ["Corporate actions", "/corporate-actions"],
   ],
+  // adviser-portal-managed-funds FU1.
+  ["Managed funds", ["Funds", "/managed-funds"]],
   ["Ledger", ["Adjustments", "/adjustments"], ["Period close", "/period-close"], ["Ledger check", "/ledger-check"]],
   [
     "Firm setup",
@@ -258,7 +261,7 @@ function shownNav() {
 }
 
 const foldedKey = "adviser-portal-nav-folded";
-const adminNavIds = ["overview", "customers", "compliance", "trading", "cash-and-bank", "custody", "ledger", "firm-setup"];
+const adminNavIds = ["overview", "customers", "compliance", "trading", "cash-and-bank", "custody", "managed-funds", "ledger", "firm-setup"];
 
 /** The label of a nav group, which folds and opens it. */
 function groupLabel(name: string | RegExp) {
@@ -282,12 +285,12 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     localStorage.clear();
   });
 
-  it("shows a TenantAdmin the eight groups and their 32 items in the order of the spec (NG1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
+  it("shows a TenantAdmin the nine groups and their 33 items in the order of the spec (NG1; managed funds FU1; CL1, LC1, F1; advice review AR32; disclosure DS1; screening SC1; review RV1; account monitoring AM1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: true }));
 
     expect(shownNav()).toEqual(adminNav);
-    expect(adminNav).toHaveLength(8);
-    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(32);
+    expect(adminNav).toHaveLength(9);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(33);
     expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
     for (const label of adminNav.map(([group]) => group)) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -299,15 +302,15 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     }
   });
 
-  it("shows a TenantAdmin of a Tenant that reserves compliance eight groups and 29 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
+  it("shows a TenantAdmin of a Tenant that reserves compliance nine groups and 30 items, and Compliance with Review reasons and Reliance arrangements only (NG2; screening SC1; review RV1; reliance RL1)", () => {
     renderShell(user({ compliancePermissions: false }));
 
     expect(shownNav()).toEqual(reservedAdminNav);
-    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(29);
+    expect(reservedAdminNav.flatMap(([, ...items]) => items)).toHaveLength(30);
     expect(screen.queryByRole("link", { name: /^Screening hits/ })).not.toBeInTheDocument();
   });
 
-  it("shows an Adviser seven groups and 18 items, Compliance with Review reasons and Reliance arrangements only, and no Ledger (NG2; F1; review RV1; reliance RL1; disclosure DS1)", () => {
+  it("shows an Adviser seven groups and 18 items, Compliance with Review reasons and Reliance arrangements only, and no Managed funds or Ledger (NG2; F1; managed funds FU1; review RV1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(shownNav()).toEqual(adviserNav);
@@ -316,7 +319,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
   });
 
-  it("shows a ComplianceOfficer four groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements and Disclosure statement (NG2; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
+  it("shows a ComplianceOfficer five groups with Reports, Customers, Advice records, Advice reviews, Screening hits, Review reasons, Alerts, Suspicion records, Reliance arrangements, Funds and Disclosure statement (NG2; managed funds FU1; compliance-role R23; screening SC1; review RV1; account monitoring AM1; reliance RL1; disclosure DS1)", () => {
     renderShell(user({ role: "complianceOfficer", name: "Morgan Reid", compliancePermissions: true }));
 
     expect(shownNav()).toEqual([
@@ -330,6 +333,7 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
         ["Suspicion records", "/suspicion-records"],
         ["Reliance arrangements", "/reliance-arrangements"],
       ],
+      ["Managed funds", ["Funds", "/managed-funds"]],
       ["Firm setup", ["Disclosure statement", "/disclosure-statement"]],
     ]);
   });
@@ -512,7 +516,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
 
   const shell = [{ path: "*", element: <ShellLayout /> }];
 
-  /** Answers the eight list calls of the shell with a total count each (DD24; the screening, review, monitoring and advice review pages). */
+  /** Answers the nine list calls of the shell, eight with a total count each and the funds with those of a held price (managed funds FU2; DD24; the screening, review, monitoring and advice review pages). */
   function serve(counts: {
     transfers: number;
     movements: number;
@@ -522,6 +526,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     reasons?: number;
     alerts?: number;
     adviceReasons?: number;
+    heldPrices?: number;
   }) {
     const totals: Record<string, number> = {
       "/api/in-kind-transfers": counts.transfers,
@@ -534,6 +539,9 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
       "/api/advice-review-reasons": counts.adviceReasons ?? 0,
     };
     return (request: Request) => {
+      if (new URL(request.url).pathname === "/api/managed-funds") {
+        return json(fundsWithHeldPrices(counts.heldPrices ?? 0));
+      }
       const total = totals[new URL(request.url).pathname];
       return total === undefined ? undefined : json({ items: [], page: 1, pageSize: 1, totalCount: total });
     };
@@ -563,7 +571,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     fireEvent.click(groupLabel(/^Custody/)!);
     expect(countIn(groupLabel("Custody"))).toBeNull();
 
-    // The same eight calls and no other.
+    // The same nine calls and no other.
     expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
@@ -572,7 +580,31 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/monitoring-alerts")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/advice-review-reasons")).toHaveLength(1);
-    expect(requests).toHaveLength(8);
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+    expect(requests).toHaveLength(9);
+  });
+
+  it("shows a TenantAdmin the Open funds with a held price on Funds, and on its folded group (managed funds FU2)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/managed-funds/x/register", serve({ transfers: 0, movements: 0, adjustments: 0, heldPrices: 2 }));
+
+    const item = screen.getByRole("link", { name: /^Funds/ });
+    await waitFor(() => expect(countIn(item)).toBe("2"));
+    expect(item).toHaveAttribute("aria-current", "page");
+    const params = new URL(requestsTo(requests, "GET", "/managed-funds")[0].url).searchParams;
+    expect(Object.fromEntries(params)).toEqual({ enabledOnly: "true", pageSize: "100" });
+    fireEvent.click(groupLabel("Managed funds")!);
+    expect(countIn(groupLabel(/^Managed funds/))).toBe("2");
+  });
+
+  it.each([
+    ["a ComplianceOfficer", feeUser({ role: "complianceOfficer", name: "Morgan Reid" }), 1],
+    ["an Adviser", adviser(), 0],
+  ])("sends no call under /managed-funds for %s, who has no count (managed funds FU1, FU2)", async (_who, me, items) => {
+    const { requests } = renderFees(me, shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 0, heldPrices: 2, reasons: 4 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Review reasons/ }))).toBe("4"));
+    expect(screen.queryAllByRole("link", { name: /^Funds/ }).map(countIn)).toEqual(Array.from({ length: items }, () => null));
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(0);
   });
 
   it("shows a holder of the compliance permissions the hits to decide on Screening hits, and on its folded group (screening SC2)", async () => {
@@ -628,7 +660,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
       serve({ transfers: 0, movements: 0, adjustments: 0, customers: 5 }),
     );
 
-    await waitFor(() => expect(requests).toHaveLength(5));
+    await waitFor(() => expect(requests).toHaveLength(6));
     expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(0);
     expect(requestsTo(requests, "GET", "/screening-hits")).toHaveLength(0);
     expect(requestsTo(requests, "GET", "/monitoring-alerts")).toHaveLength(0);
@@ -646,7 +678,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
 
     await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
-    await waitFor(() => expect(requests).toHaveLength(8));
+    await waitFor(() => expect(requests).toHaveLength(9));
     expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
     expect(countIn(groupLabel("Custody"))).toBeNull();
   });
