@@ -212,6 +212,30 @@
                 <MudText Typo="Typo.body2" Class="mt-2">@LedgerText.CashNote</MudText>
             }
         </div>
+
+        @if (check.UnitRegisters is { Count: > 0 } registers)
+        {
+            <MudText Typo="Typo.h5" Class="mt-4 mb-2">Unit registers that differ</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">@LedgerText.UnitRegistersNote</MudText>
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead>
+                    <tr><th>Fund</th><th>Unit</th><th>Account</th><th>Units on the register</th><th>Units held</th><th>Difference</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var register in registers)
+                    {
+                        <tr data-ledger-unit-register="@register.Account.Id">
+                            <td>@register.ManagedFund.Name</td>
+                            <td>@register.Instrument.Symbol</td>
+                            <td>@LedgerText.Account(register.Account)<br />@register.Account.CustodyMode<br /><span class="mud-typography-caption">@register.Account.Id</span></td>
+                            <td>@LedgerText.Quantity(register.RegisterUnits)</td>
+                            <td>@LedgerText.Quantity(register.HoldingQuantity)</td>
+                            <td>@LedgerText.Quantity(register.Difference)</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
     }
 }
 
@@ -345,7 +369,9 @@
 
     /// <summary>The name of the Account of a narrowed check, from the answer; its id when the answer names it nowhere.</summary>
     private string AccountName(Guid id) =>
-        check?.Holdings.Select(holding => holding.Account).Concat(check.Accounts.Select(cash => cash.Account))
+        check?.Holdings.Select(holding => holding.Account)
+            .Concat(check.Accounts.Select(cash => cash.Account))
+            .Concat((check.UnitRegisters ?? []).Select(register => register.Account))
             .FirstOrDefault(account => account.Id == id) is { } account ? LedgerText.Account(account) : id.ToString();
 
     private static string StepNote(LedgerCheckHolding holding, LedgerWalkStep step) =>

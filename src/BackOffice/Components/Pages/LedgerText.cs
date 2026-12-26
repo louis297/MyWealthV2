@@ -82,7 +82,12 @@ public static class LedgerText
             : "The firm corrects the history first: it reverses the transaction at the fault, or enters the one that is missing before it.");
 
     public static string ReadLine(DateTimeOffset ledgerReadAt, LedgerCheckCounts counts) =>
-        $"Read {Instant(ledgerReadAt)}. {Count(counts.Holdings, "holding")} and {Count(counts.Accounts, "account")} walked.";
+        $"Read {Instant(ledgerReadAt)}. {Count(counts.Holdings, "holding")} and {Count(counts.Accounts, "account")} walked. "
+        + $"{Count(counts.UnitRegisters, "unit register")} compared.";
+
+    /// <summary>Back-office-managed-funds BO-F11: over the accounts whose units on a register are not the units they hold.</summary>
+    public const string UnitRegistersNote =
+        "The unit register of a fund and the holdings of its unit do not agree for these accounts. The price of the fund is held while they differ. Repair does not take these.";
 
     public static string LeftOut(int legs) =>
         legs == 1
