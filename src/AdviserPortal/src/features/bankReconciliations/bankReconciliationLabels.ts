@@ -69,6 +69,9 @@ export function kindLabel(kind: string) {
       return "Settled trades not booked yet";
     case "TradeFees":
       return "Trade fees held in the trust account";
+    // adviser-portal-fund-dealing UD28.
+    case "UnitDealingUnsettled":
+      return "Units dealt, money not yet moved";
     // adviser-portal-advisory-fees FA34.
     case "AdvisoryFees":
       return "Advisory fees held in the trust account";

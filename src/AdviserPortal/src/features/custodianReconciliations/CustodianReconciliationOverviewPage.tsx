@@ -11,10 +11,14 @@ import {
   noSafekeepingSentence,
 } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
+  reconciledSafekeepingAccount,
+  type SafekeepingAccountParameter,
+  safekeepingAccountParameter,
   useGetCustodianReconciliationOverviewQuery,
   useRunCustodianReconciliationMutation,
 } from "@/features/custodianReconciliations/custodianReconciliationsApi";
 import { CustodianReconciliationTabs } from "@/features/custodianReconciliations/CustodianReconciliationTabs";
+import { FundAccountOf, inPoolOrder } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -24,8 +28,8 @@ export function CustodianReconciliationOverviewPage() {
   const [run, { isLoading: running }] = useRunCustodianReconciliationMutation();
   const navigate = useNavigate();
 
-  async function runNow(safekeepingAccountId: string) {
-    const created = await run({ safekeepingAccountId }).unwrap();
+  async function runNow(account: SafekeepingAccountParameter) {
+    const created = await run(account).unwrap();
     void navigate(`/custodian-reconciliations/${created.id}`);
   }
 
@@ -51,8 +55,8 @@ export function CustodianReconciliationOverviewPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.items.map((entry) => {
-                  const account = entry.safekeepingAccount;
+                {inPoolOrder(data.items).map((entry) => {
+                  const account = reconciledSafekeepingAccount(entry);
                   const latest = entry.latest;
                   return (
                     <TableRow key={account.id}>
@@ -61,6 +65,7 @@ export function CustodianReconciliationOverviewPage() {
                       <TableCell>
                         {account.accountNumber}
                         {account.isActive ? null : <span className="ml-2 text-muted-foreground">Inactive</span>}
+                        <FundAccountOf kind="safekeeping" record={entry} />
                       </TableCell>
                       <TableCell>
                         {latest ? (
@@ -78,7 +83,7 @@ export function CustodianReconciliationOverviewPage() {
                       <TableCell>{custodianFeedLabel(entry.custodianFeed, formatInstant)}</TableCell>
                       <TableCell>
                         {account.isActive ? (
-                          <Button type="button" variant="outline" size="sm" disabled={running} onClick={() => void runNow(account.id)}>
+                          <Button type="button" variant="outline" size="sm" disabled={running} onClick={() => void runNow(safekeepingAccountParameter(entry))}>
                             Run now
                           </Button>
                         ) : null}

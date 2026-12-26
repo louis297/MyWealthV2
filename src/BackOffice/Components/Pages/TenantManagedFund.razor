@@ -1,0 +1,396 @@
+@page "/tenants/{TenantId:guid}/managed-funds/{FundId:guid}"
+@inject IPlatformApi Api
+
+@* back-office-managed-funds BO-F2: a managed fund of the tenant, read only. A TenantAdmin opens, changes and closes it. *@
+<PageTitle>Managed fund</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Managed fund</MudText>
+<MudLink Href="@($"/tenants/{TenantId}/config")" Class="mb-4">Back to configuration</MudLink>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="my-4">@error</MudAlert>
+}
+
+@if (fund is not null)
+{
+    <MudSimpleTable Dense="true" Bordered="true" Class="mt-4" Style="max-width: 48rem;">
+        <tbody>
+            <tr><th>Name</th><td>@fund.Name</td></tr>
+            <tr><th>Base currency</th><td>@fund.BaseCurrency</td></tr>
+            <tr><th>Status</th><td>@fund.Status</td></tr>
+            <tr><th>Start day</th><td>@LedgerText.Date(fund.StartDate)</td></tr>
+            <tr><th>Supervisor</th><td>@(fund.SupervisorName ?? LedgerText.None)</td></tr>
+            <tr><th>Custodian</th><td>@(fund.CustodianName ?? LedgerText.None)</td></tr>
+            <tr><th>Valued through</th><td>@ManagedFundText.ValuedThrough(fund)</td></tr>
+            @if (fund.Unit is { } unit)
+            {
+                <tr><th>Unit</th><td>@unit.Symbol</td></tr>
+                <tr><th>Priced through</th><td>@ManagedFundText.PricedThrough(unit)</td></tr>
+                <tr><th>Dealt through</th><td>@ManagedFundText.DealtThrough(unit)</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (ManagedFundText.Held(fund) is { } held)
+    {
+        <MudText Color="Color.Warning" Class="mt-2">@held</MudText>
+    }
+
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Accounts</MudText>
+    @if (fund.Accounts.Count == 0)
+    {
+        <MudText>This fund has no account.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2" Style="max-width: 48rem;">
+            <thead>
+                <tr><th>Currency</th><th>Name</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var account in fund.Accounts)
+            {
+                <tr data-managed-fund-account="@account.Id">
+                    <td>@account.Currency</td>
+                    <td>@account.Name</td>
+                    <td>@account.Status</td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    @* BO-F3. *@
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Fund bank accounts</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@ManagedFundText.FundBankAccounts</MudText>
+
+    @if (bankAccounts.Count == 0)
+    {
+        <MudText>No fund bank accounts.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+            <thead>
+                <tr><th>Currency</th><th>Bank</th><th>Account name</th><th>Account number</th><th>Connection</th><th>Statement</th><th>Active</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var row in bankAccounts)
+            {
+                <tr data-fund-bank-account="@row.Id">
+                    <td>@row.Currency</td>
+                    <td>@row.BankName</td>
+                    <td>@row.AccountName</td>
+                    <td>@row.AccountNumber</td>
+                    <td>@row.BankConnection</td>
+                    <td>@FeedStatus.Text(row.BankFeed)</td>
+                    <td>@(row.IsActive ? "Yes" : "No")</td>
+                    <td>
+                        @if (row.IsActive)
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error" OnClick="() => DisableBankAccount(row)">Disable</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Success" OnClick="() => EnableBankAccount(row)">Enable</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    @if (bankRefusal.OverForm is { } bankSentence)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@bankSentence</MudAlert>
+    }
+
+    @* BO-F4. *@
+    @if (TakesNewAccounts)
+    {
+        <MudText Typo="Typo.h6" Class="mt-6 mb-2">Add fund bank account</MudText>
+        <MudPaper Class="pa-4" Outlined="true">
+            <EditForm Model="newBankAccount" OnValidSubmit="AddBankAccount" FormName="new-fund-bank-account">
+                <MudStack Spacing="3" Style="max-width: 28rem;">
+                    <MudSelect T="string" @bind-Value="newBankAccount.Currency" Label="Currency" Variant="Variant.Outlined"
+                               Error="@HasBankError("Currency")" ErrorText="@BankError("Currency")">
+                        @foreach (var currency in currencies)
+                        {
+                            <MudSelectItem T="string" Value="@currency.Code">@currency.Code</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="newBankAccount.BankName" Label="Bank name" Variant="Variant.Outlined"
+                                  Error="@HasBankError("BankName")" ErrorText="@BankError("BankName")" />
+                    <MudTextField @bind-Value="newBankAccount.AccountName" Label="Account name" Variant="Variant.Outlined"
+                                  Error="@HasBankError("AccountName")" ErrorText="@BankError("AccountName")" />
+                    <MudTextField @bind-Value="newBankAccount.AccountNumber" Label="Account number" Variant="Variant.Outlined"
+                                  Error="@HasBankError("AccountNumber")" ErrorText="@BankError("AccountNumber")" />
+                    @if (bankConnections.Count == 0)
+                    {
+                        <MudText Color="Color.Warning">No bank connection is configured.</MudText>
+                    }
+                    else
+                    {
+                        <MudSelect T="string" @bind-Value="newBankAccount.BankConnection" Label="Bank connection" Variant="Variant.Outlined"
+                                   Error="@HasBankError("BankConnection")" ErrorText="@BankError("BankConnection")">
+                            @foreach (var connection in bankConnections)
+                            {
+                                <MudSelectItem T="string" Value="@connection.Name">@connection.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="@(bankConnections.Count == 0)">Add fund bank account</MudButton>
+                    </MudStack>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
+    }
+
+    @* BO-F5. *@
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Fund safekeeping accounts</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@ManagedFundText.FundSafekeepingAccounts</MudText>
+
+    @if (safekeepingAccounts.Count == 0)
+    {
+        <MudText>No fund safekeeping accounts.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+            <thead>
+                <tr><th>Currency</th><th>Custodian</th><th>Account name</th><th>Account number</th><th>Connection</th><th>Feed</th><th>Positions as at</th><th>Active</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var row in safekeepingAccounts)
+            {
+                <tr data-fund-safekeeping-account="@row.Id">
+                    <td>@row.Currency</td>
+                    <td>@row.CustodianName</td>
+                    <td>@row.AccountName</td>
+                    <td>@row.AccountNumber</td>
+                    <td>@row.CustodianConnection</td>
+                    <td>@CustodianText.Feed(row.CustodianFeed)</td>
+                    <td>@CustodianText.PositionsAt(row.CustodianFeed)</td>
+                    <td>@(row.IsActive ? "Yes" : "No")</td>
+                    <td>
+                        @if (row.IsActive)
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error" OnClick="() => DisableSafekeepingAccount(row)">Disable</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Success" OnClick="() => EnableSafekeepingAccount(row)">Enable</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    @if (safekeepingRefusal.OverForm is { } safekeepingSentence)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@safekeepingSentence</MudAlert>
+    }
+
+    @if (TakesNewAccounts)
+    {
+        <MudText Typo="Typo.h6" Class="mt-6 mb-2">Add fund safekeeping account</MudText>
+        <MudPaper Class="pa-4" Outlined="true">
+            <EditForm Model="newSafekeeping" OnValidSubmit="AddSafekeepingAccount" FormName="new-fund-safekeeping-account">
+                <MudStack Spacing="3" Style="max-width: 28rem;">
+                    <MudSelect T="string" @bind-Value="newSafekeeping.Currency" Label="Currency" Variant="Variant.Outlined"
+                               Error="@HasSafekeepingError("Currency")" ErrorText="@SafekeepingError("Currency")">
+                        @foreach (var currency in currencies)
+                        {
+                            <MudSelectItem T="string" Value="@currency.Code">@currency.Code</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="newSafekeeping.CustodianName" Label="Custodian name" Variant="Variant.Outlined"
+                                  Error="@HasSafekeepingError("CustodianName")" ErrorText="@SafekeepingError("CustodianName")" />
+                    <MudTextField @bind-Value="newSafekeeping.AccountName" Label="Account name" Variant="Variant.Outlined"
+                                  Error="@HasSafekeepingError("AccountName")" ErrorText="@SafekeepingError("AccountName")" />
+                    <MudTextField @bind-Value="newSafekeeping.AccountNumber" Label="Account number" Variant="Variant.Outlined"
+                                  Error="@HasSafekeepingError("AccountNumber")" ErrorText="@SafekeepingError("AccountNumber")" />
+                    @if (custodianConnections.Count == 0)
+                    {
+                        <MudText Color="Color.Warning">No custodian connection is configured.</MudText>
+                    }
+                    else
+                    {
+                        <MudSelect T="string" @bind-Value="newSafekeeping.CustodianConnection" Label="Custodian connection" Variant="Variant.Outlined"
+                                   Error="@HasSafekeepingError("CustodianConnection")" ErrorText="@SafekeepingError("CustodianConnection")">
+                            @foreach (var connection in custodianConnections)
+                            {
+                                <MudSelectItem T="string" Value="@connection.Name">@connection.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="@(custodianConnections.Count == 0)">Add fund safekeeping account</MudButton>
+                    </MudStack>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid TenantId { get; set; }
+
+    [Parameter]
+    public Guid FundId { get; set; }
+
+    private ManagedFundItem? fund;
+    private IReadOnlyList<ClientMoneyAccountItem> bankAccounts = [];
+    private FundAccountRefusal bankRefusal = FundAccountRefusal.None;
+    private readonly BankAccountForm newBankAccount = new();
+    private IReadOnlyList<SafekeepingAccountItem> safekeepingAccounts = [];
+    private FundAccountRefusal safekeepingRefusal = FundAccountRefusal.None;
+    private readonly SafekeepingAccountForm newSafekeeping = new();
+    private IReadOnlyList<CurrencyItem> currencies = [];
+    private IReadOnlyList<BankConnectionItem> bankConnections = [];
+    private IReadOnlyList<CustodianConnectionItem> custodianConnections = [];
+    private string? error;
+
+    private bool TakesNewAccounts => fund is not null && fund.Status != ManagedFundItem.Closed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        bankRefusal = FundAccountRefusal.None;
+        safekeepingRefusal = FundAccountRefusal.None;
+        await Load();
+        if (TakesNewAccounts)
+        {
+            await LoadChoices();
+        }
+    }
+
+    private async Task Load()
+    {
+        try
+        {
+            var item = await Api.GetManagedFundAsync(FundId);
+            if (item.TenantId != TenantId)
+            {
+                // The read answers a SystemAdmin for the fund of any tenant.
+                fund = null;
+                error = ManagedFundText.NotFound;
+                return;
+            }
+
+            bankAccounts = await Api.ListFundBankAccountsAsync(TenantId, FundId);
+            safekeepingAccounts = await Api.ListFundSafekeepingAccountsAsync(TenantId, FundId);
+            fund = item;
+            error = null;
+        }
+        catch (PlatformApiException exception)
+        {
+            fund = null;
+            error = exception.Status == 404 ? ManagedFundText.NotFound : LedgerText.Problem(exception);
+        }
+    }
+
+    /// <summary>The selects of the forms, with the first currency and an only connection chosen.</summary>
+    private async Task LoadChoices()
+    {
+        try
+        {
+            currencies = await Api.ListCurrenciesAsync();
+            newBankAccount.Currency = currencies.FirstOrDefault()?.Code ?? "";
+            newSafekeeping.Currency = newBankAccount.Currency;
+            bankConnections = await Api.ListBankConnectionsAsync();
+            newBankAccount.BankConnection = bankConnections.Count == 1 ? bankConnections[0].Name : "";
+            custodianConnections = await Api.ListCustodianConnectionsAsync();
+            newSafekeeping.CustodianConnection = custodianConnections.Count == 1 ? custodianConnections[0].Name : "";
+        }
+        catch (PlatformApiException exception)
+        {
+            error = LedgerText.Problem(exception);
+        }
+    }
+
+    private bool HasBankError(string field) => bankRefusal.AtFields.ContainsKey(field);
+
+    private string? BankError(string field) => bankRefusal.AtFields.GetValueOrDefault(field);
+
+    private bool HasSafekeepingError(string field) => safekeepingRefusal.AtFields.ContainsKey(field);
+
+    private string? SafekeepingError(string field) => safekeepingRefusal.AtFields.GetValueOrDefault(field);
+
+    private async Task AddBankAccount() => bankRefusal = await Write(async () =>
+    {
+        await Api.CreateFundBankAccountAsync(
+            TenantId, FundId, newBankAccount.Currency, newBankAccount.BankName, newBankAccount.AccountName, newBankAccount.AccountNumber,
+            newBankAccount.BankConnection);
+        newBankAccount.BankName = "";
+        newBankAccount.AccountName = "";
+        newBankAccount.AccountNumber = "";
+    }, BankAccountForm.Fields);
+
+    private async Task DisableBankAccount(ClientMoneyAccountItem row) =>
+        bankRefusal = await Write(() => Api.DisableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    private async Task EnableBankAccount(ClientMoneyAccountItem row) =>
+        bankRefusal = await Write(() => Api.EnableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    private async Task AddSafekeepingAccount() => safekeepingRefusal = await Write(async () =>
+    {
+        await Api.CreateFundSafekeepingAccountAsync(
+            TenantId, FundId, newSafekeeping.Currency, newSafekeeping.CustodianName, newSafekeeping.AccountName, newSafekeeping.AccountNumber,
+            newSafekeeping.CustodianConnection);
+        newSafekeeping.CustodianName = "";
+        newSafekeeping.AccountName = "";
+        newSafekeeping.AccountNumber = "";
+    }, SafekeepingAccountForm.Fields);
+
+    private async Task DisableSafekeepingAccount(SafekeepingAccountItem row) =>
+        safekeepingRefusal = await Write(() => Api.DisableFundSafekeepingAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    private async Task EnableSafekeepingAccount(SafekeepingAccountItem row) =>
+        safekeepingRefusal = await Write(() => Api.EnableFundSafekeepingAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    /// <summary>A write, then the tables again. A refusal is for the <paramref name="fields"/> of the form that wrote, and over the form
+    /// when none has it; the write of a row has no fields.</summary>
+    private async Task<FundAccountRefusal> Write(Func<Task> write, params string[] fields)
+    {
+        try
+        {
+            await write();
+        }
+        catch (PlatformApiException exception)
+        {
+            return FundAccountRefusal.From(exception, fields);
+        }
+
+        await Load();
+        return FundAccountRefusal.None;
+    }
+
+    private sealed class BankAccountForm
+    {
+        public static readonly string[] Fields = ["Currency", "BankName", "AccountName", "AccountNumber", "BankConnection"];
+
+        public string Currency { get; set; } = "";
+        public string BankName { get; set; } = "";
+        public string AccountName { get; set; } = "";
+        public string AccountNumber { get; set; } = "";
+        public string BankConnection { get; set; } = "";
+    }
+
+    private sealed class SafekeepingAccountForm
+    {
+        public static readonly string[] Fields = ["Currency", "CustodianName", "AccountName", "AccountNumber", "CustodianConnection"];
+
+        public string Currency { get; set; } = "";
+        public string CustodianName { get; set; } = "";
+        public string AccountName { get; set; } = "";
+        public string AccountNumber { get; set; } = "";
+        public string CustodianConnection { get; set; } = "";
+    }
+}

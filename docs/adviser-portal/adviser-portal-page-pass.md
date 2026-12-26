@@ -3,7 +3,7 @@ title: Adviser Portal — Page pass
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-24
+updated: 2026-12-27
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -100,6 +100,20 @@ How the rule is read here, for the cases it does not name:
 - **A thing that waits for its date is `progress`.** The platform acts on the date.
 
 Each feature gains a tone function beside its label function (`withdrawalStatusTone` beside `withdrawalStatusLabel`), as the orders have (`orderStatusTone`). Every `StatusBadge` of feature code passes `tone`.
+
+### Managed funds
+
+Accepted and landed 2026-12-27 ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md)).
+
+| List | Status | Word | Tone |
+| --- | --- | --- | --- |
+| A managed fund | `Open` | Open | `done` |
+| | `Closed` | Closed | `neutral` |
+| A unit price | `Held` | Held | `attention` |
+| | `Published`, `NotPriced` | Published; No price for this day | plain text |
+| A dealing settlement, a fund charge payment | `AwaitingCash`, `PaymentFailed` | as their file has them | `attention` |
+| An expense | `Proposed` | Proposed, waits for a second person | `attention` |
+| Every other status of the three files | | | plain text |
 
 ### People and accounts
 

@@ -3,7 +3,7 @@ title: Adviser Portal — Place order page
 status: accepted
 language: en
 created: 2026-12-03
-updated: 2026-12-23
+updated: 2026-12-27
 related:
   - README.md
   - adviser-portal-dashboard.md
@@ -380,3 +380,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | The form: the widths of its fields |
 | 2026-12-23 | [adviser-portal-advice-records](adviser-portal-advice-records.md) | "Quantity and Memo": the optional select "Advice it comes from". Accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice-records](adviser-portal-advice-records.md) | The select "Advice it comes from" landed. No rule changed |
+| 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) | Opened from a fund account the page names the fund, and has no trade fee line and no advice select (its FU37). Accepted, landed 2026-12-27 |

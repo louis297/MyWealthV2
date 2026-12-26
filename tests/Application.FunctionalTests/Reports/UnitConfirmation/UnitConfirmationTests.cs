@@ -155,6 +155,15 @@ public class UnitConfirmationTests : TestBase
                     .ShouldBe((execution.PublicId.ToString(), "Succeeded"));
             }
 
+            // R41: each row of the list has its own document (adviser-portal-fund-dealing S2).
+            foreach (var row in (await DealingHttp.ListAsync(token)).GetProperty("items").EnumerateArray())
+            {
+                row.TryGetProperty("documents", out var documents).ShouldBeTrue();
+                var own = stored.SingleOrDefault(item => item.EventKey == $"{row.GetProperty("id").GetGuid():D}:Confirmation");
+                var listed = documents.GetProperty("confirmation");
+                (listed.ValueKind == JsonValueKind.Null ? null : listed.GetProperty("executionId").GetString()).ShouldBe(own?.PublicId.ToString());
+            }
+
             (await TenantHttp.Send(HttpMethod.Get, $"/reports/executions/{execution.PublicId}/download", token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 

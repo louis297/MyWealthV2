@@ -38,6 +38,7 @@ import {
 import { roles } from "@/features/session/roles";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages, problemStatus } from "@/features/statementLines/statementLineLabels";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 import { cn } from "cn";
 
 function quantity(value: number | null) {
@@ -257,7 +258,9 @@ export function CorporateActionPage() {
                 <TableBody>
                   {(entitlements.data?.items ?? []).map((row) => (
                     <TableRow key={row.accountId}>
-                      <TableCell>{row.customerName}</TableCell>
+                      <TableCell>
+                        <OwnerCell row={row} customer={() => row.customerName} />
+                      </TableCell>
                       <TableCell>
                         <Link to={`/accounts/${row.accountId}`} className={recordLinkClass}>{row.accountName}</Link>
                       </TableCell>

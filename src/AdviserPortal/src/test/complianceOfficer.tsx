@@ -401,6 +401,9 @@ export const accountWorld: Handler = (request) => {
   if (path === "/in-kind-transfers") {
     return page(accountId === custodialId ? [transfer] : []);
   }
+  if (path === "/dealing-instructions") {
+    return page([]);
+  }
   if (path === `/in-kind-transfers/${transferId}`) {
     return json(transfer);
   }

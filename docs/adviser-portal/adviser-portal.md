@@ -3,7 +3,7 @@ title: Adviser Portal
 status: accepted
 language: en
 created: 2026-09-12
-updated: 2026-12-24
+updated: 2026-12-27
 related:
   - README.md
   - frontend-conventions.md
@@ -106,9 +106,13 @@ Landed in repo master 2026-09-14. Do not rebuild the OIDC shell to ship these pa
 | `/monitoring-alerts` | A holder of the compliance permissions | The alerts of account monitoring of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
 | `/suspicion-records` | A holder of the compliance permissions | The suspicion records of the firm ([adviser-portal-account-monitoring.md](adviser-portal-account-monitoring.md); accepted 2026-12-18). |
 | `/reliance-arrangements` | TenantAdmin, Adviser, ComplianceOfficer | The reliance arrangements of the firm; the create, the change and the end for a holder of the compliance permissions ([adviser-portal-due-diligence-reliance.md](adviser-portal-due-diligence-reliance.md); accepted 2026-12-18). |
+| `/managed-funds`, and under it a fund with its tabs, days and forms | TenantAdmin, ComplianceOfficer (read only) | The managed funds of the firm ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md); accepted and landed 2026-12-27). An Adviser → `/forbidden`. |
+| `/dealing-instructions` and `/dealing-instructions/:id`; `/accounts/:id/apply` and `/accounts/:id/redeem` | TenantAdmin, Adviser, ComplianceOfficer (read only, and neither form) | The applications and redemptions in the caller's scope, one of them, and the two forms ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md); accepted and landed 2026-12-27). |
 | `/profile` | TenantAdmin, Adviser | Name + password. Also a ComplianceOfficer ([compliance-role.md](../features/compliance-role.md) R23; accepted 2026-12-17, landed 2026-12-17). An Adviser also reads there what the firm states about them ([adviser-portal-disclosure.md](adviser-portal-disclosure.md) DS11; accepted and landed 2026-12-24). |
 | `/session` | Dev aid | Landed probe. Not in the product menu. |
 | `/login` | — | Must not be a password page. |
+
+A row whose account is a managed fund's names the fund where a row of a Customer names the Customer, on every page that lists Transactions, orders, entitlements, or bank and custodian records ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), "Pages of today that meet a row of a fund"; accepted and landed 2026-12-27). The page of a Transaction has the sections Unit dealing ([adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) UD24) and Fund charge ([adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) FC18), and the bank receipts and the bank reconciliation have the words of dealing (UD28) and of a fund charge (FC19).
 
 ### Client
 

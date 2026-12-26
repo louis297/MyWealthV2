@@ -24,3 +24,9 @@ export async function openSelect(label: string, scope: LabelScope = screen) {
   fireEvent.click(await trigger(label, scope));
   await screen.findByRole("listbox");
 }
+
+/** The names of the options of a select, which stays open. */
+export async function optionsOf(label: string) {
+  await openSelect(label);
+  return screen.getAllByRole("option").map((option) => option.textContent);
+}

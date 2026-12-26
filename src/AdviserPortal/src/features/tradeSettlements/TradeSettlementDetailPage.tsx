@@ -4,22 +4,23 @@ import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkC
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
+import { PaymentsTable } from "@/features/tradeSettlements/PaymentsTable";
 import {
   failureLabel,
   netLabel,
-  paymentStatusLabel,
   setAsideSentence,
   tradeSettlementStatusLabel,
   tradeSettlementStatusTone,
 } from "@/features/tradeSettlements/tradeSettlementLabels";
 import {
+  settledBankAccount,
   useGetTradeSettlementQuery,
   usePayTradeSettlementMutation,
   useSetAsideTradeSettlementMutation,
 } from "@/features/tradeSettlements/tradeSettlementsApi";
-import { paymentFailureLabel } from "@/features/withdrawals/withdrawalLabels";
 import { formatAmount } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -38,13 +39,14 @@ export function TradeSettlementDetailPage() {
     return <Muted>Loading…</Muted>;
   }
 
-  const currency = data.clientMoneyAccount.currency;
+  const account = settledBankAccount(data);
+  const currency = account.currency;
   const amount = (value: number) => `${formatAmount(value, 2)} ${currency}`;
   const differs = {
     fillCount: data.fillCount !== data.broker.fillCount,
     netAmount: data.netAmount !== data.broker.netAmount,
     account: data.broker.settlementAccount.replace(/[\s-]/g, "").toUpperCase()
-      !== data.clientMoneyAccount.accountNumber.replace(/[\s-]/g, "").toUpperCase(),
+      !== account.accountNumber.replace(/[\s-]/g, "").toUpperCase(),
   };
 
   function failed(error: unknown) {
@@ -97,7 +99,10 @@ export function TradeSettlementDetailPage() {
             <DetailItem label="Status"><StatusBadge status={tradeSettlementStatusLabel(data.status)} tone={tradeSettlementStatusTone(data.status)} /></DetailItem>
             <DetailItem label="Settled date">{data.settledDate}</DetailItem>
             <DetailItem label="Net">{netLabel(data.netAmount)}</DetailItem>
-            <DetailItem label="Trust account">{`${data.clientMoneyAccount.accountNumber} · ${currency}`}</DetailItem>
+            <DetailItem label={data.managedFundId ? "Bank account" : "Trust account"}>
+              {`${account.accountNumber} · ${currency}`}
+              <FundAccountOf kind="bank" record={data} />
+            </DetailItem>
             {data.failure ? (
               <DetailItem label="Failure">{failureLabel(data.failure, data.failureDetail, currency)}</DetailItem>
             ) : null}
@@ -140,7 +145,7 @@ export function TradeSettlementDetailPage() {
                 </TableRow>
                 <TableRow>
                   <TableCell>Settlement account</TableCell>
-                  <TableCell>{data.clientMoneyAccount.accountNumber}</TableCell>
+                  <TableCell>{account.accountNumber}</TableCell>
                   <TableCell className={differs.account ? "text-destructive" : undefined}>{data.broker.settlementAccount}</TableCell>
                 </TableRow>
               </TableBody>
@@ -181,32 +186,7 @@ export function TradeSettlementDetailPage() {
         </Card>
       </Section>
       <Section title="Payments">
-        {(data.payments ?? []).length === 0 ? <Muted>No payment.</Muted> : (
-          <Card className="gap-0 py-0">
-            <CardContent className="px-0">
-              <Table aria-label="Payments">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Created</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead numeric>Attempts</TableHead>
-                    <TableHead>Last failure</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(data.payments ?? []).map((payment) => (
-                    <TableRow key={payment.createdAt}>
-                      <TableCell>{formatInstant(payment.createdAt)}</TableCell>
-                      <TableCell>{paymentStatusLabel(payment.status)}</TableCell>
-                      <TableCell numeric>{payment.attempts}</TableCell>
-                      <TableCell>{payment.lastFailure ? paymentFailureLabel(payment.lastFailure) : "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
+        <PaymentsTable payments={data.payments ?? []} />
       </Section>
       {dialog ? (
         <NoteDialog

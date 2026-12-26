@@ -144,7 +144,7 @@ These rules replace rich-demo-seed R22. A **series** is the stored prices of one
 
 | ID | Rule |
 | --- | --- |
-| R19 | Before its first write, after its marker check (rich-demo-seed R28), the simulator side checks that the simulator has the trust accounts `SIM-DEMO-USD` and `SIM-DEMO-NZD`, the safekeeping accounts `SIM-DEMO-CUSTODY-USD` and `SIM-DEMO-CUSTODY-NZD`, and the instruments `ACME.SIM` and `KIWI.SIM`. When one is missing it logs `Rich seed:` and its name, writes nothing and exits with code 1. A VPS whose `.env` gives the standing accounts other numbers cannot run the rich seed. |
+| R19 | Before its first write, after its marker check (rich-demo-seed R28), the simulator side checks that the simulator has the trust accounts `SIM-DEMO-USD` and `SIM-DEMO-NZD`, the safekeeping accounts `SIM-DEMO-CUSTODY-USD` and `SIM-DEMO-CUSTODY-NZD`, and the instruments `ACME.SIM` and `KIWI.SIM`. When one is missing it logs `Rich seed:` and its name, writes nothing and exits with code 1. A VPS whose `.env` gives the standing accounts other numbers cannot run the rich seed. With the fund of rich-demo-seed R43 it checks four more: the bank accounts `SIM-DEMO-FUND-NZD` and `SIM-DEMO-FUND-USD`, and the custodian accounts `SIM-DEMO-FUND-CUSTODY-NZD` and `SIM-DEMO-FUND-CUSTODY-USD` ([adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) S2; accepted and landed 2026-12-27). |
 
 ### 4.6 Failure
 
@@ -352,3 +352,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | R7: the asset category of the two simulated instruments, on a full run. Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](portfolio-purpose.md) | The row above landed as written. No rule changed |
 | 2026-12-24 | [advice-review.md](advice-review.md) | None of its rules: the review state of rich-demo-seed R41 is written on a full run only, and a top-up run writes none of it. Landed with the code |
+| 2026-12-27 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) | R19: the four standing accounts of the fund of the seed. Accepted, landed 2026-12-27 |

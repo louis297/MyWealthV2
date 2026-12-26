@@ -4,10 +4,14 @@ import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { custodianRunStatusLabel, noSafekeepingSentence } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
-  type ReconciledSafekeepingAccount,
+  reconciledSafekeepingAccount,
+  type SafekeepingAccountParameter,
+  safekeepingAccountParameter,
   useGetCustodianReconciliationOverviewQuery,
   useGetCustodianReconciliationsQuery,
 } from "@/features/custodianReconciliations/custodianReconciliationsApi";
+import { inPoolOrder } from "@/features/managedFunds/fundOfRecord";
+import { accountIdOf, safekeepingAccountLabel } from "@/features/reports/reconciledAccounts";
 import { problemMessages } from "@/features/reports/reportProblems";
 import { useRequestReportMutation } from "@/features/reports/reportsApi";
 import { formatInstant } from "@/shared/time/instant";
@@ -16,14 +20,9 @@ function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
 }
 
-/** D131: a safekeeping account in the pickers of the report, "<currency> · <custodian name> · <account number>". */
-export function safekeepingAccountLabel(account: ReconciledSafekeepingAccount) {
-  return `${account.currency} · ${account.custodianName} · ${account.accountNumber}${account.isActive ? "" : " (inactive)"}`;
-}
-
 /**
  * D131: the select "Safekeeping account" of the Custodian Reconciliation Report, with the entries of the overview, or
- * the active ones only and the account a schedule was stored with (`keep`).
+ * the active ones only and the account a schedule was stored with (`keep`). FU40: a fund's accounts after the firm's own.
  */
 export function SafekeepingAccountField({
   id,
@@ -33,21 +32,28 @@ export function SafekeepingAccountField({
   keep,
 }: {
   id: string;
-  value: string;
-  onChange: (value: string) => void;
+  value: SafekeepingAccountParameter | null;
+  onChange: (value: SafekeepingAccountParameter | null) => void;
   activeOnly?: boolean;
-  keep?: string;
+  keep?: SafekeepingAccountParameter | null;
 }) {
   const { data } = useGetCustodianReconciliationOverviewQuery();
-  const accounts = (data?.items ?? [])
-    .map((entry) => entry.safekeepingAccount)
-    .filter((account) => !activeOnly || account.isActive || account.id === keep);
+  const entries = inPoolOrder(data?.items ?? []).filter((entry) => {
+    const account = reconciledSafekeepingAccount(entry);
+    return !activeOnly || account.isActive || account.id === accountIdOf(keep ?? null);
+  });
+
+  function choose(accountId: string) {
+    const entry = entries.find((item) => reconciledSafekeepingAccount(item).id === accountId);
+    onChange(entry ? safekeepingAccountParameter(entry) : null);
+  }
+
   return (
-    <SelectField id={id} label="Safekeeping account" width="long" value={value} onChange={(event) => onChange(event.target.value)} required>
+    <SelectField id={id} label="Safekeeping account" width="long" value={accountIdOf(value)} onChange={(event) => choose(event.target.value)} required>
       <SelectItem value="">Select a safekeeping account</SelectItem>
-      {accounts.map((account) => (
-        <SelectItem key={account.id} value={account.id}>
-          {safekeepingAccountLabel(account)}
+      {entries.map((entry) => (
+        <SelectItem key={reconciledSafekeepingAccount(entry).id} value={reconciledSafekeepingAccount(entry).id}>
+          {safekeepingAccountLabel(entry)}
         </SelectItem>
       ))}
     </SelectField>
@@ -69,15 +75,15 @@ export function CustodianReconciliationGenerate({
   reportId: string;
   onQueued?: (executionId: string) => void;
 }) {
-  const [safekeepingAccountId, setSafekeepingAccountId] = useState("");
+  const [account, setAccount] = useState<SafekeepingAccountParameter | null>(null);
   const [runId, setRunId] = useState(newestRun);
   const [messages, setMessages] = useState<string[]>([]);
   const [requestReport, { isLoading }] = useRequestReportMutation();
   const overview = useGetCustodianReconciliationOverviewQuery();
   const entries = overview.data?.items ?? [];
-  const entry = entries.find((item) => item.safekeepingAccount.id === safekeepingAccountId);
+  const entry = entries.find((item) => reconciledSafekeepingAccount(item).id === accountIdOf(account));
   const hasRun = entry?.latest != null;
-  const runs = useGetCustodianReconciliationsQuery({ safekeepingAccountId }, { skip: !hasRun });
+  const runs = useGetCustodianReconciliationsQuery(account ?? {}, { skip: !hasRun });
   const noAccount = overview.isSuccess && entries.length === 0;
 
   async function onSubmit(event: FormEvent) {
@@ -87,7 +93,7 @@ export function CustodianReconciliationGenerate({
     }
 
     try {
-      const parameters = runId === newestRun ? { safekeepingAccountId } : { safekeepingAccountId, reconciliationId: runId };
+      const parameters = runId === newestRun ? { ...account } : { ...account, reconciliationId: runId };
       const created = await requestReport({ reportId, parameters }).unwrap();
       setMessages([]);
       onQueued?.(created.id);
@@ -109,9 +115,9 @@ export function CustodianReconciliationGenerate({
       ) : (
         <SafekeepingAccountField
           id={`safekeeping-account-${reportId}`}
-          value={safekeepingAccountId}
+          value={account}
           onChange={(value) => {
-            setSafekeepingAccountId(value);
+            setAccount(value);
             setRunId(newestRun);
           }}
         />
@@ -134,22 +140,4 @@ export function CustodianReconciliationGenerate({
       </FormActions>
     </form>
   );
-}
-
-/**
- * D131 (R18): the parameters of a schedule or a run of the report in words, "<currency> · <account number>", and
- * ", a chosen run" when it names a run. An account the overview does not have shows nothing.
- */
-export function CustodianReportParameters({ parameters }: { parameters: Record<string, unknown> }) {
-  const { data } = useGetCustodianReconciliationOverviewQuery();
-  const account = data?.items.find((entry) => entry.safekeepingAccount.id === parameters.safekeepingAccountId)?.safekeepingAccount;
-  if (!account) {
-    return null;
-  }
-  return <>{`${account.currency} · ${account.accountNumber}${typeof parameters.reconciliationId === "string" ? ", a chosen run" : ""}`}</>;
-}
-
-/** Whether the parameters are those of the Custodian Reconciliation Report. */
-export function namesSafekeepingAccount(parameters: Record<string, unknown>) {
-  return typeof parameters.safekeepingAccountId === "string";
 }

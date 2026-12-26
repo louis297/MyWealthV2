@@ -229,7 +229,10 @@ string[][] standingAccounts =
     ["SIM-DEMO-USD", "USD", "Demo Advisory Client Funds Trust Account"],
     ["SIM-DEMO-NZD", "NZD", "Demo Advisory Client Funds Trust Account"],
     ["SIM-DEMO2-USD", "USD", "Demo Advisory 2 Client Funds Trust Account"],
-    ["SIM-DEMO2-NZD", "NZD", "Demo Advisory 2 Client Funds Trust Account"]
+    ["SIM-DEMO2-NZD", "NZD", "Demo Advisory 2 Client Funds Trust Account"],
+    // Rich-demo-seed R43: the bank accounts of the seeded managed fund.
+    ["SIM-DEMO-FUND-USD", "USD", "Example Balanced Fund"],
+    ["SIM-DEMO-FUND-NZD", "NZD", "Example Balanced Fund"]
 ];
 for (var i = 0; i < standingAccounts.Length; i++)
 {
@@ -241,13 +244,17 @@ for (var i = 0; i < standingAccounts.Length; i++)
 // In-kind transfers R61, §9.1: the simulator custodian opens the safekeeping accounts TestSeed gives each firm, with
 // the holdings TestSeed gives the firm's Custodial accounts as their positions, so the first reconciliation agrees.
 // Dividends R57, §9.1: each pays its income into the firm's client money account in its currency.
+// Rich-demo-seed R43: the seeded managed fund's accounts pay into the fund's bank accounts, and open empty.
 string[][] standingCustody =
 [
     ["SIM-DEMO-CUSTODY-USD", "USD", "Demo Advisory Nominees", "SIM-DEMO-USD"],
     ["SIM-DEMO-CUSTODY-NZD", "NZD", "Demo Advisory Nominees", "SIM-DEMO-NZD"],
     ["SIM-DEMO2-CUSTODY-USD", "USD", "Demo Advisory 2 Nominees", "SIM-DEMO2-USD"],
-    ["SIM-DEMO2-CUSTODY-NZD", "NZD", "Demo Advisory 2 Nominees", "SIM-DEMO2-NZD"]
+    ["SIM-DEMO2-CUSTODY-NZD", "NZD", "Demo Advisory 2 Nominees", "SIM-DEMO2-NZD"],
+    ["SIM-DEMO-FUND-CUSTODY-USD", "USD", "Example Balanced Fund", "SIM-DEMO-FUND-USD"],
+    ["SIM-DEMO-FUND-CUSTODY-NZD", "NZD", "Example Balanced Fund", "SIM-DEMO-FUND-NZD"]
 ];
+string[] openedEmpty = ["SIM-DEMO-FUND-CUSTODY-USD"];
 var seededUsdPositions = SeededCustodialHoldings.Usd;
 for (var i = 0; i < standingCustody.Length; i++)
 {
@@ -255,7 +262,7 @@ for (var i = 0; i < standingCustody.Length; i++)
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Currency", standingCustody[i][1])
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Name", standingCustody[i][2])
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__IncomeAccountNumber", standingCustody[i][3]);
-    if (standingCustody[i][1] != "USD")
+    if (standingCustody[i][1] != "USD" || openedEmpty.Contains(standingCustody[i][0]))
     {
         continue;
     }

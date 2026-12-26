@@ -25,15 +25,15 @@ internal static class DealingInstructionReader
         var names = await NamesAsync(db, rows, cancellationToken);
         return rows.Select(row =>
         {
-            var (fund, symbol, owned) = names(row);
-            return new DealingInstructionDto(row, fund, symbol, owned);
+            var (fund, symbol, owned, settlement, documents) = names(row);
+            return new DealingInstructionDto(row, fund, symbol, owned, settlement, documents);
         }).ToList();
     }
 
     public static async Task<DealingInstructionDetailDto> DetailAsync(
         IApplicationDbContext db, ICurrentUser currentUser, DealingInstruction row, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var (fund, symbol, owned) = (await NamesAsync(db, [row], cancellationToken))(row);
+        var (fund, symbol, owned, settlement, documents) = (await NamesAsync(db, [row], cancellationToken))(row);
         var personIds = new[] { row.EnteredByUserId, row.CancelledByUserId }.OfType<int>().ToList();
         var people = await db.Users.AsNoTracking()
             .Where(user => personIds.Contains(user.Id))
@@ -41,21 +41,16 @@ internal static class DealingInstructionReader
         Guid? transactionId = row.TransactionId is not { } transaction
             ? null
             : await db.Transactions.AsNoTracking().Where(item => item.Id == transaction).Select(item => item.PublicId).SingleAsync(cancellationToken);
-        var settlement = row.DealingSettlementId is not { } settlementId
-            ? null
-            : await db.DealingSettlements.AsNoTracking().SingleAsync(item => item.Id == settlementId, cancellationToken);
 
         // R42: a Customer reads neither who did it, the internal note nor the payment between the two pools.
         var customerView = currentUser.Role == UserRole.Customer;
-        return new DealingInstructionDetailDto(row, fund, symbol, owned)
+        return new DealingInstructionDetailDto(row, fund, symbol, owned, settlement, documents)
         {
             CanCancel = row.CanCancel(now),
             EnteredBy = customerView ? null : people[row.EnteredByUserId],
             Memo = customerView ? null : row.Memo,
-            Settled = row.Status == DealingInstructionStatus.Dealt && (row.Amount == 0m || settlement?.ReceivedAt is not null),
             TransactionId = transactionId,
             DealingSettlementId = customerView ? null : settlement?.PublicId,
-            Documents = (await UnitDocuments.ForInstructionsAsync(db, [row.PublicId], cancellationToken))[row.PublicId],
             CancelledBy = customerView || row.CancelledByUserId is not { } cancelledBy ? null : people[cancelledBy]
         };
     }
@@ -63,8 +58,9 @@ internal static class DealingInstructionReader
     private static IQueryable<DealingInstruction> OnAccounts(IApplicationDbContext db, IQueryable<Account> accounts) =>
         db.DealingInstructions.Where(row => accounts.Any(account => account.Id == row.AccountId));
 
-    /// <summary>The fund, its symbol and the Account with its Customer, by instruction.</summary>
-    private static async Task<Func<DealingInstruction, (ManagedFund Fund, string Symbol, OwnedAccount Owned)>> NamesAsync(
+    /// <summary>What an item says beside its own row, by instruction: the fund, its symbol, the Account with its Customer, the
+    /// settlement of its money and its documents. Each is one read for all <paramref name="rows"/>.</summary>
+    private static async Task<Func<DealingInstruction, (ManagedFund Fund, string Symbol, OwnedAccount Owned, DealingSettlement? Settlement, UnitDocumentsDto Documents)>> NamesAsync(
         IApplicationDbContext db, IReadOnlyList<DealingInstruction> rows, CancellationToken cancellationToken)
     {
         var fundIds = rows.Select(row => row.ManagedFundId).Distinct().ToList();
@@ -78,6 +74,13 @@ internal static class DealingInstructionReader
         var accounts = await OwnedAccount.Query(db).AsNoTracking()
             .Where(owned => accountIds.Contains(owned.Account.Id))
             .ToDictionaryAsync(owned => owned.Account.Id, cancellationToken);
-        return row => (funds[row.ManagedFundId], symbols[row.ManagedFundId], accounts[row.AccountId]);
+        var settlementIds = rows.Select(row => row.DealingSettlementId).OfType<int>().Distinct().ToList();
+        var settlements = await db.DealingSettlements.AsNoTracking()
+            .Where(settlement => settlementIds.Contains(settlement.Id))
+            .ToDictionaryAsync(settlement => settlement.Id, cancellationToken);
+        var documents = await UnitDocuments.ForInstructionsAsync(db, rows.Select(row => row.PublicId).ToList(), cancellationToken);
+        return row => (
+            funds[row.ManagedFundId], symbols[row.ManagedFundId], accounts[row.AccountId],
+            row.DealingSettlementId is { } settlementId ? settlements[settlementId] : null, documents[row.PublicId]);
     }
 }

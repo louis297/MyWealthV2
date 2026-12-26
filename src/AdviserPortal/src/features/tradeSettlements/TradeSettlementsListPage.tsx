@@ -3,8 +3,9 @@ import { FilterBar, Muted, Page, PageHeading, recordLinkClass, SelectField, Stat
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { netLabel, tradeSettlementFilters, tradeSettlementStatusLabel, tradeSettlementStatusTone } from "@/features/tradeSettlements/tradeSettlementLabels";
-import { useGetTradeSettlementsQuery } from "@/features/tradeSettlements/tradeSettlementsApi";
+import { settledBankAccount, useGetTradeSettlementsQuery } from "@/features/tradeSettlements/tradeSettlementsApi";
 import { Pager } from "@/shared/components/Pager";
 
 /** D76: the trade settlements of the firm, the open ones by default. */
@@ -68,7 +69,10 @@ export function TradeSettlementsListPage() {
                       <Link to={`/trade-settlements/${item.id}`} className={recordLinkClass}>{item.settledDate}</Link>
                     </TableCell>
                     <TableCell>{item.brokerSettlementId}</TableCell>
-                    <TableCell>{item.clientMoneyAccount.currency}</TableCell>
+                    <TableCell>
+                      {settledBankAccount(item).currency}
+                      <FundAccountOf kind="bank" record={item} />
+                    </TableCell>
                     <TableCell numeric>{item.fillCount}</TableCell>
                     <TableCell>{netLabel(item.netAmount)}</TableCell>
                     <TableCell><StatusBadge status={tradeSettlementStatusLabel(item.status)} tone={tradeSettlementStatusTone(item.status)} /></TableCell>

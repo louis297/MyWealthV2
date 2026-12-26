@@ -299,6 +299,14 @@ services:
       Simulator__Bank__StandingAccounts__1__AccountNumber: ${SIM_BANK_NZD_ACCOUNT_NUMBER:-SIM-DEMO-NZD}
       Simulator__Bank__StandingAccounts__1__Currency: NZD
       Simulator__Bank__StandingAccounts__1__Name: ${SIM_BANK_ACCOUNT_NAME:-Demo Advisory Client Funds Trust Account}
+      # The bank accounts of the managed fund of the rich seed (rich-demo-seed R43). The seed names these numbers, so
+      # .env does not change them.
+      Simulator__Bank__StandingAccounts__2__AccountNumber: SIM-DEMO-FUND-USD
+      Simulator__Bank__StandingAccounts__2__Currency: USD
+      Simulator__Bank__StandingAccounts__2__Name: Example Balanced Fund
+      Simulator__Bank__StandingAccounts__3__AccountNumber: SIM-DEMO-FUND-NZD
+      Simulator__Bank__StandingAccounts__3__Currency: NZD
+      Simulator__Bank__StandingAccounts__3__Name: Example Balanced Fund
       # The simulator broker's own bank accounts (trade-settlement R37): the payer of its settlement receipts. The
       # same numbers as the broker connection gives webapi and worker.
       Simulator__Broker__BankAccounts__0__Currency: USD
@@ -317,6 +325,16 @@ services:
       Simulator__Custodian__StandingAccounts__1__Currency: NZD
       Simulator__Custodian__StandingAccounts__1__Name: ${SIM_CUSTODY_ACCOUNT_NAME:-Demo Advisory Nominees}
       Simulator__Custodian__StandingAccounts__1__IncomeAccountNumber: ${SIM_BANK_NZD_ACCOUNT_NUMBER:-SIM-DEMO-NZD}
+      # The accounts at the custodian of the managed fund of the rich seed (rich-demo-seed R43), with fixed numbers as
+      # its bank accounts have.
+      Simulator__Custodian__StandingAccounts__2__AccountNumber: SIM-DEMO-FUND-CUSTODY-USD
+      Simulator__Custodian__StandingAccounts__2__Currency: USD
+      Simulator__Custodian__StandingAccounts__2__Name: Example Balanced Fund
+      Simulator__Custodian__StandingAccounts__2__IncomeAccountNumber: SIM-DEMO-FUND-USD
+      Simulator__Custodian__StandingAccounts__3__AccountNumber: SIM-DEMO-FUND-CUSTODY-NZD
+      Simulator__Custodian__StandingAccounts__3__Currency: NZD
+      Simulator__Custodian__StandingAccounts__3__Name: Example Balanced Fund
+      Simulator__Custodian__StandingAccounts__3__IncomeAccountNumber: SIM-DEMO-FUND-NZD
       # Standing simulated instruments (simulated-instruments R20): added on first start and after every reset.
       # The operator adds the same symbols to the demo tenant's catalog in the Back Office.
       Simulator__Market__StandingInstruments__0__Symbol: ACME.SIM

@@ -14,12 +14,26 @@ export type TransactionFee = {
   currency: string;
 };
 
+/** fund-charges R40: the payment of a charge that a Transaction of a fund account booked. */
+export type TransactionFundCharge = {
+  managedFundId: string;
+  managedFundName: string;
+  fundChargePaymentId: string;
+  kind: string;
+  fundExpenseName: string | null;
+  periodFrom: string;
+  periodTo: string;
+};
+
 export type TransactionCash = {
   accountId: string;
   /** names-not-ids S1: the names as stored at the read. */
   accountName: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   /** `Principal`, `Fee` (trade-fees §8.1) or `Tax` (interest-run R34). */
   role: string;
   /** In the Account currency. */
@@ -53,8 +67,11 @@ export type TransactionSecurity = {
   accountId: string;
   /** names-not-ids S1: the names as stored at the read. */
   accountName: string;
-  customerId: string;
-  customerName: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   instrumentId: string;
   symbol: string;
   instrumentName: string;
@@ -125,6 +142,21 @@ export type Transaction = {
   ledgerReplay?: { restatedLegs: number } | null;
   /** advisory-fee-collection R29: the charge behind a `Fee` of kind `Advisory`; otherwise null. */
   advisoryFee?: TransactionAdvisoryFee | null;
+  /** fund-dealing R45: the deal behind a `UnitIssue` or a `UnitCancellation`; otherwise null. */
+  unitDealing?: TransactionUnitDealing | null;
+  /** fund-charges R40: the payment behind a `Fee` of a fund charge; otherwise null. */
+  fundCharge?: TransactionFundCharge | null;
+};
+
+/** fund-dealing R45. */
+export type TransactionUnitDealing = {
+  managedFundId: string;
+  managedFundName: string;
+  dealingInstructionId: string;
+  pricingDay: string;
+  unitPrice: number;
+  units: number;
+  documents: { confirmation: { executionId: string; status: string } | null };
 };
 
 /** advisory-fee-collection R29. */

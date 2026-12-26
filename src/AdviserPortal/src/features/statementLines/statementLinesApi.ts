@@ -1,10 +1,13 @@
+import type { FundOfRecord } from "@/features/managedFunds/fundOfRecord";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** deposit-matching §8.1: a bank statement line as a TenantAdmin reads it. */
-export type StatementLine = {
+export type StatementLine = FundOfRecord & {
   id: string;
-  clientMoneyAccountId: string;
+  /** managed-funds R33: one of the two is null. */
+  clientMoneyAccountId: string | null;
+  fundBankAccountId: string | null;
   currency: string;
   direction: string;
   /** interest-run R39: `Transfer` or `Interest`. */
@@ -38,6 +41,11 @@ export type StatementLine = {
   returnReason?: string | null;
   /** trade-settlement R21: the trade settlement whose cash this line is. */
   tradeSettlementId?: string | null;
+  /** fund-dealing R45: the dealing settlement whose cash this line is, and its fund. */
+  dealingSettlementId?: string | null;
+  dealingSettlementFundId?: string | null;
+  /** fund-charges R40: the payment of a charge of the fund that this debit paid. */
+  fundChargePaymentId?: string | null;
   /** migration-batches R30: the migration batch this line funds. */
   migrationBatchId?: string | null;
   /** dividends R53: the dividend this line is the receipt of. */

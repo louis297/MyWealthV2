@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 using static TestApp;
 
 /// <summary>
-/// Rich-demo-seed R4–R30 on one run: a whole seed takes minutes, so the checks of each part run against the same run
+/// Rich-demo-seed R4–R43 on one run: a whole seed takes minutes, so the checks of each part run against the same run
 /// rather than each test seeding again. The checks live in the <c>*Checks</c> classes of this folder.
 /// </summary>
 [Parallelizable]
@@ -41,6 +41,12 @@ public class RichSeedWholeRunTests : TestBase
 
         var seedStarted = DateTimeOffset.UtcNow;
         (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
+
+        await RichSeedManagedFundChecks.Run_WritesAManagedFund_WithItsAccountsAtTheBankAndTheCustodian_AndAFirmBankAccount();
+        await RichSeedManagedFundChecks.Run_GivesFiveAccountsUnitsByADealtApplication_AndASixthMoneyAndNoUnit();
+        await RichSeedManagedFundChecks.Run_SettlesTheApplications_AndGivesTheFundAHistoryOfItsOwn();
+        await RichSeedManagedFundChecks.Run_ValuesAndPricesTheFundThroughTheLastFinalDay_AndLeavesNoPriceHeld();
+        await RichSeedManagedFundChecks.Run_LeavesWorkInProgressOnTheFund_ByThePeopleTheFlowsName();
 
         await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
         await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();
@@ -86,7 +92,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
-        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
+        await RichSeedRunsChecks.Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
         await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();
@@ -122,11 +128,13 @@ public class RichSeedWholeRunTests : TestBase
         var advice = await RichSeedAdviceChecks.CountsAsync();
         var adviceRecords = await RichSeedAdviceRecordChecks.CountsAsync();
         var disclosure = await RichSeedDisclosureChecks.CountsAsync();
+        var managedFund = await RichSeedManagedFundChecks.CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         (await RichSeedAdviceChecks.CountsAsync()).ShouldBe(advice);
         (await RichSeedAdviceRecordChecks.CountsAsync()).ShouldBe(adviceRecords);
         (await RichSeedDisclosureChecks.CountsAsync()).ShouldBe(disclosure);
+        (await RichSeedManagedFundChecks.CountsAsync()).ShouldBe(managedFund);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
 
         // Due-diligence-screening §9.1: on a database the seed ran on before screening existed, the top-up run gives each

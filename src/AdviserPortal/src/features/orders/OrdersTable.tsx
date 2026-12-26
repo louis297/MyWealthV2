@@ -9,6 +9,7 @@ import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecks
 import { CancelOrderDialog } from "@/features/orders/CancelOrderDialog";
 import { canCancelOrder, isOpenOrder, orderStatusLabel, orderStatusTone } from "@/features/orders/orderLabels";
 import type { Order } from "@/features/orders/ordersApi";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
 import { formatInstant } from "@/shared/time/instant";
 
 function AccountName({ id }: { id: string }) {
@@ -70,7 +71,7 @@ export function OrdersTable({ items, attention, compact = false }: {
                 </TableCell>
                 {compact ? null : (
                   <TableCell>
-                    <CustomerName id={item.customerId} />
+                    <OwnerCell row={item} customer={(id) => <CustomerName id={id} />} />
                   </TableCell>
                 )}
                 {compact ? null : (

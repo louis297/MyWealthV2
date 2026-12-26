@@ -13,8 +13,10 @@ import {
 } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
   type CustodianReconciliationLine,
+  reconciledSafekeepingAccount,
   useGetCustodianReconciliationQuery,
 } from "@/features/custodianReconciliations/custodianReconciliationsApi";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -114,15 +116,21 @@ export function CustodianReconciliationDetailPage() {
     return <Muted>Loading…</Muted>;
   }
 
-  const account = run.safekeepingAccount;
+  const account = reconciledSafekeepingAccount(run);
+  const accountField = run.managedFundId ? "fundSafekeepingAccountId" : "safekeepingAccountId";
 
   return (
     <Page>
       <PageHeading
         title="Custodian reconciliation"
-        description={`${account.custodianName} · ${account.accountName} · ${account.accountNumber} · ${account.currency}`}
+        description={
+          <>
+            {`${account.custodianName} · ${account.accountName} · ${account.accountNumber} · ${account.currency}`}
+            <FundAccountOf kind="safekeeping" record={run} />
+          </>
+        }
         actions={
-          <Link to={`/custodian-reconciliations/history?safekeepingAccountId=${account.id}`} className={recordLinkClass}>
+          <Link to={`/custodian-reconciliations/history?${accountField}=${account.id}`} className={recordLinkClass}>
             History
           </Link>
         }

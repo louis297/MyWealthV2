@@ -39,6 +39,11 @@ public static class SimulatorRichSeed
         [("SIM-DEMO-CUSTODY-USD", "AAPL"), ("SIM-DEMO-CUSTODY-NZD", "FPH")];
     private static readonly string[] Instruments = ["ACME.SIM", "KIWI.SIM"];
 
+    /// <summary>The accounts of the managed fund of rich-demo-seed R43: they must be there, and nothing is written on them
+    /// (R27).</summary>
+    private static readonly string[] FundBankAccounts = ["SIM-DEMO-FUND-USD", "SIM-DEMO-FUND-NZD"];
+    private static readonly string[] FundSafekeepingAccounts = ["SIM-DEMO-FUND-CUSTODY-USD", "SIM-DEMO-FUND-CUSTODY-NZD"];
+
     public static bool IsRequested(string[] args) => args.Length > 0 && string.Equals(args[0], Argument, StringComparison.Ordinal);
 
     public static int ExitCode(SimulatorRichSeedResult result) =>
@@ -230,23 +235,24 @@ public static class SimulatorRichSeed
     }
 
     /// <summary>
-    /// Rich-seed-outside-development R19: the trust accounts, safekeeping accounts and instruments the seed names that the
-    /// simulator does not have. Their numbers are not read from the simulator's settings.
+    /// Rich-seed-outside-development R19: the bank accounts, safekeeping accounts and instruments the seed names, on either
+    /// side, that the simulator does not have. Their numbers are not read from the simulator's settings.
     /// </summary>
     private static async Task<List<string>> MissingAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SimulatorDbContext>();
-        var safekeeping = SafekeepingAccounts.Select(account => account.Number).ToList();
-        var trust = await db.BankAccounts.AsNoTracking()
-            .Where(account => TrustAccounts.Contains(account.AccountNumber)).Select(account => account.AccountNumber).ToListAsync(cancellationToken);
+        var bankAccounts = TrustAccounts.Concat(FundBankAccounts).ToList();
+        var safekeeping = SafekeepingAccounts.Select(account => account.Number).Concat(FundSafekeepingAccounts).ToList();
+        var bank = await db.BankAccounts.AsNoTracking()
+            .Where(account => bankAccounts.Contains(account.AccountNumber)).Select(account => account.AccountNumber).ToListAsync(cancellationToken);
         var custody = await db.CustodianAccounts.AsNoTracking()
             .Where(account => safekeeping.Contains(account.AccountNumber)).Select(account => account.AccountNumber).ToListAsync(cancellationToken);
         var instruments = await db.MarketInstruments.AsNoTracking()
             .Where(instrument => Instruments.Contains(instrument.Symbol)).Select(instrument => instrument.Symbol).ToListAsync(cancellationToken);
         return
         [
-            .. TrustAccounts.Except(trust).Select(number => $"trust account {number}"),
+            .. bankAccounts.Except(bank).Select(number => $"bank account {number}"),
             .. safekeeping.Except(custody).Select(number => $"safekeeping account {number}"),
             .. Instruments.Except(instruments).Select(symbol => $"instrument {symbol}")
         ];

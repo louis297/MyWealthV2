@@ -10,6 +10,7 @@ import { api } from "@/shared/api/api";
 import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
 import { dayTexts, markerKind } from "@/test/chart";
+import { fundsWithHeldPrices } from "@/test/managedFunds";
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
   currencies: [
@@ -959,6 +960,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
         "/currencies",
         "/custody-movements",
         "/in-kind-transfers",
+        "/managed-funds",
         "/monitoring-alerts",
         "/net-worth",
         "/net-worth/funds-under-management",
@@ -1009,6 +1011,10 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
       }
       if (path === "/net-worth/funds-under-management") {
         return json(series);
+      }
+      // managed funds FU2: the count is of the funds with a held price, so 0 is not a total of 0.
+      if (path === "/managed-funds" && typeof (counts[path] ?? 0) === "number") {
+        return json(fundsWithHeldPrices((counts[path] as number | undefined) ?? 0));
       }
       if (path in counts) {
         const count = counts[path];
@@ -1087,6 +1093,26 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     const title = within(card!).getByRole("heading", { name: "Waiting for someone" });
     expect(within(title.parentElement!).getByText("36")).toHaveClass("bg-count", "text-count-foreground");
     expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
+  });
+
+  it("shows a TenantAdmin the line Unit prices held between Transfers and Adjustments, and counts it in the title (managed funds FU2)", async () => {
+    const { requests } = renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/managed-funds": 2 }));
+
+    const card = await panel();
+    await waitFor(() => expect(within(card!).getByText("38")).toBeInTheDocument());
+    expect(lines(card!).slice(-3)).toEqual([
+      ["Transfers, 2 waiting for approval", "/transfers"],
+      ["Unit prices held, 2 to settle", "/managed-funds"],
+      ["Adjustments, 4 waiting for approval", "/adjustments"],
+    ]);
+    expect(requestsTo(requests, "GET", "/managed-funds")).toHaveLength(1);
+  });
+
+  it("says on the line Unit prices held that its call failed, and has no such line with no held price (managed funds FU2)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/managed-funds": "fails" }));
+
+    const card = await panel();
+    await waitFor(() => expect(lines(card!)).toContainEqual(["Unit prices held, not loaded", "/managed-funds"]));
   });
 
   it("puts the panel first in the first row, before the net worth card (WF6)", async () => {
@@ -1238,7 +1264,7 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     expect(screen.getByText("Total net worth")).toBeInTheDocument();
     expect(requestsTo(requests, "GET", "/review-reasons")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/advice-review-reasons")).toHaveLength(1);
-    for (const list of othersThanReview) {
+    for (const list of [...othersThanReview, "/managed-funds"]) {
       expect(requestsTo(requests, "GET", list)).toHaveLength(0);
     }
   });

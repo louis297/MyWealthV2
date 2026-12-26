@@ -3,7 +3,7 @@ title: Adviser Portal — Reports
 status: accepted
 language: en
 created: 2026-10-14
-updated: 2026-12-17
+updated: 2026-12-27
 related:
   - ../features/trade-confirmation.md
   - adviser-portal.md
@@ -459,3 +459,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-17 | [due-diligence-file-and-register](../features/due-diligence-file-and-register.md) | D132 landed as written: the form, the schedule form with "Yearly, on 1 July" and the words of the rows. No rule changed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | D132: the register is offered by what the server lists; a ComplianceOfficer on `/reports`. Accepted, not landed |
 | 2026-12-17 | [compliance-role.md](../features/compliance-role.md) | D132 landed as written. For a ComplianceOfficer `/reports` reads the Tenant scope (`GET /reports?scope=Tenant`, and the schedules and the history of that scope) and not the Book scope, whose call would answer 403, as the role holds no `reports.book.*`; the heading's description reads "These run for the firm." No rule changed |
+| 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) | The forms of the Bank Reconciliation Report and the Custodian Reconciliation Report, on the Reports page and in a schedule, list a fund's account and send `fundBankAccountId` or `fundSafekeepingAccountId`; History and a schedule name it (its FU40). Accepted, landed 2026-12-27 |

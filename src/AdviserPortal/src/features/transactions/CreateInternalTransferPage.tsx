@@ -14,6 +14,7 @@ import { toUtcIso } from "@/shared/time/instant";
 import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
 import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
+import { CustomersOnly } from "@/features/managedFunds/fundOfRecord";
 import { cn } from "cn";
 
 type ChosenCustomer = { id: string; name: string };
@@ -64,12 +65,12 @@ export function CreateInternalTransferPage() {
   const navigate = useNavigate();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const source = useGetAccountQuery(sourceId ?? "", { skip: !sourceId });
-  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data });
+  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data?.customerId });
   const [chosenCustomer, setChosenCustomer] = useState<ChosenCustomer | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const search = useDebouncedValue(searchInput.trim(), 300);
   const customers = useGetCustomersQuery({ search, enabledOnly: true }, { skip: search === "" });
-  const destinationCustomerId = chosenCustomer?.id ?? source.data?.customerId;
+  const destinationCustomerId = chosenCustomer?.id ?? source.data?.customerId ?? undefined;
   const destinationCustomerName = chosenCustomer?.name ?? sourceCustomer.data?.name;
   const accounts = useGetAccountsQuery(
     { customerId: destinationCustomerId, pageSize: 100 },
@@ -105,6 +106,9 @@ export function CreateInternalTransferPage() {
   }
 
   const from = source.data;
+  if (from.customerId === null) {
+    return <CustomersOnly />;
+  }
   const custodial = isCustodial(from);
   const candidates = accounts.data?.items ?? [];
   const destination = candidates.find((item) => item.id === toAccountId && ineligibleReason(item, from) === null);

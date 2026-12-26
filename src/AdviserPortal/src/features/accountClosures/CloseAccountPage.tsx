@@ -19,6 +19,7 @@ import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { maskAccountNumber } from "@/features/withdrawals/WithdrawPage";
 import { useGetWithdrawalsQuery } from "@/features/withdrawals/withdrawalsApi";
+import { CustomersOnly } from "@/features/managedFunds/fundOfRecord";
 import { formatMoney } from "@/shared/format/money";
 
 /** Account closure R5, R6: the sentences of the preconditions, as the server words them. */
@@ -101,8 +102,8 @@ export function CloseAccountPage() {
   const [waive, setWaive] = useState(false);
   const withPayout = estimate.payout > 0 || askedForBank;
   const payees = useGetNominatedBankAccountsQuery(
-    { customerId: account.data?.customerId, status: "Verified", currency: account.data?.currency },
-    { skip: !account.data || !withPayout },
+    { customerId: account.data?.customerId ?? undefined, status: "Verified", currency: account.data?.currency },
+    { skip: !account.data?.customerId || !withPayout },
   );
   const [requestClosure, { isLoading }] = useRequestAccountClosureMutation();
   const [payeeId, setPayeeId] = useState("");
@@ -111,6 +112,9 @@ export function CloseAccountPage() {
   const [fields, setFields] = useState<Record<string, string[]>>({});
   const [messages, setMessages] = useState<string[]>([]);
 
+  if (account.data?.customerId === null) {
+    return <CustomersOnly />;
+  }
   if (!account.data || !holdings.data || !open.data || assignment.isLoading) {
     return <Muted>Loading…</Muted>;
   }

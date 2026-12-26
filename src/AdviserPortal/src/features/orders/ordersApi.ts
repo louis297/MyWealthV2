@@ -39,7 +39,10 @@ export type FillBreak = {
 export type Order = {
   id: string;
   accountId: string;
-  customerId: string;
+  customerId: string | null;
+  /** managed-funds R14: set on a row of a fund account, whose Customer is null. */
+  managedFundId?: string | null;
+  managedFundName?: string | null;
   instrument: { id: string; symbol: string; name: string };
   side: string;
   type: string;

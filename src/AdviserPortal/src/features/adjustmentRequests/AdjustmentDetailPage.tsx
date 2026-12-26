@@ -94,7 +94,7 @@ export function AdjustmentDetailPage() {
             </DetailItem>
             <DetailItem label="Memo">
               {item.memo}
-              <p className="text-muted-foreground text-xs">{customerSeesMemoSentence}</p>
+              {item.managedFundId ? null : <p className="text-muted-foreground text-xs">{customerSeesMemoSentence}</p>}
             </DetailItem>
             <DetailItem label="Reference">{item.reference ?? "—"}</DetailItem>
             <DetailItem label="Requested by">{item.requestedBy.name}</DetailItem>

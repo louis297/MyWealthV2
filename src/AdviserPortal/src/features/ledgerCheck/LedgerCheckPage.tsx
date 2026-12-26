@@ -12,6 +12,7 @@ import {
   type LedgerAccountRef,
   type LedgerCheckAccount,
   type LedgerCheckHolding,
+  type LedgerCheckUnitRegister,
 } from "@/features/ledgerCheck/ledgerApi";
 import {
   agreesSentence,
@@ -44,7 +45,10 @@ import {
   rowDiffers,
   stepsButton,
   typeLabel,
+  unitRegistersDiffer,
 } from "@/features/ledgerCheck/ledgerText";
+import { FundLink } from "@/features/managedFunds/fundOfRecord";
+import { formatUnits } from "@/features/managedFunds/units";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { useGetTenantByCodeQuery } from "@/shared/api/api";
@@ -160,6 +164,7 @@ function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccou
                           {row.account.name}
                         </Link>
                         <span className="block text-xs text-muted-foreground">{row.account.custodyMode}</span>
+                        <FundLink record={row.account} />
                       </TableCell>
                       <TableCell numeric>{money(row.balance, row.account.currency)}</TableCell>
                       <TableCell>
@@ -185,6 +190,48 @@ function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccou
           <Muted>{firstStepOnly}</Muted>
         </>
       )}
+    </section>
+  );
+}
+
+/** adviser-portal-managed-funds FU41: the Accounts whose units on the register of a fund are not the units they hold. */
+function UnitRegisters({ rows }: { rows: LedgerCheckUnitRegister[] }) {
+  return rows.length === 0 ? null : (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">Unit registers that differ</h2>
+      <p className="text-sm">{unitRegistersDiffer}</p>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Unit registers that differ">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fund</TableHead>
+                <TableHead>Unit</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead numeric>Units on the register</TableHead>
+                <TableHead numeric>Units held</TableHead>
+                <TableHead numeric>Difference</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={`${row.instrument.id}-${row.account.id}`}>
+                  <TableCell>
+                    <Link to={`/managed-funds/${row.managedFund.id}`} className={recordLinkClass}>{row.managedFund.name}</Link>
+                  </TableCell>
+                  <TableCell>{row.instrument.symbol}</TableCell>
+                  <TableCell>
+                    <Link to={`/accounts/${row.account.id}`} className={recordLinkClass}>{row.account.name}</Link>
+                  </TableCell>
+                  <TableCell numeric>{formatUnits(row.registerUnits)}</TableCell>
+                  <TableCell numeric>{formatUnits(row.holdingQuantity)}</TableCell>
+                  <TableCell numeric>{formatUnits(row.difference)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </section>
   );
 }
@@ -261,6 +308,7 @@ function HoldingGroup({
           <Link to={`/accounts/${account.id}`} className={`${recordLinkClass} text-base`}>
             {account.name}
           </Link>
+          <FundLink record={account} />
           <span className="text-sm text-muted-foreground">{account.custodyMode}</span>
           <span className="text-sm text-muted-foreground">{account.currency}</span>
           <Link to={`/ledger-check?accountId=${account.id}`} className={`${recordLinkClass} text-sm`}>
@@ -399,7 +447,7 @@ export function LedgerCheckPage() {
       ) : data ? (
         <>
           <div className="flex flex-col gap-1 text-sm">
-            <p>{readLine(formatInstant(data.ledgerReadAt), data.checked.holdings, data.checked.accounts)}</p>
+            <p>{readLine(formatInstant(data.ledgerReadAt), data.checked)}</p>
             <p>{tenant.closedThrough ? `Closed through ${tenant.closedThrough} UTC.` : "No period is closed."}</p>
           </div>
           {data.agrees ? (
@@ -415,6 +463,7 @@ export function LedgerCheckPage() {
                   closedThrough={closedThrough}
                 />
               ))}
+              <UnitRegisters rows={data.unitRegisters} />
               <CashBelowZero accounts={data.accounts} closedThrough={closedThrough} />
             </>
           )}

@@ -62,8 +62,24 @@ public class LedgerTextTests
     public void ReadLine_NamesTheTimeAndTheCounts()
     {
         var at = new DateTimeOffset(2026, 11, 29, 2, 10, 0, TimeSpan.Zero);
-        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4)).ShouldBe("Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked.");
-        LedgerText.ReadLine(at, new LedgerCheckCounts(1, 1)).ShouldBe("Read 2026-11-29 02:10 UTC. 1 holding and 1 account walked.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4, 2)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked. 2 unit registers compared.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(1, 1, 1)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 1 holding and 1 account walked. 1 unit register compared.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4, 0)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked. 0 unit registers compared.");
+    }
+
+    /// <summary>Back-office-managed-funds BO-F10.</summary>
+    [Test]
+    public void Account_IsItsName_AndAnAccountOfAFundNamesTheFund()
+    {
+        var customer = new LedgerAccountRef(Guid.NewGuid(), "E1", Guid.NewGuid(), "External", "USD");
+        var fund = new LedgerAccountRef(
+            Guid.NewGuid(), "North Balanced Fund USD", null, "Custodial", "USD", Guid.NewGuid(), "North Balanced Fund");
+
+        LedgerText.Account(customer).ShouldBe("E1");
+        LedgerText.Account(fund).ShouldBe("North Balanced Fund USD (fund account of North Balanced Fund)");
     }
 
     [Test]

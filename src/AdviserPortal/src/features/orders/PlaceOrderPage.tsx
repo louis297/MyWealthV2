@@ -24,12 +24,13 @@ function FieldError({ messages }: { messages?: string[] }) {
   return messages?.length ? <p className="text-sm text-destructive">{messages.join(" ")}</p> : null;
 }
 
-/** D70: what the order is expected to cost or bring, from the preview. */
-export function previewSentence(side: string, preview: OrderPreview, places: number | undefined) {
+/** D70: what the order is expected to cost or bring, from the preview. A fund account pays no trade fee, so `withFee` is
+ * false for it (adviser-portal-managed-funds FU37). */
+export function previewSentence(side: string, preview: OrderPreview, places: number | undefined, withFee = true) {
   const money = (value: number) => formatMoney(value, preview.currency, places ?? 2);
   return side === "Buy"
-    ? `About ${money(preview.estimatedGross)} at the last price ${formatAmount(preview.referencePrice, 2)} (${shortDay(preview.referencePriceDate)}), plus about ${money(preview.estimatedFee)} in fees. At most ${money(preview.maximumCost ?? preview.maximumGross + preview.maximumFee)} is reserved until the order is filled. Available ${money(preview.availableCash)}.`
-    : `About ${money(preview.estimatedGross)} before fees. ${preview.availableQuantity ?? 0} available to sell.`;
+    ? `About ${money(preview.estimatedGross)} at the last price ${formatAmount(preview.referencePrice, 2)} (${shortDay(preview.referencePriceDate)})${withFee ? `, plus about ${money(preview.estimatedFee)} in fees` : ""}. At most ${money(preview.maximumCost ?? preview.maximumGross + preview.maximumFee)} is reserved until the order is filled. Available ${money(preview.availableCash)}.`
+    : `About ${money(preview.estimatedGross)}${withFee ? " before fees" : ""}. ${preview.availableQuantity ?? 0} available to sell.`;
 }
 
 /** D70: the price the broker will not go beyond. */
@@ -98,6 +99,7 @@ export function PlaceOrderPage() {
   }
 
   const from = account.data;
+  const customerId = from.customerId;
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
   const held = holdings.data?.items ?? [];
   const rows: InstrumentRow[] = side === "Buy"
@@ -184,25 +186,27 @@ export function PlaceOrderPage() {
                   </Muted>
                 ) : null}
                 <FieldError messages={fields.quantity} />
-                {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency))}</p> : null}
+                {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency), customerId !== null)}</p> : null}
                 <TextField id="order-memo" width="full" label="Memo" value={memo} maxLength={200}
                   onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
                 <FieldError messages={fields.memo} />
-                <div className="flex flex-col gap-2">
-                  <SelectField id="order-advice" width="full" label="Advice it comes from" value={adviceRecordId}
-                    onOpen={() => void readAdvice({ customerId: from.customerId, status: "Given" })}
-                    onChange={(event) => { setAdviceRecordId(event.target.value); setReviewing(false); }}>
-                    <SelectItem value="">None</SelectItem>
-                    {(advice.data?.items ?? []).map((record) => (
-                      <SelectItem key={record.id} value={record.id}>{recordName(record)}</SelectItem>
-                    ))}
-                    {advice.data ? null : (
-                      <SelectItem value="status" disabled>{advice.isError ? "The advice could not be read." : "Loading…"}</SelectItem>
-                    )}
-                  </SelectField>
-                  <Hint>Optional. It marks nothing and stops nothing.</Hint>
-                  <FieldError messages={fields.advicerecordid} />
-                </div>
+                {customerId === null ? null : (
+                  <div className="flex flex-col gap-2">
+                    <SelectField id="order-advice" width="full" label="Advice it comes from" value={adviceRecordId}
+                      onOpen={() => void readAdvice({ customerId: customerId, status: "Given" })}
+                      onChange={(event) => { setAdviceRecordId(event.target.value); setReviewing(false); }}>
+                      <SelectItem value="">None</SelectItem>
+                      {(advice.data?.items ?? []).map((record) => (
+                        <SelectItem key={record.id} value={record.id}>{recordName(record)}</SelectItem>
+                      ))}
+                      {advice.data ? null : (
+                        <SelectItem value="status" disabled>{advice.isError ? "The advice could not be read." : "Loading…"}</SelectItem>
+                      )}
+                    </SelectField>
+                    <Hint>Optional. It marks nothing and stops nothing.</Hint>
+                    <FieldError messages={fields.advicerecordid} />
+                  </div>
+                )}
               </form>
             </CardContent>
             <CardFooter className="flex-wrap justify-between gap-3 border-t">
@@ -233,8 +237,8 @@ export function PlaceOrderPage() {
             <Card>
               <CardContent className="flex flex-col gap-3">
                 {/* adviser-portal-place-order PO10: the action in words where it is committed. */}
-                <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.customerName})`}</p>
-                <p>{previewSentence(side, preview, places(preview.currency))}</p>
+                <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.managedFundName ?? from.customerName})`}</p>
+                <p>{previewSentence(side, preview, places(preview.currency), customerId !== null)}</p>
                 <p>{limitSentence(side, preview)}</p>
                 <FormActions>
                   <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>

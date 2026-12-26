@@ -9,6 +9,7 @@ import { approvalSentence, ownerChangesText, transferSummary } from "@/features/
 import { type RequestInKindTransferBody, useRequestInKindTransferMutation } from "@/features/inKindTransfers/inKindTransfersApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
+import { CustomersOnly } from "@/features/managedFunds/fundOfRecord";
 
 function FieldError({ messages }: { messages?: string[] }) {
   return messages?.length ? <p className="text-sm text-destructive">{messages.join(" ")}</p> : null;
@@ -53,6 +54,9 @@ export function TransferSecuritiesPage() {
 
   if (!account.data) {
     return <Muted>Loading…</Muted>;
+  }
+  if (account.data.customerId === null) {
+    return <CustomersOnly />;
   }
 
   const from = account.data;

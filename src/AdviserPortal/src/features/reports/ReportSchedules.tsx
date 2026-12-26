@@ -6,11 +6,13 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
 import { ClientMoneyAccountField } from "@/features/reports/BankReconciliationGenerate";
+import { SafekeepingAccountField } from "@/features/reports/CustodianReconciliationGenerate";
 import {
-  CustodianReportParameters,
-  namesSafekeepingAccount,
-  SafekeepingAccountField,
-} from "@/features/reports/CustodianReconciliationGenerate";
+  namesReconciledAccount,
+  ReconciledAccountParameters,
+  storedBankAccount,
+  storedSafekeepingAccount,
+} from "@/features/reports/reconciledAccounts";
 import {
   fromCron,
   fromPeriodCron,
@@ -204,8 +206,8 @@ export function ReportSchedules({
                       ) : null}
                       <TableCell>{humaniseCron(item.cron)}</TableCell>
                       <TableCell>
-                        {namesSafekeepingAccount(item.parameters) ? (
-                          <CustodianReportParameters parameters={item.parameters} />
+                        {namesReconciledAccount(item.parameters) ? (
+                          <ReconciledAccountParameters parameters={item.parameters} />
                         ) : (
                           (scheduleParametersSummary(
                             reports.find((report) => report.id === item.reportId)?.code,
@@ -302,15 +304,11 @@ function ScheduleForm({
   );
   const [includeClosedAccounts, setIncludeClosedAccounts] = useState(parameters.includeClosedAccounts === true);
   const [adviserId, setAdviserId] = useState(typeof parameters.adviserId === "string" ? parameters.adviserId : "");
-  const [clientMoneyAccountId, setClientMoneyAccountId] = useState(
-    typeof parameters.clientMoneyAccountId === "string" ? parameters.clientMoneyAccountId : "",
-  );
+  const [bankAccount, setBankAccount] = useState(storedBankAccount(parameters));
   const [preset, setPreset] = useState<CronPreset>(
     parsed?.preset ?? openingPreset(reports.find((item) => item.id === (editing?.reportId ?? (reports.length === 1 ? reports[0].id : "")))),
   );
-  const [safekeepingAccountId, setSafekeepingAccountId] = useState(
-    typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : "",
-  );
+  const [safekeepingAccount, setSafekeepingAccount] = useState(storedSafekeepingAccount(parameters));
   const [time, setTime] = useState(
     parsed?.time ??
       parsedPeriod?.time ??
@@ -342,8 +340,8 @@ function ScheduleForm({
       : null;
   const { data: advisers } = useGetAdvisersQuery({ page: 1, pageSize: 100, enabledOnly: true }, { skip: !needsAdviser });
   const blocked =
-    !report || (needsAdviser && adviserId === "" && editing === null) || (bankReport && clientMoneyAccountId === "") ||
-    (custodianReport && safekeepingAccountId === "");
+    !report || (needsAdviser && adviserId === "" && editing === null) || (bankReport && !bankAccount) ||
+    (custodianReport && !safekeepingAccount);
   const fieldId = (name: string) => `schedule-${name}-${scope}`;
 
   async function onSubmit(event: FormEvent) {
@@ -357,9 +355,9 @@ function ScheduleForm({
     const closedAccounts = pastBalances ? false : includeClosedAccounts;
     // D131: the custodian reconciliation report asks for the safekeeping account and never sends a run.
     const sent: ReportParameters = bankReport
-      ? { clientMoneyAccountId }
+      ? { ...bankAccount }
       : custodianReport
-        ? { safekeepingAccountId }
+        ? { ...safekeepingAccount }
         : registerReport
         ? {}
         : forEveryCustomer || firmPeriodReport
@@ -505,16 +503,16 @@ function ScheduleForm({
         bankReport ? (
           <ClientMoneyAccountField
             id={fieldId("client-money-account")}
-            value={clientMoneyAccountId}
-            onChange={setClientMoneyAccountId}
+            value={bankAccount}
+            onChange={setBankAccount}
           />
         ) : custodianReport ? (
           <SafekeepingAccountField
             id={fieldId("safekeeping-account")}
-            value={safekeepingAccountId}
-            onChange={setSafekeepingAccountId}
+            value={safekeepingAccount}
+            onChange={setSafekeepingAccount}
             activeOnly
-            keep={typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : undefined}
+            keep={storedSafekeepingAccount(parameters)}
           />
         ) : periodOnlyReport || registerReport ? null : (
           <>

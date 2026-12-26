@@ -1,4 +1,5 @@
 import type { LedgerFigure } from "@/features/ledgerCheck/ledgerApi";
+import { typeWords } from "@/features/transactions/transactionTypes";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
 /** adviser-portal-ledger-check "Numbers, dates and times" and "Messages". */
@@ -71,15 +72,16 @@ export function stepsButton(count: number) {
   return `Show the ${count} ${count === 1 ? "step" : "steps"}`;
 }
 
-/** "Read 2026-11-29 15:10. 4 holdings and 4 accounts checked." */
-export function readLine(readAt: string, holdings: number, accounts: number) {
-  return `Read ${readAt}. ${holdings} ${holdings === 1 ? "holding" : "holdings"} and ${accounts} ${accounts === 1 ? "account" : "accounts"} checked.`;
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** "Read 2026-11-29 15:10. 4 holdings, 4 accounts and 1 unit register checked." (adviser-portal-managed-funds FU41) */
+export function readLine(readAt: string, checked: { holdings: number; accounts: number; unitRegisters: number }) {
+  return `Read ${readAt}. ${counted(checked.holdings, "holding")}, ${counted(checked.accounts, "account")} and ${
+    counted(checked.unitRegisters, "unit register")} checked.`;
 }
 
-/** The label the transactions list shows for a type: the type as it is. */
-export function typeLabel(type: string) {
-  return type;
-}
+/** The label the transactions list shows for a type: the type as it is, or its words (adviser-portal-fund-dealing UD25). */
+export const typeLabel = typeWords;
 
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -102,6 +104,9 @@ export const rowDiffersSentence =
 export const costDiffersSentence =
   "The stored cost of a sale or a transfer out is not its cost in date order. No quantity and no cash is wrong. The platform team puts it right with a ledger repair: ask them, and name this account and this instrument.";
 export const cashCustodial = "Not expected on a Custodial account. Report it to the platform team.";
+/** adviser-portal-managed-funds FU41. */
+export const unitRegistersDiffer =
+  "The unit register of a fund and the holdings of its unit do not agree for these accounts. The price of the fund is held until they do. Tell the platform team: nothing on this page repairs it.";
 export const noCashBelowZero = "No cash balance was below 0.";
 export const firstStepOnly = "Only the first step below 0 of each account is shown. Check again after a correction.";
 

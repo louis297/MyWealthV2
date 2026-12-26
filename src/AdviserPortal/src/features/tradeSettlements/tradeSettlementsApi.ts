@@ -1,3 +1,4 @@
+import type { FundOfRecord } from "@/features/managedFunds/fundOfRecord";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -16,10 +17,14 @@ export type TradeSettlementFill = {
 /** trade-settlement §8.1: a settlement payment to the broker. */
 export type TradeSettlementPayment = { status: string; attempts: number; lastFailure: string | null; createdAt: string };
 
-/** trade-settlement R16, §8.1: a trade settlement. `fills` and `payments` are on the single read only. */
-export type TradeSettlement = {
+export type SettledBankAccount = { id: string; currency: string; accountNumber: string };
+
+/** trade-settlement R16, §8.1: a trade settlement. `fills` and `payments` are on the single read only. One of the two
+ * accounts is null: a fund's orders are settled over its fund bank account (managed-funds R33). */
+export type TradeSettlement = FundOfRecord & {
   id: string;
-  clientMoneyAccount: { id: string; currency: string; accountNumber: string };
+  clientMoneyAccount: SettledBankAccount | null;
+  fundBankAccount: SettledBankAccount | null;
   connection: string;
   brokerSettlementId: string;
   settledDate: string;
@@ -36,6 +41,9 @@ export type TradeSettlement = {
   fills?: TradeSettlementFill[];
   rowVersion: string;
 };
+
+/** The bank account that the settlement is paid from or into, of either kind. */
+export const settledBankAccount = (item: TradeSettlement) => (item.clientMoneyAccount ?? item.fundBankAccount)!;
 
 export type TradeSettlementListArgs = { status?: string; open?: boolean; page?: number };
 

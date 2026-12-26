@@ -24,6 +24,8 @@ export type Account = {
   advisoryFeeAccruedThrough?: string | null;
   /** advisory-fee-collection R26: the advisory fee the Customer owes on the account. */
   unpaidAdvisoryFee?: number;
+  /** fund-dealing R45: the units that waiting redemptions set aside, one entry for each fund; empty when there are none. */
+  reservedUnits?: ReservedUnits[];
   /** account-closure R27: the Account's latest account closure, or null. */
   closure?: {
     id: string;
@@ -34,6 +36,8 @@ export type Account = {
     completedAt: string | null;
   } | null;
 };
+
+export type ReservedUnits = { managedFundId: string; symbol: string; units: number };
 
 /** advisory-fee-accrual R27: a schedule row as an Account reads it. */
 export type AdvisoryFeeRates = { id: string; effectiveFrom: string; bands: { from: number; ratePercent: number }[] };
@@ -130,6 +134,44 @@ export type Holding = {
   unsettledQuantity?: number;
 };
 
+/** fund-dealing R43: an Open managed fund of the Customer's firm that has a unit, with the fields that this portal shows. */
+export type DealingFund = {
+  managedFundId: string;
+  name: string;
+  baseCurrency: string;
+  instrumentId: string;
+  symbol: string;
+  /** The latest published unit price and its pricing day, or null before the first. */
+  lastPrice: { date: string; price: number } | null;
+};
+
+/** fund-dealing R41: an application or a redemption of the Customer. The units, the price and the amount are null until it is
+ * dealt. */
+export type DealingInstruction = {
+  id: string;
+  kind: string;
+  status: string;
+  managedFundName: string;
+  symbol: string;
+  currency: string;
+  /** How a redemption was asked for: `Units`, `Amount` or `All`; null on an application. */
+  form: string | null;
+  requestedAmount: number | null;
+  requestedUnits: number | null;
+  pricingDay: string;
+  units: number | null;
+  price: number | null;
+  amount: number | null;
+  enteredAt: string;
+  /** Whether its money has arrived, or it has none (R12). */
+  settled: boolean;
+  rejectedReason: string | null;
+  documents: UnitDocuments;
+};
+
+/** fund-dealing R40: the Unit Confirmation of a deal; null when there is none. */
+export type UnitDocuments = { confirmation: { executionId: string; status: string } | null };
+
 /** orders R15: an order as the Customer reads it; no memo, no cancel note and no send attempts. */
 export type CustomerOrder = {
   id: string;
@@ -179,7 +221,7 @@ export type Activity = {
   /** interest-run R34: the period an interest posting pays; otherwise null. */
   interest?: { periodFrom: string; periodTo: string; days: number; accruedAmount: number; grossAmount: number } | null;
   /** The security legs on the caller's own accounts. */
-  security?: { accountId: string; instrumentId: string; quantity: number }[];
+  security?: { accountId: string; instrumentId: string; symbol: string; quantity: number }[];
   /** orders R38: the broker's execution behind an order fill; otherwise null. */
   execution?: {
     orderId: string;
@@ -213,6 +255,16 @@ export type Activity = {
     reinvestmentPrice: number | null;
     exDate: string | null;
     paymentDate: string | null;
+  } | null;
+  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. */
+  unitDealing?: {
+    managedFundId: string;
+    managedFundName: string;
+    dealingInstructionId: string;
+    pricingDay: string;
+    unitPrice: number;
+    units: number;
+    documents: UnitDocuments;
   } | null;
   /** corporate-actions R37: the event behind an entitlement posting; otherwise null. */
   corporateAction?: {
@@ -353,6 +405,14 @@ export const accountsApi = api.injectEndpoints({
     getHoldings: builder.query<{ items: Holding[] }, string>({
       query: (id) => `/accounts/${id}/holdings`,
     }),
+    /** customer-portal-fund-units C140: the Open funds of the Customer's firm that have a unit. */
+    getDealingFunds: builder.query<PagedList<DealingFund>, void>({
+      query: () => "/dealing-funds?pageSize=100",
+    }),
+    /** customer-portal-fund-units C144: the newest 20 applications and redemptions on one account. */
+    getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
+      query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
+    }),
     getActivity: builder.query<PagedList<Activity>, string>({
       query: (id) => `/transactions?accountId=${encodeURIComponent(id)}&page=1&pageSize=20`,
       providesTags: ["Transaction"],
@@ -374,6 +434,8 @@ export const {
   useGetCashBalanceQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
+  useGetDealingFundsQuery,
+  useGetAccountDealingInstructionsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,
   useGetAdvisoryFeeChargesQuery,

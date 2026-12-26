@@ -3,7 +3,7 @@ title: Back Office — Ledger check and repair
 status: accepted
 language: en
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-27
 related:
   - README.md
   - back-office.md
@@ -383,3 +383,13 @@ Made when this file was accepted (2026-11-30). Each doc is changed in place.
 | [features/period-close.md](../features/period-close.md) | §9: the Back Office shows the close date, read only, and marks a fault in the closed period |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §10.2 PB1 to PB3 and §10.3 step 2: accepted. PB1: pages of their own. PB3: the note is on the Ledger check page |
 | [docs/README.md](../README.md) | The roadmap row: step 2 of §10.3 accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git.
+
+| Date | With | Change |
+| --- | --- | --- |
+| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | An account of a managed fund on the four pages, named with its fund; on the Ledger check page the unit registers checked and those that differ (its BO-F10, BO-F11). Accepted, landed 2026-12-27 |

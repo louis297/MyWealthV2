@@ -498,6 +498,8 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
+The page of a day with its lines is [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), and the counts of a run are [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), both accepted and landed 2026-12-27. What follows is what this slice did.
+
 None in this slice. A fund's page with the net asset value of a day and its lines is MF6 (roadmap MF6). The routes of this slice are called from Scalar and from tests.
 
 The pages of a valuation run in the Back Office show a run item that now has five fields more. They ignore them until MF6.
@@ -681,3 +683,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-26 | Landed. "Found while building" added to §11: the start day is fixed once a day is stored (R5), a unique key and an index more (§6). §5 has the signatures as built. §10 says what is tested and §13 where; the test plan and the suggested commits they held are gone |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) accepted: R13, R19, R26, R30, the line kinds `ApplicationsReceivable` and `RedemptionsPayable`, the first use of the liability side. Accepted, landed 2026-12-26 |
 | 2026-12-26 | [fund-charges.md](fund-charges.md) accepted: R9, R13, R19, R26, R30 and §8.1, the line kinds `ManagementFeePayable` and `ExpensePayable`, which name no fund account. R17, the charges of the day in its database transaction. R22, the payment step and one count more. §5, §6. Accepted, landed 2026-12-26 |
+| 2026-12-27 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) accepted: §9, the pages. No rule changed. Accepted, landed 2026-12-27 |

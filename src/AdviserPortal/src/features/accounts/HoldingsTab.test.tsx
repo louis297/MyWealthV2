@@ -7,6 +7,8 @@ import * as world from "@/test/complianceOfficer";
 import { renderPortal } from "@/test/dueDiligence";
 import { feeUser, json, requestsTo } from "@/test/fees";
 import { formatInstant } from "@/shared/time/instant";
+import { fundAccount, fundId, page, pathOf } from "@/test/managedFunds";
+import { A, accountId, dealingAccount, dealingFund, otherFund, renderDealing, unitHolding } from "@/test/unitDealing";
 
 const holdings = (accountId: string) => `/accounts/${accountId}/holdings`;
 const history = (accountId: string) => `/accounts/${accountId}/portfolio/assignments`;
@@ -68,5 +70,66 @@ describe("the block Portfolio and advice of the tab Holdings (adviser-portal-adv
     await waitFor(() => expect(requestsTo(requests, "GET", `/accounts/${world.custodialId}/portfolio`)).toHaveLength(1));
     expect(screen.queryByRole("heading", { name: "Portfolio and advice" })).not.toBeInTheDocument();
     expect(requestsTo(requests, "GET", history(world.custodialId))).toHaveLength(0);
+  });
+});
+
+describe("the units of a managed fund on the tab Holdings (adviser-portal-fund-dealing UD1 to UD3)", () => {
+  const tab = `${A}/holdings`;
+  const held = () => screen.findByRole("table", { name: "Holdings" }, { timeout: 5000 });
+  const sentence = "Units of a managed fund are issued and cancelled by the fund. They cannot be bought, sold or transferred.";
+  const other = unitHolding({ id: "h-2", instrumentId: "i-9", symbol: "AIA", name: "Auckland Airport", quantity: 10 });
+
+  it.each([
+    ["a TenantAdmin", feeUser()],
+    ["an Adviser", adviser()],
+  ])("offers %s Apply for units, and Redeem on the row of a holding of units, with what is reserved", async (_who, me) => {
+    renderDealing(tab, {
+      [A]: dealingAccount({ reservedUnits: [{ managedFundId: fundId, symbol: "EXBF", units: 250.25 }] }),
+      [tab]: { items: [unitHolding(), other] },
+    }, me);
+
+    const table = await held();
+    expect(await screen.findByRole("link", { name: "Apply for units" })).toHaveAttribute("href", `${A}/apply`);
+    const links = within(table).getAllByRole("link", { name: "Redeem" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([`${A}/redeem?fund=${fundId}`]);
+    expect(links[0].closest("tr")).toHaveTextContent("EXBF");
+    expect(links[0].closest("tr")).toHaveTextContent("250.2500 units reserved for a redemption");
+    expect(within(table).getByText("AIA").closest("tr")).not.toHaveTextContent("reserved");
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+
+  it("shows no Apply for units with no fund in the currency of the account, and no sentence with no unit held", async () => {
+    const { requests } = renderDealing(tab, { "/dealing-funds": page([otherFund({ baseCurrency: "USD" })]), [tab]: { items: [other] } });
+
+    await held();
+    await waitFor(() => expect(requestsTo(requests, "GET", "/dealing-funds")).toHaveLength(1));
+    expect(screen.queryByText("Apply for units")).not.toBeInTheDocument();
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    expect(screen.queryByText("Redeem")).not.toBeInTheDocument();
+  });
+
+  it("disables Apply for units on an account that follows a portfolio (UD2)", async () => {
+    renderDealing(tab, {
+      [`${A}/portfolio`]: { accountId, portfolioId: "p-1", status: "Active", rebalance: null },
+      "/portfolios/p-1": { id: "p-1", name: "Growth", baseCurrency: "NZD", isActive: true, lines: [], rowVersion: "AAAA" },
+    });
+
+    expect(await screen.findByText("An account that follows a portfolio cannot apply for units.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply for units" })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: "Apply for units" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a ComplianceOfficer", dealingAccount(), world.officer()],
+    ["an External account", dealingAccount({ custodyMode: "External" }), feeUser()],
+    ["a Closed account", dealingAccount({ status: "Closed", isActive: false }), feeUser()],
+    ["an account of a fund", fundAccount({ id: accountId }), feeUser()],
+  ])("offers nothing to %s, and reads no fund that deals", async (_case, account, me) => {
+    const { requests } = renderDealing(tab, { [A]: account, "/dealing-funds": page([dealingFund()]) }, me);
+
+    await held();
+    expect(screen.queryByText("Apply for units")).not.toBeInTheDocument();
+    expect(screen.queryByText("Redeem")).not.toBeInTheDocument();
+    expect(requests.map(pathOf)).not.toContain("/dealing-funds");
   });
 });

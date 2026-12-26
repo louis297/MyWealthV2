@@ -40,59 +40,7 @@
 
 @if (result is not null)
 {
-    <MudPaper Class="pa-4 mb-4" Outlined="true" data-ledger-result>
-        <MudText Typo="Typo.h6">Repair</MudText>
-        @if (LedgerRepair.IsNothing(result))
-        {
-            <MudText>@LedgerRepair.NothingToRepair</MudText>
-        }
-        else
-        {
-            <MudText>@LedgerRepair.Counts(result)</MudText>
-            @if (result.Rebuilt.Count > 0)
-            {
-                <MudText Typo="Typo.subtitle1" Class="mt-2">Rebuilt</MudText>
-                <MudSimpleTable Dense="true" Bordered="true">
-                    <thead>
-                        <tr><th>Account</th><th>Instrument</th><th>Quantity</th><th>Cost before</th><th>Cost after</th><th>Restated legs</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var rebuilt in result.Rebuilt)
-                        {
-                            <tr>
-                                <td>@rebuilt.Account.Name</td>
-                                <td>@rebuilt.Instrument.Symbol</td>
-                                <td>@LedgerText.Quantity(rebuilt.Quantity)</td>
-                                <td>@LedgerText.Money(rebuilt.CostBefore, rebuilt.CostCurrency)</td>
-                                <td>@LedgerText.Money(rebuilt.CostAfter, rebuilt.CostCurrency)</td>
-                                <td>@rebuilt.RestatedLegs</td>
-                                <td><MudLink Href="@($"/ledger-replays/{rebuilt.Id}")">Record</MudLink></td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-            @if (result.NotRebuilt.Count > 0)
-            {
-                <MudText Typo="Typo.subtitle1" Class="mt-2">Not rebuilt</MudText>
-                <MudSimpleTable Dense="true" Bordered="true">
-                    <thead>
-                        <tr><th>Account</th><th>Instrument</th><th>Reason</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var notRebuilt in result.NotRebuilt)
-                        {
-                            <tr>
-                                <td>@notRebuilt.Account.Name</td>
-                                <td>@notRebuilt.Instrument.Symbol</td>
-                                <td>@LedgerRepair.Reason(notRebuilt)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        }
-    </MudPaper>
+    <LedgerRepairBlock Result="result" />
 }
 
 @if (check is not null)
@@ -134,7 +82,7 @@
         {
             var account = group[0].Account;
             <MudPaper Class="pa-4 mb-4" Outlined="true" data-ledger-account="@account.Id">
-                <MudText Typo="Typo.h6">@account.Name</MudText>
+                <MudText Typo="Typo.h6">@LedgerText.Account(account)</MudText>
                 <MudText Typo="Typo.body2">@($"{account.CustodyMode} · {account.Currency}")</MudText>
                 <MudText Typo="Typo.caption">@account.Id</MudText>
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
@@ -251,7 +199,7 @@
                         {
                             var currency = cash.Account.Currency;
                             <tr data-ledger-cash="@cash.Account.Id">
-                                <td>@cash.Account.Name<br />@cash.Account.CustodyMode<br /><span class="mud-typography-caption">@cash.Account.Id</span></td>
+                                <td>@LedgerText.Account(cash.Account)<br />@cash.Account.CustodyMode<br /><span class="mud-typography-caption">@cash.Account.Id</span></td>
                                 <td>@LedgerText.Money(cash.Balance, currency)</td>
                                 <td>@LedgerText.Instant(cash.FirstBelowZero.BookedAt)<br />@cash.FirstBelowZero.Type<br /><span class="mud-typography-caption">@cash.FirstBelowZero.TransactionId</span></td>
                                 <td>@LedgerText.Money(cash.FirstBelowZero.Amount, currency)</td>
@@ -264,6 +212,30 @@
                 <MudText Typo="Typo.body2" Class="mt-2">@LedgerText.CashNote</MudText>
             }
         </div>
+
+        @if (check.UnitRegisters is { Count: > 0 } registers)
+        {
+            <MudText Typo="Typo.h5" Class="mt-4 mb-2">Unit registers that differ</MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">@LedgerText.UnitRegistersNote</MudText>
+            <MudSimpleTable Dense="true" Bordered="true">
+                <thead>
+                    <tr><th>Fund</th><th>Unit</th><th>Account</th><th>Units on the register</th><th>Units held</th><th>Difference</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var register in registers)
+                    {
+                        <tr data-ledger-unit-register="@register.Account.Id">
+                            <td>@register.ManagedFund.Name</td>
+                            <td>@register.Instrument.Symbol</td>
+                            <td>@LedgerText.Account(register.Account)<br />@register.Account.CustodyMode<br /><span class="mud-typography-caption">@register.Account.Id</span></td>
+                            <td>@LedgerText.Quantity(register.RegisterUnits)</td>
+                            <td>@LedgerText.Quantity(register.HoldingQuantity)</td>
+                            <td>@LedgerText.Quantity(register.Difference)</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
     }
 }
 
@@ -397,8 +369,10 @@
 
     /// <summary>The name of the Account of a narrowed check, from the answer; its id when the answer names it nowhere.</summary>
     private string AccountName(Guid id) =>
-        check?.Holdings.Select(holding => holding.Account).Concat(check.Accounts.Select(cash => cash.Account))
-            .FirstOrDefault(account => account.Id == id)?.Name ?? id.ToString();
+        check?.Holdings.Select(holding => holding.Account)
+            .Concat(check.Accounts.Select(cash => cash.Account))
+            .Concat((check.UnitRegisters ?? []).Select(register => register.Account))
+            .FirstOrDefault(account => account.Id == id) is { } account ? LedgerText.Account(account) : id.ToString();
 
     private static string StepNote(LedgerCheckHolding holding, LedgerWalkStep step) =>
         holding.Fault?.Sequence == step.Sequence ? "Fault" : step.Differs ? "Differs" : "";

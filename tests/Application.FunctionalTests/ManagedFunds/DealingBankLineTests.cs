@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.BankFeed;
@@ -161,6 +162,9 @@ public class DealingBankLineTests : TestBase
         var item = await FundAccountHttp.ItemAsync(money.World.Admin, money.World.HolderId);
         (item.GetProperty("unsettledCash").GetDecimal(), item.GetProperty("withdrawableCash").GetDecimal()).ShouldBe((unsettled, withdrawable));
         (await DealingHttp.GetAsync(money.World.Admin, money.Instruction)).GetProperty("settled").GetBoolean().ShouldBe(unsettled == 0m);
+        (await DealingHttp.ListAsync(money.World.Admin)).GetProperty("items").EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == money.Instruction).TryGetProperty("settled", out var settled).ShouldBeTrue();
+        settled.GetBoolean().ShouldBe(unsettled == 0m);
     }
 
     /// <summary>R27, R28: another amount, a payment that was never sent, and a second receipt.</summary>
@@ -287,6 +291,22 @@ public class DealingBankLineTests : TestBase
             HttpMethod.Post, $"{path}/unmatch", money.World.Admin, new { rowVersion = FundHttp.Text(item, "rowVersion"), note = "Wrong" });
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).ShouldContain("This line is the money of a dealing settlement and cannot be unmatched.");
+    }
+
+    /// <summary>R45: the line of the paying side is on the bank account of the Customers, so the item gives the fund of the
+    /// settlement beside it; a line of no settlement gives none.</summary>
+    [Test]
+    public async Task TheLineOnTheAccountOfTheCustomers_NamesTheFundOfItsSettlement()
+    {
+        var money = await SentAsync(DealingDirection.Applications);
+        var debit = await money.DebitAsync();
+
+        var item = await FundHttp.JsonAsync(
+            await TenantHttp.Send(HttpMethod.Get, $"/statement-lines/{debit.PublicId}", money.World.Admin), HttpStatusCode.OK);
+
+        item.GetProperty("managedFundId").ValueKind.ShouldBe(JsonValueKind.Null);
+        FundHttp.Text(item, "dealingSettlementId").ShouldBe(money.Settlement.PublicId.ToString());
+        FundHttp.Text(item, "dealingSettlementFundId").ShouldBe(money.World.FundId.ToString());
     }
 
     private static async Task PayAgainAsync(Money money)

@@ -15,12 +15,14 @@ const words: Record<NavCount, string> = {
   adviceReviews: "open",
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
+  unitPricesHeld: "to settle",
   adjustments: "waiting for approval",
 };
 
 /** A line that does not take the label and the route of its nav item (adviser-portal-due-diligence DD24). */
 const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
   dueDiligence: { label: "Due diligence", to: "/customers?dueDiligence=Submitted" },
+  unitPricesHeld: { label: "Unit prices held", to: "/managed-funds" },
 };
 
 /**
@@ -46,7 +48,10 @@ export function WaitingPanel({ className }: { className?: string }) {
   const me = useAppSelector((state) => state.session.currentUser);
   const role = me?.role;
   const counts = useNavCounts(role, me?.compliancePermissions);
-  const lines = waitingLines(role, me?.compliancePermissions);
+  // adviser-portal-managed-funds FU2: a firm with no held price, and most firms have no fund, sees no line for it.
+  const lines = waitingLines(role, me?.compliancePermissions).filter(
+    (line) => line.count !== "unitPricesHeld" || counts.unitPricesHeld.failed || (counts.unitPricesHeld.count ?? 0) > 0,
+  );
   if (lines.length === 0) {
     return null;
   }

@@ -232,7 +232,9 @@ export function CreateAdjustmentPage() {
                 aria-describedby={describedBy("memo", fieldErrors.memo)}
                 required
               />
-              <p className="text-muted-foreground text-xs">The customer sees this memo</p>
+              {account.data.customerId === null ? null : (
+                <p className="text-muted-foreground text-xs">The customer sees this memo</p>
+              )}
               <FieldError id="adjust-memo-error" messages={fieldErrors.memo} />
               <TextField
                 id="adjust-cash"

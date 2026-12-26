@@ -6,11 +6,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { BankReconciliationTabs } from "@/features/bankReconciliations/BankReconciliationTabs";
 import { runStatusLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
 import {
+  type BankAccountParameter,
+  bankAccountParameter,
+  reconciledBankAccount,
   useGetBankReconciliationOverviewQuery,
   useRunBankReconciliationMutation,
   type ReconciliationOverviewEntry,
 } from "@/features/bankReconciliations/bankReconciliationsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { FundAccountOf, inPoolOrder } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatAmount } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -35,8 +39,8 @@ export function BankReconciliationOverviewPage() {
   const amount = (value: number | null | undefined, code: string) =>
     value === null || value === undefined ? "" : formatAmount(value, places(code));
 
-  async function runNow(clientMoneyAccountId: string) {
-    const created = await run({ clientMoneyAccountId }).unwrap();
+  async function runNow(account: BankAccountParameter) {
+    const created = await run(account).unwrap();
     navigate(`/bank-reconciliations/${created.id}`);
   }
 
@@ -64,8 +68,8 @@ export function BankReconciliationOverviewPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(data?.items ?? []).map((entry) => {
-                  const account = entry.clientMoneyAccount;
+                {inPoolOrder(data?.items ?? []).map((entry) => {
+                  const account = reconciledBankAccount(entry);
                   const latest = entry.latest;
                   const failing = feedFailingSince(entry);
                   return (
@@ -74,6 +78,7 @@ export function BankReconciliationOverviewPage() {
                       <TableCell>
                         {account.bankName} {account.accountNumber}
                         {account.isActive ? null : <span className="ml-2 text-muted-foreground">Inactive</span>}
+                        <FundAccountOf kind="bank" record={entry} />
                       </TableCell>
                       <TableCell>
                         {latest ? (
@@ -97,7 +102,7 @@ export function BankReconciliationOverviewPage() {
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        <Button type="button" variant="outline" size="sm" disabled={running} onClick={() => void runNow(account.id)}>
+                        <Button type="button" variant="outline" size="sm" disabled={running} onClick={() => void runNow(bankAccountParameter(entry))}>
                           Run now
                         </Button>
                       </TableCell>

@@ -1,0 +1,207 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { chooseOption, openSelect } from "@/test/chooseOption";
+import { officer } from "@/test/complianceOfficer";
+import { feeUser, json, problem } from "@/test/fees";
+import { F, fund, fundAccountId, page, queriesTo, renderFund, requestsOf, sentTo, tableRows, valuation } from "@/test/managedFunds";
+
+const bank = (currency: string, isActive = true) => ({
+  id: `b-${currency}`, currency, bankName: "Simulator Bank", accountName: "Example", accountNumber: `SIM-${currency}`, isActive,
+});
+const account = (currency: string) => ({ id: `a-${currency}`, currency, name: `Example ${currency}`, status: "Open" });
+const section = async (name: string) => (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
+/** The grid as pairs of label and value. */
+const grid = (root: HTMLElement) =>
+  Object.fromEntries([...root.querySelectorAll("dt")].map((label) => [label.textContent, label.nextElementSibling?.textContent]));
+
+const next = {
+  bank: "No bank account of this fund is recorded yet. The platform team records the bank accounts and the accounts at the custodian of a fund. Until then no account of the fund can be opened.",
+  account: "Open an account of the fund in each currency it holds.",
+  unit: "Set up the units of the fund, so that it has a price.",
+};
+
+describe("The tab Overview of a fund (adviser-portal-managed-funds FU8)", () => {
+  it("shows what the fund is and where it stands", async () => {
+    const { requests } = renderFund(F, { [`${F}/valuations`]: page([valuation({ complete: false, incompleteLines: 1 })]) });
+
+    const root = await section("The fund");
+    await waitFor(() => expect(grid(root)["Net asset value"]).toContain("1,304,000.52"));
+    expect(grid(root)).toEqual({
+      Supervisor: "Example Supervisors Limited",
+      Custodian: "Example Custody Nominees Limited",
+      "Valued through": "2026-12-24",
+      "Net asset value": "1,304,000.52 NZDIncompletefor 2026-12-24",
+      "Management fee": "1% a year",
+      Unit: "EXBF",
+      "Launch price": "1.0000 NZD",
+      "Last unit price": "1.0432 NZDfor 2026-12-24",
+      "Units on issue": "1,250,000.5000",
+      "Priced through": "2026-12-24",
+      "Dealt through": "2026-12-24",
+    });
+    expect(within(root).getByRole("link", { name: "2026-12-24" })).toHaveAttribute("href", `${F}/valuations/2026-12-24`);
+    expect(root).toHaveTextContent(
+      "The value and the price of a day are worked out two days after it, when its prices and exchange rates no longer change.",
+    );
+    expect(queriesTo(requests, `${F}/valuations`)).toEqual([{ pageSize: "1" }]);
+  });
+
+  it("shows no line of a unit for a fund with none, and says what is not there yet", async () => {
+    const { requests } = renderFund(F, { [F]: fund({ unit: null, valuedThrough: null, supervisorName: null, custodianName: null, managementFee: null }) });
+
+    const root = await section("The fund");
+    expect(grid(root)).toEqual({ Supervisor: "—", Custodian: "—", "Valued through": "Not valued yet", "Net asset value": "Not valued yet", "Management fee": "None" });
+    expect(requestsOf(requests, "GET", `${F}/valuations`)).toHaveLength(0);
+  });
+
+  it.each([
+    ["has nothing yet", { bankAccounts: [], accounts: [], unit: null }, [next.bank, next.unit]],
+    ["has only an inactive bank account", { bankAccounts: [bank("NZD", false)], accounts: [] }, [next.bank]],
+    ["has a bank account and no account", { bankAccounts: [bank("NZD")], accounts: [] }, [next.account]],
+    ["has accounts and no unit", { unit: null }, [next.unit]],
+    ["has all three", {}, null],
+    ["is Closed", { status: "Closed", bankAccounts: [], accounts: [], unit: null }, null],
+  ])("says what comes next for a fund that %s", async (_fund, overrides, sentences) => {
+    renderFund(F, { [F]: fund(overrides) });
+
+    await section("The fund");
+    if (sentences === null) {
+      expect(screen.queryByRole("heading", { name: "What comes next" })).not.toBeInTheDocument();
+      return;
+    }
+    const root = await section("What comes next");
+    expect(within(root).getAllByRole("listitem").map((item) => item.textContent)).toEqual(
+      sentences.map((sentence) => (sentence === next.unit ? `${sentence} Set up the units` : sentence)),
+    );
+  });
+
+  it("says nothing of what comes next to a ComplianceOfficer", async () => {
+    renderFund(F, { [F]: fund({ bankAccounts: [], accounts: [], unit: null }) }, officer());
+
+    await section("The fund");
+    expect(screen.queryByRole("heading", { name: "What comes next" })).not.toBeInTheDocument();
+  });
+
+  it("links to the form of the units", async () => {
+    renderFund(F, { [F]: fund({ unit: null }) });
+
+    expect(within(await section("What comes next")).getByRole("link", { name: "Set up the units" })).toHaveAttribute("href", `${F}/unit/new`);
+  });
+});
+
+describe("The charges of a fund on Overview (adviser-portal-fund-charges FC15)", () => {
+  const paymentsWait = "2 payment(s) of fund charges are not paid.";
+  const expensesWait = "3 expense(s) wait for a second person.";
+
+  it.each([
+    ["both", 2, 3, [paymentsWait, expensesWait]],
+    ["the payments only", 2, 0, [paymentsWait]],
+    ["the expenses only", 0, 3, [expensesWait]],
+    ["neither", 0, 0, []],
+  ])("says what waits for a person, each with its number: %s", async (_case, openFundChargePayments, waiting, sentences) => {
+    const { requests } = renderFund(F, { [F]: fund({ openFundChargePayments }), [`${F}/expenses`]: page([], waiting) });
+
+    const root = await section("The fund");
+    for (const sentence of sentences) {
+      expect(await within(root).findByRole("link", { name: sentence })).toHaveAttribute("href", `${F}/charges`);
+    }
+    await waitFor(() => expect(queriesTo(requests, `${F}/expenses`)).toEqual([{ status: "Proposed", pageSize: "1" }]));
+    expect(within(root).queryAllByRole("link", { name: /^\d+ (payment|expense)\(s\)/ })).toHaveLength(sentences.length);
+  });
+});
+
+describe("The accounts of a fund (adviser-portal-managed-funds FU9)", () => {
+  it("lists them, each as a link", async () => {
+    renderFund(F);
+
+    const table = within(await section("Accounts")).getByRole("table", { name: "Accounts" });
+    expect(tableRows(table)).toEqual([
+      ["Currency", "Name", "Status"],
+      ["NZD", "Example Balanced Fund NZD", "Open"],
+      ["USD", "Example Balanced Fund USD", "Open"],
+    ]);
+    expect(within(table).getByRole("link", { name: "Example Balanced Fund NZD" })).toHaveAttribute("href", `/accounts/${fundAccountId}`);
+  });
+
+  const oneOpen = { bankAccounts: [bank("NZD"), bank("USD"), bank("AUD", false)], accounts: [account("NZD")] };
+
+  it("opens one in a currency with an active bank account and no account, and reads the fund again", async () => {
+    let opened = false;
+    const { requests } = renderFund(F, {
+      [F]: () => json(fund(opened ? { ...oneOpen, accounts: [account("NZD"), account("USD")] } : oneOpen)),
+      [`POST ${F}/accounts`]: () => {
+        opened = true;
+        return json({ id: "a-USD" }, 201);
+      },
+    });
+
+    const root = await section("Accounts");
+    await openSelect("Currency", within(root));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["USD"]);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    await chooseOption("Currency", "USD", within(root));
+    fireEvent.click(within(root).getByRole("button", { name: "Open an account" }));
+
+    expect(await within(root).findByRole("link", { name: "Example USD" })).toBeInTheDocument();
+    expect(await sentTo(requests, "POST", `${F}/accounts`)).toEqual({ currency: "USD" });
+    expect(within(root).queryByRole("button", { name: "Open an account" })).not.toBeInTheDocument();
+  });
+
+  it("sends a name that was typed, and shows a 400 in the form", async () => {
+    const { requests } = renderFund(F, {
+      [F]: fund(oneOpen),
+      [`POST ${F}/accounts`]: () => problem(400, { errors: { Currency: ["The fund has no bank account in USD."], "": ["The firm is suspended."] } }),
+    });
+
+    const root = await section("Accounts");
+    await chooseOption("Currency", "USD", within(root));
+    fireEvent.change(within(root).getByLabelText("Name (optional)"), { target: { value: " Example dollars " } });
+    fireEvent.click(within(root).getByRole("button", { name: "Open an account" }));
+
+    expect(await within(root).findByText("The fund has no bank account in USD.")).toBeInTheDocument();
+    expect(within(root).getByText("The firm is suspended.")).toBeInTheDocument();
+    expect(await sentTo(requests, "POST", `${F}/accounts`)).toEqual({ currency: "USD", name: "Example dollars" });
+  });
+
+  it.each([
+    ["a TenantAdmin, with an account in every currency", feeUser(), {}],
+    ["a TenantAdmin, on a Closed fund", feeUser(), { ...oneOpen, status: "Closed" }],
+    ["a ComplianceOfficer", officer(), oneOpen],
+  ])("offers no form to %s", async (_who, me, overrides) => {
+    renderFund(F, { [F]: fund(overrides) }, me);
+
+    const root = await section("Accounts");
+    expect(within(root).queryByRole("button", { name: "Open an account" })).not.toBeInTheDocument();
+    expect(within(root).queryByLabelText("Currency")).not.toBeInTheDocument();
+  });
+});
+
+describe("Where the assets of a fund are held (adviser-portal-managed-funds FU10)", () => {
+  const sentence = "The platform team records these. They are not your firm's client money account or its safekeeping account.";
+
+  it("shows the two tables read only", async () => {
+    renderFund(F, { [F]: fund({ bankAccounts: [bank("NZD"), bank("USD", false)] }) });
+
+    const root = await section("Where the assets are held");
+    expect(root).toHaveTextContent(sentence);
+    expect(tableRows(within(root).getByRole("table", { name: "Bank accounts" }))).toEqual([
+      ["Currency", "Bank", "Account name", "Account number", "Active"],
+      ["NZD", "Simulator Bank", "Example", "SIM-NZD", "Yes"],
+      ["USD", "Simulator Bank", "Example", "SIM-USD", "No"],
+    ]);
+    expect(tableRows(within(root).getByRole("table", { name: "Accounts at the custodian" }))).toEqual([
+      ["Currency", "Custodian", "Account name", "Account number", "Active"],
+      ["NZD", "Simulator Custody", "Example Balanced Fund", "SIM-FUND-CUSTODY-NZD", "Yes"],
+    ]);
+    expect(within(root).queryAllByRole("button")).toEqual([]);
+    expect(within(root).queryAllByRole("link")).toEqual([]);
+  });
+
+  it("says that none is recorded", async () => {
+    renderFund(F, { [F]: fund({ bankAccounts: [], safekeepingAccounts: [] }) });
+
+    const root = await section("Where the assets are held");
+    expect(within(root).getByText("None recorded.")).toBeInTheDocument();
+    expect(within(root).queryByRole("table")).not.toBeInTheDocument();
+  });
+});

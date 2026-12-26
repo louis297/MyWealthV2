@@ -11,7 +11,8 @@ namespace MyWealthV2.Application.ManagedFunds.Dealing;
 /// is what was entered; <c>Units</c>, <c>Price</c> and <c>Amount</c> are <c>null</c> until it is dealt.</summary>
 public class DealingInstructionDto
 {
-    internal DealingInstructionDto(DealingInstruction row, ManagedFund fund, string symbol, OwnedAccount owned)
+    internal DealingInstructionDto(
+        DealingInstruction row, ManagedFund fund, string symbol, OwnedAccount owned, DealingSettlement? settlement, UnitDocumentsDto documents)
     {
         Id = row.PublicId;
         Kind = row.Kind.ToString();
@@ -33,6 +34,9 @@ public class DealingInstructionDto
         Price = row.Price;
         Amount = row.Amount;
         EnteredAt = row.EnteredAt;
+        Settled = row.Status == DealingInstructionStatus.Dealt && (row.Amount == 0m || settlement?.ReceivedAt is not null);
+        RejectedReason = row.RejectedReason?.ToString();
+        Documents = documents;
     }
 
     public Guid Id { get; }
@@ -75,19 +79,27 @@ public class DealingInstructionDto
     public decimal? Amount { get; }
 
     public DateTimeOffset EnteredAt { get; }
+
+    /// <summary>R12: whether its money has reached the other pool, or it has none.</summary>
+    public bool Settled { get; }
+
+    public string? RejectedReason { get; }
+
+    /// <summary>R40: the Unit Confirmation of the deal.</summary>
+    public UnitDocumentsDto Documents { get; }
 }
 
 /// <summary>Fund-dealing R42: a dealing instruction read by itself. The memo, the two persons and the dealing settlement are
 /// <c>null</c> for a Customer.</summary>
 public sealed class DealingInstructionDetailDto : DealingInstructionDto
 {
-    internal DealingInstructionDetailDto(DealingInstruction row, ManagedFund fund, string symbol, OwnedAccount owned)
-        : base(row, fund, symbol, owned)
+    internal DealingInstructionDetailDto(
+        DealingInstruction row, ManagedFund fund, string symbol, OwnedAccount owned, DealingSettlement? settlement, UnitDocumentsDto documents)
+        : base(row, fund, symbol, owned, settlement, documents)
     {
         FirstPricingDay = row.FirstPricingDay;
         AllUnits = row.AllUnits;
         DealtAt = row.DealtAt;
-        RejectedReason = row.RejectedReason?.ToString();
         CancelledAt = row.CancelledAt;
         RowVersion = Convert.ToBase64String(row.RowVersion ?? []);
     }
@@ -112,10 +124,6 @@ public sealed class DealingInstructionDetailDto : DealingInstructionDto
     [JsonPropertyOrder(1)]
     public DateTimeOffset? DealtAt { get; }
 
-    /// <summary>R12: whether its money has reached the other pool, or it has none.</summary>
-    [JsonPropertyOrder(1)]
-    public required bool Settled { get; init; }
-
     [JsonPropertyOrder(1)]
     public required Guid? TransactionId { get; init; }
 
@@ -123,17 +131,10 @@ public sealed class DealingInstructionDetailDto : DealingInstructionDto
     public required Guid? DealingSettlementId { get; init; }
 
     [JsonPropertyOrder(1)]
-    public string? RejectedReason { get; }
-
-    [JsonPropertyOrder(1)]
     public required PersonRefDto? CancelledBy { get; init; }
 
     [JsonPropertyOrder(1)]
     public DateTimeOffset? CancelledAt { get; }
-
-    /// <summary>R40: the Unit Confirmation of the deal.</summary>
-    [JsonPropertyOrder(1)]
-    public required UnitDocumentsDto Documents { get; init; }
 
     [JsonPropertyOrder(2)]
     public string RowVersion { get; }

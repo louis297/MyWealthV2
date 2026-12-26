@@ -6,6 +6,7 @@ import { StatementLinesListPage } from "@/features/statementLines/StatementLines
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { F, fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
@@ -156,6 +157,9 @@ describe("StatementLinesListPage (deposit-matching D34)", () => {
     ["CustomerRestricted", "Customer restricted"],
     ["AmountPrecision", "Amount has too many decimals"],
     ["AccountClosing", "Account being closed"],
+    // adviser-portal-managed-funds FU39.
+    ["NoFundAccount", "The fund has no account in this currency"],
+    ["FundHasUnit", "The fund has units: money comes in by an application"],
   ])("labels the reason %s", async (reason, label) => {
     renderFees(feeUser(), routes, "/statement-lines", (request) =>
       path(request) === "/statement-lines" ? page([{ ...unmatched, unmatchedReason: reason }]) : undefined,
@@ -302,6 +306,33 @@ describe("StatementLineDetailPage (deposit-matching D35, D37)", () => {
 
     expect(await screen.findByText("Does not match the trade settlement")).toBeInTheDocument();
     expect(screen.getByText("Return it to the broker, or ignore it with a note.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the client money account", null],
+    ["a fund bank account", "f0f0f0f0-0000-0000-0000-000000000001"],
+  ])("links a line on %s to its dealing settlement, and offers no action (adviser-portal-fund-dealing UD28)", async (_account, managedFundId) => {
+    renderFees(feeUser(), routes, detailPath, serveLine({
+      ...matched,
+      managedFundId,
+      match: { accountId: null, customerId: null, transactionId: null, method: "DealingSettlement", at: "2026-11-25T02:01:08Z" },
+      dealingSettlementId: "s-1",
+      dealingSettlementFundId: "f0f0f0f0-0000-0000-0000-000000000001",
+    }));
+
+    expect(await screen.findByText("Dealing settlement", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dealing settlement" })).toHaveAttribute(
+      "href", "/managed-funds/f0f0f0f0-0000-0000-0000-000000000001/dealing/settlements/s-1",
+    );
+    expect(screen.queryByRole("button", { name: "Undo match" })).not.toBeInTheDocument();
+  });
+
+  it("says that a line with the reference of a dealing settlement has another amount (UD28)", async () => {
+    renderFees(feeUser(), routes, detailPath, serveLine({ ...unmatched, reference: " ds-0a1b2c3d4e5f", unmatchedReason: "SettlementMismatch" }));
+
+    expect(await screen.findByText("The amount is not that of the dealing settlement it names")).toBeInTheDocument();
+    expect(screen.getByText("Return it to the payer, or ignore it with a note.")).toBeInTheDocument();
+    expect(screen.queryByText(/broker/)).not.toBeInTheDocument();
   });
 
   it("says Matched by hand for a manual match", async () => {
@@ -767,5 +798,97 @@ describe("Receipt returns, recalls and debit lines (bank-returns D50)", () => {
     expect(await screen.findByText("Correct the account with an adjustment, then ignore this line.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Managed portfolio" })).toHaveAttribute("href", `/accounts/${accountId}`);
     expect(screen.getByRole("button", { name: "Ignore" })).toBeInTheDocument();
+  });
+});
+
+describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
+  const fundLine = {
+    ...unmatched, clientMoneyAccountId: null, fundBankAccountId: "bbbbbbbb-0000-0000-0000-00000000000f", ...ofFund, unmatchedReason: "UnknownReference",
+  };
+  const fundAccount = {
+    ...account, customerId: null, customerName: null, ...ofFund, name: "Example Balanced Fund USD", depositReference: "FUNDREF01",
+  };
+  const matchPath = `/statement-lines/${lineId}/match`;
+
+  it("says on the list whose money each receipt is", async () => {
+    stubBrowser("/statement-lines");
+    renderFees(feeUser(), [{ path: "/statement-lines", element: <StatementLinesListPage /> }], "/statement-lines", (request) =>
+      path(request) === "/statement-lines"
+        ? page([fundLine, { ...unmatched, id: "3f2c0000-0000-0000-0000-0000000000e2", managedFundId: null, managedFundName: null, payerName: "K JONES" }])
+        : undefined);
+
+    const row = await screen.findByRole("row", { name: /J SMITH/ });
+    const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+    const heldFor = (of: HTMLElement) => within(of).getAllByRole("cell")[headers.indexOf("Held for")]?.textContent;
+    expect(headers).toContain("Held for");
+    expect([heldFor(row), heldFor(screen.getByRole("row", { name: /K JONES/ }))]).toEqual([fundName, "Customers"]);
+  });
+
+  it("shows the fund bank account of the line, and the bank's interest as its match", async () => {
+    stubBrowser(`/statement-lines/${lineId}`);
+    const interest = {
+      ...fundLine, kind: "Interest", status: "Matched", unmatchedReason: null,
+      match: { accountId, customerId: null, transactionId, method: "Interest", at: "2026-11-20T02:01:08Z" },
+    };
+    const { requests } = renderFees(feeUser(), [{ path: "/statement-lines/:id", element: <StatementLineDetailPage /> }], `/statement-lines/${lineId}`,
+      serveLine(interest, (request) => (path(request) === `/accounts/${accountId}` ? json(fundAccount) : undefined)));
+
+    expect(await screen.findByText(`Fund bank account of ${fundName}`)).toBeInTheDocument();
+    expect(screen.getByText("The bank's interest")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Interest" })).toHaveAttribute("href", `/transactions/${transactionId}`);
+    expect(screen.queryByRole("button", { name: "Undo match" })).not.toBeInTheDocument();
+    expect(requests.filter((request) => path(request).startsWith("/users/customers"))).toEqual([]);
+  });
+
+  it("links the payment of a fund charge, with no action (adviser-portal-fund-charges FC19)", async () => {
+    stubBrowser(`/statement-lines/${lineId}`);
+    const charge = {
+      ...fundLine, direction: "Debit", status: "Matched", unmatchedReason: null, fundChargePaymentId: "p-1",
+      match: { accountId, customerId: null, transactionId, method: "FundCharge", at: "2026-12-03T14:00:00Z" },
+    };
+    renderFees(feeUser(), [{ path: "/statement-lines/:id", element: <StatementLineDetailPage /> }], `/statement-lines/${lineId}`,
+      serveLine(charge, (request) => (path(request) === `/accounts/${accountId}` ? json(fundAccount) : undefined)));
+
+    expect(await screen.findByRole("link", { name: "Fund charge payment" })).toHaveAttribute("href", `${F}/charges/payments/p-1`);
+    expect(screen.getByText("Fund charge", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fund charge" })).toHaveAttribute("href", `/transactions/${transactionId}`);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
+  it("matches it by hand to an account of the fund only", async () => {
+    stubBrowser(matchPath);
+    const other = { ...fundAccount, id: "aaaaaaaa-0000-0000-0000-000000000002", name: "Example Balanced Fund NZD", currency: "NZD" };
+    const { requests, router } = renderFees(
+      feeUser(),
+      [{ path: "/statement-lines/:id/match", element: <MatchStatementLinePage /> }, { path: "/statement-lines/:id", element: <p>line detail</p> }],
+      matchPath,
+      serveLine(fundLine, (request) => {
+        if (request.method === "POST") {
+          return new Response(null, { status: 204 });
+        }
+        return path(request) === "/accounts" ? page([fundAccount, other]) : undefined;
+      }));
+
+    fireEvent.click(await screen.findByRole("button", { name: /Example Balanced Fund USD/ }));
+    expect(screen.queryByRole("button", { name: /Example Balanced Fund NZD/ })).not.toBeInTheDocument();
+    for (const choice of ["By deposit reference", "By customer", "To a migration batch", "To a dividend"]) {
+      expect(screen.queryByRole("button", { name: choice })).not.toBeInTheDocument();
+    }
+    const asked = new URL(requestsTo(requests, "GET", "/accounts")[0].url).searchParams;
+    expect([asked.get("managedFundId"), asked.get("status")]).toEqual([fundId, "Open"]);
+    expect(screen.getByText(`Credit 500.00 USD to Example Balanced Fund USD of ${fundName}.`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm match" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/statement-lines/${lineId}`));
+    expect(await body(requestsTo(requests, "POST", matchPath)[0])).toEqual({ accountId, rowVersion: "AAAA", note: null });
+    expect(requests.filter((request) => path(request).startsWith("/users/customers"))).toEqual([]);
+  });
+
+  it("says when the fund has no open account in the currency", async () => {
+    stubBrowser(matchPath);
+    renderFees(feeUser(), [{ path: "/statement-lines/:id/match", element: <MatchStatementLinePage /> }], matchPath,
+      serveLine(fundLine, (request) => (path(request) === "/accounts" ? page([]) : undefined)));
+
+    expect(await screen.findByText(`${fundName} has no open account in USD.`)).toBeInTheDocument();
   });
 });

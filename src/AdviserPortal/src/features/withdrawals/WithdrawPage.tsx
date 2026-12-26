@@ -10,6 +10,7 @@ import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetNominatedBankAccountsQuery } from "@/features/nominatedBankAccounts/nominatedBankAccountsApi";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { useRequestWithdrawalMutation } from "@/features/withdrawals/withdrawalsApi";
+import { CustomersOnly } from "@/features/managedFunds/fundOfRecord";
 import { formatMoney } from "@/shared/format/money";
 
 /** The last four letters or digits as ****1234, as the withdrawal item shows a payee (withdrawals R25). */
@@ -30,8 +31,8 @@ export function WithdrawPage() {
   const account = useGetAccountQuery(accountId, { skip: !accountId });
   const currencies = useGetCurrenciesQuery();
   const payees = useGetNominatedBankAccountsQuery(
-    { customerId: account.data?.customerId, status: "Verified", currency: account.data?.currency },
-    { skip: !account.data },
+    { customerId: account.data?.customerId ?? undefined, status: "Verified", currency: account.data?.currency },
+    { skip: !account.data?.customerId },
   );
   const [request, { isLoading }] = useRequestWithdrawalMutation();
   const [payeeId, setPayeeId] = useState("");
@@ -44,6 +45,9 @@ export function WithdrawPage() {
 
   if (!account.data) {
     return <Muted>Loading…</Muted>;
+  }
+  if (account.data.customerId === null) {
+    return <CustomersOnly />;
   }
 
   const from = account.data;

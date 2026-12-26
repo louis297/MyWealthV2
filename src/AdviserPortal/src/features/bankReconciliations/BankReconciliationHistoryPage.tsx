@@ -5,9 +5,10 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BankReconciliationTabs } from "@/features/bankReconciliations/BankReconciliationTabs";
 import { runStatusLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
-import { useGetBankReconciliationsQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
+import { reconciledBankAccount, useGetBankReconciliationsQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
 import { forbiddenSentence } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { FundAccountOf } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatAmount } from "@/shared/format/money";
@@ -24,10 +25,12 @@ const statuses: Record<string, string> = {
 export function BankReconciliationHistoryPage() {
   const [params, setParams] = useSearchParams();
   const clientMoneyAccountId = params.get("clientMoneyAccountId") ?? undefined;
+  const fundBankAccountId = params.get("fundBankAccountId") ?? undefined;
   const status = statuses[params.get("status") ?? ""] ? params.get("status")! : "All";
   const page = Number(params.get("page") ?? "1") || 1;
   const { data, error } = useGetBankReconciliationsQuery({
     clientMoneyAccountId,
+    fundBankAccountId,
     status: status === "All" ? undefined : status,
     page,
   });
@@ -90,14 +93,15 @@ export function BankReconciliationHistoryPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        {item.clientMoneyAccount.currency} {item.clientMoneyAccount.accountNumber}
+                        {reconciledBankAccount(item).currency} {reconciledBankAccount(item).accountNumber}
+                        <FundAccountOf kind="bank" record={item} />
                       </TableCell>
                       <TableCell>{item.ranBy ? item.ranBy.name : "Daily run"}</TableCell>
                       <TableCell>
                         <StatusBadge status={runStatusLabel(item)} tone={runStatusTone(item)} />
                       </TableCell>
                       <TableCell numeric>
-                        {item.difference === null ? "" : formatAmount(item.difference, places(item.clientMoneyAccount.currency))}
+                        {item.difference === null ? "" : formatAmount(item.difference, places(reconciledBankAccount(item).currency))}
                       </TableCell>
                     </TableRow>
                   ))}

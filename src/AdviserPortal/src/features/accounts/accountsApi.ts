@@ -13,12 +13,21 @@ export type AccountClosureSummary = {
   completedAt: string | null;
 };
 
-export type Account = {
+/** Who an Account is of: a Customer, with the name as stored at the read (accounts-list-filters R2), or a managed fund
+ * (managed-funds R14). */
+export type AccountOwner =
+  | { customerId: string; customerName: string; managedFundId?: null; managedFundName?: null }
+  | { customerId: null; customerName: null; managedFundId: string; managedFundName: string };
+
+/** An Account of a Customer. */
+export type CustomerAccount = Extract<Account, { customerId: string }>;
+
+/** managed-funds R14: an Account of a managed fund. */
+export type FundAccount = Extract<Account, { customerId: null }>;
+
+export type Account = AccountOwner & {
   id: string;
   tenantId: string;
-  customerId: string;
-  /** accounts-list-filters R2: the Customer's name as stored at the read. */
-  customerName: string;
   name: string;
   type: string;
   custodyMode: string;
@@ -34,6 +43,8 @@ export type Account = {
   unsettledCash?: number;
   /** orders R44: available cash minus unsettled cash, never below 0. */
   withdrawableCash?: number;
+  /** fund-dealing R45: the units of each fund that the waiting redemptions hold back; empty when none is reserved. */
+  reservedUnits?: { managedFundId: string; symbol: string; units: number }[];
   status: string;
   isActive: boolean;
   rowVersion: string;
@@ -113,6 +124,8 @@ export type AccountListArgs = {
   page?: number;
   pageSize?: number;
   customerId?: string;
+  /** managed-funds R14: the accounts of one fund. */
+  managedFundId?: string;
   type?: string;
   custodyMode?: CustodyMode;
   /** deposit-matching R37: at most one Account, matched exactly. */
@@ -171,6 +184,9 @@ export const accountsApi = api.injectEndpoints({
         params.set("pageSize", String(args?.pageSize ?? 20));
         if (args?.customerId) {
           params.set("customerId", args.customerId);
+        }
+        if (args?.managedFundId) {
+          params.set("managedFundId", args.managedFundId);
         }
         if (args?.type) {
           params.set("type", args.type);

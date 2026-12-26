@@ -9,6 +9,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar } from "@/test/fieldWidths";
+import { fundName, ofFund } from "@/test/managedFunds";
 
 const settlementId = "55555555-0000-0000-0000-000000000001";
 const orderId = "99999999-0000-0000-0000-000000000001";
@@ -212,6 +213,39 @@ describe("TradeSettlementDetailPage (trade-settlement D76)", () => {
     expect(await screen.findByRole("link", { name: "Bank line" })).toHaveAttribute("href", `/statement-lines/${lineId}`);
     expect(screen.getByText("Paid by hand")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Set aside" })).not.toBeInTheDocument();
+  });
+});
+
+describe("A trade settlement of a fund (adviser-portal-managed-funds FU38)", () => {
+  const bankId = "bbbbbbbb-0000-0000-0000-00000000000f";
+  const ofTheFund = () => settlement({
+    ...ofFund,
+    clientMoneyAccount: null,
+    fundBankAccount: { id: bankId, currency: "NZD", accountNumber: "SIM-FUND-NZD" },
+    broker: { fillCount: 3, netAmount: -1001.5, settlementAccount: "SIM-FUND-NZD" },
+  });
+
+  it("lists it with the currency of the fund bank account and the name of the fund", async () => {
+    stubBrowser("/trade-settlements");
+    renderFees(me, [{ path: "/trade-settlements", element: <TradeSettlementsListPage /> }], "/trade-settlements", (request) =>
+      new URL(request.url).pathname === "/api/trade-settlements" ? page([ofTheFund(), settlement({ id: "55555555-0000-0000-0000-000000000009" })]) : undefined);
+
+    const rows = within(await screen.findByRole("table", { name: "Trade settlements" })).getAllByRole("row").slice(1);
+    expect(within(rows[0]).getAllByRole("cell")[2]).toHaveTextContent(`NZDFund bank account of ${fundName}`);
+    expect(within(rows[1]).getAllByRole("cell")[2]).toHaveTextContent(/^USD$/);
+  });
+
+  it("shows its page with the figures of the fund bank account", async () => {
+    stubBrowser(`/trade-settlements/${settlementId}`);
+    renderFees(me, [{ path: "/trade-settlements/:id", element: <TradeSettlementDetailPage /> }], `/trade-settlements/${settlementId}`, (request) =>
+      new URL(request.url).pathname === `/api/trade-settlements/${settlementId}` ? json(ofTheFund()) : undefined);
+
+    expect(await screen.findByText(`Fund bank account of ${fundName}`)).toBeInTheDocument();
+    expect(screen.getByText("SIM-FUND-NZD · NZD")).toBeInTheDocument();
+    expect(screen.queryByText("Trust account")).not.toBeInTheDocument();
+    const figures = screen.getByRole("table", { name: "Figures" });
+    expect(within(figures).getAllByText("-1,001.50 NZD")).toHaveLength(2);
+    expect(within(figures).getAllByText("SIM-FUND-NZD").filter((cell) => cell.className.includes("text-destructive"))).toEqual([]);
   });
 });
 

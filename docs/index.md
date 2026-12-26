@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Docs index
@@ -14,6 +14,33 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Ledger check](adviser-portal/adviser-portal-ledger-check.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
+| 2026-12-27 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
+| 2026-12-27 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
+| 2026-12-27 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
+| 2026-12-27 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
+| 2026-12-27 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
+| 2026-12-27 | [Back Office](backoffice/README.md) | accepted | backoffice |
+| 2026-12-27 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
+| 2026-12-27 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
+| 2026-12-27 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2026-12-27 | [Deployment](deployment.md) | accepted | . |
+| 2026-12-27 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-27 | [Documentation](README.md) | draft | . |
+| 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [API design](api-design.md) | accepted | . |
 | 2026-12-26 | [Database design](database-design.md) | draft | . |
 | 2026-12-26 | [Domain model](domain-model.md) | accepted | . |
@@ -76,12 +103,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-26 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-26 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-26 | [Future plans](future-plans.md) | note | . |
 | 2026-12-26 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-26 | [Documentation](README.md) | draft | . |
 | 2026-12-26 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-26 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-25 | [ADR 0023: An Account may belong to a managed fund, and Custodial accounts fall into custody pools](adr/0023-accounts-of-a-managed-fund.md) | accepted | adr |
@@ -109,23 +133,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [Historical valuation roadmap](roadmaps/valuation-roadmap.md) | note | roadmaps |
 | 2026-12-24 | [Adviser Portal — Advice tab: fact find and risk profile](adviser-portal/adviser-portal-advice.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Disclosure](adviser-portal/adviser-portal-disclosure.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Review pages](adviser-portal/adviser-portal-due-diligence-review.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal — Nav groups](adviser-portal/adviser-portal-nav-groups.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
 | 2026-12-24 | [Back Office — Disclosure statement and the disclosure setting](backoffice/back-office-disclosure.md) | accepted | backoffice |
-| 2026-12-24 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-24 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-24 | [Customer Portal — Disclosure](customer-portal/customer-portal-disclosure.md) | accepted | customer-portal |
-| 2026-12-24 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-24 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-24 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-24 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
 | 2026-12-24 | [Review of advice: reasons to look again](features/advice-review.md) | accepted | features |
@@ -142,9 +155,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-24 | [Known issue — a disclosure version is compared by its UTC day](known-issues/resolved/disclosure-compared-by-utc-day.md) | resolved | known-issues/resolved |
 | 2026-12-24 | [Known issue — advice of a former adviser meets the disclosure of the new one](known-issues/resolved/late-advice-of-former-adviser.md) | resolved | known-issues/resolved |
-| 2026-12-23 | [Adviser Portal — Place order page](adviser-portal/adviser-portal-place-order.md) | accepted | adviser-portal |
 | 2026-12-23 | [Back Office — Due diligence settings](backoffice/back-office-due-diligence.md) | accepted | backoffice |
-| 2026-12-23 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-23 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-23 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-23 | [Report batches](features/report-batches.md) | accepted | features |
@@ -165,8 +176,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-18 | [Ongoing due diligence: reasons to review](features/due-diligence-review.md) | accepted | features |
 | 2026-12-18 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-17 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
-| 2026-12-17 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
-| 2026-12-17 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-17 | [Companies, trusts and related parties](features/due-diligence-entities.md) | accepted | features |
 | 2026-12-17 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-17 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
@@ -217,10 +226,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
 | 2026-12-04 | [Adviser Portal — Accounts list](adviser-portal/adviser-portal-accounts-list.md) | accepted | adviser-portal |
-| 2026-12-04 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Control widths](adviser-portal/adviser-portal-control-widths.md) | accepted | adviser-portal |
-| 2026-12-04 | [Adviser Portal — Fees](adviser-portal/adviser-portal-fees.md) | accepted | adviser-portal |
-| 2026-12-04 | [Adviser Portal — Ledger check](adviser-portal/adviser-portal-ledger-check.md) | accepted | adviser-portal |
 | 2026-12-04 | [Frontend implementation notes](adviser-portal/frontend-implementation-notes.md) | review | adviser-portal |
 | 2026-12-04 | [Fix - Names in place of PublicIds on the Adviser Portal pages](fixes/names-not-ids.md) | accepted | fixes |
 | 2026-12-03 | [Adviser Portal — Dashboard, net worth in two parts, customers and holdings](adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted | adviser-portal |
@@ -234,7 +240,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-01 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2026-12-01 | [Ledger replay roadmap](roadmaps/ledger-replay-roadmap.md) | note | roadmaps |
 | 2026-11-30 | [Adviser Portal — Outside date booking](adviser-portal/adviser-portal-outside-date.md) | accepted | adviser-portal |
-| 2026-11-30 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
 | 2026-11-30 | [Known issue — Custodial accounts still rely on hand entry, and some writes are missing](known-issues/custodial-account-gaps.md) | open | known-issues |
 | 2026-11-29 | [ADR 0011: Ledger direction and reversals](adr/0011-ledger-cash-holdings-reversal.md) | accepted | adr |
 | 2026-11-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |

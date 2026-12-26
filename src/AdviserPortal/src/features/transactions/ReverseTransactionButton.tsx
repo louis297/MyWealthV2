@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { kindLabel, ratioText } from "@/features/corporateActions/corporateActionText";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
+import { typeWords } from "@/features/transactions/transactionTypes";
 import { useReverseTransactionMutation } from "@/features/transactions/transactionsApi";
 
 /**
@@ -60,7 +61,7 @@ export function transactionTypeLabel(item: {
   if (item.corporateAction) {
     return `${kindLabel(item.corporateAction.kind)} ${ratioText(item.corporateAction)}`;
   }
-  return item.type === "CloseOut" && item.source?.kind === "AccountClosure" ? "Close out (rounding)" : item.type;
+  return item.type === "CloseOut" && item.source?.kind === "AccountClosure" ? "Close out (rounding)" : typeWords(item.type);
 }
 
 /** D26: the "Source" line on `/transactions/:id`. The source id is not shown. */
@@ -92,6 +93,13 @@ export function sourceLabel(kind: string | undefined) {
       return "Adjustment request";
     case "AdvisoryFeeRun":
       return "Advisory fee run";
+    // adviser-portal-fund-dealing UD25.
+    case "DealingInstruction":
+      return "Application or redemption";
+    case "DealingSettlement":
+      return "Dealing settlement";
+    case "FundChargePayment":
+      return "Fund charge payment";
     default:
       return kind;
   }

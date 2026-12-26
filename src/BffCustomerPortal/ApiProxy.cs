@@ -25,13 +25,21 @@ public static class ApiProxy
         "/in-kind-transfers"
     ];
 
+    /// <summary>R20: proxied for GET only. A Customer writes nothing there, so another method is a path that is not on the
+    /// list.</summary>
+    private static readonly string[] ReadOnlyPrefixes =
+    [
+        "/dealing-funds",
+        "/dealing-instructions"
+    ];
+
     public static WebApplication MapBffApi(this WebApplication app)
     {
         app.Map("/api/{**remainder}", ProxyAsync);
         return app;
     }
 
-    public static bool IsAllowed(string path)
+    public static bool IsAllowed(string method, string path)
     {
         if (path.Equals("/reports/schedules", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/reports/schedules/", StringComparison.OrdinalIgnoreCase))
@@ -39,17 +47,13 @@ public static class ApiProxy
             return false;
         }
 
-        foreach (var prefix in Prefixes)
-        {
-            if (path.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
-                path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return Prefixes.Any(prefix => IsUnder(path, prefix)) ||
+            (HttpMethods.IsGet(method) && ReadOnlyPrefixes.Any(prefix => IsUnder(path, prefix)));
     }
+
+    private static bool IsUnder(string path, string prefix) =>
+        path.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsMutating(string method) =>
         HttpMethods.IsPost(method) ||
@@ -60,7 +64,7 @@ public static class ApiProxy
     private static async Task ProxyAsync(HttpContext http, string? remainder, IWebApiTransport transport)
     {
         var path = "/" + (remainder ?? "").TrimStart('/');
-        if (!IsAllowed(path))
+        if (!IsAllowed(http.Request.Method, path))
         {
             await WriteProblem(http, StatusCodes.Status404NotFound, "Not Found",
                 "https://tools.ietf.org/html/rfc9110#section-15.5.5");

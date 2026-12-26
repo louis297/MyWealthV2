@@ -253,6 +253,25 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  it.each(["", "/new", "/f0f0", "/f0f0/edit", "/f0f0/valuations", "/f0f0/valuations/2026-12-23", "/f0f0/unit-prices", "/f0f0/unit-prices/2026-12-23", "/f0f0/unit/new", "/f0f0/register", "/f0f0/settings", "/f0f0/settings/pricing/new", "/f0f0/settings/pricing/5e5e/edit",
+    "/f0f0/charges", "/f0f0/charges/rates/new", "/f0f0/charges/rates/5e5e/edit", "/f0f0/charges/expenses/new", "/f0f0/charges/expenses/5e5e", "/f0f0/charges/expenses/5e5e/edit", "/f0f0/charges/accruals", "/f0f0/charges/payments/5e5e"])(
+    "sends an Adviser on /managed-funds%s to /forbidden, with none of its calls (adviser-portal-managed-funds FU1)",
+    async (path) => {
+      renderApp(user({ role: "adviser", name: "Sam Reed", compliancePermissions: false }), `/managed-funds${path}`);
+
+      expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+      const sent = vi.mocked(fetch).mock.calls.map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)));
+      expect(sent.filter((url) => url.includes("/managed-funds"))).toEqual([]);
+    },
+  );
+
+  it("lets a TenantAdmin open /managed-funds (adviser-portal-managed-funds FU1)", async () => {
+    renderApp(user(), "/managed-funds");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Funds" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
   it("lets TenantAdmin open /period-close (period close CL1)", async () => {
     renderApp(user(), "/period-close");
 

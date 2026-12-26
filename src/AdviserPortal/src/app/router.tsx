@@ -107,6 +107,8 @@ import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
 import { LedgerCheckPage } from "@/features/ledgerCheck/LedgerCheckPage";
 import { LedgerReplayPage } from "@/features/ledgerCheck/LedgerReplayPage";
 import { LedgerReplaysPage } from "@/features/ledgerCheck/LedgerReplaysPage";
+import { accountDealingRoutes, dealingInstructionRoutes } from "@/features/unitDealing/unitDealingRoutes";
+import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
 import { ShellLayout } from "@/layouts/ShellLayout";
 
 export const appRoutes: RouteObject[] = [
@@ -214,6 +216,8 @@ export const appRoutes: RouteObject[] = [
               { path: ":id", element: <CorporateActionPage /> },
             ],
           },
+          managedFundRoutes,
+          dealingInstructionRoutes,
           { path: "/session", element: <SessionProbePage /> },
           { path: "/forbidden", element: <ForbiddenPage /> },
           {
@@ -243,6 +247,7 @@ export const appRoutes: RouteObject[] = [
                       { path: "settings", element: <AccountSettingsTab /> },
                     ],
                   },
+                  ...accountDealingRoutes,
                 ],
               },
               {

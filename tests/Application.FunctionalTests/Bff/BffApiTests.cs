@@ -872,6 +872,40 @@ public class BffApiTests
         _api.Calls.ShouldContain(call => call.Path == "/fees/trade-schedules/preview" && call.Method == HttpMethod.Post);
     }
 
+    /// <summary>adviser-portal-managed-funds S1 and adviser-portal-fund-dealing S1 (bff-adviser-portal §8.3).</summary>
+    [TestCase("/managed-funds")]
+    [TestCase("/dealing-instructions")]
+    [TestCase("/dealing-funds")]
+    public async Task Session_ProxiesTheReadsOfAManagedFund(string path)
+    {
+        const string body = """{"items":[],"page":1,"pageSize":20,"totalCount":0}""";
+        _api.Scripts[path] = (HttpStatusCode.OK, body);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api{path}?pageSize=20");
+        request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+
+        var response = await _bff.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(body);
+        _api.Calls.ShouldContain(call => call.Path == path);
+    }
+
+    [Test]
+    public async Task Session_ProxiesAnInstruction_WithItsIdempotencyKey()
+    {
+        _api.Scripts["/dealing-instructions"] = (HttpStatusCode.Created, """{"id":"instruction"}""");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/dealing-instructions");
+        request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+        request.Headers.TryAddWithoutValidation(RequestHeader, "1");
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", "deal-1");
+        request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await _bff.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        _api.Calls.Single(call => call.Path == "/dealing-instructions" && call.Method == HttpMethod.Post).IdempotencyKey.ShouldBe("deal-1");
+    }
+
     [TestCase("/api/health")]
     [TestCase("/api/scalar")]
     public async Task UnknownApiPrefix_Is404AndNotForwarded(string path)

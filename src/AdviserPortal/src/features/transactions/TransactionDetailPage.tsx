@@ -20,11 +20,15 @@ import { DividendPostingBlock } from "@/features/corporateActions/DividendPostin
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
 import { AdvisoryFeeCollectionBlock } from "@/features/advisoryFees/AdvisoryFeeCollectionBlock";
+import { FundChargeBlock } from "@/features/fundCharges/FundChargeBlock";
+import { feeKindWords } from "@/features/fundCharges/fundChargeText";
 import { useGetTransactionQuery, type Transaction } from "@/features/transactions/transactionsApi";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
+import { OwnerCell } from "@/features/managedFunds/fundOfRecord";
+import { UnitDealingBlock } from "@/features/unitDealing/UnitDealingBlock";
 import { formatInstant } from "@/shared/time/instant";
 
 /**
@@ -192,7 +196,9 @@ export function TransactionDetailPage() {
               </Section>
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
+            {data.unitDealing ? <UnitDealingBlock deal={data.unitDealing} currency={data.cash[0]?.currency} /> : null}
             {data.advisoryFee ? <AdvisoryFeeCollectionBlock transaction={data} places={places} /> : null}
+            {data.fundCharge ? <FundChargeBlock charge={data.fundCharge} /> : null}
             {/* external-income D113: a hand Interest with tax has no interest detail. */}
             {!data.interest && data.type === "Interest" && data.cash.some((leg) => leg.role === "Tax")
               ? <EnteredInterestBlock transaction={data} />
@@ -243,9 +249,11 @@ export function TransactionDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
-                          {leg.customerName}
-                        </Link>
+                        <OwnerCell row={leg} customer={(customerId) => (
+                          <Link to={`/customers/${customerId}`} className={recordLinkClass}>
+                            {leg.customerName}
+                          </Link>
+                        )} />
                       </TableCell>
                       <TableCell>{leg.role}</TableCell>
                       <TableCell numeric>
@@ -257,7 +265,7 @@ export function TransactionDetailPage() {
                           </p>
                         ) : leg.fee ? (
                           <p className="text-muted-foreground text-xs">
-                            {`${leg.fee.kind} ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))} on ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}`}
+                            {`${feeKindWords[leg.fee.kind] ?? leg.fee.kind} ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))} on ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}`}
                             {leg.fee.scheduleId ? (
                               <>
                                 {" "}
@@ -297,9 +305,11 @@ export function TransactionDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>
-                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
-                          {leg.customerName}
-                        </Link>
+                        <OwnerCell row={leg} customer={(customerId) => (
+                          <Link to={`/customers/${customerId}`} className={recordLinkClass}>
+                            {leg.customerName}
+                          </Link>
+                        )} />
                       </TableCell>
                       <TableCell>
                         <p>{leg.symbol}</p>

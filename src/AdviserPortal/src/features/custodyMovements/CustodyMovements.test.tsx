@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CustodyMovementsPage } from "@/features/custodyMovements/CustodyMovementsPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar } from "@/test/fieldWidths";
 
@@ -115,6 +116,20 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     expect(await screen.findByRole("link", { name: "Transfer" })).toHaveAttribute("href", `/transfers/${transferId}`);
     fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
     await waitFor(() => expect(requestsTo(requests, "POST", `/custody-movements/${movementId}/reopen`)).toHaveLength(1));
+  });
+
+  it("says whose holdings each movement is of (adviser-portal-managed-funds FU39)", async () => {
+    renderFees(feeUser(), routes, "/custody-movements", serve([
+      movement({ safekeepingAccountId: null, fundSafekeepingAccountId: "55555555-0000-0000-0000-00000000000f", ...ofFund }),
+      movement({ id: "88888888-0000-0000-0000-000000000002", managedFundId: null, managedFundName: null }),
+    ]));
+
+    const table = await screen.findByRole("table", { name: "Custody movements" });
+    await within(table).findAllByText("VTI");
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+    expect(headers).toContain("Held for");
+    expect(within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[headers.indexOf("Held for")].textContent))
+      .toEqual([fundName, "Customers"]);
   });
 
   it("tells an Adviser the page is for a firm administrator", async () => {
