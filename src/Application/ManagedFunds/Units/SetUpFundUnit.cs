@@ -12,7 +12,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.ManagedFunds.Units;
 
 /// <summary>Fund-units R4: sets up the units of a fund, once: the unit Instrument, the launch price and the first row of the
-/// pricing settings. A missing setting takes its starting value (R9).</summary>
+/// pricing settings. A missing setting takes its starting value (R9, fund-dealing R4).</summary>
 [Authorize(Policy = Policies.ManagedFundsManage)]
 public class SetUpFundUnitCommand : IRequest<Guid>, IUnitPricingTermsInput
 {
@@ -31,6 +31,12 @@ public class SetUpFundUnitCommand : IRequest<Guid>, IUnitPricingTermsInput
     public decimal? UnitDecimals { get; init; }
 
     public decimal? PriceMoveLimitPercent { get; init; }
+
+    public string? CutOffTime { get; init; }
+
+    public decimal? MinimumApplicationAmount { get; init; }
+
+    public decimal? MinimumHoldingUnits { get; init; }
 
     public string? RowVersion { get; init; }
 
@@ -51,7 +57,7 @@ public class SetUpFundUnitCommandValidator : AbstractValidator<SetUpFundUnitComm
 }
 
 public partial class SetUpFundUnitCommandHandler(
-    IApplicationDbContext db, ICurrentUser currentUser, MarketDataConnections connections, TimeProvider time)
+    IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies, MarketDataConnections connections, TimeProvider time)
     : IRequestHandler<SetUpFundUnitCommand, Guid>
 {
     public async Task<Guid> Handle(SetUpFundUnitCommand request, CancellationToken cancellationToken)
@@ -67,6 +73,7 @@ public partial class SetUpFundUnitCommandHandler(
         }
 
         var terms = UnitPricingTermsInput.Terms(request);
+        UnitPricingSettingsRules.EnsureAmountFits(currencies, fund, terms);
         if (ManagedFund.LaunchPriceRefusal(request.LaunchPrice ?? 0m, terms.PriceDecimals) is { } refusal)
         {
             throw ManagedFundRules.Error(nameof(request.LaunchPrice), refusal);

@@ -25,6 +25,12 @@ public class AddUnitPricingSettingsCommand : IRequest<Guid>, IUnitPricingTermsIn
 
     public decimal? PriceMoveLimitPercent { get; init; }
 
+    public string? CutOffTime { get; init; }
+
+    public decimal? MinimumApplicationAmount { get; init; }
+
+    public decimal? MinimumHoldingUnits { get; init; }
+
     /// <summary>Present only so that a value for it is refused (R1).</summary>
     public Guid? TenantId { get; init; }
 }
@@ -40,7 +46,8 @@ public class AddUnitPricingSettingsCommandValidator : AbstractValidator<AddUnitP
     }
 }
 
-public class AddUnitPricingSettingsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+public class AddUnitPricingSettingsCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies, TimeProvider time)
     : IRequestHandler<AddUnitPricingSettingsCommand, Guid>
 {
     public async Task<Guid> Handle(AddUnitPricingSettingsCommand request, CancellationToken cancellationToken)
@@ -48,7 +55,7 @@ public class AddUnitPricingSettingsCommandHandler(IApplicationDbContext db, ICur
         var fund = await UnitPricingSettingsRules.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
         var (effectiveFrom, terms, today) =
             (request.EffectiveFrom!.Value, UnitPricingTermsInput.Terms(request), UnitPricingSettingsRules.Today(time));
-        await UnitPricingSettingsRules.EnsureFitsAsync(db, fund, effectiveFrom, terms, today, exceptId: null, cancellationToken);
+        await UnitPricingSettingsRules.EnsureFitsAsync(db, currencies, fund, effectiveFrom, terms, today, exceptId: null, cancellationToken);
         var row = UnitPricingSettings.From(fund, effectiveFrom, terms, today);
         db.UnitPricingSettings.Add(row);
         await db.SaveChangesAsync(cancellationToken);
@@ -78,6 +85,12 @@ public class ChangeUnitPricingSettingsCommand : IRequest, IUnitPricingTermsInput
 
     public decimal? PriceMoveLimitPercent { get; init; }
 
+    public string? CutOffTime { get; init; }
+
+    public decimal? MinimumApplicationAmount { get; init; }
+
+    public decimal? MinimumHoldingUnits { get; init; }
+
     /// <summary>Present only so that a value for it is refused (R1).</summary>
     public Guid? TenantId { get; init; }
 
@@ -96,7 +109,8 @@ public class ChangeUnitPricingSettingsCommandValidator : AbstractValidator<Chang
     }
 }
 
-public class ChangeUnitPricingSettingsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+public class ChangeUnitPricingSettingsCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies, TimeProvider time)
     : IRequestHandler<ChangeUnitPricingSettingsCommand>
 {
     public async Task Handle(ChangeUnitPricingSettingsCommand request, CancellationToken cancellationToken)
@@ -115,7 +129,7 @@ public class ChangeUnitPricingSettingsCommandHandler(IApplicationDbContext db, I
             throw new UnitPricingSettingsInEffectProblem();
         }
 
-        await UnitPricingSettingsRules.EnsureFitsAsync(db, fund, effectiveFrom, terms, today, row.Id, cancellationToken);
+        await UnitPricingSettingsRules.EnsureFitsAsync(db, currencies, fund, effectiveFrom, terms, today, row.Id, cancellationToken);
         row.Change(fund, effectiveFrom, terms, today);
         await db.SaveChangesAsync(cancellationToken);
     }

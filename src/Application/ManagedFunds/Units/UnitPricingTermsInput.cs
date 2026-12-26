@@ -1,10 +1,11 @@
+using System.Globalization;
 using FluentValidation.Results;
 using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Application.ManagedFunds.Units;
 
-/// <summary>The four fields of a row of pricing settings as a body has them (docs/features/fund-units.md R9). The decimals
-/// are read as numbers, so that a fraction is refused at its field.</summary>
+/// <summary>The fields of a row of pricing settings as a body has them: the four of docs/features/fund-units.md R9 and the three
+/// of docs/features/fund-dealing.md R4. The decimals are read as numbers, so that a fraction is refused at its field.</summary>
 public interface IUnitPricingTermsInput
 {
     IReadOnlyList<string>? PricingWeekdays { get; }
@@ -14,11 +15,24 @@ public interface IUnitPricingTermsInput
     decimal? UnitDecimals { get; }
 
     decimal? PriceMoveLimitPercent { get; }
+
+    /// <summary>A time of day in UTC as <c>HH:mm</c>.</summary>
+    string? CutOffTime { get; }
+
+    decimal? MinimumApplicationAmount { get; }
+
+    decimal? MinimumHoldingUnits { get; }
 }
 
-/// <summary>Fund-units R9: the shape of the four fields, and the terms they give.</summary>
+/// <summary>Fund-units R9, fund-dealing R4: the shape of the fields, and the terms they give.</summary>
 internal static class UnitPricingTermsInput
 {
+    /// <summary>Fund-dealing R4. The decimals of the base currency are checked where the fund is known
+    /// (<see cref="UnitPricingSettingsRules.EnsureAmountFits"/>).</summary>
+    private const string MinimumApplicationAmountMessage = "MinimumApplicationAmount must be 0 or more.";
+
+    private const string TimeFormat = "HH:mm";
+
     /// <summary>What is wrong with the fields that are there; a missing one is refused when
     /// <paramref name="wholeRow"/> is asked for.</summary>
     public static List<ValidationFailure> Failures(IUnitPricingTermsInput input, bool wholeRow)
@@ -41,6 +55,20 @@ internal static class UnitPricingTermsInput
             input.PriceMoveLimitPercent is not null,
             input.PriceMoveLimitPercent is { } percent && UnitPricingSettings.IsMoveLimit(percent),
             UnitPricingSettings.PriceMoveLimitMessage);
+        Check(nameof(input.CutOffTime), input.CutOffTime is not null, Time(input.CutOffTime) is not null, UnitPricingSettings.CutOffTimeMessage);
+        Check(
+            nameof(input.MinimumApplicationAmount), input.MinimumApplicationAmount is not null, input.MinimumApplicationAmount >= 0m,
+            MinimumApplicationAmountMessage);
+
+        // The least holding has the decimals of the row's own units; a wrong number of them is refused at its own field.
+        var unitDecimals = input.UnitDecimals is null ? UnitPricingSettings.StartingUnitDecimals
+            : IsDecimals(input.UnitDecimals) ? (int)input.UnitDecimals.Value
+            : UnitPricingSettings.MaxDecimals;
+        Check(
+            nameof(input.MinimumHoldingUnits),
+            input.MinimumHoldingUnits is not null,
+            input.MinimumHoldingUnits is { } units && UnitPricingSettings.IsMinimumHolding(units, unitDecimals),
+            UnitPricingSettings.MinimumHoldingUnitsMessage(unitDecimals));
         return failures;
     }
 
@@ -52,8 +80,19 @@ internal static class UnitPricingTermsInput
             Weekdays(input.PricingWeekdays) ?? starting.PricingWeekdays,
             (int)(input.PriceDecimals ?? starting.PriceDecimals),
             (int)(input.UnitDecimals ?? starting.UnitDecimals),
-            input.PriceMoveLimitPercent ?? starting.PriceMoveLimitPercent);
+            input.PriceMoveLimitPercent ?? starting.PriceMoveLimitPercent)
+        {
+            CutOffTime = Time(input.CutOffTime) ?? starting.CutOffTime,
+            MinimumApplicationAmount = input.MinimumApplicationAmount ?? starting.MinimumApplicationAmount,
+            MinimumHoldingUnits = input.MinimumHoldingUnits ?? starting.MinimumHoldingUnits
+        };
     }
+
+    /// <summary>A cut-off as a body and an item have it.</summary>
+    public static string Text(TimeOnly time) => time.ToString(TimeFormat, CultureInfo.InvariantCulture);
+
+    private static TimeOnly? Time(string? text) =>
+        TimeOnly.TryParseExact(text, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
 
     private static bool IsDecimals(decimal? value) =>
         value is >= 0m and <= UnitPricingSettings.MaxDecimals && decimal.Truncate(value.Value) == value;
