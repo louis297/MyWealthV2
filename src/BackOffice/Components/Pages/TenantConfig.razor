@@ -166,6 +166,11 @@ else
     </MudSimpleTable>
 }
 
+@if (ManagedFundText.CannotPayACharge(managedFunds, firmBankAccounts))
+{
+    <MudText Color="Color.Warning" Class="mt-2">@ManagedFundText.NoFirmBankAccount</MudText>
+}
+
 <MudText Typo="Typo.h6" Class="mt-6 mb-2">Add firm bank account</MudText>
 <MudPaper Class="pa-4" Outlined="true">
     <EditForm Model="newFirmAccount" OnValidSubmit="AddFirmBankAccount" FormName="new-firm-bank-account">

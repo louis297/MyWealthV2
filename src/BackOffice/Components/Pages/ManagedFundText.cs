@@ -9,6 +9,14 @@ public static class ManagedFundText
     public const string FirmBankAccounts =
         "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it.";
 
+    /// <summary>BO-F7: under the firm bank accounts of a tenant whose funds have no active one to pay into.</summary>
+    public const string NoFirmBankAccount =
+        "This firm has a managed fund and no firm bank account. A fund charge cannot be paid until one is recorded.";
+
+    /// <summary>BO-F7: whether the tenant has a managed fund and no active firm bank account.</summary>
+    public static bool CannotPayACharge(IReadOnlyList<ManagedFundItem> funds, IReadOnlyList<FirmBankAccountItem> accounts) =>
+        funds.Count > 0 && !accounts.Any(account => account.IsActive);
+
     /// <summary>BO-F1: the last day with a stored fund valuation, or "Not valued yet".</summary>
     public static string ValuedThrough(ManagedFundItem fund) =>
         fund.ValuedThrough is { } day ? LedgerText.Date(day) : "Not valued yet";
