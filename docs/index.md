@@ -37,6 +37,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-26 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
+| 2026-12-26 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | review | features |
 | 2026-12-26 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-26 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-26 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
