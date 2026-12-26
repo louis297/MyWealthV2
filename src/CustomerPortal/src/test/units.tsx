@@ -115,6 +115,10 @@ export const unitCancellation = (deal: Partial<NonNullable<Activity["unitDealing
     },
   );
 
+/** The documents of a deal whose Unit Confirmation has a status, and the read of its file. */
+export const confirmation = (status: string) => ({ confirmation: { executionId: "e-unit", status } });
+export const confirmationFile = "GET /reports/executions/e-unit/download";
+
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
@@ -147,6 +151,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
       "/transactions": list(activity),
+      "/reports/executions/e-unit/download": () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } }),
     },
   );
 
