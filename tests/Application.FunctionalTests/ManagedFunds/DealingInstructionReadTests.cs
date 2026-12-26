@@ -13,7 +13,8 @@ public class DealingInstructionReadTests : TestBase
     private static readonly string[] ListFields =
     [
         "id", "kind", "status", "managedFundId", "managedFundName", "symbol", "accountId", "accountName", "customerId", "customerName", "currency",
-        "form", "requestedAmount", "requestedUnits", "pricingDay", "cutOffAt", "units", "price", "amount", "enteredAt"
+        "form", "requestedAmount", "requestedUnits", "pricingDay", "cutOffAt", "units", "price", "amount", "enteredAt", "settled",
+        "rejectedReason", "documents"
     ];
 
     [Test]
@@ -28,8 +29,8 @@ public class DealingInstructionReadTests : TestBase
 
         item.EnumerateObject().Select(field => field.Name).ShouldBe(
             [
-                .. ListFields, "firstPricingDay", "canCancel", "enteredBy", "memo", "allUnits", "dealtAt", "settled", "transactionId",
-                "dealingSettlementId", "rejectedReason", "cancelledBy", "cancelledAt", "documents", "rowVersion"
+                .. ListFields, "firstPricingDay", "canCancel", "enteredBy", "memo", "allUnits", "dealtAt", "transactionId",
+                "dealingSettlementId", "cancelledBy", "cancelledAt", "rowVersion"
             ],
             ignoreOrder: true);
         var customer = world.Fund.People.Customer;
@@ -113,6 +114,33 @@ public class DealingInstructionReadTests : TestBase
                  })
         {
             (await CustodialHttp.ErrorsAsync(await TenantHttp.Send(HttpMethod.Get, DealingHttp.Path + query, world.Admin))).Keys.ShouldBe([field], ignoreOrder: false, query);
+        }
+    }
+
+    /// <summary>R41: whether the money has moved and why nothing was dealt, as the item says them (adviser-portal-fund-dealing
+    /// S2).</summary>
+    [Test]
+    public async Task TheList_SaysWhetherTheMoneyMoved_AndWhyOneWasRejected()
+    {
+        var world = await DealingWorld.CreateAsync(new { unitDecimals = 0 });
+        var dealt = await DealingDb.ApplyAsync(world.FundId, world.CashId, 1_000m, FundUnitWorld.Day(1));
+        var rejected = await DealingDb.ApplyAsync(world.FundId, world.CashId, 0.50m, FundUnitWorld.Day(1));
+        var waiting = await DealingDb.ApplyAsync(world.FundId, world.CashId, 10m, FundUnitWorld.Day(2));
+        await world.Units.RunAsync(1);
+
+        foreach (var (id, reason) in new[] { (dealt, null), (rejected, "NoUnits"), (waiting, null) })
+        {
+            foreach (var token in new[] { world.Adviser, world.Customer })
+            {
+                var item = await DealingHttp.GetAsync(token, id);
+                var listed = (await DealingHttp.ListAsync(token)).GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == id);
+                listed.EnumerateObject().Select(field => field.Name).ShouldBe(ListFields);
+                (listed.GetProperty("settled").GetBoolean(), Text(listed, "rejectedReason")).ShouldBe((false, reason));
+                foreach (var field in new[] { "status", "settled", "rejectedReason", "documents" })
+                {
+                    listed.GetProperty(field).GetRawText().ShouldBe(item.GetProperty(field).GetRawText(), field);
+                }
+            }
         }
     }
 

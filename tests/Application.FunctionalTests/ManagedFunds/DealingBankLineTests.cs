@@ -161,6 +161,9 @@ public class DealingBankLineTests : TestBase
         var item = await FundAccountHttp.ItemAsync(money.World.Admin, money.World.HolderId);
         (item.GetProperty("unsettledCash").GetDecimal(), item.GetProperty("withdrawableCash").GetDecimal()).ShouldBe((unsettled, withdrawable));
         (await DealingHttp.GetAsync(money.World.Admin, money.Instruction)).GetProperty("settled").GetBoolean().ShouldBe(unsettled == 0m);
+        (await DealingHttp.ListAsync(money.World.Admin)).GetProperty("items").EnumerateArray()
+            .Single(row => row.GetProperty("id").GetGuid() == money.Instruction).TryGetProperty("settled", out var settled).ShouldBeTrue();
+        settled.GetBoolean().ShouldBe(unsettled == 0m);
     }
 
     /// <summary>R27, R28: another amount, a payment that was never sent, and a second receipt.</summary>
