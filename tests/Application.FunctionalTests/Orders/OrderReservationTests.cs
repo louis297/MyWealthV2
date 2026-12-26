@@ -87,7 +87,7 @@ public class OrderReservationTests : TestBase
             world.TenantAdmin, AdjustmentWorld.Body(world.AccountId, amount: -944.75m));
 
         (await CustodialHttp.ErrorsAsync(refused))[""]
-            .ShouldBe(["Available cash cannot become negative: 1055.25 USD is reserved for withdrawals and orders."]);
+            .ShouldBe(["Available cash cannot become negative: 1055.25 USD is reserved for withdrawals, orders and applications."]);
         allowed.StatusCode.ShouldBe(HttpStatusCode.Created, await allowed.Content.ReadAsStringAsync());
         (await world.CashAsync()).ShouldBe((1055.25m, 1055.25m, 0m));
     }

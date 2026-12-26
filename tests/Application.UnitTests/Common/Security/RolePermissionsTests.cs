@@ -479,4 +479,23 @@ public class RolePermissionsTests
             RolePermissions.Has(role, Policies.ManagedFundsManage, reserved).ShouldBe(manages);
         }
     }
+
+    /// <summary>Fund-dealing R1, R2: who reads a dealing instruction and who enters and cancels one. A SystemAdmin works on no
+    /// instruction.</summary>
+    [TestCase(UserRole.SystemAdmin, false, false)]
+    [TestCase(UserRole.TenantAdmin, true, true)]
+    [TestCase(UserRole.ComplianceOfficer, true, false)]
+    [TestCase(UserRole.Adviser, true, true)]
+    [TestCase(UserRole.Customer, true, false)]
+    [TestCase(UserRole.SimulatorOperator, false, false)]
+    public void DealingInstructions_AreReadByFourRoles_AndPlacedByTwo(UserRole role, bool reads, bool places)
+    {
+        Policies.DealingInstructionsRead.ShouldBe("dealing-instructions.read");
+        Policies.DealingInstructionsPlace.ShouldBe("dealing-instructions.place");
+        foreach (var reserved in new[] { false, true })
+        {
+            RolePermissions.Has(role, Policies.DealingInstructionsRead, reserved).ShouldBe(reads);
+            RolePermissions.Has(role, Policies.DealingInstructionsPlace, reserved).ShouldBe(places);
+        }
+    }
 }

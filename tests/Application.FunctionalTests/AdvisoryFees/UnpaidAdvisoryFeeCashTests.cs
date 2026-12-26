@@ -113,7 +113,7 @@ public class UnpaidAdvisoryFeeCashTests : TestBase
         var within = await CustodialHttp.PostAsync(world.TenantAdmin, Transfer(world.AccountId, second, 504.11m), "/transactions/transfer");
 
         (await CustodialHttp.ErrorsAsync(both))[""].ShouldBe([
-            "Available cash cannot become negative: 300.00 USD is reserved for withdrawals and orders and 195.89 USD is an unpaid advisory fee."
+            "Available cash cannot become negative: 300.00 USD is reserved for withdrawals, orders and applications and 195.89 USD is an unpaid advisory fee."
         ]);
         within.StatusCode.ShouldBe(HttpStatusCode.Created, await within.Content.ReadAsStringAsync());
     }
