@@ -16,6 +16,7 @@ import {
   sellFillOnOutsideDate,
   transferInOnOutsideDate,
 } from "@/test/outsideDate";
+import { F, fundAccountId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { appRoutes } from "@/app/router";
 import * as officerWorld from "@/test/complianceOfficer";
@@ -479,7 +480,7 @@ describe("TransactionDetailPage cash legs (adviser-portal-fees F13)", () => {
     expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
     expect(row.getByText("-1,250.00")).toBeInTheDocument();
     expect(row.getByText("NZD")).toBeInTheDocument();
-    expect(screen.queryByText(/Brokerage/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Trade fee/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View schedule" })).not.toBeInTheDocument();
   });
 
@@ -504,7 +505,7 @@ describe("TransactionDetailPage cash legs (adviser-portal-fees F13)", () => {
     const legs = within(await screen.findByRole("table", { name: "Cash legs" }));
     const row = within(legs.getByText("Fee").closest("tr") as HTMLElement);
     expect(row.getByText("-16.92")).toBeInTheDocument();
-    expect(row.getByText("Brokerage 10.00 USD on 1,250.00 USD")).toBeInTheDocument();
+    expect(row.getByText("Trade fee 10.00 USD on 1,250.00 USD")).toBeInTheDocument();
     expect(row.getByRole("link", { name: "View schedule" })).toHaveAttribute("href", `/fees/trade/${scheduleId}`);
   });
 
@@ -526,8 +527,74 @@ describe("TransactionDetailPage cash legs (adviser-portal-fees F13)", () => {
     );
 
     const legs = within(await screen.findByRole("table", { name: "Cash legs" }));
-    expect(legs.getByText("Brokerage 10.00 NZD on 1,250.00 NZD")).toBeInTheDocument();
+    expect(legs.getByText("Trade fee 10.00 NZD on 1,250.00 NZD")).toBeInTheDocument();
     expect(legs.queryByRole("link", { name: "View schedule" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage fund charge (adviser-portal-fund-charges FC18)", () => {
+  const path = `/transactions/${originalId}`;
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+  const leg = (kind: string) => ({
+    accountId: fundAccountId, accountName: "Example Balanced Fund NZD", customerId: null, customerName: null, ...ofFund, role: "Fee", amount: -1068.49,
+    currency: "NZD", fee: { kind, scheduleId: null, basisAmount: 1300000.25, amount: 1068.49, currency: "NZD" },
+  });
+  const charge = {
+    ...original, type: "Fee", source: { kind: "FundChargePayment", id: "p-1" }, memo: null, security: [], cash: [leg("Management")],
+    fundCharge: {
+      ...ofFund, fundChargePaymentId: "p-1", kind: "ManagementFee", fundExpenseName: null, periodFrom: "2026-11-01", periodTo: "2026-11-30",
+    },
+  };
+  const show = (item: object, me = feeUser()) => {
+    stubBrowser(path);
+    renderFees(me, routes, path, (request) => (request.method === "GET" && request.url.endsWith(path) ? json(item) : undefined));
+  };
+  const section = async () => (await screen.findByRole("heading", { level: 2, name: "Fund charge" })).closest("section")!;
+  const grid = (root: HTMLElement) =>
+    Object.fromEntries([...root.querySelectorAll("dt")].map((label) => [label.textContent, label.nextElementSibling?.textContent]));
+
+  it("shows the fund, the kind, the period and the payment, and how it is corrected", async () => {
+    show(charge);
+
+    const root = await section();
+    expect(grid(root)).toEqual({ Fund: fundName, Kind: "Management fee", Period: "2026-11-01 to 2026-11-30", Payment: "Payment" });
+    expect(within(root).getByRole("link", { name: fundName })).toHaveAttribute("href", F);
+    expect(within(root).getByRole("link", { name: "Payment" })).toHaveAttribute("href", `${F}/charges/payments/p-1`);
+    expect(within(root).getByText("A fund charge that was wrongly paid is corrected by an adjustment.")).toBeInTheDocument();
+    expect(screen.getByText("Source: Fund charge payment")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("names the expense of the charge", async () => {
+    show({ ...charge, fundCharge: { ...charge.fundCharge, kind: "Expense", fundExpenseName: "Example audit fee" } });
+
+    expect(grid(await section())).toMatchObject({ Kind: "Expense", Expense: "Example audit fee" });
+  });
+
+  it("shows no such section on another Transaction", async () => {
+    show({ ...original, fundCharge: null });
+
+    await screen.findByText("Source: Entered by hand");
+    expect(screen.queryByRole("heading", { name: "Fund charge" })).not.toBeInTheDocument();
+  });
+
+  it("names the fund and the payment as text to a person who cannot open the page of a fund", async () => {
+    show(charge, adviser());
+
+    const root = await section();
+    expect(root).toHaveTextContent(fundName);
+    expect(within(root).queryAllByRole("link")).toEqual([]);
+  });
+
+  it.each([
+    ["Brokerage", "Trade fee"],
+    ["Advisory", "Advisory fee"],
+    ["Management", "Management fee"],
+    ["FundExpense", "Fund expense"],
+  ])("shows the words of a fee leg of the kind %s", async (kind, words) => {
+    show({ ...charge, cash: [leg(kind)] });
+
+    expect(await screen.findByText(`${words} 1,068.49 NZD on 1,300,000.25 NZD`)).toBeInTheDocument();
   });
 });
 
