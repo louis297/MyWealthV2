@@ -40,59 +40,7 @@
 
 @if (result is not null)
 {
-    <MudPaper Class="pa-4 mb-4" Outlined="true" data-ledger-result>
-        <MudText Typo="Typo.h6">Repair</MudText>
-        @if (LedgerRepair.IsNothing(result))
-        {
-            <MudText>@LedgerRepair.NothingToRepair</MudText>
-        }
-        else
-        {
-            <MudText>@LedgerRepair.Counts(result)</MudText>
-            @if (result.Rebuilt.Count > 0)
-            {
-                <MudText Typo="Typo.subtitle1" Class="mt-2">Rebuilt</MudText>
-                <MudSimpleTable Dense="true" Bordered="true">
-                    <thead>
-                        <tr><th>Account</th><th>Instrument</th><th>Quantity</th><th>Cost before</th><th>Cost after</th><th>Restated legs</th><th></th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var rebuilt in result.Rebuilt)
-                        {
-                            <tr>
-                                <td>@rebuilt.Account.Name</td>
-                                <td>@rebuilt.Instrument.Symbol</td>
-                                <td>@LedgerText.Quantity(rebuilt.Quantity)</td>
-                                <td>@LedgerText.Money(rebuilt.CostBefore, rebuilt.CostCurrency)</td>
-                                <td>@LedgerText.Money(rebuilt.CostAfter, rebuilt.CostCurrency)</td>
-                                <td>@rebuilt.RestatedLegs</td>
-                                <td><MudLink Href="@($"/ledger-replays/{rebuilt.Id}")">Record</MudLink></td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-            @if (result.NotRebuilt.Count > 0)
-            {
-                <MudText Typo="Typo.subtitle1" Class="mt-2">Not rebuilt</MudText>
-                <MudSimpleTable Dense="true" Bordered="true">
-                    <thead>
-                        <tr><th>Account</th><th>Instrument</th><th>Reason</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var notRebuilt in result.NotRebuilt)
-                        {
-                            <tr>
-                                <td>@notRebuilt.Account.Name</td>
-                                <td>@notRebuilt.Instrument.Symbol</td>
-                                <td>@LedgerRepair.Reason(notRebuilt)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            }
-        }
-    </MudPaper>
+    <LedgerRepairBlock Result="result" />
 }
 
 @if (check is not null)
