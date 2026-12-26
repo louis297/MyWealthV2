@@ -493,7 +493,14 @@ public sealed record LedgerCheckItem(
 public sealed record LedgerCheckCounts(int Holdings, int Accounts);
 
 /// <summary>An Account as the ledger check and the ledger replay records name it.</summary>
-public sealed record LedgerAccountRef(Guid Id, string Name, Guid CustomerId, string CustodyMode, string Currency);
+public sealed record LedgerAccountRef(
+    Guid Id,
+    string Name,
+    Guid CustomerId,
+    string CustodyMode,
+    string Currency,
+    Guid? ManagedFundId = null,
+    string? ManagedFundName = null);
 
 public sealed record LedgerInstrumentRef(Guid Id, string Symbol, string Name, string QuoteCurrency);
 
