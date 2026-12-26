@@ -59,6 +59,36 @@ public partial class BackOfficeApiTests
         fund.Unit.ShouldNotBeNull().Symbol.ShouldBe("NBF");
     }
 
+    /// <summary>BO-F3: the routes of the fund, and the <c>rowVersion</c> of a row.</summary>
+    [Test]
+    public async Task FundBankAccountCalls_UseTheRoutesOfTheFund_AndSendTheRowVersion()
+    {
+        var rowId = Guid.Parse("88888888-8888-8888-8888-8888888888b1");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{rowId}}","tenantId":"{{TenantId}}","managedFundId":"{{ManagedFundId}}","currency":"NZD","bankName":"Simulator Bank","accountName":"Harbour Custody Nominees Ltd - North Balanced Fund","accountNumber":"SIM-NBF-NZD","bankConnection":"simulator","isActive":true,"bankFeed":{"lastSucceededAt":null,"lastFailedAt":"2027-05-20T02:01:07Z","lastFailure":"UnknownAccount"},"rowVersion":"rv1","created":"2027-05-01T00:00:00+00:00"}],"page":1,"pageSize":100,"totalCount":1}
+            """);
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var listed = await platform.ListFundBankAccountsAsync(TenantId, ManagedFundId);
+        await platform.DisableFundBankAccountAsync(TenantId, ManagedFundId, rowId, "rv1");
+        await platform.EnableFundBankAccountAsync(TenantId, ManagedFundId, rowId, "rv2");
+
+        Calls(api).ShouldBe([
+            $"GET /tenants/{TenantId}/managed-funds/{ManagedFundId}/bank-accounts?pageSize=100",
+            $"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/bank-accounts/{rowId}/disable",
+            $"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/bank-accounts/{rowId}/enable"
+        ]);
+        var row = listed.ShouldHaveSingleItem();
+        (row.Id, row.Currency, row.AccountNumber, row.BankConnection, row.IsActive, row.RowVersion)
+            .ShouldBe((rowId, "NZD", "SIM-NBF-NZD", "simulator", true, "rv1"));
+        row.BankFeed.ShouldNotBeNull().LastFailure.ShouldBe("UnknownAccount");
+        Members(api.Requests[1]).ShouldBe([("rowVersion", "rv1")]);
+        Members(api.Requests[2]).ShouldBe([("rowVersion", "rv2")]);
+    }
+
     /// <summary>BO-F6: the four fields of a new account, and the <c>rowVersion</c> of a row.</summary>
     [Test]
     public async Task FirmBankAccountCalls_UseTheTenantRoutes_AndSendTheRowVersion()

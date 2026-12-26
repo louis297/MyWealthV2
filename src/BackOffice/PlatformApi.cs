@@ -600,6 +600,20 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
         ReadAsync<ManagedFundItem>(HttpMethod.Get, $"/managed-funds/{id}", json: null, cancellationToken);
 
+    public Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
+        Guid tenantId,
+        Guid fundId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ClientMoneyAccountItem>>([]);
+
+    public Task DisableFundBankAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task EnableFundBankAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public async Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<CustodianConnectionPage>(HttpMethod.Get, "/custodian-connections", json: null, cancellationToken);

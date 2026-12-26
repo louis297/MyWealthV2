@@ -28,6 +28,9 @@ public partial class BackOfficePageTests
     private static readonly Guid OldFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c30");
     private static readonly Guid FirmNzdId = Guid.Parse("88888888-8888-8888-8888-8888888888f1");
     private static readonly Guid FirmUsdId = Guid.Parse("88888888-8888-8888-8888-8888888888f2");
+    private static readonly Guid FundBankNzdId = Guid.Parse("88888888-8888-8888-8888-8888888888b1");
+    private static readonly Guid FundBankAudId = Guid.Parse("88888888-8888-8888-8888-8888888888b2");
+    private static readonly Guid FundBankUsdId = Guid.Parse("88888888-8888-8888-8888-8888888888b3");
     private static readonly Guid FundRecordId = Guid.Parse("abababab-0000-0000-0000-0000000000f0");
 
     private static readonly LedgerAccountRef FundAccount = new(
@@ -295,6 +298,86 @@ public partial class BackOfficePageTests
             body.ShouldNotContain("specified resource");
             ButtonLabels(body).ShouldBeEmpty();
         }
+
+        _api.FundBankAccountLists.ShouldNotContain((TenantId, BalancedFundId));
+    }
+
+    /// <summary>BO-F3: the bank accounts of the fund, with the connection and the statement of each.</summary>
+    [Test]
+    public async Task ManagedFund_ListsItsBankAccounts_WithTheirConnectionAndStatement()
+    {
+        var section = BankSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}"));
+
+        section.ShouldContain(
+            "The bank account in which the fund's custodian holds the cash of this fund. It is not the firm's client money account. The firm can open an account of the fund in a currency once this fund has an active bank account in it.");
+        Headers(section).ShouldBe(["Currency", "Bank", "Account name", "Account number", "Connection", "Statement", "Active", ""]);
+        Cells(section, $"data-fund-bank-account=\"{FundBankNzdId}\"").ShouldBe(
+            ["NZD", "Simulator Bank", "Harbour Custody - NBF", "SIM-NBF-NZD", "simulator", "Read 2027-05-20 02:01 UTC", "Yes", "Disable"]);
+        Cells(section, $"data-fund-bank-account=\"{FundBankAudId}\"").ShouldBe(
+            ["AUD", "Simulator Bank", "Harbour Custody - NBF AUD", "SIM-NBF-AUD", "simulator",
+                "Failing since 2027-05-20 03:05 UTC: Bank does not know this account", "Yes", "Disable"]);
+        Cells(section, $"data-fund-bank-account=\"{FundBankUsdId}\"").ShouldBe(
+            ["USD", "Old Bank", "Harbour Custody - NBF USD", "OLD-NBF-USD", "other-bank", "Not read yet", "No", "Enable"]);
+
+        var none = BankSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{CashFundId}"));
+        none.ShouldContain("No fund bank accounts.");
+        none.ShouldNotContain("<table");
+    }
+
+    /// <summary>BO-F3: the write of a row sends its <c>rowVersion</c>, and the table is read again.</summary>
+    [Test]
+    public async Task ManagedFund_DisablesAndEnablesABankAccount_WithItsRowVersion_AndReadsTheTableAgain()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+        _api.FundWrites.Clear();
+        var before = _api.FundBankAccountLists.Count;
+
+        await page.ClickAsync("data-fund-bank-account", FundBankNzdId.ToString(), "Disable");
+        await page.ClickAsync("data-fund-bank-account", FundBankUsdId.ToString(), "Enable");
+
+        _api.FundWrites.ShouldBe([
+            $"disable bank {FundTenantId} {BalancedFundId} {FundBankNzdId} fund-bank-rv1",
+            $"enable bank {FundTenantId} {BalancedFundId} {FundBankUsdId} fund-bank-rv3"
+        ]);
+        _api.FundBankAccountLists.Skip(before).ShouldBe([(FundTenantId, BalancedFundId), (FundTenantId, BalancedFundId)]);
+    }
+
+    /// <summary>BO-F3: a refused write is said in words under the table, and the table stays.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsWhyABankAccountIsNotEnabled()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+        _api.FundRefusal = Refusal("Currency", "The fund already has an active bank account in USD.");
+        try
+        {
+            await page.ClickAsync("data-fund-bank-account", FundBankUsdId.ToString(), "Enable");
+        }
+        finally
+        {
+            _api.FundRefusal = null;
+        }
+
+        var section = BankSection(await page.MarkupAsync());
+        section.ShouldContain("The fund already has an active bank account in USD.");
+        section.ShouldNotContain("validation errors occurred");
+        Cells(section, $"data-fund-bank-account=\"{FundBankUsdId}\"")[^1].ShouldBe("Enable");
+    }
+
+    private Task<LivePage> OpenFundAsync(Guid fundId) =>
+        LivePage.OpenAsync<TenantManagedFund>(
+            _factory.Services, new Dictionary<string, object?> { ["TenantId"] = FundTenantId, ["FundId"] = fundId });
+
+    /// <summary>A 400 of the API with one message at a field, or at none.</summary>
+    private static PlatformApiException Refusal(string field, string message) =>
+        new(400, $$"""{"title":"One or more validation errors occurred.","status":400,"errors":{"{{field}}":["{{message}}"]} }""");
+
+    /// <summary>The section of the bank accounts of a fund: to the heading of its safekeeping accounts.</summary>
+    private static string BankSection(string body)
+    {
+        var start = body.IndexOf(">Fund bank accounts<", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "no section Fund bank accounts");
+        var end = body.IndexOf(">Fund safekeeping accounts<", start, StringComparison.Ordinal);
+        return end < 0 ? body[start..] : body[start..end];
     }
 
     /// <summary>The part of the page of a fund that is about the fund itself: to the heading of its bank accounts.</summary>
@@ -430,6 +513,49 @@ public partial class BackOfficePageTests
                 tenantId == FundTenantId ? [BalancedFund, CashFund, OldFund]
                 : tenantId == UnpaidTenantId || tenantId == RegisterTenantId ? [CashFund with { TenantId = tenantId }]
                 : []);
+        }
+
+        public List<(Guid TenantId, Guid FundId)> FundBankAccountLists { get; } = [];
+
+        /// <summary>Every write on an account of a fund, as "disable bank tenant fund account rowVersion".</summary>
+        public List<string> FundWrites { get; } = [];
+
+        /// <summary>When set, every write on an account of a fund is refused with it.</summary>
+        public PlatformApiException? FundRefusal { get; set; }
+
+        public Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
+            Guid tenantId, Guid fundId, CancellationToken cancellationToken = default)
+        {
+            FundBankAccountLists.Add((tenantId, fundId));
+            var at = new DateTimeOffset(2027, 5, 20, 2, 1, 7, TimeSpan.Zero);
+            return Task.FromResult<IReadOnlyList<ClientMoneyAccountItem>>(fundId == CashFundId
+                ? []
+                :
+                [
+                    new ClientMoneyAccountItem(
+                        FundBankNzdId, tenantId, "NZD", "Simulator Bank", "Harbour Custody - NBF", "SIM-NBF-NZD", true, "fund-bank-rv1",
+                        DateTimeOffset.UnixEpoch, "simulator", new ClientMoneyAccountFeed(at, null, null)),
+                    new ClientMoneyAccountItem(
+                        FundBankAudId, tenantId, "AUD", "Simulator Bank", "Harbour Custody - NBF AUD", "SIM-NBF-AUD", true, "fund-bank-rv2",
+                        DateTimeOffset.UnixEpoch, "simulator", new ClientMoneyAccountFeed(null, at.AddMinutes(64), "UnknownAccount")),
+                    new ClientMoneyAccountItem(
+                        FundBankUsdId, tenantId, "USD", "Old Bank", "Harbour Custody - NBF USD", "OLD-NBF-USD", false, "fund-bank-rv3",
+                        DateTimeOffset.UnixEpoch, "other-bank")
+                ]);
+        }
+
+        public Task DisableFundBankAccountAsync(
+            Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            WriteFund($"disable bank {tenantId} {fundId} {id} {rowVersion}");
+
+        public Task EnableFundBankAccountAsync(
+            Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            WriteFund($"enable bank {tenantId} {fundId} {id} {rowVersion}");
+
+        private Task WriteFund(string write)
+        {
+            FundWrites.Add(write);
+            return FundRefusal is null ? Task.CompletedTask : throw FundRefusal;
         }
 
         public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
