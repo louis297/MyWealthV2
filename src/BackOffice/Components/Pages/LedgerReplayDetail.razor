@@ -21,7 +21,7 @@ else if (record is not null)
             <tr><th>Replayed</th><td>@LedgerText.Instant(record.ReplayedAt)</td></tr>
             <tr><th>Cause</th><td>@LedgerText.Cause(record.Cause, record.CauseTransactionId)</td></tr>
             <tr><th>By</th><td>@LedgerText.RanBy(record.RanBy)</td></tr>
-            <tr><th>Account</th><td>@record.Account.Name<br />@record.Account.CustodyMode<br /><span class="mud-typography-caption">@record.Account.Id</span></td></tr>
+            <tr><th>Account</th><td>@LedgerText.Account(record.Account)<br />@record.Account.CustodyMode<br /><span class="mud-typography-caption">@record.Account.Id</span></td></tr>
             <tr><th>Instrument</th><td>@record.Instrument.Symbol<br />@record.Instrument.Name</td></tr>
             <tr><th>Quantity</th><td>@LedgerText.Quantity(record.Quantity)</td></tr>
             <tr><th>Cost</th><td>@($"{LedgerText.Money(record.CostBefore, record.CostCurrency)} before, {LedgerText.Money(record.CostAfter, record.CostCurrency)} after")</td></tr>

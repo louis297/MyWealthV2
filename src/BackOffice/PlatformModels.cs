@@ -278,7 +278,9 @@ public sealed record InstrumentItem(
     string? IssuerCountry = null,
     IReadOnlyList<FifTreatmentItem>? FifTreatments = null,
     IReadOnlyList<AssetCategoryItem>? AssetCategories = null,
-    string? AssetCategoryNote = null);
+    string? AssetCategoryNote = null,
+    Guid? ManagedFundId = null,
+    string? ManagedFundName = null);
 
 /// <summary>One FIF treatment row of an instrument (instrument-tax-attributes §8.1).</summary>
 public sealed record FifTreatmentItem(int TaxYear, string Treatment, string? Note);
@@ -330,6 +332,45 @@ public sealed record CustodianFeedState(
     DateTimeOffset? LastSucceededAt, DateTimeOffset? LastFailedAt, string? LastFailure, DateTimeOffset? PositionsAt);
 
 public sealed record SafekeepingAccountPage(IReadOnlyList<SafekeepingAccountItem> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>A bank account of the firm itself (docs/features/fund-charges.md R22). It has no bank connection and no feed.</summary>
+public sealed record FirmBankAccountItem(
+    Guid Id,
+    string Currency,
+    string BankName,
+    string AccountName,
+    string AccountNumber,
+    bool IsActive,
+    string RowVersion);
+
+public sealed record FirmBankAccountPage(IReadOnlyList<FirmBankAccountItem> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>A managed fund of a tenant (docs/features/managed-funds.md R8), as the list has it: with the fields the Back Office
+/// shows.</summary>
+public sealed record ManagedFundItem(
+    Guid Id,
+    Guid TenantId,
+    string Name,
+    string BaseCurrency,
+    DateOnly StartDate,
+    string? SupervisorName,
+    string? CustodianName,
+    string Status,
+    DateOnly? ValuedThrough,
+    ManagedFundUnitItem? Unit,
+    IReadOnlyList<ManagedFundAccountItem> Accounts)
+{
+    /// <summary>The status of a fund that takes no new account (managed-funds R7).</summary>
+    public const string Closed = "Closed";
+}
+
+/// <summary>The unit of a managed fund (fund-units R41, fund-dealing R45). <c>HeldDate</c> is the day whose price is held.</summary>
+public sealed record ManagedFundUnitItem(string Symbol, DateOnly? PricedThrough, DateOnly? HeldDate, DateOnly? DealtThrough);
+
+/// <summary>An account of a managed fund (managed-funds R8).</summary>
+public sealed record ManagedFundAccountItem(Guid Id, string Currency, string Name, string Status);
+
+public sealed record ManagedFundPage(IReadOnlyList<ManagedFundItem> Items, int Page, int PageSize, int TotalCount);
 
 /// <summary>A configured custodian connection (in-kind-transfers R1).</summary>
 public sealed record CustodianConnectionItem(string Name, string Adapter);
@@ -440,7 +481,8 @@ public sealed record InterestRunTotal(string Currency, int PostingCount, decimal
 
 public sealed record InterestRunPage(IReadOnlyList<InterestRunItem> Items, int Page, int PageSize, int TotalCount);
 
-/// <summary>A valuation run of a tenant (docs/features/valuation-run.md R22).</summary>
+/// <summary>A valuation run of a tenant (docs/features/valuation-run.md R22). From <paramref name="AccountsWaiting"/> on, the
+/// counts that are about its managed funds (fund-valuation R22, fund-units R37, fund-dealing R22, fund-charges R24).</summary>
 public sealed record ValuationRunItem(
     Guid Id,
     DateOnly ThroughDate,
@@ -448,7 +490,18 @@ public sealed record ValuationRunItem(
     int AccountsProcessed,
     int AccountsFailed,
     int DaysValued,
-    int DaysIncomplete);
+    int DaysIncomplete,
+    int AccountsWaiting = 0,
+    int FundsProcessed = 0,
+    int FundsFailed = 0,
+    int FundsWaiting = 0,
+    int FundDaysValued = 0,
+    int FundDaysIncomplete = 0,
+    int UnitPricesPublished = 0,
+    int UnitPricesHeld = 0,
+    int InstructionsDealt = 0,
+    int InstructionsRejected = 0,
+    int FundChargePayments = 0);
 
 public sealed record ValuationRunPage(IReadOnlyList<ValuationRunItem> Items, int Page, int PageSize, int TotalCount);
 
@@ -488,12 +541,36 @@ public sealed record LedgerCheckItem(
     LedgerCheckCounts Checked,
     bool Agrees,
     IReadOnlyList<LedgerCheckHolding> Holdings,
-    IReadOnlyList<LedgerCheckAccount> Accounts);
+    IReadOnlyList<LedgerCheckAccount> Accounts,
+    IReadOnlyList<LedgerCheckUnitRegister>? UnitRegisters = null);
 
-public sealed record LedgerCheckCounts(int Holdings, int Accounts);
+/// <summary>What was walked, and the unit registers of how many managed funds were compared (fund-units R19).</summary>
+public sealed record LedgerCheckCounts(int Holdings, int Accounts, int UnitRegisters = 0);
 
-/// <summary>An Account as the ledger check and the ledger replay records name it.</summary>
-public sealed record LedgerAccountRef(Guid Id, string Name, Guid CustomerId, string CustodyMode, string Currency);
+/// <summary>An Account whose units on the register of a fund are not the units it holds (fund-units R19).
+/// <c>Difference</c> is the units held less the units on the register.</summary>
+public sealed record LedgerCheckUnitRegister(
+    LedgerManagedFundRef ManagedFund,
+    LedgerUnitRef Instrument,
+    LedgerAccountRef Account,
+    decimal RegisterUnits,
+    decimal HoldingQuantity,
+    decimal Difference);
+
+public sealed record LedgerManagedFundRef(Guid Id, string Name);
+
+public sealed record LedgerUnitRef(Guid Id, string Symbol);
+
+/// <summary>An Account as the ledger check and the ledger replay records name it, with its owner: the Customer, or on an
+/// account of a managed fund the fund (managed-funds R15).</summary>
+public sealed record LedgerAccountRef(
+    Guid Id,
+    string Name,
+    Guid? CustomerId,
+    string CustodyMode,
+    string Currency,
+    Guid? ManagedFundId = null,
+    string? ManagedFundName = null);
 
 public sealed record LedgerInstrumentRef(Guid Id, string Symbol, string Name, string QuoteCurrency);
 

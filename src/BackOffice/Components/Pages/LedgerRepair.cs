@@ -35,13 +35,15 @@ public static class LedgerRepair
         bool oneRow;
         if (scope.InstrumentId is not null && candidates.Count == 1)
         {
-            question = $"Repair {candidates[0].Instrument.Symbol} in {candidates[0].Account.Name}?";
+            question = $"Repair {candidates[0].Instrument.Symbol} in {LedgerText.Account(candidates[0].Account)}?";
             oneRow = true;
         }
         else
         {
             var name = scope.AccountId is { } account
-                ? candidates.FirstOrDefault(holding => holding.Account.Id == account)?.Account.Name ?? account.ToString()
+                ? candidates.FirstOrDefault(holding => holding.Account.Id == account) is { } named
+                    ? LedgerText.Account(named.Account)
+                    : account.ToString()
                 : tenantName;
             question = $"Repair {Plural(candidates.Count, "holding", "holdings")} of {name}?";
             oneRow = candidates.Count == 1;

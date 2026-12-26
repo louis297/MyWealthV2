@@ -1137,8 +1137,10 @@ public partial class BackOfficePageTests
         public Task EnableSafekeepingAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public List<CustodianConnectionItem> CustodianConnections { get; set; } = [new("simulator", "Simulator")];
+
         public Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<CustodianConnectionItem>>([new("simulator", "Simulator")]);
+            Task.FromResult<IReadOnlyList<CustodianConnectionItem>>(CustodianConnections);
 
         public List<TenantListRequest> TenantLists { get; } = [];
 
@@ -1349,6 +1351,11 @@ public partial class BackOfficePageTests
                     2));
             }
 
+            if (tenantId == FundTenantId)
+            {
+                return Task.FromResult(new InstrumentPage([UnitInstrument(), new InstrumentItem(InstrumentId, tenantId, "VTI", "Vanguard", "USD", true, "rv1")], page, pageSize, 2));
+            }
+
             if (tenantId == OutsideTenantId)
             {
                 return Task.FromResult(new InstrumentPage(
@@ -1396,6 +1403,11 @@ public partial class BackOfficePageTests
             if (id == SecondInstrumentId)
             {
                 return Task.FromResult(new InstrumentItem(id, TenantId, "CASH", "Cash", "NZD", false, "rv2"));
+            }
+
+            if (id == UnitInstrumentId)
+            {
+                return Task.FromResult(UnitInstrument());
             }
 
             if (id == MarketInstrumentId)
@@ -1478,6 +1490,11 @@ public partial class BackOfficePageTests
         public Task<IReadOnlyList<ValuationRunItem>> ListValuationRunsAsync(Guid tenantId, CancellationToken cancellationToken = default)
         {
             ValuationRunLists.Add(tenantId);
+            if (tenantId == FundTenantId)
+            {
+                return Task.FromResult(FundRuns());
+            }
+
             return Task.FromResult<IReadOnlyList<ValuationRunItem>>([
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 11), "Manual", 3, 1, 14, 2),
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 10), "Scheduled", 2, 0, 5, 0)

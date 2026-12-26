@@ -7,7 +7,7 @@ using BackOfficeHost::MyWealthV2.BackOffice;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
-public class BackOfficeApiTests
+public partial class BackOfficeApiTests
 {
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid PersonId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -1310,6 +1310,84 @@ public class BackOfficeApiTests
         leg.CostAfter.ShouldBe(-520m);
     }
 
+    /// <summary>Back-office-managed-funds BO-F12.</summary>
+    [Test]
+    public async Task Instrument_ReadsTheFundOfAUnit()
+    {
+        var id = Guid.Parse("33333333-ffff-3333-3333-333333333333");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, InstrumentJson(id).Replace(
+            "\"isActive\":true", $"\"isActive\":true,\"managedFundId\":\"{ManagedFundId}\",\"managedFundName\":\"North Balanced Fund\""));
+
+        var unit = await Create(api).GetInstrumentAsync(id);
+
+        unit.ManagedFundId.ShouldBe(ManagedFundId);
+        unit.ManagedFundName.ShouldBe("North Balanced Fund");
+    }
+
+    /// <summary>Back-office-managed-funds BO-F11.</summary>
+    [Test]
+    public async Task LedgerCheck_ReadsTheUnitRegisters()
+    {
+        var instrumentId = Guid.Parse("33333333-ffff-3333-3333-333333333333");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"tenantId":"{{TenantId}}","accountId":null,"ledgerReadAt":"2026-11-29T02:10:00Z","checked":{"holdings":4,"accounts":4,"unitRegisters":1},
+             "agrees":false,"holdings":[],"accounts":[],
+             "unitRegisters":[{"managedFund":{"id":"{{ManagedFundId}}","name":"North Balanced Fund"},"instrument":{"id":"{{instrumentId}}","symbol":"NBF"},
+               "account":{{AccountRefJson()}},"registerUnits":1000.5,"holdingQuantity":990.25,"difference":-10.25}]}
+            """);
+
+        var check = await Create(api).GetLedgerCheckAsync(TenantId, null);
+
+        check.Checked.ShouldBe(new LedgerCheckCounts(4, 4, 1));
+        var register = check.UnitRegisters.ShouldNotBeNull().ShouldHaveSingleItem();
+        register.ManagedFund.ShouldBe(new LedgerManagedFundRef(ManagedFundId, "North Balanced Fund"));
+        register.Instrument.ShouldBe(new LedgerUnitRef(instrumentId, "NBF"));
+        register.Account.Id.ShouldBe(LedgerAccountId);
+        (register.RegisterUnits, register.HoldingQuantity, register.Difference).ShouldBe((1000.5m, 990.25m, -10.25m));
+    }
+
+    /// <summary>Back-office-managed-funds BO-F10: an account of a managed fund has no Customer, and names its fund.</summary>
+    [Test]
+    public async Task LedgerReads_TakeAnAccountOfAManagedFund_WithNoCustomerAndWithTheNameOfItsFund()
+    {
+        var api = new ScriptedHandler();
+        foreach (var json in new[]
+                 {
+                     LedgerCheckJson(accountId: null),
+                     RepairJson(),
+                     $$"""{"items":[{{ReplayJson(legs: false)}}],"page":1,"pageSize":20,"totalCount":1}""",
+                     ReplayJson(legs: true)
+                 })
+        {
+            json.ShouldContain(AccountRefJson());
+            api.Enqueue(HttpStatusCode.OK, json.Replace(AccountRefJson(), FundAccountRefJson()));
+        }
+
+        var platform = Create(api);
+        var accounts = new List<LedgerAccountRef>();
+
+        await Should.NotThrowAsync(async () =>
+        {
+            var check = await platform.GetLedgerCheckAsync(TenantId, null);
+            accounts.AddRange([check.Holdings[0].Account, check.Accounts[0].Account]);
+        });
+        await Should.NotThrowAsync(async () =>
+        {
+            var result = await platform.RepairLedgerAsync(TenantId, null, null);
+            accounts.AddRange([result.Rebuilt[0].Account, result.NotRebuilt[0].Account]);
+        });
+        await Should.NotThrowAsync(async () => accounts.Add((await platform.ListLedgerReplaysAsync(TenantId, 1, 20, null, null)).Items[0].Account));
+        await Should.NotThrowAsync(async () => accounts.Add((await platform.GetLedgerReplayAsync(LedgerReplayId)).Account));
+
+        accounts.Count.ShouldBe(6);
+        accounts.Select(account => account.CustomerId).ShouldAllBe(customer => customer == null);
+        accounts.ShouldAllBe(account => account.Name == "North Balanced Fund NZD");
+        accounts.ShouldAllBe(account => account.ManagedFundId == ManagedFundId && account.ManagedFundName == "North Balanced Fund");
+    }
+
+    private static readonly Guid ManagedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
     private static readonly Guid LedgerAccountId = Guid.Parse("e3e3e3e3-0000-0000-0000-000000000003");
     private static readonly Guid LedgerInstrumentId = Guid.Parse("cccccccc-0000-0000-0000-000000000003");
     private static readonly Guid LedgerReplayId = Guid.Parse("abababab-0000-0000-0000-000000000001");
@@ -1317,6 +1395,9 @@ public class BackOfficeApiTests
 
     private static string AccountRefJson() =>
         $$"""{"id":"{{LedgerAccountId}}","name":"E3","customerId":"{{PersonId}}","custodyMode":"External","currency":"USD"}""";
+
+    private static string FundAccountRefJson() =>
+        $$"""{"id":"{{LedgerAccountId}}","name":"North Balanced Fund NZD","customerId":null,"managedFundId":"{{ManagedFundId}}","managedFundName":"North Balanced Fund","custodyMode":"Custodial","currency":"NZD"}""";
 
     private static string InstrumentRefJson() =>
         $$"""{"id":"{{LedgerInstrumentId}}","symbol":"CCC","name":"Charlie","quoteCurrency":"USD"}""";

@@ -130,6 +130,70 @@ public interface IPlatformApi
     /// <summary>In-kind transfers BO30: the tenant's safekeeping accounts with their feed.</summary>
     Task<IReadOnlyList<SafekeepingAccountItem>> ListSafekeepingAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>The bank accounts of the firm itself, that its managed funds pay their charges into (back-office-managed-funds
+    /// BO-F6).</summary>
+    Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateFirmBankAccountAsync(
+        Guid tenantId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        CancellationToken cancellationToken = default);
+
+    Task DisableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>The managed funds of the tenant, in the order of the read (back-office-managed-funds BO-F1).</summary>
+    Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>One managed fund, of whichever tenant (back-office-managed-funds BO-F2).</summary>
+    Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The bank accounts of a managed fund, with the feed of each (back-office-managed-funds BO-F3).</summary>
+    Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
+        Guid tenantId,
+        Guid fundId,
+        CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateFundBankAccountAsync(
+        Guid tenantId,
+        Guid fundId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        string bankConnection,
+        CancellationToken cancellationToken = default);
+
+    Task DisableFundBankAccountAsync(Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableFundBankAccountAsync(Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>The safekeeping accounts of a managed fund, with the feed of each (back-office-managed-funds BO-F5).</summary>
+    Task<IReadOnlyList<SafekeepingAccountItem>> ListFundSafekeepingAccountsAsync(
+        Guid tenantId,
+        Guid fundId,
+        CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateFundSafekeepingAccountAsync(
+        Guid tenantId,
+        Guid fundId,
+        string currency,
+        string custodianName,
+        string accountName,
+        string accountNumber,
+        string custodianConnection,
+        CancellationToken cancellationToken = default);
+
+    Task DisableFundSafekeepingAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableFundSafekeepingAccountAsync(
+        Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
     Task<Guid> CreateSafekeepingAccountAsync(
         Guid tenantId,
         string currency,

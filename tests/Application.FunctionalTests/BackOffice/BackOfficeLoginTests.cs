@@ -24,6 +24,7 @@ public class BackOfficeLoginTests
         "/tenants/11111111-1111-1111-1111-111111111111/ledger-check",
         "/tenants/11111111-1111-1111-1111-111111111111/ledger-replays",
         "/ledger-replays/abababab-0000-0000-0000-000000000001",
+        "/tenants/11111111-1111-1111-1111-111111111111/managed-funds/5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10",
         "/forbidden"
     ];
 
