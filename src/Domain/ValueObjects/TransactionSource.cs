@@ -143,6 +143,29 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.AdvisoryFeeRun, runPublicId);
     }
 
+    /// <summary>A deal's source: the PublicId of the dealing instruction (fund-dealing R21).</summary>
+    public static TransactionSource DealingInstruction(Guid instructionPublicId)
+    {
+        if (instructionPublicId == Guid.Empty)
+        {
+            throw new DomainException("A dealing instruction source needs the instruction's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.DealingInstruction, instructionPublicId);
+    }
+
+    /// <summary>The source of the money of a dealing settlement on the fund's account: the settlement's PublicId
+    /// (fund-dealing R27, R28).</summary>
+    public static TransactionSource DealingSettlement(Guid settlementPublicId)
+    {
+        if (settlementPublicId == Guid.Empty)
+        {
+            throw new DomainException("A dealing settlement source needs the settlement's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.DealingSettlement, settlementPublicId);
+    }
+
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
         kind switch
@@ -160,6 +183,8 @@ public sealed class TransactionSource : ValueObject
             TransactionSourceKind.InKindTransfer => InKindTransfer(publicId ?? Guid.Empty),
             TransactionSourceKind.AdjustmentRequest => AdjustmentRequest(publicId ?? Guid.Empty),
             TransactionSourceKind.AdvisoryFeeRun => AdvisoryFeeRun(publicId ?? Guid.Empty),
+            TransactionSourceKind.DealingInstruction => DealingInstruction(publicId ?? Guid.Empty),
+            TransactionSourceKind.DealingSettlement => DealingSettlement(publicId ?? Guid.Empty),
             _ => new TransactionSource(kind, publicId)
         };
 

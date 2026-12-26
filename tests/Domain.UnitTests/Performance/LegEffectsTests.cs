@@ -58,6 +58,8 @@ public class LegEffectsTests
     [TestCase(TransactionType.StockIn)]
     [TestCase(TransactionType.Fee)]
     [TestCase(TransactionType.Split)]
+    [TestCase(TransactionType.UnitIssue)]
+    [TestCase(TransactionType.UnitCancellation)]
     public void APrincipalLeg_OfAnyOtherType_IsNone(TransactionType type) =>
         LegEffects.OfCash(type, CashLegRole.Principal, null, null, null).ShouldBe(LegEffect.None);
 
@@ -96,6 +98,8 @@ public class LegEffectsTests
     [TestCase(TransactionType.Split)]
     [TestCase(TransactionType.Bonus)]
     [TestCase(TransactionType.Scrip)]
+    [TestCase(TransactionType.UnitIssue)]
+    [TestCase(TransactionType.UnitCancellation)]
     public void ASecurityLeg_OfAnyOtherType_IsNone(TransactionType type) =>
         LegEffects.OfSecurity(type, null, 100m).ShouldBe(LegEffect.None);
 

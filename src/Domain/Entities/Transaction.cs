@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Ledger;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -81,6 +82,12 @@ public class Transaction : BaseAuditableEntity
     /// <summary>Dividends R39: the dividend behind a <c>Dividend</c>, on the Transaction and its Reversal; null on every
     /// other Transaction.</summary>
     public TransactionDividendDetail? DividendDetail { get; private set; }
+
+    /// <summary>Fund-dealing R21: exactly one on a <c>UnitIssue</c> and on a <c>UnitCancellation</c>.</summary>
+    public TransactionUnitDealingDetail? UnitDealingDetail { get; private set; }
+
+    /// <summary>Fund-dealing R21: the refusal of a reverse of an issue or a cancellation of units.</summary>
+    public const string UnitReverseMessage = "An issue or a cancellation of units is corrected by its fund.";
 
     /// <summary>
     /// Dividends R32–R40: the <c>Dividend</c> of one entitlement, on the Account in its currency. One <c>Principal</c>
@@ -1512,6 +1519,42 @@ public class Transaction : BaseAuditableEntity
         transaction.AddDomainEvent(new TransactionPosted(transaction));
         return transaction;
     }
+
+    /// <summary>
+    /// A dealt application (fund-dealing R15, R20, R21): a <c>Principal</c> cash leg of <c>−amount</c> and a security leg of
+    /// <c>+units</c> of the unit Instrument, whose cost is the amount. Source <c>DealingInstruction</c>, the unit dealing
+    /// detail, no memo and no reference, no fee and no tax. <paramref name="bookedAt"/> is the platform time, never the
+    /// pricing day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        int tenantId,
+        int accountId,
+        string baseCurrency,
+        int instrumentId,
+        UnitDealing dealing,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        decimal currentCashSum) =>
+        throw new NotImplementedException();
+
+    /// <summary>
+    /// A dealt redemption (fund-dealing R16, R20, R21): a security leg of <c>−units</c> that releases cost as a <c>Sell</c>
+    /// does, and a <c>Principal</c> cash leg of <c>+amount</c>, left out when the units are worth nothing. Otherwise as
+    /// <see cref="PostUnitIssue"/>.
+    /// </summary>
+    public static Transaction PostUnitCancellation(
+        int tenantId,
+        int accountId,
+        string baseCurrency,
+        int instrumentId,
+        UnitDealing dealing,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        decimal currentQuantity,
+        decimal currentCost) =>
+        throw new NotImplementedException();
 
     public static Transaction PostSplit(
         int tenantId,
