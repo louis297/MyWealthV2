@@ -90,6 +90,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The dealing settlement whose money it carries (fund-dealing R27 to R29).</summary>
     public int? DealingSettlementId { get; private set; }
 
+    /// <summary>The fund charge payment that this line paid or brought back (fund-charges R28, R29).</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 

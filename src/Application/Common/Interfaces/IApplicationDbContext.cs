@@ -99,6 +99,16 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.DealingSettlement> DealingSettlements { get; }
 
+    DbSet<FirmBankAccount> FirmBankAccounts { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.ManagementFeeRate> ManagementFeeRates { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundExpense> FundExpenses { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundChargeAccrual> FundChargeAccruals { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundChargePayment> FundChargePayments { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }

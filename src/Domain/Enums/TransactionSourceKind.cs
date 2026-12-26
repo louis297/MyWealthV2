@@ -56,5 +56,9 @@ public enum TransactionSourceKind
 
     /// <summary>The money of a dealing settlement on the account of the fund; the source id is the settlement's PublicId
     /// (fund-dealing R27, R28).</summary>
-    DealingSettlement = 14
+    DealingSettlement = 14,
+
+    /// <summary>A <c>Fee</c> Transaction that pays a fund charge; the source id is the fund charge payment's PublicId
+    /// (fund-charges R30).</summary>
+    FundChargePayment = 15
 }

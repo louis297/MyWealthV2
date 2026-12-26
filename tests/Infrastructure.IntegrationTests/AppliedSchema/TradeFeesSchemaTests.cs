@@ -38,7 +38,7 @@ public class TradeFeesSchemaTests
         (await Columns("TradeFeeBands")).ShouldBe(["Id", "TenantId", "TradeFeeScheduleId", "FromAmount", "RatePercent"]);
         (await Columns("TransactionFeeDetails")).ShouldBe([
             "CashLegId", "TenantId", "TransactionId", "Kind", "TradeFeeScheduleId", "BasisAmount", "FeeAmount", "Currency",
-            "AdvisoryFeeChargeId"
+            "AdvisoryFeeChargeId", "FundChargePaymentId"
         ]);
     }
 

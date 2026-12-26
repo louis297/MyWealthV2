@@ -24,6 +24,10 @@ public class TransactionFeeDetail
     /// only if the kind is <c>Advisory</c>.</summary>
     public int? AdvisoryFeeChargeId { get; private set; }
 
+    /// <summary>Fund-charges R30: the fund charge payment that a <c>Management</c> or a <c>FundExpense</c> fee paid; set if and
+    /// only if the kind is one of the two.</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     public decimal BasisAmount { get; private set; }
 
     public decimal FeeAmount { get; private set; }

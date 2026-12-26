@@ -65,6 +65,9 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-dealing R17, R22: those that it rejected.</summary>
     public int InstructionsRejected { get; private set; }
 
+    /// <summary>Fund-charges R24: the payments of a management fee that the run stored.</summary>
+    public int FundChargePayments { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,

@@ -48,7 +48,7 @@ public class FundValuationConfiguration : IEntityTypeConfiguration<FundValuation
     }
 }
 
-/// <summary>Fund valuation §6: the lines of a fund valuation (script 0105).</summary>
+/// <summary>Fund valuation §6: the lines of a fund valuation (scripts 0105, 0107, 0108).</summary>
 public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValuationLine>
 {
     public void Configure(EntityTypeBuilder<FundValuationLine> builder)
@@ -62,8 +62,6 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
         builder.Property(line => line.FxDate).HasColumnType("date");
         builder.Property(line => line.FxSource).HasMaxLength(50);
         builder.Property(line => line.Value).HasColumnType("decimal(18,4)");
-        // The column comes with the script of fund-charges.
-        builder.Ignore(line => line.FundExpenseId);
         builder.HasIndex(line => new { line.FundValuationId, line.StoredValuationId })
             .IsUnique()
             .HasFilter("[StoredValuationId] IS NOT NULL");
@@ -73,6 +71,7 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
         builder.HasOne<Account>()
             .WithMany()
             .HasForeignKey(line => line.AccountId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StoredValuation>()
             .WithMany()
@@ -84,6 +83,14 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
         builder.HasOne<DealingSettlement>()
             .WithMany()
             .HasForeignKey(line => line.DealingSettlementId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(line => new { line.FundValuationId, line.FundExpenseId })
+            .IsUnique()
+            .HasFilter("[FundExpenseId] IS NOT NULL");
+        builder.HasOne<FundExpense>()
+            .WithMany()
+            .HasForeignKey(line => line.FundExpenseId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CorporateActionEntitlement>()
             .WithMany()

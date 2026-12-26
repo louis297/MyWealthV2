@@ -41,6 +41,10 @@ public class OutgoingPayment : BaseAuditableEntity
     /// <see cref="OutgoingPaymentKind.DealingSettlement"/> (fund-dealing R24, R25).</summary>
     public int? DealingSettlementId { get; private set; }
 
+    /// <summary>The fund charge payment whose money it moves to the firm; set only on a
+    /// <see cref="OutgoingPaymentKind.FundCharge"/> (fund-charges R26).</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     public decimal Amount { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
