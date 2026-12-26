@@ -101,7 +101,7 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/tenants/{id}` | SystemAdmin | Detail + core settings (rename / reporting currency / disable / enable) |
 | `/tenants/{id}/config` | SystemAdmin | Tenant configuration (grants for active catalog reports only) |
 | `/tenants/{id}/due-diligence` | SystemAdmin | The due diligence settings of the Tenant. See [back-office-due-diligence.md](back-office-due-diligence.md) |
-| `/tenants/{id}/managed-funds/{fundId}` | SystemAdmin | A managed fund of the Tenant, read only, with its fund bank accounts and fund safekeeping accounts. See [back-office-managed-funds.md](back-office-managed-funds.md) (accepted 2026-12-27) |
+| `/tenants/{id}/managed-funds/{fundId}` | SystemAdmin | A managed fund of the Tenant, read only, with its fund bank accounts and fund safekeeping accounts. See [back-office-managed-funds.md](back-office-managed-funds.md) (accepted and landed 2026-12-27) |
 | `/tenants/{id}/advice`, with `/risk-questionnaire/new` and `/risk-questionnaire/versions/{number}` under it | SystemAdmin | The advice settings of the Tenant and its risk questionnaire: the page, the form of a new version and the page of one version. The tenant detail has a button "Advice" beside "Due diligence". See [back-office-advice.md](back-office-advice.md) (BO-A1 to BO-A16; accepted and landed 2026-12-23) |
 | `/tenants/{id}/advice/disclosure-statement/new` and `/tenants/{id}/advice/disclosure-statement/versions/{number}` | SystemAdmin | The form of a new version of the firm's disclosure statement, and the page of one version. The statement and the disclosure setting are the group Disclosure of the page Advice. See [back-office-disclosure.md](back-office-disclosure.md) (BO-DS1 to BO-DS18; accepted and landed 2026-12-24) |
 | `/reports` | SystemAdmin | Platform catalog. `GET /reports/catalog`. Set IsActive and AllowedTriggers |
@@ -345,7 +345,7 @@ Field rules: [valuation-run.md](../features/valuation-run.md). The tenant config
 
 | ID | Behaviour |
 | --- | --- |
-| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has six columns more ([back-office-managed-funds.md](back-office-managed-funds.md) BO-F8; accepted 2026-12-27). |
+| BO34 | `/tenants/{id}/config` gains a "Valuation runs" section: the newest ten runs from `GET /valuation-runs?tenantId=` with Through, Trigger (Scheduled "Daily run", Manual "Run by the platform team"), Accounts, Failed (in red when above 0), Days stored and Incomplete. For a Tenant that has a managed fund the table has six columns more ([back-office-managed-funds.md](back-office-managed-funds.md) BO-F8; accepted and landed 2026-12-27). |
 | BO35 | A "Run through a date" form in that section: a through date (default the last final day: today minus two days, UTC) and Run, which posts `POST /valuation-runs` and reloads the table. A 400 `errors.ThroughDate` is shown at the date. Under the form: "Runs every day by itself. Use this after a missed run. A day already stored is never valued again, and the last two days cannot be stored yet." |
 
 ---
@@ -407,7 +407,7 @@ Accepted 2026-12-17, landed 2026-12-17. Field rules: [compliance-role.md](../fea
 
 ### Managed funds
 
-Accepted 2026-12-27. Field rules: [managed-funds](../features/managed-funds.md) R17 and R18 and [fund-charges](../features/fund-charges.md) R22. The configuration page gains the sections "Managed funds" and "Firm bank accounts", a fund gets a page, and the ledger pages and the Instruments pages show an account and a unit of a fund. The routes, the field bindings and the acceptance (BO-F1 to BO-F13) are in [back-office-managed-funds.md](back-office-managed-funds.md).
+Accepted and landed 2026-12-27. Field rules: [managed-funds](../features/managed-funds.md) R17 and R18 and [fund-charges](../features/fund-charges.md) R22. The configuration page gains the sections "Managed funds" and "Firm bank accounts", a fund gets a page, and the ledger pages and the Instruments pages show an account and a unit of a fund. The routes, the field bindings and the acceptance (BO-F1 to BO-F13) are in [back-office-managed-funds.md](back-office-managed-funds.md).
 
 ---
 
@@ -467,4 +467,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [back-office-advice.md](back-office-advice.md) | The row above landed as written. No other row changed |
 | 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | Routes: the form of a new version of the disclosure statement and the page of a version. Accepted, not landed |
 | 2026-12-24 | [back-office-disclosure.md](back-office-disclosure.md) | The row above landed as written. No other row changed |
-| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | Routes: the page of a fund. A section "Managed funds" that points there. BO34: the columns of a run that are about funds. Accepted, not landed |
+| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | Routes: the page of a fund. A section "Managed funds" that points there. BO34: the columns of a run that are about funds. Accepted, landed 2026-12-27 |

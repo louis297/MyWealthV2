@@ -42,7 +42,7 @@ The tabs **Dealing** and **Charges** of the page of a fund are the cuts [adviser
 
 It needs **two server changes**, in "Server part": the prefix `/managed-funds` on the allow-list of this portal's BFF, and a managed fund in the rich seed, with the standing accounts of the simulator it needs. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-27), not landed. The eighteen points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed.
+**Status is `accepted`** (2026-12-27), landed 2026-12-27. The eighteen points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. What building it found is in "Found while building".
 
 Nothing on a page of this cut says that a fund is registered, that the firm is licensed, that a fund is a PIE, or that a price or a register meets the law (roadmap P9). A page says what the platform worked out and what a person did.
 
@@ -148,7 +148,7 @@ Every call under `/managed-funds` needs the BFF prefix of "Server part". No call
 ## Dates, amounts and words
 
 - Every date of a fund is a UTC date, and a page says so once, under the header: "Every date on this page is a UTC date." A time is shown as the portal shows any instant ([frontend-conventions.md](frontend-conventions.md)).
-- An amount of a fund is shown in its base currency with the decimal places of that currency. A unit price is shown with the `priceDecimals` of its record, and with the decimals it has where a page has no record (the last price on the list). A number of units is shown with the decimals it has, at least 4. Nothing is rounded again by the portal, and the portal works out no price, no value and no number of units.
+- An amount of a fund is shown in its base currency with the decimal places of that currency. A unit price is shown with the `priceDecimals` of its record, and with the decimals it has, at least 4, where a page has no record (the last price on the list). A number of units is shown with the decimals it has, at least 4. Nothing is rounded again by the portal, and the portal works out no price, no value and no number of units.
 - The words are those of the glossary: **managed fund** or **fund**, **fund account**, **net asset value** (never "NAV" on a page), **fund valuation**, **unit**, **unit price**, **unit register**, **unit holder**, **pricing day**, **launch price**. "Funds" for money is on no page of this cut.
 
 | Value | Shown as |
@@ -359,7 +359,7 @@ Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /managed-fund
 
 [rich-demo-seed.md](../features/rich-demo-seed.md) gains a rule, and [rich-seed-outside-development.md](../features/rich-seed-outside-development.md) R19 gains four standing accounts to check. On a full run the firm of the seed gets one managed fund with a past, unit holders, a price for every pricing day of its past, a management fee, and work in progress. Every name is invented and says that it is an example.
 
-**The simulator.** Four standing accounts more, in the AppHost and in `deploy/compose.yml`, beside the accounts of the demo Tenant: the bank accounts `SIM-DEMO-FUND-NZD` and `SIM-DEMO-FUND-USD`, and the custodian accounts `SIM-DEMO-FUND-CUSTODY-NZD` and `SIM-DEMO-FUND-CUSTODY-USD`. They open empty. The simulator side of the seed writes nothing on them. The platform side checks before its first write that it will not write a fund whose bank accounts the configuration of the simulator lacks: this is the check of rich-seed-outside-development R19, made by the simulator side for the four accounts too.
+**The simulator.** Four standing accounts more, in the AppHost and in `deploy/compose.yml`, beside the accounts of the demo Tenant: the bank accounts `SIM-DEMO-FUND-NZD` and `SIM-DEMO-FUND-USD`, and the custodian accounts `SIM-DEMO-FUND-CUSTODY-NZD` and `SIM-DEMO-FUND-CUSTODY-USD`. They open empty. The simulator side of the seed writes nothing on them. The simulator side checks before its first write that its configuration has the four accounts, beside those it writes on: this is the check of rich-seed-outside-development R19.
 
 **The past, as rows** (rich-demo-seed R20: the past of a Custodial account cannot be written through a flow, and `POST /managed-funds` takes no start day in the past). The step is `RichSeedManagedFund`, after the disclosure of R42, when it is known which accounts follow a portfolio, and before the firm work, the runs of R30 and the close of R26. The firm work reconciles the bank accounts and the accounts at the custodian of the fund too:
 
@@ -455,10 +455,9 @@ The portal tests of `src/AdviserPortal` are the executable form of the rows.
 | FU30 | `app/complianceOfficer.test.tsx` |
 | FU31, FU32 | `features/managedFunds/managedFundWords.test.ts`, which reads the sources of the feature |
 | FU33–FU35 | `features/accounts/FundAccountPage.test.tsx` |
-| FU36, FU37 | The tests of the pages named, each with a row of a fund account |
-| FU38–FU40 | The tests of `features/tradeSettlements`, `bankReconciliations`, `custodianReconciliations`, `statementLines`, `custodyMovements` and `reports`, each with a row of a fund |
+| FU36–FU40 | `features/managedFunds/FundRows.test.tsx`, which opens each page named with a row of a fund, and the tests of `statementLines`, `custodyMovements` and `reports` |
 | FU41 | `features/ledgerCheck/LedgerCheckPage.test.tsx` |
-| FU42 | Functional and integration tests: "Server part" |
+| FU42 | `Bff/BffApiTests`; `RichSeed/RichSeedManagedFundChecks`, which `RichSeedWholeRunTests` and `ShowcaseSeed/ShowcaseSeedWholeRunTests` call; `Simulator.Tests/Seeding/SimulatorRichSeedTests` |
 
 The cut touches code that features share (`src/app`, `src/layouts`), so `npm test` runs before each commit of those parts. What the server decides is not proved here: a price, a hold reason, what `allowed` names, who may approve.
 
@@ -503,7 +502,7 @@ Read from the code on 2026-12-27, before the build. Each changed a sentence abov
 
 ### Found while writing
 
-- **One row of a fund breaks a page today.** The portal has no error boundary, and the Trade settlements pages, the six pages of the two reconciliations and the forms of the two reconciliation reports read a field of `clientMoneyAccount` or `safekeepingAccount`, which is `null` on a row of a fund. Read from the code, not reproduced. No seed opens a fund, so it happens only after a person opens one through the API. FU38 and FU40 are the fix, and they are built before the rich seed gets its fund.
+- **One row of a fund broke a page before this cut.** The portal has no error boundary, and the Trade settlements pages, the six pages of the two reconciliations and the forms of the two reconciliation reports read a field of `clientMoneyAccount` or `safekeepingAccount`, which is `null` on a row of a fund. Read from the code; the failing tests of FU38 reproduced it. FU38 and FU40 are the fix, and they were built before the rich seed got its fund.
 - **Other pages link to `/customers/null`** for a fund account, or ask for a Customer with the id `null`: the account page, the Transactions list and the legs of a Transaction, Place order, the Orders list and the page of an order (FU33, FU36).
 - **The ledger check page cannot say what differs.** With a difference of a unit register and nothing else, `agrees` is `false` and the page names no cause (fund-units §11). FU41.
 - **The Adviser Portal has no page of an Instrument.** A unit is shown where an Instrument is listed, in the selects of the forms. A form that names a unit gets the refusal of fund-units R6 as it gets any 400. The pages of the catalog are the Back Office's.
@@ -511,6 +510,18 @@ Read from the code on 2026-12-27, before the build. Each changed a sentence abov
 - **Seven tabs is the limit.** Point 3.
 - **The seeded past has no money between the two pools.** The seed writes the units and the fund's cash as rows and no bank line (S2, step 8), so the bank reconciliations of the seed differ by it from the first day, as they differ by the history of the Custodial accounts today.
 - **A fund account still gets the read of its performance** on the server (managed-funds R14). The portal does not call it.
+
+### Found while building
+
+- **A page keeps to what the server takes.** After a 409 on the details of a fund the form starts again from the fund as it is now. The form of a settings row, or of the units, opened on a fund that is Closed, or that has or lacks a unit, goes back to its tab.
+- **"What comes next" is not shown for a Closed fund**, and "Day before" is not shown on the start day. A list with a filter that finds nothing says "No day matches these filters." or "No pricing day matches these filters."
+- **The Dashboard line is left out while no price is held** and reads "Not loaded" when its call failed, as the other lines do.
+- **The link to `/ledger-check` in a hold reason is for a TenantAdmin only**: the page is not a ComplianceOfficer's.
+- **The list of unit prices has a column "Why it was held".** There `PriceMove` reads "The price moved more than the limit.", because the list item has no limit; the page of the price names both figures.
+- **The page of a settlement of a fund's trades says "Bank account"** where that of a Customer's trades says "Trust account". The overviews of the reconciliations are put in the order of the pools by the portal. The history and a schedule name a fund's account only.
+- **A fund's bank receipt offers less.** The match-by-hand form lists the Open accounts of that fund in the currency and has no "To a dividend". A line matched with the method `Interest` has no "Undo match".
+- **FU36 holds for the list of adjustment requests too.** Withdraw, Transfer, Transfer securities and the closure page, opened by address on a fund account, say that the page is for the account of a Customer and send no read.
+- **The table of pricing settings wraps its words, so that "Edit" and "Remove" stay in view at 1280 pixels.** At 800 and 390 pixels a table scrolls sideways in its card, as every table of the portal.
 
 ---
 
@@ -559,3 +570,4 @@ What changed in this file after it was written. The text of each change is in gi
 | --- | --- |
 | 2026-12-27 | Written, for review. Eighteen points wait for confirmation |
 | 2026-12-27 | Accepted. The eighteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: S2 writes dealt applications and a completed settlement, its start day, the order of the close and the runs, the accounts of the unit holders; FU37 and FU38 as the pages are. Not landed |
+| 2026-12-27 | Landed. "Found while building" added; "Tests" names where the tests are. The words of a last price with no record, and which side of the seed checks the four accounts, corrected |

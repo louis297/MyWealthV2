@@ -686,7 +686,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-The rate, the expenses, the accruals and the payments are [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md), and the firm bank account is [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), both accepted 2026-12-27. What follows is what this slice did.
+The rate, the expenses, the accruals and the payments are [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md), and the firm bank account is [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), both accepted and landed 2026-12-27. What follows is what this slice did.
 
 None in this slice. The pages for the rate, the expenses and their approval, the accruals, the payments and the firm bank account are MF6 (roadmap MF6). The routes of this slice are called from Scalar and from tests.
 
@@ -902,4 +902,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-26 | Written, for review. Twenty-nine points wait for confirmation |
 | 2026-12-26 | Accepted. The twenty-nine points of §11 confirmed as recommended, Q13 and Q14 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: the decimals of `averageBase` in §8.1, the counts of a run in R24, and what R32 says of the rates and the `amounts` |
 | 2026-12-26 | Landed. "Found while building" added to §11. R26, R33 and §8.2 say what was built. §10 says what is tested and §13 where; the test plan and the suggested commits they held are gone |
-| 2026-12-27 | [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md), [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) accepted: §9, the pages. No rule changed. Accepted, not landed |
+| 2026-12-27 | [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md), [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) accepted: §9, the pages. No rule changed. Accepted, landed 2026-12-27 |

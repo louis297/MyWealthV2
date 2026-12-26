@@ -31,7 +31,7 @@ It adds the tab **Charges** of the page of a fund, with the management fee rate 
 
 It needs **no server change**. Its routes are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 puts on the allow-list of the BFF. The seeded rate and expenses are in its S2.
 
-**Status is `accepted`** (2026-12-27), not landed. The nine points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), and may be built before or after [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md).
+**Status is `accepted`** (2026-12-27), landed 2026-12-27. The nine points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. What building it found is in "Found while building". It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), and may be built before or after [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md).
 
 Nothing on a page of this cut says that a fee is fair, reasonable or allowed by a governing document, or that the "fund charges" of a page are those of a fund update (fund-charges R3; roadmap P9). A page says what was accrued, on which base and at which rate, and what was paid.
 
@@ -145,7 +145,7 @@ The form of a rate: From (a date after today) and Rate in percent a year (0 to 1
 
 The form of an expense: Name; Amount in the base currency; From (a date after today) and To (at most 366 days from the first to the last); Memo, optional. "Save" sends the whole body, with `rowVersion` on a change. A 400 is shown at its field.
 
-**The page of an expense** shows its fields; "Entered by <enteredBy.name>, <enteredAt>"; "Approved by <approvedBy.name>, <approvedAt>" when it is; "Stopped after <stopped.lastDay> by <stopped.by.name>, <stopped.at>: <stopped.reason>" when it was; the three amounts; the link "Its accruals", which opens the page of the accruals with this expense; and its payments, a table of `GET F/fund-charge-payments?fundExpenseId=`. Actions, for a TenantAdmin:
+**The page of an expense** shows its fields; "Entered by <enteredBy.name>, <enteredAt>"; "Approved by <approvedBy.name>, <approvedAt>" when it is; "Stopped after <stopped.lastDay> by <stopped.by.name>, <stopped.at>: <stopped.reason>" when it was; the three amounts; the link "Its accruals", which opens the page of the accruals with this expense; and its payments, a table of `GET F/fund-charge-payments?fundExpenseId=`. Actions, for a TenantAdmin of an Open fund:
 
 | Action | Shown when | What it does |
 | --- | --- | --- |
@@ -220,7 +220,7 @@ A table from the list call: Charge ("Management fee", or the name of the expense
 | FC11–FC13 | `features/fundCharges/FundChargePayments.test.tsx`, `FundChargePaymentPage.test.tsx` |
 | FC14 | `features/fundCharges/FundChargeAccrualsPage.test.tsx` |
 | FC15, FC17 | `features/managedFunds/ManagedFundOverview.test.tsx`, `FundValuationPage.test.tsx` |
-| FC16 | `app/complianceOfficer.test.tsx` |
+| FC16 | `app/complianceOfficer.test.tsx`, `app/router.test.tsx`, `features/session/session.test.ts` |
 | FC18, FC19 | `features/transactions/TransactionDetailPage.test.tsx`; the tests of `statementLines` |
 | FC20 | `features/fundCharges/fundChargeWords.test.ts`, which reads the sources of the feature |
 
@@ -250,6 +250,13 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 - **`payableAmount` of an expense and the payable of its line can differ.** The first takes off every payment, also one that waits; the second counts a payment once it is paid (fund-charges §11). The page shows each where the server gives it and adds no sentence.
 - **A stop keeps the first last day in `to`.** The table shows "<from> to <lastDay>, of <to>".
 - **The section Fund charge and the advisory fee section of a Transaction never meet**: `Management` and `FundExpense` are on a fund account only, and `Advisory` on an account of a Customer only (fund-charges R30).
+
+### Found while building
+
+- **The server refuses every write on a charge of a Closed fund**, so the actions on an expense and on a payment are shown for an Open fund only. A form opened on a Closed fund goes to the tab; the form of a rate that is in effect goes to the tab, and that of an approved expense to its page.
+- **Saving an expense opens its page.** Saving a rate, and removing a rate or an expense, opens the tab.
+- **The filter and the page of the expenses and of the accruals are in the address**; "Show paid" and the page of the payments are not. The filter of the accruals lists the first 100 expenses. With a filter that finds nothing: "No expense has this status." and "No accrual is in this filter."
+- **On a Transaction, the fund and the payment are text for a role that cannot open a fund.**
 
 ---
 
@@ -285,3 +292,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | --- | --- |
 | 2026-12-27 | Written, for review. Nine points wait for confirmation |
 | 2026-12-27 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
+| 2026-12-27 | Landed. "Found while building" added. The actions on an expense and on a payment are for an Open fund only |

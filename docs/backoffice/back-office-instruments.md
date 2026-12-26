@@ -193,4 +193,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-27 | [instrument-tax-attributes.md](../features/instrument-tax-attributes.md) | Backend prerequisites, Current slice, List, Detail, Tax attributes (BO-I9 to BO-I12) |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | Backend prerequisites, Current slice, List, Detail, Asset categories (BO-I13 to BO-I16). Accepted, not landed |
 | 2026-12-23 | [portfolio-purpose.md](../features/portfolio-purpose.md) | The row above landed as written. No rule changed |
-| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | List, Detail: a unit of a managed fund, with its fund in the place of the market data connection and no change, Disable or Enable (its BO-F12). Accepted, not landed |
+| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | List, Detail: a unit of a managed fund, with its fund in the place of the market data connection and no change, Disable or Enable (its BO-F12). Accepted, landed 2026-12-27 |

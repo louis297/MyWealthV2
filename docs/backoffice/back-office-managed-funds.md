@@ -29,7 +29,7 @@ It adds, on the configuration page of a Tenant, the sections **Managed funds** a
 
 It needs **no server change**. The Back Office calls `webapi` itself with the SystemAdmin's token, so no allow-list changes.
 
-**Status is `accepted`** (2026-12-27), not landed. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It can be built at any time: every route it calls has landed. A firm cannot open an account of a fund before a SystemAdmin has recorded the fund's bank account (managed-funds R12), so this cut is what makes a fund usable without Scalar.
+**Status is `accepted`** (2026-12-27), landed 2026-12-27. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. What building it found is in "Found while building". It can be built at any time: every route it calls has landed. A firm cannot open an account of a fund before a SystemAdmin has recorded the fund's bank account (managed-funds R12), so this cut is what makes a fund usable without Scalar.
 
 ---
 
@@ -95,7 +95,7 @@ On `/tenants/{id}/config`, after "Safekeeping accounts". A table from the list c
 
 ### The section Firm bank accounts
 
-On `/tenants/{id}/config`, after "Client money accounts". A table from the list call: Currency, Bank, Account name, Account number, Active, with Disable or Enable. "Add firm bank account": currency, bank name, account name, account number. No connection and no feed. Over the table: "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it." A 400 is shown at its field. With none, and a fund in the section Managed funds: "This firm has a managed fund and no firm bank account. A fund charge cannot be paid until one is recorded."
+On `/tenants/{id}/config`, after "Client money accounts". A table from the list call: Currency, Bank, Account name, Account number, Active, with Disable or Enable. "Add firm bank account": currency, bank name, account name, account number. No connection and no feed. Over the table: "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it." A 400 is shown at its field. With no active one, and a fund in the section Managed funds, Open or Closed: "This firm has a managed fund and no firm bank account. A fund charge cannot be paid until one is recorded."
 
 ### Valuation runs
 
@@ -150,7 +150,16 @@ An Instrument whose `managedFundId` is not `null` is a unit:
 
 ## Tests
 
-The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the executable form of the rows, as for the pages that exist. BO-F10 is written first, with a ledger check that has an account of a fund: it is a fault of today ("Found while writing").
+The Back Office tests of `tests/Application.FunctionalTests/BackOffice` are the executable form of the rows, as for the pages that exist. BO-F10 was written first: it was a fault of the pages of that day ("Found while writing").
+
+| What | Where |
+| --- | --- |
+| The pages as they are drawn first | `BackOfficeManagedFundTests` |
+| The calls of the Back Office to the routes | `BackOfficeManagedFundApiTests` |
+| The words, and where a refusal is shown | `ManagedFundTextTests`, `LedgerTextTests`, `FundAccountRefusalTests` |
+| The result of a repair | `LedgerRepairTests`, which draws the page as a live one with `LivePage` |
+
+Two things are not driven by a test: choosing another value in a select, and the press of "Repair". The pages were not looked at in a browser.
 
 What the server decides is not proved here: the uniqueness of an account number, the one active account in a currency, the counts of a run.
 
@@ -175,10 +184,17 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 ### Found while writing
 
-- **The ledger pages of the Back Office would fail on an account of a fund.** Their model declares the Customer of an account as an id that is never `null`, and the server sends `null` for a fund account (managed-funds R15). The read would throw while the page loads, on the Ledger check page, in the result of a repair, in the list of the ledger replay records and on the page of one. Read from the code, not reproduced. No seed opens a fund, so it happens only once a person opens a fund and an account of it through the API. BO-F10 is the fix; the code is not changed by this docs task.
+- **The ledger pages of the Back Office would fail on an account of a fund.** Their model declares the Customer of an account as an id that is never `null`, and the server sends `null` for a fund account (managed-funds R15). The read would throw while the page loads, on the Ledger check page, in the result of a repair, in the list of the ledger replay records and on the page of one. The failing tests of BO-F10 reproduced it, as a `JsonException` on `customerId`. BO-F10 is the fix.
 - **The configuration page has no page of one valuation run.** The counts of a run are columns of the table of the newest ten.
 - **A fund bank account needs an account at the bank connection.** With the simulator, the account number must be a standing account of its configuration, or the bank answers that it does not know the account and the statement feed fails. The Statement column shows that state as it does for a client money account.
 - **A firm bank account is an account the simulator does not hold**, so a payment to it adds the debit line on the fund's bank account and nothing else (fund-charges §9.1).
+
+### Found while building
+
+- **The number of unit registers is always in the line of what was checked**, also when it is 0. With a difference of a register only, the heading of the holdings that differ is still shown, with nothing under it.
+- **For a Closed fund only the two "Add" forms are hidden.** Disable and Enable stay: the server answers them.
+- **The accounts of a fund of another Tenant are not asked for**: the page stops at its sentence.
+- **Words that the rows do not give**: "Not priced yet", "Not dealt yet", "This fund has no account.", "No firm bank accounts.", "No fund bank accounts." and "No fund safekeeping accounts."
 
 ---
 
@@ -212,3 +228,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | --- | --- |
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
 | 2026-12-27 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: BO-F2 shows a sentence in the place of a not-found page. Not landed |
+| 2026-12-27 | Landed. "Found while building" added, and "Tests" names where they are |

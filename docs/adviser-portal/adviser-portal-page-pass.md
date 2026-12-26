@@ -103,7 +103,7 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 
 ### Managed funds
 
-Accepted 2026-12-27 ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md)).
+Accepted and landed 2026-12-27 ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md), [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md)).
 
 | List | Status | Word | Tone |
 | --- | --- | --- | --- |

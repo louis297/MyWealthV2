@@ -27,7 +27,7 @@ It adds, on the page of an account held on the platform: the name of the fund an
 
 It needs **one server change of its own**, in "Server part": the prefixes `/dealing-funds` and `/dealing-instructions` on the allow-list of this portal's BFF, for `GET` only. It also reads `settled`, `rejectedReason` and `documents` on an item of the list of instructions, which [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) S2 adds. No route, table, permission or problem code.
 
-**Status is `accepted`** (2026-12-27), not landed. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It can be built once [fund-dealing.md](../features/fund-dealing.md) has landed, which it has; it needs no page of the Adviser Portal.
+**Status is `accepted`** (2026-12-27), landed 2026-12-27. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. What building it found is in "Found while building". It can be built once [fund-dealing.md](../features/fund-dealing.md) has landed, which it has; it needs no page of the Adviser Portal.
 
 The portal stays read only (roadmap P10; custodial-roadmap D6). A Customer enters and cancels nothing. No page says that a fund is registered or that a document is the one a regulation asks for (roadmap P9), and no page shows a price for a day whose price is not published.
 
@@ -66,7 +66,7 @@ No route is added. `/accounts/:id` gains the three things of "Current slice", fo
 | Call | When | Notes |
 | --- | --- | --- |
 | `GET /dealing-funds?pageSize=100` | The page of an account held on the platform that has at least one holding | Self only by the token: the Open funds of the Customer's firm that have a unit. Needs the BFF prefix of "Server part" |
-| `GET /dealing-instructions?accountId=&pageSize=20` | The same page | The Customer's own instructions of the account, newest first. Needs the BFF prefix |
+| `GET /dealing-instructions?accountId=&pageSize=20` | The page of an account held on the platform, also with no holding | The Customer's own instructions of the account, newest first. Needs the BFF prefix |
 | `GET /accounts/{id}`, `GET /accounts/{id}/holdings`, `GET /transactions?accountId=` | As today | `reservedUnits` on the account item; `unitDealing` on a transaction item |
 | `GET /reports/executions/{executionId}/download` | "Unit confirmation" | As a trade confirmation (C100) |
 
@@ -207,6 +207,13 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 - **A holding of units of a fund that is not in the read is drawn as any holding.** That cannot happen for an Open account with units: a fund with units on issue cannot be closed (fund-dealing R36).
 - **The holdings table of this portal shows no price for any Instrument.** A unit gets one line because its price is the platform's own and is published at no cost; the price of any other holding stays on "Value on a day".
 
+### Found while building
+
+- **C151 has no failing run**: the page already kept its other sections when a read failed. The test was proved by breaking the page in five ways.
+- **`GET /dealing-instructions` is read for every account held on the platform**, also one that holds no unit: an application that waits is on an account with none.
+- **The badges**: a waiting instruction has the tone of progress, a done one that of done, one not carried out that of failed, a cancelled one none. The name of the fund is on a second line under the kind.
+- **Three faults of layout were found in the browser look and fixed.** The look was made with the calls answered from fixtures; nothing ran against a real server.
+
 ---
 
 ## Still open
@@ -238,3 +245,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | --- | --- |
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
 | 2026-12-27 | Accepted. The seven points confirmed as recommended, Q19 of the roadmap as this file writes it; "Changes to other docs" made. "Found at acceptance" added: the three fields of the list, and the folder of the tests. Not landed |
+| 2026-12-27 | Landed. "Found while building" added. Three sentences corrected: the newest 20 instructions, the decimals of a unit price, and the money of a redemption that has not arrived |

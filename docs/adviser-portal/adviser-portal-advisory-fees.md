@@ -575,4 +575,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The advisory fee of an account: the status of a charge is a status badge with its tone |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The implementation note on the transactions list: an advisory fee collection reads "fee -400.00 NZD" in the Cash column |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | The Fees page tabs, FA15: Advisory fee runs is a third tab, and the button goes. The "Advisory fee" section and the advisory fee of an account, FA19–FA21: the section is the summary of the tab Advisory fee of the account page, and the link "Charges and daily amounts" goes |
-| 2026-12-27 | [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) | The fee leg of a Transaction reads "Advisory fee" for `Advisory` (its FC18). Accepted, not landed |
+| 2026-12-27 | [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) | The fee leg of a Transaction reads "Advisory fee" for `Advisory` (its FC18). Accepted, landed 2026-12-27 |

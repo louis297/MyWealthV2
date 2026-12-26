@@ -92,7 +92,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
 - Advice: a nav item and a read-only page with what the Customer told the firm, their risk profile and the advice they were given, with the pages of one assessment, one advice record and one version of the fact find; and on the page of an account one line that names the portfolio and the advice it follows ([customer-portal-advice.md](customer-portal-advice.md); accepted and landed 2026-12-23). See [Advice](#advice).
 - Disclosure: a fourth section of the page Advice, "What the firm told you about itself", and a read-only page of each time the Customer was given disclosure ([customer-portal-disclosure.md](customer-portal-disclosure.md); accepted and landed 2026-12-24).
-- Units of a managed fund, on the page of an account held on the platform: the fund and its last published price on a holding of units, the Customer's applications and redemptions, and the activity rows of an issue and a redemption with the Unit Confirmation ([customer-portal-fund-units.md](customer-portal-fund-units.md); accepted 2026-12-27).
+- Units of a managed fund, on the page of an account held on the platform: the fund and its last published price on a holding of units, the Customer's applications and redemptions, and the activity rows of an issue and a redemption with the Unit Confirmation ([customer-portal-fund-units.md](customer-portal-fund-units.md); accepted and landed 2026-12-27).
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
 - The look of the portal: theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. See [Look](#look).
 
@@ -178,7 +178,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/cash-balance` | Account detail | Own account or 404. |
 | `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
-| `GET /dealing-funds?pageSize=100`, `GET /dealing-instructions?accountId=&pageSize=20` | Account detail, an account held on the platform; the first when it has a holding | The names and the last prices of the funds of the firm, and the Customer's own applications and redemptions ([customer-portal-fund-units.md](customer-portal-fund-units.md); accepted 2026-12-27). A failed read leaves the page as it is without them. |
+| `GET /dealing-funds?pageSize=100`, `GET /dealing-instructions?accountId=&pageSize=20` | Account detail, an account held on the platform; the first when it has a holding | The names and the last prices of the funds of the firm, and the Customer's own applications and redemptions ([customer-portal-fund-units.md](customer-portal-fund-units.md); accepted and landed 2026-12-27). A failed read leaves the page as it is without them. |
 | `GET /accounts/{id}/advisory-fee-schedule` | Account detail, an Open account held on the platform that is not being closed | Own account or 404. The rates now and later (C62). |
 | `GET /accounts/{id}/advisory-fee-charges?page=&pageSize=12` | Account detail, an account held on the platform whose `advisoryFeeAccruedThrough` is set | Own account or 404. The charges (C64). |
 | `GET /accounts/{id}/closures/{closureId}` | Account detail, an account whose item has a `closure` that is `InProgress` or `Completed` | Own account or 404. The advisory fee a closure took and waived (C66). |
@@ -558,7 +558,7 @@ Page scope, field bindings, the Customer's words and the acceptance (C108–C124
 
 ### Units of a managed fund
 
-Page scope, field bindings, the Customer's words and the acceptance (C140–C152): [customer-portal-fund-units.md](customer-portal-fund-units.md) (managed fund roadmap MF6), accepted 2026-12-27. Field rules: [fund-dealing](../features/fund-dealing.md) R41 to R43 and [fund-units](../features/fund-units.md). On the page of an account held on the platform; C34 and C100 stay as they are for a fill, and the rows of units are beside them.
+Page scope, field bindings, the Customer's words and the acceptance (C140–C152): [customer-portal-fund-units.md](customer-portal-fund-units.md) (managed fund roadmap MF6), accepted and landed 2026-12-27. Field rules: [fund-dealing](../features/fund-dealing.md) R41 to R43 and [fund-units](../features/fund-units.md). On the page of an account held on the platform; C34 and C100 stay as they are for a fill, and the rows of units are beside them.
 
 ### Look
 
@@ -625,4 +625,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-23 | [customer-portal-advice.md](customer-portal-advice.md) | The row above landed as written. No other row changed |
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | Current slice, Routes: the route of a disclosure line and the fourth section of `/advice`. API calls used by the portal: the two reads. Acceptance: the section Advice points to C127–C139. Accepted, not landed |
 | 2026-12-24 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | The row above landed as written. No other row changed |
-| 2026-12-27 | [customer-portal-fund-units.md](customer-portal-fund-units.md) | Current slice, API calls, Acceptance: what the page of an account shows of units, and the section that points to C140–C152. Accepted, not landed |
+| 2026-12-27 | [customer-portal-fund-units.md](customer-portal-fund-units.md) | Current slice, API calls, Acceptance: what the page of an account shows of units, and the section that points to C140–C152. Accepted, landed 2026-12-27 |

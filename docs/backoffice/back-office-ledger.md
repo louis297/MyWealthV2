@@ -392,4 +392,4 @@ What changed in this file after it was accepted. The text of each change is in g
 
 | Date | With | Change |
 | --- | --- | --- |
-| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | An account of a managed fund on the four pages, named with its fund; on the Ledger check page the unit registers checked and those that differ (its BO-F10, BO-F11). Accepted, not landed |
+| 2026-12-27 | [back-office-managed-funds.md](back-office-managed-funds.md) | An account of a managed fund on the four pages, named with its fund; on the Ledger check page the unit registers checked and those that differ (its BO-F10, BO-F11). Accepted, landed 2026-12-27 |

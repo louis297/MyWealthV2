@@ -32,9 +32,9 @@ Portal cut for dealing in the units of a managed fund. It is the second of the f
 
 It adds the forms that enter an application and a redemption for a Custodial account of a Customer, with an estimate of the units or the money; the nav item **Unit dealing** with the instructions in the caller's scope; the page of one instruction with its cancel and its Unit Confirmation; the instructions that wait on the page of an account; the tab **Dealing** of the page of a fund, with the dealing settlements and "Pay"; and the unit dealing detail on the page of a Transaction.
 
-It needs **two server changes**, in "Server part": the prefixes `/dealing-instructions` and `/dealing-funds` on the allow-list of this portal's BFF, and three fields more on an item of the list of instructions. No route, table, permission or problem code. The seeded instructions are in [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S2.
+It needs **three server changes**, in "Server part": the prefixes `/dealing-instructions` and `/dealing-funds` on the allow-list of this portal's BFF, three fields more on an item of the list of instructions, and one on a statement line. No route, table, permission or problem code. The seeded instructions are in [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S2.
 
-**Status is `accepted`** (2026-12-27), not landed. The eleven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), whose page of a fund it adds a tab to.
+**Status is `accepted`** (2026-12-27), landed 2026-12-27. The eleven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. What building it found is in "Found while building". It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), whose page of a fund it adds a tab to.
 
 Nothing on a page of this cut gives a price that an instruction will be dealt at. A page shows the last published price, says that it is the last, and says that the price of the pricing day is not known (roadmap P3). No page says "order", "buy" or "sell" of a unit (fund-dealing R3).
 
@@ -130,7 +130,7 @@ An Adviser is sent no call under `/managed-funds`: what an Adviser reads of a fu
 | `direction`: `Applications`, `Redemptions` | "Applications: the client money account pays the fund", "Redemptions: the fund pays the client money account" |
 | Status of a settlement: `AwaitingCash`, `AwaitingPayment`, `AwaitingReceipt`, `PaymentFailed`, `Completed` | "Waiting for cash in the fund", "Payment sent to the bank", "Paid, not yet received", "Payment failed", "Completed" |
 | `failure`: `NoBankAccount`, `PaymentRejected`, `PaymentReturned` | "A bank account is missing", "The bank rejected the payment", "The payment came back" |
-| Statement line method `DealingSettlement`; reason `SettlementMismatch` on a line whose reference starts with `DS-` | "Dealing settlement"; "The amount is not that of the dealing settlement it names" |
+| Statement line method `DealingSettlement`; reason `SettlementMismatch` on a line whose reference starts with `DS-` | "Dealing settlement"; "The amount is not that of the dealing settlement it names". An item of a bank reconciliation carries no reference and reads "Does not match the settlement it names" |
 | Bank reconciliation item `UnitDealingUnsettled` | "Units dealt, money not yet moved" |
 
 A settlement that is `AwaitingCash` or `PaymentFailed` has the tone of something that waits for a person. A waiting instruction is plain text: nothing of it waits for a person.
@@ -187,7 +187,7 @@ An account that follows a portfolio shows "Apply for units" disabled with "An ac
 - When `firstPricingDay` is not the `pricingDay`: "First set for <firstPricingDay>. That day had no price, so the instruction moved on. Its cut-off has passed."
 - A `Waiting` one: "It waits for the price of <pricingDay>, which is worked out after that day." For a person who may write, "Cancel" while `canCancel` is `true`; it asks once and sends the cancel with `rowVersion`. With `canCancel` `false`: "The cut-off has passed, so it cannot be cancelled."
 - A `Dealt` one: Units, Price per unit, Amount, Dealt (`dealtAt`), "This redemption took all the units of the account." when `allUnits` is `true`, the link "Transaction", and for a TenantAdmin and a ComplianceOfficer the link "Dealing settlement". For a redemption that is not `settled`: "The fund has not paid this money into the client money account yet. It can buy, and cannot be withdrawn."
-- **Unit confirmation.** When `documents.confirmation.status` is `Succeeded`: the link "Unit confirmation", which downloads the file. `Failed`: "The unit confirmation could not be made." Any other status, or `null` on a `Dealt` instruction: "The unit confirmation is being made." or nothing when the report is not granted, as the trade documents of an order say it.
+- **Unit confirmation.** When `documents.confirmation.status` is `Succeeded`: the link "Unit confirmation", which downloads the file. `Failed`: "The unit confirmation could not be made." Any other status: "The unit confirmation is being made." `null`: nothing, as the trade documents of an order say it. The report is granted to a ComplianceOfficer too, who sees and downloads it.
 - A `Cancelled` one: "Cancelled by <cancelledBy.name>, <cancelledAt>". A `Rejected` one: the words of its reason, and "Nothing was booked."
 
 ## The instructions that wait, on an account
@@ -280,7 +280,7 @@ Test, in `DealingBankLineTests`: the line that paid the applications of a day, o
 | UD27 | On the page of a fund valuation, a line of the two dealing kinds shows its pricing day and links to its settlement. |
 | UD28 | A bank receipt with `dealingSettlementId` links to the settlement. A bank reconciliation shows the words of `UnitDealingUnsettled` and the open dealing settlements of a run. |
 | UD29 | No page of this cut holds the words "order", "buy" or "sell" about a unit, and none shows a price for a pricing day that is not `Published`. |
-| UD30 | Server part S1 and S2. |
+| UD30 | Server part S1, S2 and S3. |
 
 ---
 
@@ -295,11 +295,11 @@ Test, in `DealingBankLineTests`: the line that paid the applications of a day, o
 | UD14–UD18 | `features/unitDealing/DealingInstructionPage.test.tsx` |
 | UD19 | `features/accounts/AccountOverview.test.tsx` |
 | UD20–UD23 | `features/managedFunds/FundDealingTab.test.tsx`, `DealingSettlementPage.test.tsx` |
-| UD24, UD25 | `features/transactions/TransactionDetailPage.test.tsx`, `transactionLabels.test.ts` |
-| UD26 | `app/complianceOfficer.test.tsx` |
+| UD24, UD25 | `features/transactions/TransactionDetailPage.test.tsx`, `TransactionsListPage.test.tsx`, `transactionLabels.test.ts` |
+| UD26 | `app/complianceOfficer.test.tsx`, and the tests of the pages named |
 | UD27, UD28 | `features/managedFunds/FundValuationPage.test.tsx`; the tests of `statementLines` and `bankReconciliations` |
 | UD29 | `features/unitDealing/unitDealingWords.test.ts`, which reads the sources of the feature |
-| UD30 | Functional tests: "Server part" |
+| UD30 | `Bff/BffApiTests`, `DealingInstructionReadTests`, `DealingBankLineTests` |
 
 What the server decides is not proved here: the pricing day of an instruction, what it reserves, whether it may be cancelled, the units and the money of a deal.
 
@@ -334,6 +334,15 @@ Confirmed as recommended on 2026-12-27, when this file was accepted.
 - **`GET /dealing-funds` leaves out a Closed fund, and no account holds units of one.** A fund is closed only when its accounts are closed, and its account in the base currency is not closed while a unit is on issue (managed-funds R7; fund-dealing R36). So a holding of units always finds its fund in the read.
 - **A TenantAdmin reads `GET /dealing-funds` for the tab Dealing**, because the fund item has no next pricing day.
 - **The cut-off is shown as an instant**, in the reader's time as the portal shows any instant, while the pricing day is a UTC date. The form names the pricing day and the cut-off in one sentence so that they are read together.
+
+### Found while building
+
+- **A statement line named its settlement and not the fund of it**, so the link of UD28 had no address: the page of a settlement is under its fund. S3 adds `dealingSettlementFundId`.
+- **The sentence under Reserved cash did not exist.** It is "For open withdrawals, orders and applications.", for the account of a Customer.
+- **The dialog that cancels an instruction names its two answers**: "Cancel the application" or "Cancel the redemption", and "Keep it". After a 409 the page says "This application changed in the meantime. It is shown as it is now."
+- **The status is plain words in the list and a badge on the page of an instruction.** The tab Dealing also says "Dealt through <day>." or "Not dealt yet.", and "This fund has no dealing settlement." with the completed ones shown. A list with a filter that finds nothing says "No application or redemption matches these filters."
+- **UD29 allows four sentences with "buy" or "sell"**: the two that say units cannot be bought or sold, and the two that say what the money of a redemption can do and that the fund sells holdings to pay.
+- **The three choices of "How much" wrap on a phone.** The control had one fixed height and cut the second line; it now grows, for every page that uses it.
 
 ---
 
@@ -370,3 +379,4 @@ Made when this file was accepted (2026-12-27). The rows of the landing are made 
 | --- | --- |
 | 2026-12-27 | Written, for review. Eleven points wait for confirmation |
 | 2026-12-27 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" and S2 added: three fields on an item of the list of instructions. Not landed |
+| 2026-12-27 | Landed. S3 added, the fund of the settlement on a statement line. "Found while building" added; the words of a Unit Confirmation with no status corrected |

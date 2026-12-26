@@ -412,4 +412,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes, LC1, point 3: the place of the nav item; the records mark the item |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, the Links line of the check, LC1: the check and the records are two tabs of one page |
-| 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) | The line of what was checked: the unit registers. A section "Unit registers that differ", and the name of the fund for a fund account (its FU41). Accepted, not landed |
+| 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) | The line of what was checked: the unit registers. A section "Unit registers that differ", and the name of the fund for a fund account (its FU41). Accepted, landed 2026-12-27 |
