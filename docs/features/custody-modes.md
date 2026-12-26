@@ -41,6 +41,7 @@ related:
   - due-diligence-file-and-register.md
   - managed-funds.md
   - fund-dealing.md
+  - fund-charges.md
 ---
 
 # Custody modes
@@ -136,7 +137,7 @@ Three invariants hold:
 | --- | --- |
 | R5 | **Matrix.** A person may enter a `TransactionType` on an Account only when the matrix below allows it for the Account's custody mode. The matrix covers every create route and reverse. It applies to every caller, SystemAdmin included. |
 | R6 | **Refusal.** A type the matrix refuses, sent to its create route ([transaction-create-routes.md](transaction-create-routes.md) R2) → 400 with `errors.AccountId` and the message in §4.2.1 (transaction-create-routes R5). No Transaction and no idempotency record is written. The check runs in the handler after the Account is loaded and locked and after the Closed-account, closing-account (account-closure R12) and Disabled-Customer checks (posting R6, R7). It runs before the portfolio trade lock (portfolios R18) and before every type-specific check (instrument, price, holding, cash). Request-shape validation still runs first. An Account the caller cannot see is still 404. |
-| R7 | **Hand entry only.** The matrix is a rule about what a person may enter. It lives in one Domain class, `CustodyRules`, and is called by Application. The `Transaction` factories do not call it: the test seed and every platform-side flow build Transactions directly through the factory named in the matrix, and record who wrote them as the Transaction's source (transaction-source R2–R6). `PostUnitIssue` and `PostUnitCancellation` are built without the matrix too ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). |
+| R7 | **Hand entry only.** The matrix is a rule about what a person may enter. It lives in one Domain class, `CustodyRules`, and is called by Application. The `Transaction` factories do not call it: the test seed and every platform-side flow build Transactions directly through the factory named in the matrix, and record who wrote them as the Transaction's source (transaction-source R2–R6). `PostUnitIssue` and `PostUnitCancellation` are built without the matrix too ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). `PostFundCharge` is built without the matrix too ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, not landed). |
 
 | Type | External, by hand | Custodial, by hand | Written on a Custodial account by |
 | --- | --- | --- | --- |
@@ -153,7 +154,7 @@ Three invariants hold:
 | `Scrip` | allowed | **refused** | Nothing. A reinvested dividend is a `Dividend` ([dividends.md](dividends.md)) |
 | `Dividend` | allowed, on `POST /transactions/dividend` ([external-income.md](external-income.md) R21) | **refused** | Corporate actions: `Transaction.PostDividend`, source `CorporateAction` (dividends R43) |
 | `Adjustment` | **refused** | allowed through an adjustment request that a second person approves, with `transactions.adjust` (adjustment-review R16) | The approval of the request |
-| `Fee` | **refused** | **refused** | The advisory fee run: `Transaction.PostAdvisoryFee` ([advisory-fee-collection.md](advisory-fee-collection.md) R14). On an External account a fee paid elsewhere is a `TransferOut` or the fee of a trade |
+| `Fee` | **refused** | **refused** | The advisory fee run: `Transaction.PostAdvisoryFee` ([advisory-fee-collection.md](advisory-fee-collection.md) R14); on a fund account a fund charge payment: `Transaction.PostFundCharge` ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, not landed). On an External account a fee paid elsewhere is a `TransferOut` or the fee of a trade |
 | `UnitIssue` / `UnitCancellation` | **refused** | **refused** | A dealing instruction: `Transaction.PostUnitIssue` / `PostUnitCancellation`, source `DealingInstruction` ([fund-dealing.md](fund-dealing.md) R21) |
 | `Reversal` (reverse) | allowed | allowed only for source `Manual`, and never for an `Adjustment` (transaction-source R13, rebalances R28, adjustment-review R15) | Each flow undoes its own writes |
 
@@ -473,3 +474,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R3, R4: a fund account is `Custodial` and `Brokerage`; its open has checks of its own. R8: the leg accounts of a Transaction are also in one custody pool. §4.2 the matrix rows `InternalTransfer`, `FxConversion` and `Interest`, and §4.2.1: the two new messages. R14, R15: a fund account is not eligible. R18: the plain close of a fund account. Accepted and landed |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R7, R12: the two Transaction types of a deal are built without the matrix and are booked at the platform time. §4.2 the matrix row `UnitIssue` / `UnitCancellation`, refused on both modes, and §4.2.1 its message. Accepted, landed 2026-12-26 |
+| 2026-12-26 | [fund-charges.md](fund-charges.md) | R7: `PostFundCharge` is built without the matrix. §4.2 the matrix row `Fee`: a fund charge payment writes it on a fund account. Accepted, not landed |

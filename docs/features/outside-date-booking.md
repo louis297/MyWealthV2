@@ -42,6 +42,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - fund-dealing.md
+  - fund-charges.md
 ---
 
 # Booking on the outside date
@@ -325,7 +326,7 @@ Each stored result, in one table:
 | ID | Rule |
 | --- | --- |
 | R33 | **Deposit.** The `TransferIn` of a matched receipt (deposit-matching R32) is booked by R11 with the line's value date, for a match by reference and for a match by hand. It adds cash, so it fits whenever its day is open (R17). The line's match time and `ReceivedAt` stay the platform time. |
-| R34 | **Payout.** The `TransferOut` of a paid withdrawal (withdrawals R40, R41) is booked by R11 with the debit line's value date, when the cash check of R16 holds. The remainder write-off and the completion of an account closure that follow a payout in the same database transaction (account-closure R17, R18) keep the platform time. |
+| R34 | **Payout.** The `TransferOut` of a paid withdrawal (withdrawals R40, R41) is booked by R11 with the debit line's value date, when the cash check of R16 holds. The remainder write-off and the completion of an account closure that follow a payout in the same database transaction (account-closure R17, R18) keep the platform time. The `Fee` of a fund charge is booked as a payout is, by the value date of its debit line ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, not landed). |
 | R35 | **Order fill.** The `Buy` or `Sell` of a fill (orders R31, R32) is booked by R11 with the fill's trade date: a buy when the cash check holds, a sell when the position covers it, each with the checks of R20, R21 and R29. The fee is the order's (orders R33) and does not depend on the date. The fill's `postedAt` stays the platform time. Settlement still writes nothing to the ledger (orders R43). |
 | R36 | **In-kind transfer.** The `StockIn` or `StockOut` of a confirmed transfer (in-kind-transfers R36, R37) is booked by R11 with the movement's settlement date, a transfer out when the position covers it, each with the checks of R20 and R29. The transfer's completion time stays the platform time. |
 
@@ -631,3 +632,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R6: `advisoryFeeAccruedThrough`. R8: the first slice that added a date. R27: a note on the new date |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R38: a `Fee` Transaction keeps the platform time |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R4: a deal of units has no outside date; the two entries of a dealing settlement book as a deposit and a payout. Accepted, landed 2026-12-26 |
+| 2026-12-26 | [fund-charges.md](fund-charges.md) | R34: the `Fee` of a fund charge takes the booking time of a payout. Accepted, not landed |

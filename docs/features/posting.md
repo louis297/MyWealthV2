@@ -47,6 +47,7 @@ related:
   - compliance-role.md
   - managed-funds.md
   - fund-dealing.md
+  - fund-charges.md
 ---
 
 # Posting
@@ -210,7 +211,7 @@ Adviser scope is **assigned Customers** of the leg accounts (404 if not). Same w
 | `InternalTransfer` (15) | `POST /transactions/transfer` | two cash legs on two Accounts | [internal-transfers.md](internal-transfers.md) |
 | `FxConversion` (16) | `POST /transactions/fx` | two cash legs in two currencies | [fx-conversions.md](fx-conversions.md) |
 | `Adjustment` (17) | none; the approval of an adjustment request posts it | optional cash, optional security | [adjustments.md](adjustments.md), [adjustment-review.md](adjustment-review.md) |
-| `Fee` (18) | none; the advisory fee run posts it | one `Fee` cash leg with a fee detail of kind `Advisory` | [advisory-fee-collection.md](advisory-fee-collection.md) |
+| `Fee` (18) | none; the advisory fee run posts it | one `Fee` cash leg with a fee detail of kind `Advisory` | [advisory-fee-collection.md](advisory-fee-collection.md); on a fund account a fund charge payment posts it, with the fee kind `Management` or `FundExpense` ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, not landed) |
 
 Invariants:
 
@@ -499,3 +500,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-17 | [compliance-role.md](compliance-role.md) | R1: landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R5: the scope of a leg account that is a fund account. R7: the Disabled-Customer check is for a leg account that has a Customer. Accepted and landed |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R6: the two Transaction types of a deal have no create route. Accepted, landed 2026-12-26 |
+| 2026-12-26 | [fund-charges.md](fund-charges.md) | The row `Fee` (18): on a fund account it is posted by a fund charge payment. Accepted, not landed |

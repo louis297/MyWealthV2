@@ -26,9 +26,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-26 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-26 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
+| 2026-12-26 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-26 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-26 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-26 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
+| 2026-12-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-12-26 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
 | 2026-12-26 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
@@ -37,7 +39,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-26 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
-| 2026-12-26 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | review | features |
+| 2026-12-26 | [Fee income report](features/fee-income-report.md) | accepted | features |
+| 2026-12-26 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-26 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
 | 2026-12-26 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-26 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
@@ -66,6 +69,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-26 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-26 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
+| 2026-12-26 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-26 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-26 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
 | 2026-12-26 | [Transaction source](features/transaction-source.md) | accepted | features |
@@ -76,6 +80,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Future plans](future-plans.md) | note | . |
 | 2026-12-26 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-26 | [Documentation](README.md) | draft | . |
+| 2026-12-26 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
@@ -86,12 +91,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Customer Portal — Advice](customer-portal/customer-portal-advice.md) | accepted | customer-portal |
 | 2026-12-25 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-25 | [Advice records](features/advice-records.md) | accepted | features |
-| 2026-12-25 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
-| 2026-12-25 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-12-25 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-25 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-25 | [Customers](features/customers.md) | accepted | features |
-| 2026-12-25 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-25 | [Internal transfers](features/internal-transfers.md) | accepted | features |
@@ -101,7 +103,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-25 | [Ledger check and ledger replay records for a TenantAdmin](features/tenant-admin-ledger-reads.md) | accepted | features |
 | 2026-12-25 | [Tenant custody modes](features/tenant-custody-modes.md) | accepted | features |
-| 2026-12-25 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-25 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-25 | [Known issue — the departure reason of advice can be avoided](known-issues/resolved/departure-reason-can-be-avoided.md) | resolved | known-issues/resolved |
 | 2026-12-25 | [Advice roadmap](roadmaps/advice-roadmap.md) | note | roadmaps |
@@ -190,7 +191,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
 | 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
-| 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
