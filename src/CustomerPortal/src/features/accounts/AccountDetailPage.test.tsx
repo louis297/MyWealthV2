@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   confirmation,
   confirmationFile,
   dealt,
+  fundId,
   instruction,
   redemption,
   renderUnits,
@@ -85,5 +86,63 @@ describe("the Unit Confirmation (customer-portal-fund-units C150)", () => {
 
     expect(within(section).getAllByText(/^Pricing day/)).toHaveLength(2);
     expect(screen.queryByText(/confirmation/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("the page of an account only reads (customer-portal-fund-units C151)", () => {
+  /** An account with a row of each kind of this cut. */
+  const full: Partial<UnitWorld> = {
+    account: { reservedUnits: [{ managedFundId: fundId, symbol: "NBF", units: 100 }] },
+    instructions: [
+      instruction(),
+      redemption(),
+      redemption({ id: "d-3", ...dealt, settled: false, documents: confirmation("Succeeded") }),
+      instruction({ id: "d-4", status: "Cancelled" }),
+      instruction({ id: "d-5", status: "Rejected", rejectedReason: "NoUnits" }),
+    ],
+    activity: [unitCancellation({ documents: confirmation("Succeeded") }), unitIssue()],
+  };
+
+  it("has no form and no control but the links of the documents, and sends only GET", async () => {
+    const { sent } = await activityOf(full);
+    const main = screen.getByRole("main");
+
+    expect(main.querySelectorAll("form, input, select, textarea")).toHaveLength(0);
+    const shell = ["Toggle Sidebar", "Toggle theme", "Sign out"];
+    expect(within(main).getAllByRole("button").map((button) => button.textContent)).toEqual([...shell, "Unit confirmation", "Unit confirmation"]);
+    expect(sent().filter((call) => !call.startsWith("GET "))).toEqual([]);
+    expect(sent().filter((call) => /^GET \/(?:managed-funds|instruments)\b/.test(call))).toEqual([]);
+  });
+
+  it("does not speak of an order, of buying or of selling", async () => {
+    await activityOf(full);
+
+    expect(screen.getByRole("main")).not.toHaveTextContent(/\b(?:orders?|buy|bought|sell|sold|sales?)\b/i);
+  });
+
+  it.each([
+    ["is refused", () => new Response("", { status: 403 })],
+    ["is not found", () => new Response("", { status: 404 })],
+    ["fails", () => new Response("", { status: 500 })],
+    ["does not arrive", () => Response.error()],
+  ])("is the page of today when the read of the funds or of the instructions %s", async (_case, answer) => {
+    const activity = [unitIssue()];
+    const read = async (world: Partial<UnitWorld>) => {
+      const { sent } = await activityOf({ activity, ...world });
+      const paths = sent().map((call) => call.split("?")[0]);
+      expect(paths).toEqual(expect.arrayContaining(["GET /dealing-funds", "GET /dealing-instructions"]));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      const text = screen.getByRole("main").textContent;
+      cleanup();
+      return text;
+    };
+
+    const today = await read({ funds: [], instructions: [] });
+    expect(today).toContain("NBF27654.3211");
+    expect(today).toContain("Units issued");
+    expect(await read({ funds: answer, instructions: answer })).toBe(today);
+    // One of the two that fails takes nothing from the other.
+    expect(await read({ funds: answer, instructions: [instruction()] })).toContain("Waiting for its price");
+    expect(await read({ instructions: answer })).toContain("Units of North Balanced Fund");
   });
 });
