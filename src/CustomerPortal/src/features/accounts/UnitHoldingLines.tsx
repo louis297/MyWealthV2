@@ -10,9 +10,14 @@ export function UnitHoldingLines({ fund, reservedUnits }: { fund: DealingFund; r
     <>
       <Line>{`Units of ${fund.name}`}</Line>
       <Line>
-        {fund.lastPrice
-          ? `Unit price ${formatNumber(fund.lastPrice.price)} ${fund.baseCurrency} for ${fund.lastPrice.date}`
-          : "No unit price is published yet."}
+        {fund.lastPrice ? (
+          <>
+            {`Unit price ${formatNumber(fund.lastPrice.price)} ${fund.baseCurrency} for `}
+            <span className="whitespace-nowrap">{fund.lastPrice.date}</span>
+          </>
+        ) : (
+          "No unit price is published yet."
+        )}
       </Line>
       {reservedUnits > 0 ? <Line>{`${formatUnits(reservedUnits)} units are set aside for a redemption that waits.`}</Line> : null}
     </>
