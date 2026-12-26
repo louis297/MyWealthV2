@@ -43,6 +43,8 @@ export type Account = AccountOwner & {
   unsettledCash?: number;
   /** orders R44: available cash minus unsettled cash, never below 0. */
   withdrawableCash?: number;
+  /** fund-dealing R45: the units of each fund that the waiting redemptions hold back; empty when none is reserved. */
+  reservedUnits?: { managedFundId: string; symbol: string; units: number }[];
   status: string;
   isActive: boolean;
   rowVersion: string;

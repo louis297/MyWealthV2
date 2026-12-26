@@ -28,6 +28,8 @@ import {
 } from "@/features/accounts/accountsApi";
 import { isCustodial } from "@/features/accounts/custodyRules";
 import { FundLink } from "@/features/managedFunds/fundOfRecord";
+import { formatUnits } from "@/features/managedFunds/units";
+import { useGetDealingFundsQuery } from "@/features/unitDealing/unitDealingApi";
 import { useGetManagedFundQuery } from "@/features/managedFunds/managedFundsApi";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
@@ -467,6 +469,11 @@ function HoldingsSection() {
     skip: assignment.data?.status !== "Active",
   });
   const currencies = useGetCurrenciesQuery();
+  // D55: a closing account accepts no new activity, so every action is hidden.
+  const open = data.status === "Open" && !closing && !officer;
+  // adviser-portal-fund-dealing UD1, UD3: units are applied for and redeemed on a Custodial account of a Customer.
+  const deals = open && isCustodial(data) && data.customerId !== null;
+  const dealingFunds = useGetDealingFundsQuery(undefined, { skip: !deals });
 
   if (!holdings.data) {
     return <Muted>Loading…</Muted>;
@@ -474,8 +481,9 @@ function HoldingsSection() {
 
   const items = holdings.data.items;
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
-  // D55: a closing account accepts no new activity, so every action is hidden.
-  const open = data.status === "Open" && !closing && !officer;
+  const funds = deals ? (dealingFunds.data?.items ?? []) : [];
+  const fundOfUnits = new Map(funds.map((fund) => [fund.instrumentId, fund]));
+  const unitsReserved = (fundId: string) => data.reservedUnits?.find((entry) => entry.managedFundId === fundId)?.units ?? 0;
   const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
   const actions = !open ? null : isCustodial(data) ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -491,6 +499,21 @@ function HoldingsSection() {
         ) : (
           <Link to={`/accounts/${data.id}/order`} className={link}>
             Place order
+          </Link>
+        )
+      ) : null}
+      {funds.some((fund) => fund.baseCurrency === data.currency) ? (
+        // adviser-portal-fund-dealing UD1, UD2.
+        locked ? (
+          <span className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled>
+              Apply for units
+            </Button>
+            <span className="text-muted-foreground text-sm">An account that follows a portfolio cannot apply for units.</span>
+          </span>
+        ) : (
+          <Link to={`/accounts/${data.id}/apply`} className={link}>
+            Apply for units
           </Link>
         )
       ) : null}
@@ -520,6 +543,7 @@ function HoldingsSection() {
   const holdingRows = [
     ...items.map((item) => ({
       key: item.id,
+      fund: fundOfUnits.get(item.instrumentId),
       symbol: item.symbol,
       name: item.name,
       quantity: String(item.quantity),
@@ -534,6 +558,7 @@ function HoldingsSection() {
       // names-not-ids S2: a line names its instrument, a disabled one too.
       .map((line) => ({
         key: line.instrumentId,
+        fund: undefined,
         symbol: line.symbol,
         name: line.name,
         quantity: "—",
@@ -574,6 +599,7 @@ function HoldingsSection() {
             <TableBody>
               {(locked ? holdingRows : items.map((item) => ({
                 key: item.id,
+                fund: fundOfUnits.get(item.instrumentId),
                 symbol: item.symbol,
                 name: item.name,
                 quantity: String(item.quantity),
@@ -592,6 +618,16 @@ function HoldingsSection() {
                     {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
                     {/* in-kind-transfers D86: bought and not settled yet. */}
                     {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
+                    {item.fund && unitsReserved(item.fund.managedFundId) > 0 ? (
+                      <p className="text-muted-foreground text-xs">
+                        {`${formatUnits(unitsReserved(item.fund.managedFundId))} units reserved for a redemption`}
+                      </p>
+                    ) : null}
+                    {item.fund ? (
+                      <Link to={`/accounts/${data.id}/redeem?fund=${item.fund.managedFundId}`} className={`${recordLinkClass} text-xs`}>
+                        Redeem
+                      </Link>
+                    ) : null}
                   </TableCell>
                   <TableCell numeric>{item.cost}</TableCell>
                   <TableCell>{item.costCurrency}</TableCell>
@@ -603,6 +639,9 @@ function HoldingsSection() {
         </CardContent>
       </Card>
       )}
+      {items.some((item) => fundOfUnits.has(item.instrumentId)) ? (
+        <Muted>Units of a managed fund are issued and cancelled by the fund. They cannot be bought, sold or transferred.</Muted>
+      ) : null}
     </Section>
   );
 }
