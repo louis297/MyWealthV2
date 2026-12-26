@@ -297,13 +297,24 @@ public class BankStatementLine : BaseAuditableEntity
     }
 
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>
-    public void MarkFundCharge(int accountId, int transactionId, int fundChargePaymentId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void MarkFundCharge(int accountId, int transactionId, int fundChargePaymentId, DateTimeOffset at)
+    {
+        EnsureDebit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.FundCharge, at);
+        FundChargePaymentId = fundChargePaymentId;
+    }
 
     /// <summary>Fund-charges R29: the credit line that returns a fund charge payment's debit line; its <c>Fee</c> is
     /// reversed.</summary>
-    public void MarkFundChargeReturn(int accountId, int transactionId, int fundChargePaymentId, int relatedLineId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void MarkFundChargeReturn(int accountId, int transactionId, int fundChargePaymentId, int relatedLineId, DateTimeOffset at)
+    {
+        EnsureCredit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.PaymentReturn, at);
+        FundChargePaymentId = fundChargePaymentId;
+        RelatedLineId = relatedLineId;
+    }
 
     /// <summary>Withdrawals R42: the credit line that returns a payout; the payout is reversed.</summary>
     public void MarkPaymentReturn(int accountId, int transactionId, int withdrawalId, int relatedLineId, DateTimeOffset at)
