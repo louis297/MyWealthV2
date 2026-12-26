@@ -24,6 +24,12 @@ public class SimulatorRichSeedTests
         ["Simulator:Bank:StandingAccounts:2:AccountNumber"] = "SIM-DEMO2-USD",
         ["Simulator:Bank:StandingAccounts:2:Currency"] = "USD",
         ["Simulator:Bank:StandingAccounts:2:Name"] = "Demo Advisory 2 Client Funds Trust Account",
+        ["Simulator:Bank:StandingAccounts:3:AccountNumber"] = "SIM-DEMO-FUND-USD",
+        ["Simulator:Bank:StandingAccounts:3:Currency"] = "USD",
+        ["Simulator:Bank:StandingAccounts:3:Name"] = "Example Balanced Fund",
+        ["Simulator:Bank:StandingAccounts:4:AccountNumber"] = "SIM-DEMO-FUND-NZD",
+        ["Simulator:Bank:StandingAccounts:4:Currency"] = "NZD",
+        ["Simulator:Bank:StandingAccounts:4:Name"] = "Example Balanced Fund",
         ["Simulator:Custodian:StandingAccounts:0:AccountNumber"] = "SIM-DEMO-CUSTODY-USD",
         ["Simulator:Custodian:StandingAccounts:0:Currency"] = "USD",
         ["Simulator:Custodian:StandingAccounts:0:Name"] = "Demo Advisory Nominees",
@@ -32,6 +38,14 @@ public class SimulatorRichSeedTests
         ["Simulator:Custodian:StandingAccounts:1:Currency"] = "NZD",
         ["Simulator:Custodian:StandingAccounts:1:Name"] = "Demo Advisory Nominees",
         ["Simulator:Custodian:StandingAccounts:1:IncomeAccountNumber"] = "SIM-DEMO-NZD",
+        ["Simulator:Custodian:StandingAccounts:2:AccountNumber"] = "SIM-DEMO-FUND-CUSTODY-USD",
+        ["Simulator:Custodian:StandingAccounts:2:Currency"] = "USD",
+        ["Simulator:Custodian:StandingAccounts:2:Name"] = "Example Balanced Fund",
+        ["Simulator:Custodian:StandingAccounts:2:IncomeAccountNumber"] = "SIM-DEMO-FUND-USD",
+        ["Simulator:Custodian:StandingAccounts:3:AccountNumber"] = "SIM-DEMO-FUND-CUSTODY-NZD",
+        ["Simulator:Custodian:StandingAccounts:3:Currency"] = "NZD",
+        ["Simulator:Custodian:StandingAccounts:3:Name"] = "Example Balanced Fund",
+        ["Simulator:Custodian:StandingAccounts:3:IncomeAccountNumber"] = "SIM-DEMO-FUND-NZD",
         ["Simulator:Market:StandingInstruments:0:Symbol"] = "ACME.SIM",
         ["Simulator:Market:StandingInstruments:0:Name"] = "Acme Simulated Holdings",
         ["Simulator:Market:StandingInstruments:0:Currency"] = "USD",
@@ -80,6 +94,19 @@ public class SimulatorRichSeedTests
         (await LinesOfAsync(db, "SIM-DEMO-USD")).ShouldContain(line => line.DeliverTwice);
         (await db.BankLines.AsNoTracking().AnyAsync(line => line.ReturnOfLineId != null)).ShouldBeTrue("a receipt was recalled");
         (await LinesOfAsync(db, "SIM-DEMO2-USD")).ShouldBeEmpty();
+
+        // R27: the four accounts of the managed fund of R43 open at start and stay empty.
+        foreach (var number in new[] { "SIM-DEMO-FUND-USD", "SIM-DEMO-FUND-NZD" })
+        {
+            (await db.BankAccounts.AsNoTracking().CountAsync(account => account.AccountNumber == number)).ShouldBe(1, number);
+            (await LinesOfAsync(db, number)).ShouldBeEmpty(number);
+        }
+
+        foreach (var number in new[] { "SIM-DEMO-FUND-CUSTODY-USD", "SIM-DEMO-FUND-CUSTODY-NZD" })
+        {
+            (await db.CustodianAccounts.AsNoTracking().CountAsync(account => account.AccountNumber == number)).ShouldBe(1, number);
+            (await db.CustodianMovements.AsNoTracking().CountAsync(movement => movement.AccountNumber == number)).ShouldBe(0, number);
+        }
 
         foreach (var number in new[] { "SIM-DEMO-CUSTODY-USD", "SIM-DEMO-CUSTODY-NZD" })
         {
@@ -159,12 +186,16 @@ public class SimulatorRichSeedTests
     [TestCase("Simulator:Bank:StandingAccounts:0:AccountNumber", "SIM-OTHER-USD", "SIM-DEMO-USD")]
     [TestCase("Simulator:Custodian:StandingAccounts:1:AccountNumber", "SIM-OTHER-CUSTODY-NZD", "SIM-DEMO-CUSTODY-NZD")]
     [TestCase("Simulator:Market:StandingInstruments:1:Symbol", "KIWI2.SIM", "KIWI.SIM")]
+    [TestCase("Simulator:Bank:StandingAccounts:3:AccountNumber", "SIM-OTHER-FUND-USD", "SIM-DEMO-FUND-USD")]
+    [TestCase("Simulator:Bank:StandingAccounts:4:AccountNumber", "SIM-OTHER-FUND-NZD", "SIM-DEMO-FUND-NZD")]
+    [TestCase("Simulator:Custodian:StandingAccounts:2:AccountNumber", "SIM-OTHER-FUND-CUSTODY-USD", "SIM-DEMO-FUND-CUSTODY-USD")]
+    [TestCase("Simulator:Custodian:StandingAccounts:3:AccountNumber", "SIM-OTHER-FUND-CUSTODY-NZD", "SIM-DEMO-FUND-CUSTODY-NZD")]
     public async Task AMissingStandingAccountOrInstrument_Fails_NamingIt_AndWritesNothing(string key, string value, string missing)
     {
         var settings = new Dictionary<string, string?>(Standing) { [key] = value };
-        if (key.StartsWith("Simulator:Bank:StandingAccounts:0", StringComparison.Ordinal))
+        foreach (var income in Standing.Where(pair => pair.Key.EndsWith(":IncomeAccountNumber", StringComparison.Ordinal) && pair.Value == missing))
         {
-            settings["Simulator:Custodian:StandingAccounts:0:IncomeAccountNumber"] = value;
+            settings[income.Key] = value;
         }
 
         using var host = await HostAsync($"rich_seed_missing_{missing.Replace('.', '_').Replace('-', '_').ToLowerInvariant()}", settings);
