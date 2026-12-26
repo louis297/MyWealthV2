@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { accountId } from "@/test/advice";
-import { instruction, redemption, renderUnits, shareHolding, type UnitWorld } from "@/test/units";
+import { dealt, instruction, redemption, renderUnits, shareHolding, type UnitWorld } from "@/test/units";
 
 const title = "Applications and redemptions";
 const heading = () => screen.queryByRole("heading", { level: 2, name: title });
@@ -89,5 +89,44 @@ describe("the applications and redemptions of an account (customer-portal-fund-u
     await atRest();
     expect(heading()).not.toBeInTheDocument();
     expect(sent().filter((call) => call.includes("/dealing-instructions"))).toEqual([]);
+  });
+});
+
+/** The word, the tone and all the words of the status of a row, and its result. */
+function outcomeOf(cells: HTMLElement[]) {
+  const badge = cells[4].querySelector("[data-tone]");
+  return { badge: badge?.textContent, tone: badge?.getAttribute("data-tone"), status: wordsOf(cells[4]), result: wordsOf(cells[5]) };
+}
+
+describe("an instruction that waits and one that is dealt (customer-portal-fund-units C145)", () => {
+  it("shows no result while it waits, and the units, the price and the amount when it is dealt", async () => {
+    const { rows } = await sectionOf({
+      instructions: [
+        instruction(),
+        redemption(),
+        instruction({ id: "d-3", ...dealt }),
+        redemption({ id: "d-4", ...dealt, units: 12345.5, price: 1.085, amount: 13394.87 }),
+      ],
+    });
+
+    const waits = { badge: "Waiting for its price", tone: "progress", status: "Waiting for its price", result: "" };
+    const done = { badge: "Done", tone: "done", status: "Done" };
+    expect(rows.map(outcomeOf)).toEqual([
+      waits,
+      waits,
+      { ...done, result: "9,245.5621 units at 1.0816, 10,000.00 NZD" },
+      { ...done, result: "12,345.5000 units at 1.085, 13,394.87 NZD" },
+    ]);
+  });
+
+  it.each([
+    ["an application waits", [instruction(), instruction({ id: "d-3", ...dealt })], 1],
+    ["only a redemption waits", [redemption(), instruction({ id: "d-3", ...dealt })], 0],
+  ])("while %s, says where its money is only for an application", async (_case, instructions, times) => {
+    const { section, table } = await sectionOf({ instructions });
+
+    const lines = within(section).queryAllByText("The money of an application that waits stays in this account and is set aside for it.");
+    expect(lines).toHaveLength(times);
+    expect(lines.every((line) => table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 });

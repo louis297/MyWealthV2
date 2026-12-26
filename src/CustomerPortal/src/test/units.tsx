@@ -68,6 +68,15 @@ export function instruction(overrides: Partial<DealingInstruction> = {}) {
 export const redemption = (overrides: Partial<DealingInstruction> = {}) =>
   instruction({ id: "d-2", kind: "Redemption", form: "Units", requestedAmount: null, requestedUnits: 12345.6789, ...overrides });
 
+/** What dealing adds to an application of 10,000.00 NZD (A1 of fund-dealing §1.1). */
+export const dealt = {
+  status: "Dealt",
+  units: 9245.5621,
+  price: 1.0816,
+  amount: 10000,
+  settled: true,
+} satisfies Partial<DealingInstruction>;
+
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
