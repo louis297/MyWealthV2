@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.CorporateActions;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
@@ -29,7 +30,8 @@ public class CloseAccountCommandValidator : AbstractValidator<CloseAccountComman
     }
 }
 
-public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class CloseAccountCommandHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, ICurrencyCatalog currencies, TimeProvider time)
     : IRequestHandler<CloseAccountCommand>
 {
     public async Task Handle(CloseAccountCommand request, CancellationToken cancellationToken)
@@ -83,7 +85,8 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
         }, cancellationToken);
     }
 
-    /// <summary>Fund-dealing R36: the account in the base currency of the fund takes and pays the money of its unit holders.</summary>
+    /// <summary>Fund-dealing R36: the account in the base currency of the fund takes and pays the money of its unit holders.
+    /// Fund-charges R35: and it pays the fund's charges.</summary>
     private async Task EnsureNobodyHasAPartAsync(Account account, CancellationToken cancellationToken)
     {
         var fund = await db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Id == account.ManagedFundId, cancellationToken);
@@ -110,6 +113,18 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
                 row => row.ManagedFundId == fund.Id && row.Status != DealingSettlementStatus.Completed, cancellationToken))
         {
             throw StaysOpen("a dealing settlement of the fund is not completed");
+        }
+
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        if (await db.FundExpenses.AnyAsync(
+                row => row.ManagedFundId == fund.Id && row.Status == FundExpenseStatus.Approved && row.LastDay >= today, cancellationToken))
+        {
+            throw StaysOpen("an expense of the fund still accrues");
+        }
+
+        if (await FundChargePayments.AnyOwedAsync(db, fund, FundExpenseRules.Decimals(currencies, fund), cancellationToken))
+        {
+            throw StaysOpen("the fund owes fund charges");
         }
 
         static ValidationException StaysOpen(string reason) =>

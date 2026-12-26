@@ -45,6 +45,29 @@ internal static class FundChargePayments
         return (new FundChargePeriod(covered.From, through, covered.Days, covered.Accrued, expenseId is null ? covered.Base : null), amount);
     }
 
+    /// <summary>R35: whether a payment of the fund is not paid, or a charge has accrued more, to the currency's decimals, than its
+    /// payments add up to.</summary>
+    public static async Task<bool> AnyOwedAsync(
+        IApplicationDbContext db, ManagedFund fund, int decimalPlaces, CancellationToken cancellationToken)
+    {
+        var payments = await db.FundChargePayments.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id)
+            .Select(row => new { row.FundExpenseId, row.Status, row.Amount })
+            .ToListAsync(cancellationToken);
+        if (payments.Any(row => row.Status != FundChargePaymentStatus.Paid))
+        {
+            return true;
+        }
+
+        var accrued = await db.FundChargeAccruals.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id)
+            .GroupBy(row => row.FundExpenseId)
+            .Select(group => new { ExpenseId = group.Key, Amount = group.Sum(row => row.Amount) })
+            .ToListAsync(cancellationToken);
+        return accrued.Any(charge => FundChargeRules.PaymentAmount(
+            charge.Amount, payments.Where(row => row.FundExpenseId == charge.ExpenseId).Sum(row => row.Amount), decimalPlaces) > 0m);
+    }
+
     /// <summary>R26: what a payment of <paramref name="fund"/> can be paid with now, under the lock on the fund's account in its
     /// base currency, which this takes.</summary>
     public static async Task<FundChargeMoney> MoneyAsync(IApplicationDbContext db, ManagedFund fund, CancellationToken cancellationToken)

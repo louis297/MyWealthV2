@@ -1,4 +1,6 @@
 using System.Net;
+using MyWealthV2.Application.FunctionalTests.FirmBankAccounts;
+using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using static MyWealthV2.Application.FunctionalTests.ManagedFunds.FundChargeWorld;
@@ -64,12 +66,17 @@ public class FundChargeRefusalTests : TestBase
         await world.SpendAsync(1_095_000m);
         await ShouldStayOpenAsync(world, Owes);
 
+        await FirmBankHttp.CreateAsync(world.Fund.System, world.Fund.Tenant.PublicId);
         await world.RunAsync(April(1));
         var payment = (await FundChargeDb.PaymentsAsync(world.FundId)).ShouldHaveSingleItem();
-        payment.Status.ShouldNotBe(FundChargePaymentStatus.Paid);
+        payment.Status.ShouldBe(FundChargePaymentStatus.AwaitingCash);
         await ShouldStayOpenAsync(world, Owes);
 
         await FundAccountHttp.AddCashAsync(world.CashAccountId, payment.Amount);
+        var path = $"/managed-funds/{world.FundId}/fund-charge-payments/{payment.PublicId}";
+        (await TenantHttp.Send(
+                HttpMethod.Post, $"{path}/pay", world.Admin, new { rowVersion = await FundChargeHttp.RowVersionAsync(world.Admin, path) }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
         await FundChargeDb.SetPaidAsync(payment);
 
         // 930.23698630 is accrued and 930.24 paid: less than a cent is left.
