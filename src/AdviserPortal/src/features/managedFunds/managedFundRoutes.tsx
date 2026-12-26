@@ -1,4 +1,10 @@
 import type { RouteObject } from "react-router";
+import { FundChargeAccrualsPage } from "@/features/fundCharges/FundChargeAccrualsPage";
+import { FundChargePaymentPage } from "@/features/fundCharges/FundChargePaymentPage";
+import { FundChargesTab } from "@/features/fundCharges/FundChargesTab";
+import { FundExpenseFormPage } from "@/features/fundCharges/FundExpenseFormPage";
+import { FundExpensePage } from "@/features/fundCharges/FundExpensePage";
+import { ManagementFeeRateFormPage } from "@/features/fundCharges/ManagementFeeRateFormPage";
 import { DealingSettlementPage } from "@/features/managedFunds/DealingSettlementPage";
 import { FundDealingTab } from "@/features/managedFunds/FundDealingTab";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
@@ -39,12 +45,20 @@ export const managedFundRoutes: RouteObject = {
         // adviser-portal-fund-dealing "Routes".
         { path: "dealing", element: <FundDealingTab /> },
         { path: "dealing/settlements/:settlementId", element: <DealingSettlementPage /> },
+        { path: "charges", element: <FundChargesTab /> },
+        { path: "charges/accruals", element: <FundChargeAccrualsPage /> },
+        { path: "charges/expenses/:expenseId", element: <FundExpensePage /> },
+        { path: "charges/payments/:paymentId", element: <FundChargePaymentPage /> },
         { path: "settings", element: <FundSettingsTab /> },
         {
           element: <RoleGate allow={[roles.tenantAdmin]} />,
           children: [
             { path: "edit", element: <EditManagedFundForm /> },
             { path: "unit/new", element: <UnitSetupPage /> },
+            { path: "charges/expenses/new", element: <FundExpenseFormPage /> },
+            { path: "charges/expenses/:expenseId/edit", element: <FundExpenseFormPage /> },
+            { path: "charges/rates/new", element: <ManagementFeeRateFormPage /> },
+            { path: "charges/rates/:rateId/edit", element: <ManagementFeeRateFormPage /> },
             { path: "settings/pricing/new", element: <PricingSettingsFormPage /> },
             { path: "settings/pricing/:settingsId/edit", element: <PricingSettingsFormPage /> },
           ],

@@ -8,7 +8,7 @@ import { FieldMessages, isConflict, noProblems, problemsOf, type Problems } from
 import { numberOf } from "@/features/managedFunds/formParts";
 
 /** A field of a dialog. `name` is the name the server gives a 400 of it; `missing` is said when it is empty. */
-export type DialogField = { name: string; label: string; kind: "text" | "number"; missing: string; maxLength?: number };
+export type DialogField = { name: string; label: string; kind: "text" | "number" | "date"; missing: string; maxLength?: number };
 
 /**
  * The one dialog of the pages of a fund: a question with its sentences and its fields. Every field is required. `send` makes the
@@ -81,9 +81,12 @@ export function FundDialog({
         {fields.map((field) => {
           const id = `fund-dialog-${field.name}`;
           const set = (value: string) => setValues((current) => ({ ...current, [field.name]: value }));
-          return field.kind === "number" ? (
+          return field.kind !== "text" ? (
             <div key={field.name} className="flex flex-col gap-1">
-              <TextField id={id} label={field.label} inputMode="decimal" value={values[field.name] ?? ""} onChange={(event) => set(event.target.value)} />
+              <TextField
+                id={id} label={field.label} {...(field.kind === "date" ? { type: "date" } : { inputMode: "decimal" as const })}
+                value={values[field.name] ?? ""} onChange={(event) => set(event.target.value)}
+              />
               <FieldMessages messages={problems.fields[field.name]} />
             </div>
           ) : (

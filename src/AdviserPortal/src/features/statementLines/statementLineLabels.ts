@@ -146,6 +146,9 @@ export function methodLabel(method: string) {
     // adviser-portal-managed-funds FU39: managed-funds R23.
     case "Interest":
       return "The bank's interest";
+    // adviser-portal-fund-charges FC19.
+    case "FundCharge":
+      return "Fund charge";
     default:
       return "Matched by reference";
   }

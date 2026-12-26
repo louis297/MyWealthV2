@@ -98,6 +98,8 @@ export function sourceLabel(kind: string | undefined) {
       return "Application or redemption";
     case "DealingSettlement":
       return "Dealing settlement";
+    case "FundChargePayment":
+      return "Fund charge payment";
     default:
       return kind;
   }

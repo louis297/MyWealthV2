@@ -7,6 +7,9 @@ import { feeUser, json } from "@/test/fees";
 import { givenId, recordReads, recordRoute, recordWorld } from "@/test/adviceRecords";
 import * as officerWorld from "@/test/complianceOfficer";
 import {
+  accrual, accruals, expense, expenses, payment, paymentRecord, payments, pendingRate, proposed, rate, rates,
+} from "@/test/fundCharges";
+import {
   F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
 import { dealingFund, dealingSettlement, instruction, instructionDetail, instructionId, settlementDetail, settlementId } from "@/test/unitDealing";
@@ -244,7 +247,7 @@ describe("a ComplianceOfficer in the Adviser Portal (compliance-role R23)", () =
   });
 });
 
-describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-managed-funds FU1, FU30)", () => {
+describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-managed-funds FU1, FU30; adviser-portal-fund-charges FC16)", () => {
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
@@ -268,10 +271,18 @@ describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-ma
     }),
     [`${F}/unit-register`]: { managedFundId: "x", date: null, unitsOnIssue: 0, items: [], page: 1, pageSize: 20, totalCount: 0 },
     [`${F}/unit-pricing-settings`]: pageOf([settingsRow(), settingsRow({ id: "s-2", effectiveFrom: "2027-02-01", state: "Pending" })]),
+    // adviser-portal-fund-charges FC16: a rate not in effect yet, a proposed and an approved expense, and a payment that waits for cash.
+    [rates]: pageOf([rate(), pendingRate()]),
+    [expenses]: pageOf([proposed({ id: "e-3" }), expense()]),
+    [`${expenses}/e-3`]: proposed({ id: "e-3" }),
+    [`${expenses}/e-1`]: expense(),
+    [accruals]: pageOf([accrual()]),
+    [payments]: pageOf([payment()]),
+    [`${payments}/p-1`]: paymentRecord(payment()),
   });
   const world = (request: Request) => reads(request) ?? handler(request);
   const actions =
-    /^(New fund|Edit|Close|Reopen|Set up the units|Open an account|Release .*|State a value|Approve .*|Withdraw .*|Pass the day over|New settings from a day|Remove|Save)$/;
+    /^(New fund|Edit|Close|Reopen|Set up the units|Open an account|Release .*|State a value|Approve .*|Withdraw .*|Pass the day over|New settings from a day|New rate from a day|New expense|Approve|Stop|Pay.*|Remove|Save)$/;
 
   it.each([
     ["/managed-funds", "Funds", fundName],
@@ -282,6 +293,11 @@ describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-ma
     [`${F}/unit-prices/${heldDate}`, fundName, "This price is held"],
     [`${F}/register`, fundName, "Nobody holds a unit of this fund."],
     [`${F}/settings`, fundName, "Not yet in effect"],
+    [`${F}/charges`, fundName, "Waiting for cash in the fund"],
+    [`${F}/charges/expenses/e-3`, fundName, "Proposed, waits for a second person"],
+    [`${F}/charges/expenses/e-1`, fundName, "Waiting for cash in the fund"],
+    [`${F}/charges/payments/p-1`, fundName, "Accrued in the period"],
+    [`${F}/charges/accruals`, fundName, "Assets of the day"],
   ])("opens %s with no action, and marks Funds as current", async (path, title, shown) => {
     const { requests } = renderPortal(officer(), appRoutes, path, world);
 
@@ -297,7 +313,10 @@ describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-ma
     expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
   });
 
-  it.each(["/managed-funds/new", `${F}/edit`, `${F}/unit/new`, `${F}/settings/pricing/new`, `${F}/settings/pricing/s-2/edit`])(
+  it.each([
+    "/managed-funds/new", `${F}/edit`, `${F}/unit/new`, `${F}/settings/pricing/new`, `${F}/settings/pricing/s-2/edit`,
+    `${F}/charges/rates/new`, `${F}/charges/rates/r-2/edit`, `${F}/charges/expenses/new`, `${F}/charges/expenses/e-3/edit`,
+  ])(
     "shows /forbidden on the form %s",
     async (path) => {
       renderPortal(officer(), appRoutes, path, world);

@@ -119,6 +119,7 @@ export function ManagedFundPage() {
           { to: `${base}/unit-prices`, label: "Unit prices" },
           { to: `${base}/register`, label: "Register" },
           { to: `${base}/dealing`, label: "Dealing" },
+          { to: `${base}/charges`, label: "Charges" },
           { to: `${base}/settings`, label: "Settings" },
         ]} />
       <Outlet context={{ fund, base, mayWrite, mayChange: mayWrite && open, readAgain: () => void refetch() } satisfies FundPageContext} />

@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isNotFound } from "@/features/dueDiligence/problems";
+import { accruedText } from "@/features/fundCharges/fundChargeText";
 import { useMoney, waitsClass } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type FundValuationLine, useGetFundValuationQuery } from "@/features/managedFunds/managedFundsApi";
@@ -51,6 +52,17 @@ function What({ line, day, base, amount }: LineProps) {
       <Link to={`${base}/dealing/settlements/${line.dealingSettlementId}`} className={recordLinkClass}>Dealing settlement</Link>,
     );
   }
+  // adviser-portal-fund-charges FC17: a charge names no account.
+  if (line.kind === "ExpensePayable" && line.fundExpenseId) {
+    what = (
+      <Link to={`${base}/charges/expenses/${line.fundExpenseId}`} className={recordLinkClass}>
+        {`${kindWords.ExpensePayable}: ${line.fundExpenseName}`}
+      </Link>
+    );
+  }
+  if (line.accrued != null) {
+    details.push(`Accrued ${accruedText(line.accrued)}, paid ${amount(line.paid ?? 0, line.currency)}`);
+  }
   return (
     <>
       {what}
@@ -62,8 +74,8 @@ function What({ line, day, base, amount }: LineProps) {
 }
 
 function Lines({ title, lines, day, baseCurrency }: { title: string; lines: FundValuationLine[]; day: string; baseCurrency: string }) {
-  const { amount } = useMoney();
   const { base } = useFundPage();
+  const { amount } = useMoney();
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">

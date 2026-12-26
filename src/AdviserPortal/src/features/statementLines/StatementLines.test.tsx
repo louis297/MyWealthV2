@@ -6,7 +6,7 @@ import { StatementLinesListPage } from "@/features/statementLines/StatementLines
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
-import { fundId, fundName, ofFund } from "@/test/managedFunds";
+import { F, fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
@@ -838,6 +838,21 @@ describe("A bank receipt of a fund (adviser-portal-managed-funds FU39)", () => {
     expect(screen.getByRole("link", { name: "Interest" })).toHaveAttribute("href", `/transactions/${transactionId}`);
     expect(screen.queryByRole("button", { name: "Undo match" })).not.toBeInTheDocument();
     expect(requests.filter((request) => path(request).startsWith("/users/customers"))).toEqual([]);
+  });
+
+  it("links the payment of a fund charge, with no action (adviser-portal-fund-charges FC19)", async () => {
+    stubBrowser(`/statement-lines/${lineId}`);
+    const charge = {
+      ...fundLine, direction: "Debit", status: "Matched", unmatchedReason: null, fundChargePaymentId: "p-1",
+      match: { accountId, customerId: null, transactionId, method: "FundCharge", at: "2026-12-03T14:00:00Z" },
+    };
+    renderFees(feeUser(), [{ path: "/statement-lines/:id", element: <StatementLineDetailPage /> }], `/statement-lines/${lineId}`,
+      serveLine(charge, (request) => (path(request) === `/accounts/${accountId}` ? json(fundAccount) : undefined)));
+
+    expect(await screen.findByRole("link", { name: "Fund charge payment" })).toHaveAttribute("href", `${F}/charges/payments/p-1`);
+    expect(screen.getByText("Fund charge", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fund charge" })).toHaveAttribute("href", `/transactions/${transactionId}`);
+    expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
   it("matches it by hand to an account of the fund only", async () => {
