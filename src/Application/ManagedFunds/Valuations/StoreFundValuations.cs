@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.PeriodClose;
@@ -14,8 +15,9 @@ namespace MyWealthV2.Application.ManagedFunds.Valuations;
 /// Fund valuation R5 to R21: one managed fund through a date. Each day after the valued-through date, or from the start
 /// day, is worked out from the stored valuations of the fund's accounts of that day and stored in its own database
 /// transaction under the lock on the fund row, which also reads the valued-through date again, so a day is never stored
-/// twice. When an account that is expected on the day has no stored valuation of it, the fund waits there. For a fund with a
-/// unit the same transaction settles the price of the day (fund-units R34), and the fund also waits while the price of the day
+/// twice. When an account that is expected on the day has no stored valuation of it, the fund waits there. The charges of the
+/// day are accrued in the same transaction, on the assets of the day and before its totals (fund-charges R12). For a fund with a
+/// unit it also settles the price of the day (fund-units R34), and the fund also waits while the price of the day
 /// before is held (fund-units R35). The instructions of the day are dealt right after that transaction, before the next day is
 /// taken (fund-dealing R13). A failure rolls that day back and stops the fund. Reads ignore the tenant filter and name
 /// the Tenant themselves.
@@ -132,10 +134,18 @@ public class StoreFundValuations(
                             settlement, accountId, await FoldAsync(locked, settlement.Amount, settlement.Currency, rates, day, token)));
                     }
 
+                    var charges = await AccrueFundCharges.ReadAsync(
+                        db, locked, day, FundValuation.AssetsOf(lines), DecimalPlaces(Code(locked.BaseCurrency)), token);
+                    lines.AddRange(charges.Lines);
+
                     var at = time.GetUtcNow();
                     var row = FundValuation.From(locked, day, lines, run.Id, at);
                     db.FundValuations.Add(row);
                     locked.MarkValued(day);
+                    await db.SaveChangesAsync(token);
+
+                    // Each row names the fund valuation, which has its id now.
+                    db.FundChargeAccruals.AddRange(charges.Rows(row, at));
                     await db.SaveChangesAsync(token);
                     if (locked.HasUnit)
                     {
@@ -259,10 +269,11 @@ public class StoreFundValuations(
     {
         var (from, to) = (Code(currency), Code(fund.BaseCurrency));
         var rate = amount == 0m || from == to ? null : await rates.ReadAsync(from, to, cancellationToken);
-        var decimalPlaces = currencies.TryGet(to)?.DecimalPlaces
-                            ?? throw new InvalidOperationException($"Currency {to} is not in the catalog.");
-        return FundValuationRules.Fold(amount, from, to, decimalPlaces, rate, day);
+        return FundValuationRules.Fold(amount, from, to, DecimalPlaces(to), rate, day);
     }
+
+    private int DecimalPlaces(string currency) =>
+        currencies.TryGet(currency)?.DecimalPlaces ?? throw new InvalidOperationException($"Currency {currency} is not in the catalog.");
 
     private static string Code(string currency) => currency.Trim().ToUpperInvariant();
 

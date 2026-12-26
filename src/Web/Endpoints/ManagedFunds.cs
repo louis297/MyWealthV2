@@ -68,6 +68,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapDelete(DeleteFundExpense, "{id}/expenses/{expenseId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(ApproveFundExpense, "{id}/expenses/{expenseId}/approve").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(StopFundExpense, "{id}/expenses/{expenseId}/stop").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundChargeAccruals, "{id}/fund-charge-accruals").RequireAuthorization(Policies.ManagedFundsRead);
     }
 
     [EndpointSummary("List managed funds")]
@@ -441,4 +442,20 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List what the charges of a managed fund accrued")]
+    [EndpointDescription("Returns one row per charge and day, newest day first: the management fee with its base and its rate, then the expenses by name. Optional filters: kind (ManagementFee or Expense), fundExpenseId, complete, and the days from and to, both inclusive (R38).")]
+    public static async Task<Ok<PagedList<FundChargeAccrualDto>>> GetFundChargeAccruals(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? kind = null,
+        Guid? fundExpenseId = null,
+        bool? complete = null,
+        string? from = null,
+        string? to = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(
+            new GetFundChargeAccrualsQuery(id, page, pageSize, kind, fundExpenseId, complete, from, to, tenantId)));
 }

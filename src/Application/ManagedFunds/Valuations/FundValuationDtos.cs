@@ -98,4 +98,17 @@ public sealed class FundValuationLineDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required decimal? Value { get; init; }
+
+    /// <summary>What a charge had accrued by the end of the day, with 8 decimals (fund-charges R18, R40).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Accrued { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Paid { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? FundExpenseId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FundExpenseName { get; init; }
 }

@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Application.ManagedFunds;
 
@@ -18,8 +19,18 @@ internal static class ManagedFundReader
             account => account.ManagedFundId!.Value,
             account => new ManagedFundAccountDto(account.PublicId, account.Currency.Trim(), account.Name, account.Status.ToString()));
 
+    /// <summary>Fund-charges R40: the management fee rate of <paramref name="today"/> of each fund that has one.</summary>
+    public static async Task<IReadOnlyDictionary<int, ManagedFundFeeDto>> FeesAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> fundIds, DateOnly today, CancellationToken cancellationToken) =>
+        (await db.ManagementFeeRates.AsNoTracking()
+            .Where(rate => fundIds.Contains(rate.ManagedFundId) && rate.EffectiveFrom <= today)
+            .ToListAsync(cancellationToken))
+        .GroupBy(rate => rate.ManagedFundId)
+        .Select(rates => ManagementFeeRate.On(rates, today)!)
+        .ToDictionary(rate => rate.ManagedFundId, rate => new ManagedFundFeeDto(rate.RatePercent, rate.EffectiveFrom));
+
     public static async Task<ManagedFundDetailDto> DetailAsync(
-        IApplicationDbContext db, ManagedFund fund, Guid tenantPublicId, CancellationToken cancellationToken)
+        IApplicationDbContext db, ManagedFund fund, Guid tenantPublicId, DateOnly today, CancellationToken cancellationToken)
     {
         var accounts = await AccountsAsync(db, [fund.Id], cancellationToken);
         var units = await UnitPriceReader.UnitsAsync(db, [fund], cancellationToken);
@@ -44,6 +55,7 @@ internal static class ManagedFundReader
             IsActive = fund.IsActive,
             ValuedThrough = fund.ValuedThrough,
             Unit = units.GetValueOrDefault(fund.Id),
+            ManagementFee = (await FeesAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -60,7 +72,7 @@ internal static class ManagedFundReader
     }
 
     public static ManagedFundDto Item(
-        ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit) => new()
+        ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -73,6 +85,7 @@ internal static class ManagedFundReader
         IsActive = fund.IsActive,
         ValuedThrough = fund.ValuedThrough,
         Unit = unit,
+        ManagementFee = fee,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

@@ -32,7 +32,7 @@ public class GetManagedFundsQueryValidator : AbstractValidator<GetManagedFundsQu
     }
 }
 
-public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetManagedFundsQuery, PagedList<ManagedFundDto>>
 {
     public async Task<PagedList<ManagedFundDto>> Handle(GetManagedFundsQuery request, CancellationToken cancellationToken)
@@ -59,10 +59,15 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
             .ToListAsync(cancellationToken);
         var accounts = await ManagedFundReader.AccountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var units = await UnitPriceReader.UnitsAsync(db, funds, cancellationToken);
+        var fees = await ManagedFundReader.FeesAsync(db, [.. funds.Select(row => row.Id)], UnitPricingSettingsRules.Today(time), cancellationToken);
 
         return new PagedList<ManagedFundDto>
         {
-            Items = [.. funds.Select(fund => ManagedFundReader.Item(fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id)))],
+            Items =
+            [
+                .. funds.Select(fund => ManagedFundReader.Item(
+                    fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id), fees.GetValueOrDefault(fund.Id)))
+            ],
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount
