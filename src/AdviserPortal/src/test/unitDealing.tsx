@@ -1,0 +1,65 @@
+import type { RouteObject } from "react-router";
+import { accountDealingRoutes, dealingInstructionRoutes } from "@/features/unitDealing/unitDealingRoutes";
+import type { CurrentUser } from "@/features/session/sessionSlice";
+import { accountPageRoute } from "@/test/accountPage";
+import { feeUser, type Handler, json, renderFees, stubBrowser } from "@/test/fees";
+import { forbidden, fundId, fundName, page, pathOf, unit } from "@/test/managedFunds";
+
+export const accountId = "acacacac-0000-0000-0000-000000000001";
+export const customerId = "cccccccc-0000-0000-0000-000000000001";
+export const instructionId = "d1d1d1d1-0000-0000-0000-000000000001";
+/** The base of the routes and of the calls of the account. */
+export const A = `/accounts/${accountId}`;
+
+/** An Open Custodial account of a Customer, in the base currency of the fund. */
+export const dealingAccount = (overrides: Record<string, unknown> = {}) => ({
+  id: accountId, tenantId: "22222222-2222-2222-2222-222222222222", customerId, customerName: "Mia Robinson", managedFundId: null, managedFundName: null,
+  name: "Mia units", type: "Brokerage", custodyMode: "Custodial", currency: "NZD", depositReference: "K7M3Q9PXB", cashBalance: 2500, reservedCash: 0,
+  availableCash: 2500, unsettledCash: 0, withdrawableCash: 2500, reservedUnits: [] as unknown[], status: "Open", isActive: true, closure: null,
+  valuedThrough: null, rowVersion: "AAAA", ...overrides,
+});
+
+export const unitHolding = (overrides: Record<string, unknown> = {}) => ({
+  id: "h-1", accountId, instrumentId: unit.instrumentId, symbol: "EXBF", name: fundName, quantity: 1250.5, cost: 1300, costCurrency: "NZD",
+  reservedQuantity: 0, unsettledQuantity: 0, ...overrides,
+});
+
+/** fund-dealing R43. */
+export const dealingFund = (overrides: Record<string, unknown> = {}) => ({
+  managedFundId: fundId, name: fundName, baseCurrency: "NZD", instrumentId: unit.instrumentId, symbol: "EXBF",
+  lastPrice: { date: "2026-12-24", price: 1.0432 }, heldDate: null, nextPricingDay: "2026-12-29", nextCutOffAt: "2026-12-29T02:00:00Z", cutOffTime: "02:00",
+  minimumApplicationAmount: 0, minimumHoldingUnits: 0, priceDecimals: 4, unitDecimals: 4, ...overrides,
+});
+
+export const otherFund = (overrides: Record<string, unknown> = {}) =>
+  dealingFund({ managedFundId: "f0f0f0f0-0000-0000-0000-000000000002", name: "Example Growth Fund", symbol: "EXGF", instrumentId: "i-2", ...overrides });
+
+type Answers = Record<string, unknown | ((request: Request) => Response | Promise<Response>)>;
+
+/** The reads of an account that deals in units; `answers` adds to them or replaces them, by "METHOD /path" or "/path" for a GET. */
+export function dealingReads(answers: Answers = {}): Handler {
+  const world: Answers = {
+    [A]: dealingAccount(),
+    [`${A}/holdings`]: { items: [unitHolding()] },
+    [`${A}/portfolio`]: () => json({ status: 404 }, 404),
+    "/dealing-funds": page([dealingFund()]),
+    "/dealing-instructions": page([]),
+    "/currencies": [{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2 }, { code: "USD", name: "US dollar", decimalPlaces: 2 }],
+    ...answers,
+  };
+  return (request) => {
+    const answer = world[`${request.method} ${pathOf(request)}`] ?? (request.method === "GET" ? world[pathOf(request)] : undefined);
+    if (typeof answer === "function") {
+      return (answer as (request: Request) => Response | Promise<Response>)(request);
+    }
+    return answer instanceof Response ? answer.clone() : answer === undefined ? undefined : json(answer);
+  };
+}
+
+const accountRoute: RouteObject = { ...accountPageRoute, children: [...(accountPageRoute.children ?? []), ...accountDealingRoutes] } as RouteObject;
+
+/** Renders the account page with its two forms and the pages of the instructions at `path`. */
+export function renderDealing(path: string, answers: Answers = {}, me: CurrentUser = feeUser()) {
+  stubBrowser(path);
+  return renderFees(me, [accountRoute, dealingInstructionRoutes, forbidden], path, dealingReads(answers));
+}
