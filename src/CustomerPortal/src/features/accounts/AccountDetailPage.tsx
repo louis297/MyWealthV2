@@ -313,6 +313,7 @@ export function AccountDetailPage() {
 
   const holdingsItems = holdings.data?.items ?? [];
   const fundOf = (holding: Holding) => funds.find((fund) => fund.instrumentId === holding.instrumentId);
+  const reservedUnits = account.data.reservedUnits ?? [];
   // C24: open withdrawals, and those requested in the last 90 days.
   const shownWithdrawals = (withdrawals.data?.items ?? []).filter((item) =>
     openStatuses.has(item.status) || Date.now() - new Date(item.requestedAt).getTime() <= ninetyDays);
@@ -521,7 +522,12 @@ export function AccountDetailPage() {
                       <TableRow key={holding.id}>
                         <TableCell>
                           {holding.symbol}
-                          {fund ? <UnitHoldingLines fund={fund} /> : null}
+                          {fund ? (
+                            <UnitHoldingLines
+                              fund={fund}
+                              reservedUnits={reservedUnits.find((item) => item.managedFundId === fund.managedFundId)?.units ?? 0}
+                            />
+                          ) : null}
                         </TableCell>
                         <TableCell numeric>
                           {holding.quantity}
