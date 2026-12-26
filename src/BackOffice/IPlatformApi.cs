@@ -149,6 +149,9 @@ public interface IPlatformApi
     /// <summary>The managed funds of the tenant, in the order of the read (back-office-managed-funds BO-F1).</summary>
     Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>One managed fund, of whichever tenant (back-office-managed-funds BO-F2).</summary>
+    Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<Guid> CreateSafekeepingAccountAsync(
         Guid tenantId,
         string currency,

@@ -597,6 +597,9 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return page.Items;
     }
 
+    public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ManagedFundItem>(null!);
+
     public async Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<CustodianConnectionPage>(HttpMethod.Get, "/custodian-connections", json: null, cancellationToken);

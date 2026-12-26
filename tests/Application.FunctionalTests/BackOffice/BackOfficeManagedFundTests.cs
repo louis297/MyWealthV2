@@ -232,6 +232,85 @@ public partial class BackOfficePageTests
         without.ShouldNotContain("The unit price of ");
     }
 
+    /// <summary>BO-F2: the fund and its accounts, read only, with the fields of its unit.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsTheFundItsUnitAndItsAccounts_ReadOnly()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}");
+
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{FundTenantId}/config\"[^>]*>Back to configuration<").ShouldBeTrue();
+        var fund = FundPart(body);
+        Fields(fund).ShouldBe([
+            ("Name", "North Balanced Fund"),
+            ("Base currency", "NZD"),
+            ("Status", "Open"),
+            ("Start day", "2027-02-01"),
+            ("Supervisor", "Harbour Supervisors Limited"),
+            ("Custodian", "Harbour Custody Nominees Limited"),
+            ("Valued through", "2027-05-17"),
+            ("Unit", "NBF"),
+            ("Priced through", "2027-05-16"),
+            ("Dealt through", "2027-05-14")
+        ]);
+        Regex.IsMatch(fund, "mud-warning-text[^>]*>Unit price held: 2027-05-17<").ShouldBeTrue("a held price is in the warning colour");
+        Cells(fund, $"data-managed-fund-account=\"{FundAccount.Id}\"").ShouldBe(["NZD", "North Balanced Fund NZD", "Open"]);
+        Cells(fund, "data-managed-fund-account=\"f1f1f1f1-0000-0000-0000-000000000002\"").ShouldBe(["USD", "Balanced dollars", "Closed"]);
+        fund.ShouldNotContain("<button");
+        fund.ShouldNotContain("<input");
+    }
+
+    /// <summary>BO-F2: a fund with no unit has none of its fields.</summary>
+    [Test]
+    public async Task ManagedFund_WithNoUnit_HasNoFieldOfAUnit()
+    {
+        var fund = FundPart(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{CashFundId}"));
+
+        Fields(fund).ShouldBe([
+            ("Name", "North Cash Fund"),
+            ("Base currency", "NZD"),
+            ("Status", "Open"),
+            ("Start day", "2027-05-01"),
+            ("Supervisor", "—"),
+            ("Custodian", "—"),
+            ("Valued through", "Not valued yet")
+        ]);
+        fund.ShouldNotContain("Unit price held");
+        fund.ShouldContain("This fund has no account.");
+    }
+
+    /// <summary>BO-F2: a fund of another tenant and an unknown one read the same, with nothing of the fund.</summary>
+    [Test]
+    public async Task ManagedFund_OfAnotherTenant_OrUnknown_SaysThatTheTenantHasNoSuchFund()
+    {
+        var other = await GetLedgerPageAsync($"/tenants/{TenantId}/managed-funds/{BalancedFundId}");
+        var unknown = await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{Guid.Parse("5d0c1b7e-0000-0000-0000-0000000000ff")}");
+
+        foreach (var body in new[] { other, unknown })
+        {
+            body.ShouldContain("This tenant has no such managed fund.");
+            body.ShouldNotContain("North Balanced");
+            body.ShouldNotContain("Harbour");
+            body.ShouldNotContain("NBF");
+            body.ShouldNotContain("<table");
+            body.ShouldNotContain("specified resource");
+            ButtonLabels(body).ShouldBeEmpty();
+        }
+    }
+
+    /// <summary>The part of the page of a fund that is about the fund itself: to the heading of its bank accounts.</summary>
+    private static string FundPart(string body)
+    {
+        var start = body.IndexOf(">Managed fund</h4>", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "no heading of the page of a fund");
+        var end = body.IndexOf(">Fund bank accounts<", start, StringComparison.Ordinal);
+        return end < 0 ? body[start..] : body[start..end];
+    }
+
+    /// <summary>The rows of a table of two columns: a header cell and its value.</summary>
+    private static List<(string Label, string Value)> Fields(string markup) =>
+        Regex.Matches(markup, "<tr><th>([^<]*)</th>\\s*<td>([^<]*)</td></tr>")
+            .Select(match => (match.Groups[1].Value, match.Groups[2].Value)).ToList();
+
     /// <summary>The headers of every table of the markup, in their order.</summary>
     private static List<string> Headers(string markup) =>
         Regex.Matches(markup, "<th[^>]*>([^<]*)</th>").Select(match => match.Groups[1].Value).ToList();
@@ -352,6 +431,11 @@ public partial class BackOfficePageTests
                 : tenantId == UnpaidTenantId || tenantId == RegisterTenantId ? [CashFund with { TenantId = tenantId }]
                 : []);
         }
+
+        public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(
+                new[] { BalancedFund, CashFund, OldFund }.SingleOrDefault(fund => fund.Id == id)
+                ?? throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}"""));
 
         private static readonly ManagedFundItem BalancedFund = new(
             BalancedFundId, FundTenantId, "North Balanced Fund", "NZD", new DateOnly(2027, 2, 1), "Harbour Supervisors Limited",

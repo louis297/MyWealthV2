@@ -43,6 +43,22 @@ public partial class BackOfficeApiTests
         funds[1].Unit.ShouldBeNull();
     }
 
+    /// <summary>BO-F2: the item has two lists more than a list item, which the page reads from their own routes.</summary>
+    [Test]
+    public async Task ManagedFund_IsReadByItsId()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, ManagedFundJson(unit: true).Replace(
+            "\"rowVersion\"",
+            """ "bankAccounts":[{"id":"88888888-8888-8888-8888-888888888888","currency":"NZD","bankName":"Simulator Bank","accountName":"Harbour","accountNumber":"SIM-NBF-NZD","isActive":true}],"safekeepingAccounts":[],"rowVersion" """));
+
+        var fund = await Create(api).GetManagedFundAsync(ManagedFundId);
+
+        Calls(api).ShouldBe([$"GET /managed-funds/{ManagedFundId}"]);
+        (fund.Id, fund.TenantId, fund.Name).ShouldBe((ManagedFundId, TenantId, "North Balanced Fund"));
+        fund.Unit.ShouldNotBeNull().Symbol.ShouldBe("NBF");
+    }
+
     /// <summary>BO-F6: the four fields of a new account, and the <c>rowVersion</c> of a row.</summary>
     [Test]
     public async Task FirmBankAccountCalls_UseTheTenantRoutes_AndSendTheRowVersion()

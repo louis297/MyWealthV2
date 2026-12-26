@@ -30,6 +30,12 @@ public static class ManagedFundText
                    + "the fund and the accounts that hold its units wait until then. A run after that deals the instructions that waited."
         ];
 
+    /// <summary>BO-F2: the last day whose unit price is settled, or "Not priced yet".</summary>
+    public static string PricedThrough(ManagedFundUnitItem unit) => "";
+
+    /// <summary>BO-F2: the last day whose instructions are dealt, or "Not dealt yet".</summary>
+    public static string DealtThrough(ManagedFundUnitItem unit) => "";
+
     /// <summary>BO-F1, BO-F2: "Unit price held: 2027-05-17", or null for a fund with no held price.</summary>
     public static string? Held(ManagedFundItem fund) =>
         fund.Unit?.HeldDate is { } day ? $"Unit price held: {LedgerText.Date(day)}" : null;
