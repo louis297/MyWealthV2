@@ -101,3 +101,19 @@ describe("The fund valuation of a day (adviser-portal-managed-funds FU12 to FU14
     expect(screen.getByRole("link", { name: "All fund valuations" })).toHaveAttribute("href", `${F}/valuations`);
   });
 });
+
+describe("The lines of the money that moves with a deal (adviser-portal-fund-dealing UD27)", () => {
+  it.each([
+    ["ApplicationsReceivable", "Asset", "Applications not yet paid in", "Assets"],
+    ["RedemptionsPayable", "Liability", "Redemptions not yet paid", "Liabilities"],
+  ])("shows the pricing day of %s and links to its settlement", async (kind, side, words, name) => {
+    const settlement = "5e5e5e5e-0000-0000-0000-000000000001";
+    renderFund(path, {
+      [path]: stored({ lines: [{ ...expense, kind, side, dealingSettlementId: settlement, pricingDay: "2026-12-22", direction: "Applications" }] }),
+    });
+
+    const table = await screen.findByRole("table", { name });
+    expect(tableRows(table)[1][0]).toBe(`${words}Pricing day 2026-12-22Dealing settlement`);
+    expect(within(table).getByRole("link", { name: "Dealing settlement" })).toHaveAttribute("href", `${F}/dealing/settlements/${settlement}`);
+  });
+});

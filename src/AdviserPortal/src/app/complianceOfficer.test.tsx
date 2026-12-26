@@ -9,6 +9,7 @@ import * as officerWorld from "@/test/complianceOfficer";
 import {
   F, fund, fundAccountId, fundName, fundReads, page as pageOf, settingsRow, unit, unitPrice, unitPriceRecord, valuation,
 } from "@/test/managedFunds";
+import { dealingFund, dealingSettlement, instruction, instructionDetail, instructionId, settlementDetail, settlementId } from "@/test/unitDealing";
 import { disclosureReads, disclosureWorld, firstLineId, noAdviserStatement, nothingGiven } from "@/test/disclosure";
 
 /** compliance-role R23: the routes of the Adviser Portal for a ComplianceOfficer. */
@@ -304,6 +305,47 @@ describe("the pages of a managed fund for a ComplianceOfficer (adviser-portal-ma
       expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
     },
   );
+});
+
+describe("the pages of the unit dealing for a ComplianceOfficer (adviser-portal-fund-dealing UD26)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  const settlement = `${F}/dealing-settlements/${settlementId}`;
+  const reads = fundReads({
+    [F]: fund({ unit: { ...unit, waitingInstructions: 1 } }),
+    "/dealing-funds": pageOf([dealingFund()]),
+    "/dealing-instructions": pageOf([instruction()]),
+    [`/dealing-instructions/${instructionId}`]: instructionDetail(),
+    [`${F}/dealing-settlements`]: pageOf([dealingSettlement({ status: "PaymentFailed", failure: "PaymentRejected" })]),
+    [settlement]: settlementDetail({ status: "PaymentFailed", failure: "PaymentRejected" }),
+  });
+  const world = (request: Request) => reads(request) ?? handler(request);
+
+  it.each([
+    ["/dealing-instructions", "Unit dealing", "Waiting for its price", /^Unit dealing/],
+    [`/dealing-instructions/${instructionId}`, /^Application for/, "Waiting for its price", /^Unit dealing/],
+    [`${F}/dealing`, fundName, "1 instruction waits for a price.", /^Funds/],
+    [`${F}/dealing/settlements/${settlementId}`, fundName, "The bank rejected the payment", /^Funds/],
+  ])("opens %s with no Cancel and no Pay", async (path, title, shown, item) => {
+    const { requests } = renderPortal(officer(), appRoutes, path, world);
+
+    expect(await screen.findByRole("heading", { level: 1, name: title }, { timeout: 3000 })).toBeInTheDocument();
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
+    const main = screen.getByRole("main");
+    expect(within(main).queryByRole("button", { name: /^(Cancel|Pay)/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: item })).toHaveAttribute("aria-current", "page");
+    expect(requests.filter((request) => request.method !== "GET")).toEqual([]);
+  });
+
+  it.each(["apply", "redeem"])("shows /forbidden on the form %s of an account", async (form) => {
+    renderPortal(officer(), appRoutes, `/accounts/${officerWorld.custodialId}/${form}`, world);
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
+  });
 });
 
 describe("the pages of an account and of what moved on it for a ComplianceOfficer (adviser-portal-compliance-officer-accounts CO6, CO7)", () => {

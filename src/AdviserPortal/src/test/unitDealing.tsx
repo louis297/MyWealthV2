@@ -99,3 +99,19 @@ export const settlementDetail = (overrides: Record<string, unknown> = {}) => ({
   payments: [{ status: "Paid", attempts: 1, lastFailure: null, createdAt: "2026-12-24T01:00:00Z" }],
   rowVersion: "AAAS", ...overrides,
 });
+
+/** fund-dealing R45: the Transaction of a dealt application. */
+export const unitIssue = (overrides: Record<string, unknown> = {}) => ({
+  id: "7e7e7e7e-0000-0000-0000-000000000001", tenantId: "22222222-2222-2222-2222-222222222222", type: "UnitIssue",
+  source: { kind: "DealingInstruction", id: instructionId },
+  cash: [{
+    accountId, accountName: "Mia units", customerId, customerName: "Mia Robinson", managedFundId: null, managedFundName: null, role: "Principal", amount: -1000,
+    currency: "NZD", fee: null,
+  }],
+  security: [], bookedAt: "2026-12-26T13:04:00Z", memo: null, reference: null, originalTransactionId: null, reversedByTransactionId: null, rowVersion: "AAAA",
+  unitDealing: {
+    managedFundId: fundId, managedFundName: fundName, dealingInstructionId: instructionId, pricingDay: "2026-12-24", unitPrice: 1.0432, units: 958.5889,
+    documents: { confirmation: { executionId: "e-1", status: "Succeeded" } },
+  },
+  ...overrides,
+});

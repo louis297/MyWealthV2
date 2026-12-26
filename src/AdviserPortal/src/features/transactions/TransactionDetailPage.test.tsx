@@ -18,6 +18,8 @@ import {
 } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { appRoutes } from "@/app/router";
+import { fundId, fundName } from "@/test/managedFunds";
+import { instructionId, unitIssue } from "@/test/unitDealing";
 import * as officerWorld from "@/test/complianceOfficer";
 import { renderPortal } from "@/test/dueDiligence";
 
@@ -1055,5 +1057,39 @@ describe("TransactionDetailPage for a ComplianceOfficer (adviser-portal-complian
     expect(await screen.findByRole("heading", { name: "Advisory fee" }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText("View the charge")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "View the charge" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage of a deal in units (adviser-portal-fund-dealing UD24)", () => {
+  const path = `/transactions/${unitIssue().id}`;
+  const show = (item: Record<string, unknown>, me: CurrentUser = feeUser()) => {
+    stubBrowser(path);
+    renderFees(me, [{ path: "/transactions/:id", element: <TransactionDetailPage /> }], path, (request) =>
+      new URL(request.url).pathname === `/api${path}` ? json(item) : undefined);
+    return screen.findByRole("heading", { name: "Unit dealing" });
+  };
+  const section = () => screen.getByRole("heading", { name: "Unit dealing" }).closest("section") as HTMLElement;
+
+  it("shows the fund, the pricing day, the price, the units, the instruction and the Unit confirmation, and no Reverse", async () => {
+    await show(unitIssue());
+
+    expect(screen.getByText("Units issued")).toBeInTheDocument();
+    expect(screen.getByText("Source: Application or redemption")).toBeInTheDocument();
+    const text = Object.fromEntries([...section().querySelectorAll("dt")].map((label) => [label.textContent, label.nextElementSibling?.textContent]));
+    expect(text).toEqual({ Fund: fundName, "Pricing day": "2026-12-24", "Price per unit": "1.0432 NZD", Units: "958.5889" });
+    expect(within(section()).getByRole("link", { name: fundName })).toHaveAttribute("href", `/managed-funds/${fundId}`);
+    expect(within(section()).getByRole("link", { name: "Instruction" })).toHaveAttribute("href", `/dealing-instructions/${instructionId}`);
+    expect(within(section()).getByRole("button", { name: "Unit confirmation" })).toBeInTheDocument();
+    expect(within(section()).getByText("Booked when the instruction was dealt, not on its pricing day.")).toBeInTheDocument();
+    expect(screen.getByText("An issue or a cancellation of units is corrected by its fund.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("names the fund as text for an Adviser", async () => {
+    await show(unitIssue({ type: "UnitCancellation" }), adviser());
+
+    expect(screen.getByText("Units cancelled")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: fundName })).not.toBeInTheDocument();
+    expect(within(section()).getByText(fundName)).toBeInTheDocument();
   });
 });

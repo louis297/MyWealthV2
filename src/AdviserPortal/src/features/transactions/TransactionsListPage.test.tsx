@@ -14,7 +14,9 @@ import {
   reversalOfDepositOnOutsideDate,
 } from "@/test/outsideDate";
 import { filterBar } from "@/test/fieldWidths";
-import { json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { page as pageOf, pathOf } from "@/test/managedFunds";
+import { A, renderDealing, unitIssue } from "@/test/unitDealing";
 
 const transactionId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -558,5 +560,23 @@ describe("TransactionsListPage filters chosen by name (names-not-ids B5)", () =>
     await waitFor(() => expect(router.state.location.search).not.toContain("accountId"));
     expect(router.state.location.search).toContain("page=1");
     expect(router.state.location.search).toContain(`customerId=${customerId}`);
+  });
+});
+
+describe("TransactionsListPage of a deal in units (adviser-portal-fund-dealing UD25)", () => {
+  const deals = pageOf([unitIssue(), unitIssue({ id: "t-2", type: "UnitCancellation" })]);
+
+  it("names the type of a deal in words on the list", async () => {
+    stubBrowser("/transactions");
+    renderFees(feeUser(), [{ path: "/transactions", element: <TransactionsListPage /> }], "/transactions", (request) =>
+      pathOf(request) === "/transactions" ? deals.clone() : undefined);
+    expect(await screen.findByRole("link", { name: "Units issued" })).toHaveAttribute("href", `/transactions/${unitIssue().id}`);
+    expect(screen.getByRole("link", { name: "Units cancelled" })).toBeInTheDocument();
+  });
+
+  it("names the type of a deal in words on the tab Activity of its account", async () => {
+    renderDealing(`${A}/activity`, { "/transactions": deals });
+    expect(await screen.findByRole("link", { name: "Units issued" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Units cancelled" })).toBeInTheDocument();
   });
 });

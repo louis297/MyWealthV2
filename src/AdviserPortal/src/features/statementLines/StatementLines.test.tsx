@@ -308,6 +308,33 @@ describe("StatementLineDetailPage (deposit-matching D35, D37)", () => {
     expect(screen.getByText("Return it to the broker, or ignore it with a note.")).toBeInTheDocument();
   });
 
+  it.each([
+    ["the client money account", null],
+    ["a fund bank account", "f0f0f0f0-0000-0000-0000-000000000001"],
+  ])("links a line on %s to its dealing settlement, and offers no action (adviser-portal-fund-dealing UD28)", async (_account, managedFundId) => {
+    renderFees(feeUser(), routes, detailPath, serveLine({
+      ...matched,
+      managedFundId,
+      match: { accountId: null, customerId: null, transactionId: null, method: "DealingSettlement", at: "2026-11-25T02:01:08Z" },
+      dealingSettlementId: "s-1",
+      dealingSettlementFundId: "f0f0f0f0-0000-0000-0000-000000000001",
+    }));
+
+    expect(await screen.findByText("Dealing settlement", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dealing settlement" })).toHaveAttribute(
+      "href", "/managed-funds/f0f0f0f0-0000-0000-0000-000000000001/dealing/settlements/s-1",
+    );
+    expect(screen.queryByRole("button", { name: "Undo match" })).not.toBeInTheDocument();
+  });
+
+  it("says that a line with the reference of a dealing settlement has another amount (UD28)", async () => {
+    renderFees(feeUser(), routes, detailPath, serveLine({ ...unmatched, reference: " ds-0a1b2c3d4e5f", unmatchedReason: "SettlementMismatch" }));
+
+    expect(await screen.findByText("The amount is not that of the dealing settlement it names")).toBeInTheDocument();
+    expect(screen.getByText("Return it to the payer, or ignore it with a note.")).toBeInTheDocument();
+    expect(screen.queryByText(/broker/)).not.toBeInTheDocument();
+  });
+
   it("says Matched by hand for a manual match", async () => {
     renderFees(feeUser(), routes, detailPath, serveLine({ ...matched, match: { ...matched.match, method: "Manual" } }));
 

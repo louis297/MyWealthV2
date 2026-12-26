@@ -596,3 +596,38 @@ describe("A bank reconciliation of a fund (adviser-portal-managed-funds FU38)", 
     expect([sent.get("fundBankAccountId"), sent.has("clientMoneyAccountId")]).toEqual([fundBankId, false]);
   });
 });
+
+describe("the dealing settlements of a run (adviser-portal-fund-dealing UD28)", () => {
+  const route = { path: "/bank-reconciliations/:id", element: <BankReconciliationDetailPage /> };
+  const show = (overrides: Record<string, unknown>) => {
+    stubBrowser(`/bank-reconciliations/${runId}`);
+    renderFees(feeUser(), [route], `/bank-reconciliations/${runId}`, (request) =>
+      new URL(request.url).pathname === `/api/bank-reconciliations/${runId}` ? json({ ...run, ...overrides }) : undefined);
+    return screen.findByText("Information");
+  };
+
+  it("names the units whose money has not moved, with their count, and the open dealing settlements", async () => {
+    await show({
+      items: [
+        { kind: "UnitDealingUnsettled", class: "Timing", amount: 1500, count: 2, statementLine: null, clientMoneyAccountId: null },
+        {
+          kind: "Suspense", class: "Break", amount: 5, count: 1, clientMoneyAccountId: null,
+          statementLine: { id: lineId, direction: "Credit", valueDate: "2026-11-22", status: "Unmatched", unmatchedReason: "SettlementMismatch", note: null },
+        },
+      ],
+      openDealingSettlements: { count: 2, amount: 1500 },
+    });
+
+    const item = screen.getByText("Units dealt, money not yet moved").closest("[data-slot=card]") as HTMLElement;
+    expect(item).toHaveTextContent("2 transactions");
+    expect(screen.getByText("Open dealing settlements: 2, 1,500.00 USD")).toBeInTheDocument();
+    // An item of a run has no reference, so it cannot say of which kind the settlement is.
+    expect(screen.getByText("Does not match the settlement it names")).toBeInTheDocument();
+  });
+
+  it("says nothing of dealing settlements when none is open", async () => {
+    await show({ openDealingSettlements: { count: 0, amount: 0 } });
+
+    expect(screen.queryByText(/Open dealing settlements/)).not.toBeInTheDocument();
+  });
+});
