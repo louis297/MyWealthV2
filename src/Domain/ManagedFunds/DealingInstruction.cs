@@ -89,39 +89,177 @@ public class DealingInstruction : BaseAuditableEntity
 
     /// <summary>R6, R9: units of <paramref name="fund"/> for <paramref name="amount"/>.</summary>
     public static DealingInstruction EnterApplication(
-        ManagedFund fund, Account account, decimal amount, DealingDay day, string? memo, int byUserId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        ManagedFund fund, Account account, decimal amount, DealingDay day, string? memo, int byUserId, DateTimeOffset at)
+    {
+        var instruction = Enter(DealingInstructionKind.Application, fund, account, day, memo, byUserId, at);
+        instruction.RequestedAmount = AboveZero(amount);
+        return instruction;
+    }
 
     /// <summary>R6, R10: <paramref name="requested"/> is the units of the form <see cref="RedemptionForm.Units"/>, the amount
     /// of the form <see cref="RedemptionForm.Amount"/>, and nothing for <see cref="RedemptionForm.All"/>.</summary>
     public static DealingInstruction EnterRedemption(
         ManagedFund fund, Account account, RedemptionForm form, decimal? requested, DealingDay day, string? memo, int byUserId,
-        DateTimeOffset at) =>
-        throw new NotImplementedException();
+        DateTimeOffset at)
+    {
+        var instruction = Enter(DealingInstructionKind.Redemption, fund, account, day, memo, byUserId, at);
+        instruction.Form = form;
+        switch (form)
+        {
+            case RedemptionForm.Units:
+                instruction.RequestedUnits = AboveZero(requested);
+                break;
+            case RedemptionForm.Amount:
+                instruction.RequestedAmount = AboveZero(requested);
+                break;
+            case RedemptionForm.All when requested is null:
+                break;
+            default:
+                throw new DomainException("A redemption of all the units says neither units nor an amount.");
+        }
+
+        return instruction;
+    }
 
     /// <summary>R11: whether a person can still cancel it at <paramref name="now"/>.</summary>
-    public bool CanCancel(DateTimeOffset now) => throw new NotImplementedException();
+    public bool CanCancel(DateTimeOffset now) => Status == DealingInstructionStatus.Waiting && now < CutOffAt;
 
     /// <summary>R11: while it waits and before its cut-off.</summary>
-    public void Cancel(int byUserId, DateTimeOffset now) => throw new NotImplementedException();
+    public void Cancel(int byUserId, DateTimeOffset now)
+    {
+        EnsureWaiting("be cancelled");
+        if (!CanCancel(now))
+        {
+            throw new DealingInstructionStatusException(CutOffPassedMessage);
+        }
+
+        Status = DealingInstructionStatus.Cancelled;
+        CancelledByUserId = byUserId;
+        CancelledAt = now;
+    }
 
     /// <summary>R18: its pricing day has no price, so it waits for that of <paramref name="pricingDay"/>. What was promised
     /// about its cut-off stays.</summary>
-    public void MoveTo(DateOnly pricingDay) => throw new NotImplementedException();
+    public void MoveTo(DateOnly pricingDay)
+    {
+        EnsureWaiting("move");
+        if (pricingDay <= PricingDay)
+        {
+            throw new DomainException("An instruction moves to a later pricing day.");
+        }
+
+        PricingDay = pricingDay;
+    }
 
     /// <summary>R14 to R16: what dealing it at the published <paramref name="price"/> of its pricing day moves;
     /// <paramref name="settings"/> is the row of that day and <paramref name="held"/> the units its account holds. None when
     /// there is no unit to issue or to cancel (R17). Changes nothing.</summary>
-    public UnitDeal? WorkOut(UnitPrice price, UnitPricingSettings settings, decimal held, int moneyDecimals) =>
-        throw new NotImplementedException();
+    public UnitDeal? WorkOut(UnitPrice price, UnitPricingSettings settings, decimal held, int moneyDecimals)
+    {
+        ArgumentNullException.ThrowIfNull(price);
+        ArgumentNullException.ThrowIfNull(settings);
+        EnsureWaiting("be dealt");
+        if (price.ManagedFundId != ManagedFundId || price.Date != PricingDay
+            || price is not { Status: UnitPriceStatus.Published, Price: { } published })
+        {
+            throw new DomainException("An instruction is dealt at the published unit price of its pricing day, and at no other.");
+        }
+
+        if (Kind == DealingInstructionKind.Application)
+        {
+            var amount = RequestedAmount!.Value;
+            var units = DealingRules.UnitsFor(amount, published, settings.UnitDecimals);
+            return units > 0m ? new UnitDeal(units, published, amount, false) : null;
+        }
+
+        if (held <= 0m)
+        {
+            return null;
+        }
+
+        var redeemed = DealingRules.Redeem(
+            Form!.Value, RequestedUnits ?? RequestedAmount, published, held, settings.MinimumHoldingUnits, settings.UnitDecimals, moneyDecimals);
+        return new UnitDeal(redeemed.Units, published, redeemed.Money, redeemed.AllUnits);
+    }
 
     /// <summary>R12, R15, R16, R38: it was dealt, by the Transaction and the register line that moved the units.</summary>
-    public void MarkDealt(UnitDeal deal, int transactionId, long unitRegisterLineId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public void MarkDealt(UnitDeal deal, int transactionId, long unitRegisterLineId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(deal);
+        EnsureWaiting("be dealt");
+        Status = DealingInstructionStatus.Dealt;
+        Units = deal.Units;
+        Price = deal.Price;
+        Amount = deal.Amount;
+        AllUnits = deal.AllUnits;
+        TransactionId = transactionId;
+        UnitRegisterLineId = unitRegisterLineId;
+        DealtAt = at;
+        AddDomainEvent(new DealingInstructionDealt(TenantId, PublicId, at));
+    }
 
     /// <summary>R17: it cannot be dealt and is not tried again.</summary>
-    public void Reject(DealingRejectedReason reason) => throw new NotImplementedException();
+    public void Reject(DealingRejectedReason reason)
+    {
+        EnsureWaiting("be rejected");
+        Status = DealingInstructionStatus.Rejected;
+        RejectedReason = reason;
+    }
 
     /// <summary>R23: the settlement of its pricing day moves its money.</summary>
-    public void AttachSettlement(int dealingSettlementId) => throw new NotImplementedException();
+    public void AttachSettlement(int dealingSettlementId)
+    {
+        if (Status != DealingInstructionStatus.Dealt || Amount is not > 0m || DealingSettlementId is not null)
+        {
+            throw new DomainException("A dealing settlement is attached once, to a dealt instruction with money.");
+        }
+
+        DealingSettlementId = dealingSettlementId;
+    }
+
+    private static DealingInstruction Enter(
+        DealingInstructionKind kind, ManagedFund fund, Account account, DealingDay day, string? memo, int byUserId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(account);
+        fund.EnsureHasUnit();
+        if (account.TenantId != fund.TenantId || account.CustodyMode != CustodyMode.Custodial || account.IsFundAccount
+            || !string.Equals(account.Currency.Trim(), fund.BaseCurrency.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("An instruction names a Custodial account of a Customer of the fund's tenant, in the fund's base currency.");
+        }
+
+        var note = memo?.Trim();
+        if (note is { Length: > MemoMaxLength })
+        {
+            throw new DomainException($"Memo must be 1 to {MemoMaxLength} characters.");
+        }
+
+        return new DealingInstruction
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            AccountId = account.Id,
+            Kind = kind,
+            PricingDay = day.PricingDay,
+            FirstPricingDay = day.PricingDay,
+            CutOffAt = day.CutOffAt,
+            Status = DealingInstructionStatus.Waiting,
+            EnteredByUserId = byUserId,
+            EnteredAt = at,
+            Memo = string.IsNullOrEmpty(note) ? null : note
+        };
+    }
+
+    private static decimal AboveZero(decimal? requested) =>
+        requested is > 0m ? requested.Value : throw new DomainException("An instruction asks for more than 0.");
+
+    private void EnsureWaiting(string change)
+    {
+        if (Status != DealingInstructionStatus.Waiting)
+        {
+            throw new DealingInstructionStatusException($"This instruction is {Status} and cannot {change}.");
+        }
+    }
 }
