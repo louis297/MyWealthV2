@@ -21,6 +21,8 @@ public partial class BackOfficePageTests
     private static readonly Guid RegisterTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000002");
     private static readonly Guid UnitInstrumentId = Guid.Parse("33333333-ffff-3333-3333-333333333333");
     private static readonly Guid BalancedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
+    private static readonly Guid CashFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c20");
+    private static readonly Guid OldFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c30");
     private static readonly Guid FundRecordId = Guid.Parse("abababab-0000-0000-0000-0000000000f0");
 
     private static readonly LedgerAccountRef FundAccount = new(
@@ -104,6 +106,66 @@ public partial class BackOfficePageTests
         one.ShouldContain("Account E5 only");
     }
 
+    /// <summary>BO-F1: the funds in the order of the read, with a link to the page of each, and no action.</summary>
+    [Test]
+    public async Task Configuration_ListsTheManagedFunds_AfterTheSafekeepingAccounts_ReadOnly()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{FundTenantId}/config");
+
+        _api.ManagedFundLists.ShouldContain(FundTenantId);
+        var section = ConfigSection(body, "Managed funds", "Interest runs");
+        body.IndexOf(">Managed funds<", StringComparison.Ordinal)
+            .ShouldBeGreaterThan(body.IndexOf(">Add safekeeping account<", StringComparison.Ordinal));
+        foreach (var header in new[] { "Name", "Base currency", "Status", "Start day", "Valued through" })
+        {
+            section.ShouldContain($"<th>{header}</th>");
+        }
+
+        FundRow(section, BalancedFundId).ShouldBe(
+            ["North Balanced Fund", "NZD", "Open", "2027-02-01", "2027-05-17", "Unit price held: 2027-05-17"]);
+        FundRow(section, CashFundId).ShouldBe(["North Cash Fund", "NZD", "Open", "2027-05-01", "Not valued yet", ""]);
+        FundRow(section, OldFundId).ShouldBe(["North Old Fund", "USD", "Closed", "2026-01-05", "2027-05-17", ""]);
+        section.IndexOf("North Balanced Fund", StringComparison.Ordinal)
+            .ShouldBeLessThan(section.IndexOf("North Cash Fund", StringComparison.Ordinal), "the order of the read");
+        Regex.IsMatch(section, $"<a[^>]*href=\"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}\"[^>]*>North Balanced Fund<")
+            .ShouldBeTrue("the name links to the page of the fund");
+        Regex.IsMatch(section, "mud-warning-text[^>]*>Unit price held: 2027-05-17<").ShouldBeTrue("a held price is in the warning colour");
+        section.ShouldNotContain("<button");
+    }
+
+    /// <summary>BO-F1: a tenant with no fund.</summary>
+    [Test]
+    public async Task Configuration_WithNoManagedFund_SaysWhoOpensOne()
+    {
+        var section = ConfigSection(await GetLedgerPageAsync($"/tenants/{TenantId}/config"), "Managed funds", "Interest runs");
+
+        section.ShouldContain("This firm has no managed fund. A TenantAdmin opens one in the Adviser Portal.");
+        section.ShouldNotContain("<table");
+        section.ShouldNotContain("<button");
+    }
+
+    /// <summary>One section of the configuration page: from its heading to the next one.</summary>
+    private static string ConfigSection(string body, string heading, string next)
+    {
+        var start = body.IndexOf($">{heading}<", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"no section {heading}");
+        var end = body.IndexOf($">{next}<", start, StringComparison.Ordinal);
+        end.ShouldBeGreaterThan(start, $"no section {next} after {heading}");
+        return body[start..end];
+    }
+
+    private static List<string> FundRow(string section, Guid id) => Cells(section, $"data-managed-fund=\"{id}\"");
+
+    /// <summary>The text of each cell of the row with the marker, without its tags.</summary>
+    private static List<string> Cells(string markup, string marker)
+    {
+        var row = Regex.Match(markup, $"<tr[^>]*{Regex.Escape(marker)}.*?</tr>", RegexOptions.Singleline);
+        row.Success.ShouldBeTrue($"no row {marker}");
+        return Regex.Matches(row.Value, "<td[^>]*>(.*?)</td>", RegexOptions.Singleline)
+            .Select(cell => Regex.Replace(Regex.Replace(cell.Groups[1].Value, "<[^>]*>", " "), "\\s+", " ").Trim())
+            .ToList();
+    }
+
     /// <summary>BO-F12: the list names the fund where a row shows the market data connection.</summary>
     [Test]
     public async Task Instruments_ShowTheFundOfAUnit()
@@ -152,6 +214,31 @@ public partial class BackOfficePageTests
 
     private sealed partial class StubApi
     {
+        public List<Guid> ManagedFundLists { get; } = [];
+
+        /// <summary>FundTenantId has three funds: with a unit whose price is held, with no unit and no value yet, and Closed.</summary>
+        public Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+        {
+            ManagedFundLists.Add(tenantId);
+            return Task.FromResult<IReadOnlyList<ManagedFundItem>>(tenantId == FundTenantId ? [BalancedFund, CashFund, OldFund] : []);
+        }
+
+        private static readonly ManagedFundItem BalancedFund = new(
+            BalancedFundId, FundTenantId, "North Balanced Fund", "NZD", new DateOnly(2027, 2, 1), "Harbour Supervisors Limited",
+            "Harbour Custody Nominees Limited", "Open", new DateOnly(2027, 5, 17),
+            new ManagedFundUnitItem("NBF", new DateOnly(2027, 5, 16), new DateOnly(2027, 5, 17), new DateOnly(2027, 5, 14)),
+            [
+                new ManagedFundAccountItem(FundAccount.Id, "NZD", "North Balanced Fund NZD", "Open"),
+                new ManagedFundAccountItem(Guid.Parse("f1f1f1f1-0000-0000-0000-000000000002"), "USD", "Balanced dollars", "Closed")
+            ]);
+
+        private static readonly ManagedFundItem CashFund = new(
+            CashFundId, FundTenantId, "North Cash Fund", "NZD", new DateOnly(2027, 5, 1), null, null, "Open", null, null, []);
+
+        private static readonly ManagedFundItem OldFund = new(
+            OldFundId, FundTenantId, "North Old Fund", "USD", new DateOnly(2026, 1, 5), null, null, "Closed", new DateOnly(2027, 5, 17),
+            new ManagedFundUnitItem("NOF", new DateOnly(2027, 5, 17), null, new DateOnly(2027, 5, 17)), []);
+
         private static InstrumentItem UnitInstrument() =>
             new(UnitInstrumentId, FundTenantId, "NBF", "North Balanced Fund", "NZD", true, "rv1",
                 ManagedFundId: BalancedFundId, ManagedFundName: "North Balanced Fund");

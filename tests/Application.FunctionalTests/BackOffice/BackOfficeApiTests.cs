@@ -7,7 +7,7 @@ using BackOfficeHost::MyWealthV2.BackOffice;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
-public class BackOfficeApiTests
+public partial class BackOfficeApiTests
 {
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid PersonId = Guid.Parse("22222222-2222-2222-2222-222222222222");

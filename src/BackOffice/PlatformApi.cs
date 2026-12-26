@@ -559,6 +559,9 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     public Task EnableSafekeepingAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(HttpMethod.Post, $"{SafekeepingAccountsPath(tenantId)}/{id}/enable", RowVersion(rowVersion), cancellationToken);
 
+    public Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ManagedFundItem>>([]);
+
     public async Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<CustodianConnectionPage>(HttpMethod.Get, "/custodian-connections", json: null, cancellationToken);

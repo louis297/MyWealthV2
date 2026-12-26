@@ -333,6 +333,29 @@ public sealed record CustodianFeedState(
 
 public sealed record SafekeepingAccountPage(IReadOnlyList<SafekeepingAccountItem> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>A managed fund of a tenant (docs/features/managed-funds.md R8), as the list has it: with the fields the Back Office
+/// shows.</summary>
+public sealed record ManagedFundItem(
+    Guid Id,
+    Guid TenantId,
+    string Name,
+    string BaseCurrency,
+    DateOnly StartDate,
+    string? SupervisorName,
+    string? CustodianName,
+    string Status,
+    DateOnly? ValuedThrough,
+    ManagedFundUnitItem? Unit,
+    IReadOnlyList<ManagedFundAccountItem> Accounts);
+
+/// <summary>The unit of a managed fund (fund-units R41, fund-dealing R45). <c>HeldDate</c> is the day whose price is held.</summary>
+public sealed record ManagedFundUnitItem(string Symbol, DateOnly? PricedThrough, DateOnly? HeldDate, DateOnly? DealtThrough);
+
+/// <summary>An account of a managed fund (managed-funds R8).</summary>
+public sealed record ManagedFundAccountItem(Guid Id, string Currency, string Name, string Status);
+
+public sealed record ManagedFundPage(IReadOnlyList<ManagedFundItem> Items, int Page, int PageSize, int TotalCount);
+
 /// <summary>A configured custodian connection (in-kind-transfers R1).</summary>
 public sealed record CustodianConnectionItem(string Name, string Adapter);
 
