@@ -445,7 +445,7 @@ Beyond PK / unique constraints already listed:
 0105_fund_valuations.sql                    -- FundValuations, FundValuationLines; ManagedFunds.ValuedThrough; five fund counts on ValuationRuns
 0106_fund_units.sql                         -- UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
 0107_fund_dealing.sql                       -- DealingInstructions, DealingSettlements, TransactionUnitDealingDetails; columns on eight tables; a Reports row
-0108_fund_charges.sql                       -- not written yet (accepted 2026-12-26): ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
+0108_fund_charges.sql                       -- ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1175,9 +1175,9 @@ Feature spec: [features/fund-dealing.md](features/fund-dealing.md) §6, which ha
 
 All FKs RESTRICT. No other back-fill. Size: a few instructions per Customer and year, at most two settlements per fund and pricing day.
 
-### 11.50 Fund charges (accepted 2026-12-26, not landed)
+### 11.50 Fund charges (accepted 2026-12-26, landed 2026-12-26)
 
-Feature spec: [features/fund-charges.md](features/fund-charges.md) §6, which has every column of the new tables. Script `0108_fund_charges.sql`, not written yet; it runs after the script of §11.49. It adds five tables, changes five and updates one catalog text:
+Feature spec: [features/fund-charges.md](features/fund-charges.md) §6, which has every column of the new tables. Script `0108_fund_charges.sql`; it runs after the script of §11.49. It adds five tables, changes five and updates one catalog text:
 
 - `ManagementFeeRates` — one row per fund and first day. `PublicId` (unique), `TenantId`, `ManagedFundId`, `EffectiveFrom date`, `RatePercent decimal(7,4)` (CHECK 0–100), `RowVersion`, audit. Unique `(TenantId, Id)` and `(ManagedFundId, EffectiveFrom)`.
 - `FundExpenses` — one row per expense. `PublicId` (unique), `TenantId`, `ManagedFundId`, `Name nvarchar(200)`, `Currency char(3)`, `Amount decimal(18,4)` (CHECK `> 0`), `FromDate`, `ToDate` (CHECK in order, at most 366 days), `LastDay` (CHECK `<= ToDate`), `DailyAmount decimal(18,8)` (CHECK `> 0`), `Status int` (CHECK 0–1), `Memo nvarchar(500) NULL`, the people and the times of entry, approval and stop, `StopReason nvarchar(500) NULL`, `RowVersion`, audit. CHECK that the person who approved is not the one who entered. Unique `(TenantId, Id)`. Index `(ManagedFundId, Status, FromDate)`.
@@ -1398,7 +1398,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-25 | `0105` | Fund valuations (§11.47): tables `FundValuations` and `FundValuationLines`; `ManagedFunds.ValuedThrough` (§11.46); five fund counts on `ValuationRuns` with two CHECKs (§11.22); unique `(TenantId, Id)` on `CorporateActionEntitlements` (§11.15). No back-fill. Accepted, landed 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)) |
 | 2026-12-25 | `0106` | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
 | 2026-12-26 | `0107` | Fund dealing (§11.49): tables `DealingInstructions`, `DealingSettlements` and `TransactionUnitDealingDetails`; columns on eight tables; more values in the CHECKs of `Transactions`, `OutgoingPayments`, `BankStatementLines`, `FundValuationLines`, `UnitPrices` and `BankReconciliationItems`; one `Reports` row. Accepted, landed 2026-12-26 ([features/fund-dealing.md](features/fund-dealing.md)) |
-| 2026-12-26 | `0108`, not written yet | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, not landed ([features/fund-charges.md](features/fund-charges.md)) |
+| 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 
 ---
 

@@ -135,7 +135,7 @@ The source kinds. Each has a factory on `TransactionSource`; a factory that take
 | `AdvisoryFeeRun` (12) | The advisory fee run | A `Fee` Transaction that collects an advisory fee charge ([advisory-fee-collection.md](advisory-fee-collection.md) R10) | — (a wrong fee is given back with an adjustment, advisory-fee-collection R12) |
 | `DealingInstruction` (13) | The dealing instruction | A `UnitIssue` or a `UnitCancellation` ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26) | — (item MF7 of the managed fund roadmap) |
 | `DealingSettlement` (14) | The dealing settlement. The `TransferOut` and the Reversal of a returned payment share it | The `TransferIn` or the `TransferOut` of a fund account ([fund-dealing.md](fund-dealing.md) R27, R28; accepted 2026-12-26, landed 2026-12-26) | The bank returning the payment (R29 there) |
-| `FundChargePayment` (15) | The fund charge payment. The `Fee` and the Reversal of a returned payment share it | The `Fee` of a fund account ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, not landed) | The bank returning the payment (R29 there) |
+| `FundChargePayment` (15) | The fund charge payment. The `Fee` and the Reversal of a returned payment share it | The `Fee` of a fund account ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, landed 2026-12-26) | The bank returning the payment (R29 there) |
 
 ### 4.2 Reads
 
@@ -375,4 +375,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | Kind `AdvisoryFeeRun` (12) in §4.1. R10: thirteen names. R12: not hand-reversible |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R4, §2, §7: the create routes under `/transactions` in place of `POST /transactions` |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | §4.1: the kinds `DealingInstruction` (13) and `DealingSettlement` (14). R13: the refusal of a reverse by type. Accepted, landed 2026-12-26 |
-| 2026-12-26 | [fund-charges.md](fund-charges.md) | §4.1: the kind `FundChargePayment` (15), not reversed by hand. Accepted, not landed |
+| 2026-12-26 | [fund-charges.md](fund-charges.md) | §4.1: the kind `FundChargePayment` (15), not reversed by hand. Accepted, landed 2026-12-26 |
