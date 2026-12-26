@@ -9,6 +9,8 @@ namespace MyWealthV2.Domain.Valuations;
 /// settled (fund-units R36, R37).</param>
 /// <param name="UnitPricesPublished">The unit prices that the run worked out and published (fund-units R37).</param>
 /// <param name="UnitPricesHeld">The unit prices that the run worked out and held back (fund-units R37).</param>
+/// <param name="InstructionsDealt">The applications and redemptions that the run dealt (fund-dealing R22).</param>
+/// <param name="InstructionsRejected">Those that it rejected, since there was no unit to move (fund-dealing R17, R22).</param>
 public sealed record ValuationRunCounts(
     int AccountsProcessed,
     int AccountsFailed,
@@ -21,4 +23,6 @@ public sealed record ValuationRunCounts(
     int FundDaysIncomplete,
     int AccountsWaiting,
     int UnitPricesPublished,
-    int UnitPricesHeld);
+    int UnitPricesHeld,
+    int InstructionsDealt = 0,
+    int InstructionsRejected = 0);

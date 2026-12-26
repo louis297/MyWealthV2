@@ -59,6 +59,12 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>The unit prices the run worked out and held back (fund-units R37).</summary>
     public int UnitPricesHeld { get; private set; }
 
+    /// <summary>Fund-dealing R22: the applications and redemptions that the run dealt.</summary>
+    public int InstructionsDealt { get; private set; }
+
+    /// <summary>Fund-dealing R17, R22: those that it rejected.</summary>
+    public int InstructionsRejected { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,

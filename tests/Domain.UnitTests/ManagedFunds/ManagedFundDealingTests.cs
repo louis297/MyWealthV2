@@ -55,4 +55,21 @@ public class ManagedFundDealingTests
         Should.Throw<DomainException>(() => fund.MarkDealt(Start));
         Should.Throw<DomainException>(() => Fund(withUnit: false).MarkDealt(Start));
     }
+
+    /// <summary>R13: the instructions of a day are dealt before the next day is valued, and so before it is priced.</summary>
+    [Test]
+    public void TheNextDay_IsNotValued_WhileTheLastOneIsNotDealt()
+    {
+        var fund = Fund();
+        fund.MarkValued(Start);
+        fund.MarkPriced(Start);
+
+        Should.Throw<DomainException>(() => fund.MarkValued(Start.AddDays(1)));
+        fund.ValuedThrough.ShouldBe(Start);
+
+        fund.MarkDealt(Start);
+        fund.MarkValued(Start.AddDays(1));
+        fund.MarkPriced(Start.AddDays(1));
+        (fund.ValuedThrough, fund.PricedThrough, fund.DealtThrough).ShouldBe((Start.AddDays(1), Start.AddDays(1), Start));
+    }
 }
