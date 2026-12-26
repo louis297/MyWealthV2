@@ -361,18 +361,62 @@ else
 {
     <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
         <thead>
-            <tr><th>Through</th><th>Trigger</th><th>Accounts</th><th>Failed</th><th>Days stored</th><th>Incomplete</th></tr>
+            <tr>
+                <th>Through</th><th>Trigger</th><th>Accounts</th><th>Failed</th><th>Days stored</th><th>Incomplete</th>
+                @* back-office-managed-funds BO-F8. *@
+                @if (managedFunds.Count > 0)
+                {
+                    <th>Accounts waiting</th><th>Funds</th><th>Fund days</th><th>Unit prices</th><th>Dealt</th><th>Fee payments</th>
+                }
+            </tr>
         </thead>
         <tbody>
         @foreach (var run in valuationRuns)
         {
-            <tr>
+            <tr data-valuation-run="@run.Id">
                 <td>@run.ThroughDate.ToString("yyyy-MM-dd")</td>
                 <td>@TriggerLabel(run.Trigger)</td>
                 <td>@run.AccountsProcessed</td>
                 <td class="@(run.AccountsFailed > 0 ? "mud-error-text" : null)">@run.AccountsFailed</td>
                 <td>@run.DaysValued</td>
                 <td>@run.DaysIncomplete</td>
+                @if (managedFunds.Count > 0)
+                {
+                    <td>@run.AccountsWaiting</td>
+                    <td>
+                        @run.FundsProcessed
+                        @if (run.FundsFailed > 0)
+                        {
+                            <div class="mud-error-text">@($"{run.FundsFailed} failed")</div>
+                        }
+                        @if (run.FundsWaiting > 0)
+                        {
+                            <div>@($"{run.FundsWaiting} waiting")</div>
+                        }
+                    </td>
+                    <td>
+                        @run.FundDaysValued
+                        @if (run.FundDaysIncomplete > 0)
+                        {
+                            <div>@($"{run.FundDaysIncomplete} incomplete")</div>
+                        }
+                    </td>
+                    <td>
+                        @($"{run.UnitPricesPublished} published")
+                        @if (run.UnitPricesHeld > 0)
+                        {
+                            <div class="mud-warning-text">@($"{run.UnitPricesHeld} held")</div>
+                        }
+                    </td>
+                    <td>
+                        @run.InstructionsDealt
+                        @if (run.InstructionsRejected > 0)
+                        {
+                            <div>@($"{run.InstructionsRejected} rejected")</div>
+                        }
+                    </td>
+                    <td>@run.FundChargePayments</td>
+                }
             </tr>
         }
         </tbody>
