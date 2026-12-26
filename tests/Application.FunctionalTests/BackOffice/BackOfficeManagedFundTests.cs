@@ -135,9 +135,10 @@ public partial class BackOfficePageTests
         share.ShouldNotContain("Unit of");
     }
 
-    /// <summary>The labels of the text buttons of a page, in their order.</summary>
+    /// <summary>The labels of the text buttons of a page, in their order, without "Sign out" of the layout.</summary>
     private static List<string> ButtonLabels(string body) =>
-        Regex.Matches(body, "<button[^>]*><span class=\"mud-button-label\">([^<]*)<").Select(match => match.Groups[1].Value).ToList();
+        Regex.Matches(body, "<button[^>]*><span class=\"mud-button-label\">([^<]*)<").Select(match => match.Groups[1].Value)
+            .Where(label => label != "Sign out").ToList();
 
     /// <summary>The markup of one component of the host, with entities decoded.</summary>
     private async Task<string> RenderAsync<TComponent>(IDictionary<string, object?> parameters)

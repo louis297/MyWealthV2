@@ -13,7 +13,11 @@
     <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
         <div>
             <MudText Typo="Typo.h4">@item.Symbol</MudText>
-            @if (item.MarketDataConnection is { } connection)
+            @if (IsUnit)
+            {
+                <MudText Typo="Typo.caption">@($"Unit of {item.ManagedFundName}. The platform works out its price for each pricing day of the fund; no market data connection is asked for it.")</MudText>
+            }
+            else if (item.MarketDataConnection is { } connection)
             {
                 <MudText Typo="Typo.caption">@($"Prices from {connection}")</MudText>
             }
@@ -31,13 +35,23 @@
                 <MudText Typo="Typo.caption">Tenant</MudText>
                 <MudLink Href="@($"/tenants/{item.TenantId}")">@item.TenantId</MudLink>
             </div>
-            <EditForm Model="form" OnValidSubmit="Save" FormName="edit-instrument">
-                <MudStack Spacing="3">
-                    <MudTextField @bind-Value="form.Symbol" Label="Symbol" Variant="Variant.Outlined" />
-                    <MudTextField @bind-Value="form.Name" Label="Name" Variant="Variant.Outlined" />
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Save</MudButton>
-                </MudStack>
-            </EditForm>
+            @if (IsUnit)
+            {
+                <div>
+                    <MudText Typo="Typo.caption">Name</MudText>
+                    <MudText Typo="Typo.body1">@item.Name</MudText>
+                </div>
+            }
+            else
+            {
+                <EditForm Model="form" OnValidSubmit="Save" FormName="edit-instrument">
+                    <MudStack Spacing="3">
+                        <MudTextField @bind-Value="form.Symbol" Label="Symbol" Variant="Variant.Outlined" />
+                        <MudTextField @bind-Value="form.Name" Label="Name" Variant="Variant.Outlined" />
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Save</MudButton>
+                    </MudStack>
+                </EditForm>
+            }
         </MudStack>
     </MudPaper>
 
@@ -129,7 +143,11 @@
         </MudStack>
     </MudPaper>
 
-    @if (item.IsActive)
+    @if (IsUnit)
+    {
+        @* fund-units R6: a unit is changed on its fund. *@
+    }
+    else if (item.IsActive)
     {
         <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="Disable">Disable</MudButton>
     }
@@ -146,6 +164,10 @@
     public Guid Id { get; set; }
 
     private InstrumentItem? item;
+
+    /// <summary>Back-office-managed-funds BO-F12: the unit of a managed fund. The server refuses to change, disable or enable it.</summary>
+    private bool IsUnit => item?.ManagedFundId is not null;
+
     private readonly FormModel form = new();
     private string? error;
 

@@ -61,7 +61,11 @@ else if (list is not null)
             <RowTemplate>
                 <MudTd DataLabel="Symbol">
                     <MudLink Href="@($"/instruments/{context.Id}")">@context.Symbol</MudLink>
-                    @if (context.MarketDataConnection is { } connection)
+                    @if (context.ManagedFundId is not null)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block">@($"Unit of {context.ManagedFundName}")</MudText>
+                    }
+                    else if (context.MarketDataConnection is { } connection)
                     {
                         <MudText Typo="Typo.caption" Class="d-block">@($"Prices from {connection}")</MudText>
                     }
