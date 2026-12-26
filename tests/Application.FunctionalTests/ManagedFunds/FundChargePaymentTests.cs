@@ -326,6 +326,21 @@ public class FundChargePaymentTests : TestBase
             (await FundChargeHttp.ItemsAsync(world.Admin, Path(world) + query)).Select(item => item.GetProperty("id").GetGuid()).ToList();
     }
 
+    /// <summary>R1: the request to pay an expense has no body, so a Tenant could only be named in the query.</summary>
+    [Test]
+    public async Task ARequestToPayAnExpense_ThatNamesATenant_IsRefused()
+    {
+        var (world, expense) = await WithChargesAsync(unit: false);
+        await world.RunAsync(March(2));
+
+        await FundHttp.ShouldRefuseAsync(
+            await TenantHttp.Send(
+                HttpMethod.Post, $"{FundChargeHttp.ExpensesPath(world.FundId, expense)}/pay?tenantId={world.Fund.Tenant.PublicId}", world.Admin),
+            "TenantId", "TenantId cannot be set.");
+
+        (await FundChargeDb.PaymentsAsync(world.FundId)).ShouldBeEmpty();
+    }
+
     [Test]
     public async Task ATenantAdminPays_TheOfficerAndTheSystemAdminRead_AndNobodyElseDoes()
     {
