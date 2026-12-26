@@ -1,6 +1,6 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import type { DealingFund, Holding } from "@/features/accounts/accountsApi";
+import type { Account, DealingFund, Holding } from "@/features/accounts/accountsApi";
 import { accountId, adviceWorld, renderAdvice } from "@/test/advice";
 
 // The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
@@ -37,7 +37,7 @@ export const shareHolding: Holding = { id: "h-share", instrumentId: shareId, sym
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
-  account: Record<string, unknown>;
+  account: Partial<Account>;
   holdings: Holding[];
   funds: Answer<DealingFund>;
 };

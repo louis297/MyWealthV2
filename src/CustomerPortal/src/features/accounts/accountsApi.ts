@@ -24,6 +24,8 @@ export type Account = {
   advisoryFeeAccruedThrough?: string | null;
   /** advisory-fee-collection R26: the advisory fee the Customer owes on the account. */
   unpaidAdvisoryFee?: number;
+  /** fund-dealing R45: the units that waiting redemptions set aside, one entry for each fund; empty when there are none. */
+  reservedUnits?: ReservedUnits[];
   /** account-closure R27: the Account's latest account closure, or null. */
   closure?: {
     id: string;
@@ -34,6 +36,8 @@ export type Account = {
     completedAt: string | null;
   } | null;
 };
+
+export type ReservedUnits = { managedFundId: string; symbol: string; units: number };
 
 /** advisory-fee-accrual R27: a schedule row as an Account reads it. */
 export type AdvisoryFeeRates = { id: string; effectiveFrom: string; bands: { from: number; ratePercent: number }[] };

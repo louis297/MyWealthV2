@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { dealingFund, renderUnits, shareHolding, unitHolding } from "@/test/units";
+import { dealingFund, fundId, renderUnits, shareHolding, unitHolding } from "@/test/units";
 
 const fundsRead = "GET /dealing-funds?pageSize=100";
 
@@ -46,5 +46,33 @@ describe("a holding of units (customer-portal-fund-units C140, C141)", () => {
     await atRest();
     expect(screen.queryByText(/Units of/)).not.toBeInTheDocument();
     expect(sent()).not.toContain(fundsRead);
+  });
+});
+
+describe("the units set aside for a redemption that waits (customer-portal-fund-units C142)", () => {
+  const setAside = /set aside/;
+
+  it("shows them on the row of their fund, with at least 4 decimals", async () => {
+    const { atRest } = renderUnits({
+      holdings: [unitHolding, { ...unitHolding, id: "h-2", instrumentId: "i-2", symbol: "SGF" }],
+      funds: [dealingFund(), dealingFund({ managedFundId: "f-2", instrumentId: "i-2", symbol: "SGF", name: "South Growth Fund" })],
+      account: { reservedUnits: [{ managedFundId: "f-2", symbol: "SGF", units: 12345.5 }] },
+    });
+
+    await atRest();
+    expect(symbolCell("SGF").lines).toContain("12,345.5000 units are set aside for a redemption that waits.");
+    expect(symbolCell("NBF").lines).toHaveLength(2);
+    expect(screen.getAllByText(setAside)).toHaveLength(1);
+  });
+
+  it.each([
+    ["none are set aside", { reservedUnits: [] }],
+    ["the entry of the fund is 0", { reservedUnits: [{ managedFundId: fundId, symbol: "NBF", units: 0 }] }],
+  ])("shows no line while %s", async (_case, account) => {
+    const { atRest } = renderUnits({ account });
+
+    await atRest();
+    expect(screen.getByText("Units of North Balanced Fund")).toBeInTheDocument();
+    expect(screen.queryByText(setAside)).not.toBeInTheDocument();
   });
 });
