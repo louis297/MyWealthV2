@@ -638,13 +638,17 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         SendExpectingSuccessAsync(
             HttpMethod.Post, $"{FundBankAccountsPath(tenantId, fundId)}/{id}/enable", RowVersion(rowVersion), cancellationToken);
 
-    public Task<IReadOnlyList<SafekeepingAccountItem>> ListFundSafekeepingAccountsAsync(
+    public async Task<IReadOnlyList<SafekeepingAccountItem>> ListFundSafekeepingAccountsAsync(
         Guid tenantId,
         Guid fundId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<SafekeepingAccountItem>>([]);
+        CancellationToken cancellationToken = default)
+    {
+        var page = await ReadAsync<SafekeepingAccountPage>(
+            HttpMethod.Get, $"{FundSafekeepingAccountsPath(tenantId, fundId)}?pageSize=100", json: null, cancellationToken);
+        return page.Items;
+    }
 
-    public Task<Guid> CreateFundSafekeepingAccountAsync(
+    public async Task<Guid> CreateFundSafekeepingAccountAsync(
         Guid tenantId,
         Guid fundId,
         string currency,
@@ -652,16 +656,25 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string accountName,
         string accountNumber,
         string custodianConnection,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Guid.Empty);
+        CancellationToken cancellationToken = default)
+    {
+        var created = await ReadAsync<Created>(
+            HttpMethod.Post,
+            FundSafekeepingAccountsPath(tenantId, fundId),
+            JsonSerializer.Serialize(new { currency, custodianName, accountName, accountNumber, custodianConnection }, Json),
+            cancellationToken);
+        return created.Id;
+    }
 
     public Task DisableFundSafekeepingAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Post, $"{FundSafekeepingAccountsPath(tenantId, fundId)}/{id}/disable", RowVersion(rowVersion), cancellationToken);
 
     public Task EnableFundSafekeepingAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Post, $"{FundSafekeepingAccountsPath(tenantId, fundId)}/{id}/enable", RowVersion(rowVersion), cancellationToken);
 
     public async Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default)
     {
@@ -670,6 +683,9 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     }
 
     private static string FundBankAccountsPath(Guid tenantId, Guid fundId) => $"/tenants/{tenantId}/managed-funds/{fundId}/bank-accounts";
+
+    private static string FundSafekeepingAccountsPath(Guid tenantId, Guid fundId) =>
+        $"/tenants/{tenantId}/managed-funds/{fundId}/safekeeping-accounts";
 
     private static string FirmBankAccountsPath(Guid tenantId) => $"/tenants/{tenantId}/firm-bank-accounts";
 
