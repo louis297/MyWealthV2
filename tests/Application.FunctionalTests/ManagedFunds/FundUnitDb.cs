@@ -45,7 +45,7 @@ internal static class FundUnitDb
     /// holding of the Account, as MF4 will write them together.</summary>
     public static async Task IssueAsync(Guid fundId, Guid accountId, DateOnly day, decimal units, bool holding = true)
     {
-        await AddLineAsync(UnitRegisterLine.Issue, fundId, accountId, day, units);
+        await AddLineAsync(UnitRegisterLine.Issue, UnitRegisterLineReason.Application, fundId, accountId, day, units);
         if (holding)
         {
             await HoldAsync(fundId, accountId, day, units);
@@ -54,11 +54,11 @@ internal static class FundUnitDb
 
     /// <summary>Units of an Account cancelled, on a line of the register only.</summary>
     public static Task CancelAsync(Guid fundId, Guid accountId, DateOnly day, decimal units) =>
-        AddLineAsync(UnitRegisterLine.Cancel, fundId, accountId, day, units);
+        AddLineAsync(UnitRegisterLine.Cancel, UnitRegisterLineReason.Redemption, fundId, accountId, day, units);
 
     private static async Task AddLineAsync(
-        Func<ManagedFund, Account, DateOnly, decimal, UnitPricingSettings, DateOnly?, IReadOnlyCollection<UnitRegisterLine>, DateTimeOffset, UnitRegisterLine> line,
-        Guid fundId, Guid accountId, DateOnly day, decimal units)
+        Func<ManagedFund, Account, DateOnly, decimal, UnitPricingSettings, DateOnly?, IReadOnlyCollection<UnitRegisterLine>, UnitRegisterSource, DateTimeOffset, UnitRegisterLine> line,
+        UnitRegisterLineReason reason, Guid fundId, Guid accountId, DateOnly day, decimal units)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -68,8 +68,10 @@ internal static class FundUnitDb
         var latest = await db.UnitPrices.IgnoreQueryFilters().Where(row => row.ManagedFundId == fund.Id).MaxAsync(row => (DateOnly?)row.Date);
         var lines = await db.UnitRegisterLines.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id && row.AccountId == account.Id).ToListAsync();
+        // The columns of the source come with the script of fund-dealing, so nothing has to exist behind it yet.
         db.UnitRegisterLines.Add(line(
-            fund, account, day, units, UnitPricingSettings.On(settings, day), latest, lines, DateTimeOffset.UtcNow));
+            fund, account, day, units, UnitPricingSettings.On(settings, day), latest, lines, new UnitRegisterSource(reason, 1, 1),
+            DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
     }
 

@@ -209,6 +209,7 @@ public class ManagedFund : BaseAuditableEntity
 
         LaunchPrice = launchPrice;
         PricedThrough = ValuedThrough;
+        DealtThrough = PricedThrough;
     }
 
     /// <summary>Fund-units R4: throws <see cref="ManagedFundStatusException"/> on a fund that has a unit.</summary>
@@ -242,11 +243,19 @@ public class ManagedFund : BaseAuditableEntity
     }
 
     /// <summary>Fund-dealing R13: the price of the last day that was settled has not been dealt at yet.</summary>
-    public bool WaitsForDealing => false;
+    public bool WaitsForDealing => HasUnit && DealtThrough != PricedThrough;
 
     /// <summary>Fund-dealing R13: the instructions of <paramref name="day"/> are dealt. Only the last day whose price is
     /// settled, and once.</summary>
-    public void MarkDealt(DateOnly day) => throw new NotImplementedException();
+    public void MarkDealt(DateOnly day)
+    {
+        if (!WaitsForDealing || day != PricedThrough)
+        {
+            throw new DomainException("A managed fund is dealt one day at a time, and only the last day whose price is settled.");
+        }
+
+        DealtThrough = day;
+    }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
     /// <paramref name="priceDecimals"/>.</summary>

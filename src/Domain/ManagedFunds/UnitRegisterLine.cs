@@ -67,6 +67,7 @@ public class UnitRegisterLine
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(accountLines);
+        ArgumentNullException.ThrowIfNull(source);
         fund.EnsureHasUnit();
         if (account.TenantId != fund.TenantId || account.CustodyMode != CustodyMode.Custodial || account.IsFundAccount)
         {
@@ -76,6 +77,14 @@ public class UnitRegisterLine
         if (accountLines.Any(line => line.ManagedFundId != fund.Id || line.AccountId != account.Id))
         {
             throw new DomainException("A register line is checked against the lines of its own account and fund.");
+        }
+
+        var kindOfReason = source.Reason == UnitRegisterLineReason.Application
+            ? UnitRegisterLineKind.Issue
+            : UnitRegisterLineKind.Cancellation;
+        if (kind != kindOfReason || source.DealingInstructionId is null || source.TransactionId <= 0)
+        {
+            throw new DomainException("An application issues units and a redemption cancels them, and the line names the instruction and its transaction.");
         }
 
         if (units <= 0m || decimal.Round(units, settings.UnitDecimals) != units)
@@ -97,7 +106,10 @@ public class UnitRegisterLine
             Date = date,
             Kind = kind,
             Units = units,
-            RecordedAt = at
+            RecordedAt = at,
+            Reason = source.Reason,
+            DealingInstructionId = source.DealingInstructionId,
+            TransactionId = source.TransactionId
         };
         if (kind == UnitRegisterLineKind.Cancellation)
         {
