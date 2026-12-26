@@ -113,7 +113,7 @@ public class ReportsSchemaTests
                 Guid.Parse("5d8a2f60-3c1e-4a97-b2d4-9e6f1c7a3baa"),
                 "fee-income",
                 "Fee Income Report",
-                "The fees of the firm over a period: the advisory fee accrued, billed, collected, waived and unpaid, and the brokerage charged, per currency, per adviser and per customer.",
+                "The fees of the firm over a period: the advisory fee accrued, billed, collected, waived and unpaid, and the brokerage charged, per currency, per adviser and per customer, and the management fee of the firm's managed funds.",
                 "Tenant",
                 """["manual","scheduled"]""",
                 true),

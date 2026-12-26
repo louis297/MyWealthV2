@@ -103,7 +103,7 @@ public class AdvisoryFeeChargesSchemaTests
     [TestCase(1, "NULL", "NULL", "CK_TransactionFeeDetails_AdvisoryFeeCharge")]
     [TestCase(1, "@a_feeschedule", "@charge", "CK_TransactionFeeDetails_AdvisoryFeeCharge")]
     [TestCase(0, "@a_feeschedule", "@charge", "CK_TransactionFeeDetails_AdvisoryFeeCharge")]
-    [TestCase(2, "NULL", "NULL", "CK_TransactionFeeDetails_Kind")]
+    [TestCase(4, "NULL", "NULL", "CK_TransactionFeeDetails_Kind")]
     public async Task AFeeDetailOutsideTheChecks_Violates(int kind, string schedule, string charge, string constraint)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
@@ -150,7 +150,7 @@ public class AdvisoryFeeChargesSchemaTests
 
     [TestCase(21, 12, "NEWID()", "CK_Transactions_Type")]
     [TestCase(18, 12, "NULL", "CK_Transactions_SourcePublicId")]
-    [TestCase(18, 15, "NEWID()", "CK_Transactions_SourceKind")]
+    [TestCase(18, 16, "NEWID()", "CK_Transactions_SourceKind")]
     public async Task ATransactionOutsideTheWidenedChecks_Violates(int type, int sourceKind, string sourcePublicId, string constraint)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
