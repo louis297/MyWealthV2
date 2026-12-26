@@ -57,6 +57,10 @@ public sealed class StatementLineDto
     /// <summary>The dealing settlement whose money the line carries, or null (fund-dealing R45).</summary>
     public Guid? DealingSettlementId { get; init; }
 
+    /// <summary>The managed fund of <see cref="DealingSettlementId"/>, or null (fund-dealing R45). A line on the bank account of the
+    /// Customers names no fund of its own, and a dealing settlement is read under its fund.</summary>
+    public Guid? DealingSettlementFundId { get; init; }
+
     /// <summary>The fund charge payment that the line paid or brought back, or null (fund-charges R40).</summary>
     public Guid? FundChargePaymentId { get; init; }
 
