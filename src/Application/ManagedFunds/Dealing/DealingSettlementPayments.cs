@@ -80,7 +80,8 @@ internal static class DealingSettlementPayments
     }
 
     /// <summary>R25: what the fund can pay out now, under the lock on its account in the base currency, which this takes: its
-    /// cash, less its unsettled cash, less what its buy orders reserve, less its redemptions that are being paid.</summary>
+    /// cash, less its unsettled cash, less what its buy orders reserve, less its redemptions and its fund charges that are being
+    /// paid (fund-charges R26).</summary>
     public static async Task<decimal> PayableAsync(IApplicationDbContext db, ManagedFund fund, CancellationToken cancellationToken)
     {
         var currency = fund.BaseCurrency.Trim();
@@ -101,7 +102,10 @@ internal static class DealingSettlementPayments
             .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Direction == DealingDirection.Redemptions
                           && row.Status == DealingSettlementStatus.AwaitingPayment)
             .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
+        var charges = await db.FundChargePayments.IgnoreQueryFilters()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Status == FundChargePaymentStatus.AwaitingPayment)
+            .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
         return await TransactionCash.SumAsync(db, id, cancellationToken)
-               - await AccountCash.UnsettledAsync(db, id, cancellationToken) - orders - paying;
+               - await AccountCash.UnsettledAsync(db, id, cancellationToken) - orders - paying - charges;
     }
 }

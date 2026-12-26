@@ -138,7 +138,7 @@ public class FundChargePaymentTests : TestBase
             .ShouldAllBe(field => item.GetProperty(field).ValueKind == JsonValueKind.Null);
         var (paying, payee) = (item.GetProperty("payingAccount"), item.GetProperty("payee"));
         (paying.GetProperty("id").GetGuid(), FundHttp.Text(paying, "accountName"), FundHttp.Text(paying, "accountNumber"))
-            .ShouldBe((fundBank.PublicId, fundBank.AccountName, "****" + Digits(fundBank.AccountNumber)[^4..]));
+            .ShouldBe((fundBank.PublicId, fundBank.AccountName, "****" + LettersAndDigits(fundBank.AccountNumber)[^4..]));
         (payee.GetProperty("id").GetGuid(), FundHttp.Text(payee, "accountName")).ShouldBe((firmBank, "Demo Wealth Limited"));
         FundHttp.Text(payee, "accountNumber")!.ShouldStartWith("****");
         var sent = item.GetProperty("payments").EnumerateArray().ShouldHaveSingleItem();
@@ -147,7 +147,7 @@ public class FundChargePaymentTests : TestBase
 
         (await FundChargeHttp.GetAsync(world.Admin, $"/valuation-runs/{run.PublicId}")).GetProperty("fundChargePayments").GetInt32().ShouldBe(1);
 
-        static string Digits(string number) => new(number.Where(char.IsDigit).ToArray());
+        static string LettersAndDigits(string number) => new(number.Where(char.IsLetterOrDigit).ToArray());
     }
 
     /// <summary>R25: 740.00 through 04-06, and then only what has accrued since.</summary>

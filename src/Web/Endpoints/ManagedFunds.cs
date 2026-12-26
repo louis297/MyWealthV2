@@ -68,7 +68,11 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapDelete(DeleteFundExpense, "{id}/expenses/{expenseId}").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(ApproveFundExpense, "{id}/expenses/{expenseId}/approve").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(StopFundExpense, "{id}/expenses/{expenseId}/stop").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(PayFundExpense, "{id}/expenses/{expenseId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetFundChargeAccruals, "{id}/fund-charge-accruals").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundChargePayments, "{id}/fund-charge-payments").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundChargePayment, "{id}/fund-charge-payments/{paymentId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(PayFundChargePayment, "{id}/fund-charge-payments/{paymentId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -458,4 +462,43 @@ public class ManagedFunds : IEndpointGroup
         Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(
             new GetFundChargeAccrualsQuery(id, page, pageSize, kind, fundExpenseId, complete, from, to, tenantId)));
+
+    [EndpointSummary("Pay what an expense of a managed fund has accrued")]
+    [EndpointDescription("Stores the payment of what the expense has accrued through the last day the fund is valued for and was not paid, to the bank account of the firm. It takes no amount. 400 when nothing is accrued and unpaid (R25).")]
+    public static async Task<Created<CreatedFundChargePaymentDto>> PayFundExpense(ISender sender, Guid id, Guid expenseId)
+    {
+        var paymentId = await sender.Send(new PayFundExpenseCommand(id, expenseId));
+        return TypedResults.Created($"/managed-funds/{id}/fund-charge-payments/{paymentId}", new CreatedFundChargePaymentDto(paymentId));
+    }
+
+    [EndpointSummary("List the payments of the charges of a managed fund")]
+    [EndpointDescription("Returns the payments from the fund to the firm, the latest last day first. Optional filters: kind (ManagementFee or Expense), fundExpenseId, status (one or more names, comma-separated) and open=true, those that are not Paid (R39).")]
+    public static async Task<Ok<PagedList<FundChargePaymentDto>>> GetFundChargePayments(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? kind = null,
+        Guid? fundExpenseId = null,
+        string? status = null,
+        bool? open = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(
+            new GetFundChargePaymentsQuery(id, page, pageSize, kind, fundExpenseId, status, open, tenantId)));
+
+    [EndpointSummary("Get a payment of a charge of a managed fund")]
+    [EndpointDescription("Returns the payment with the two bank accounts, who asked for it, its Transaction and what was sent to the bank (R39).")]
+    public static async Task<Ok<FundChargePaymentDetailDto>> GetFundChargePayment(
+        ISender sender, Guid id, Guid paymentId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundChargePaymentByIdQuery(id, paymentId, tenantId)));
+
+    [EndpointSummary("Pay a fund charge payment again")]
+    [EndpointDescription("Starts a payment that waits for the cash of the fund or that failed. 400 when the fund account cannot pay it, or it is Paid or being paid (R26).")]
+    public static async Task<NoContent> PayFundChargePayment(ISender sender, Guid id, Guid paymentId, PayFundChargePaymentCommand command)
+    {
+        command.FundId = id;
+        command.PaymentId = paymentId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 }

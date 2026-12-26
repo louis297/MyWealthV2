@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
@@ -56,6 +57,7 @@ internal static class ManagedFundReader
             ValuedThrough = fund.ValuedThrough,
             Unit = units.GetValueOrDefault(fund.Id),
             ManagementFee = (await FeesAsync(db, [fund.Id], today, cancellationToken)).GetValueOrDefault(fund.Id),
+            OpenFundChargePayments = (await FundChargePaymentReader.OpenCountsAsync(db, [fund.Id], cancellationToken)).GetValueOrDefault(fund.Id),
             Accounts = [.. accounts[fund.Id]],
             BankAccounts =
             [
@@ -72,7 +74,8 @@ internal static class ManagedFundReader
     }
 
     public static ManagedFundDto Item(
-        ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee) => new()
+        ManagedFund fund, Guid tenantPublicId, IEnumerable<ManagedFundAccountDto> accounts, ManagedFundUnitDto? unit, ManagedFundFeeDto? fee,
+        int openFundChargePayments) => new()
     {
         Id = fund.PublicId,
         TenantId = tenantPublicId,
@@ -86,6 +89,7 @@ internal static class ManagedFundReader
         ValuedThrough = fund.ValuedThrough,
         Unit = unit,
         ManagementFee = fee,
+        OpenFundChargePayments = openFundChargePayments,
         Accounts = [.. accounts],
         RowVersion = Convert.ToBase64String(fund.RowVersion ?? [])
     };

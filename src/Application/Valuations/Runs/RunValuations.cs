@@ -12,7 +12,7 @@ namespace MyWealthV2.Application.Valuations.Runs;
 /// <summary>
 /// Valuation-run R2, R13, closed-day-valuations R11 and fund-units R34: stores the run, then takes three steps, each in
 /// <c>Id</c> order through the through date. First every fund account of the Tenant; then every managed fund, valued from
-/// what the first step stored and, when it has a unit, priced and dealt in (fund-dealing R13); then every other Account of the Tenant, any status and either
+/// what the first step stored and, when it has a unit, priced and dealt in (fund-dealing R13), and after that has paid its management fee (fund-charges R24); then every other Account of the Tenant, any status and either
 /// custody mode, an External account only through the close date of the Tenant. So an Account that holds units is valued
 /// with the price of the day. A failure on one account or fund is logged and does not stop the others. Reads ignore the
 /// tenant filter and name the Tenant themselves. It reads local tables only.
@@ -124,12 +124,13 @@ public class RunValuations(
         db.ClearTrackedChanges();
         var fund = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(row => row.Id == fundId, cancellationToken);
-        // Fund-charges R24: not called yet.
-        _ = fees;
         var result = await funds.ValueThroughAsync(fund, throughDate, run, cancellationToken);
+        var (paid, paymentFailed) = await PayFeesAsync(fund, run, cancellationToken);
+        counts = counts with { FundChargePayments = counts.FundChargePayments + (paid ? 1 : 0) };
         if (!result.HadDays)
         {
-            return counts;
+            // Fund-charges R24: a fund whose payment step failed is processed, also when it had no day.
+            return paymentFailed ? counts with { FundsProcessed = counts.FundsProcessed + 1, FundsFailed = counts.FundsFailed + 1 } : counts;
         }
 
         if (result.Failure is { } failure)
@@ -152,8 +153,8 @@ public class RunValuations(
         return counts with
         {
             FundsProcessed = counts.FundsProcessed + 1,
-            FundsFailed = counts.FundsFailed + (result.Failure is null ? 0 : 1),
-            FundsWaiting = counts.FundsWaiting + (result.WaitsAt is null ? 0 : 1),
+            FundsFailed = counts.FundsFailed + (result.Failure is null && !paymentFailed ? 0 : 1),
+            FundsWaiting = counts.FundsWaiting + (result.WaitsAt is null || paymentFailed ? 0 : 1),
             FundDaysValued = counts.FundDaysValued + result.Valued,
             FundDaysIncomplete = counts.FundDaysIncomplete + result.Incomplete,
             UnitPricesPublished = counts.UnitPricesPublished + result.PricesPublished,
@@ -161,5 +162,21 @@ public class RunValuations(
             InstructionsDealt = counts.InstructionsDealt + result.InstructionsDealt,
             InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected
         };
+    }
+
+    /// <summary>Fund-charges R24: the payment step of one fund, whatever became of its days.</summary>
+    private async Task<(bool Paid, bool Failed)> PayFeesAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await fees.PayAsync(fund, run, cancellationToken), false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogError(exception,
+                "Valuation run {RunId} failed to store the payment of the management fee of managed fund {ManagedFundId}; the next run does it again.",
+                run.PublicId, fund.PublicId);
+            return (false, true);
+        }
     }
 }

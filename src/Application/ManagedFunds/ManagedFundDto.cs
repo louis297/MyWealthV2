@@ -33,6 +33,9 @@ public class ManagedFundDto
     /// <summary>The management fee rate of today (UTC); <c>null</c> for a fund with none (fund-charges R40).</summary>
     public required ManagedFundFeeDto? ManagementFee { get; init; }
 
+    /// <summary>The fund charge payments that are not <c>Paid</c> (fund-charges R40).</summary>
+    public required int OpenFundChargePayments { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }
