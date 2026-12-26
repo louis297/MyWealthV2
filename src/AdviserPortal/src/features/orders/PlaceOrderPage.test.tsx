@@ -4,6 +4,7 @@ import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { chooseOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
+import { fundId, fundName, ofFund } from "@/test/managedFunds";
 
 // adviser-portal-place-order PO1–PO18, with the account of its worked example: Mia Robinson's Custodial account
 // "US shares", a Brokerage account in USD, which holds 100 ACME.SIM (40 reserved by a sell) and 25 GLOBEX.SIM.
@@ -930,5 +931,44 @@ describe("PlaceOrderPage the advice of an order (adviser-portal-advice-records A
     fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
+  });
+});
+
+describe("Place order on a fund account (adviser-portal-managed-funds FU36, FU37)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  const ofFundAccount = { customerId: null, customerName: null, ...ofFund, name: "Example Balanced Fund USD" };
+
+  async function order(side: "Buy" | "Sell") {
+    const free = { ...(side === "Buy" ? preview : sellPreview), estimatedFee: 0, maximumFee: 0, maximumCost: side === "Buy" ? 1050 : null };
+    const { requests } = renderFees(me, routes, path, serve({ account: ofFundAccount, preview: () => json(free) }));
+    await screen.findByRole("link", { name: "Example Balanced Fund USD" });
+    if (side === "Sell") {
+      fireEvent.click(screen.getByRole("radio", { name: "Sell" }));
+    }
+    await chooseInstrument(side === "Buy" ? "ACME.SIM Acme Holdings USD" : "ACME.SIM Acme Holdings 60 available");
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
+    return requests;
+  }
+
+  it("names the fund in the place of the Customer, and has no select of an advice", async () => {
+    const requests = await order("Buy");
+
+    expect(screen.getByRole("link", { name: fundName })).toHaveAttribute("href", `/managed-funds/${fundId}`);
+    expect(screen.queryByLabelText("Advice it comes from")).not.toBeInTheDocument();
+    expect(await screen.findByText(
+      "About 1,000.00 USD at the last price 100.00 (23 Nov). "
+        + "At most 1,050.00 USD is reserved until the order is filled. Available 5,000.00 USD.",
+    )).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    expect(await screen.findByText(`Buy 10 ACME.SIM in Example Balanced Fund USD (${fundName})`)).toBeInTheDocument();
+    expect(document.querySelector('a[href*="null"]')).toBeNull();
+    expect(requests.filter((request) => new URL(request.url).pathname.includes("/users/customers"))).toEqual([]);
+  });
+
+  it("says nothing of a fee on a sale", async () => {
+    await order("Sell");
+
+    expect(await screen.findByText("About 1,000.00 USD. 60 available to sell.")).toBeInTheDocument();
   });
 });
