@@ -168,8 +168,39 @@ public class OutgoingPayment : BaseAuditableEntity
 
     /// <summary>Fund-dealing R24, R25: the money of a dealing settlement, <c>Pending</c>, from the bank account that pays it,
     /// with its own PublicId as the instruction id and the settlement's reference. No person approves it.</summary>
-    public static OutgoingPayment ForDealingSettlement(DealingSettlement settlement, ClientMoneyAccount payingAccount) =>
-        throw new NotImplementedException();
+    public static OutgoingPayment ForDealingSettlement(DealingSettlement settlement, ClientMoneyAccount payingAccount)
+    {
+        if (settlement.Id == 0)
+        {
+            throw new DomainException("The dealing settlement must be saved first.");
+        }
+
+        if (settlement.Status != DealingSettlementStatus.AwaitingPayment)
+        {
+            throw new DomainException("Only a dealing settlement that awaits its payment is paid.");
+        }
+
+        if (payingAccount.Id != settlement.PayingAccountId || payingAccount.TenantId != settlement.TenantId)
+        {
+            throw new DomainException("The bank account must be the one that pays the settlement.");
+        }
+
+        var publicId = Guid.NewGuid();
+        return new OutgoingPayment
+        {
+            TenantId = settlement.TenantId,
+            ClientMoneyAccountId = payingAccount.Id,
+            Connection = payingAccount.BankConnection,
+            Kind = OutgoingPaymentKind.DealingSettlement,
+            InstructionPublicId = publicId,
+            DealingSettlementId = settlement.Id,
+            Amount = settlement.Amount,
+            Currency = settlement.Currency,
+            Reference = settlement.Reference,
+            Status = OutgoingPaymentStatus.Pending,
+            PublicId = publicId
+        };
+    }
 
     /// <summary>R32: an attempt is recorded and committed before the call.</summary>
     public void RecordAttempt(DateTimeOffset at)

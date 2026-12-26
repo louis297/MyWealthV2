@@ -14,23 +14,42 @@ internal sealed record UnitPosition(decimal Held, IReadOnlyList<WaitingRedemptio
 /// <summary>Fund-dealing R45: the units of a fund that the waiting redemptions of an Account reserve.</summary>
 public sealed record ReservedUnitsDto(Guid ManagedFundId, string Symbol, decimal Units);
 
-/// <summary>What the waiting instructions of an Account hold back (docs/features/fund-dealing.md R9, R10): cash for its
-/// applications and units for its redemptions.</summary>
+/// <summary>What dealing holds back on an Account (docs/features/fund-dealing.md R9, R10, R25): on one of a Customer, cash for its
+/// waiting applications and units for its waiting redemptions; on one of a fund, the cash of the redemptions that it owes.</summary>
 internal static class DealingReservations
 {
-    /// <summary>R9: the amount of the waiting applications of an Account.</summary>
+    /// <summary>R9, R25: the reserved cash of an Account.</summary>
     public static async Task<decimal> CashAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
-        await WaitingApplications(db).Where(row => row.AccountId == accountId)
-            .SumAsync(row => row.RequestedAmount, cancellationToken) ?? 0m;
+        (await CashAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);
 
-    /// <summary>R9: the same for each Account of <paramref name="accountIds"/>; one without a waiting application is
+    /// <summary>R9, R25: the same for each Account of <paramref name="accountIds"/>; one with nothing reserved is
     /// missing.</summary>
     public static async Task<Dictionary<int, decimal>> CashAsync(
-        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
-        await WaitingApplications(db).Where(row => accountIds.Contains(row.AccountId))
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken)
+    {
+        var reserved = await WaitingApplications(db).Where(row => accountIds.Contains(row.AccountId))
             .GroupBy(row => row.AccountId)
             .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.RequestedAmount) })
             .ToDictionaryAsync(row => row.AccountId, row => row.Sum ?? 0m, cancellationToken);
+
+        // R25: from the moment the settlement is stored until its payment is posted on the fund's account.
+        var owed = await (
+                from settlement in db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { FundId = (int?)settlement.ManagedFundId, settlement.Currency }
+                    equals new { FundId = account.ManagedFundId, account.Currency }
+                where accountIds.Contains(account.Id) && settlement.Direction == DealingDirection.Redemptions && settlement.PaidAt == null
+                group settlement by account.Id
+                into grouped
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.Amount) })
+            .ToListAsync(cancellationToken);
+        foreach (var row in owed)
+        {
+            reserved[row.AccountId] = reserved.GetValueOrDefault(row.AccountId) + row.Sum;
+        }
+
+        return reserved;
+    }
 
     /// <summary>R10: what an Account holds of the unit <paramref name="unitId"/> of a fund, and what waits to be redeemed.</summary>
     public static async Task<UnitPosition> UnitsAsync(

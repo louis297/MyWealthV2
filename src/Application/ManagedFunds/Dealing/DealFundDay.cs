@@ -26,7 +26,7 @@ public sealed record DealtFundDay(int Dealt, int Rejected, DateOnly? FailedDay =
 
 /// <summary>Fund-dealing R13 to R22: the instructions of a day whose price is published are dealt or rejected in <c>Id</c>
 /// order, each in its own database transaction under the lock on its Account. Those of a day with no price move on. Then one
-/// database transaction under the lock on the fund ends the day. Reads ignore the tenant filter and name the Tenant
+/// database transaction under the lock on the fund stores the settlements of the day and ends it. Reads ignore the tenant filter and name the Tenant
 /// themselves.</summary>
 public sealed class DealFundDay(
     IApplicationDbContext db, ICurrencyCatalog currencies, TimeProvider time, ILogger<DealFundDay> logger) : IDealFundDay
@@ -200,8 +200,8 @@ public sealed class DealFundDay(
             : UnitRegisterLine.Cancel(fund, account, instruction.PricingDay, deal.Units, terms, instruction.PricingDay, lines, source, at);
     }
 
-    /// <summary>R13, R18: under the lock on the fund, moves on what waited for a day with no price, and marks the day as
-    /// dealt.</summary>
+    /// <summary>R13, R18, R23: under the lock on the fund, stores the settlements of what was dealt, or moves on what waited for a
+    /// day with no price, and marks the day as dealt.</summary>
     private Task EndDayAsync(
         ManagedFund fund, DateOnly day, bool hasPrice, IReadOnlyCollection<UnitPricingSettings> settings, CancellationToken cancellationToken) =>
         db.ExecuteInTransactionAsync(async token =>
@@ -215,7 +215,11 @@ public sealed class DealFundDay(
                 return;
             }
 
-            if (!hasPrice)
+            if (hasPrice)
+            {
+                await DealingSettlementPayments.StoreAsync(db, locked, day, token);
+            }
+            else
             {
                 var next = DealingRules.NextPricingDay(day, settings);
                 foreach (var instruction in await Waiting(fund, day).ToListAsync(token))

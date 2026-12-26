@@ -8,6 +8,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.CloseManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
 using MyWealthV2.Application.ManagedFunds.Units;
@@ -18,7 +19,8 @@ using MyWealthV2.Application.ManagedFunds.Valuations.Queries.GetFundValuations;
 namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
-/// (docs/features/fund-valuation.md §8), and the unit of a fund with its pricing settings (docs/features/fund-units.md §8).</summary>
+/// (docs/features/fund-valuation.md §8), the unit of a fund with its pricing settings (docs/features/fund-units.md §8), and the
+/// payments of its applications and redemptions (docs/features/fund-dealing.md R25, R44).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -49,6 +51,9 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(PassOverUnitPrice, "{id}/unit-prices/{date}/pass").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetUnitRegister, "{id}/unit-register").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetUnitRegisterLines, "{id}/unit-register/lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetDealingSettlements, "{id}/dealing-settlements").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetDealingSettlement, "{id}/dealing-settlements/{settlementId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(PayDealingSettlement, "{id}/dealing-settlements/{settlementId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -293,5 +298,34 @@ public class ManagedFunds : IEndpointGroup
     {
         var result = await sender.Send(new GetUnitRegisterLinesQuery(id, page, pageSize, accountId, from, to, tenantId));
         return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("List the dealing settlements of a managed fund")]
+    [EndpointDescription("Returns the payments between the client money account and the fund bank account for the applications and the redemptions of each pricing day, newest first (R44).")]
+    public static async Task<Ok<PagedList<DealingSettlementDto>>> GetDealingSettlements(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? direction = null,
+        bool? open = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetDealingSettlementsQuery(id, page, pageSize, status, direction, open, tenantId)));
+
+    [EndpointSummary("Get a dealing settlement")]
+    [EndpointDescription("Returns one dealing settlement with its two bank accounts, its instructions and its payments (R44).")]
+    public static async Task<Ok<DealingSettlementDetailDto>> GetDealingSettlement(
+        ISender sender, Guid id, Guid settlementId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetDealingSettlementByIdQuery(id, settlementId, tenantId)));
+
+    [EndpointSummary("Pay a dealing settlement")]
+    [EndpointDescription("Stores the payment of a settlement that waits for the cash of the fund, or whose payment failed (R25).")]
+    public static async Task<NoContent> PayDealingSettlement(ISender sender, Guid id, Guid settlementId, PayDealingSettlementCommand command)
+    {
+        command.FundId = id;
+        command.SettlementId = settlementId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }
