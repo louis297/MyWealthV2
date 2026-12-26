@@ -1137,8 +1137,10 @@ public partial class BackOfficePageTests
         public Task EnableSafekeepingAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public List<CustodianConnectionItem> CustodianConnections { get; set; } = [new("simulator", "Simulator")];
+
         public Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<CustodianConnectionItem>>([new("simulator", "Simulator")]);
+            Task.FromResult<IReadOnlyList<CustodianConnectionItem>>(CustodianConnections);
 
         public List<TenantListRequest> TenantLists { get; } = [];
 

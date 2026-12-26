@@ -517,6 +517,24 @@ public partial class BackOfficePageTests
         BankSection(overForm).ShouldNotContain("A closed managed fund cannot be changed.");
     }
 
+    /// <summary>BO-F5: as the form of the firm's safekeeping account.</summary>
+    [Test]
+    public async Task ManagedFund_WithNoCustodianConnection_SaysSo_AndTheFormCannotBeSubmitted()
+    {
+        _api.CustodianConnections = [];
+        try
+        {
+            var section = SafekeepingSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}"));
+
+            section.ShouldContain("No custodian connection is configured.");
+            SubmitButton(section, "Add fund safekeeping account").ShouldContain(" disabled");
+        }
+        finally
+        {
+            _api.CustodianConnections = [new("simulator", "Simulator")];
+        }
+    }
+
     /// <summary>BO-F5: no new account on a Closed fund.</summary>
     [Test]
     public async Task ManagedFund_ThatIsClosed_HasNoFormForASafekeepingAccount()
