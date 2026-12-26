@@ -1,4 +1,5 @@
 import { Muted } from "@/components/portal";
+import { FundChargePaymentsSection } from "@/features/fundCharges/FundChargePayments";
 import { ManagementFeeSection } from "@/features/fundCharges/ManagementFeeSection";
 
 /** adviser-portal-fund-charges "The tab Charges" (FC1). */
@@ -10,6 +11,7 @@ export function FundChargesTab() {
         that day. No unit holder has an entry for them.
       </Muted>
       <ManagementFeeSection />
+      <FundChargePaymentsSection />
     </div>
   );
 }
