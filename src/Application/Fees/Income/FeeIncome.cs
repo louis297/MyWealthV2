@@ -53,7 +53,24 @@ public sealed record FeeIncomeCustomer(Guid CustomerId, string Name, Guid? Advis
 /// <param name="Month">The calendar month of the charges' <c>periodTo</c>, <c>yyyy-MM</c>.</param>
 public sealed record FeeIncomeMonth(string Month, string Currency, int Count, decimal Billed, decimal Collected, decimal Waived, decimal Unpaid);
 
-/// <summary>The fee income of a scope over a period (fee-income-report R2–R19).</summary>
+/// <summary>R45: the management fee of one managed fund over the period, in the base currency of the fund and not rounded. What
+/// was payable at the start, plus what accrued, less what was paid, is what is payable at the end.</summary>
+public sealed record FeeIncomeManagedFund(
+    Guid ManagedFundId, string Name, string Currency, decimal PayableAtStart, decimal Accrued, decimal Paid, decimal PayableAtEnd);
+
+/// <summary>R11, R18, R45: the management fee of the firm's managed funds, a part of its own beside the accounts.</summary>
+/// <param name="Accrued">The accrued fee in the reporting currency; none when a row of it has no value.</param>
+/// <param name="Paid">The paid fee in the reporting currency; none when a leg of it has no value.</param>
+/// <param name="NotAccrued">The funds with a rate that are not valued through the last day.</param>
+/// <param name="IncompleteAccruals">The accrual rows of days whose value had something left out.</param>
+public sealed record FeeIncomeManagedFunds(
+    decimal? Accrued, decimal? Paid, IReadOnlyList<FeeIncomeManagedFund> Funds, int NotAccrued, int IncompleteAccruals)
+{
+    /// <summary>Of a scope that is not the whole firm: a fund is a Customer of no Adviser.</summary>
+    public static readonly FeeIncomeManagedFunds None = new(0m, 0m, [], 0, 0);
+}
+
+/// <summary>The fee income of a scope over a period (fee-income-report R2–R19, R45).</summary>
 public sealed record FeeIncomeRead(
     string ReportingCurrency,
     DateOnly From,
@@ -65,7 +82,10 @@ public sealed record FeeIncomeRead(
     IReadOnlyList<FeeIncomeCustomer> ByCustomer,
     IReadOnlyList<FeeIncomeMonth> Charges,
     int NotAccruedAccounts,
-    int IncompleteAccruals);
+    int IncompleteAccruals)
+{
+    public FeeIncomeManagedFunds ManagedFunds { get; init; } = FeeIncomeManagedFunds.None;
+}
 
 /// <summary>The one place fee income is worked out (fee-income-report §7).</summary>
 public interface IFeeIncome
