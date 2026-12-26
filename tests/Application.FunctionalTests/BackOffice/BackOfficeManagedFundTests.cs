@@ -18,6 +18,8 @@ public partial class BackOfficePageTests
     private const string FundAccountName = "North Balanced Fund NZD (fund account of North Balanced Fund)";
 
     private static readonly Guid FundTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000001");
+    private static readonly Guid RegisterTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000002");
+    private static readonly Guid UnitInstrumentId = Guid.Parse("33333333-ffff-3333-3333-333333333333");
     private static readonly Guid BalancedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
     private static readonly Guid FundRecordId = Guid.Parse("abababab-0000-0000-0000-0000000000f0");
 
@@ -67,6 +69,41 @@ public partial class BackOfficePageTests
         Regex.Matches(markup, $"<td>{Regex.Escape(FundAccountName)}</td>").Count.ShouldBe(2, "a rebuilt holding and one that was not");
     }
 
+    /// <summary>BO-F11: the registers compared, and the accounts whose units differ. A repair takes none of them.</summary>
+    [Test]
+    public async Task LedgerCheck_ShowsTheUnitRegistersThatDiffer_AndOffersNoRepairForThem()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{RegisterTenantId}/ledger-check");
+
+        body.ShouldContain("Read 2026-11-29 02:10 UTC. 3 holdings and 2 accounts walked. 1 unit register compared.");
+        body.ShouldNotContain("The ledger agrees");
+        body.ShouldContain(">Unit registers that differ<");
+        body.ShouldContain(
+            "The unit register of a fund and the holdings of its unit do not agree for these accounts. The price of the fund is held while they differ. Repair does not take these.");
+        var section = body[body.IndexOf(">Unit registers that differ<", StringComparison.Ordinal)..];
+        foreach (var header in new[] { "Fund", "Unit", "Account", "Units on the register", "Units held", "Difference" })
+        {
+            section.ShouldContain($"<th>{header}</th>");
+        }
+
+        var row = Regex.Match(section, $"<tr data-ledger-unit-register=\"{E5.Id}\".*?</tr>", RegexOptions.Singleline).Value;
+        Regex.Matches(row, "<td>(.*?)</td>", RegexOptions.Singleline).Select(cell => cell.Groups[1].Value).ShouldBe(
+            ["North Balanced Fund", "NBF", $"E5<br>Custodial<br><span class=\"mud-typography-caption\">{E5.Id}</span>", "1000.5", "990.25", "-10.25"]);
+        body.ShouldNotContain("data-ledger-repair");
+    }
+
+    /// <summary>BO-F11: a check with no register that differs has no such section, and a check of one account names it.</summary>
+    [Test]
+    public async Task LedgerCheck_WithNoRegisterThatDiffers_HasNoSuchSection_AndANarrowedCheckNamesTheAccount()
+    {
+        var none = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
+        var one = await GetLedgerPageAsync($"/tenants/{RegisterTenantId}/ledger-check?accountId={E5.Id}");
+
+        none.ShouldContain("0 unit registers compared.");
+        none.ShouldNotContain("Unit registers that differ");
+        one.ShouldContain("Account E5 only");
+    }
+
     /// <summary>The markup of one component of the host, with entities decoded.</summary>
     private async Task<string> RenderAsync<TComponent>(IDictionary<string, object?> parameters)
         where TComponent : IComponent
@@ -79,6 +116,15 @@ public partial class BackOfficePageTests
 
     private sealed partial class StubApi
     {
+        /// <summary>A check in which only the register of a fund differs.</summary>
+        private static LedgerCheckItem RegisterCheck(Guid? accountId, DateTimeOffset readAt) =>
+            new(RegisterTenantId, accountId, readAt, new LedgerCheckCounts(3, 2, 1), false, [], [],
+            [
+                new LedgerCheckUnitRegister(
+                    new LedgerManagedFundRef(BalancedFundId, "North Balanced Fund"), new LedgerUnitRef(UnitInstrumentId, "NBF"), E5,
+                    1000.5m, 990.25m, -10.25m)
+            ]);
+
         private static LedgerCheckHolding FundHolding() => AaaHolding() with { Account = FundAccount };
 
         private static LedgerReplayItem FundRecord() => RepairRecord() with { Id = FundRecordId, TenantId = FundTenantId, Account = FundAccount };

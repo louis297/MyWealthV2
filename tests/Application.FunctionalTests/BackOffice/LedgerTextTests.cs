@@ -62,8 +62,12 @@ public class LedgerTextTests
     public void ReadLine_NamesTheTimeAndTheCounts()
     {
         var at = new DateTimeOffset(2026, 11, 29, 2, 10, 0, TimeSpan.Zero);
-        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4)).ShouldBe("Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked.");
-        LedgerText.ReadLine(at, new LedgerCheckCounts(1, 1)).ShouldBe("Read 2026-11-29 02:10 UTC. 1 holding and 1 account walked.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4, 2)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked. 2 unit registers compared.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(1, 1, 1)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 1 holding and 1 account walked. 1 unit register compared.");
+        LedgerText.ReadLine(at, new LedgerCheckCounts(4, 4, 0)).ShouldBe(
+            "Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked. 0 unit registers compared.");
     }
 
     /// <summary>Back-office-managed-funds BO-F10.</summary>

@@ -488,9 +488,25 @@ public sealed record LedgerCheckItem(
     LedgerCheckCounts Checked,
     bool Agrees,
     IReadOnlyList<LedgerCheckHolding> Holdings,
-    IReadOnlyList<LedgerCheckAccount> Accounts);
+    IReadOnlyList<LedgerCheckAccount> Accounts,
+    IReadOnlyList<LedgerCheckUnitRegister>? UnitRegisters = null);
 
-public sealed record LedgerCheckCounts(int Holdings, int Accounts);
+/// <summary>What was walked, and the unit registers of how many managed funds were compared (fund-units R19).</summary>
+public sealed record LedgerCheckCounts(int Holdings, int Accounts, int UnitRegisters = 0);
+
+/// <summary>An Account whose units on the register of a fund are not the units it holds (fund-units R19).
+/// <c>Difference</c> is the units held less the units on the register.</summary>
+public sealed record LedgerCheckUnitRegister(
+    LedgerManagedFundRef ManagedFund,
+    LedgerUnitRef Instrument,
+    LedgerAccountRef Account,
+    decimal RegisterUnits,
+    decimal HoldingQuantity,
+    decimal Difference);
+
+public sealed record LedgerManagedFundRef(Guid Id, string Name);
+
+public sealed record LedgerUnitRef(Guid Id, string Symbol);
 
 /// <summary>An Account as the ledger check and the ledger replay records name it, with its owner: the Customer, or on an
 /// account of a managed fund the fund (managed-funds R15).</summary>

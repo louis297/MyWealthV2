@@ -594,6 +594,11 @@ public partial class BackOfficePageTests
                 throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}""");
             }
 
+            if (tenantId == RegisterTenantId)
+            {
+                return Task.FromResult(RegisterCheck(accountId, readAt));
+            }
+
             if (tenantId == AgreeTenantId)
             {
                 return Task.FromResult(new LedgerCheckItem(tenantId, accountId, readAt, new LedgerCheckCounts(3, 2), true, [], []));
