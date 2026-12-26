@@ -55,5 +55,9 @@ public enum ReconciliationItemKind
 
     /// <summary>The advisory fees collected from Custodial accounts and still in the trust account
     /// (advisory-fee-collection R31), Known.</summary>
-    AdvisoryFees = 22
+    AdvisoryFees = 22,
+
+    /// <summary>The cash of dealt applications and redemptions whose dealing settlement has no matched line on the account yet
+    /// (fund-dealing R35), Timing.</summary>
+    UnitDealingUnsettled = 23
 }

@@ -77,6 +77,9 @@ public sealed class BankReconciliationDto : BankReconciliationListItemDto
     /// <summary>Trade-settlement R25: the open trade settlements of the account, recorded without an item.</summary>
     public required BankReconciliationPaymentsDto OpenSettlements { get; init; }
 
+    /// <summary>Fund-dealing R35: the dealing settlements of the account that are not completed, recorded without an item.</summary>
+    public required BankReconciliationPaymentsDto OpenDealingSettlements { get; init; }
+
     public required ClientMoneyAccountFeedDto Feed { get; init; }
 
     public required IReadOnlyList<BankReconciliationItemDto> Items { get; init; }

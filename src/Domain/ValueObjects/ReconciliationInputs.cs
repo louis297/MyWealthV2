@@ -82,6 +82,17 @@ public sealed record ReconciliationInputs
 
     public decimal OpenSettlementsAmount { get; init; }
 
+    /// <summary>Fund-dealing R35: the cash legs of the deals whose dealing settlement has no line on this account, and the number
+    /// of those deals.</summary>
+    public decimal UnsettledUnitDeals { get; init; }
+
+    public int UnsettledUnitDealsCount { get; init; }
+
+    /// <summary>Fund-dealing R35: the dealing settlements of this account that are not <c>Completed</c>, as information.</summary>
+    public int OpenDealingSettlementsCount { get; init; }
+
+    public decimal OpenDealingSettlementsAmount { get; init; }
+
     public decimal ReservedCash { get; init; }
 
     public int PaymentsInFlightCount { get; init; }

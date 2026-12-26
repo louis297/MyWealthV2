@@ -62,6 +62,12 @@ public class BankReconciliation : BaseAuditableEntity
 
     public decimal OpenSettlementsAmount { get; private set; }
 
+    /// <summary>Fund-dealing R35: the dealing settlements of the account that are not <c>Completed</c> at the run, as
+    /// information.</summary>
+    public int OpenDealingSettlementsCount { get; private set; }
+
+    public decimal OpenDealingSettlementsAmount { get; private set; }
+
     public int PaymentsInFlightCount { get; private set; }
 
     public decimal PaymentsInFlightAmount { get; private set; }
