@@ -1,0 +1,98 @@
+@page "/tenants/{TenantId:guid}/managed-funds/{FundId:guid}"
+@inject IPlatformApi Api
+
+@* back-office-managed-funds BO-F2: a managed fund of the tenant, read only. A TenantAdmin opens, changes and closes it. *@
+<PageTitle>Managed fund</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Managed fund</MudText>
+<MudLink Href="@($"/tenants/{TenantId}/config")" Class="mb-4">Back to configuration</MudLink>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="my-4">@error</MudAlert>
+}
+
+@if (fund is not null)
+{
+    <MudSimpleTable Dense="true" Bordered="true" Class="mt-4" Style="max-width: 48rem;">
+        <tbody>
+            <tr><th>Name</th><td>@fund.Name</td></tr>
+            <tr><th>Base currency</th><td>@fund.BaseCurrency</td></tr>
+            <tr><th>Status</th><td>@fund.Status</td></tr>
+            <tr><th>Start day</th><td>@LedgerText.Date(fund.StartDate)</td></tr>
+            <tr><th>Supervisor</th><td>@(fund.SupervisorName ?? LedgerText.None)</td></tr>
+            <tr><th>Custodian</th><td>@(fund.CustodianName ?? LedgerText.None)</td></tr>
+            <tr><th>Valued through</th><td>@ManagedFundText.ValuedThrough(fund)</td></tr>
+            @if (fund.Unit is { } unit)
+            {
+                <tr><th>Unit</th><td>@unit.Symbol</td></tr>
+                <tr><th>Priced through</th><td>@ManagedFundText.PricedThrough(unit)</td></tr>
+                <tr><th>Dealt through</th><td>@ManagedFundText.DealtThrough(unit)</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+    @if (ManagedFundText.Held(fund) is { } held)
+    {
+        <MudText Color="Color.Warning" Class="mt-2">@held</MudText>
+    }
+
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Accounts</MudText>
+    @if (fund.Accounts.Count == 0)
+    {
+        <MudText>This fund has no account.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2" Style="max-width: 48rem;">
+            <thead>
+                <tr><th>Currency</th><th>Name</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var account in fund.Accounts)
+            {
+                <tr data-managed-fund-account="@account.Id">
+                    <td>@account.Currency</td>
+                    <td>@account.Name</td>
+                    <td>@account.Status</td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
+
+@code {
+    [Parameter]
+    public Guid TenantId { get; set; }
+
+    [Parameter]
+    public Guid FundId { get; set; }
+
+    private ManagedFundItem? fund;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var item = await Api.GetManagedFundAsync(FundId);
+            if (item.TenantId != TenantId)
+            {
+                // The read answers a SystemAdmin for the fund of any tenant.
+                fund = null;
+                error = ManagedFundText.NotFound;
+                return;
+            }
+
+            fund = item;
+            error = null;
+        }
+        catch (PlatformApiException exception)
+        {
+            fund = null;
+            error = exception.Status == 404 ? ManagedFundText.NotFound : LedgerText.Problem(exception);
+        }
+    }
+}

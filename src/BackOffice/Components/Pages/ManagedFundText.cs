@@ -5,6 +5,9 @@ public static class ManagedFundText
 {
     public const string NoFund = "This firm has no managed fund. A TenantAdmin opens one in the Adviser Portal.";
 
+    /// <summary>BO-F2: an unknown fund, and a fund of another tenant.</summary>
+    public const string NotFound = "This tenant has no such managed fund.";
+
     /// <summary>BO-F6: over the firm bank accounts.</summary>
     public const string FirmBankAccounts =
         "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it.";
@@ -31,10 +34,12 @@ public static class ManagedFundText
         ];
 
     /// <summary>BO-F2: the last day whose unit price is settled, or "Not priced yet".</summary>
-    public static string PricedThrough(ManagedFundUnitItem unit) => "";
+    public static string PricedThrough(ManagedFundUnitItem unit) =>
+        unit.PricedThrough is { } day ? LedgerText.Date(day) : "Not priced yet";
 
     /// <summary>BO-F2: the last day whose instructions are dealt, or "Not dealt yet".</summary>
-    public static string DealtThrough(ManagedFundUnitItem unit) => "";
+    public static string DealtThrough(ManagedFundUnitItem unit) =>
+        unit.DealtThrough is { } day ? LedgerText.Date(day) : "Not dealt yet";
 
     /// <summary>BO-F1, BO-F2: "Unit price held: 2027-05-17", or null for a fund with no held price.</summary>
     public static string? Held(ManagedFundItem fund) =>
