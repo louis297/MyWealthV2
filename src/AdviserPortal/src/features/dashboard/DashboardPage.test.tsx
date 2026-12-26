@@ -960,6 +960,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
         "/currencies",
         "/custody-movements",
         "/in-kind-transfers",
+        "/managed-funds",
         "/monitoring-alerts",
         "/net-worth",
         "/net-worth/funds-under-management",

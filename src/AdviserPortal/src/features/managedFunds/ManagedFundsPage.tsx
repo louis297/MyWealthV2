@@ -47,6 +47,7 @@ export function ManagedFundsPage() {
           </Link>
         ) : null}
       />
+      <Muted>Every date on this page is a UTC date.</Muted>
       <CheckField checked={withClosed} onChange={(event) => goTo(1, event.target.checked)}>
         Show closed funds
       </CheckField>

@@ -9,6 +9,7 @@ import {
   CalendarCheckIcon,
   CalendarClockIcon,
   CalendarSearchIcon,
+  ChartPieIcon,
   ClipboardListIcon,
   FileChartColumnIcon,
   HandCoinsIcon,
@@ -58,12 +59,13 @@ import {
   canManageTradeSettlements,
   canReadAdvice,
   canReadLedgerCheck,
+  canReadManagedFunds,
   canReadReviewReasons,
   isComplianceOfficer,
 } from "@/features/session/roles";
 
 /**
- * The eight counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24;
+ * The nine counts of the nav (Dashboard contract D88, D90, D103; adviser-portal-due-diligence DD24; adviser-portal-managed-funds FU2;
  * adviser-portal-due-diligence-screening and adviser-portal-due-diligence-review "The nav and Waiting for someone"; adviser-portal-advice-records
  * "The review of advice").
  */
@@ -75,6 +77,7 @@ export type NavCount =
   | "adviceReviews"
   | "transfers"
   | "custodyMovements"
+  | "unitPricesHeld"
   | "adjustments";
 
 export type NavItem = {
@@ -207,6 +210,12 @@ export const navGroups: NavGroup[] = [
       { to: "/transfers", label: "Transfers", icon: PackageIcon, visible: canAccessInKindTransfers, count: "transfers" },
       { to: "/corporate-actions", label: "Corporate actions", icon: SplitIcon, visible: canAccessCorporateActions },
     ],
+  },
+  {
+    // adviser-portal-managed-funds FU1, FU2: the count is of the Open funds with a held unit price, for a TenantAdmin.
+    id: "managed-funds",
+    label: "Managed funds",
+    items: [{ to: "/managed-funds", label: "Funds", icon: ChartPieIcon, visible: canReadManagedFunds, count: "unitPricesHeld" }],
   },
   {
     id: "ledger",

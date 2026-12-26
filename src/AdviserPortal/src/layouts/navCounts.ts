@@ -3,6 +3,7 @@ import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adj
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { useGetManagedFundsQuery } from "@/features/managedFunds/managedFundsApi";
 import { useGetMonitoringAlertsQuery } from "@/features/monitoring/monitoringApi";
 import { useGetReviewReasonsQuery } from "@/features/review/reviewApi";
 import { useGetScreeningHitsQuery } from "@/features/screening/screeningApi";
@@ -11,6 +12,7 @@ import {
   canApproveInKindTransfers,
   canManageAdjustments,
   canManageCustodyMovements,
+  canManageManagedFunds,
   canReadAdvice,
   canReadReviewReasons,
 } from "@/features/session/roles";
@@ -30,6 +32,8 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
   adviceReviews: canReadAdvice,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
+  // adviser-portal-managed-funds FU2: a held price waits for a TenantAdmin, so a ComplianceOfficer has no count.
+  unitPricesHeld: canManageManagedFunds,
   adjustments: canManageAdjustments,
 };
 
@@ -37,8 +41,8 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined,
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The eight counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
- * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
+ * The nine counts of the nav, each a list call that is skipped for a role that sees no count: `pageSize=1`, and the Open funds
+ * themselves for the held unit prices. The shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
 export function useNavCounts(role: string | null | undefined, compliancePermissions?: boolean): Record<NavCount, NavCountState> {
@@ -77,6 +81,11 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     { status: "Unmatched", pageSize: 1 },
     { skip: !navCountVisible.custodyMovements(role) },
   );
+  // adviser-portal-managed-funds FU2: the Open funds, of which those with a held price are counted.
+  const funds = useGetManagedFundsQuery(
+    { enabledOnly: true, pageSize: 100 },
+    { skip: !navCountVisible.unitPricesHeld(role) },
+  );
   // D103: the adjustments waiting for approval.
   const adjustments = useGetAdjustmentRequestsQuery(
     { status: "Requested", pageSize: 1 },
@@ -91,6 +100,7 @@ export function useNavCounts(role: string | null | undefined, compliancePermissi
     adviceReviews: { count: adviceReviews.data?.totalCount, failed: adviceReviews.isError },
     transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
+    unitPricesHeld: { count: funds.data?.items.filter((fund) => fund.unit?.heldDate).length, failed: funds.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },
   };
 }

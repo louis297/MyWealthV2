@@ -11,6 +11,7 @@ import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type UnitPrice, type UnitPriceDecision, useDecideUnitPriceMutation, useGetUnitPriceQuery } from "@/features/managedFunds/managedFundsApi";
 import { basisWords, decisionWords, formatMove, holdReasonText, priceStatusWords } from "@/features/managedFunds/unitPriceText";
 import { formatUnits } from "@/features/managedFunds/units";
+import { canReadLedgerCheck } from "@/features/session/roles";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
@@ -61,6 +62,7 @@ function Figures({ record, base }: { record: UnitPrice; base: string }) {
 }
 
 function HeldPrice({ record }: { record: UnitPrice }) {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
   return (
     <div data-slot="held-price" className="flex flex-col gap-2 text-sm">
       <p className={cn("font-medium", waitsClass)}>This price is held</p>
@@ -68,7 +70,7 @@ function HeldPrice({ record }: { record: UnitPrice }) {
         {record.holdReasons.map((reason) => (
           <li key={reason}>
             {holdReasonText(reason, record)}
-            {reason === "RegisterDiffers" ? (
+            {reason === "RegisterDiffers" && canReadLedgerCheck(role) ? (
               <>
                 {" "}
                 <Link to="/ledger-check" className={recordLinkClass}>Open the ledger check</Link>

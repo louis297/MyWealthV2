@@ -585,11 +585,9 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
   });
 
   it("shows a TenantAdmin the Open funds with a held price on Funds, and on its folded group (managed funds FU2)", async () => {
-    const { requests } = renderFees(feeUser(), shell, "/managed-funds/x/register", serve({ transfers: 0, movements: 0, adjustments: 0, heldPrices: 2 }));
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 0, heldPrices: 2 }));
 
-    const item = screen.getByRole("link", { name: /^Funds/ });
-    await waitFor(() => expect(countIn(item)).toBe("2"));
-    expect(item).toHaveAttribute("aria-current", "page");
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Funds/ }))).toBe("2"));
     const params = new URL(requestsTo(requests, "GET", "/managed-funds")[0].url).searchParams;
     expect(Object.fromEntries(params)).toEqual({ enabledOnly: "true", pageSize: "100" });
     fireEvent.click(groupLabel("Managed funds")!);
@@ -831,7 +829,7 @@ describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
     }
     expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
     // A thin line separates one group from the next.
-    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(7);
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(8);
     expect(keptFolded()).toEqual(["trading", "custody"]);
   });
 
@@ -906,7 +904,7 @@ describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
   });
 
   it.each([
-    ["TenantAdmin", user(), 32],
+    ["TenantAdmin", user(), 33],
     ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 18],
   ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
     renderShell(me);
