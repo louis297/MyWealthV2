@@ -63,3 +63,19 @@ export function renderDealing(path: string, answers: Answers = {}, me: CurrentUs
   stubBrowser(path);
   return renderFees(me, [accountRoute, dealingInstructionRoutes, forbidden], path, dealingReads(answers));
 }
+
+/** fund-dealing R41: an application that waits, as the list has it. */
+export const instruction = (overrides: Record<string, unknown> = {}) => ({
+  id: instructionId, kind: "Application", status: "Waiting", managedFundId: fundId, managedFundName: fundName, symbol: "EXBF", accountId, accountName: "Mia units",
+  customerId, customerName: "Mia Robinson", currency: "NZD", form: null as string | null, requestedAmount: 1000 as number | null, requestedUnits: null as number | null,
+  pricingDay: "2026-12-24", cutOffAt: "2026-12-24T02:00:00Z", units: null, price: null, amount: null, enteredAt: "2026-12-23T20:15:00Z", settled: false,
+  rejectedReason: null, documents: { confirmation: null }, ...overrides,
+});
+
+export const redemption = (overrides: Record<string, unknown> = {}) => instruction({ kind: "Redemption", requestedAmount: null, ...overrides });
+
+/** fund-dealing R42: the same, read by itself. */
+export const instructionDetail = (overrides: Record<string, unknown> = {}) => ({
+  ...instruction(), firstPricingDay: "2026-12-24", canCancel: true, enteredBy: { id: "ann", name: "Ann Adviser" }, memo: null, allUnits: false, dealtAt: null,
+  transactionId: null, dealingSettlementId: null, cancelledBy: null, cancelledAt: null, rowVersion: "AAAI", ...overrides,
+});
