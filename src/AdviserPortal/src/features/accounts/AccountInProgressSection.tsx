@@ -15,25 +15,27 @@ import { useGetWithdrawalsQuery } from "@/features/withdrawals/withdrawalsApi";
  * open orders (D69), the open transfers (D86), the open withdrawals (D44) and, for a TenantAdmin, the adjustments
  * waiting for approval (D105), each under its title and only when it has a row, as before. It reads the same lists as
  * its sections, so that it can say when none has a row. A ComplianceOfficer holds no read of orders, so the open orders
- * are not drawn for the role and not read (adviser-portal-compliance-officer-accounts CO4, CR1).
+ * are not drawn for the role and not read (adviser-portal-compliance-officer-accounts CO4, CR1). An account of a managed
+ * fund has no transfer and no withdrawal (`withMoves` is false; adviser-portal-managed-funds FU34).
  */
 export function AccountInProgressSection({
   accountId,
   withOrders,
+  withMoves,
   withAdjustments,
 }: {
   accountId: string;
   withOrders: boolean;
+  withMoves: boolean;
   withAdjustments: boolean;
 }) {
   const orders = useGetOrdersQuery({ accountId, status: orderFilters.Open.status }, { skip: !withOrders });
-  const transfers = useGetInKindTransfersQuery({ accountId, status: openTransferStatuses });
-  const withdrawals = useGetWithdrawalsQuery({ accountId, status: "Requested,Approved,Sent" });
+  const transfers = useGetInKindTransfersQuery({ accountId, status: openTransferStatuses }, { skip: !withMoves });
+  const withdrawals = useGetWithdrawalsQuery({ accountId, status: "Requested,Approved,Sent" }, { skip: !withMoves });
   const adjustments = useGetAdjustmentRequestsQuery({ accountId, status: "Requested" }, { skip: !withAdjustments });
   const lists = [
     ...(withOrders ? [orders.data] : []),
-    transfers.data,
-    withdrawals.data,
+    ...(withMoves ? [transfers.data, withdrawals.data] : []),
     ...(withAdjustments ? [adjustments.data] : []),
   ];
   const nothing = lists.every((list) => list !== undefined && list.items.length === 0);
@@ -41,8 +43,8 @@ export function AccountInProgressSection({
   return (
     <Section title="In progress">
       {withOrders ? <AccountOrdersSection accountId={accountId} /> : null}
-      <AccountTransfersSection accountId={accountId} />
-      <AccountWithdrawalsSection accountId={accountId} />
+      {withMoves ? <AccountTransfersSection accountId={accountId} /> : null}
+      {withMoves ? <AccountWithdrawalsSection accountId={accountId} /> : null}
       {withAdjustments ? <AccountAdjustmentRequestsSection accountId={accountId} /> : null}
       {nothing ? <Muted>Nothing in progress.</Muted> : null}
     </Section>

@@ -64,12 +64,12 @@ export function CreateInternalTransferPage() {
   const navigate = useNavigate();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const source = useGetAccountQuery(sourceId ?? "", { skip: !sourceId });
-  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data });
+  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data?.customerId });
   const [chosenCustomer, setChosenCustomer] = useState<ChosenCustomer | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const search = useDebouncedValue(searchInput.trim(), 300);
   const customers = useGetCustomersQuery({ search, enabledOnly: true }, { skip: search === "" });
-  const destinationCustomerId = chosenCustomer?.id ?? source.data?.customerId;
+  const destinationCustomerId = chosenCustomer?.id ?? source.data?.customerId ?? undefined;
   const destinationCustomerName = chosenCustomer?.name ?? sourceCustomer.data?.name;
   const accounts = useGetAccountsQuery(
     { customerId: destinationCustomerId, pageSize: 100 },

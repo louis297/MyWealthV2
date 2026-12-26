@@ -190,7 +190,7 @@ export function PlaceOrderPage() {
                 <FieldError messages={fields.memo} />
                 <div className="flex flex-col gap-2">
                   <SelectField id="order-advice" width="full" label="Advice it comes from" value={adviceRecordId}
-                    onOpen={() => void readAdvice({ customerId: from.customerId, status: "Given" })}
+                    onOpen={() => void readAdvice({ customerId: from.customerId ?? "", status: "Given" })}
                     onChange={(event) => { setAdviceRecordId(event.target.value); setReviewing(false); }}>
                     <SelectItem value="">None</SelectItem>
                     {(advice.data?.items ?? []).map((record) => (

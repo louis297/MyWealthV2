@@ -86,9 +86,12 @@ export function CreateFxConversionPage() {
   const navigate = useNavigate();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const source = useGetAccountQuery(sourceId ?? "", { skip: !sourceId });
-  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data });
+  const sourceCustomer = useGetCustomerQuery(source.data?.customerId ?? "", { skip: !source.data?.customerId });
+  // adviser-portal-managed-funds FU35: money of a fund is converted between the accounts of that fund only.
   const accounts = useGetAccountsQuery(
-    { customerId: source.data?.customerId, pageSize: 100 },
+    source.data?.customerId === null
+      ? { managedFundId: source.data.managedFundId, status: "Open", pageSize: 100 }
+      : { customerId: source.data?.customerId, pageSize: 100 },
     { skip: !source.data },
   );
   const currencies = useGetCurrenciesQuery();
@@ -251,13 +254,13 @@ export function CreateFxConversionPage() {
 
   return (
     <Page className="max-w-lg">
-      <PageHeading title="Convert" description={`From ${from.name} (${sourceCustomer.data?.name ?? "…"})`} />
+      <PageHeading title="Convert" description={`From ${from.name} (${from.managedFundName ?? sourceCustomer.data?.name ?? "…"})`} />
       <Messages messages={messages} />
       <Section title="Destination">
         <Card>
           <CardContent className="flex flex-col gap-4">
             {noEligible ? (
-              <Muted>No open account in another currency. Open one for this customer first.</Muted>
+              <Muted>{`No open account in another currency. Open one for this ${from.customerId === null ? "fund" : "customer"} first.`}</Muted>
             ) : null}
             <div role="radiogroup" aria-label="Destination account" className="flex flex-col gap-2">
               {candidates.map((item) => {

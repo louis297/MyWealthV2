@@ -13,12 +13,21 @@ export type AccountClosureSummary = {
   completedAt: string | null;
 };
 
-export type Account = {
+/** Who an Account is of: a Customer, with the name as stored at the read (accounts-list-filters R2), or a managed fund
+ * (managed-funds R14). */
+export type AccountOwner =
+  | { customerId: string; customerName: string; managedFundId?: null; managedFundName?: null }
+  | { customerId: null; customerName: null; managedFundId: string; managedFundName: string };
+
+/** An Account of a Customer. */
+export type CustomerAccount = Extract<Account, { customerId: string }>;
+
+/** managed-funds R14: an Account of a managed fund. */
+export type FundAccount = Extract<Account, { customerId: null }>;
+
+export type Account = AccountOwner & {
   id: string;
   tenantId: string;
-  customerId: string;
-  /** accounts-list-filters R2: the Customer's name as stored at the read. */
-  customerName: string;
   name: string;
   type: string;
   custodyMode: string;

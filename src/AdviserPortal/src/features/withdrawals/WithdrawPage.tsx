@@ -30,8 +30,8 @@ export function WithdrawPage() {
   const account = useGetAccountQuery(accountId, { skip: !accountId });
   const currencies = useGetCurrenciesQuery();
   const payees = useGetNominatedBankAccountsQuery(
-    { customerId: account.data?.customerId, status: "Verified", currency: account.data?.currency },
-    { skip: !account.data },
+    { customerId: account.data?.customerId ?? undefined, status: "Verified", currency: account.data?.currency },
+    { skip: !account.data?.customerId },
   );
   const [request, { isLoading }] = useRequestWithdrawalMutation();
   const [payeeId, setPayeeId] = useState("");

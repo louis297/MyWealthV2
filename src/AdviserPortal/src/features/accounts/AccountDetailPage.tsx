@@ -18,6 +18,8 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Account,
+  type CustomerAccount,
+  type FundAccount,
   useCloseAccountMutation,
   useGetAccountHoldingsQuery,
   useGetAccountQuery,
@@ -25,6 +27,8 @@ import {
   useReopenAccountMutation,
 } from "@/features/accounts/accountsApi";
 import { isCustodial } from "@/features/accounts/custodyRules";
+import { FundLink } from "@/features/managedFunds/fundOfRecord";
+import { useGetManagedFundQuery } from "@/features/managedFunds/managedFundsApi";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -137,7 +141,8 @@ export function useAccountPage() {
  * adviser-portal-page-structure PS9, PS10: the page of an account. The header (the name, a line with the Customer as a
  * link, the type, the custody tag, the currency and the status, and Close or Reopen) and the notice of a closure are
  * on every tab; the tabs are Overview, Holdings, Activity and Valuation, and for a Custodial account Advisory fee and
- * Settings.
+ * Settings. adviser-portal-managed-funds FU33 to FU35: an account of a managed fund names the fund in the place of the
+ * Customer, has no tab Advisory fee, and is closed with the plain close.
  */
 export function AccountDetailPage() {
   const { id } = useParams();
@@ -168,9 +173,9 @@ export function AccountDetailPage() {
   // an end of the relationship refuses a reopen of both custody modes, so the Customer item is read for every Closed account.
   const closed = account.data?.status === "Closed";
   const closedCustodial = closed && account.data?.custodyMode === "Custodial";
-  const customer = useGetCustomerQuery(account.data?.customerId ?? "", { skip: officer || !closed });
+  const customer = useGetCustomerQuery(account.data?.customerId ?? "", { skip: officer || !closed || !account.data?.customerId });
   const ended = closed && relationshipEnded(customer.data);
-  const gate = closedCustodial ? custodialGate(customer.data) : null;
+  const gate = closedCustodial && account.data?.customerId ? custodialGate(customer.data) : null;
   const isTenantAdmin = role === roles.tenantAdmin;
   const currencies = useGetCurrenciesQuery();
   const [messages, setMessages] = useState<string[]>([]);
@@ -233,9 +238,16 @@ export function AccountDetailPage() {
           title={data.name}
           description={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-              <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
-                {data.customerName || "Customer"}
-              </Link>
+              {data.customerId === null ? (
+                <span>
+                  {"Fund account of "}
+                  <FundLink record={data} />
+                </span>
+              ) : (
+                <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
+                  {data.customerName || "Customer"}
+                </Link>
+              )}
               <span>{data.type}</span>
               <CustodyTag custodyMode={data.custodyMode} />
               <span>{data.currency}</span>
@@ -243,7 +255,7 @@ export function AccountDetailPage() {
             </span>
           }
           actions={
-            officer || closing ? null : data.status === "Open" && isCustodial(data) ? (
+            officer || closing ? null : data.status === "Open" && isCustodial(data) && data.customerId !== null ? (
               // D53: a Custodial account is closed with an account closure.
               <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
                 Close
@@ -252,9 +264,9 @@ export function AccountDetailPage() {
               <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
                 Close
               </Button>
-            ) : ended ? (
+            ) : ended && data.customerId !== null ? (
               <RelationshipEndedSentence customerId={data.customerId} withLink={isTenantAdmin} />
-            ) : gate ? (
+            ) : gate && data.customerId !== null ? (
               <CustodialGateSentence gate={gate} customerId={data.customerId} />
             ) : (
               <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
@@ -309,7 +321,7 @@ export function AccountDetailPage() {
           { to: `${base}/valuation`, label: "Valuation" },
           ...(isCustodial(data)
             ? [
-                { to: `${base}/advisory-fee`, label: "Advisory fee" },
+                ...(data.customerId === null ? [] : [{ to: `${base}/advisory-fee`, label: "Advisory fee" }]),
                 { to: `${base}/settings`, label: "Settings" },
               ]
             : []),
@@ -320,7 +332,8 @@ export function AccountDetailPage() {
   );
 }
 
-/** adviser-portal-page-structure PS11: the tab Overview of the account page. */
+/** adviser-portal-page-structure PS11: the tab Overview of the account page. The money of a fund account leaves by no
+ * action of a person, and its value is no return of the fund (adviser-portal-managed-funds FU34, FU35). */
 export function AccountOverviewTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const { account: data, places, closing } = useAccountPage();
@@ -328,6 +341,7 @@ export function AccountOverviewTab() {
   // D55: a closing account accepts no new activity, so every action is hidden; a ComplianceOfficer has none (CR2).
   const open = data.status === "Open" && !closing && !officer;
   const custodial = isCustodial(data);
+  const ofFund = data.customerId === null;
   const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
   return (
@@ -335,13 +349,15 @@ export function AccountOverviewTab() {
       {open ? (
         // adviser-portal-page-structure "Actions": the actions on the cash of the account, at the right of the tab.
         <div className="flex flex-wrap justify-end gap-2">
-          <Link to={`/accounts/${data.id}/transfer`} className={link}>
-            Transfer
-          </Link>
+          {ofFund ? null : (
+            <Link to={`/accounts/${data.id}/transfer`} className={link}>
+              Transfer
+            </Link>
+          )}
           <Link to={`/accounts/${data.id}/convert`} className={link}>
             Convert
           </Link>
-          {custodial ? (
+          {ofFund ? null : custodial ? (
             // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal.
             <Link to={`/accounts/${data.id}/withdraw`} className={link}>
               Withdraw
@@ -368,7 +384,7 @@ export function AccountOverviewTab() {
               // D69: withdrawals and orders.
               <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
             ) : null}
-            {isCustodial(data) && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
+            {isCustodial(data) && !ofFund && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
               // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.
               <DetailItem label="Advisory fee unpaid">{formatMoney(data.unpaidAdvisoryFee ?? 0, data.currency, places)}</DetailItem>
             ) : null}
@@ -391,7 +407,7 @@ export function AccountOverviewTab() {
             {isCustodial(data) && data.depositReference ? (
               <DetailItem label="Deposit reference">{data.depositReference}</DetailItem>
             ) : null}
-            {isCustodial(data) && (data.accruedInterest ?? 0) > 0 ? (
+            {isCustodial(data) && !ofFund && (data.accruedInterest ?? 0) > 0 ? (
               // interest-run D62: interest accrued and not yet paid, to 4 decimals.
               <DetailItem label="Interest accrued, not yet paid">
                 {`${(data.accruedInterest ?? 0).toFixed(4)} ${data.currency}${data.interestAccruedThrough ? ` up to ${data.interestAccruedThrough}` : ""}`}
@@ -401,9 +417,14 @@ export function AccountOverviewTab() {
           </DetailGrid>
         </CardContent>
       </Card>
-      {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
+      {!ofFund && (isCustodial(data) || data.valuedThrough) ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
       {isCustodial(data) ? (
-        <AccountInProgressSection accountId={data.id} withOrders={!officer} withAdjustments={role === roles.tenantAdmin} />
+        <AccountInProgressSection
+          accountId={data.id}
+          withOrders={!officer}
+          withMoves={!ofFund}
+          withAdjustments={role === roles.tenantAdmin}
+        />
       ) : null}
     </div>
   );
@@ -419,7 +440,7 @@ export function AccountHoldingsTab() {
   return (
     <div className="flex flex-col gap-4">
       <HoldingsSection />
-      {officer && isCustodial(account) ? (
+      {officer && isCustodial(account) && account.customerId !== null ? (
         <Section title="Portfolio and advice">
           <Assignments customerId={account.customerId} accountId={account.id} portfolioLinks={false} />
           <AssignmentReasons customerId={account.customerId} accountId={account.id} />
@@ -439,7 +460,7 @@ function HoldingsSection() {
   // and no line about a portfolio (CR1), and no action (CR2).
   const officer = isComplianceOfficer(useAppSelector((state) => state.session.currentUser?.role));
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
-  const eligible = data.status === "Open" && isCustodial(data) && !officer;
+  const eligible = data.status === "Open" && isCustodial(data) && data.customerId !== null && !officer;
   const holdings = useGetAccountHoldingsQuery(data.id);
   const assignment = useGetAccountPortfolioQuery(data.id, { skip: !eligible });
   const targetPortfolio = useGetPortfolioQuery(assignment.data?.portfolioId ?? "", {
@@ -473,8 +494,8 @@ function HoldingsSection() {
           </Link>
         )
       ) : null}
-      {/* in-kind-transfers D86: securities move in or out by an in-kind transfer. */}
-      {locked ? (
+      {/* in-kind-transfers D86: securities move in or out by an in-kind transfer. FU35: not of a fund account. */}
+      {data.customerId === null ? null : locked ? (
         <span className="flex items-center gap-2">
           <Button type="button" variant="outline" size="sm" disabled>
             Transfer securities
@@ -667,15 +688,38 @@ export function AccountActivityTab() {
 /**
  * adviser-portal-page-structure PS15: the tab Settings of the account page: Portfolio (assign, unassign, rebalance),
  * Dividends and Deposit instructions. An External account has no such tab, so its address opens the first tab (PS6).
+ * An account of a managed fund has Deposit instructions only (adviser-portal-managed-funds FU34).
  */
 export function AccountSettingsTab() {
+  const { account } = useAccountPage();
+  return account.customerId === null ? <FundAccountSettings account={account} /> : <CustomerAccountSettings account={account} />;
+}
+
+function FundAccountSettings({ account }: { account: FundAccount }) {
+  const fund = useGetManagedFundQuery(account.managedFundId);
+  if (!fund.data && !fund.isError) {
+    return <Muted>Loading…</Muted>;
+  }
+  return fund.data?.unit ? (
+    <Section title="Deposit instructions">
+      <Muted>{fundWithUnitsSentence}</Muted>
+    </Section>
+  ) : account.status === "Open" ? (
+    <DepositInstructionsSection account={account} />
+  ) : null;
+}
+
+/** FU34: fund-dealing R36, a fund with a unit takes no deposit. */
+const fundWithUnitsSentence =
+  "Money comes into a fund with units by an application. A deposit with this account's reference is not matched.";
+
+function CustomerAccountSettings({ account: data }: { account: CustomerAccount }) {
   const { id } = useParams();
   const role = useAppSelector((state) => state.session.currentUser?.role);
-  const { account: data, closing } = useAccountPage();
+  const { closing } = useAccountPage();
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
   const eligible = data.status === "Open" && isCustodial(data);
   const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
-  const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
   const portfolioChoices = useGetPortfoliosQuery({ pageSize: 100 }, { skip: !eligible });
   const [assignPortfolio] = useAssignPortfolioMutation();
   const [unassignPortfolio] = useUnassignPortfolioMutation();
@@ -817,32 +861,38 @@ export function AccountSettingsTab() {
           followsPortfolio={assignment.data?.status === "Active"}
         />
       ) : null}
-      {eligible ? (
-        <Section title="Deposit instructions">
-          {depositInstructions.data ? (
-            <Card>
-              <CardContent>
-                <DetailGrid>
-                  <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
-                  <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
-                  <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
-                  <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
-                  <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
-                </DetailGrid>
-                <p className="text-muted-foreground mt-3 text-sm">
-                  Deposits are credited from the bank statement when the customer pays in with this reference.
-                </p>
-              </CardContent>
-            </Card>
-          ) : isNotFound(depositInstructions.error) ? (
-            <Muted>{`No client money account in ${data.currency}. Ask the platform operator to add one.`}</Muted>
-          ) : depositInstructions.isError ? (
-            <Muted>Deposit instructions could not be loaded.</Muted>
-          ) : (
-            <Muted>Loading…</Muted>
-          )}
-        </Section>
-      ) : null}
+      {eligible ? <DepositInstructionsSection account={data} /> : null}
     </div>
+  );
+}
+
+/** client-money-accounts R22: where to pay in to an Open Custodial account. */
+function DepositInstructionsSection({ account }: { account: Account }) {
+  const depositInstructions = useGetDepositInstructionsQuery(account.id);
+  return (
+    <Section title="Deposit instructions">
+      {depositInstructions.data ? (
+        <Card>
+          <CardContent>
+            <DetailGrid>
+              <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
+              <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
+              <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
+              <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
+              <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
+            </DetailGrid>
+            <p className="text-muted-foreground mt-3 text-sm">
+              Deposits are credited from the bank statement when the customer pays in with this reference.
+            </p>
+          </CardContent>
+        </Card>
+      ) : isNotFound(depositInstructions.error) ? (
+        <Muted>{`No client money account in ${account.currency}. Ask the platform operator to add one.`}</Muted>
+      ) : depositInstructions.isError ? (
+        <Muted>Deposit instructions could not be loaded.</Muted>
+      ) : (
+        <Muted>Loading…</Muted>
+      )}
+    </Section>
   );
 }

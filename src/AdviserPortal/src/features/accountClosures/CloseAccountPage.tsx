@@ -101,8 +101,8 @@ export function CloseAccountPage() {
   const [waive, setWaive] = useState(false);
   const withPayout = estimate.payout > 0 || askedForBank;
   const payees = useGetNominatedBankAccountsQuery(
-    { customerId: account.data?.customerId, status: "Verified", currency: account.data?.currency },
-    { skip: !account.data || !withPayout },
+    { customerId: account.data?.customerId ?? undefined, status: "Verified", currency: account.data?.currency },
+    { skip: !account.data?.customerId || !withPayout },
   );
   const [requestClosure, { isLoading }] = useRequestAccountClosureMutation();
   const [payeeId, setPayeeId] = useState("");

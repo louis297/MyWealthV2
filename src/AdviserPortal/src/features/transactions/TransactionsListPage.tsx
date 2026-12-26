@@ -122,7 +122,7 @@ export function TransactionsListPage() {
       : null;
   const accountRows: NameSearchRow[] | null =
     accountFilter.search !== "" && accountResults.data
-      ? accountResults.data.items.map((item) => ({ id: item.id, name: item.name, parts: [item.customerName, item.currency] }))
+      ? accountResults.data.items.map((item) => ({ id: item.id, name: item.name, parts: [item.customerName ?? "", item.currency] }))
       : null;
   const currencies = useGetCurrenciesQuery();
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
