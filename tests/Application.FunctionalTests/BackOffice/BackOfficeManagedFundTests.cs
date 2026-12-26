@@ -20,6 +20,8 @@ public partial class BackOfficePageTests
     private static readonly Guid FundTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000001");
     private static readonly Guid RegisterTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000002");
     private static readonly Guid UnpaidTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000003");
+    private static readonly Guid BusyRunId = Guid.Parse("acacacac-0000-0000-0000-0000000000f1");
+    private static readonly Guid QuietRunId = Guid.Parse("acacacac-0000-0000-0000-0000000000f2");
     private static readonly Guid UnitInstrumentId = Guid.Parse("33333333-ffff-3333-3333-333333333333");
     private static readonly Guid BalancedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
     private static readonly Guid CashFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c20");
@@ -196,6 +198,24 @@ public partial class BackOfficePageTests
         (await FirmSection(TenantId)).ShouldNotContain(sentence, customMessage: "the tenant has no fund");
     }
 
+    /// <summary>BO-F8: the six columns about funds, only for a tenant with a fund. A count that asks for attention is shown only
+    /// above 0.</summary>
+    [Test]
+    public async Task Configuration_ShowsTheCountsOfTheFundsInAValuationRun_OnlyForATenantWithAFund()
+    {
+        string[] own = ["Through", "Trigger", "Accounts", "Failed", "Days stored", "Incomplete"];
+        var section = ConfigSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/config"), "Valuation runs", "Advisory fee runs");
+        var without = ConfigSection(await GetLedgerPageAsync($"/tenants/{TenantId}/config"), "Valuation runs", "Advisory fee runs");
+
+        Headers(section).ShouldBe([.. own, "Accounts waiting", "Funds", "Fund days", "Unit prices", "Dealt", "Fee payments"]);
+        Cells(section, $"data-valuation-run=\"{BusyRunId}\"").Skip(own.Length).ShouldBe(
+            ["4", "3 1 failed 2 waiting", "8 5 incomplete", "6 published 7 held", "9 10 rejected", "11"]);
+        Cells(section, $"data-valuation-run=\"{QuietRunId}\"").Skip(own.Length).ShouldBe(["0", "3", "3", "0 published", "0", "0"]);
+        Regex.IsMatch(section, "mud-error-text[^>]*>1 failed<").ShouldBeTrue("a failed fund is in red");
+        Regex.IsMatch(section, "mud-warning-text[^>]*>7 held<").ShouldBeTrue("a held price is in the warning colour");
+        Headers(without).ShouldBe(own);
+    }
+
     /// <summary>The headers of every table of the markup, in their order.</summary>
     private static List<string> Headers(string markup) =>
         Regex.Matches(markup, "<th[^>]*>([^<]*)</th>").Select(match => match.Groups[1].Value).ToList();
@@ -274,6 +294,14 @@ public partial class BackOfficePageTests
 
     private sealed partial class StubApi
     {
+        private static IReadOnlyList<ValuationRunItem> FundRuns() =>
+        [
+            new ValuationRunItem(BusyRunId, new DateOnly(2027, 5, 18), "Scheduled", 5, 0, 5, 0, AccountsWaiting: 4, FundsProcessed: 3,
+                FundsFailed: 1, FundsWaiting: 2, FundDaysValued: 8, FundDaysIncomplete: 5, UnitPricesPublished: 6, UnitPricesHeld: 7,
+                InstructionsDealt: 9, InstructionsRejected: 10, FundChargePayments: 11),
+            new ValuationRunItem(QuietRunId, new DateOnly(2027, 5, 17), "Scheduled", 5, 0, 5, 0, FundsProcessed: 3, FundDaysValued: 3)
+        ];
+
         public List<Guid> FirmBankAccountLists { get; } = [];
 
         public Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default)

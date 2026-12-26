@@ -1488,6 +1488,11 @@ public partial class BackOfficePageTests
         public Task<IReadOnlyList<ValuationRunItem>> ListValuationRunsAsync(Guid tenantId, CancellationToken cancellationToken = default)
         {
             ValuationRunLists.Add(tenantId);
+            if (tenantId == FundTenantId)
+            {
+                return Task.FromResult(FundRuns());
+            }
+
             return Task.FromResult<IReadOnlyList<ValuationRunItem>>([
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 11), "Manual", 3, 1, 14, 2),
                 new ValuationRunItem(Guid.NewGuid(), new DateOnly(2026, 3, 10), "Scheduled", 2, 0, 5, 0)

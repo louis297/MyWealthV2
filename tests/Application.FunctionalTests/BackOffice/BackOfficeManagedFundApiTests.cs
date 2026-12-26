@@ -78,6 +78,27 @@ public partial class BackOfficeApiTests
         Members(api.Requests[3]).ShouldBe([("rowVersion", "rv2")]);
     }
 
+    /// <summary>BO-F8.</summary>
+    [Test]
+    public async Task ValuationRuns_ReadTheCountsOfTheFunds()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{ManagedFundId}}","throughDate":"2027-05-18","trigger":"Scheduled","ranBy":null,"startedAt":"2027-05-20T03:00:00Z",
+              "completedAt":"2027-05-20T03:00:09Z","accountsProcessed":11,"accountsFailed":12,"daysValued":13,"daysIncomplete":14,
+              "fundsProcessed":15,"fundsFailed":16,"fundsWaiting":17,"fundDaysValued":18,"fundDaysIncomplete":19,"accountsWaiting":20,
+              "unitPricesPublished":21,"unitPricesHeld":22,"instructionsDealt":23,"instructionsRejected":24,"fundChargePayments":25}],
+              "page":1,"pageSize":10,"totalCount":1}
+            """);
+
+        var run = (await Create(api).ListValuationRunsAsync(TenantId)).ShouldHaveSingleItem();
+
+        run.ShouldBe(new ValuationRunItem(
+            ManagedFundId, new DateOnly(2027, 5, 18), "Scheduled", 11, 12, 13, 14, AccountsWaiting: 20, FundsProcessed: 15, FundsFailed: 16,
+            FundsWaiting: 17, FundDaysValued: 18, FundDaysIncomplete: 19, UnitPricesPublished: 21, UnitPricesHeld: 22, InstructionsDealt: 23,
+            InstructionsRejected: 24, FundChargePayments: 25));
+    }
+
     /// <summary>Every member of a body whose values are texts, in its order.</summary>
     private static List<(string Name, string? Value)> Members(CapturedRequest request) =>
         Body(request).EnumerateObject().Select(member => (member.Name, member.Value.GetString())).ToList();
