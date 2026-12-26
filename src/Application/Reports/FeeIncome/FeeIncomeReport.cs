@@ -36,16 +36,21 @@ public static class FeeIncomeReport
 
         private DateOnly Opening => income.From.AddDays(-1);
 
+        private FeeIncomeManagedFunds Funds => income.ManagedFunds;
+
         private bool AnAmountIsMissing =>
             new[]
             {
                 Amounts.Accrued, Amounts.UnpaidAtStart, Amounts.Billed, Amounts.Collected, Amounts.Waived, Amounts.UnpaidAtEnd,
-                Amounts.TradeFees, Amounts.Taken
+                Amounts.TradeFees, Amounts.Taken, Funds.Accrued, Funds.Paid
             }.Any(amount => amount is null);
 
-        /// <summary>R31: Incomplete when an amount of the firm is not given or an account is not accrued through the last day.</summary>
+        /// <summary>R31: Incomplete when an amount of the firm is not given, or an account or a managed fund is not accrued through
+        /// the last day.</summary>
         public FeeIncomeReportStatus Status =>
-            AnAmountIsMissing || income.NotAccruedAccounts > 0 ? FeeIncomeReportStatus.Incomplete : FeeIncomeReportStatus.Complete;
+            AnAmountIsMissing || income.NotAccruedAccounts > 0 || Funds.NotAccrued > 0
+                ? FeeIncomeReportStatus.Incomplete
+                : FeeIncomeReportStatus.Complete;
 
         /// <summary>R32.</summary>
         public List<string> Header() =>
@@ -66,12 +71,14 @@ public static class FeeIncomeReport
             new("4. By adviser", ByAdviser()),
             new("5. By customer", ByCustomer()),
             new($"6. Fees taken to {Day(income.To)}", TakenToDate()),
-            new("7. What to know about these figures", WhatToKnow())
+            new("7. What to know about these figures", WhatToKnow()),
+            .. Funds.Funds.Count == 0 ? (PerformanceSection[])[] : [new("8. Management fees of managed funds", ManagementFees())]
         ];
 
         /// <summary>
         /// R29: the row of each currency adds up, and the fees taken are the advisory fees collected and the brokerage, for
-        /// each currency and, when the three are given, for the firm. The failure names what does not add up.
+        /// each currency and, when the three are given, for the firm; and the row of each managed fund adds up. The failure names what
+        /// does not add up.
         /// </summary>
         public string? CheckFailure()
         {
@@ -89,6 +96,11 @@ public static class FeeIncomeReport
             if (Amounts is { Collected: { } collected, TradeFees: { } tradeFees, Taken: { } taken } && taken != collected + tradeFees)
             {
                 failed.Add("the fees taken of the firm");
+            }
+
+            foreach (var fund in Funds.Funds.Where(fund => fund.PayableAtStart + fund.Accrued - fund.Paid != fund.PayableAtEnd))
+            {
+                failed.Add($"the management fee of {fund.Name}");
             }
 
             return failed.Count == 0 ? null : $"The figures of this report do not add up: {string.Join("; ", failed)}.";
@@ -190,11 +202,19 @@ public static class FeeIncomeReport
                     $"{accounts} not accrued through {Day(income.To)}. The accrued fee of this report is short of their days."));
             }
 
+            if (Funds.NotAccrued is > 0 and var behind)
+            {
+                var funds = behind == 1 ? "1 managed fund is" : $"{Whole(behind)} managed funds are";
+                blocks.Add(new PerformanceText(
+                    $"{funds} not valued through {Day(income.To)}. The management fee of this report is short of their days."));
+            }
+
             var missing = new[]
                 {
                     ("accrued for the days of the period", Amounts.Accrued), ("unpaid at the start", Amounts.UnpaidAtStart),
                     ("billed in the period", Amounts.Billed), ("collected in the period", Amounts.Collected), ("waived in the period", Amounts.Waived),
-                    ("unpaid at the end", Amounts.UnpaidAtEnd), ("brokerage charged", Amounts.TradeFees), ("fees taken in the period", Amounts.Taken)
+                    ("unpaid at the end", Amounts.UnpaidAtEnd), ("brokerage charged", Amounts.TradeFees), ("fees taken in the period", Amounts.Taken),
+                    ("management fees accrued for the days of the period", Funds.Accrued), ("management fees paid in the period", Funds.Paid)
                 }
                 .Where(line => line.Item2 is null)
                 .Select(line => line.Item1)
@@ -202,8 +222,8 @@ public static class FeeIncomeReport
             if (missing.Count > 0)
             {
                 var labels = missing.Count == 1 ? missing[0] : $"{string.Join(", ", missing[..^1])} and {missing[^1]}";
-                blocks.Add(new PerformanceText(
-                    $"An amount of this period could not be converted, so {labels} could not be added up. Section 2 has every currency."));
+                var where = Funds.Accrued is null || Funds.Paid is null ? "Section 2 has every currency, and section 8 every fund." : "Section 2 has every currency.";
+                blocks.Add(new PerformanceText($"An amount of this period could not be converted, so {labels} could not be added up. {where}"));
             }
 
             var incomplete = income.IncompleteAccruals;
@@ -214,6 +234,14 @@ public static class FeeIncomeReport
                     $"{days} accrued on a value with a holding left out. Their fee is not worked out again."));
             }
 
+            var incompleteFundDays = Funds.IncompleteAccruals;
+            if (incompleteFundDays > 0)
+            {
+                var days = incompleteFundDays == 1 ? "1 day of a managed fund was" : $"{Whole(incompleteFundDays)} days of a managed fund were";
+                blocks.Add(new PerformanceText(
+                    $"{days} accrued on a value with something left out. Their fee is not worked out again."));
+            }
+
             blocks.Add(new PerformanceText("Every amount is before GST. The platform works out no GST."));
             blocks.Add(new PerformanceText(
                 "An advisory fee that is accrued and not billed, and a fee that is billed and not collected, are in no account balance."));
@@ -222,6 +250,27 @@ public static class FeeIncomeReport
                 "This report is the platform's own record. It is not a report under a regulation, it is not a set of accounts, and it is not advice."));
             return blocks;
         }
+
+        /// <summary>R46: a row per managed fund, in its base currency, the accrued and the payable figures with their 8 decimals.</summary>
+        private List<PerformanceBlock> ManagementFees() =>
+        [
+            new PerformanceTable(
+                ["Fund", "Currency", "Payable at the start", "Accrued", "Paid", "Payable at the end"],
+                Funds.Funds
+                    .Select(fund => (IReadOnlyList<string>)
+                    [
+                        fund.Name, fund.Currency, In(fund.PayableAtStart, AccruedPlaces), In(fund.Accrued, AccruedPlaces),
+                        In(fund.Paid, PlacesOf(fund.Currency)), In(fund.PayableAtEnd, AccruedPlaces)
+                    ])
+                    .ToList()),
+            new PerformanceText("Each row is in the base currency of its fund. Payable at the start, plus accrued, less paid, is payable at the end."),
+            new PerformanceText("The management fee of a fund is accrued inside its unit price every day and paid to the firm after each month."),
+            new PerformanceText("The expenses of a fund are not income of the firm and are in no figure of this report."),
+            new PerformanceText("A customer who holds units of a fund pays the advisory fee on their value too. Both fees are in this report.")
+        ];
+
+        /// <summary>The decimal places of an accrued amount that is not rounded.</summary>
+        private const int AccruedPlaces = 8;
 
         /// <summary>R34, R33 a, b.</summary>
         private List<PerformanceBlock> FeeIncome()
@@ -256,6 +305,17 @@ public static class FeeIncomeReport
             {
                 blocks.Add(new PerformanceText(
                     "An amount is converted at the exchange rate of its own day, and an unpaid amount at the rate of the day it is stated for, so the lines above need not add up. Each currency adds up in section 2."));
+            }
+
+            if (Funds.Funds.Count > 0)
+            {
+                blocks.Add(new PerformanceText("From the firm's managed funds", Heading: true));
+                blocks.Add(new PerformanceTable(
+                    ["", "Amount"],
+                    [
+                        ["Management fees accrued for the days of the period", Amount(Funds.Accrued)],
+                        ["Management fees paid in the period", Amount(Funds.Paid)]
+                    ]));
             }
 
             return blocks;

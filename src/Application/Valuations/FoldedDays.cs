@@ -80,7 +80,11 @@ public interface IFoldedDays
 {
     /// <param name="tenant">The Tenant of the accounts; its reporting currency is the currency of the fold.</param>
     /// <param name="accounts">The Custodial accounts whose stored valuations are folded, whatever their status.</param>
-    Task<FoldedDayRange> ReadAsync(Tenant tenant, IQueryable<Account> accounts, DateOnly start, DateOnly end, CancellationToken cancellationToken);
+    /// <param name="otherCurrencies">The currencies, beside those of the accounts, that <see cref="FoldedDayRange.LineOn"/> is asked
+    /// for (fund-charges R32). They are in no fold.</param>
+    Task<FoldedDayRange> ReadAsync(
+        Tenant tenant, IQueryable<Account> accounts, DateOnly start, DateOnly end, CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? otherCurrencies = null);
 }
 
 /// <summary>
@@ -93,7 +97,8 @@ public interface IFoldedDays
 public class FoldedDays(IApplicationDbContext db, ICurrencyCatalog currencies, IFxRate fxRates) : IFoldedDays
 {
     public async Task<FoldedDayRange> ReadAsync(
-        Tenant tenant, IQueryable<Account> accounts, DateOnly start, DateOnly end, CancellationToken cancellationToken)
+        Tenant tenant, IQueryable<Account> accounts, DateOnly start, DateOnly end, CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? otherCurrencies = null)
     {
         ArgumentNullException.ThrowIfNull(tenant);
         ArgumentNullException.ThrowIfNull(accounts);
@@ -143,6 +148,7 @@ public class FoldedDays(IApplicationDbContext db, ICurrencyCatalog currencies, I
         var rateRows = new Dictionary<string, RateRows>();
         var codes = sums.Select(row => row.Currency.Trim())
             .Concat(rows.Select(account => account.Currency.Trim().ToUpperInvariant()))
+            .Concat(otherCurrencies ?? [])
             .Where(code => code != reportingCurrency)
             .Distinct();
         foreach (var currency in codes)

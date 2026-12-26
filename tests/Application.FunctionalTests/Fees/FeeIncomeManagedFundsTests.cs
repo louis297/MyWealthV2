@@ -26,9 +26,9 @@ public class FeeIncomeManagedFundsTests : TestBase
     {
         var (world, _) = await WithChargesAsync(unit: false);
         await FirmBankHttp.CreateAsync(world.Fund.System, world.Fund.Tenant.PublicId);
-        await world.RunAsync(March(31));
         if (paid)
         {
+            await world.RunAsync(March(31));
             var payment = (await FundChargeDb.PaymentsAsync(world.FundId)).ShouldHaveSingleItem();
             await FundChargeDb.SetPaidAsync(payment);
             await FundChargeDb.BookOnAsync(payment.PublicId, TransactionType.Fee, April(2));

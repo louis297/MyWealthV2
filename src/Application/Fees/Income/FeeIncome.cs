@@ -92,7 +92,8 @@ public interface IFeeIncome
 {
     /// <param name="tenant">The Tenant; its reporting currency is the currency of the read.</param>
     /// <param name="accounts">The Custodial accounts of the Customers in the scope now, whatever their status (R2).</param>
-    /// <param name="byAdviser">Whether the read has one entry per Adviser (R13).</param>
+    /// <param name="byAdviser">Whether the scope is the whole firm: the read has one entry per Adviser (R13), and the management fee
+    /// of the firm's managed funds (R45).</param>
     Task<FeeIncomeRead> ForPeriodAsync(
         Tenant tenant, IQueryable<Account> accounts, DateOnly from, DateOnly to, bool byAdviser, CancellationToken cancellationToken);
 }
@@ -122,7 +123,9 @@ public class FeeIncome(
         var entries = new List<Entry>();
 
         // R10: the fold of each day from the opening day, whose lines value every amount.
-        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken);
+        // R45: and the management fees, whose currencies need not be those of an account.
+        var managedFunds = byAdviser ? await ManagementFeeIncome.ReadAsync(db, tenantId, from, to, cancellationToken) : null;
+        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken, managedFunds?.Currencies);
         var reporting = range.ReportingCurrency;
 
         // R4, R5: the accrual rows of the days of the period; those of the reporting currency added up by the database,
@@ -264,11 +267,14 @@ public class FeeIncome(
             customers,
             Months(scope, chargeRows, from, to),
             notAccrued,
-            incompleteAccruals);
+            incompleteAccruals)
+        {
+            ManagedFunds = managedFunds?.ToRead(range) ?? FeeIncomeManagedFunds.None
+        };
     }
 
     /// <summary>The decimal places of an accrued amount and of its value (advisory-fee-accrual R16; R10).</summary>
-    private const int AccruedDecimalPlaces = 8;
+    internal const int AccruedDecimalPlaces = 8;
 
     /// <summary>R11: the sum of the values of each figure; none when one of them has no value.</summary>
     private static FeeIncomeAmounts Amounts(IReadOnlyList<Entry> entries)
