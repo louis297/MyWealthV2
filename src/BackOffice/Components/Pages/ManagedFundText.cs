@@ -5,6 +5,10 @@ public static class ManagedFundText
 {
     public const string NoFund = "This firm has no managed fund. A TenantAdmin opens one in the Adviser Portal.";
 
+    /// <summary>BO-F6: over the firm bank accounts.</summary>
+    public const string FirmBankAccounts =
+        "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it.";
+
     /// <summary>BO-F1: the last day with a stored fund valuation, or "Not valued yet".</summary>
     public static string ValuedThrough(ManagedFundItem fund) =>
         fund.ValuedThrough is { } day ? LedgerText.Date(day) : "Not valued yet";
