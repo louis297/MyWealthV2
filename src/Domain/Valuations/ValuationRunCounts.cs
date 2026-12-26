@@ -2,7 +2,8 @@ namespace MyWealthV2.Domain.Valuations;
 
 /// <summary>What one valuation run did: the accounts (valuation-run R13) and then the managed funds (fund-valuation
 /// R22).</summary>
-/// <param name="FundsProcessed">The funds that had at least one day to value or to deal, a failed or a waiting one included.</param>
+/// <param name="FundsProcessed">The funds that had at least one day to value or to deal, a failed or a waiting one included, and
+/// those whose payment step failed (fund-charges R24).</param>
 /// <param name="FundsWaiting">The funds that stopped at a day for which an account has no stored valuation, or because the
 /// price of the day before is held (fund-units R35).</param>
 /// <param name="AccountsWaiting">The Accounts that stopped at a day because they hold a unit whose price of that day is not
@@ -11,6 +12,7 @@ namespace MyWealthV2.Domain.Valuations;
 /// <param name="UnitPricesHeld">The unit prices that the run worked out and held back (fund-units R37).</param>
 /// <param name="InstructionsDealt">The applications and redemptions that the run dealt (fund-dealing R22).</param>
 /// <param name="InstructionsRejected">Those that it rejected, since there was no unit to move (fund-dealing R17, R22).</param>
+/// <param name="FundChargePayments">The payments of a management fee that the run stored (fund-charges R24).</param>
 public sealed record ValuationRunCounts(
     int AccountsProcessed,
     int AccountsFailed,
@@ -25,4 +27,5 @@ public sealed record ValuationRunCounts(
     int UnitPricesPublished,
     int UnitPricesHeld,
     int InstructionsDealt,
-    int InstructionsRejected);
+    int InstructionsRejected,
+    int FundChargePayments);

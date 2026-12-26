@@ -120,12 +120,26 @@ public class ValuationRunTests
         run.CompletedAt.ShouldBeNull();
     }
 
+    /// <summary>Fund-charges R24: the payment step runs for a fund that had no day to value too.</summary>
+    [Test]
+    public void Complete_KeepsThePaymentsOfManagementFeesItStored()
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        run.Complete(Counts(1, 0, 0, 0, chargePayments: 2), At);
+
+        (run.FundChargePayments, run.FundsProcessed).ShouldBe((2, 0));
+        var other = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+        Should.Throw<DomainException>(() => other.Complete(Counts(1, 0, 0, 0, funds: 1, chargePayments: -1), At));
+        other.CompletedAt.ShouldBeNull();
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,
-        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0, int dealt = 0, int rejected = 0) =>
+        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0, int dealt = 0, int rejected = 0, int chargePayments = 0) =>
         new(accounts, accountsFailed, days, daysIncomplete, funds, fundsFailed, fundsWaiting, fundDays, fundDaysIncomplete,
-            accountsWaiting, pricesPublished, pricesHeld, dealt, rejected);
+            accountsWaiting, pricesPublished, pricesHeld, dealt, rejected, chargePayments);
 
     private static (int, int, int) UnitCounts(ValuationRun run) =>
         (run.AccountsWaiting, run.UnitPricesPublished, run.UnitPricesHeld);

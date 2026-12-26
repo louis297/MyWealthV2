@@ -206,6 +206,11 @@ public class OutgoingPayment : BaseAuditableEntity
         };
     }
 
+    /// <summary>Fund-charges R26: the money of a fund charge payment, <c>Pending</c>, from the fund bank account that pays it, with
+    /// its own PublicId as the instruction id and the payment's reference. The payee is the firm bank account.</summary>
+    public static OutgoingPayment ForFundCharge(FundChargePayment payment, ClientMoneyAccount payingAccount) =>
+        throw new NotImplementedException();
+
     /// <summary>R32: an attempt is recorded and committed before the call.</summary>
     public void RecordAttempt(DateTimeOffset at)
     {

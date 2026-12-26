@@ -49,7 +49,7 @@ public class RunValuations(
             .OrderBy(account => account.Id)
             .Select(account => new { account.Id, OfAFund = account.ManagedFundId != null })
             .ToListAsync(cancellationToken);
-        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         foreach (var account in accounts.Where(row => row.OfAFund))
         {
             counts = await ValueAccountAsync(account.Id, throughDate, run, counts, cancellationToken);
