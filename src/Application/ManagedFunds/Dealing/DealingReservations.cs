@@ -114,6 +114,19 @@ internal static class DealingReservations
             .ToLookup(row => row.Key.AccountId, row => new ReservedUnitsDto(row.Key.FundId, row.Key.Symbol, row.Units));
     }
 
+    /// <summary>R36: whether an application or a redemption of the Account waits for its price.</summary>
+    public static Task<bool> HasWaitingAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        db.DealingInstructions.IgnoreQueryFilters()
+            .AnyAsync(row => row.AccountId == accountId && row.Status == DealingInstructionStatus.Waiting, cancellationToken);
+
+    /// <summary>R36: whether the Account has a part in a managed fund: units, or an application that waits for them.</summary>
+    public static async Task<bool> HasUnitsOrApplicationAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        await db.Holdings.IgnoreQueryFilters().AnyAsync(
+            row => row.AccountId == accountId
+                   && db.Instruments.IgnoreQueryFilters().Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null),
+            cancellationToken)
+        || await WaitingApplications(db).AnyAsync(row => row.AccountId == accountId, cancellationToken);
+
     private static IQueryable<DealingInstruction> WaitingApplications(IApplicationDbContext db) =>
         Waiting(db, DealingInstructionKind.Application);
 
