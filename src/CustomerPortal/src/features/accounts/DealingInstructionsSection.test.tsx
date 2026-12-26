@@ -130,3 +130,24 @@ describe("an instruction that waits and one that is dealt (customer-portal-fund-
     expect(lines.every((line) => table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 });
+
+describe("a dealt redemption whose money has not arrived (customer-portal-fund-units C146)", () => {
+  it("says when the money can be withdrawn, and says it of nothing else", async () => {
+    const { rows } = await sectionOf({
+      instructions: [
+        redemption({ ...dealt, settled: false }),
+        redemption({ id: "d-3", ...dealt, settled: true }),
+        instruction({ id: "d-4", ...dealt, settled: false }),
+        redemption({ id: "d-5", settled: false }),
+      ],
+    });
+
+    expect(rows.map((cells) => outcomeOf(cells).status)).toEqual([
+      "Done. The money can be withdrawn once the fund has paid it.",
+      "Done",
+      "Done",
+      "Waiting for its price",
+    ]);
+    expect(outcomeOf(rows[0])).toMatchObject({ tone: "done", result: "9,245.5621 units at 1.0816, 10,000.00 NZD" });
+  });
+});
