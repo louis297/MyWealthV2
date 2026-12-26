@@ -76,3 +76,26 @@ describe("the units set aside for a redemption that waits (customer-portal-fund-
     expect(screen.queryByText(setAside)).not.toBeInTheDocument();
   });
 });
+
+describe("the sentence under the table of holdings (customer-portal-fund-units C143)", () => {
+  const sentence =
+    "The price of a day is worked out two days after it. Units are issued and redeemed by the fund, through your adviser.";
+
+  it("says when a price is known and who issues units, once, when the account holds units", async () => {
+    const { atRest } = renderUnits({ holdings: [shareHolding, unitHolding] });
+
+    await atRest();
+    const line = screen.getByText(sentence);
+    const table = screen.getByText("Units of North Balanced Fund").closest("table")!;
+    expect(table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.closest("section")).toBe(table.closest("section"));
+  });
+
+  it("is not there on an account with no unit", async () => {
+    const { atRest } = renderUnits({ holdings: [shareHolding] });
+
+    await atRest();
+    expect(screen.getByText("VTI")).toBeInTheDocument();
+    expect(screen.queryByText(/worked out two days/)).not.toBeInTheDocument();
+  });
+});
