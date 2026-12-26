@@ -16,13 +16,15 @@ function askedFor({ form, requestedAmount, requestedUnits, currency }: DealingIn
   return form === "Units" ? `${formatUnits(requestedUnits ?? 0)} units` : formatMoney(requestedAmount ?? 0, currency);
 }
 
-/** C145: the word of a status for the Customer, and what it asks of them. */
-function statusOf({ status }: DealingInstruction): { word: string; tone: StatusTone } {
+/** C145, C146: the word of a status for the Customer, what it asks of them, and a sentence that follows the word. */
+function statusOf({ kind, status, settled }: DealingInstruction): { word: string; tone: StatusTone; note?: string } {
   switch (status) {
     case "Waiting":
       return { word: "Waiting for its price", tone: "progress" };
     case "Dealt":
-      return { word: "Done", tone: "done" };
+      return kind === "Redemption" && !settled
+        ? { word: "Done.", tone: "done", note: "The money can be withdrawn once the fund has paid it." }
+        : { word: "Done", tone: "done" };
     default:
       return { word: status, tone: "neutral" };
   }
@@ -63,21 +65,25 @@ export function DealingInstructionsSection({ accountId }: { accountId: string })
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>{formatInstant(item.enteredAt).slice(0, 10)}</TableCell>
-                  <TableCell>
-                    {item.kind}
-                    <p className="text-muted-foreground text-xs">{`${item.managedFundName} (${item.symbol})`}</p>
-                  </TableCell>
-                  <TableCell>{askedFor(item)}</TableCell>
-                  <TableCell>{item.pricingDay}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={statusOf(item).word} tone={statusOf(item).tone} />
-                  </TableCell>
-                  <TableCell>{resultOf(item)}</TableCell>
-                </TableRow>
-              ))}
+              {data.items.map((item) => {
+                const { word, tone, note } = statusOf(item);
+                return (
+                  <TableRow key={item.id}>
+                    <TableCell>{formatInstant(item.enteredAt).slice(0, 10)}</TableCell>
+                    <TableCell>
+                      {item.kind}
+                      <p className="text-muted-foreground text-xs">{`${item.managedFundName} (${item.symbol})`}</p>
+                    </TableCell>
+                    <TableCell>{askedFor(item)}</TableCell>
+                    <TableCell>{item.pricingDay}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={word} tone={tone} />
+                      {note ? <p className="text-muted-foreground text-xs whitespace-normal">{note}</p> : null}
+                    </TableCell>
+                    <TableCell>{resultOf(item)}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
