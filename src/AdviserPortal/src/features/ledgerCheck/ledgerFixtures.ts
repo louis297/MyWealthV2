@@ -6,10 +6,10 @@ export const tenantId = "22222222-2222-2222-2222-222222222222";
 export const tenantPath = "/tenants/by-code/north-advisory";
 export const checkPath = `/tenants/${tenantId}/ledger-check`;
 
-export const e1 = { id: "a1111111-1111-1111-1111-111111111111", name: "E1", customerId: "c1", custodyMode: "External", currency: "USD" };
-export const e2 = { id: "a2222222-2222-2222-2222-222222222222", name: "E2", customerId: "c1", custodyMode: "External", currency: "USD" };
-export const e3 = { id: "a3333333-3333-3333-3333-333333333333", name: "E3", customerId: "c1", custodyMode: "External", currency: "USD" };
-export const m1 = { id: "a5555555-5555-5555-5555-555555555555", name: "M1", customerId: "c2", custodyMode: "Custodial", currency: "USD" };
+export const e1 = { id: "a1111111-1111-1111-1111-111111111111", name: "E1", customerId: "c1", managedFundId: null, managedFundName: null, custodyMode: "External", currency: "USD" };
+export const e2 = { id: "a2222222-2222-2222-2222-222222222222", name: "E2", customerId: "c1", managedFundId: null, managedFundName: null, custodyMode: "External", currency: "USD" };
+export const e3 = { id: "a3333333-3333-3333-3333-333333333333", name: "E3", customerId: "c1", managedFundId: null, managedFundName: null, custodyMode: "External", currency: "USD" };
+export const m1 = { id: "a5555555-5555-5555-5555-555555555555", name: "M1", customerId: "c2", managedFundId: null, managedFundName: null, custodyMode: "Custodial", currency: "USD" };
 
 export const aaa = { id: "d1111111-1111-1111-1111-111111111111", symbol: "AAA", name: "Alpha Corp", quoteCurrency: "USD" };
 export const bbb = { id: "d2222222-2222-2222-2222-222222222222", symbol: "BBB", name: "Bravo Corp", quoteCurrency: "USD" };
@@ -165,10 +165,11 @@ export function check(overrides: Partial<LedgerCheck> = {}): LedgerCheck {
     tenantId,
     accountId: null,
     ledgerReadAt: "2026-11-29T02:10:00Z",
-    checked: { holdings: 4, accounts: 4 },
+    checked: { holdings: 4, accounts: 4, unitRegisters: 0 },
     agrees: false,
     holdings: [costDiffers(), fault()],
     accounts: [cashBelowZero()],
+    unitRegisters: [],
     ...overrides,
   };
 }

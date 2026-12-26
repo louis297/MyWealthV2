@@ -7,12 +7,14 @@ import {
   costDiffers,
   e2,
   fault,
+  m1,
   noRow,
   tenant,
   tenantPath,
 } from "@/features/ledgerCheck/ledgerFixtures";
 import type { LedgerCheck } from "@/features/ledgerCheck/ledgerApi";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { fundId, fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 function path(request: Request) {
@@ -70,7 +72,7 @@ describe("LedgerCheckPage", () => {
     expect(await screen.findByText("Checking the ledger…")).toBeInTheDocument();
     release();
 
-    expect(await screen.findByText("Read 2026-11-29 15:10. 4 holdings and 4 accounts checked.")).toBeInTheDocument();
+    expect(await screen.findByText("Read 2026-11-29 15:10. 4 holdings, 4 accounts and 0 unit registers checked.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ledger check" })).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -111,9 +113,47 @@ describe("LedgerCheckPage", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it("names the accounts whose units differ, and what to do (adviser-portal-managed-funds FU41)", async () => {
+    renderPage(server(check({
+      checked: { holdings: 1, accounts: 1, unitRegisters: 1 },
+      holdings: [],
+      accounts: [],
+      unitRegisters: [{
+        managedFund: { id: fundId, name: fundName }, instrument: { id: "d9", symbol: "EXBF" }, account: m1,
+        registerUnits: 1250.5, holdingQuantity: 1000, difference: 250.5,
+      }],
+    })));
+
+    expect(await screen.findByText("Read 2026-11-29 15:10. 1 holding, 1 account and 1 unit register checked.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Unit registers that differ" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The unit register of a fund and the holdings of its unit do not agree for these accounts. The price of the fund is held until they do. Tell the platform team: nothing on this page repairs it.",
+      ),
+    ).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Unit registers that differ" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Fund", "Unit", "Account", "Units on the register", "Units held", "Difference",
+    ]);
+    const row = within(table).getAllByRole("row")[1];
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([fundName, "EXBF", "M1", "1,250.5000", "1,000.0000", "250.5000"]);
+    expect(within(row).getByRole("link", { name: fundName })).toHaveAttribute("href", `/managed-funds/${fundId}`);
+    expect(within(row).getByRole("link", { name: "M1" })).toHaveAttribute("href", `/accounts/${m1.id}`);
+    expect(numericColumns(table)).toEqual(numericOnly(["Units on the register", "Units held", "Difference"]));
+  });
+
+  it("shows no section of unit registers with no difference, and names the fund of a fund account (adviser-portal-managed-funds FU41)", async () => {
+    const account = { ...m1, customerId: null, ...ofFund };
+    renderPage(server(check({ holdings: [costDiffers({ account })], accounts: [{ ...check().accounts[0], account }] })));
+
+    const funds = await screen.findAllByRole("link", { name: fundName });
+    expect(funds.map((link) => link.getAttribute("href"))).toEqual([`/managed-funds/${fundId}`, `/managed-funds/${fundId}`]);
+    expect(screen.queryByRole("heading", { name: "Unit registers that differ" })).not.toBeInTheDocument();
+  });
+
   it("reads the check again on Check again and on a new open of the page (LC3)", async () => {
     const { requests, router } = renderPage(server(check()));
-    await screen.findByText("Read 2026-11-29 15:10. 4 holdings and 4 accounts checked.");
+    await screen.findByText("Read 2026-11-29 15:10. 4 holdings, 4 accounts and 0 unit registers checked.");
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(requestsTo(requests, "GET", checkPath)).toHaveLength(2));
@@ -292,7 +332,7 @@ describe("LedgerCheckPage", () => {
   it("leaves out an accountId that is not a GUID (LC11)", async () => {
     const { requests } = renderPage(server(check()), "/ledger-check?accountId=not-a-guid");
 
-    await screen.findByText("Read 2026-11-29 15:10. 4 holdings and 4 accounts checked.");
+    await screen.findByText("Read 2026-11-29 15:10. 4 holdings, 4 accounts and 0 unit registers checked.");
     expect(screen.getByText("All accounts")).toBeInTheDocument();
     expect(new URL(requestsTo(requests, "GET", checkPath)[0].url).search).toBe("");
   });

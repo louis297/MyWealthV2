@@ -1,8 +1,9 @@
+import type { FundOfRecord } from "@/features/managedFunds/fundOfRecord";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** ledger-check R25: an Account as the check names it. */
-export type LedgerAccountRef = { id: string; name: string; customerId: string; custodyMode: string; currency: string };
+export type LedgerAccountRef = FundOfRecord & { id: string; name: string; customerId: string | null; custodyMode: string; currency: string };
 
 /** ledger-check R25: an Instrument as the check names it. */
 export type LedgerInstrumentRef = { id: string; symbol: string; name: string; quoteCurrency: string };
@@ -45,15 +46,26 @@ export type LedgerCashStep = { transactionId: string; bookedAt: string; type: st
 
 export type LedgerCheckAccount = { account: LedgerAccountRef; balance: number; firstBelowZero: LedgerCashStep };
 
+/** fund-units R19: an Account whose units on the register of a fund are not the units it holds. */
+export type LedgerCheckUnitRegister = {
+  managedFund: { id: string; name: string };
+  instrument: { id: string; symbol: string };
+  account: LedgerAccountRef;
+  registerUnits: number;
+  holdingQuantity: number;
+  difference: number;
+};
+
 /** ledger-check §8.1: the item of `GET /tenants/{tenantId}/ledger-check`. */
 export type LedgerCheck = {
   tenantId: string;
   accountId: string | null;
   ledgerReadAt: string;
-  checked: { holdings: number; accounts: number };
+  checked: { holdings: number; accounts: number; unitRegisters: number };
   agrees: boolean;
   holdings: LedgerCheckHolding[];
   accounts: LedgerCheckAccount[];
+  unitRegisters: LedgerCheckUnitRegister[];
 };
 
 /** ledger-replay R37: an item of `GET /ledger-replays`. */
