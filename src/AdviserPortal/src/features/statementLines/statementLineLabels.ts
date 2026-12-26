@@ -62,6 +62,11 @@ export function reasonLabel(reason: string | null | undefined) {
       return "Does not match the trade settlement";
     case "DividendMismatch":
       return "Names a dividend but does not fit it";
+    // adviser-portal-managed-funds FU39: managed-funds R22, fund-units R46.
+    case "NoFundAccount":
+      return "The fund has no account in this currency";
+    case "FundHasUnit":
+      return "The fund has units: money comes in by an application";
     default:
       return reason ?? "";
   }
@@ -125,6 +130,9 @@ export function methodLabel(method: string) {
       return "Migration batch";
     case "Dividend":
       return "Dividend";
+    // adviser-portal-managed-funds FU39: managed-funds R23.
+    case "Interest":
+      return "The bank's interest";
     default:
       return "Matched by reference";
   }

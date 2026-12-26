@@ -113,6 +113,8 @@ export type AccountListArgs = {
   page?: number;
   pageSize?: number;
   customerId?: string;
+  /** managed-funds R14: the accounts of one fund. */
+  managedFundId?: string;
   type?: string;
   custodyMode?: CustodyMode;
   /** deposit-matching R37: at most one Account, matched exactly. */
@@ -171,6 +173,9 @@ export const accountsApi = api.injectEndpoints({
         params.set("pageSize", String(args?.pageSize ?? 20));
         if (args?.customerId) {
           params.set("customerId", args.customerId);
+        }
+        if (args?.managedFundId) {
+          params.set("managedFundId", args.managedFundId);
         }
         if (args?.type) {
           params.set("type", args.type);

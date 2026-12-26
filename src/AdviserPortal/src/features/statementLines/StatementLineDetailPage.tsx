@@ -37,8 +37,9 @@ const dialogs: Record<NoteAction, string> = {
 export const adjustSentence = "Correct the account with an adjustment, then ignore this line.";
 
 /** D50: a match the platform made for a payment, a returned payment or a recall is undone only by its flow. */
-// dividends D98: a receipt matched to a dividend offers no action either.
-const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend"];
+// dividends D98: a receipt matched to a dividend offers no action either; nor does the interest of a fund's bank
+// (managed-funds R23).
+const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest"];
 
 /** D35, D50: one bank statement line with its match, its last action and the actions its status allows (R23,
  * bank-returns R9). */
@@ -173,6 +174,9 @@ export function StatementLineDetailPage() {
             ) : null}
             <DetailItem label="Amount">{formatMoney(line.amount, line.currency, places)}</DetailItem>
             <DetailItem label="Direction">{line.direction}</DetailItem>
+            {line.managedFundId ? (
+              <DetailItem label="Bank account">{`Fund bank account of ${line.managedFundName}`}</DetailItem>
+            ) : null}
             <DetailItem label="Value date">{line.valueDate}</DetailItem>
             <DetailItem label="Received">{formatInstant(line.receivedAt)}</DetailItem>
             <DetailItem label="Payer">{line.payerName ?? "—"}</DetailItem>
@@ -293,6 +297,8 @@ function transactionLabel(method: string) {
     case "PaymentReturn":
     case "Recall":
       return "Reversal";
+    case "Interest":
+      return "Interest";
     default:
       return "Deposit";
   }

@@ -1,10 +1,13 @@
+import type { FundOfRecord } from "@/features/managedFunds/fundOfRecord";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** in-kind-transfers R19: a custody movement item. */
-export type CustodyMovement = {
+export type CustodyMovement = FundOfRecord & {
   id: string;
-  safekeepingAccountId: string;
+  /** managed-funds R33: one of the two is null. */
+  safekeepingAccountId: string | null;
+  fundSafekeepingAccountId: string | null;
   direction: string;
   kind: string | null;
   symbol: string;

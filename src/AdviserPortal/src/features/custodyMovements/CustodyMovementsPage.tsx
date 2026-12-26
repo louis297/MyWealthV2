@@ -18,6 +18,7 @@ import {
   useActOnCustodyMovementMutation,
   useGetCustodyMovementsQuery,
 } from "@/features/custodyMovements/custodyMovementsApi";
+import { heldFor } from "@/features/managedFunds/fundOfRecord";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages, problemStatus } from "@/features/statementLines/statementLineLabels";
 import { Pager } from "@/shared/components/Pager";
@@ -108,6 +109,7 @@ export function CustodyMovementsPage() {
                 <TableHead>Kind</TableHead>
                 <TableHead>Instrument</TableHead>
                 <TableHead numeric>Quantity</TableHead>
+                <TableHead>Held for</TableHead>
                 <TableHead>Counterparty</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Reason</TableHead>
@@ -124,6 +126,7 @@ export function CustodyMovementsPage() {
                   <TableCell>{item.kind ?? "Unknown"}</TableCell>
                   <TableCell>{item.instrument ? item.instrument.symbol : `${item.symbol} ${item.currency}`}</TableCell>
                   <TableCell numeric>{item.quantity}</TableCell>
+                  <TableCell>{heldFor(item)}</TableCell>
                   <TableCell>{item.counterpartyName ?? "—"}</TableCell>
                   <TableCell>
                     <StatusBadge status={movementStatusLabel(item.status)} tone={movementStatusTone(item.status)} />

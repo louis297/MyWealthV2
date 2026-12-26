@@ -13,3 +13,6 @@ export function FundAccountOf({ kind, record }: { kind: "bank" | "safekeeping"; 
 export function inPoolOrder<T extends FundOfRecord>(rows: readonly T[]): T[] {
   return [...rows].sort((one, other) => (one.managedFundName ?? "").localeCompare(other.managedFundName ?? ""));
 }
+
+/** FU39: whose money or holdings a bank or custodian record is of. */
+export const heldFor = (record: FundOfRecord) => record.managedFundName ?? "Customers";

@@ -1,10 +1,13 @@
+import type { FundOfRecord } from "@/features/managedFunds/fundOfRecord";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
 /** deposit-matching §8.1: a bank statement line as a TenantAdmin reads it. */
-export type StatementLine = {
+export type StatementLine = FundOfRecord & {
   id: string;
-  clientMoneyAccountId: string;
+  /** managed-funds R33: one of the two is null. */
+  clientMoneyAccountId: string | null;
+  fundBankAccountId: string | null;
   currency: string;
   direction: string;
   /** interest-run R39: `Transfer` or `Interest`. */

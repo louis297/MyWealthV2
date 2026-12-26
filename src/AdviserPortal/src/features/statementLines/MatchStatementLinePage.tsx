@@ -17,7 +17,8 @@ type Mode = "reference" | "customer" | "batch" | "dividend";
 
 /**
  * D36: match an unmatched receipt by hand. The account is found by its deposit reference, or by a Customer and
- * then the Customer's Open Custodial accounts in the receipt's currency.
+ * then the Customer's Open Custodial accounts in the receipt's currency. A fund's receipt goes to an account of that
+ * fund only (adviser-portal-managed-funds FU39).
  */
 export function MatchStatementLinePage() {
   const { id = "" } = useParams();
@@ -44,11 +45,15 @@ export function MatchStatementLinePage() {
     { customerId: customer?.id, custodyMode: "Custodial", pageSize: 100 },
     { skip: !customer },
   );
+  const managedFundId = line.data?.managedFundId ?? undefined;
+  const fundAccounts = useGetAccountsQuery({ managedFundId, status: "Open", pageSize: 100 }, { skip: !managedFundId });
   // migration-batches D83: a receipt can fund one of the firm's Draft migration batches.
   const batches = useGetMigrationBatchesQuery({ status: "Draft" }, { skip: mode !== "batch" });
   // dividends D98: a receipt can be the custodian's payment of a dividend that waits for it.
   const dividends = useGetCorporateActionsQuery({ kind: "Dividend", status: "Effective", pageSize: 100 }, { skip: mode !== "dividend" });
-  const selectedCustomer = useGetCustomerQuery(selected?.customerId ?? "", { skip: !selected || selected.customerId === customer?.id });
+  const selectedCustomer = useGetCustomerQuery(selected?.customerId ?? "", {
+    skip: !selected || !!managedFundId || selected.customerId === customer?.id,
+  });
 
   if (!line.data) {
     return <Muted>{line.isError ? "Not found" : "Loading…"}</Muted>;
@@ -56,10 +61,12 @@ export function MatchStatementLinePage() {
 
   const receipt = line.data;
   const places = currencies.data?.find((item) => item.code === receipt.currency)?.decimalPlaces;
-  const candidates = mode === "reference"
-    ? byReference.data?.items ?? []
-    : (customerAccounts.data?.items ?? []).filter((item) => item.status === "Open" && item.currency === receipt.currency);
-  const ownerName = selected?.customerId === customer?.id ? customer?.name : selectedCustomer.data?.name;
+  const inTheCurrency = (accounts: Account[] | undefined) =>
+    (accounts ?? []).filter((item) => item.status === "Open" && item.currency === receipt.currency);
+  const candidates = managedFundId
+    ? inTheCurrency(fundAccounts.data?.items)
+    : mode === "reference" ? byReference.data?.items ?? [] : inTheCurrency(customerAccounts.data?.items);
+  const ownerName = receipt.managedFundName ?? (selected?.customerId === customer?.id ? customer?.name : selectedCustomer.data?.name);
 
   function choose(next: Mode) {
     setMode(next);
@@ -105,23 +112,25 @@ export function MatchStatementLinePage() {
       <PageHeading title="Match receipt" />
       <p className="text-sm">{`${formatMoney(receipt.amount, receipt.currency, places)} from ${receipt.payerName ?? "unknown payer"}, reference ${receipt.reference ?? "none"}`}</p>
       <Messages messages={messages} />
-      <div className="flex gap-2">
-        <Button size="sm" variant={mode === "reference" ? "default" : "outline"} onClick={() => choose("reference")}>
-          By deposit reference
-        </Button>
-        <Button size="sm" variant={mode === "customer" ? "default" : "outline"} onClick={() => choose("customer")}>
-          By customer
-        </Button>
-        <Button size="sm" variant={mode === "batch" ? "default" : "outline"} onClick={() => choose("batch")}>
-          To a migration batch
-        </Button>
-        <Button size="sm" variant={mode === "dividend" ? "default" : "outline"} onClick={() => choose("dividend")}>
-          To a dividend
-        </Button>
-      </div>
+      {managedFundId ? null : (
+        <div className="flex gap-2">
+          <Button size="sm" variant={mode === "reference" ? "default" : "outline"} onClick={() => choose("reference")}>
+            By deposit reference
+          </Button>
+          <Button size="sm" variant={mode === "customer" ? "default" : "outline"} onClick={() => choose("customer")}>
+            By customer
+          </Button>
+          <Button size="sm" variant={mode === "batch" ? "default" : "outline"} onClick={() => choose("batch")}>
+            To a migration batch
+          </Button>
+          <Button size="sm" variant={mode === "dividend" ? "default" : "outline"} onClick={() => choose("dividend")}>
+            To a dividend
+          </Button>
+        </div>
+      )}
       <Card>
         <CardContent className="flex flex-col gap-4">
-          {mode === "dividend" ? (
+          {managedFundId ? null : mode === "dividend" ? (
             <div className="flex flex-col items-start gap-1">
               {dividends.isSuccess && waiting.length === 0 ? <Muted>{`No dividend in ${receipt.currency} waits for its payment.`}</Muted> : null}
               {waiting.map((item) => (
@@ -191,6 +200,9 @@ export function MatchStatementLinePage() {
               )}
             </>
           )}
+          {managedFundId && fundAccounts.isSuccess && candidates.length === 0 ? (
+            <Muted>{`${receipt.managedFundName} has no open account in ${receipt.currency}.`}</Muted>
+          ) : null}
           {mode === "reference" && reference && byReference.isSuccess && candidates.length === 0 ? (
             <Muted>No account has this deposit reference.</Muted>
           ) : null}

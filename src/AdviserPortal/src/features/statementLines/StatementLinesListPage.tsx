@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { heldFor } from "@/features/managedFunds/fundOfRecord";
 import { problemStatus, reasonLabel, statementLineStatusTone, statusLabel } from "@/features/statementLines/statementLineLabels";
 import { useGetStatementLinesQuery } from "@/features/statementLines/statementLinesApi";
 import { Pager } from "@/shared/components/Pager";
@@ -120,6 +121,7 @@ export function StatementLinesListPage() {
                     <TableHead>Received</TableHead>
                     <TableHead numeric>Amount</TableHead>
                     <TableHead>Currency</TableHead>
+                    <TableHead>Held for</TableHead>
                     <TableHead>Payer</TableHead>
                     <TableHead>Reference</TableHead>
                     <TableHead>Status</TableHead>
@@ -137,6 +139,7 @@ export function StatementLinesListPage() {
                       <TableCell>{formatInstant(item.receivedAt)}</TableCell>
                       <TableCell numeric>{formatAmount(item.amount, places(item.currency))}</TableCell>
                       <TableCell>{item.currency}</TableCell>
+                      <TableCell>{heldFor(item)}</TableCell>
                       <TableCell>{item.payerName ?? ""}</TableCell>
                       <TableCell>
                         {item.reference ?? ""}
