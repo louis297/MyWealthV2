@@ -21,6 +21,7 @@ public class BankReconciliationPdfTests
     [TestCase("TradeFees", "Known", "Trade fees held in the trust account")]
     [TestCase("MigrationNotPosted", "Timing", "Received for a migration batch not posted yet")]
     [TestCase("AdvisoryFees", "Known", "Advisory fees held in the trust account")]
+    [TestCase("UnitDealingUnsettled", "Timing", "Applications and redemptions waiting for their money")]
     public void AnItem_PrintsTheLabelOfItsKind_NotTheKindItself(string kind, string itemClass, string label)
     {
         var pdf = BankReconciliationPdf.Render(Model(new BankReconciliationItemDto(kind, itemClass, 12.5m, 1, null, null, null)));
@@ -62,6 +63,7 @@ public class BankReconciliationPdfTests
             ReservedCash = 0m,
             PaymentsInFlight = new BankReconciliationPaymentsDto(0, 0m),
             OpenSettlements = new BankReconciliationPaymentsDto(0, 0m),
+            OpenDealingSettlements = new BankReconciliationPaymentsDto(0, 0m),
             Feed = new ClientMoneyAccountFeedDto(RanAt.AddMinutes(-5), null, null),
             Items = [item]
         };

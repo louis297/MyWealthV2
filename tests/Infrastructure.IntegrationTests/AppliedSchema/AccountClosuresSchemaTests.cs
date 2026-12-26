@@ -167,7 +167,7 @@ public class AccountClosuresSchemaTests
     }
 
     [Test]
-    public async Task Transaction_SourceKind5_NeedsASourcePublicId_AndKind13IsRejected()
+    public async Task Transaction_SourceKind5_NeedsASourcePublicId_AndKind15IsRejected()
     {
         (await RunAsync($"""
             {World()}
@@ -184,14 +184,14 @@ public class AccountClosuresSchemaTests
 
         var kind9 = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(13, "NEWID()")}
+            {InsertTransaction(15, "NEWID()")}
             """));
         kind9.Number.ShouldBe(547);
         kind9.Message.ShouldContain("CK_Transactions_SourceKind");
     }
 
     [Test]
-    public async Task StatementLine_TakesUnmatchedReason12_And13IsRejected()
+    public async Task StatementLine_TakesUnmatchedReason12_And18IsRejected()
     {
         (await RunAsync($"""
             {World()}
@@ -203,7 +203,7 @@ public class AccountClosuresSchemaTests
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
             {InsertLine("w-L1")}
-            UPDATE [BankStatementLines] SET [Status] = 2, [UnmatchedReason] = 17 WHERE [OutsideId] = N'w-L1';
+            UPDATE [BankStatementLines] SET [Status] = 2, [UnmatchedReason] = 18 WHERE [OutsideId] = N'w-L1';
             """));
         exception.Number.ShouldBe(547);
         exception.Message.ShouldContain("CK_BankStatementLines_UnmatchedReason");

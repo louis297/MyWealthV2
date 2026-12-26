@@ -148,9 +148,9 @@ public class AdvisoryFeeChargesSchemaTests
             """)).ShouldBe(18);
     }
 
-    [TestCase(19, 12, "NEWID()", "CK_Transactions_Type")]
+    [TestCase(21, 12, "NEWID()", "CK_Transactions_Type")]
     [TestCase(18, 12, "NULL", "CK_Transactions_SourcePublicId")]
-    [TestCase(18, 13, "NEWID()", "CK_Transactions_SourceKind")]
+    [TestCase(18, 15, "NEWID()", "CK_Transactions_SourceKind")]
     public async Task ATransactionOutsideTheWidenedChecks_Violates(int type, int sourceKind, string sourcePublicId, string constraint)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
@@ -164,7 +164,7 @@ public class AdvisoryFeeChargesSchemaTests
     }
 
     [Test]
-    public async Task AnAdvisoryFeesItem_InsertsAndTheNextKindViolates()
+    public async Task AnAdvisoryFeesItem_InsertsAndKind24Violates()
     {
         (await RunAsync($"""
             {World()}
@@ -178,7 +178,7 @@ public class AdvisoryFeeChargesSchemaTests
             {World()}
             {Reconciliation()}
             INSERT INTO [BankReconciliationItems] ([TenantId], [ReconciliationId], [Position], [Kind], [Class], [Amount], [Count])
-            VALUES (@a_tenant, @reconciliation, 1, 23, 2, 500, 2);
+            VALUES (@a_tenant, @reconciliation, 1, 24, 2, 500, 2);
             """));
         exception.Number.ShouldBe(547);
         exception.Message.ShouldContain("CK_BankReconciliationItems_Kind");

@@ -128,6 +128,14 @@ public class ReverseTransactionCommandHandler(
             ]);
         }
 
+        // Fund-dealing R21: units are issued and cancelled by the fund, and the register has a line for each.
+        if (loaded.Transaction.IsUnitDeal)
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, Domain.Entities.Transaction.UnitReverseMessage)
+            ]);
+        }
+
         // Transaction source R13, R14: every leg account has the same custody mode (custody-modes R9), so the
         // first one decides. Runs before the portfolio trade lock and the already-reversed check.
         if (!CustodyRules.AllowsHandReverse(loaded.LegAccounts[0].Account.CustodyMode, loaded.Transaction.Source.Kind))

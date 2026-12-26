@@ -9,6 +9,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Interest.Accruals;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Application.Withdrawals;
 using MyWealthV2.Domain.Custody;
@@ -97,6 +98,13 @@ public class RequestAccountClosureCommandHandler(
 
     /// <summary>Dividends R46: an account is not closed while it is owed a dividend.</summary>
     public const string PendingDividendMessage = "A dividend is still to be paid on this account. Close it after the payment.";
+
+    /// <summary>Fund-dealing R36.</summary>
+    public const string WaitingInstructionMessage =
+        "Applications and redemptions must be dealt or cancelled before the account can be closed.";
+
+    /// <summary>Fund-dealing R36.</summary>
+    public const string RedemptionNotPaidMessage = "The money of a redemption must arrive before the account can be closed.";
 
     /// <summary>In-kind-transfers R45: an open transfer of securities keeps the account open.</summary>
     public const string OpenTransferMessage =
@@ -240,6 +248,17 @@ public class RequestAccountClosureCommandHandler(
         if (await PendingDividends.AnyAsync(db, account.Id, cancellationToken))
         {
             throw Error(nameof(RequestAccountClosureCommand.AccountId), PendingDividendMessage);
+        }
+
+        // Fund-dealing R36: an instruction waits for its price, and the money of a redemption for the fund's payment.
+        if (await DealingReservations.HasWaitingAsync(db, account.Id, cancellationToken))
+        {
+            throw Error(nameof(RequestAccountClosureCommand.AccountId), WaitingInstructionMessage);
+        }
+
+        if ((await DealingReservations.UnsettledAsync(db, [account.Id], cancellationToken)).Count > 0)
+        {
+            throw Error(nameof(RequestAccountClosureCommand.AccountId), RedemptionNotPaidMessage);
         }
 
         // Orders R47: a live order (open, or with a fill not posted yet) and a fill that has not settled both wait.

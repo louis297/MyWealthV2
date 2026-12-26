@@ -31,9 +31,23 @@ internal static class UnitPricingSettingsRules
             row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.PublicId == settingsId, cancellationToken)
         ?? throw new NotFoundException("Unit pricing settings", settingsId);
 
-    /// <summary>R9, R11: the first day is after today and free, and the launch price is still a price at the decimals.</summary>
+    /// <summary>Fund-dealing R4: the least application has at most the decimal places of the base currency.</summary>
+    public static void EnsureAmountFits(ICurrencyCatalog currencies, ManagedFund fund, UnitPricingTerms terms)
+    {
+        var places = currencies.TryGet(fund.BaseCurrency.Trim())?.DecimalPlaces ?? 2;
+        if (decimal.Round(terms.MinimumApplicationAmount, places) != terms.MinimumApplicationAmount)
+        {
+            throw ManagedFundRules.Error(
+                nameof(UnitPricingSettings.MinimumApplicationAmount),
+                $"MinimumApplicationAmount must be 0 or more, with at most {places} decimal places.");
+        }
+    }
+
+    /// <summary>R9, R11: the first day is after today and free, the least application is an amount of the fund's money, and the
+    /// launch price is still a price at the decimals.</summary>
     public static async Task EnsureFitsAsync(
         IApplicationDbContext db,
+        ICurrencyCatalog currencies,
         ManagedFund fund,
         DateOnly effectiveFrom,
         UnitPricingTerms terms,
@@ -52,6 +66,7 @@ internal static class UnitPricingSettingsRules
             throw ManagedFundRules.Error(nameof(UnitPricingSettings.EffectiveFrom), DateTakenMessage);
         }
 
+        EnsureAmountFits(currencies, fund, terms);
         if (!fund.HasLaunchPriceAt(terms.PriceDecimals))
         {
             throw ManagedFundRules.Error(nameof(UnitPricingSettings.PriceDecimals), UnitPricingSettings.LaunchPriceLostMessage);

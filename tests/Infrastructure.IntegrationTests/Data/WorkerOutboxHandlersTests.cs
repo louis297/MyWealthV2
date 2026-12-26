@@ -9,6 +9,7 @@ using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument.EventHandlers;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation.EventHandlers;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation.EventHandlers;
 using MyWealthV2.Domain.Events;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Identity;
@@ -61,6 +62,19 @@ public class WorkerOutboxHandlersTests
             .ShouldBe([typeof(QueueAdviceDocument)]);
         scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
             .Find(CustomerAdviceDocumentReportRequests.ReportCode).ShouldBeOfType<CustomerAdviceDocumentReportGenerator>();
+    }
+
+    // Fund-dealing R37, R38.
+    [Test]
+    public void TheWorker_ResolvesTheHandlerOfADealtInstruction_AndTheGeneratorOfItsConfirmation()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<DealingInstructionDealt>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueUnitConfirmation)]);
+        scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
+            .Find("customer-unit-confirmation").ShouldNotBeNull().GetType().Name.ShouldBe("CustomerUnitConfirmationReportGenerator");
     }
 
     [Test]

@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
@@ -15,11 +16,12 @@ namespace MyWealthV2.Application.ManagedFunds.Valuations;
 /// transaction under the lock on the fund row, which also reads the valued-through date again, so a day is never stored
 /// twice. When an account that is expected on the day has no stored valuation of it, the fund waits there. For a fund with a
 /// unit the same transaction settles the price of the day (fund-units R34), and the fund also waits while the price of the day
-/// before is held (fund-units R35). A failure rolls that day back and stops the fund. Reads ignore the tenant filter and name
+/// before is held (fund-units R35). The instructions of the day are dealt right after that transaction, before the next day is
+/// taken (fund-dealing R13). A failure rolls that day back and stops the fund. Reads ignore the tenant filter and name
 /// the Tenant themselves.
 /// </summary>
 public class StoreFundValuations(
-    IApplicationDbContext db, IFxRate fxRates, ICurrencyCatalog currencies, IPriceFundDay pricing, TimeProvider time)
+    IApplicationDbContext db, IFxRate fxRates, ICurrencyCatalog currencies, IPriceFundDay pricing, IDealFundDay dealing, TimeProvider time)
     : IStoreFundValuations
 {
     public async Task<StoredFundDays> ValueThroughAsync(
@@ -27,7 +29,7 @@ public class StoreFundValuations(
     {
         var (fundId, tenantId) = (fund.Id, fund.TenantId);
         var first = NextDay(fund);
-        if (first > throughDate)
+        if (first > throughDate && !fund.WaitsForDealing)
         {
             return StoredFundDays.None;
         }
@@ -35,8 +37,25 @@ public class StoreFundValuations(
         // What the days stored so far add up to.
         var done = new StoredFundDays(true, 0, 0);
         var day = first;
-        while (day <= throughDate)
+        while (true)
         {
+            // Fund-dealing R13: what was dealt at the price of a day counts in the next one, so it is dealt first.
+            var dealt = await dealing.DealAsync(tenantId, fundId, cancellationToken);
+            done = done with
+            {
+                InstructionsDealt = done.InstructionsDealt + dealt.Dealt,
+                InstructionsRejected = done.InstructionsRejected + dealt.Rejected
+            };
+            if (dealt.Failure is not null)
+            {
+                return done with { FailedDay = dealt.FailedDay, Failure = dealt.Failure };
+            }
+
+            if (day > throughDate)
+            {
+                break;
+            }
+
             FundValuation? stored = null;
             UnitPrice? price = null;
             var waits = false;
@@ -62,6 +81,13 @@ public class StoreFundValuations(
                     // R17: only the day after the valued-through date; a day already stored is left as it is.
                     if (NextDay(locked) != day)
                     {
+                        return;
+                    }
+
+                    // Another run settled the price of the day before in the meantime: it is dealt first.
+                    if (locked.WaitsForDealing)
+                    {
+                        again = true;
                         return;
                     }
 
@@ -98,6 +124,12 @@ public class StoreFundValuations(
                     {
                         lines.Add(FundValuationLine.ForDividend(entitlement, currency, await FoldAsync(
                             locked, FundValuationRules.DividendAmount(entitlement), currency, rates, day, token)));
+                    }
+
+                    foreach (var (settlement, accountId) in await SettlementsAsync(locked, day, token))
+                    {
+                        lines.Add(FundValuationLine.ForSettlement(
+                            settlement, accountId, await FoldAsync(locked, settlement.Amount, settlement.Currency, rates, day, token)));
                     }
 
                     var at = time.GetUtcNow();
@@ -194,6 +226,31 @@ public class StoreFundValuations(
                           && FundValuationRules.DividendAmount(row.entitlement) != 0m)
             .Select(row => (row.entitlement, row.QuoteCurrency))
             .ToList();
+    }
+
+    /// <summary>Fund-dealing R32: the dealing settlements of an earlier pricing day whose money is not in the cash of the fund at the
+    /// end of <paramref name="day"/>, with the fund's account in their currency, which is the base currency. A payment that came
+    /// back by then is not in it either. Whatever their status is: the money is owed until it is booked.</summary>
+    private async Task<List<(DealingSettlement Settlement, int AccountId)>> SettlementsAsync(
+        ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
+    {
+        var end = LedgerDay.End(day);
+        var rows = await (
+                from settlement in db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { settlement.TenantId, FundId = (int?)settlement.ManagedFundId, settlement.Currency }
+                    equals new { account.TenantId, FundId = account.ManagedFundId, account.Currency }
+                where settlement.TenantId == fund.TenantId && settlement.ManagedFundId == fund.Id && settlement.PricingDay < day
+                      && ((from leg in db.TransactionCashLegs.IgnoreQueryFilters()
+                              join posting in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals posting.Id
+                              where leg.AccountId == account.Id && posting.BookedAt < end
+                                    && posting.SourceKind == TransactionSourceKind.DealingSettlement
+                                    && posting.SourcePublicId == settlement.PublicId
+                              select (decimal?)leg.Amount).Sum() ?? 0m) == 0m
+                orderby settlement.PricingDay, settlement.Direction
+                select new { settlement, AccountId = account.Id })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => (row.settlement, row.AccountId)).ToList();
     }
 
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>

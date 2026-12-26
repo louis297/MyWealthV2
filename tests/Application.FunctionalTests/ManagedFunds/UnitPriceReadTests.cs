@@ -194,7 +194,9 @@ public class UnitPriceReadTests : TestBase
         {
             var unit = fund.GetProperty("unit");
             unit.ValueKind.ShouldBe(JsonValueKind.Object);
-            Fields(unit).ShouldBe(["instrumentId", "symbol", "launchPrice", "pricedThrough", "heldDate", "lastPrice", "unitsOnIssue"]);
+            Fields(unit).ShouldBe([
+                "instrumentId", "symbol", "launchPrice", "pricedThrough", "heldDate", "lastPrice", "unitsOnIssue", "dealtThrough", "waitingInstructions"
+            ]);
             unit.GetProperty("instrumentId").GetGuid().ShouldBe(instrument);
             (FundHttp.Text(unit, "symbol"), Number(unit, "launchPrice"), Number(unit, "unitsOnIssue")).ShouldBe(("NBF", 1m, 0m));
             new[] { "pricedThrough", "heldDate", "lastPrice" }.ShouldAllBe(field => unit.GetProperty(field).ValueKind == JsonValueKind.Null);

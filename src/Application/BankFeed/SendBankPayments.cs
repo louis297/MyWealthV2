@@ -12,7 +12,8 @@ namespace MyWealthV2.Application.BankFeed;
 /// 12, 13): every <c>Pending</c> outgoing payment of the connection whose client money account is active, oldest
 /// first. Each attempt is recorded and committed before the call; each outcome is one database transaction guarded by
 /// the payment's row version. A payment's failure never stops the others. A receipt return is sent the same way
-/// and its outcome moves the returned line (docs/features/bank-returns.md R6).
+/// and its outcome moves the returned line (docs/features/bank-returns.md R6). So is the money of a dealing settlement
+/// (docs/features/fund-dealing.md R26).
 /// </summary>
 public sealed class SendBankPayments(
     IApplicationDbContext db,
@@ -98,6 +99,13 @@ public sealed class SendBankPayments(
                 return;
             }
 
+            if (payment.Kind == OutgoingPaymentKind.DealingSettlement)
+            {
+                await ApplyToDealingAsync(payment, result, token);
+                await db.SaveChangesAsync(token);
+                return;
+            }
+
             var withdrawal = await db.Withdrawals.IgnoreQueryFilters().SingleAsync(row => row.Id == payment.WithdrawalId, token);
             if (result.PaymentId is { } paymentId)
             {
@@ -174,6 +182,27 @@ public sealed class SendBankPayments(
         }
     }
 
+    /// <summary>Fund-dealing R26: accepted changes only the payment; a rejection fails the settlement. The payment keeps the
+    /// name of the reason.</summary>
+    private async Task ApplyToDealingAsync(OutgoingPayment payment, BankPaymentResult result, CancellationToken cancellationToken)
+    {
+        if (result.PaymentId is { } paymentId)
+        {
+            payment.Accept(paymentId, time.GetUtcNow());
+        }
+        else if (result.RejectReason is { } reason)
+        {
+            payment.Reject(reason);
+            var settlement = await db.DealingSettlements.IgnoreQueryFilters()
+                .SingleAsync(row => row.Id == payment.DealingSettlementId, cancellationToken);
+            settlement.RejectPayment();
+        }
+        else
+        {
+            RecordFailure(payment, result);
+        }
+    }
+
     private void RecordFailure(OutgoingPayment payment, BankPaymentResult result)
     {
         payment.RecordFailure(result.Failure!.Value);
@@ -214,6 +243,20 @@ public sealed class SendBankPayments(
                     payment.Connection, trustAccount, payment.InstructionPublicId, payment.Amount, payment.Currency.Trim(),
                     payment.Reference, new BankPaymentPayee(broker.AccountNumber, broker.AccountName))
                 : null;
+        }
+
+        if (payment.Kind == OutgoingPaymentKind.DealingSettlement)
+        {
+            // Fund-dealing R24, R25: the payee is the bank account that receives the settlement.
+            var settlement = await db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                .SingleAsync(row => row.Id == payment.DealingSettlementId, cancellationToken);
+            var receiver = await db.ClientMoneyAccounts.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.Id == settlement.ReceivingAccountId)
+                .Select(row => new BankPaymentPayee(row.AccountNumber, row.AccountName))
+                .SingleAsync(cancellationToken);
+            return new BankPaymentRequest(
+                payment.Connection, trustAccount, payment.InstructionPublicId, payment.Amount, payment.Currency.Trim(),
+                payment.Reference, receiver);
         }
 
         var payee = await (

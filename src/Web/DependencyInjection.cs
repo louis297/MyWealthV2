@@ -106,7 +106,9 @@ public static class DependencyInjection
                      Policies.AdviceRead,
                      Policies.AdviceManage,
                      Policies.ManagedFundsRead,
-                     Policies.ManagedFundsManage
+                     Policies.ManagedFundsManage,
+                     Policies.DealingInstructionsRead,
+                     Policies.DealingInstructionsPlace
                  })
         {
             var name = policy;

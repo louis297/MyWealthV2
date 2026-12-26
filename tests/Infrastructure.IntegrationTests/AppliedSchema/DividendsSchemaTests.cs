@@ -298,8 +298,8 @@ public class DividendsSchemaTests
 
     [TestCase("status: 1, method: 7, corporateAction: yes, account: yes", "CK_BankStatementLines_Match")]
     [TestCase("status: 2, corporateAction: yes", "CK_BankStatementLines_Match")]
-    [TestCase("status: 1, method: 9, corporateAction: yes", "CK_BankStatementLines_MatchMethod")]
-    [TestCase("status: 2, unmatchedReason: 17", "CK_BankStatementLines_UnmatchedReason")]
+    [TestCase("status: 1, method: 10, corporateAction: yes", "CK_BankStatementLines_MatchMethod")]
+    [TestCase("status: 2, unmatchedReason: 18", "CK_BankStatementLines_UnmatchedReason")]
     public async Task ALineOutsideTheDividendChecks_Violates(string change, string constraint)
     {
         var values = change.Split(", ").Select(part => part.Split(": ")).ToDictionary(pair => pair[0], pair => pair[1]);
@@ -320,7 +320,7 @@ public class DividendsSchemaTests
     }
 
     [Test]
-    public async Task ReconciliationItemKind21_IsAllowed_AndTheNextValueViolates()
+    public async Task ReconciliationItemKind21_IsAllowed_And24Violates()
     {
         (await RunAsync($"""
             {World()}
@@ -334,7 +334,7 @@ public class DividendsSchemaTests
             {World()}
             {Run()}
             INSERT INTO [BankReconciliationItems] ([TenantId], [ReconciliationId], [Position], [Kind], [Class], [Amount], [Count])
-            VALUES (@a_tenant, @run, 1, 23, 2, 0.01, 1);
+            VALUES (@a_tenant, @run, 1, 24, 2, 0.01, 1);
             """));
         exception.Number.ShouldBe(547);
         exception.Message.ShouldContain("CK_BankReconciliationItems_Kind");

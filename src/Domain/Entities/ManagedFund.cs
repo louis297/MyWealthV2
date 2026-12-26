@@ -65,6 +65,10 @@ public class ManagedFund : BaseAuditableEntity
     /// (fund-units R33).</summary>
     public DateOnly? PricedThrough { get; private set; }
 
+    /// <summary>The last UTC day whose dealing is done: <see cref="PricedThrough"/>, or the day before it (fund-dealing
+    /// R13).</summary>
+    public DateOnly? DealtThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 
@@ -176,12 +180,17 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
     /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund. Not while
-    /// the price of the last day is held (fund-units R35).</summary>
+    /// the price of the last day is held (fund-units R35), nor before its instructions are dealt (fund-dealing R13).</summary>
     public void MarkValued(DateOnly day)
     {
         if (WaitsForPrice)
         {
             throw new DomainException("A managed fund is not valued past a day whose unit price is not settled.");
+        }
+
+        if (WaitsForDealing)
+        {
+            throw new DomainException("A managed fund is not valued past a day whose instructions are not dealt.");
         }
 
         if (day != (ValuedThrough?.AddDays(1) ?? StartDate))
@@ -205,6 +214,7 @@ public class ManagedFund : BaseAuditableEntity
 
         LaunchPrice = launchPrice;
         PricedThrough = ValuedThrough;
+        DealtThrough = PricedThrough;
     }
 
     /// <summary>Fund-units R4: throws <see cref="ManagedFundStatusException"/> on a fund that has a unit.</summary>
@@ -229,12 +239,27 @@ public class ManagedFund : BaseAuditableEntity
     /// that is not valued.</summary>
     public void MarkPriced(DateOnly day)
     {
-        if (!HasUnit || day != NextDayToPrice || ValuedThrough is not { } valued || day > valued)
+        if (!HasUnit || WaitsForDealing || day != NextDayToPrice || ValuedThrough is not { } valued || day > valued)
         {
             throw new DomainException("The price of a unit is settled one day at a time, and never for a day that is not valued.");
         }
 
         PricedThrough = day;
+    }
+
+    /// <summary>Fund-dealing R13: the price of the last day that was settled has not been dealt at yet.</summary>
+    public bool WaitsForDealing => HasUnit && DealtThrough != PricedThrough;
+
+    /// <summary>Fund-dealing R13: the instructions of <paramref name="day"/> are dealt. Only the last day whose price is
+    /// settled, and once.</summary>
+    public void MarkDealt(DateOnly day)
+    {
+        if (!WaitsForDealing || day != PricedThrough)
+        {
+            throw new DomainException("A managed fund is dealt one day at a time, and only the last day whose price is settled.");
+        }
+
+        DealtThrough = day;
     }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to

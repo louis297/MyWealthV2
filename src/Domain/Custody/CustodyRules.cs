@@ -66,6 +66,10 @@ public static class CustodyRules
     /// <summary>Advisory fee collection R14: the <c>errors.Type</c> message for a hand <c>Fee</c>, on either custody mode.</summary>
     public const string FeeMessage = "A fee is posted by the platform.";
 
+    /// <summary>Fund-dealing R21: the <c>errors.Type</c> message for a hand <c>UnitIssue</c> or <c>UnitCancellation</c>, on
+    /// either custody mode.</summary>
+    public const string UnitDealMessage = "Units of a managed fund are issued and cancelled by a dealing instruction.";
+
     /// <summary>Transaction source R13: the <c>errors</c> message when a hand reverse is refused by source.</summary>
     public const string HandReverseMessage = "This transaction was written by the platform and cannot be reversed by hand.";
 
@@ -96,6 +100,12 @@ public static class CustodyRules
         if (type == TransactionType.Fee)
         {
             return FeeMessage;
+        }
+
+        // Fund-dealing R21: refused on both custody modes; the dealing step posts them.
+        if (type is TransactionType.UnitIssue or TransactionType.UnitCancellation)
+        {
+            return UnitDealMessage;
         }
 
         if (custodyMode == CustodyMode.External)

@@ -114,7 +114,11 @@ public class UnitRegisterReadTests : TestBase
 
         (list.GetProperty("page").GetInt32(), list.GetProperty("pageSize").GetInt32(), list.GetProperty("totalCount").GetInt32()).ShouldBe((1, 20, 5));
         var items = list.GetProperty("items").EnumerateArray().ToList();
-        Fields(items[0]).ShouldBe(["id", "accountId", "accountName", "customerId", "customerName", "date", "kind", "units", "recordedAt"]);
+        Fields(items[0]).ShouldBe(
+        [
+            "id", "accountId", "accountName", "customerId", "customerName", "date", "kind", "units", "recordedAt", "reason",
+            "dealingInstructionId", "transactionId"
+        ]);
         Lines(list).ShouldBe([
             (olga, Text(3), "Cancellation", 50m), (second, Text(2), "Cancellation", 100m), (olga, Text(1), "Issue", 400m),
             (second, Text(1), "Issue", 100m), (units, Text(0), "Issue", 600m)

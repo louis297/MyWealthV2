@@ -43,7 +43,10 @@ public class UnitPricingSettingsRouteTests : TestBase
         rows[2].GetProperty("id").GetGuid().ShouldBe(later);
         var item = await ItemAsync(world, id);
         item.EnumerateObject().Select(field => field.Name).ShouldBe(
-            ["id", "effectiveFrom", "pricingWeekdays", "priceDecimals", "unitDecimals", "priceMoveLimitPercent", "state", "rowVersion"]);
+        [
+            "id", "effectiveFrom", "pricingWeekdays", "priceDecimals", "unitDecimals", "priceMoveLimitPercent", "cutOffTime",
+            "minimumApplicationAmount", "minimumHoldingUnits", "state", "rowVersion"
+        ]);
         item.GetProperty("pricingWeekdays").EnumerateArray().Select(day => day.GetString()).ShouldBe(["Wednesday", "Sunday"]);
         (item.GetProperty("priceDecimals").GetInt32(), item.GetProperty("unitDecimals").GetInt32(), item.GetProperty("priceMoveLimitPercent").GetDecimal())
             .ShouldBe((6, 2, 2.25m));
@@ -130,7 +133,11 @@ public class UnitPricingSettingsRouteTests : TestBase
     {
         var world = await CreateAsync();
         var id = await FundUnitHttp.AddSettingsAsync(world.Admin, world.FundId, Today.AddDays(10));
-        string[] fields = ["EffectiveFrom", "PricingWeekdays", "PriceDecimals", "UnitDecimals", "PriceMoveLimitPercent"];
+        string[] fields =
+        [
+            "EffectiveFrom", "PricingWeekdays", "PriceDecimals", "UnitDecimals", "PriceMoveLimitPercent", "CutOffTime", "MinimumApplicationAmount",
+            "MinimumHoldingUnits"
+        ];
 
         foreach (var (method, path) in new[]
                  {
@@ -146,11 +153,75 @@ public class UnitPricingSettingsRouteTests : TestBase
                     priceDecimals = -1,
                     unitDecimals = 1.5m,
                     priceMoveLimitPercent = 100.01m,
+                    cutOffTime = "24:00",
+                    minimumApplicationAmount = -1m,
+                    minimumHoldingUnits = -1m,
                     rowVersion = "AAAAAAAAB9E="
                 })),
                 HttpStatusCode.BadRequest);
             shapes.GetProperty("errors").EnumerateObject().Select(field => field.Name).ShouldBe(fields[1..], ignoreOrder: true);
         }
+    }
+
+    /// <summary>Fund-dealing R4: the cut-off and the two minimums are dated with the row, and a set-up may state them.</summary>
+    [Test]
+    public async Task TheDealingFields_AreSetWithTheUnit_AndDatedWithARow()
+    {
+        var world = await FundWorld.CreateAsync();
+        await FundUnitHttp.SetUpAsync(
+            world.Admin, world.FundId, new { cutOffTime = "21:30", minimumApplicationAmount = 1000.50m, minimumHoldingUnits = 500.1234m });
+        var id = await FundUnitHttp.AddSettingsAsync(
+            world.Admin, world.FundId, Today.AddDays(1), new { cutOffTime = "00:00", minimumHoldingUnits = 0.12345678m, unitDecimals = 8 });
+        var second = await FundHttp.OpenAsync(world.Admin, "North Growth Fund");
+        await FundUnitHttp.SetUpAsync(world.Admin, second, new { symbol = "NGF" });
+
+        (await FundUnitHttp.SettingsAsync(world.Admin, world.FundId)).Select(Dealing).ShouldBe(
+            [("21:30", 1000.50m, 500.1234m), ("00:00", 0m, 0.12345678m)]);
+        (await FundUnitHttp.SettingsAsync(world.Admin, second)).Select(Dealing).ShouldBe([("02:00", 0m, 0m)]);
+
+        (await PutAsync(
+                world, id, Today.AddDays(1), FundHttp.Text(await ItemAsync(world, id), "rowVersion"),
+                new { cutOffTime = "23:59", minimumApplicationAmount = 2m, minimumHoldingUnits = 3m }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Dealing(await ItemAsync(world, id)).ShouldBe(("23:59", 2m, 3m));
+    }
+
+    [TestCase("2:00", "CutOffTime", "CutOffTime must be a time of day in UTC as HH:mm, from 00:00 to 23:59.")]
+    [TestCase("02:00:00", "CutOffTime", "CutOffTime must be a time of day in UTC as HH:mm, from 00:00 to 23:59.")]
+    [TestCase("noon", "CutOffTime", "CutOffTime must be a time of day in UTC as HH:mm, from 00:00 to 23:59.")]
+    public async Task ACutOff_IsATimeOfDay(string cutOffTime, string field, string message)
+    {
+        var world = await CreateAsync();
+
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostSettingsAsync(world.Admin, world.FundId, Today.AddDays(1), new { cutOffTime }), field, message);
+    }
+
+    /// <summary>Fund-dealing R4: the least application has the decimals of the base currency, the least holding those of the
+    /// units of its own row; on the set-up too.</summary>
+    [Test]
+    public async Task TheMinimums_HaveTheDecimalsOfTheirMeasure()
+    {
+        var world = await FundWorld.CreateAsync();
+        const string amount = "MinimumApplicationAmount must be 0 or more, with at most 2 decimal places.";
+        const string units = "MinimumHoldingUnits must be 0 or more, with at most 3 decimal places.";
+
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostAsync(world.Admin, world.FundId, new { minimumApplicationAmount = 0.001m }), "MinimumApplicationAmount", amount);
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostAsync(world.Admin, world.FundId, new { unitDecimals = 3, minimumHoldingUnits = 0.0001m }), "MinimumHoldingUnits", units);
+        await FundUnitHttp.SetUpAsync(world.Admin, world.FundId);
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostSettingsAsync(world.Admin, world.FundId, Today.AddDays(1), new { minimumApplicationAmount = 0.001m }),
+            "MinimumApplicationAmount", amount);
+        await FundHttp.ShouldRefuseAsync(
+            await FundUnitHttp.PostSettingsAsync(world.Admin, world.FundId, Today.AddDays(1), new { unitDecimals = 3, minimumHoldingUnits = 0.0001m }),
+            "MinimumHoldingUnits", units);
+        var id = await FundUnitHttp.AddSettingsAsync(world.Admin, world.FundId, Today.AddDays(1));
+        await FundHttp.ShouldRefuseAsync(
+            await PutAsync(
+                world, id, Today.AddDays(1), FundHttp.Text(await ItemAsync(world, id), "rowVersion"), new { minimumApplicationAmount = 0.001m }),
+            "MinimumApplicationAmount", amount);
     }
 
     /// <summary>R8, R9: a pricing day with no unit on issue is priced at the launch price, so it must still be above 0 at the
@@ -242,6 +313,9 @@ public class UnitPricingSettingsRouteTests : TestBase
 
         (await FundUnitHttp.SettingsAsync(world.Admin, world.FundId)).Count.ShouldBe(2);
     }
+
+    private static (string?, decimal, decimal) Dealing(JsonElement row) =>
+        (FundHttp.Text(row, "cutOffTime"), row.GetProperty("minimumApplicationAmount").GetDecimal(), row.GetProperty("minimumHoldingUnits").GetDecimal());
 
     private static string Day(int fromToday) => Today.AddDays(fromToday).ToString("yyyy-MM-dd");
 

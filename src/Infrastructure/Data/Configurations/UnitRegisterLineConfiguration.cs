@@ -5,7 +5,7 @@ using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
-/// <summary>Fund units §6: the lines of the unit register, which never change (script 0106).</summary>
+/// <summary>Fund units §6: the lines of the unit register, which never change (scripts 0106, 0107).</summary>
 public class UnitRegisterLineConfiguration : IEntityTypeConfiguration<UnitRegisterLine>
 {
     public void Configure(EntityTypeBuilder<UnitRegisterLine> builder)
@@ -21,6 +21,16 @@ public class UnitRegisterLineConfiguration : IEntityTypeConfiguration<UnitRegist
         builder.HasOne<ManagedFund>()
             .WithMany()
             .HasForeignKey(line => line.ManagedFundId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(line => line.DealingInstructionId).IsUnique().HasFilter("[DealingInstructionId] IS NOT NULL");
+        builder.HasOne<DealingInstruction>()
+            .WithMany()
+            .HasForeignKey(line => line.DealingInstructionId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Transaction>()
+            .WithMany()
+            .HasForeignKey(line => line.TransactionId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>()
             .WithMany()

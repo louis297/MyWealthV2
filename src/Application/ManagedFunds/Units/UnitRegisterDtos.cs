@@ -17,7 +17,7 @@ public sealed record UnitHolderDto(
     DateOnly FirstIssuedOn,
     DateOnly LastChangedOn);
 
-/// <summary>Fund-units R45: a line of the register.</summary>
+/// <summary>Fund-units R45, fund-dealing R45: a line of the register, with why it was written and what moved the units.</summary>
 public sealed record UnitRegisterLineDto(
     Guid Id,
     Guid AccountId,
@@ -27,4 +27,7 @@ public sealed record UnitRegisterLineDto(
     DateOnly Date,
     string Kind,
     decimal Units,
-    DateTimeOffset RecordedAt);
+    DateTimeOffset RecordedAt,
+    string Reason,
+    Guid? DealingInstructionId,
+    Guid TransactionId);

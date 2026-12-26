@@ -139,11 +139,12 @@ public class UnitPrice : BaseAuditableEntity
     /// R21–R25: the price of the day of <paramref name="valuation"/>, <see cref="UnitPriceStatus.Published"/> or
     /// <see cref="UnitPriceStatus.Held"/>. <paramref name="unitsOnIssue"/> is the figure at the end of the day before,
     /// <paramref name="settings"/> the row of the day, <paramref name="previous"/> the latest published record before it and
-    /// <paramref name="registerDiffers"/> the answer of the register check.
+    /// <paramref name="registerDiffers"/> the answer of the register check. <paramref name="applicationsWait"/> is whether an
+    /// application waits for the price of the day (fund-dealing R33).
     /// </summary>
     public static UnitPrice WorkOut(
         ManagedFund fund, FundValuation valuation, decimal unitsOnIssue, UnitPricingSettings settings, UnitPrice? previous,
-        bool registerDiffers, DateTimeOffset at)
+        bool registerDiffers, DateTimeOffset at, bool applicationsWait = false)
     {
         ArgumentNullException.ThrowIfNull(fund);
         ArgumentNullException.ThrowIfNull(valuation);
@@ -181,7 +182,8 @@ public class UnitPrice : BaseAuditableEntity
             PreviousPrice = previous?.Price,
             PreviousPriceDate = previous?.Date,
             HoldReasons = UnitPriceRules.HoldReasons(
-                basis, valuation.Complete, workedOut, previous?.Price, settings.PriceMoveLimitPercent, registerDiffers),
+                basis, valuation.Complete, workedOut, previous?.Price, settings.PriceMoveLimitPercent, registerDiffers,
+                valueWithoutUnits: applicationsWait && valuation.NetAssetValue != 0m),
             ValuationRunId = valuation.ValuationRunId,
             WorkedOutAt = at
         };

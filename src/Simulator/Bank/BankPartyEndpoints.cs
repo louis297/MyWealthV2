@@ -94,7 +94,8 @@ public static class BankPartyEndpoints
     /// Withdrawals R49–R51, R53: one payment from a trust account. Unknown account → 404; a body outside the field
     /// rules → 400; the same instruction id and body again → the first answer; the same id with another body → 409.
     /// The payment mode decides the answer (R52); an executed payment is a debit line in the feed at once. A payment
-    /// names a payee, or a credit line of the account to send back to its payer (bank-returns R12, R13).
+    /// names a payee, or a credit line of the account to send back to its payer (bank-returns R12, R13). A payee that is
+    /// another account of the bank gets its credit line with the debit line (fund-dealing R31).
     /// </summary>
     private static async Task<IResult> PayAsync(
         string accountNumber,
@@ -158,6 +159,9 @@ public static class BankPartyEndpoints
             : receipt is not null
                 ? BankLine.ReceiptReturn(world.TakeLineOutsideId(), payment, receipt, DateOnly.FromDateTime(simulatorNow.UtcDateTime), simulatorNow)
                 : BankLine.Payment(world.TakeLineOutsideId(), payment, DateOnly.FromDateTime(simulatorNow.UtcDateTime), simulatorNow);
+        var arrival = line is not null && await BankTransfers.PayeeAccountIdAsync(db, payment, account, cancellationToken) is int payeeId
+            ? BankLine.PaymentArrival(world.TakeLineOutsideId(), payment, account, payeeId, DateOnly.FromDateTime(simulatorNow.UtcDateTime), simulatorNow)
+            : null;
         try
         {
             await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
@@ -167,6 +171,11 @@ public static class BankPartyEndpoints
                 if (line is not null)
                 {
                     db.BankLines.Add(line);
+                }
+
+                if (arrival is not null)
+                {
+                    db.BankLines.Add(arrival);
                 }
 
                 await db.SaveChangesAsync(cancellationToken);

@@ -5,7 +5,7 @@ using QuestPDF.Infrastructure;
 namespace MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
 /// <summary>
-/// The PDF of a trade confirmation or a trade cancellation notice (trade-confirmation §4.5): A4 portrait with margins of
+/// The PDF of a trade confirmation, a trade cancellation notice or a unit confirmation (trade-confirmation §4.5, fund-dealing R39): A4 portrait with margins of
 /// 30 points, a letter of one page. The firm block and the title, the header, the blocks in their order, and a footer on
 /// every page with the Customer's name, the title with the reference, and the page count. Layout only: every word comes
 /// from <see cref="TradeConfirmationReport.Build"/>.
@@ -50,8 +50,8 @@ public static class TradeConfirmationPdf
 
                     for (var index = 0; index < content.Blocks.Count; index++)
                     {
-                        // A sentence right under the header (the break, on a notice) stands apart from it.
-                        if (index == 0 && content.Blocks[index] is TradeConfirmationText)
+                        // A sentence or a table right under the header (the break, on a notice) stands apart from it.
+                        if (index == 0 && content.Blocks[index] is not TradeConfirmationHeading)
                             column.Item().PaddingTop(8);
                         Block(column, content.Blocks[index]);
                     }

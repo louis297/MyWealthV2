@@ -22,5 +22,11 @@ public enum TransactionType
     Adjustment = 17,
 
     /// <summary>A standalone fee: one <c>Fee</c> cash leg and nothing else (advisory-fee-collection R10).</summary>
-    Fee = 18
+    Fee = 18,
+
+    /// <summary>Units of a managed fund issued against money (fund-dealing R21).</summary>
+    UnitIssue = 19,
+
+    /// <summary>Units of a managed fund cancelled, against money unless they are worth nothing (fund-dealing R21).</summary>
+    UnitCancellation = 20
 }

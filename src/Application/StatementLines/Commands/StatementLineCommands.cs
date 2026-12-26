@@ -180,6 +180,11 @@ public class MatchStatementLineCommandHandler(
             throw AccountIdError(MatchStatementLineCommand.OtherPoolMessage);
         }
 
+        if (await BankDeposits.IsOfAFundWithAUnitAsync(db, account, cancellationToken))
+        {
+            throw AccountIdError("Money comes into a fund with units by an application.");
+        }
+
         if (!string.Equals(account.Currency.Trim(), line.Currency, StringComparison.OrdinalIgnoreCase))
         {
             throw AccountIdError($"The account's currency is {account.Currency.Trim()}; this receipt is {line.Currency}.");

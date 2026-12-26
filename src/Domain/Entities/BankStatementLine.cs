@@ -87,6 +87,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>Trade-settlement R18–R21: the trade settlement whose cash this line is.</summary>
     public int? TradeSettlementId { get; private set; }
 
+    /// <summary>The dealing settlement whose money it carries (fund-dealing R27 to R29).</summary>
+    public int? DealingSettlementId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 
@@ -209,6 +212,12 @@ public class BankStatementLine : BaseAuditableEntity
             // Trade-settlement R21: a settlement line accepts no action; only a returned payment undoes it.
             throw new StatementLineStatusException("This line is the cash of a trade settlement and cannot be unmatched.");
         }
+
+        if (MatchMethod == StatementLineMatchMethod.DealingSettlement)
+        {
+            // Fund-dealing R28: it accepts no action; only a returned payment undoes it.
+            throw new StatementLineStatusException("This line is the money of a dealing settlement and cannot be unmatched.");
+        }
     }
 
     /// <summary>The platform matched it by its deposit reference (R17).</summary>
@@ -262,6 +271,25 @@ public class BankStatementLine : BaseAuditableEntity
         EnsureStatus("matched", BankStatementLineStatus.Received);
         SetMatch(null, null, StatementLineMatchMethod.PaymentReturn, at);
         TradeSettlementId = tradeSettlementId;
+        RelatedLineId = relatedLineId;
+    }
+
+    /// <summary>Fund-dealing R27, R28: the money of a dealing settlement, on the side that paid it or on the side that received it.
+    /// No Account and no Transaction: one line may be on the Customers' side, where nothing is posted.</summary>
+    public void MarkDealingSettlement(int dealingSettlementId, DateTimeOffset at)
+    {
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(null, null, StatementLineMatchMethod.DealingSettlement, at);
+        DealingSettlementId = dealingSettlementId;
+    }
+
+    /// <summary>Fund-dealing R29: the credit line that returns a dealing payment's debit line.</summary>
+    public void MarkDealingSettlementReturn(int dealingSettlementId, int relatedLineId, DateTimeOffset at)
+    {
+        EnsureCredit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(null, null, StatementLineMatchMethod.PaymentReturn, at);
+        DealingSettlementId = dealingSettlementId;
         RelatedLineId = relatedLineId;
     }
 

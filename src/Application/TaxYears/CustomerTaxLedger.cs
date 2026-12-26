@@ -133,7 +133,10 @@ public class CustomerTaxLedger(
                 select new { leg.Id, leg.TransactionId, leg.AccountId, leg.InstrumentId, leg.Quantity, leg.CostAmount, leg.CostCurrency })
             .ToListAsync(cancellationToken);
 
-        var tradeTypes = new[] { TransactionType.Buy, TransactionType.Sell, TransactionType.Dividend };
+        var tradeTypes = new[]
+        {
+            TransactionType.Buy, TransactionType.Sell, TransactionType.Dividend, TransactionType.UnitIssue, TransactionType.UnitCancellation
+        };
         var cashLegs = await (
                 from leg in db.TransactionCashLegs.IgnoreQueryFilters()
                 join transaction in transactions on leg.TransactionId equals transaction.Id

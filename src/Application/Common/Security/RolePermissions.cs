@@ -59,6 +59,7 @@ public static class RolePermissions
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
             Policies.AdviceRead, Policies.AdviceManage,
             Policies.ManagedFundsRead, Policies.ManagedFundsManage,
+            Policies.DealingInstructionsRead, Policies.DealingInstructionsPlace,
             .. Compliance
         ],
         [UserRole.Adviser] =
@@ -75,6 +76,7 @@ public static class RolePermissions
             Policies.InterestRatesRead,
             Policies.CorporateActionsRead,
             Policies.OrdersRead, Policies.OrdersPlace,
+            Policies.DealingInstructionsRead, Policies.DealingInstructionsPlace,
             Policies.RebalancesRead, Policies.RebalancesConfirm,
             Policies.InKindTransfersRead, Policies.InKindTransfersRequest,
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
@@ -93,7 +95,9 @@ public static class RolePermissions
             // Advice-records R2: it reads the advice of a Customer and writes none.
             Policies.AdviceRead,
             // Managed-funds R2: it reads a fund, its accounts and their Transactions, and writes nothing on one.
-            Policies.ManagedFundsRead
+            Policies.ManagedFundsRead,
+            // Fund-dealing R2: it reads the applications and redemptions, and enters none.
+            Policies.DealingInstructionsRead
         ],
         [UserRole.Customer] =
         [
@@ -104,6 +108,7 @@ public static class RolePermissions
             Policies.WithdrawalsRead,
             Policies.AccountClosuresRead,
             Policies.OrdersRead,
+            Policies.DealingInstructionsRead,
             Policies.InKindTransfersRead,
             Policies.ReportsCustomerRead,
             Policies.ReportsCustomerCreate

@@ -59,7 +59,7 @@ internal static class UnitPriceReader
             Convert.ToBase64String(row.RowVersion ?? []));
     }
 
-    /// <summary>R41: the unit of each fund that has one, by the id of the fund.</summary>
+    /// <summary>R41, fund-dealing R45: the unit of each fund that has one, by the id of the fund.</summary>
     public static async Task<IReadOnlyDictionary<int, ManagedFundUnitDto>> UnitsAsync(
         IApplicationDbContext db, IReadOnlyCollection<ManagedFund> funds, CancellationToken cancellationToken)
     {
@@ -95,6 +95,11 @@ internal static class UnitPriceReader
                 OnIssue = group.Sum(row => row.Kind == UnitRegisterLineKind.Issue ? row.Units : -row.Units)
             })
             .ToDictionaryAsync(row => row.ManagedFundId, row => row.OnIssue, cancellationToken);
+        var waiting = await db.DealingInstructions.AsNoTracking()
+            .Where(row => ids.Contains(row.ManagedFundId) && row.Status == DealingInstructionStatus.Waiting)
+            .GroupBy(row => row.ManagedFundId)
+            .Select(group => new { ManagedFundId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.ManagedFundId, row => row.Count, cancellationToken);
         return funds.Where(fund => fund.HasUnit).ToDictionary(fund => fund.Id, fund => new ManagedFundUnitDto(
             instruments[fund.Id].PublicId,
             instruments[fund.Id].Symbol,
@@ -102,6 +107,8 @@ internal static class UnitPriceReader
             fund.PricedThrough,
             held.TryGetValue(fund.Id, out var day) ? day : null,
             prices.GetValueOrDefault(fund.Id),
-            units.GetValueOrDefault(fund.Id)));
+            units.GetValueOrDefault(fund.Id),
+            fund.DealtThrough,
+            waiting.GetValueOrDefault(fund.Id)));
     }
 }

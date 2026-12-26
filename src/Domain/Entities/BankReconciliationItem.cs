@@ -53,6 +53,7 @@ public class BankReconciliationItem
             => ReconciliationItemClass.Break,
         ReconciliationItemKind.NotProcessed or ReconciliationItemKind.ReturnInProgress or ReconciliationItemKind.UnsettledTrades
             or ReconciliationItemKind.MigrationNotPosted or ReconciliationItemKind.DividendsNotPosted
+            or ReconciliationItemKind.UnitDealingUnsettled
             => ReconciliationItemClass.Timing,
         _ => ReconciliationItemClass.Known
     };

@@ -181,4 +181,44 @@ public class UnitPricingSettingsTests
         Should.Throw<DomainException>(() => row.Change(fund, Monday, Terms(priceDecimals: 0), Today)).Message.ShouldBe(message);
         (row.PriceDecimals, fund.HasLaunchPriceAt(2), fund.HasLaunchPriceAt(1)).ShouldBe((2, true, false));
     }
+
+    /// <summary>Fund-dealing R4: the three fields of dealing, which a firm sets to its governing document.</summary>
+    [Test]
+    public void TheStartingValuesOfDealing_AreACutOffAtTwo_AndNoMinimum()
+    {
+        var row = UnitPricingSettings.First(Fund(), UnitPricingTerms.Starting);
+
+        (row.CutOffTime, row.MinimumApplicationAmount, row.MinimumHoldingUnits).ShouldBe((new TimeOnly(2, 0), 0m, 0m));
+    }
+
+    /// <summary>Fund-dealing R4: they are dated with the row and changed with it.</summary>
+    [Test]
+    public void TheFieldsOfDealing_AreWrittenWithTheRow()
+    {
+        var row = UnitPricingSettings.From(
+            Fund(), Monday, Terms() with { CutOffTime = new TimeOnly(23, 59), MinimumApplicationAmount = 1_000m, MinimumHoldingUnits = 0.0001m }, Today);
+        (row.CutOffTime, row.MinimumApplicationAmount, row.MinimumHoldingUnits).ShouldBe((new TimeOnly(23, 59), 1_000m, 0.0001m));
+
+        row.Change(Fund(), Monday, Terms() with { CutOffTime = new TimeOnly(0, 0), MinimumApplicationAmount = 0.01m }, Today);
+        (row.CutOffTime, row.MinimumApplicationAmount, row.MinimumHoldingUnits).ShouldBe((new TimeOnly(0, 0), 0.01m, 0m));
+    }
+
+    /// <summary>Fund-dealing R4: a whole minute; an amount and units of 0 or more; units with the decimals of the row.</summary>
+    [Test]
+    public void AFieldOfDealingOutsideItsShape_IsRefused()
+    {
+        UnitPricingTerms[] refused =
+        [
+            Terms() with { CutOffTime = new TimeOnly(2, 0, 1) },
+            Terms() with { MinimumApplicationAmount = -0.01m },
+            Terms() with { MinimumHoldingUnits = -1m },
+            Terms() with { MinimumHoldingUnits = 0.00001m },
+            Terms(unitDecimals: 0) with { MinimumHoldingUnits = 0.5m }
+        ];
+
+        foreach (var terms in refused)
+        {
+            Should.Throw<DomainException>(() => UnitPricingSettings.First(Fund(), terms), terms.ToString());
+        }
+    }
 }

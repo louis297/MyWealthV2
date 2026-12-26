@@ -59,6 +59,12 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>The unit prices the run worked out and held back (fund-units R37).</summary>
     public int UnitPricesHeld { get; private set; }
 
+    /// <summary>Fund-dealing R22: the applications and redemptions that the run dealt.</summary>
+    public int InstructionsDealt { get; private set; }
+
+    /// <summary>Fund-dealing R17, R22: those that it rejected.</summary>
+    public int InstructionsRejected { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
@@ -88,7 +94,7 @@ public class ValuationRun : BaseAuditableEntity
         };
     }
 
-    /// <summary>R13, fund-valuation R22 and fund-units R37: the run ended with these counts; once.</summary>
+    /// <summary>R13, fund-valuation R22, fund-units R37 and fund-dealing R22: the run ended with these counts; once.</summary>
     public void Complete(ValuationRunCounts counts, DateTimeOffset completedAt)
     {
         ArgumentNullException.ThrowIfNull(counts);
@@ -104,7 +110,9 @@ public class ValuationRun : BaseAuditableEntity
             || counts.FundsFailed + counts.FundsWaiting > counts.FundsProcessed || counts.FundDaysIncomplete > counts.FundDaysValued
             || counts.AccountsWaiting < 0 || counts.AccountsFailed + counts.AccountsWaiting > counts.AccountsProcessed
             || counts.UnitPricesPublished < 0 || counts.UnitPricesHeld < 0
-            || counts.UnitPricesPublished + counts.UnitPricesHeld > counts.FundDaysValued)
+            || counts.UnitPricesPublished + counts.UnitPricesHeld > counts.FundDaysValued
+            || counts.InstructionsDealt < 0 || counts.InstructionsRejected < 0
+            || (counts.FundsProcessed == 0 && counts.InstructionsDealt + counts.InstructionsRejected > 0))
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -121,6 +129,8 @@ public class ValuationRun : BaseAuditableEntity
         AccountsWaiting = counts.AccountsWaiting;
         UnitPricesPublished = counts.UnitPricesPublished;
         UnitPricesHeld = counts.UnitPricesHeld;
+        InstructionsDealt = counts.InstructionsDealt;
+        InstructionsRejected = counts.InstructionsRejected;
         CompletedAt = completedAt;
     }
 }

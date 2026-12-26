@@ -97,12 +97,35 @@ public class ValuationRunTests
         run.CompletedAt.ShouldBeNull();
     }
 
+    /// <summary>Fund-dealing R22: a run deals also when it values no day, but only for a fund.</summary>
+    [Test]
+    public void Complete_KeepsTheInstructionsItDealtAndRejected()
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        run.Complete(Counts(1, 0, 0, 0, funds: 1, dealt: 3, rejected: 2), At);
+
+        (run.InstructionsDealt, run.InstructionsRejected, run.FundDaysValued).ShouldBe((3, 2, 0));
+    }
+
+    [TestCase(1, -1, 0)]
+    [TestCase(1, 0, -1)]
+    [TestCase(0, 1, 0)]
+    [TestCase(0, 0, 1)]
+    public void Complete_WithInstructionCountsThatDoNotFit_IsRefused(int funds, int dealt, int rejected)
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        Should.Throw<DomainException>(() => run.Complete(Counts(1, 0, 0, 0, funds: funds, dealt: dealt, rejected: rejected), At));
+        run.CompletedAt.ShouldBeNull();
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,
-        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0) =>
+        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0, int dealt = 0, int rejected = 0) =>
         new(accounts, accountsFailed, days, daysIncomplete, funds, fundsFailed, fundsWaiting, fundDays, fundDaysIncomplete,
-            accountsWaiting, pricesPublished, pricesHeld);
+            accountsWaiting, pricesPublished, pricesHeld, dealt, rejected);
 
     private static (int, int, int) UnitCounts(ValuationRun run) =>
         (run.AccountsWaiting, run.UnitPricesPublished, run.UnitPricesHeld);

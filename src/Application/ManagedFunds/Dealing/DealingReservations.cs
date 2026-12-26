@@ -1,0 +1,139 @@
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.ManagedFunds;
+
+namespace MyWealthV2.Application.ManagedFunds.Dealing;
+
+/// <summary>Fund-dealing R10: the units of a fund that an Account holds, and its redemptions that wait for their price.</summary>
+internal sealed record UnitPosition(decimal Held, IReadOnlyList<WaitingRedemption> Waiting)
+{
+    public decimal Reserved => DealingRules.ReservedUnits(Waiting, Held);
+
+    public decimal Available => Held - Reserved;
+}
+
+/// <summary>Fund-dealing R45: the units of a fund that the waiting redemptions of an Account reserve.</summary>
+public sealed record ReservedUnitsDto(Guid ManagedFundId, string Symbol, decimal Units);
+
+/// <summary>What dealing holds back on an Account (docs/features/fund-dealing.md R9, R10, R25): on one of a Customer, cash for its
+/// waiting applications and units for its waiting redemptions; on one of a fund, the cash of the redemptions that it owes.</summary>
+internal static class DealingReservations
+{
+    /// <summary>R12, R30: the money of the dealt redemptions of each Account that has not arrived in the Customers' bank account; an
+    /// Account without any is missing.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
+        db.DealingInstructions.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => accountIds.Contains(row.AccountId) && row.Kind == DealingInstructionKind.Redemption
+                          && row.Status == DealingInstructionStatus.Dealt && row.Amount > 0m
+                          && !db.DealingSettlements.IgnoreQueryFilters()
+                              .Any(settlement => settlement.Id == row.DealingSettlementId && settlement.ReceivedAt != null))
+            .GroupBy(row => row.AccountId)
+            .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.Amount!.Value) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
+
+    /// <summary>R9, R25: the reserved cash of an Account.</summary>
+    public static async Task<decimal> CashAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        (await CashAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);
+
+    /// <summary>R9, R25: the same for each Account of <paramref name="accountIds"/>; one with nothing reserved is
+    /// missing.</summary>
+    public static async Task<Dictionary<int, decimal>> CashAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken)
+    {
+        var reserved = await WaitingApplications(db).Where(row => accountIds.Contains(row.AccountId))
+            .GroupBy(row => row.AccountId)
+            .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.RequestedAmount) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Sum ?? 0m, cancellationToken);
+
+        // R25: from the moment the settlement is stored until its payment is posted on the fund's account.
+        var owed = await (
+                from settlement in db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { FundId = (int?)settlement.ManagedFundId, settlement.Currency }
+                    equals new { FundId = account.ManagedFundId, account.Currency }
+                where accountIds.Contains(account.Id) && settlement.Direction == DealingDirection.Redemptions && settlement.PaidAt == null
+                group settlement by account.Id
+                into grouped
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.Amount) })
+            .ToListAsync(cancellationToken);
+        foreach (var row in owed)
+        {
+            reserved[row.AccountId] = reserved.GetValueOrDefault(row.AccountId) + row.Sum;
+        }
+
+        return reserved;
+    }
+
+    /// <summary>R10: what an Account holds of the unit <paramref name="unitId"/> of a fund, and what waits to be redeemed.</summary>
+    public static async Task<UnitPosition> UnitsAsync(
+        IApplicationDbContext db, int accountId, int fundId, int unitId, CancellationToken cancellationToken)
+    {
+        var held = await db.Holdings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.AccountId == accountId && row.InstrumentId == unitId)
+            .Select(row => (decimal?)row.Quantity)
+            .SingleOrDefaultAsync(cancellationToken) ?? 0m;
+        var waiting = await WaitingRedemptions(db).Where(row => row.AccountId == accountId && row.ManagedFundId == fundId)
+            .Select(row => new WaitingRedemption(row.Form!.Value, row.RequestedUnits))
+            .ToListAsync(cancellationToken);
+        return new UnitPosition(held, waiting);
+    }
+
+    /// <summary>R45: the reserved units of each Account of <paramref name="accountIds"/>, by the symbol of the fund. A fund of
+    /// which nothing is reserved is not listed.</summary>
+    public static async Task<ILookup<int, ReservedUnitsDto>> ReservedUnitsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken)
+    {
+        var waiting = await (
+                from row in WaitingRedemptions(db)
+                join fund in db.ManagedFunds.IgnoreQueryFilters() on row.ManagedFundId equals fund.Id
+                join unit in db.Instruments.IgnoreQueryFilters() on row.ManagedFundId equals unit.ManagedFundId
+                where accountIds.Contains(row.AccountId)
+                select new { row.AccountId, UnitId = unit.Id, FundId = fund.PublicId, unit.Symbol, Form = row.Form!.Value, row.RequestedUnits })
+            .ToListAsync(cancellationToken);
+        if (waiting.Count == 0)
+        {
+            return Array.Empty<ReservedUnitsDto>().ToLookup(_ => 0);
+        }
+
+        var holders = waiting.Select(row => row.AccountId).Distinct().ToList();
+        var unitIds = waiting.Select(row => row.UnitId).Distinct().ToList();
+        var held = await db.Holdings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => holders.Contains(row.AccountId) && unitIds.Contains(row.InstrumentId))
+            .ToDictionaryAsync(row => (row.AccountId, row.InstrumentId), row => row.Quantity, cancellationToken);
+        return waiting
+            .GroupBy(row => new { row.AccountId, row.UnitId, row.FundId, row.Symbol })
+            .Select(group => new
+            {
+                group.Key,
+                Units = DealingRules.ReservedUnits(
+                    group.Select(row => new WaitingRedemption(row.Form, row.RequestedUnits)),
+                    held.GetValueOrDefault((group.Key.AccountId, group.Key.UnitId)))
+            })
+            .Where(row => row.Units > 0m)
+            .OrderBy(row => row.Key.Symbol, StringComparer.Ordinal)
+            .ToLookup(row => row.Key.AccountId, row => new ReservedUnitsDto(row.Key.FundId, row.Key.Symbol, row.Units));
+    }
+
+    /// <summary>R36: whether an application or a redemption of the Account waits for its price.</summary>
+    public static Task<bool> HasWaitingAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        db.DealingInstructions.IgnoreQueryFilters()
+            .AnyAsync(row => row.AccountId == accountId && row.Status == DealingInstructionStatus.Waiting, cancellationToken);
+
+    /// <summary>R36: whether the Account has a part in a managed fund: units, or an application that waits for them.</summary>
+    public static async Task<bool> HasUnitsOrApplicationAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        await db.Holdings.IgnoreQueryFilters().AnyAsync(
+            row => row.AccountId == accountId
+                   && db.Instruments.IgnoreQueryFilters().Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null),
+            cancellationToken)
+        || await WaitingApplications(db).AnyAsync(row => row.AccountId == accountId, cancellationToken);
+
+    private static IQueryable<DealingInstruction> WaitingApplications(IApplicationDbContext db) =>
+        Waiting(db, DealingInstructionKind.Application);
+
+    private static IQueryable<DealingInstruction> WaitingRedemptions(IApplicationDbContext db) =>
+        Waiting(db, DealingInstructionKind.Redemption);
+
+    private static IQueryable<DealingInstruction> Waiting(IApplicationDbContext db, DealingInstructionKind kind) =>
+        db.DealingInstructions.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.Kind == kind && row.Status == DealingInstructionStatus.Waiting);
+}

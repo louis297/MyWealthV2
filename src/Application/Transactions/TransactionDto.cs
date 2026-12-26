@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Transactions;
@@ -72,6 +73,9 @@ public sealed class TransactionDto
     /// <summary>Dividends R50: the dividend behind a <c>Dividend</c> and its Reversal; otherwise null.</summary>
     public TransactionDividendDto? Dividend { get; init; }
 
+    /// <summary>Fund-dealing R45: the deal behind a <c>UnitIssue</c> or a <c>UnitCancellation</c>; otherwise null.</summary>
+    public TransactionUnitDealingDto? UnitDealing { get; init; }
+
     /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
     /// otherwise null.</summary>
     public TransactionLedgerReplayDto? LedgerReplay { get; init; }
@@ -115,6 +119,34 @@ public sealed record TransactionInKindTransferDto(
 
 /// <summary>Migration-batches R31: the date the previous provider's statement was taken and the provider.</summary>
 public sealed record TransactionMigrationDto(string AsOfDate, string PreviousProvider);
+
+/// <summary>Fund-dealing R45: an application or a redemption that was dealt: the fund, the instruction, and the units at the price of
+/// the pricing day.</summary>
+public sealed record TransactionUnitDealingDto(
+    Guid ManagedFundId,
+    string ManagedFundName,
+    Guid DealingInstructionId,
+    string PricingDay,
+    decimal UnitPrice,
+    decimal Units)
+{
+    /// <summary>Fund-dealing R40: the Unit Confirmation of the deal; none is looked up for a report.</summary>
+    public UnitDocumentsDto Documents { get; init; } = new(null);
+
+    /// <summary>Fund-dealing R40: each deal with the documents of its instruction.</summary>
+    public static async Task<IReadOnlyDictionary<int, TransactionUnitDealingDto>> WithDocumentsAsync(
+        IApplicationDbContext db, IReadOnlyDictionary<int, TransactionUnitDealingDto> deals, CancellationToken cancellationToken)
+    {
+        if (deals.Count == 0)
+        {
+            return deals;
+        }
+
+        var documents = await UnitDocuments.ForInstructionsAsync(
+            db, deals.Values.Select(deal => deal.DealingInstructionId).ToList(), cancellationToken);
+        return deals.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.DealingInstructionId] });
+    }
+}
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto

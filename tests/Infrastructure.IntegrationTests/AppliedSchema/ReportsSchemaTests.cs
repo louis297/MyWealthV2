@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsThirteenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsFourteenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -92,6 +92,14 @@ public class ReportsSchemaTests
                 "Transactions in a date range for one customer.",
                 "Customer",
                 """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("9c4e2a17-5b3d-4f68-8e1a-2d7c6b0f3a59"),
+                "customer-unit-confirmation",
+                "Unit Confirmation",
+                "A confirmation of each issue and each redemption of units of the firm's managed fund for a Customer.",
+                "Customer",
+                """["event"]""",
                 true),
             (
                 Guid.Parse("4c9e7b15-2a6d-4f83-b1c7-8e3f0d5a2acc"),

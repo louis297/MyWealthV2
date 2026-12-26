@@ -104,7 +104,7 @@ public class AdjustmentRequestApproveTests : TestBase
         var errors = await ErrorsAsync(await AdjustmentRequestHttp.ActAsync(world.SecondTenantAdmin, id, "approve"));
 
         errors.Values.SelectMany(messages => messages)
-            .ShouldContain("Available cash cannot become negative: 400.00 USD is reserved for withdrawals and orders.");
+            .ShouldContain("Available cash cannot become negative: 400.00 USD is reserved for withdrawals, orders and applications.");
         (await TransactionCountAsync(world.AccountId)).ShouldBe(transactionsBefore);
         (await AdjustmentRequestHttp.RowAsync(id)).Status.ShouldBe(AdjustmentRequestStatus.Requested);
 

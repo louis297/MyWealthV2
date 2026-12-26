@@ -76,6 +76,13 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
             .WithMany()
             .HasForeignKey(line => line.StoredValuationId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(line => new { line.FundValuationId, line.DealingSettlementId })
+            .IsUnique()
+            .HasFilter("[DealingSettlementId] IS NOT NULL");
+        builder.HasOne<DealingSettlement>()
+            .WithMany()
+            .HasForeignKey(line => line.DealingSettlementId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CorporateActionEntitlement>()
             .WithMany()
             .HasForeignKey(line => line.CorporateActionEntitlementId)

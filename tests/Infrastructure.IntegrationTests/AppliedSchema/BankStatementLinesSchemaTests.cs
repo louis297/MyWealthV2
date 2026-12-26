@@ -89,7 +89,7 @@ public class BankStatementLinesSchemaTests
     [TestCase("[Amount]", "0")]
     [TestCase("[Status]", "7")]
     [TestCase("[Direction]", "2")]
-    [TestCase("[UnmatchedReason]", "17")]
+    [TestCase("[UnmatchedReason]", "18")]
     public async Task ValueOutsideItsCheck_IsRejected(string column, string value)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
@@ -102,7 +102,7 @@ public class BankStatementLinesSchemaTests
     }
 
     [Test]
-    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind13IsRejected()
+    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind15IsRejected()
     {
         (await RunAsync($"""
             {World()}
@@ -117,10 +117,11 @@ public class BankStatementLinesSchemaTests
         withoutId.Number.ShouldBe(547);
         withoutId.Message.ShouldContain("CK_Transactions_SourcePublicId");
 
-        // Adjustment review widened the check to AdjustmentRequest (11), and advisory fee collection to AdvisoryFeeRun (12); 13 is still outside it.
+        // Adjustment review widened the check to AdjustmentRequest (11), advisory fee collection to AdvisoryFeeRun (12), and
+        // fund dealing to DealingInstruction (13) and DealingSettlement (14); 15 is still outside it.
         var kind9 = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(13, "NEWID()")}
+            {InsertTransaction(15, "NEWID()")}
             """));
         kind9.Number.ShouldBe(547);
         kind9.Message.ShouldContain("CK_Transactions_SourceKind");

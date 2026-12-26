@@ -124,4 +124,11 @@ public static class Policies
     /// <summary>Managed-funds R1, R2, R13: open and change a fund, and write on its accounts beside the permission of the
     /// route. Held by the TenantAdmin only.</summary>
     public const string ManagedFundsManage = "managed-funds.manage";
+
+    /// <summary>Fund-dealing R1: read the applications and redemptions of the Accounts in scope, and the funds that can be dealt
+    /// in. Held by the TenantAdmin, the Adviser, the ComplianceOfficer and the Customer.</summary>
+    public const string DealingInstructionsRead = "dealing-instructions.read";
+
+    /// <summary>Fund-dealing R1: enter and cancel an application or a redemption. Held by the TenantAdmin and the Adviser.</summary>
+    public const string DealingInstructionsPlace = "dealing-instructions.place";
 }

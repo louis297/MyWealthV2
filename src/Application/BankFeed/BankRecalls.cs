@@ -51,6 +51,10 @@ internal sealed class BankRecalls(IApplicationDbContext db, TimeProvider time)
             case BankStatementLineStatus.Matched when receipt.MatchMethod == StatementLineMatchMethod.Migration:
                 await RecallFundingAsync(line, receipt, cancellationToken);
                 return;
+            case BankStatementLineStatus.Matched when receipt.MatchedAccountId is null:
+                // Fund-dealing R28: the money of a settlement is not a deposit that a flow can reverse. A person resolves it.
+                await UnknownAsync(line, UnmatchedReason.RecallNotCovered, cancellationToken);
+                return;
             case BankStatementLineStatus.Matched:
                 await ReverseAsync(line, receipt, cancellationToken);
                 return;

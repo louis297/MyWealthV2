@@ -110,6 +110,10 @@ public class FundValuationLine
     /// <summary>The entitlement a <see cref="FundValuationLineKind.DividendReceivable"/> line read.</summary>
     public long? CorporateActionEntitlementId { get; private set; }
 
+    /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/> or a
+    /// <see cref="FundValuationLineKind.RedemptionsPayable"/> line read.</summary>
+    public int? DealingSettlementId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }
@@ -132,7 +136,9 @@ public class FundValuationLine
     /// <summary>R13: the side of a kind.</summary>
     public static FundValuationLineSide SideOf(FundValuationLineKind kind) => kind switch
     {
-        FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable => FundValuationLineSide.Asset,
+        FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable
+            or FundValuationLineKind.ApplicationsReceivable => FundValuationLineSide.Asset,
+        FundValuationLineKind.RedemptionsPayable => FundValuationLineSide.Liability,
         _ => throw new DomainException("Unknown fund valuation line kind.")
     };
 
@@ -154,6 +160,21 @@ public class FundValuationLine
             entitlement.TenantId, FundValuationLineKind.DividendReceivable, entitlement.AccountId, currency,
             FundValuationRules.DividendAmount(entitlement), fold);
         line.CorporateActionEntitlementId = entitlement.Id;
+        return line;
+    }
+
+    /// <summary>Fund-dealing R32: the line of a settlement whose money is not booked on the account of the fund in its base
+    /// currency, <paramref name="accountId"/>.</summary>
+    public static FundValuationLine ForSettlement(DealingSettlement settlement, int accountId, FundLineFold fold)
+    {
+        ArgumentNullException.ThrowIfNull(settlement);
+        var line = New(
+            settlement.TenantId,
+            settlement.Direction == DealingDirection.Applications
+                ? FundValuationLineKind.ApplicationsReceivable
+                : FundValuationLineKind.RedemptionsPayable,
+            accountId, settlement.Currency, settlement.Amount, fold);
+        line.DealingSettlementId = settlement.Id;
         return line;
     }
 

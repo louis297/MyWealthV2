@@ -48,5 +48,13 @@ public enum TransactionSourceKind
 
     /// <summary>A <c>Fee</c> Transaction that collects an advisory fee charge; the source id is the advisory fee run's
     /// PublicId (advisory-fee-collection R10).</summary>
-    AdvisoryFeeRun = 12
+    AdvisoryFeeRun = 12,
+
+    /// <summary>The deal of an application or a redemption of units; the source id is the dealing instruction's PublicId
+    /// (fund-dealing R21).</summary>
+    DealingInstruction = 13,
+
+    /// <summary>The money of a dealing settlement on the account of the fund; the source id is the settlement's PublicId
+    /// (fund-dealing R27, R28).</summary>
+    DealingSettlement = 14
 }

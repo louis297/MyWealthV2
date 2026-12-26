@@ -138,6 +138,25 @@ public class TradeSettlementReceiptTests : TestBase
         (await TradeSettlementPaymentTests.SettlementAsync(settlement.Id)).Status.ShouldBe(TradeSettlementStatus.AwaitingReceipt);
     }
 
+    /// <summary>The money of a settlement is on no Account, so the platform has no deposit to reverse when the bank takes it
+    /// back.</summary>
+    [Test]
+    public async Task ARecallOfTheReceipt_IsLeftForAPerson()
+    {
+        var (_, clientMoney, settlement) = await ReceivingAsync();
+        var credit = BankFeedHttp.Feed.AddReceipt(clientMoney.AccountNumber, 990m, "USD", "w-S2", "SIMULATOR BROKER", "BRK-SIM-USD");
+        await BankFeedHttp.RunAsync();
+        var recall = BankFeedHttp.Feed.Add(clientMoney.AccountNumber, new BankFeedLine(
+            "fake-" + Guid.NewGuid().ToString("N"), DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Debit, 990m, "USD",
+            null, null, null, ReturnOf: credit.Id));
+
+        await BankFeedHttp.RunAsync();
+
+        var line = await BankFeedHttp.LineAsync(recall.Id!);
+        (line.Status, line.UnmatchedReason).ShouldBe((BankStatementLineStatus.Unmatched, (UnmatchedReason?)UnmatchedReason.RecallNotCovered));
+        (await TradeSettlementPaymentTests.SettlementAsync(settlement.Id)).Status.ShouldBe(TradeSettlementStatus.Completed);
+    }
+
     /// <summary>A sell of 10 at 99.00 settled in <c>w-S2</c>: the broker owes 990.00.</summary>
     internal static async Task<(OrderWorld World, ClientMoneyAccount ClientMoney, TradeSettlement Settlement)> ReceivingAsync()
     {

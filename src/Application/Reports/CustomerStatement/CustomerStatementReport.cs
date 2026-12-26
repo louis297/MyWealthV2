@@ -605,6 +605,10 @@ public static class CustomerStatementReport
                 case "StockIn" or "StockOut" when transaction.InKindTransfer is { } transfer:
                     return (transaction.Type == "StockIn" ? "Transfer in" : "Transfer out",
                         $"{(transaction.Type == "StockIn" ? "From" : "To")} {transfer.CounterpartyName}, account {transfer.CounterpartyAccount}, settled {transfer.SettlementDate}, custodian reference {transfer.CustodianReference}");
+                case "UnitIssue" or "UnitCancellation" when transaction.UnitDealing is { } deal:
+                    var symbol = transaction.Security.FirstOrDefault()?.Symbol;
+                    return (transaction.Type == "UnitIssue" ? "Units issued" : "Units redeemed",
+                        $"{Plain(deal.Units)} units of {deal.ManagedFundName} ({symbol}) at {Plain(deal.UnitPrice)}, pricing day {deal.PricingDay}");
                 case "Opening" or "OpeningHoldings" when transaction.Migration is { } migration:
                     return ("Opening balance", $"From {migration.PreviousProvider}, as at {migration.AsOfDate}");
                 case "CloseOut" when leg.Role == "Principal":

@@ -1,5 +1,6 @@
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Ledger;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -81,6 +82,15 @@ public class Transaction : BaseAuditableEntity
     /// <summary>Dividends R39: the dividend behind a <c>Dividend</c>, on the Transaction and its Reversal; null on every
     /// other Transaction.</summary>
     public TransactionDividendDetail? DividendDetail { get; private set; }
+
+    /// <summary>Fund-dealing R21: exactly one on a <c>UnitIssue</c> and on a <c>UnitCancellation</c>.</summary>
+    public TransactionUnitDealingDetail? UnitDealingDetail { get; private set; }
+
+    /// <summary>Fund-dealing R21: units of a managed fund issued or cancelled.</summary>
+    public bool IsUnitDeal => Type is TransactionType.UnitIssue or TransactionType.UnitCancellation;
+
+    /// <summary>Fund-dealing R21: the refusal of a reverse of an issue or a cancellation of units.</summary>
+    public const string UnitReverseMessage = "An issue or a cancellation of units is corrected by its fund.";
 
     /// <summary>
     /// Dividends R32–R40: the <c>Dividend</c> of one entitlement, on the Account in its currency. One <c>Principal</c>
@@ -901,6 +911,65 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>The memo of what a fund received for the applications of a pricing day (fund-dealing R28).</summary>
+    public const string DealingReceiptMemo = "Applications";
+
+    /// <summary>The memo of what a fund paid for the redemptions of a pricing day (fund-dealing R27).</summary>
+    public const string DealingPaymentMemo = "Redemptions";
+
+    /// <summary>
+    /// The money of an <c>Applications</c> settlement on the account of the fund (fund-dealing R28): one <c>TransferIn</c> cash
+    /// leg, source <c>DealingSettlement</c>, memo <see cref="DealingReceiptMemo"/> and the bank receipt detail.
+    /// </summary>
+    public static Transaction PostDealingReceipt(
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankReceipt receipt)
+    {
+        var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, 1, bookedAt, source);
+        transaction.BankReceiptDetail = TransactionBankReceiptDetail.Create(tenantId, receipt);
+        return transaction;
+    }
+
+    /// <summary>
+    /// The money of a <c>Redemptions</c> settlement on the account of the fund (fund-dealing R27): one <c>TransferOut</c> cash leg
+    /// of <c>−amount</c>, source <c>DealingSettlement</c>, memo <see cref="DealingPaymentMemo"/> and the payment detail.
+    /// </summary>
+    public static Transaction PostDealingPayment(
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment)
+    {
+        var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, -1, bookedAt, source);
+        transaction.PaymentDetail = TransactionPaymentDetail.Create(tenantId, payment);
+        return transaction;
+    }
+
+    private static Transaction PostDealingMoney(
+        int tenantId, int accountId, string accountCurrency, decimal amount, int sign, DateTimeOffset bookedAt, TransactionSource source)
+    {
+        if (amount <= 0m)
+        {
+            throw new DomainException("The money of a dealing settlement must be greater than zero.");
+        }
+
+        if (source.Kind != TransactionSourceKind.DealingSettlement)
+        {
+            throw new DomainException("The money of a dealing settlement comes from the settlement.");
+        }
+
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = sign > 0 ? TransactionType.TransferIn : TransactionType.TransferOut,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = sign > 0 ? DealingReceiptMemo : DealingPaymentMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(tenantId, accountId, sign * amount, Money.Create(0m, accountCurrency).Currency)]
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";
 
@@ -1513,6 +1582,96 @@ public class Transaction : BaseAuditableEntity
         return transaction;
     }
 
+    /// <summary>
+    /// A dealt application (fund-dealing R15, R20, R21): a <c>Principal</c> cash leg of <c>−amount</c> and a security leg of
+    /// <c>+units</c> of the unit Instrument, whose cost is the amount. Source <c>DealingInstruction</c>, the unit dealing
+    /// detail, no memo and no reference, no fee and no tax. <paramref name="bookedAt"/> is the platform time, never the
+    /// pricing day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        int tenantId,
+        int accountId,
+        string baseCurrency,
+        int instrumentId,
+        UnitDealing dealing,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        decimal currentCashSum)
+    {
+        if (amount <= 0m)
+        {
+            throw new DomainException("An issue of units is paid for.");
+        }
+
+        if (currentCashSum - amount < 0m)
+        {
+            throw new DomainException("Cash balance cannot become negative.");
+        }
+
+        var currency = Money.Create(0m, baseCurrency).Currency;
+        return Deal(
+            TransactionType.UnitIssue, tenantId, dealing, bookedAt, source,
+            [TransactionCashLeg.Create(tenantId, accountId, -amount, currency)],
+            TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, dealing.Units, amount, currency));
+    }
+
+    /// <summary>
+    /// A dealt redemption (fund-dealing R16, R20, R21): a security leg of <c>−units</c> that releases cost as a <c>Sell</c>
+    /// does, and a <c>Principal</c> cash leg of <c>+amount</c>, left out when the units are worth nothing. Otherwise as
+    /// <see cref="PostUnitIssue"/>.
+    /// </summary>
+    public static Transaction PostUnitCancellation(
+        int tenantId,
+        int accountId,
+        string baseCurrency,
+        int instrumentId,
+        UnitDealing dealing,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source,
+        decimal currentQuantity,
+        decimal currentCost)
+    {
+        if (amount < 0m)
+        {
+            throw new DomainException("A cancellation of units pays 0 or more.");
+        }
+
+        EnsureCanRelease(dealing.Units, currentQuantity);
+        var currency = Money.Create(0m, baseCurrency).Currency;
+        var released = AverageCost.Release(currentCost, dealing.Units, currentQuantity, HoldingWalk.CostDecimalPlaces);
+        return Deal(
+            TransactionType.UnitCancellation, tenantId, dealing, bookedAt, source,
+            amount == 0m ? [] : [TransactionCashLeg.Create(tenantId, accountId, amount, currency)],
+            TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, -dealing.Units, -released, currency));
+    }
+
+    private static Transaction Deal(
+        TransactionType type, int tenantId, UnitDealing dealing, DateTimeOffset bookedAt, TransactionSource source,
+        List<TransactionCashLeg> cashLegs, TransactionSecurityLeg unitLeg)
+    {
+        if (source.Kind != TransactionSourceKind.DealingInstruction)
+        {
+            throw new DomainException("Units are issued and cancelled by a dealing instruction.");
+        }
+
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = type,
+            BookedAt = bookedAt.ToUniversalTime(),
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = cashLegs,
+            SecurityLegs = [unitLeg],
+            UnitDealingDetail = TransactionUnitDealingDetail.Create(tenantId, dealing)
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
     public static Transaction PostSplit(
         int tenantId,
         int accountId,
@@ -1661,15 +1820,15 @@ public class Transaction : BaseAuditableEntity
     }
 
     /// <summary>
-    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c> or <c>StockOut</c> on one
-    /// holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
+    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c>, <c>StockOut</c> or
+    /// <c>UnitCancellation</c> on one holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
     /// </summary>
     public void RestateReleasedCost(int accountId, int instrumentId, decimal cost)
     {
         // R3: only a releasing leg whose Transaction is not reversed; a fact and a reversed pair stay as posted.
         if (!HoldingWalk.IsReleasing(Type))
         {
-            throw new DomainException("Only the cost of a Sell or a StockOut can be restated.");
+            throw new DomainException("Only the cost of a Sell, a StockOut or a UnitCancellation can be restated.");
         }
 
         if (ReversedByTransactionId is not null || ReversedBy is not null)
@@ -1718,6 +1877,11 @@ public class Transaction : BaseAuditableEntity
         if (Type == TransactionType.Adjustment)
         {
             throw new DomainException(AdjustmentReverseMessage);
+        }
+
+        if (IsUnitDeal)
+        {
+            throw new DomainException(UnitReverseMessage);
         }
 
         if (ReversedByTransactionId is not null || ReversedBy is not null)

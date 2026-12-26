@@ -25,6 +25,21 @@ public static class TradeDocuments
         }
 
         var keys = documents.Keys.SelectMany(id => new[] { KeyOf(id, Confirmation), KeyOf(id, Cancellation) }).ToList();
+        var newest = await NewestAsync(db, CustomerTradeConfirmationReportRequests.ReportCode, keys, cancellationToken);
+        foreach (var fillId in documents.Keys.ToList())
+        {
+            documents[fillId] = new TradeDocumentsDto(
+                newest.GetValueOrDefault(KeyOf(fillId, Confirmation)), newest.GetValueOrDefault(KeyOf(fillId, Cancellation)));
+        }
+
+        return documents;
+    }
+
+    /// <summary>The newest execution of the report <paramref name="reportCode"/> with each of <paramref name="keys"/>; a key without
+    /// one is missing.</summary>
+    internal static async Task<IReadOnlyDictionary<string, TradeDocumentDto>> NewestAsync(
+        IApplicationDbContext db, string reportCode, IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
+    {
         var rows = new List<(string Key, Guid ExecutionId, string Status, DateTimeOffset Created, int Id)>();
         // One query on the index of §6, in parts that stay below the parameter limit of a command.
         foreach (var part in keys.Chunk(1000))
@@ -32,30 +47,17 @@ public static class TradeDocuments
             var found = await db.ReportExecutions.AsNoTracking()
                 .Where(row => row.EventKey != null && part.Contains(row.EventKey)
                               && db.Reports.Any(report => report.Id == row.ReportId
-                                                          && report.Code == CustomerTradeConfirmationReportRequests.ReportCode))
+                                                          && report.Code == reportCode))
                 .Select(row => new { row.EventKey, row.PublicId, row.Status, row.Created, row.Id })
                 .ToListAsync(cancellationToken);
             rows.AddRange(found.Select(row => (row.EventKey!, row.PublicId, row.Status, row.Created, row.Id)));
         }
 
-        var newest = rows
+        return rows
             .GroupBy(row => row.Key, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.OrderByDescending(row => row.Created).ThenByDescending(row => row.Id).First(),
-                StringComparer.Ordinal);
-        foreach (var fillId in documents.Keys.ToList())
-        {
-            documents[fillId] = new TradeDocumentsDto(
-                Document(newest, KeyOf(fillId, Confirmation)), Document(newest, KeyOf(fillId, Cancellation)));
-        }
-
-        return documents;
+            .Select(group => group.OrderByDescending(row => row.Created).ThenByDescending(row => row.Id).First())
+            .ToDictionary(row => row.Key, row => new TradeDocumentDto(row.ExecutionId, row.Status), StringComparer.Ordinal);
     }
-
-    private static TradeDocumentDto? Document(
-        IReadOnlyDictionary<string, (string Key, Guid ExecutionId, string Status, DateTimeOffset Created, int Id)> newest, string key) =>
-        newest.TryGetValue(key, out var row) ? new TradeDocumentDto(row.ExecutionId, row.Status) : null;
 }
 
 /// <summary>Trade-confirmation R25: the confirmation and the cancellation notice of a fill; each null when there is none.</summary>

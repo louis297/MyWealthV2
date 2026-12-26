@@ -43,7 +43,8 @@ public static class BankReconciliationPdf
         ["MigrationNotPosted"] = "Received for a migration batch not posted yet",
         ["DividendsNotPosted"] = "Dividends received, not paid to customers yet",
         ["DividendDifference"] = "Dividends: difference between the custodian's payment and the customers' credits",
-        ["AdvisoryFees"] = "Advisory fees held in the trust account"
+        ["AdvisoryFees"] = "Advisory fees held in the trust account",
+        ["UnitDealingUnsettled"] = "Applications and redemptions waiting for their money"
     };
 
     private static readonly (string Class, string Heading)[] Classes =

@@ -42,5 +42,9 @@ public enum UnmatchedReason
 
     /// <summary>The bank's interest on a fund bank account in a currency in which the fund has no account (managed-funds
     /// R23).</summary>
-    NoFundAccount = 16
+    NoFundAccount = 16,
+
+    /// <summary>The reference names the account of a managed fund that has a unit: money comes into it by an application
+    /// (fund-dealing R34).</summary>
+    FundHasUnit = 17
 }

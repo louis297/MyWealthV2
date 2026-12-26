@@ -1,8 +1,18 @@
 namespace MyWealthV2.Domain.ManagedFunds;
 
-/// <summary>The four fields of a row of pricing settings (docs/features/fund-units.md R9).</summary>
+/// <summary>The fields of a row of pricing settings: the four of docs/features/fund-units.md R9, and the three of dealing
+/// (docs/features/fund-dealing.md R4), which have their starting values when they are not given.</summary>
 public sealed record UnitPricingTerms(PricingWeekdays PricingWeekdays, int PriceDecimals, int UnitDecimals, decimal PriceMoveLimitPercent)
 {
+    /// <summary>Fund-dealing R4: the time of day in UTC until which an instruction gets the price of a pricing day.</summary>
+    public TimeOnly CutOffTime { get; init; } = UnitPricingSettings.StartingCutOffTime;
+
+    /// <summary>Fund-dealing R4: the least amount of an application, in the base currency; 0 is no minimum.</summary>
+    public decimal MinimumApplicationAmount { get; init; }
+
+    /// <summary>Fund-dealing R4: the least units an account may keep after a redemption; 0 is no minimum.</summary>
+    public decimal MinimumHoldingUnits { get; init; }
+
     /// <summary>R9: the starting values, which a firm sets to its governing document.</summary>
     public static UnitPricingTerms Starting { get; } = new(
         PricingWeekdays.MondayToFriday,

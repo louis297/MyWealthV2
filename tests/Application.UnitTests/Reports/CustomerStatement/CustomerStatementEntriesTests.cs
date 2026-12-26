@@ -154,6 +154,27 @@ public class CustomerStatementEntriesTests
         SecurityTable(EverydayWith([dividend])).Rows.Single()[3].ShouldBe("Dividend reinvested");
     }
 
+    /// <summary>Fund-dealing R21: the cash leg and the unit leg of a deal say the same.</summary>
+    [TestCase("UnitIssue", 1, "Units issued")]
+    [TestCase("UnitCancellation", -1, "Units redeemed")]
+    public void ADealOfUnits_NamesTheFundThePriceAndThePricingDay_OnBothOfItsLegs(string type, int sign, string entry)
+    {
+        const string What = "9,245.5621 units of North Balanced Fund (NBF) at 1.0816, pricing day 2026-06-18";
+        var statement = EverydayWith([
+            Transaction(Other, Jun(20), type,
+                [Cash(N1, "Everyday", "Principal", -sign * 10_000.00m, "NZD")],
+                [Security(N1, "Everyday", Aaa, "NBF", "North Balanced Fund", sign * 9_245.5621m)],
+                unitDealing: new TransactionUnitDealingDto(
+                    Guid.Empty, "North Balanced Fund", Guid.Empty, "2026-06-18", 1.0816m, 9_245.5621m))
+        ]);
+
+        var (label, text, _) = FirstEntry(statement);
+
+        (label, text).ShouldBe((entry, What));
+        var row = SecurityTable(statement).Rows.Single();
+        (row[3], row[^1]).ShouldBe((entry, What));
+    }
+
     private static IEnumerable<TestCaseData> Entries()
     {
         yield return new TestCaseData(

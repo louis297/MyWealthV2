@@ -59,7 +59,8 @@ public sealed record ManagedFundSafekeepingAccountDto(
     Guid Id, string Currency, string CustodianName, string AccountName, string AccountNumber, bool IsActive);
 
 /// <summary>Fund-units R41: the unit of a fund. <c>HeldDate</c> is the day whose price is held, <c>LastPrice</c> the latest
-/// published price, and <c>UnitsOnIssue</c> the units over every line of the register.</summary>
+/// published price, and <c>UnitsOnIssue</c> the units over every line of the register. Fund-dealing R45: <c>DealtThrough</c> is
+/// the last day whose instructions are dealt, and <c>WaitingInstructions</c> how many wait for a price.</summary>
 public sealed record ManagedFundUnitDto(
     Guid InstrumentId,
     string Symbol,
@@ -67,6 +68,8 @@ public sealed record ManagedFundUnitDto(
     DateOnly? PricedThrough,
     DateOnly? HeldDate,
     UnitPriceOfDayDto? LastPrice,
-    decimal UnitsOnIssue);
+    decimal UnitsOnIssue,
+    DateOnly? DealtThrough,
+    int WaitingInstructions);
 
 public sealed record CreatedManagedFundDto(Guid Id);

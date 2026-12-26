@@ -116,3 +116,25 @@ public class TransactionExecutionDetailConfiguration : IEntityTypeConfiguration<
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+/// <summary>Fund dealing §6: the deal behind a <c>UnitIssue</c> or a <c>UnitCancellation</c> (script 0107).</summary>
+public class TransactionUnitDealingDetailConfiguration : IEntityTypeConfiguration<TransactionUnitDealingDetail>
+{
+    public void Configure(EntityTypeBuilder<TransactionUnitDealingDetail> builder)
+    {
+        builder.ToTable("TransactionUnitDealingDetails");
+        builder.HasKey(detail => detail.TransactionId);
+        builder.Property(detail => detail.TransactionId).ValueGeneratedNever();
+        builder.Property(detail => detail.PricingDay).HasColumnType("date").IsRequired();
+        builder.Property(detail => detail.UnitPrice).HasColumnType("decimal(18,8)").IsRequired();
+        builder.Property(detail => detail.Units).HasColumnType("decimal(18,8)").IsRequired();
+        builder.HasOne<ManagedFund>()
+            .WithMany()
+            .HasForeignKey(detail => detail.ManagedFundId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(detail => detail.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

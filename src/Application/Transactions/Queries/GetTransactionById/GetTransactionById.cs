@@ -34,6 +34,7 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
         }
 
         var executions = await TransactionExecutionDto.WithDocumentsAsync(db, legs.Execution, cancellationToken);
+        var unitDealings = await TransactionUnitDealingDto.WithDocumentsAsync(db, legs.UnitDealing, cancellationToken);
 
         Guid? originalPublicId = null;
         if (row.transaction.OriginalTransactionId is int originalId)
@@ -78,7 +79,8 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),
             InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.transaction.Id),
             Dividend = legs.Dividend.GetValueOrDefault(row.transaction.Id),
-            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id)
+            LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id),
+            UnitDealing = unitDealings.GetValueOrDefault(row.transaction.Id)
         };
     }
 }

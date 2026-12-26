@@ -32,7 +32,10 @@ public class CustodyRulesTests
             [TransactionType.FxConversion] = true,
             [TransactionType.Adjustment] = false,
             // Advisory fee collection R14: a fee is posted by the platform.
-            [TransactionType.Fee] = false
+            [TransactionType.Fee] = false,
+            // Fund-dealing R21: units are issued and cancelled by a dealing instruction.
+            [TransactionType.UnitIssue] = false,
+            [TransactionType.UnitCancellation] = false
         };
         var custodial = new Dictionary<TransactionType, bool>
         {
@@ -55,7 +58,10 @@ public class CustodyRulesTests
             [TransactionType.InternalTransfer] = true,
             [TransactionType.FxConversion] = true,
             [TransactionType.Adjustment] = true,
-            [TransactionType.Fee] = false
+            [TransactionType.Fee] = false,
+            // Fund-dealing R21: units are issued and cancelled by a dealing instruction.
+            [TransactionType.UnitIssue] = false,
+            [TransactionType.UnitCancellation] = false
         };
 
         external.Count.ShouldBe(Enum.GetValues<TransactionType>().Length);

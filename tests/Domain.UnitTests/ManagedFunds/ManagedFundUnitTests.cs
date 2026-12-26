@@ -123,6 +123,7 @@ public class ManagedFundUnitTests
 
         fund.MarkPriced(Start);
         fund.WaitsForPrice.ShouldBeFalse();
+        fund.MarkDealt(Start);
         fund.MarkValued(Start.AddDays(1));
         fund.ValuedThrough.ShouldBe(Start.AddDays(1));
     }

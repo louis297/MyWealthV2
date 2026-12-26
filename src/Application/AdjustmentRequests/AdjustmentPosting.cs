@@ -160,7 +160,7 @@ internal static class AdjustmentPosting
 
     /// <summary>Posting R9, withdrawals R36, orders R39, advisory-fee-collection R17: the cash <c>SUM</c> after the
     /// adjustment is not negative and, when the adjustment lowers the cash by <paramref name="change"/>, covers the cash
-    /// reserved for withdrawals and orders and the unpaid advisory fee.</summary>
+    /// reserved for withdrawals, orders and applications and the unpaid advisory fee.</summary>
     public static async Task EnsureCashAfterAsync(
         IApplicationDbContext db,
         ICurrencyCatalog catalog,

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Data;
 
@@ -80,6 +81,22 @@ internal static class PostedBeforeTheEntryCheck
         await SaveAsync(db, transaction);
         await SyncHoldingAsync(db, account.TenantId, account.Id, instrument.Id, quote);
         return transaction.PublicId;
+    }
+
+    /// <summary>Units of a managed fund issued to an Account whose deposit of the same day pays for them, at a price of 1
+    /// (docs/features/fund-dealing.md R21). Returns the id of the Transaction.</summary>
+    public static async Task<int> InsertUnitIssueAsync(Guid accountId, Instrument unit, DateOnly pricingDay, decimal units, string bookedAt)
+    {
+        await InsertCashAsync(accountId, "TransferIn", units, bookedAt);
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var account = await db.Accounts.IgnoreQueryFilters().SingleAsync(row => row.PublicId == accountId);
+        var transaction = Transaction.PostUnitIssue(
+            account.TenantId, account.Id, account.Currency.Trim(), unit.Id, new UnitDealing(unit.ManagedFundId!.Value, pricingDay, 1m, units),
+            units, DateTimeOffset.Parse(bookedAt), TransactionSource.DealingInstruction(Guid.NewGuid()), await CashAsync(db, account.Id));
+        await SaveAsync(db, transaction);
+        await SyncHoldingAsync(db, account.TenantId, account.Id, unit.Id, account.Currency.Trim());
+        return transaction.Id;
     }
 
     private static async Task<decimal> CashAsync(ApplicationDbContext db, int accountId) =>

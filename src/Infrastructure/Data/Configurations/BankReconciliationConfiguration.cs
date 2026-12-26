@@ -20,7 +20,7 @@ public class BankReconciliationConfiguration : IEntityTypeConfiguration<BankReco
                      nameof(BankReconciliation.Difference), nameof(BankReconciliation.BreakTotal),
                      nameof(BankReconciliation.TimingTotal), nameof(BankReconciliation.KnownTotal),
                      nameof(BankReconciliation.ReservedCash), nameof(BankReconciliation.PaymentsInFlightAmount),
-                     nameof(BankReconciliation.OpenSettlementsAmount)
+                     nameof(BankReconciliation.OpenSettlementsAmount), nameof(BankReconciliation.OpenDealingSettlementsAmount)
                  })
         {
             builder.Property(amount).HasColumnType("decimal(18,4)");

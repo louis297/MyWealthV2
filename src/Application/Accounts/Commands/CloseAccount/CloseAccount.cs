@@ -5,7 +5,9 @@ using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -73,11 +75,45 @@ public class CloseAccountCommandHandler(IApplicationDbContext db, ICurrentUser c
             if (account.IsFundAccount)
             {
                 await EnsureNothingWaitsAsync(account.Id, token);
+                await EnsureNobodyHasAPartAsync(account, token);
             }
 
             account.Close();
             await db.SaveChangesAsync(token);
         }, cancellationToken);
+    }
+
+    /// <summary>Fund-dealing R36: the account in the base currency of the fund takes and pays the money of its unit holders.</summary>
+    private async Task EnsureNobodyHasAPartAsync(Account account, CancellationToken cancellationToken)
+    {
+        var fund = await db.ManagedFunds.AsNoTracking().SingleAsync(row => row.Id == account.ManagedFundId, cancellationToken);
+        if (fund.BaseCurrency.Trim() != account.Currency.Trim())
+        {
+            return;
+        }
+
+        var unitsOnIssue = await db.UnitRegisterLines
+            .Where(row => row.ManagedFundId == fund.Id)
+            .SumAsync(row => row.Kind == UnitRegisterLineKind.Issue ? row.Units : -row.Units, cancellationToken);
+        if (unitsOnIssue != 0m)
+        {
+            throw StaysOpen("the fund has units on issue");
+        }
+
+        if (await db.DealingInstructions.AnyAsync(
+                row => row.ManagedFundId == fund.Id && row.Status == DealingInstructionStatus.Waiting, cancellationToken))
+        {
+            throw StaysOpen("an application or a redemption of the fund waits");
+        }
+
+        if (await db.DealingSettlements.AnyAsync(
+                row => row.ManagedFundId == fund.Id && row.Status != DealingSettlementStatus.Completed, cancellationToken))
+        {
+            throw StaysOpen("a dealing settlement of the fund is not completed");
+        }
+
+        static ValidationException StaysOpen(string reason) =>
+            new([new ValidationFailure(string.Empty, $"Cannot close an account while {reason}.")]);
     }
 
     /// <summary>Managed-funds R14: a fund account with a live order or a <c>Pending</c> entitlement stays Open.</summary>

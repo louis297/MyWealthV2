@@ -5,6 +5,7 @@ using MyWealthV2.Application.AdviceReviews;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.Rebalances;
 using MyWealthV2.Domain.AdviceRecords;
 using MyWealthV2.Domain.Entities;
@@ -161,6 +162,12 @@ public class AssignPortfolioCommandHandler(
         if (await Orders.OrderReservations.HasLiveOrderAsync(db, account.Id, cancellationToken))
         {
             throw NotEligible("Cancel the account's open orders before assigning a portfolio.");
+        }
+
+        // Fund-dealing R36: a rebalance would try to sell units, which no order can sell.
+        if (await DealingReservations.HasUnitsOrApplicationAsync(db, account.Id, cancellationToken))
+        {
+            throw NotEligible("An account that holds units of a managed fund cannot follow a portfolio.");
         }
 
         // In-kind-transfers R24: a transfer changes holdings outside the model, so the two never share an account.

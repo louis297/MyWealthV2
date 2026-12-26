@@ -101,7 +101,7 @@ public class BankReturnsSchemaTests
             {InsertLine("w-L1")}
             DECLARE @line int = SCOPE_IDENTITY();
             {InsertPayment(1, "NULL", "@line", 0)}
-            UPDATE [OutgoingPayments] SET [Kind] = 3 WHERE [Id] = SCOPE_IDENTITY();
+            UPDATE [OutgoingPayments] SET [Kind] = 4 WHERE [Id] = SCOPE_IDENTITY();
             """));
 
         exception.Number.ShouldBe(547);
@@ -184,8 +184,8 @@ public class BankReturnsSchemaTests
     }
 
     [TestCase("[Status]", "7", "CK_BankStatementLines_Status")]
-    [TestCase("[UnmatchedReason]", "17", "CK_BankStatementLines_UnmatchedReason")]
-    [TestCase("[MatchMethod]", "9", "CK_BankStatementLines_MatchMethod")]
+    [TestCase("[UnmatchedReason]", "18", "CK_BankStatementLines_UnmatchedReason")]
+    [TestCase("[MatchMethod]", "10", "CK_BankStatementLines_MatchMethod")]
     public async Task StatementLineValueOutsideItsWidenedCheck_IsRejected(string column, string value, string check)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""

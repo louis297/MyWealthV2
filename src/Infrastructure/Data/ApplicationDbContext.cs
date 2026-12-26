@@ -135,6 +135,12 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<MyWealthV2.Domain.ManagedFunds.UnitPrice> UnitPrices => Set<MyWealthV2.Domain.ManagedFunds.UnitPrice>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.DealingInstruction> DealingInstructions =>
+        Set<MyWealthV2.Domain.ManagedFunds.DealingInstruction>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.DealingSettlement> DealingSettlements =>
+        Set<MyWealthV2.Domain.ManagedFunds.DealingSettlement>();
+
     public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();
@@ -251,6 +257,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<TransactionCorporateActionDetail> TransactionCorporateActionDetails => Set<TransactionCorporateActionDetail>();
 
     public DbSet<TransactionDividendDetail> TransactionDividendDetails => Set<TransactionDividendDetail>();
+
+    public DbSet<TransactionUnitDealingDetail> TransactionUnitDealingDetails => Set<TransactionUnitDealingDetail>();
 
     public DbSet<TransactionExecutionDetail> TransactionExecutionDetails => Set<TransactionExecutionDetail>();
 

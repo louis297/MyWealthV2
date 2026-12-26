@@ -62,6 +62,12 @@ public class BankReconciliation : BaseAuditableEntity
 
     public decimal OpenSettlementsAmount { get; private set; }
 
+    /// <summary>Fund-dealing R35: the dealing settlements of the account that are not <c>Completed</c> at the run, as
+    /// information.</summary>
+    public int OpenDealingSettlementsCount { get; private set; }
+
+    public decimal OpenDealingSettlementsAmount { get; private set; }
+
     public int PaymentsInFlightCount { get; private set; }
 
     public decimal PaymentsInFlightAmount { get; private set; }
@@ -103,6 +109,8 @@ public class BankReconciliation : BaseAuditableEntity
             ReservedCash = inputs.ReservedCash,
             OpenSettlementsCount = inputs.OpenSettlementsCount,
             OpenSettlementsAmount = inputs.OpenSettlementsAmount,
+            OpenDealingSettlementsCount = inputs.OpenDealingSettlementsCount,
+            OpenDealingSettlementsAmount = inputs.OpenDealingSettlementsAmount,
             PaymentsInFlightCount = inputs.PaymentsInFlightCount,
             PaymentsInFlightAmount = inputs.PaymentsInFlightAmount,
             FeedLastSucceededAt = inputs.FeedLastSucceededAt,
@@ -149,6 +157,9 @@ public class BankReconciliation : BaseAuditableEntity
         // Advisory-fee-collection R31: the advisory fees collected and still in the trust account.
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.AdvisoryFees, -inputs.AdvisoryFees, inputs.AdvisoryFeesCount);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.UnbookedFills, inputs.UnbookedFills, inputs.UnbookedFillsCount);
+        // Fund-dealing R35: deals whose money the bank has not moved on this account yet.
+        AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.UnitDealingUnsettled, -inputs.UnsettledUnitDeals,
+            inputs.UnsettledUnitDealsCount);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.OpeningBalance, opening);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.StatementDifference,
             bank - opening - inputs.StatementLinesTotal);

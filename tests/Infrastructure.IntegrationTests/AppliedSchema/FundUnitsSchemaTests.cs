@@ -46,8 +46,10 @@ public class FundUnitsSchemaTests
             "FK_UnitPricingSettings_ManagedFunds_TenantId_ManagedFundId",
             "FK_UnitPricingSettings_Tenants_TenantId",
             "FK_UnitRegisterLines_Accounts_TenantId_AccountId",
+            "FK_UnitRegisterLines_DealingInstructions_TenantId_DealingInstructionId",
             "FK_UnitRegisterLines_ManagedFunds_TenantId_ManagedFundId",
-            "FK_UnitRegisterLines_Tenants_TenantId"
+            "FK_UnitRegisterLines_Tenants_TenantId",
+            "FK_UnitRegisterLines_Transactions_TenantId_TransactionId"
         }));
     }
 
@@ -145,7 +147,7 @@ public class FundUnitsSchemaTests
     [TestCase("[UnitsOnIssue] = -1", "CK_UnitPrices_UnitsOnIssue")]
     [TestCase("[PreviousPrice] = NULL", "CK_UnitPrices_Previous")]
     [TestCase("[HoldReasons] = 0", "CK_UnitPrices_HoldReasons")]
-    [TestCase("[HoldReasons] = 16", "CK_UnitPrices_HoldReasons")]
+    [TestCase("[HoldReasons] = 32", "CK_UnitPrices_HoldReasons")]
     [TestCase("[Price] = 1.0067", "CK_UnitPrices_Price")]
     [TestCase("[PublishedAt] = SYSDATETIMEOFFSET()", "CK_UnitPrices_Price")]
     [TestCase("[Status] = 1", "CK_UnitPrices_Price")]
@@ -302,10 +304,17 @@ public class FundUnitsSchemaTests
 
         """;
 
+    /// <summary>A line of the register, with the instruction it names (script 0107).</summary>
     private static string RegisterLine(int kind = 0, string units = "40000") => $"""
 
-        INSERT INTO [UnitRegisterLines] ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt])
-        VALUES (NEWID(), @a_tenant, @fund, @a_brokerage, '2027-02-01', {kind}, {units}, SYSDATETIMEOFFSET());
+        INSERT INTO [DealingInstructions]
+            ([PublicId], [TenantId], [ManagedFundId], [AccountId], [Kind], [RequestedAmount], [PricingDay], [FirstPricingDay], [CutOffAt], [Status],
+             [EnteredByUserId], [EnteredAt], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, @fund, @a_brokerage, 0, 1, '2027-02-01', '2027-02-01', '2027-02-02T02:00:00Z', 0, @a_adviser,
+                SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+        INSERT INTO [UnitRegisterLines]
+            ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt], [Reason], [DealingInstructionId], [TransactionId])
+        VALUES (NEWID(), @a_tenant, @fund, @a_brokerage, '2027-02-01', {kind}, {units}, SYSDATETIMEOFFSET(), 0, SCOPE_IDENTITY(), @a_buy);
 
         """;
 

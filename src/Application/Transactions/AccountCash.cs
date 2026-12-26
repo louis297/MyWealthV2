@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -6,9 +7,10 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Withdrawals R35, orders R39, advisory-fee-collection R15, R16: an Account's cash balance, the cash reserved for its
-/// open withdrawals and its live buy orders, its unpaid advisory fee, and what is available. Writes read it under the Account lock (R22, R36). An order stores what it
-/// reserves now, 0 when it is not live, so the orders' part is a plain sum.
+/// Withdrawals R35, orders R39, fund-dealing R9, advisory-fee-collection R15, R16: an Account's cash balance, the cash
+/// reserved for its open withdrawals, its live buy orders and its waiting applications, its unpaid advisory fee, and what is
+/// available. Writes read it under the Account lock (R22, R36). An order stores what it reserves now, 0 when it is not live,
+/// so the orders' part is a plain sum.
 /// </summary>
 internal static class AccountCash
 {
@@ -26,7 +28,7 @@ internal static class AccountCash
         var orders = await db.Orders
             .Where(row => row.AccountId == accountId)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        return withdrawals + orders;
+        return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Orders R36: the reserved cash of the Account without what <paramref name="orderId"/> reserves, for a
@@ -43,7 +45,7 @@ internal static class AccountCash
         var orders = await db.Orders
             .Where(row => row.AccountId == accountId && row.Id != orderId)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        return withdrawals + orders;
+        return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Advisory-fee-collection R16: the cash balance minus reserved cash minus the unpaid advisory fee; it may
@@ -81,8 +83,9 @@ internal static class AccountCash
                 .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
 
     /// <summary>
-    /// Orders R44: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled, of the
-    /// fill's net cash on the Account when that is above 0. The cash of an unsettled buy is not netted against it.
+    /// Orders R44, fund-dealing R30: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled,
+    /// of the fill's net cash on the Account when that is above 0, and the money of its redemptions that the fund's payment has not
+    /// brought yet. The cash of an unsettled buy is not netted against it.
     /// </summary>
     public static async Task<decimal> UnsettledAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
         (await UnsettledAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);
@@ -91,23 +94,34 @@ internal static class AccountCash
     public static async Task<Dictionary<int, decimal>> UnsettledAsync(
         IApplicationDbContext db,
         IReadOnlyCollection<int> accountIds,
-        CancellationToken cancellationToken) =>
-        accountIds.Count == 0
-            ? []
-            : await (
-                    from fill in db.OrderFills.AsNoTracking()
-                    join order in db.Orders.AsNoTracking() on fill.OrderId equals order.Id
-                    where accountIds.Contains(order.AccountId)
-                          && order.Side == OrderSide.Sell
-                          // Trade-settlement R33: a broken sell that could not be reversed still counts.
-                          && (fill.Status == OrderFillStatus.Posted
-                              || (fill.Status == OrderFillStatus.Broken && fill.BreakOutcome == FillBreakOutcome.NotApplied))
-                          && fill.SettledAt == null
-                          && fill.NetCash > 0
-                    group fill by order.AccountId
-                    into grouped
-                    select new { AccountId = grouped.Key, Sum = grouped.Sum(fill => fill.NetCash!.Value) })
+        CancellationToken cancellationToken)
+    {
+        if (accountIds.Count == 0)
+        {
+            return [];
+        }
+
+        var unsettled = await (
+                from fill in db.OrderFills.AsNoTracking()
+                join order in db.Orders.AsNoTracking() on fill.OrderId equals order.Id
+                where accountIds.Contains(order.AccountId)
+                      && order.Side == OrderSide.Sell
+                      // Trade-settlement R33: a broken sell that could not be reversed still counts.
+                      && (fill.Status == OrderFillStatus.Posted
+                          || (fill.Status == OrderFillStatus.Broken && fill.BreakOutcome == FillBreakOutcome.NotApplied))
+                      && fill.SettledAt == null
+                      && fill.NetCash > 0
+                group fill by order.AccountId
+                into grouped
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(fill => fill.NetCash!.Value) })
                 .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
+        foreach (var (accountId, amount) in await DealingReservations.UnsettledAsync(db, accountIds, cancellationToken))
+        {
+            unsettled[accountId] = unsettled.GetValueOrDefault(accountId) + amount;
+        }
+
+        return unsettled;
+    }
 
     /// <summary>Reserved cash of each Account in <paramref name="accountIds"/>; an Account without one is missing.</summary>
     public static async Task<Dictionary<int, decimal>> ReservedAsync(
@@ -133,6 +147,11 @@ internal static class AccountCash
         foreach (var order in orders)
         {
             reserved[order.AccountId] = reserved.GetValueOrDefault(order.AccountId) + order.Sum;
+        }
+
+        foreach (var (accountId, amount) in await DealingReservations.CashAsync(db, accountIds, cancellationToken))
+        {
+            reserved[accountId] = reserved.GetValueOrDefault(accountId) + amount;
         }
 
         return reserved;
