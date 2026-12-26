@@ -31,7 +31,7 @@ internal static class DealingReservations
             .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.Amount!.Value) })
             .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
 
-    /// <summary>R9, R25: the reserved cash of an Account.</summary>
+    /// <summary>R9, R25, fund-charges R26: the reserved cash of an Account.</summary>
     public static async Task<decimal> CashAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
         (await CashAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);
 
@@ -57,6 +57,22 @@ internal static class DealingReservations
                 select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.Amount) })
             .ToListAsync(cancellationToken);
         foreach (var row in owed)
+        {
+            reserved[row.AccountId] = reserved.GetValueOrDefault(row.AccountId) + row.Sum;
+        }
+
+        // Fund-charges R26: only a payment that was started, until its Fee is posted.
+        var charges = await (
+                from payment in db.FundChargePayments.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { FundId = (int?)payment.ManagedFundId, payment.Currency }
+                    equals new { FundId = account.ManagedFundId, account.Currency }
+                where accountIds.Contains(account.Id) && payment.Status == FundChargePaymentStatus.AwaitingPayment
+                group payment by account.Id
+                into grouped
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.Amount) })
+            .ToListAsync(cancellationToken);
+        foreach (var row in charges)
         {
             reserved[row.AccountId] = reserved.GetValueOrDefault(row.AccountId) + row.Sum;
         }

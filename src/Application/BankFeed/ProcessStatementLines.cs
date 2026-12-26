@@ -78,12 +78,14 @@ public sealed class ProcessStatementLines(
 
         var payouts = new BankPayouts(db, time, catalog, flowBookedAt, logger);
         var dealings = new BankDealings(db, time, flowBookedAt);
+        var charges = new BankFundCharges(db, time, flowBookedAt);
         if (line.Direction == BankLineDirection.Debit)
         {
             if (await payouts.ProcessDebitAsync(line, cancellationToken)
                 || await new BankReturns(db, time).ProcessReturnPaidAsync(line, cancellationToken)
                 || await new BankSettlements(db, time).ProcessPaidAsync(line, cancellationToken)
-                || await dealings.ProcessPaidAsync(line, cancellationToken))
+                || await dealings.ProcessPaidAsync(line, cancellationToken)
+                || await charges.ProcessPaidAsync(line, cancellationToken))
             {
                 return;
             }
@@ -105,7 +107,8 @@ public sealed class ProcessStatementLines(
             // R8: a credit that takes back a line other than a payment is a receipt again, for a person to place.
             if (!await payouts.ProcessReturnAsync(line, cancellationToken)
                 && !await new BankSettlements(db, time).ProcessReturnAsync(line, cancellationToken)
-                && !await dealings.ProcessReturnAsync(line, cancellationToken))
+                && !await dealings.ProcessReturnAsync(line, cancellationToken)
+                && !await charges.ProcessReturnAsync(line, cancellationToken))
             {
                 line.MarkUnknown(UnmatchedReason.UnknownReturn);
                 await db.SaveChangesAsync(cancellationToken);

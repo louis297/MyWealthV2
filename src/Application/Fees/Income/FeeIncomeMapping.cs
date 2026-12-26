@@ -17,7 +17,7 @@ public static class FeeIncomeMapping
             read.From,
             read.To,
             read.DayCount,
-            Amounts(read.Amounts),
+            FirmAmounts(read),
             read.Currencies.Select(row => new FeeIncomeCurrencyDto(
                     row.Currency, row.Accrued, row.UnpaidAtStart, row.Billed, row.Collected, row.Waived, row.UnpaidAtEnd, row.TradeFees,
                     row.Taken, row.CollectedToDate, row.TradeFeesToDate, row.TakenToDate, Rate(row.StartRate), Rate(row.EndRate)))
@@ -27,7 +27,20 @@ public static class FeeIncomeMapping
             read.Charges.Select(row => new FeeIncomeMonthDto(row.Month, row.Currency, row.Count, row.Billed, row.Collected, row.Waived, row.Unpaid))
                 .ToList(),
             read.NotAccruedAccounts,
-            read.IncompleteAccruals);
+            read.IncompleteAccruals,
+            read.ManagedFunds.Funds.Select(fund => new FeeIncomeManagedFundDto(
+                    fund.ManagedFundId, fund.Name, fund.Currency, fund.PayableAtStart, fund.Accrued, fund.Paid, fund.PayableAtEnd))
+                .ToList(),
+            read.ManagedFunds.NotAccrued,
+            read.ManagedFunds.IncompleteAccruals);
+    }
+
+    private static FeeIncomeFirmAmountsDto FirmAmounts(FeeIncomeRead read)
+    {
+        var amounts = read.Amounts;
+        return new FeeIncomeFirmAmountsDto(
+            amounts.Accrued, amounts.UnpaidAtStart, amounts.Billed, amounts.Collected, amounts.Waived, amounts.UnpaidAtEnd, amounts.TradeFees,
+            amounts.Taken, read.ManagedFunds.Accrued, read.ManagedFunds.Paid);
     }
 
     private static FeeIncomeAmountsDto Amounts(FeeIncomeAmounts amounts) => new(

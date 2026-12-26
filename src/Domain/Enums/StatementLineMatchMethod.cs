@@ -26,5 +26,8 @@ public enum StatementLineMatchMethod
 
     /// <summary>The money of a dealing settlement, paid or received by a bank account of the Customers or of a managed fund
     /// (fund-dealing R27, R28).</summary>
-    DealingSettlement = 9
+    DealingSettlement = 9,
+
+    /// <summary>A fund charge that a bank account of a managed fund paid to the firm (fund-charges R28).</summary>
+    FundCharge = 10
 }

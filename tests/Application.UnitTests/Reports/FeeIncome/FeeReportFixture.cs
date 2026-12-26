@@ -76,6 +76,20 @@ internal static class FeeReportFixture
         }
     }
 
+    /// <summary>The read of §8.1 with the two funds of a firm: that of fund-charges §1.1, and one in USD that paid nothing.</summary>
+    public static FeeIncomeRead WithFunds => Example with
+    {
+        ManagedFunds = new FeeIncomeManagedFunds(
+            1_013.23698630m,
+            930.24m,
+            [
+                new FeeIncomeManagedFund(Guid.NewGuid(), "North Balanced Fund", "NZD", 29.98630137m, 930.23698630m, 930.24m, 29.98328767m),
+                new FeeIncomeManagedFund(Guid.NewGuid(), "North Growth Fund", "USD", 0m, 50m, 0m, 50m)
+            ],
+            0,
+            0)
+    };
+
     public static FeeIncomeContent Build(FeeIncomeRead? read = null) =>
         FeeIncomeReport.Build(read ?? Example, Names, Snapshot, GeneratedAt, ReadAt);
 }

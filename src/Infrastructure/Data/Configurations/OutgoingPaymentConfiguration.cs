@@ -40,6 +40,11 @@ public class OutgoingPaymentConfiguration : IEntityTypeConfiguration<OutgoingPay
             .HasForeignKey(row => row.DealingSettlementId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FundChargePayment>()
+            .WithMany()
+            .HasForeignKey(row => row.FundChargePaymentId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(row => row.Currency)

@@ -57,6 +57,9 @@ public sealed class StatementLineDto
     /// <summary>The dealing settlement whose money the line carries, or null (fund-dealing R45).</summary>
     public Guid? DealingSettlementId { get; init; }
 
+    /// <summary>The fund charge payment that the line paid or brought back, or null (fund-charges R40).</summary>
+    public Guid? FundChargePaymentId { get; init; }
+
     /// <summary>Migration-batches R30: the batch the line funds, else null.</summary>
     public Guid? MigrationBatchId { get; init; }
 

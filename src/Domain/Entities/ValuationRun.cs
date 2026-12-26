@@ -65,6 +65,9 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-dealing R17, R22: those that it rejected.</summary>
     public int InstructionsRejected { get; private set; }
 
+    /// <summary>Fund-charges R24: the payments of a management fee that the run stored.</summary>
+    public int FundChargePayments { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
@@ -112,7 +115,8 @@ public class ValuationRun : BaseAuditableEntity
             || counts.UnitPricesPublished < 0 || counts.UnitPricesHeld < 0
             || counts.UnitPricesPublished + counts.UnitPricesHeld > counts.FundDaysValued
             || counts.InstructionsDealt < 0 || counts.InstructionsRejected < 0
-            || (counts.FundsProcessed == 0 && counts.InstructionsDealt + counts.InstructionsRejected > 0))
+            || (counts.FundsProcessed == 0 && counts.InstructionsDealt + counts.InstructionsRejected > 0)
+            || counts.FundChargePayments < 0)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -131,6 +135,7 @@ public class ValuationRun : BaseAuditableEntity
         UnitPricesHeld = counts.UnitPricesHeld;
         InstructionsDealt = counts.InstructionsDealt;
         InstructionsRejected = counts.InstructionsRejected;
+        FundChargePayments = counts.FundChargePayments;
         CompletedAt = completedAt;
     }
 }

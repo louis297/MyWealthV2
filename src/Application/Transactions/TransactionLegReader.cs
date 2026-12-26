@@ -57,6 +57,27 @@ internal static class TransactionLegReader
                 detail.Currency
             }).ToDictionaryAsync(row => row.CashLegId, cancellationToken);
 
+        // Fund-charges R40: the Reversal has a fee detail of its own, which names the same payment.
+        var chargeRows = await (
+                from detail in db.TransactionFeeDetails.AsNoTracking()
+                join payment in db.FundChargePayments.AsNoTracking() on detail.FundChargePaymentId equals payment.Id
+                join fund in db.ManagedFunds.AsNoTracking() on payment.ManagedFundId equals fund.Id
+                join expense in db.FundExpenses.AsNoTracking() on payment.FundExpenseId equals expense.Id into expenses
+                from expense in expenses.DefaultIfEmpty()
+                where transactionIds.Contains(detail.TransactionId)
+                select new
+                {
+                    detail.TransactionId,
+                    FundId = fund.PublicId,
+                    FundName = fund.Name,
+                    payment.PublicId,
+                    payment.Kind,
+                    ExpenseName = expense == null ? null : expense.Name,
+                    payment.PeriodFrom,
+                    payment.PeriodTo
+                })
+            .ToListAsync(cancellationToken);
+
         var taxRows = await db.TransactionTaxDetails.AsNoTracking()
             .Where(detail => transactionIds.Contains(detail.TransactionId))
             .Select(detail => new
@@ -351,6 +372,11 @@ internal static class TransactionLegReader
                         Days = group.First().ChargeDays,
                         ChargeAmount = group.First().ChargeAmount
                     }),
+            chargeRows.ToDictionary(
+                row => row.TransactionId,
+                row => new TransactionFundChargeDto(
+                    row.FundId, row.FundName, row.PublicId, row.Kind.ToString(), row.ExpenseName,
+                    row.PeriodFrom.ToString("yyyy-MM-dd"), row.PeriodTo.ToString("yyyy-MM-dd"))),
             interestRows.ToDictionary(
                 row => row.TransactionId,
                 row => new TransactionInterestDto
@@ -430,6 +456,7 @@ internal sealed record TransactionLegs(
     IReadOnlyDictionary<int, TransactionBankReceiptDto> BankReceipt,
     IReadOnlyDictionary<int, TransactionPaymentDto> Payment,
     IReadOnlyDictionary<int, TransactionAdvisoryFeeDto> AdvisoryFee,
+    IReadOnlyDictionary<int, TransactionFundChargeDto> FundCharge,
     IReadOnlyDictionary<int, TransactionInterestDto> Interest,
     IReadOnlyDictionary<int, TransactionCorporateActionDto> CorporateAction,
     IReadOnlyDictionary<int, TransactionExecutionDto> Execution,

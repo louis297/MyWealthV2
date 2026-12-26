@@ -56,7 +56,7 @@ public class FundValuation
             throw new DomainException("A fund valuation counts lines of its own tenant only.");
         }
 
-        var assets = Total(lines, FundValuationLineSide.Asset);
+        var assets = AssetsOf(lines);
         var liabilities = Total(lines, FundValuationLineSide.Liability);
         var incomplete = lines.Count(line => line.IsIncomplete);
         var valuation = new FundValuation
@@ -76,6 +76,10 @@ public class FundValuation
         valuation._lines.AddRange(lines);
         return valuation;
     }
+
+    /// <summary>Fund-charges R13: the assets of <paramref name="lines"/>, which the charges of the day are worked out on before
+    /// their own lines exist.</summary>
+    public static decimal AssetsOf(IEnumerable<FundValuationLine> lines) => Total(lines, FundValuationLineSide.Asset);
 
     private static decimal Total(IEnumerable<FundValuationLine> lines, FundValuationLineSide side) =>
         lines.Where(line => line.Side == side && line.Status == FundValuationLineStatus.Counted).Sum(line => line.Value!.Value);
@@ -101,8 +105,9 @@ public class FundValuationLine
 
     public FundValuationLineKind Kind { get; private set; }
 
-    /// <summary>The fund account the line is about.</summary>
-    public int AccountId { get; private set; }
+    /// <summary>The fund account the line is about; none for a charge of the fund, which is on no account until it is paid
+    /// (fund-charges R19).</summary>
+    public int? AccountId { get; private set; }
 
     /// <summary>The stored valuation an <see cref="FundValuationLineKind.Account"/> line read.</summary>
     public long? StoredValuationId { get; private set; }
@@ -113,6 +118,9 @@ public class FundValuationLine
     /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/> or a
     /// <see cref="FundValuationLineKind.RedemptionsPayable"/> line read.</summary>
     public int? DealingSettlementId { get; private set; }
+
+    /// <summary>The expense of an <see cref="FundValuationLineKind.ExpensePayable"/> line.</summary>
+    public int? FundExpenseId { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -138,7 +146,8 @@ public class FundValuationLine
     {
         FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable
             or FundValuationLineKind.ApplicationsReceivable => FundValuationLineSide.Asset,
-        FundValuationLineKind.RedemptionsPayable => FundValuationLineSide.Liability,
+        FundValuationLineKind.RedemptionsPayable or FundValuationLineKind.ManagementFeePayable
+            or FundValuationLineKind.ExpensePayable => FundValuationLineSide.Liability,
         _ => throw new DomainException("Unknown fund valuation line kind.")
     };
 
@@ -178,8 +187,37 @@ public class FundValuationLine
         return line;
     }
 
+    /// <summary>Fund-charges R18, R19: the management fee that <paramref name="fund"/> has accrued and not paid,
+    /// <paramref name="payable"/>, in its base currency. <c>null</c> when it is 0.</summary>
+    public static FundValuationLine? ForManagementFee(ManagedFund fund, decimal payable)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        return Payable(fund.TenantId, FundValuationLineKind.ManagementFeePayable, fund.BaseCurrency, payable);
+    }
+
+    /// <summary>Fund-charges R18, R19: what <paramref name="expense"/> has accrued and not been paid; see
+    /// <see cref="ForManagementFee"/>.</summary>
+    public static FundValuationLine? ForExpense(FundExpense expense, decimal payable)
+    {
+        ArgumentNullException.ThrowIfNull(expense);
+        var line = Payable(expense.TenantId, FundValuationLineKind.ExpensePayable, expense.Currency, payable);
+        if (line is not null)
+        {
+            line.FundExpenseId = expense.Id;
+        }
+
+        return line;
+    }
+
+    /// <summary>A charge is owed in the base currency, so its line is counted with no rate.</summary>
+    private static FundValuationLine? Payable(int tenantId, FundValuationLineKind kind, string currency, decimal payable)
+    {
+        var line = New(tenantId, kind, null, currency, payable, new FundLineFold(FundValuationLineStatus.Counted, null, payable));
+        return payable == 0m ? null : line;
+    }
+
     private static FundValuationLine New(
-        int tenantId, FundValuationLineKind kind, int accountId, string currency, decimal amount, FundLineFold fold)
+        int tenantId, FundValuationLineKind kind, int? accountId, string currency, decimal amount, FundLineFold fold)
     {
         ArgumentNullException.ThrowIfNull(fold);
         if (amount < 0m)

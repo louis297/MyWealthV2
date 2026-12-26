@@ -43,6 +43,7 @@ public sealed class FeeIncomeReportGenerator(
             tenant, FundsUnderManagementScope.Firm(db, tenant.Id), snapshot.From, snapshot.To, byAdviser: true, cancellationToken);
         var places = read.Currencies.Select(row => row.Currency)
             .Append(read.ReportingCurrency)
+            .Concat(read.ManagedFunds.Funds.Select(fund => fund.Currency))
             .Distinct()
             .ToDictionary(code => code, code => currencies.TryGet(code)?.DecimalPlaces ?? 2);
 

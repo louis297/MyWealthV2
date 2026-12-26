@@ -90,6 +90,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The dealing settlement whose money it carries (fund-dealing R27 to R29).</summary>
     public int? DealingSettlementId { get; private set; }
 
+    /// <summary>The fund charge payment that this line paid or brought back (fund-charges R28, R29).</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 
@@ -290,6 +293,26 @@ public class BankStatementLine : BaseAuditableEntity
         EnsureStatus("matched", BankStatementLineStatus.Received);
         SetMatch(null, null, StatementLineMatchMethod.PaymentReturn, at);
         DealingSettlementId = dealingSettlementId;
+        RelatedLineId = relatedLineId;
+    }
+
+    /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>
+    public void MarkFundCharge(int accountId, int transactionId, int fundChargePaymentId, DateTimeOffset at)
+    {
+        EnsureDebit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.FundCharge, at);
+        FundChargePaymentId = fundChargePaymentId;
+    }
+
+    /// <summary>Fund-charges R29: the credit line that returns a fund charge payment's debit line; its <c>Fee</c> is
+    /// reversed.</summary>
+    public void MarkFundChargeReturn(int accountId, int transactionId, int fundChargePaymentId, int relatedLineId, DateTimeOffset at)
+    {
+        EnsureCredit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(accountId, transactionId, StatementLineMatchMethod.PaymentReturn, at);
+        FundChargePaymentId = fundChargePaymentId;
         RelatedLineId = relatedLineId;
     }
 

@@ -111,7 +111,7 @@ public class ClientMoneyAccount : BaseAuditableEntity
         IsActive = true;
     }
 
-    private static string NormaliseText(string value, int maxLength, string label)
+    internal static string NormaliseText(string value, int maxLength, string label)
     {
         var trimmed = value?.Trim() ?? string.Empty;
         if (trimmed.Length < 1 || trimmed.Length > maxLength)
@@ -122,7 +122,7 @@ public class ClientMoneyAccount : BaseAuditableEntity
         return trimmed;
     }
 
-    private static string NormaliseAccountNumber(string accountNumber)
+    internal static string NormaliseAccountNumber(string accountNumber)
     {
         if (!IsValidAccountNumber(accountNumber))
         {

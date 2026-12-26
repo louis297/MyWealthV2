@@ -35,9 +35,13 @@ public sealed class FundValuationLineDto
 
     public required string Side { get; init; }
 
-    public required Guid AccountId { get; init; }
+    /// <summary>The fund account of the line; <c>null</c> on a charge of the fund, which is on no account (fund-charges
+    /// R40).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required Guid? AccountId { get; init; }
 
-    public required string AccountName { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required string? AccountName { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? CorporateActionId { get; init; }
@@ -94,4 +98,17 @@ public sealed class FundValuationLineDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required decimal? Value { get; init; }
+
+    /// <summary>What a charge had accrued by the end of the day, with 8 decimals (fund-charges R18, R40).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Accrued { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Paid { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? FundExpenseId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? FundExpenseName { get; init; }
 }

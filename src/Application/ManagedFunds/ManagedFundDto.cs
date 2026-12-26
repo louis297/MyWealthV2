@@ -30,6 +30,12 @@ public class ManagedFundDto
     /// <summary>The unit of the fund; <c>null</c> for a fund with no unit (fund-units R41).</summary>
     public required ManagedFundUnitDto? Unit { get; init; }
 
+    /// <summary>The management fee rate of today (UTC); <c>null</c> for a fund with none (fund-charges R40).</summary>
+    public required ManagedFundFeeDto? ManagementFee { get; init; }
+
+    /// <summary>The fund charge payments that are not <c>Paid</c> (fund-charges R40).</summary>
+    public required int OpenFundChargePayments { get; init; }
+
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
     public required IReadOnlyList<ManagedFundAccountDto> Accounts { get; init; }
@@ -71,5 +77,8 @@ public sealed record ManagedFundUnitDto(
     decimal UnitsOnIssue,
     DateOnly? DealtThrough,
     int WaitingInstructions);
+
+/// <summary>Fund-charges R40: the rate of a day and the first day of its row.</summary>
+public sealed record ManagedFundFeeDto(decimal RatePercent, DateOnly EffectiveFrom);
 
 public sealed record CreatedManagedFundDto(Guid Id);

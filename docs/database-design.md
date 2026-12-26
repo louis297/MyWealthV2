@@ -19,6 +19,7 @@ related:
   - features/managed-funds.md
   - features/fund-units.md
   - features/fund-dealing.md
+  - features/fund-charges.md
 ---
 
 # Database design
@@ -444,6 +445,7 @@ Beyond PK / unique constraints already listed:
 0105_fund_valuations.sql                    -- FundValuations, FundValuationLines; ManagedFunds.ValuedThrough; five fund counts on ValuationRuns
 0106_fund_units.sql                         -- UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
 0107_fund_dealing.sql                       -- DealingInstructions, DealingSettlements, TransactionUnitDealingDetails; columns on eight tables; a Reports row
+0108_fund_charges.sql                       -- ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1173,6 +1175,22 @@ Feature spec: [features/fund-dealing.md](features/fund-dealing.md) §6, which ha
 
 All FKs RESTRICT. No other back-fill. Size: a few instructions per Customer and year, at most two settlements per fund and pricing day.
 
+### 11.50 Fund charges (accepted 2026-12-26, landed 2026-12-26)
+
+Feature spec: [features/fund-charges.md](features/fund-charges.md) §6, which has every column of the new tables. Script `0108_fund_charges.sql`; it runs after the script of §11.49. It adds five tables, changes five and updates one catalog text:
+
+- `ManagementFeeRates` — one row per fund and first day. `PublicId` (unique), `TenantId`, `ManagedFundId`, `EffectiveFrom date`, `RatePercent decimal(7,4)` (CHECK 0–100), `RowVersion`, audit. Unique `(TenantId, Id)` and `(ManagedFundId, EffectiveFrom)`.
+- `FundExpenses` — one row per expense. `PublicId` (unique), `TenantId`, `ManagedFundId`, `Name nvarchar(200)`, `Currency char(3)`, `Amount decimal(18,4)` (CHECK `> 0`), `FromDate`, `ToDate` (CHECK in order, at most 366 days), `LastDay` (CHECK `<= ToDate`), `DailyAmount decimal(18,8)` (CHECK `> 0`), `Status int` (CHECK 0–1), `Memo nvarchar(500) NULL`, the people and the times of entry, approval and stop, `StopReason nvarchar(500) NULL`, `RowVersion`, audit. CHECK that the person who approved is not the one who entered. Unique `(TenantId, Id)`. Index `(ManagedFundId, Status, FromDate)`.
+- `FundChargeAccruals` — one row per charge and day, `bigint` id, never updated. `TenantId`, `ManagedFundId`, `AccrualDate date`, `Kind int` (CHECK 0–1), `FundExpenseId int NULL`, `ManagementFeeRateId int NULL`, `FundValuationId bigint`, `Base decimal(18,4) NULL`, `RatePercent decimal(7,4) NULL`, `Amount decimal(18,8)` (CHECK `> 0`), `Complete bit`, `AccruedAt`. Unique filtered `(ManagedFundId, AccrualDate)` for the management fee and `(FundExpenseId, AccrualDate)` for an expense.
+- `FundChargePayments` — one row per payment of a charge. `PublicId` (unique), `TenantId`, `ManagedFundId`, `Kind`, `FundExpenseId int NULL`, `PeriodFrom`, `PeriodTo`, `Days`, `AccruedAmount decimal(18,8)`, `AverageBase decimal(18,4) NULL`, `Currency`, `Amount decimal(18,4)` (CHECK `> 0`), `FundBankAccountId int NULL`, `FirmBankAccountId int NULL`, `Reference varchar(18)`, `Status int` (CHECK 0–3), `Failure int NULL` (CHECK 0–2), `PaidAt`, `FeeTransactionId`, `RequestedByUserId`, `ValuationRunId`, `RowVersion`, audit. Unique `(TenantId, Id)`, `(TenantId, Reference)` and, for the management fee, `(ManagedFundId, PeriodTo)`.
+- `FirmBankAccounts` — the shapes of `ClientMoneyAccounts` (§11.8) with no connection. Unique filtered `(TenantId, Currency)` and `(AccountNumber)`, each where `IsActive = 1`.
+- `FundValuationLines` — `AccountId` becomes `NULL`, `FundExpenseId int NULL`, and the two line kinds in its CHECKs (§11.47).
+- `TransactionFeeDetails` — `FundChargePaymentId int NULL`, and the two fee kinds in its CHECKs. `Transactions` — the CHECKs on `SourceKind` take one value more (§11.4).
+- `OutgoingPayments` — `FundChargePaymentId int NULL`, a fifth arm of `CK_OutgoingPayments_Target`, and a unique filtered index for one open payment per fund charge payment (§11.11). `BankStatementLines` — `FundChargePaymentId int NULL`, a seventh arm of `CK_BankStatementLines_Match`, and one value more for `MatchMethod` (§11.9).
+- `ValuationRuns` — `FundChargePayments int NOT NULL DEFAULT 0`, CHECK `≥ 0` (§11.22). `Reports` — the function text of the row `fee-income`.
+
+All FKs RESTRICT. No back-fill. Size: about 365 accrual rows per fund and per expense a year, and one payment per fund and month.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1380,6 +1398,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-25 | `0105` | Fund valuations (§11.47): tables `FundValuations` and `FundValuationLines`; `ManagedFunds.ValuedThrough` (§11.46); five fund counts on `ValuationRuns` with two CHECKs (§11.22); unique `(TenantId, Id)` on `CorporateActionEntitlements` (§11.15). No back-fill. Accepted, landed 2026-12-26 ([features/fund-valuation.md](features/fund-valuation.md)) |
 | 2026-12-25 | `0106` | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
 | 2026-12-26 | `0107` | Fund dealing (§11.49): tables `DealingInstructions`, `DealingSettlements` and `TransactionUnitDealingDetails`; columns on eight tables; more values in the CHECKs of `Transactions`, `OutgoingPayments`, `BankStatementLines`, `FundValuationLines`, `UnitPrices` and `BankReconciliationItems`; one `Reports` row. Accepted, landed 2026-12-26 ([features/fund-dealing.md](features/fund-dealing.md)) |
+| 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 
 ---
 

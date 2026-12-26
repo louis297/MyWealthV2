@@ -53,7 +53,24 @@ public sealed record FeeIncomeCustomer(Guid CustomerId, string Name, Guid? Advis
 /// <param name="Month">The calendar month of the charges' <c>periodTo</c>, <c>yyyy-MM</c>.</param>
 public sealed record FeeIncomeMonth(string Month, string Currency, int Count, decimal Billed, decimal Collected, decimal Waived, decimal Unpaid);
 
-/// <summary>The fee income of a scope over a period (fee-income-report R2–R19).</summary>
+/// <summary>R45: the management fee of one managed fund over the period, in the base currency of the fund and not rounded. What
+/// was payable at the start, plus what accrued, less what was paid, is what is payable at the end.</summary>
+public sealed record FeeIncomeManagedFund(
+    Guid ManagedFundId, string Name, string Currency, decimal PayableAtStart, decimal Accrued, decimal Paid, decimal PayableAtEnd);
+
+/// <summary>R11, R18, R45: the management fee of the firm's managed funds, a part of its own beside the accounts.</summary>
+/// <param name="Accrued">The accrued fee in the reporting currency; none when a row of it has no value.</param>
+/// <param name="Paid">The paid fee in the reporting currency; none when a leg of it has no value.</param>
+/// <param name="NotAccrued">The funds with a rate that are not valued through the last day.</param>
+/// <param name="IncompleteAccruals">The accrual rows of days whose value had something left out.</param>
+public sealed record FeeIncomeManagedFunds(
+    decimal? Accrued, decimal? Paid, IReadOnlyList<FeeIncomeManagedFund> Funds, int NotAccrued, int IncompleteAccruals)
+{
+    /// <summary>Of a scope that is not the whole firm: a fund is a Customer of no Adviser.</summary>
+    public static readonly FeeIncomeManagedFunds None = new(0m, 0m, [], 0, 0);
+}
+
+/// <summary>The fee income of a scope over a period (fee-income-report R2–R19, R45).</summary>
 public sealed record FeeIncomeRead(
     string ReportingCurrency,
     DateOnly From,
@@ -65,14 +82,18 @@ public sealed record FeeIncomeRead(
     IReadOnlyList<FeeIncomeCustomer> ByCustomer,
     IReadOnlyList<FeeIncomeMonth> Charges,
     int NotAccruedAccounts,
-    int IncompleteAccruals);
+    int IncompleteAccruals)
+{
+    public FeeIncomeManagedFunds ManagedFunds { get; init; } = FeeIncomeManagedFunds.None;
+}
 
 /// <summary>The one place fee income is worked out (fee-income-report §7).</summary>
 public interface IFeeIncome
 {
     /// <param name="tenant">The Tenant; its reporting currency is the currency of the read.</param>
     /// <param name="accounts">The Custodial accounts of the Customers in the scope now, whatever their status (R2).</param>
-    /// <param name="byAdviser">Whether the read has one entry per Adviser (R13).</param>
+    /// <param name="byAdviser">Whether the scope is the whole firm: the read has one entry per Adviser (R13), and the management fee
+    /// of the firm's managed funds (R45).</param>
     Task<FeeIncomeRead> ForPeriodAsync(
         Tenant tenant, IQueryable<Account> accounts, DateOnly from, DateOnly to, bool byAdviser, CancellationToken cancellationToken);
 }
@@ -102,7 +123,9 @@ public class FeeIncome(
         var entries = new List<Entry>();
 
         // R10: the fold of each day from the opening day, whose lines value every amount.
-        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken);
+        // R45: and the management fees, whose currencies need not be those of an account.
+        var managedFunds = byAdviser ? await ManagementFeeIncome.ReadAsync(db, tenantId, from, to, cancellationToken) : null;
+        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken, managedFunds?.Currencies);
         var reporting = range.ReportingCurrency;
 
         // R4, R5: the accrual rows of the days of the period; those of the reporting currency added up by the database,
@@ -244,11 +267,14 @@ public class FeeIncome(
             customers,
             Months(scope, chargeRows, from, to),
             notAccrued,
-            incompleteAccruals);
+            incompleteAccruals)
+        {
+            ManagedFunds = managedFunds?.ToRead(range) ?? FeeIncomeManagedFunds.None
+        };
     }
 
     /// <summary>The decimal places of an accrued amount and of its value (advisory-fee-accrual R16; R10).</summary>
-    private const int AccruedDecimalPlaces = 8;
+    internal const int AccruedDecimalPlaces = 8;
 
     /// <summary>R11: the sum of the values of each figure; none when one of them has no value.</summary>
     private static FeeIncomeAmounts Amounts(IReadOnlyList<Entry> entries)

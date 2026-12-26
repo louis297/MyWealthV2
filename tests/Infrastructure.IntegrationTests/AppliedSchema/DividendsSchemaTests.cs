@@ -298,7 +298,7 @@ public class DividendsSchemaTests
 
     [TestCase("status: 1, method: 7, corporateAction: yes, account: yes", "CK_BankStatementLines_Match")]
     [TestCase("status: 2, corporateAction: yes", "CK_BankStatementLines_Match")]
-    [TestCase("status: 1, method: 10, corporateAction: yes", "CK_BankStatementLines_MatchMethod")]
+    [TestCase("status: 1, method: 11, corporateAction: yes", "CK_BankStatementLines_MatchMethod")]
     [TestCase("status: 2, unmatchedReason: 18", "CK_BankStatementLines_UnmatchedReason")]
     public async Task ALineOutsideTheDividendChecks_Violates(string change, string constraint)
     {

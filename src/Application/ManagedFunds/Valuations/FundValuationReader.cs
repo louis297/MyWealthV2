@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -24,11 +25,12 @@ internal static class FundValuationReader
 
     /// <summary>R26: assets before liabilities, then the <c>Account</c> lines by currency, then the
     /// <c>DividendReceivable</c> lines by symbol and corporate action. The lines of dealing settlements are by pricing day
-    /// (fund-dealing R45).</summary>
+    /// (fund-dealing R45), and those of the charges come last, the expenses by name, each with what it had accrued and what was
+    /// paid of it by the end of the day (fund-charges R40).</summary>
     public static async Task<FundValuationDto> ItemAsync(
         IApplicationDbContext db, ManagedFund fund, FundValuation stored, CancellationToken cancellationToken)
     {
-        var accountIds = stored.Lines.Select(line => line.AccountId).Distinct().ToList();
+        var accountIds = stored.Lines.Where(line => line.AccountId != null).Select(line => line.AccountId!.Value).Distinct().ToList();
         var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
             .Where(account => account.TenantId == fund.TenantId && accountIds.Contains(account.Id))
             .Select(account => new { account.Id, account.PublicId, account.Name })
@@ -61,22 +63,32 @@ internal static class FundValuationReader
             .Where(row => row.TenantId == fund.TenantId && settlementIds.Contains(row.Id))
             .Select(row => new { row.Id, row.PublicId, row.PricingDay, row.Direction })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var expenseIds = stored.Lines.Where(line => line.FundExpenseId != null).Select(line => line.FundExpenseId!.Value).ToList();
+        var expenses = await db.FundExpenses.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && expenseIds.Contains(row.Id))
+            .Select(row => new { row.Id, row.PublicId, row.Name })
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var charges = stored.Lines.Any(line => IsCharge(line.Kind))
+            ? await FundChargeSums.ThroughAsync(db, fund, stored.Date, cancellationToken)
+            : null;
         var runId = await db.ValuationRuns.IgnoreQueryFilters().Where(run => run.Id == stored.ValuationRunId)
             .Select(run => run.PublicId).SingleAsync(cancellationToken);
 
         var lines = stored.Lines
             .Select(line =>
             {
-                var account = accounts[line.AccountId];
+                var account = line.AccountId is { } accountId ? accounts[accountId] : null;
                 var valuation = line.StoredValuationId is { } valuationId ? valuations[valuationId] : null;
                 var dividend = line.CorporateActionEntitlementId is { } entitlementId ? dividends[entitlementId] : null;
                 var settlement = line.DealingSettlementId is { } settlementId ? settlements[settlementId] : null;
+                var expense = line.FundExpenseId is { } expenseId ? expenses[expenseId] : null;
+                var charge = IsCharge(line.Kind) ? charges!.Of(line.FundExpenseId) : (FundChargeSum?)null;
                 return (line.Side, line.Kind, Item: new FundValuationLineDto
                 {
                     Kind = line.Kind.ToString(),
                     Side = line.Side.ToString(),
-                    AccountId = account.PublicId,
-                    AccountName = account.Name,
+                    AccountId = account?.PublicId,
+                    AccountName = account?.Name,
                     CorporateActionId = dividend?.Action.PublicId,
                     InstrumentId = dividend?.InstrumentId,
                     Symbol = dividend?.Symbol,
@@ -95,7 +107,11 @@ internal static class FundValuationReader
                     UnvaluedCount = valuation?.UnvaluedCount,
                     Status = line.Status.ToString(),
                     Fx = line.FxRate is { } rate ? new AccountValuationFxDto(rate, line.FxDate!.Value, line.FxSource!) : null,
-                    Value = line.Value
+                    Value = line.Value,
+                    Accrued = charge?.Accrued,
+                    Paid = charge?.Paid,
+                    FundExpenseId = expense?.PublicId,
+                    FundExpenseName = expense?.Name
                 });
             })
             .OrderBy(line => line.Side)
@@ -103,6 +119,8 @@ internal static class FundValuationReader
             .ThenBy(line => line.Kind == FundValuationLineKind.Account ? line.Item.Currency : line.Item.Symbol, StringComparer.Ordinal)
             .ThenBy(line => line.Item.CorporateActionId)
             .ThenBy(line => line.Item.PricingDay)
+            .ThenBy(line => line.Item.FundExpenseName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(line => line.Item.FundExpenseId)
             .Select(line => line.Item)
             .ToList();
 
@@ -110,4 +128,7 @@ internal static class FundValuationReader
             fund.PublicId, stored.Date, stored.BaseCurrency, stored.Assets, stored.Liabilities, stored.NetAssetValue,
             stored.Complete, stored.IncompleteLines, lines, runId, stored.ValuedAt);
     }
+
+    private static bool IsCharge(FundValuationLineKind kind) =>
+        kind is FundValuationLineKind.ManagementFeePayable or FundValuationLineKind.ExpensePayable;
 }

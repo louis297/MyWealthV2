@@ -95,7 +95,7 @@ internal static class PerformanceDb
         var charge = await db.AdvisoryFeeCharges.IgnoreQueryFilters().SingleAsync(row => row.PublicId == chargeId);
 
         var posting = Transaction.PostAdvisoryFee(
-            account.TenantId, account.Id, account.Currency, 2, charge, amount, bookedAt, TransactionSource.AdvisoryFeeRun(run.PublicId));
+            account, 2, charge, amount, bookedAt, TransactionSource.AdvisoryFeeRun(run.PublicId));
         charge.Collect(amount);
         posting.CreatedBy = "test";
         posting.CashLegs.ForEach(leg => leg.CreatedBy = "test");

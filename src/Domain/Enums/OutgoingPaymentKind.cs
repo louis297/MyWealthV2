@@ -14,5 +14,8 @@ public enum OutgoingPaymentKind
 
     /// <summary>The money of the applications or of the redemptions of a pricing day, paid between the bank account of the
     /// Customers and that of a managed fund (fund-dealing R24, R25).</summary>
-    DealingSettlement = 3
+    DealingSettlement = 3,
+
+    /// <summary>A fund charge, paid from the bank account of a managed fund to that of the firm (fund-charges R26).</summary>
+    FundCharge = 4
 }

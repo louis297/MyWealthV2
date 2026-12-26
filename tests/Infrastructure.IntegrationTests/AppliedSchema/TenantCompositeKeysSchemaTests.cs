@@ -1373,8 +1373,137 @@ public class TenantCompositeKeysSchemaTests
             UPDATE [UnitPrices] SET [Status] = 2, [DecisionKind] = 2, [DecisionReason] = N'Note', [DecidedByUserId] = @{p}_adviser,
                 [DecidedAt] = SYSDATETIMEOFFSET()
             WHERE [ManagedFundId] = @own_fund;
+            """),
+        ("FK_ManagementFeeRates_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + ManagementFeeRateRow(fund: "@{p}_fund")),
+        ("FK_FundExpenses_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + FundExpenseRow(fund: "@{p}_fund")),
+        ("FK_FundExpenses_Users_TenantId_EnteredByUserId", "Users", OwnFundRow() + FundExpenseRow(enteredBy: "@{p}_adviser")),
+        ("FK_FundExpenses_Users_TenantId_ApprovedByUserId", "Users", OwnFundRow() + FundExpenseRow() + """
+            UPDATE [FundExpenses] SET [Status] = 1, [ApprovedByUserId] = @{p}_customer, [ApprovedAt] = SYSDATETIMEOFFSET() WHERE [Id] = @fexpense;
+            """),
+        ("FK_FundExpenses_Users_TenantId_StoppedByUserId", "Users", OwnFundRow() + FundExpenseRow() + """
+            UPDATE [FundExpenses]
+            SET [Status] = 1, [ApprovedByUserId] = @a_customer, [ApprovedAt] = SYSDATETIMEOFFSET(), [LastDay] = '2027-03-05',
+                [StoppedByUserId] = @{p}_adviser, [StoppedAt] = SYSDATETIMEOFFSET(), [StopReason] = N'Ended'
+            WHERE [Id] = @fexpense;
+            """),
+        ("FK_FundChargeAccruals_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnUnitRows() + ManagedFundRow("{p}") + ManagementFeeRateRow() + FundChargeAccrualRow(fund: "@{p}_fund")),
+        ("FK_FundChargeAccruals_FundValuations_TenantId_FundValuationId", "FundValuations",
+            OwnUnitRows() + ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundValuationRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun")
+            + ManagementFeeRateRow() + FundChargeAccrualRow(valuation: "@fvaluation")),
+        ("FK_FundChargeAccruals_ManagementFeeRates_TenantId_ManagementFeeRateId", "ManagementFeeRates",
+            OwnUnitRows() + ManagedFundRow("{p}") + ManagementFeeRateRow("@{p}_tenant", "@{p}_fund") + FundChargeAccrualRow()),
+        ("FK_FundChargeAccruals_FundExpenses_TenantId_FundExpenseId", "FundExpenses",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundExpenseRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser")
+            + FundChargeAccrualRow(source: "1, @fexpense, NULL, NULL, NULL")),
+        ("FK_FundChargePayments_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundChargePaymentRow(fund: "@{p}_fund")),
+        ("FK_FundChargePayments_ValuationRuns_TenantId_ValuationRunId", "ValuationRuns",
+            OwnFundRow() + ValuationRunRow("{p}") + FundChargePaymentRow(run: "@{p}_vrun")),
+        ("FK_FundChargePayments_FundExpenses_TenantId_FundExpenseId", "FundExpenses",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundExpenseRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + FundChargePaymentRow()
+            + AsAnExpense("@a_adviser")),
+        ("FK_FundChargePayments_Users_TenantId_RequestedByUserId", "Users",
+            OwnUnitRows() + FundExpenseRow() + FundChargePaymentRow() + AsAnExpense("@{p}_adviser")),
+        ("FK_FundChargePayments_ClientMoneyAccounts_TenantId_FundBankAccountId", "ClientMoneyAccounts",
+            OwnUnitRows() + ClientMoney("@{p}_tenant", "pcma", "NZD") + FundChargePaymentRow(fundBank: "@pcma")),
+        ("FK_FundChargePayments_FirmBankAccounts_TenantId_FirmBankAccountId", "FirmBankAccounts",
+            OwnUnitRows() + FirmBankAccountRow("@{p}_tenant") + FundChargePaymentRow(firmBank: "@firmbank")),
+        ("FK_FundChargePayments_Transactions_TenantId_FeeTransactionId", "Transactions",
+            OwnUnitRows() + ClientMoney("@a_tenant", "cma", "NZD") + FirmBankAccountRow() + FundChargePaymentRow(fundBank: "@cma", firmBank: "@firmbank") + """
+            UPDATE [FundChargePayments] SET [Status] = 3, [Failure] = NULL, [PaidAt] = SYSDATETIMEOFFSET(), [FeeTransactionId] = @{p}_buy WHERE [Id] = @fcpayment;
+            """),
+        ("FK_FundValuationLines_FundExpenses_TenantId_FundExpenseId", "FundExpenses",
+            OwnUnitRows() + ManagedFundRow("{p}") + FundExpenseRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + """
+            INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [FundExpenseId], [Currency], [Amount], [Status], [Value])
+            VALUES (@a_tenant, @own_fvaluation, 5, @fexpense, 'NZD', 5, 0, 5);
+            """),
+        ("FK_TransactionFeeDetails_FundChargePayments_TenantId_FundChargePaymentId", "FundChargePayments",
+            OtherFundChargePaymentRows() + """
+            INSERT INTO [TransactionFeeDetails]
+                ([CashLegId], [TenantId], [TransactionId], [Kind], [FundChargePaymentId], [BasisAmount], [FeeAmount], [Currency])
+            VALUES (@a_feeleg, @a_tenant, @a_buy, 2, @fcpayment, 1000, 5, 'NZD');
+            """),
+        ("FK_OutgoingPayments_FundChargePayments_TenantId_FundChargePaymentId", "FundChargePayments",
+            ClientMoney("@a_tenant", "cma") + OtherFundChargePaymentRows() + """
+            INSERT INTO [OutgoingPayments]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [Kind], [InstructionPublicId], [FundChargePaymentId], [Amount], [Currency], [Status], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @cma, N'simulator', 4, NEWID(), @fcpayment, 5, 'NZD', 0, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_BankStatementLines_FundChargePayments_TenantId_FundChargePaymentId", "FundChargePayments",
+            ClientMoney("@a_tenant", "cma") + OtherFundChargePaymentRows() + """
+            INSERT INTO [BankStatementLines]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
+                 [ReceivedAt], [Status], [MatchMethod], [MatchedAt], [MatchedAccountId], [MatchedTransactionId], [FundChargePaymentId], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @cma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 1, 5, 'NZD',
+                    SYSDATETIMEOFFSET(), 1, 10, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @fcpayment, SYSDATETIMEOFFSET(), N'test');
             """)
     ];
+
+    /// <summary>A management fee rate in <c>@frate</c> (script 0108).</summary>
+    private static string ManagementFeeRateRow(string tenant = "@a_tenant", string fund = "@own_fund") => $"""
+        INSERT INTO [ManagementFeeRates] ([PublicId], [TenantId], [ManagedFundId], [EffectiveFrom], [RatePercent], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, '2027-03-01', 1, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @frate int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A proposed expense of ten days in <c>@fexpense</c> (script 0108).</summary>
+    private static string FundExpenseRow(string tenant = "@a_tenant", string fund = "@own_fund", string enteredBy = "@a_adviser") => $"""
+        INSERT INTO [FundExpenses]
+            ([PublicId], [TenantId], [ManagedFundId], [Name], [Currency], [Amount], [FromDate], [ToDate], [LastDay], [DailyAmount], [Status],
+             [EnteredByUserId], [EnteredAt], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, N'Audit', 'NZD', 10, '2027-03-01', '2027-03-10', '2027-03-10', 1, 0, {enteredBy}, SYSDATETIMEOFFSET(),
+                SYSDATETIMEOFFSET(), N'test');
+        DECLARE @fexpense int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>An accrual row of tenant <c>a</c>; <paramref name="source"/> is the kind, the expense, the rate, the base and the
+    /// rate percent (script 0108).</summary>
+    private static string FundChargeAccrualRow(
+        string fund = "@own_fund", string valuation = "@own_fvaluation", string source = "0, NULL, @frate, 36500, 1") => $"""
+        INSERT INTO [FundChargeAccruals]
+            ([TenantId], [ManagedFundId], [AccrualDate], [FundValuationId], [Amount], [Complete], [AccruedAt], [Kind], [FundExpenseId],
+             [ManagementFeeRateId], [Base], [RatePercent])
+        VALUES (@a_tenant, {fund}, '2027-03-01', {valuation}, 1, 1, SYSDATETIMEOFFSET(), {source});
+
+        """;
+
+    /// <summary>A firm bank account in <c>@firmbank</c> (script 0108).</summary>
+    private static string FirmBankAccountRow(string tenant = "@a_tenant") => $"""
+        INSERT INTO [FirmBankAccounts] ([PublicId], [TenantId], [Currency], [BankName], [AccountName], [AccountNumber], [IsActive], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, 'NZD', N'Simulator Bank', N'Firm', LEFT(CONVERT(nvarchar(36), NEWID()), 30), 1, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @firmbank int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A payment of a management fee in <c>@fcpayment</c> that failed for want of a bank account, so that it may name
+    /// none (script 0108).</summary>
+    private static string FundChargePaymentRow(
+        string tenant = "@a_tenant", string fund = "@own_fund", string run = "@own_vrun", string fundBank = "NULL", string firmBank = "NULL") => $"""
+        INSERT INTO [FundChargePayments]
+            ([PublicId], [TenantId], [ManagedFundId], [Kind], [PeriodFrom], [PeriodTo], [Days], [AccruedAmount], [AverageBase], [Currency], [Amount],
+             [FundBankAccountId], [FirmBankAccountId], [Reference], [Status], [Failure], [ValuationRunId], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, 0, '2027-03-01', '2027-03-31', 31, 5, 1000, 'NZD', 5, {fundBank}, {firmBank}, 'FC-1', 2, 0, {run},
+                SYSDATETIMEOFFSET(), N'test');
+        DECLARE @fcpayment int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The payment of <see cref="FundChargePaymentRow"/> is of the expense of <see cref="FundExpenseRow"/>.</summary>
+    private static string AsAnExpense(string requestedBy) => $"""
+        UPDATE [FundChargePayments]
+        SET [Kind] = 1, [FundExpenseId] = @fexpense, [AverageBase] = NULL, [ValuationRunId] = NULL, [RequestedByUserId] = {requestedBy}
+        WHERE [Id] = @fcpayment;
+
+        """;
+
+    /// <summary>The payment of <see cref="FundChargePaymentRow"/>, of the tenant that owns the parent row.</summary>
+    private static string OtherFundChargePaymentRows() =>
+        ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundChargePaymentRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun");
 
     /// <summary>What a unit price of tenant <c>a</c> names: a fund (<c>@own_fund</c>), a run (<c>@own_vrun</c>), a fund
     /// valuation (<c>@own_fvaluation</c>) and a row of pricing settings (<c>@own_usettings</c>) (script 0106).</summary>
@@ -2519,7 +2648,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

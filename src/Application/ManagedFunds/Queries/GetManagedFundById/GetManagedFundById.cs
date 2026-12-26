@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -9,7 +10,7 @@ namespace MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 [Authorize(Policy = Policies.ManagedFundsRead)]
 public record GetManagedFundByIdQuery(Guid Id) : IRequest<ManagedFundDetailDto>;
 
-public class GetManagedFundByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetManagedFundByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetManagedFundByIdQuery, ManagedFundDetailDto>
 {
     public async Task<ManagedFundDetailDto> Handle(GetManagedFundByIdQuery request, CancellationToken cancellationToken)
@@ -24,6 +25,6 @@ public class GetManagedFundByIdQueryHandler(IApplicationDbContext db, ICurrentUs
                       select new { fund, tenant.PublicId })
                   .SingleOrDefaultAsync(cancellationToken)
                   ?? throw new NotFoundException("Managed fund", request.Id);
-        return await ManagedFundReader.DetailAsync(db, row.fund, row.PublicId, cancellationToken);
+        return await ManagedFundReader.DetailAsync(db, row.fund, row.PublicId, UnitPricingSettingsRules.Today(time), cancellationToken);
     }
 }

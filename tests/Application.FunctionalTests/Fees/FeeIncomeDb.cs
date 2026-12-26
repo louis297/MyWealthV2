@@ -86,8 +86,9 @@ internal static class FeeIncomeDb
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var charge = await db.AdvisoryFeeCharges.IgnoreQueryFilters().SingleAsync(row => row.PublicId == chargeId);
         var run = await db.AdvisoryFeeRuns.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == charge.AdvisoryFeeRunId);
+        var account = await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == charge.AccountId);
         var posting = Transaction.PostAdvisoryFee(
-            charge.TenantId, charge.AccountId, charge.Currency, 2, charge, amount, bookedAt, TransactionSource.AdvisoryFeeRun(run.PublicId));
+            account, 2, charge, amount, bookedAt, TransactionSource.AdvisoryFeeRun(run.PublicId));
         charge.Collect(amount);
         posting.CreatedBy = "test";
         posting.CashLegs.ForEach(leg => leg.CreatedBy = "test");

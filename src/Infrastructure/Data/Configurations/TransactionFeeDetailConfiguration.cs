@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
@@ -26,6 +27,12 @@ public class TransactionFeeDetailConfiguration : IEntityTypeConfiguration<Transa
             .HasForeignKey(detail => detail.AdvisoryFeeChargeId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_TransactionFeeDetails_AdvisoryFeeCharges_TenantId_AdvisoryFeeChargeId");
+        builder.HasOne<FundChargePayment>()
+            .WithMany()
+            .HasForeignKey(detail => detail.FundChargePaymentId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_TransactionFeeDetails_FundChargePayments_TenantId_FundChargePaymentId");
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(detail => detail.Currency)

@@ -44,6 +44,7 @@ related:
   - managed-funds.md
   - fund-units.md
   - fund-dealing.md
+  - fund-charges.md
 ---
 
 # Account performance
@@ -244,6 +245,7 @@ Effects of R7, in the order they are tested. "Type" is the type of the Transacti
 | Cash leg with role `Tax` and tax kind `ForeignWithholding` | `ForeignTax` | No flow |
 | Cash leg with role `Fee` and fee kind `Advisory` | `AdvisoryFee` | No flow, net. External flow at the signed amount, gross (R10) |
 | Cash leg with role `Fee` and fee kind `Brokerage` | `TradeFee` | No flow |
+| Cash leg with role `Fee` and fee kind `Management` or `FundExpense`, on a fund account ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, landed 2026-12-26) | `None` | No flow: a cost of the account |
 | Cash leg with role `Principal` of type `Interest` or `Dividend` | `Income` | No flow |
 | Cash leg with role `Principal` of type `TransferIn`, `TransferOut`, `Opening`, `CloseOut`, `InternalTransfer` or `FxConversion` | `Flow` | External flow, at the signed amount |
 | Cash leg with role `Principal` of type `Adjustment` whose reason is not `CorporateAction` | `Flow` | External flow, at the signed amount (roadmap Q10) |
@@ -641,3 +643,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R1: the scope of a fund account. R2: a fund account answers as a Custodial account; the figure is not the return of the managed fund. Accepted and landed |
 | 2026-12-25 | [fund-units.md](fund-units.md) | R3: a note that `valuedThrough` stays behind while a unit price is held for an Account that holds units. No rule changed. Accepted, landed 2026-12-26 |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R7: a deal of units is no flow. Accepted, landed 2026-12-26 |
+| 2026-12-26 | [fund-charges.md](fund-charges.md) | R7: a `Fee` leg of kind `Management` or `FundExpense` has the effect `None`. Accepted, landed 2026-12-26 |

@@ -106,7 +106,7 @@ public class ValuationRunJobTests
         using var host = WorkerHost(world, [], answer: (world.Custodial, new ValuationRunCounts(
             accountsFailed, accountsFailed, DaysValued: 0, DaysIncomplete: 0, fundsFailed, fundsFailed, FundsWaiting: 0, FundDaysValued: 0,
             FundDaysIncomplete: 0, AccountsWaiting: 0, UnitPricesPublished: 0, UnitPricesHeld: 0, InstructionsDealt: 0,
-            InstructionsRejected: 0)));
+            InstructionsRejected: 0, FundChargePayments: 0)));
 
         using (var scope = host.Services.CreateScope())
         {
@@ -129,7 +129,7 @@ public class ValuationRunJobTests
         using var host = WorkerHost(world, calls, answer: (world.Custodial, new ValuationRunCounts(
             AccountsProcessed: 3, AccountsFailed: 0, DaysValued: 0, DaysIncomplete: 0, FundsProcessed: 1, FundsFailed: 0, FundsWaiting: 1,
             FundDaysValued: 0, FundDaysIncomplete: 0, AccountsWaiting: 3, UnitPricesPublished: 0, UnitPricesHeld: 0, InstructionsDealt: 0,
-            InstructionsRejected: 0)));
+            InstructionsRejected: 0, FundChargePayments: 0)));
 
         using var scope = host.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ValuationRunJob>().Run(CancellationToken.None);
@@ -231,7 +231,7 @@ public class ValuationRunJobTests
             {
                 var run = ValuationRun.Start(tenantId, throughDate, trigger, ranByUserId, DateTimeOffset.UtcNow);
                 run.Complete(
-                    tenantId == answer?.TenantId ? answer.Value.Counts : new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), DateTimeOffset.UtcNow);
+                    tenantId == answer?.TenantId ? answer.Value.Counts : new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), DateTimeOffset.UtcNow);
                 return Task.FromResult(run);
             }
 

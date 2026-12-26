@@ -8,13 +8,16 @@ public sealed record FeeIncomeDto(
     DateOnly From,
     DateOnly To,
     int DayCount,
-    FeeIncomeAmountsDto Amounts,
+    FeeIncomeFirmAmountsDto Amounts,
     IReadOnlyList<FeeIncomeCurrencyDto> Currencies,
     IReadOnlyList<FeeIncomeAdviserDto> ByAdviser,
     IReadOnlyList<FeeIncomeCustomerDto> ByCustomer,
     IReadOnlyList<FeeIncomeMonthDto> Charges,
     int NotAccruedAccounts,
-    int IncompleteAccruals);
+    int IncompleteAccruals,
+    IReadOnlyList<FeeIncomeManagedFundDto> ManagedFunds,
+    int FundsNotAccrued,
+    int IncompleteFundAccruals);
 
 /// <summary>R11: the amounts in the reporting currency; an accrued amount has 8 decimals.</summary>
 public sealed record FeeIncomeAmountsDto(
@@ -26,6 +29,24 @@ public sealed record FeeIncomeAmountsDto(
     decimal? UnpaidAtEnd,
     decimal? TradeFees,
     decimal? Taken);
+
+/// <summary>R11: the amounts of the scope, with the management fee of the firm's managed funds, which is in no other
+/// amount.</summary>
+public sealed record FeeIncomeFirmAmountsDto(
+    decimal? Accrued,
+    decimal? UnpaidAtStart,
+    decimal? Billed,
+    decimal? Collected,
+    decimal? Waived,
+    decimal? UnpaidAtEnd,
+    decimal? TradeFees,
+    decimal? Taken,
+    decimal? ManagementFeeAccrued,
+    decimal? ManagementFeePaid);
+
+/// <summary>R45: the management fee of one managed fund, in the base currency of the fund.</summary>
+public sealed record FeeIncomeManagedFundDto(
+    Guid ManagedFundId, string Name, string Currency, decimal PayableAtStart, decimal Accrued, decimal Paid, decimal PayableAtEnd);
 
 /// <summary>R12: the line of a currency in the fold of an end, without a total.</summary>
 public sealed record FeeIncomeRateDto(string Status, FoldRateDto? Fx);

@@ -35,7 +35,7 @@ public class PostAdvisoryFeeTests
     private static Transaction Post(decimal amount = 400m, TransactionSource? source = null)
     {
         var (account, charge) = A1();
-        return Transaction.PostAdvisoryFee(3, account.Id, "NZD", 2, charge, amount, At, source ?? TransactionSource.AdvisoryFeeRun(RunId));
+        return Transaction.PostAdvisoryFee(account, 2, charge, amount, At, source ?? TransactionSource.AdvisoryFeeRun(RunId));
     }
 
     [Test]
@@ -55,7 +55,7 @@ public class PostAdvisoryFeeTests
     {
         var (account, charge) = A1();
 
-        var posting = Transaction.PostAdvisoryFee(3, account.Id, "NZD", 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId));
+        var posting = Transaction.PostAdvisoryFee(account, 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId));
 
         posting.ShouldSatisfyAllConditions(
             item => item.Type.ShouldBe(TransactionType.Fee),
@@ -98,8 +98,8 @@ public class PostAdvisoryFeeTests
         charge.Collect(400m);
 
         Should.Throw<DomainException>(() =>
-            Transaction.PostAdvisoryFee(3, account.Id, "NZD", 2, charge, 195.90m, At, TransactionSource.AdvisoryFeeRun(RunId)));
-        Transaction.PostAdvisoryFee(3, account.Id, "NZD", 2, charge, 195.89m, At, TransactionSource.AdvisoryFeeRun(RunId))
+            Transaction.PostAdvisoryFee(account, 2, charge, 195.90m, At, TransactionSource.AdvisoryFeeRun(RunId)));
+        Transaction.PostAdvisoryFee(account, 2, charge, 195.89m, At, TransactionSource.AdvisoryFeeRun(RunId))
             .CashLegs.Single().Amount.ShouldBe(-195.89m);
     }
 
@@ -109,10 +109,12 @@ public class PostAdvisoryFeeTests
         var (account, charge) = A1();
 
         Should.Throw<DomainException>(() => Post(source: TransactionSource.Manual));
+        var other = AdvisoryFeeAccrualTests.Custodial(3, Nzd);
+        other.Id = account.Id + 1;
         Should.Throw<DomainException>(() =>
-            Transaction.PostAdvisoryFee(3, account.Id + 1, "NZD", 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId)));
-        Should.Throw<DomainException>(() =>
-            Transaction.PostAdvisoryFee(4, account.Id, "NZD", 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId)));
+            Transaction.PostAdvisoryFee(other, 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId)));
+        Should.Throw<DomainException>(() => Transaction.PostAdvisoryFee(
+            AdvisoryFeeAccrualTests.Custodial(4, Nzd), 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId)));
     }
 
     /// <summary>R11: a <c>Fee</c> has only its one <c>Fee</c> leg; the general factory refuses the type.</summary>
@@ -128,7 +130,7 @@ public class PostAdvisoryFeeTests
     public void Reverse_CopiesTheFeeLegAndItsDetail()
     {
         var (account, charge) = A1();
-        var posting = Transaction.PostAdvisoryFee(3, account.Id, "NZD", 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId));
+        var posting = Transaction.PostAdvisoryFee(account, 2, charge, 400m, At, TransactionSource.AdvisoryFeeRun(RunId));
 
         var reversal = posting.Reverse(TransactionSource.Manual, At.AddDays(1), new Dictionary<int, decimal> { [account.Id] = 0m });
 

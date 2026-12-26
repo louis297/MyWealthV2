@@ -25,6 +25,11 @@ public class BankStatementLineConfiguration : IEntityTypeConfiguration<BankState
             .HasForeignKey(line => line.DealingSettlementId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FundChargePayment>()
+            .WithMany()
+            .HasForeignKey(line => line.FundChargePaymentId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TradeSettlement>()
             .WithMany()
             .HasForeignKey(line => line.TradeSettlementId)

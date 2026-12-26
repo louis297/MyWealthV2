@@ -58,7 +58,8 @@ public class GetValuationRunsTests : TestBase
         item.EnumerateObject().Select(property => property.Name).ShouldBe([
             "id", "throughDate", "trigger", "ranBy", "startedAt", "completedAt", "accountsProcessed", "accountsFailed",
             "daysValued", "daysIncomplete", "fundsProcessed", "fundsFailed", "fundsWaiting", "fundDaysValued", "fundDaysIncomplete",
-            "accountsWaiting", "unitPricesPublished", "unitPricesHeld", "instructionsDealt", "instructionsRejected"
+            "accountsWaiting", "unitPricesPublished", "unitPricesHeld", "instructionsDealt", "instructionsRejected",
+            "fundChargePayments"
         ]);
         item.GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(world.Adviser.PublicId);
         item.GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(world.Adviser.Name);

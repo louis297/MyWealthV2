@@ -24,6 +24,10 @@ public class TransactionFeeDetail
     /// only if the kind is <c>Advisory</c>.</summary>
     public int? AdvisoryFeeChargeId { get; private set; }
 
+    /// <summary>Fund-charges R30: the fund charge payment that a <c>Management</c> or a <c>FundExpense</c> fee paid; set if and
+    /// only if the kind is one of the two.</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     public decimal BasisAmount { get; private set; }
 
     public decimal FeeAmount { get; private set; }
@@ -61,11 +65,27 @@ public class TransactionFeeDetail
         return detail;
     }
 
+    /// <summary>Fund-charges R30: the detail of a <c>Management</c> or a <c>FundExpense</c> fee, which names the fund charge
+    /// payment, no schedule and no advisory fee charge.</summary>
+    internal static TransactionFeeDetail CreateFundCharge(
+        int tenantId,
+        FeeKind kind,
+        int fundChargePaymentId,
+        decimal basisAmount,
+        decimal feeAmount,
+        string currency)
+    {
+        var detail = Create(tenantId, kind, null, basisAmount, feeAmount, currency);
+        detail.FundChargePaymentId = fundChargePaymentId;
+        return detail;
+    }
+
     /// <summary>A new row with the same values, for the matching leg of a Reversal (trade-fees R19).</summary>
     internal TransactionFeeDetail Copy()
     {
         var copy = Create(TenantId, Kind, TradeFeeScheduleId, BasisAmount, FeeAmount, Currency);
         copy.AdvisoryFeeChargeId = AdvisoryFeeChargeId;
+        copy.FundChargePaymentId = FundChargePaymentId;
         return copy;
     }
 }

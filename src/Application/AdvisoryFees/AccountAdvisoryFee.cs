@@ -217,8 +217,7 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
             }
 
             var fee = Transaction.PostAdvisoryFee(
-                locked.TenantId, locked.Id, locked.Currency, places, charge, amount, time.GetUtcNow(),
-                TransactionSource.AdvisoryFeeRun(run.PublicId));
+                locked, places, charge, amount, time.GetUtcNow(), TransactionSource.AdvisoryFeeRun(run.PublicId));
             // R10: the worker's system name for the daily job; the auditing interceptor keeps the person of a manual run.
             fee.CreatedBy = SystemActor.Name;
             foreach (var leg in fee.CashLegs)

@@ -141,6 +141,19 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.DealingSettlement> DealingSettlements =>
         Set<MyWealthV2.Domain.ManagedFunds.DealingSettlement>();
 
+    public DbSet<FirmBankAccount> FirmBankAccounts => Set<FirmBankAccount>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.ManagementFeeRate> ManagementFeeRates =>
+        Set<MyWealthV2.Domain.ManagedFunds.ManagementFeeRate>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundExpense> FundExpenses => Set<MyWealthV2.Domain.ManagedFunds.FundExpense>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundChargeAccrual> FundChargeAccruals =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundChargeAccrual>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundChargePayment> FundChargePayments =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundChargePayment>();
+
     public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();

@@ -41,6 +41,10 @@ public class OutgoingPayment : BaseAuditableEntity
     /// <see cref="OutgoingPaymentKind.DealingSettlement"/> (fund-dealing R24, R25).</summary>
     public int? DealingSettlementId { get; private set; }
 
+    /// <summary>The fund charge payment whose money it moves to the firm; set only on a
+    /// <see cref="OutgoingPaymentKind.FundCharge"/> (fund-charges R26).</summary>
+    public int? FundChargePaymentId { get; private set; }
+
     public decimal Amount { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
@@ -197,6 +201,42 @@ public class OutgoingPayment : BaseAuditableEntity
             Amount = settlement.Amount,
             Currency = settlement.Currency,
             Reference = settlement.Reference,
+            Status = OutgoingPaymentStatus.Pending,
+            PublicId = publicId
+        };
+    }
+
+    /// <summary>Fund-charges R26: the money of a fund charge payment, <c>Pending</c>, from the fund bank account that pays it, with
+    /// its own PublicId as the instruction id and the payment's reference. The payee is the firm bank account.</summary>
+    public static OutgoingPayment ForFundCharge(FundChargePayment payment, ClientMoneyAccount payingAccount)
+    {
+        if (payment.Id == 0)
+        {
+            throw new DomainException("The fund charge payment must be saved first.");
+        }
+
+        if (payment.Status != FundChargePaymentStatus.AwaitingPayment)
+        {
+            throw new DomainException("Only a fund charge payment that awaits its payment is paid.");
+        }
+
+        if (payingAccount.Id != payment.FundBankAccountId || payingAccount.TenantId != payment.TenantId)
+        {
+            throw new DomainException("The bank account must be the one that pays the fund charge.");
+        }
+
+        var publicId = Guid.NewGuid();
+        return new OutgoingPayment
+        {
+            TenantId = payment.TenantId,
+            ClientMoneyAccountId = payingAccount.Id,
+            Connection = payingAccount.BankConnection,
+            Kind = OutgoingPaymentKind.FundCharge,
+            InstructionPublicId = publicId,
+            FundChargePaymentId = payment.Id,
+            Amount = payment.Amount,
+            Currency = payment.Currency,
+            Reference = payment.Reference,
             Status = OutgoingPaymentStatus.Pending,
             PublicId = publicId
         };
