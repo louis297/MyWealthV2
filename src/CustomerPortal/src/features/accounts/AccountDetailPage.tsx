@@ -1,13 +1,16 @@
-import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge, type StatusTone } from "@/components/portal";
+import { DealingInstructionsSection } from "@/features/accounts/DealingInstructionsSection";
+import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
+import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Activity,
   type CustomerOrder,
+  type Holding,
   useGetAccountOrdersQuery,
   useGetAccountPortfolioQuery,
   useGetAccountClosureQuery,
@@ -16,19 +19,22 @@ import {
   useGetAccountInKindTransfersQuery,
   useGetActivityQuery,
   useGetCashBalanceQuery,
+  useGetDealingFundsQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
-import { formatMoney, minorDigits } from "@/shared/format/money";
+import { formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney, formatNumber, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
-import { downloadExecution } from "@/features/reports/reportDownload";
 
 const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
   FxConversion: "Currency exchange",
   Adjustment: "Adjustment",
+  UnitIssue: "Units issued",
+  UnitCancellation: "Units redeemed",
 };
 
 const corporateActionKinds: Record<string, string> = {
@@ -87,7 +93,14 @@ function typeLabel(row: Activity) {
     return "Rounding write-off";
   }
 
-  return typeLabels[row.type] ?? row.type;
+  const label = typeLabels[row.type] ?? row.type;
+  // customer-portal-fund-units C148, C149: "Units issued: 9,245.5621 NBF at 1.0816".
+  if (row.unitDealing) {
+    const { units, unitPrice } = row.unitDealing;
+    return `${label}: ${formatUnits(units)} ${row.security?.[0]?.symbol ?? ""} at ${formatNumber(unitPrice)}`;
+  }
+
+  return label;
 }
 
 /** C39: the status of an in-kind transfer in the Customer's words. */
@@ -288,6 +301,8 @@ export function AccountDetailPage() {
   const withdrawals = useGetAccountWithdrawalsQuery(id, { skip: !custodial });
   const orders = useGetAccountOrdersQuery(id, { skip: !custodial });
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
+  // customer-portal-fund-units C140, C151: which holdings are units; a failed read leaves the holdings as they are.
+  const funds = useGetDealingFundsQuery(undefined, { skip: !custodial || !holdings.data?.items.length }).data?.items ?? [];
   // customer-portal-advice C124: a 404 means that the account follows no portfolio, and the page says nothing.
   const advice = useGetAccountPortfolioQuery(id, { skip: !custodial }).data?.advice;
   // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
@@ -307,6 +322,8 @@ export function AccountDetailPage() {
   }
 
   const holdingsItems = holdings.data?.items ?? [];
+  const fundOf = (holding: Holding) => funds.find((fund) => fund.instrumentId === holding.instrumentId);
+  const reservedUnits = account.data.reservedUnits ?? [];
   // C24: open withdrawals, and those requested in the last 90 days.
   const shownWithdrawals = (withdrawals.data?.items ?? []).filter((item) =>
     openStatuses.has(item.status) || Date.now() - new Date(item.requestedAt).getTime() <= ninetyDays);
@@ -509,27 +526,45 @@ export function AccountDetailPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {holdingsItems.map((holding) => (
-                    <TableRow key={holding.id}>
-                      <TableCell>{holding.symbol}</TableCell>
-                      <TableCell numeric>
-                        {holding.quantity}
-                        {(holding.reservedQuantity ?? 0) > 0 ? (
-                          <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
-                        ) : null}
-                        {(holding.unsettledQuantity ?? 0) > 0 ? (
-                          // C41: bought and not settled yet.
-                          <p className="text-muted-foreground text-xs">{`${holding.unsettledQuantity} not settled yet`}</p>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {holdingsItems.map((holding) => {
+                    const fund = fundOf(holding);
+                    return (
+                      <TableRow key={holding.id}>
+                        <TableCell>
+                          {holding.symbol}
+                          {fund ? (
+                            <UnitHoldingLines
+                              fund={fund}
+                              reservedUnits={reservedUnits.find((item) => item.managedFundId === fund.managedFundId)?.units ?? 0}
+                            />
+                          ) : null}
+                        </TableCell>
+                        <TableCell numeric>
+                          {holding.quantity}
+                          {(holding.reservedQuantity ?? 0) > 0 ? (
+                            <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
+                          ) : null}
+                          {(holding.unsettledQuantity ?? 0) > 0 ? (
+                            // C41: bought and not settled yet.
+                            <p className="text-muted-foreground text-xs">{`${holding.unsettledQuantity} not settled yet`}</p>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>
           </Card>
         ) : null}
+        {holdingsItems.some(fundOf) ? (
+          // customer-portal-fund-units C143.
+          <Muted>
+            The price of a day is worked out two days after it. Units are issued and redeemed by the fund, through your adviser.
+          </Muted>
+        ) : null}
       </Section>
+      {custodial ? <DealingInstructionsSection accountId={id} /> : null}
       {custodial && shownOrders.length > 0 ? (
         <Section title="Orders">
           <Card className="gap-0 py-0">
@@ -664,6 +699,12 @@ export function AccountDetailPage() {
                         {fillLabel(row) && row.execution && row.type === "Reversal" ? (
                           <TradeDocumentLink name="Cancellation notice" document={row.execution.documents?.cancellation} />
                         ) : null}
+                        {row.unitDealing ? (
+                          <>
+                            <p className="text-muted-foreground text-xs">{`Pricing day ${row.unitDealing.pricingDay}`}</p>
+                            <TradeDocumentLink name="Unit confirmation" document={row.unitDealing.documents.confirmation} />
+                          </>
+                        ) : null}
                         {row.type === "TransferIn" && row.bankReceipt ? (
                           <p className="text-muted-foreground text-xs">{`Value date ${row.bankReceipt.valueDate}`}</p>
                         ) : null}
@@ -745,26 +786,5 @@ export function AccountDetailPage() {
         ) : null}
       </Section>
     </Page>
-  );
-}
-
-/** C100: the link of a trade document that was made; nothing for any other status. */
-function TradeDocumentLink({ name, document }: { name: string; document?: { executionId: string; status: string } | null }) {
-  const [unavailable, setUnavailable] = useState(false);
-  if (document?.status !== "Succeeded") {
-    return null;
-  }
-
-  return (
-    <p className="text-xs">
-      <button
-        type="button"
-        className={recordLinkClass}
-        onClick={() => void downloadExecution(document.executionId).then((ok) => setUnavailable(!ok))}
-      >
-        {name}
-      </button>
-      {unavailable ? <span className="text-muted-foreground">{" Download not available."}</span> : null}
-    </p>
   );
 }

@@ -1,0 +1,183 @@
+import { act, waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
+import type { Account, Activity, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
+import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
+
+// The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
+// of customer-portal-fund-units.
+
+export const fundId = "5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10";
+export const unitId = "3e9b5c70-1d24-4a86-b3f7-8c0d2e6a9b41";
+export const shareId = "22222222-aaaa-4000-8000-000000000001";
+
+/** An entry of `GET /dealing-funds`. An entry carries what the server sends, also what no page shows. */
+export function dealingFund(overrides: Partial<DealingFund> = {}) {
+  return {
+    managedFundId: fundId,
+    name: "North Balanced Fund",
+    baseCurrency: "NZD",
+    instrumentId: unitId,
+    symbol: "NBF",
+    lastPrice: { date: "2027-02-16", price: 1.085 },
+    heldDate: null,
+    nextPricingDay: "2027-02-19",
+    nextCutOffAt: "2027-02-19T02:00:00Z",
+    cutOffTime: "02:00",
+    minimumApplicationAmount: 1000,
+    minimumHoldingUnits: 500,
+    priceDecimals: 4,
+    unitDecimals: 4,
+    ...overrides,
+  } satisfies DealingFund & Record<string, unknown>;
+}
+
+export const unitHolding: Holding = { id: "h-unit", instrumentId: unitId, symbol: "NBF", name: "North Balanced Fund", quantity: 27654.3211 };
+export const shareHolding: Holding = { id: "h-share", instrumentId: shareId, symbol: "VTI", name: "Total market fund", quantity: 12 };
+
+/** An item of `GET /dealing-instructions`: an application of 10,000.00 NZD that waits. */
+export function instruction(overrides: Partial<DealingInstruction> = {}) {
+  return {
+    id: "d-1",
+    kind: "Application",
+    status: "Waiting",
+    managedFundId: fundId,
+    managedFundName: "North Balanced Fund",
+    symbol: "NBF",
+    accountId,
+    accountName: "Savings",
+    customerId: me.id,
+    customerName: me.name,
+    currency: "NZD",
+    form: null,
+    requestedAmount: 10000,
+    requestedUnits: null,
+    pricingDay: "2027-02-17",
+    cutOffAt: "2027-02-17T02:00:00Z",
+    units: null,
+    price: null,
+    amount: null,
+    enteredAt: "2027-02-16T22:30:00Z",
+    settled: false,
+    rejectedReason: null,
+    documents: { confirmation: null },
+    ...overrides,
+  } satisfies DealingInstruction & Record<string, unknown>;
+}
+
+/** A redemption of 12,345.6789 units that waits. */
+export const redemption = (overrides: Partial<DealingInstruction> = {}) =>
+  instruction({ id: "d-2", kind: "Redemption", form: "Units", requestedAmount: null, requestedUnits: 12345.6789, ...overrides });
+
+/** What dealing adds to an application of 10,000.00 NZD (A1 of fund-dealing §1.1). */
+export const dealt = {
+  status: "Dealt",
+  units: 9245.5621,
+  price: 1.0816,
+  amount: 10000,
+  settled: true,
+} satisfies Partial<DealingInstruction>;
+
+/** The Transaction of an application that was dealt: 9,245.5621 units for 10,000.00 NZD. */
+export function unitIssue(deal: Partial<NonNullable<Activity["unitDealing"]>> = {}, overrides: Partial<Activity> = {}): Activity {
+  return {
+    id: "t-issue",
+    type: "UnitIssue",
+    bookedAt: "2027-02-17T13:00:41Z",
+    memo: null,
+    cash: [{ accountId, amount: -10000, currency: "NZD", role: "Principal" }],
+    security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: 9245.5621 }],
+    source: { kind: "DealingInstruction", id: "d-1" },
+    unitDealing: {
+      managedFundId: fundId,
+      managedFundName: "North Balanced Fund",
+      dealingInstructionId: "d-1",
+      pricingDay: "2027-02-15",
+      unitPrice: 1.0816,
+      units: 9245.5621,
+      documents: { confirmation: null },
+      ...deal,
+    },
+    ...overrides,
+  };
+}
+
+/** The Transaction of a redemption that was dealt: 12,345.6789 units for 13,395.06 NZD. */
+export const unitCancellation = (deal: Partial<NonNullable<Activity["unitDealing"]>> = {}, overrides: Partial<Activity> = {}) =>
+  unitIssue(
+    { dealingInstructionId: "d-2", pricingDay: "2027-02-16", unitPrice: 1.085, units: 12345.6789, ...deal },
+    {
+      id: "t-cancellation",
+      type: "UnitCancellation",
+      bookedAt: "2027-02-18T13:00:09Z",
+      cash: [{ accountId, amount: 13395.06, currency: "NZD", role: "Principal" }],
+      security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: -12345.6789 }],
+      ...overrides,
+    },
+  );
+
+/** The documents of a deal whose Unit Confirmation has a status, and the read of its file. */
+export const confirmation = (status: string) => ({ confirmation: { executionId: "e-unit", status } });
+export const confirmationFile = "GET /reports/executions/e-unit/download";
+
+type Answer<T> = T[] | (() => Response);
+
+export type UnitWorld = {
+  account: Partial<Account>;
+  holdings: Holding[];
+  funds: Answer<DealingFund>;
+  instructions: Answer<DealingInstruction>;
+  activity: Activity[];
+};
+
+function list<T>(answer: Answer<T>) {
+  return () => (typeof answer === "function" ? answer() : Response.json({ items: answer, page: 1, pageSize: 100, totalCount: answer.length }));
+}
+
+/** The page of the account, whose reads give a world. */
+export function renderUnits(world: Partial<UnitWorld> = {}) {
+  const { account, holdings, funds, instructions, activity }: UnitWorld = {
+    account: {},
+    holdings: [unitHolding],
+    funds: [dealingFund()],
+    instructions: [],
+    activity: [],
+    ...world,
+  };
+  const { store } = renderAdvice(
+    `/accounts/${accountId}`,
+    adviceWorld({ account: { ...adviceWorld().account, ...account } }),
+    {
+      [`/accounts/${accountId}/holdings`]: list(holdings),
+      "/dealing-funds": list(funds),
+      "/dealing-instructions": list(instructions),
+      "/transactions": list(activity),
+      "/reports/executions/e-unit/download": () => new Response("%PDF", { headers: { "Content-Type": "application/pdf" } }),
+    },
+  );
+
+  /** Every call the page sent, as "GET /path?query". */
+  const sent = () =>
+    vi.mocked(fetch).mock.calls.map(([input, init]) => {
+      const request = input instanceof Request ? input : new Request(new URL(String(input), "http://localhost:3000"), init);
+      const url = new URL(request.url);
+      return `${request.method} ${url.pathname.replace(/^\/api/, "")}${url.search}`;
+    });
+
+  const reads = () => Object.values(store.getState().api.queries);
+
+  /** Until the holdings are read, no read is under way, and the page has drawn the answers and asked for nothing more: then a
+   * test can say what the page does not show. The store tells the page of an answer in the next frame. */
+  const atRest = async () => {
+    let known = -1;
+    while (known !== reads().length) {
+      await waitFor(() => {
+        expect(reads().some((read) => read?.endpointName === "getHoldings")).toBe(true);
+        expect(reads().filter((read) => read?.status === "pending")).toEqual([]);
+      });
+      known = reads().length;
+      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    }
+  };
+
+  return { sent, atRest };
+}
