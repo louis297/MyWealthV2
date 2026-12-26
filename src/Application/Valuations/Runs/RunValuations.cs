@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -20,6 +21,7 @@ public class RunValuations(
     IApplicationDbContext db,
     IStoreAccountValuations store,
     IStoreFundValuations funds,
+    IPayManagementFees fees,
     TimeProvider time,
     ILogger<RunValuations> logger) : IRunValuations
 {
@@ -122,6 +124,8 @@ public class RunValuations(
         db.ClearTrackedChanges();
         var fund = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(row => row.Id == fundId, cancellationToken);
+        // Fund-charges R24: not called yet.
+        _ = fees;
         var result = await funds.ValueThroughAsync(fund, throughDate, run, cancellationToken);
         if (!result.HadDays)
         {
