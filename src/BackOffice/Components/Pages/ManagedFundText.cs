@@ -8,6 +8,10 @@ public static class ManagedFundText
     /// <summary>BO-F2: an unknown fund, and a fund of another tenant.</summary>
     public const string NotFound = "This tenant has no such managed fund.";
 
+    /// <summary>BO-F3: over the bank accounts of a fund.</summary>
+    public const string FundBankAccounts =
+        "The bank account in which the fund's custodian holds the cash of this fund. It is not the firm's client money account. The firm can open an account of the fund in a currency once this fund has an active bank account in it.";
+
     /// <summary>BO-F6: over the firm bank accounts.</summary>
     public const string FirmBankAccounts =
         "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it.";

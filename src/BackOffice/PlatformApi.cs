@@ -600,25 +600,33 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     public Task<ManagedFundItem> GetManagedFundAsync(Guid id, CancellationToken cancellationToken = default) =>
         ReadAsync<ManagedFundItem>(HttpMethod.Get, $"/managed-funds/{id}", json: null, cancellationToken);
 
-    public Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
+    public async Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(
         Guid tenantId,
         Guid fundId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ClientMoneyAccountItem>>([]);
+        CancellationToken cancellationToken = default)
+    {
+        var page = await ReadAsync<ClientMoneyAccountPage>(
+            HttpMethod.Get, $"{FundBankAccountsPath(tenantId, fundId)}?pageSize=100", json: null, cancellationToken);
+        return page.Items;
+    }
 
     public Task DisableFundBankAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Post, $"{FundBankAccountsPath(tenantId, fundId)}/{id}/disable", RowVersion(rowVersion), cancellationToken);
 
     public Task EnableFundBankAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        SendExpectingSuccessAsync(
+            HttpMethod.Post, $"{FundBankAccountsPath(tenantId, fundId)}/{id}/enable", RowVersion(rowVersion), cancellationToken);
 
     public async Task<IReadOnlyList<CustodianConnectionItem>> ListCustodianConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<CustodianConnectionPage>(HttpMethod.Get, "/custodian-connections", json: null, cancellationToken);
         return page.Items;
     }
+
+    private static string FundBankAccountsPath(Guid tenantId, Guid fundId) => $"/tenants/{tenantId}/managed-funds/{fundId}/bank-accounts";
 
     private static string FirmBankAccountsPath(Guid tenantId) => $"/tenants/{tenantId}/firm-bank-accounts";
 

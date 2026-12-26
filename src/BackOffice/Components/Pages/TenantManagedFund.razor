@@ -59,6 +59,52 @@
             </tbody>
         </MudSimpleTable>
     }
+
+    @* BO-F3. *@
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Fund bank accounts</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">@ManagedFundText.FundBankAccounts</MudText>
+
+    @if (bankAccounts.Count == 0)
+    {
+        <MudText>No fund bank accounts.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+            <thead>
+                <tr><th>Currency</th><th>Bank</th><th>Account name</th><th>Account number</th><th>Connection</th><th>Statement</th><th>Active</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var row in bankAccounts)
+            {
+                <tr data-fund-bank-account="@row.Id">
+                    <td>@row.Currency</td>
+                    <td>@row.BankName</td>
+                    <td>@row.AccountName</td>
+                    <td>@row.AccountNumber</td>
+                    <td>@row.BankConnection</td>
+                    <td>@FeedStatus.Text(row.BankFeed)</td>
+                    <td>@(row.IsActive ? "Yes" : "No")</td>
+                    <td>
+                        @if (row.IsActive)
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error" OnClick="() => DisableBankAccount(row)">Disable</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Success" OnClick="() => EnableBankAccount(row)">Enable</MudButton>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    @if (bankRefusal is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@bankRefusal</MudAlert>
+    }
 }
 
 @code {
@@ -69,6 +115,8 @@
     public Guid FundId { get; set; }
 
     private ManagedFundItem? fund;
+    private IReadOnlyList<ClientMoneyAccountItem> bankAccounts = [];
+    private string? bankRefusal;
     private string? error;
 
     protected override async Task OnParametersSetAsync() => await Load();
@@ -86,6 +134,7 @@
                 return;
             }
 
+            bankAccounts = await Api.ListFundBankAccountsAsync(TenantId, FundId);
             fund = item;
             error = null;
         }
@@ -93,6 +142,26 @@
         {
             fund = null;
             error = exception.Status == 404 ? ManagedFundText.NotFound : LedgerText.Problem(exception);
+        }
+    }
+
+    private Task DisableBankAccount(ClientMoneyAccountItem row) =>
+        WriteBankAccount(() => Api.DisableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    private Task EnableBankAccount(ClientMoneyAccountItem row) =>
+        WriteBankAccount(() => Api.EnableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
+
+    private async Task WriteBankAccount(Func<Task> write)
+    {
+        try
+        {
+            await write();
+            bankRefusal = null;
+            await Load();
+        }
+        catch (PlatformApiException exception)
+        {
+            bankRefusal = LedgerText.Problem(exception);
         }
     }
 }
