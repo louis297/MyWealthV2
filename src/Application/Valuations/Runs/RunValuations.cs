@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.Valuations.Runs;
 /// <summary>
 /// Valuation-run R2, R13, closed-day-valuations R11 and fund-units R34: stores the run, then takes three steps, each in
 /// <c>Id</c> order through the through date. First every fund account of the Tenant; then every managed fund, valued from
-/// what the first step stored and, when it has a unit, priced; then every other Account of the Tenant, any status and either
+/// what the first step stored and, when it has a unit, priced and dealt in (fund-dealing R13); then every other Account of the Tenant, any status and either
 /// custody mode, an External account only through the close date of the Tenant. So an Account that holds units is valued
 /// with the price of the day. A failure on one account or fund is logged and does not stop the others. Reads ignore the
 /// tenant filter and name the Tenant themselves. It reads local tables only.
@@ -49,7 +49,7 @@ public class RunValuations(
             .OrderBy(account => account.Id)
             .Select(account => new { account.Id, OfAFund = account.ManagedFundId != null })
             .ToListAsync(cancellationToken);
-        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         foreach (var account in accounts.Where(row => row.OfAFund))
         {
             counts = await ValueAccountAsync(account.Id, throughDate, run, counts, cancellationToken);
@@ -153,7 +153,9 @@ public class RunValuations(
             FundDaysValued = counts.FundDaysValued + result.Valued,
             FundDaysIncomplete = counts.FundDaysIncomplete + result.Incomplete,
             UnitPricesPublished = counts.UnitPricesPublished + result.PricesPublished,
-            UnitPricesHeld = counts.UnitPricesHeld + result.PricesHeld
+            UnitPricesHeld = counts.UnitPricesHeld + result.PricesHeld,
+            InstructionsDealt = counts.InstructionsDealt + result.InstructionsDealt,
+            InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected
         };
     }
 }

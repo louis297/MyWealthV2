@@ -180,12 +180,17 @@ public class ManagedFund : BaseAuditableEntity
 
     /// <summary>Fund-valuation R6: a fund valuation of <paramref name="day"/> was written. Only to the day after
     /// <see cref="ValuedThrough"/>, or to the start day when no day is valued yet, whatever the status of the fund. Not while
-    /// the price of the last day is held (fund-units R35).</summary>
+    /// the price of the last day is held (fund-units R35), nor before its instructions are dealt (fund-dealing R13).</summary>
     public void MarkValued(DateOnly day)
     {
         if (WaitsForPrice)
         {
             throw new DomainException("A managed fund is not valued past a day whose unit price is not settled.");
+        }
+
+        if (WaitsForDealing)
+        {
+            throw new DomainException("A managed fund is not valued past a day whose instructions are not dealt.");
         }
 
         if (day != (ValuedThrough?.AddDays(1) ?? StartDate))
@@ -234,7 +239,7 @@ public class ManagedFund : BaseAuditableEntity
     /// that is not valued.</summary>
     public void MarkPriced(DateOnly day)
     {
-        if (!HasUnit || day != NextDayToPrice || ValuedThrough is not { } valued || day > valued)
+        if (!HasUnit || WaitsForDealing || day != NextDayToPrice || ValuedThrough is not { } valued || day > valued)
         {
             throw new DomainException("The price of a unit is settled one day at a time, and never for a day that is not valued.");
         }

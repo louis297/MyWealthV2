@@ -2,7 +2,7 @@ namespace MyWealthV2.Domain.Valuations;
 
 /// <summary>What one valuation run did: the accounts (valuation-run R13) and then the managed funds (fund-valuation
 /// R22).</summary>
-/// <param name="FundsProcessed">The funds that had at least one day to value, a failed or a waiting one included.</param>
+/// <param name="FundsProcessed">The funds that had at least one day to value or to deal, a failed or a waiting one included.</param>
 /// <param name="FundsWaiting">The funds that stopped at a day for which an account has no stored valuation, or because the
 /// price of the day before is held (fund-units R35).</param>
 /// <param name="AccountsWaiting">The Accounts that stopped at a day because they hold a unit whose price of that day is not
@@ -24,5 +24,5 @@ public sealed record ValuationRunCounts(
     int AccountsWaiting,
     int UnitPricesPublished,
     int UnitPricesHeld,
-    int InstructionsDealt = 0,
-    int InstructionsRejected = 0);
+    int InstructionsDealt,
+    int InstructionsRejected);

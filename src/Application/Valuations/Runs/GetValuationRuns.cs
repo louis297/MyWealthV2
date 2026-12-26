@@ -174,7 +174,9 @@ internal static class ValuationRunReader
                 run.FundDaysIncomplete,
                 run.AccountsWaiting,
                 run.UnitPricesPublished,
-                run.UnitPricesHeld))
+                run.UnitPricesHeld,
+                run.InstructionsDealt,
+                run.InstructionsRejected))
             .ToList();
     }
 }

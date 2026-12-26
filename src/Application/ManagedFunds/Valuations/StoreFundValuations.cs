@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
@@ -15,11 +16,12 @@ namespace MyWealthV2.Application.ManagedFunds.Valuations;
 /// transaction under the lock on the fund row, which also reads the valued-through date again, so a day is never stored
 /// twice. When an account that is expected on the day has no stored valuation of it, the fund waits there. For a fund with a
 /// unit the same transaction settles the price of the day (fund-units R34), and the fund also waits while the price of the day
-/// before is held (fund-units R35). A failure rolls that day back and stops the fund. Reads ignore the tenant filter and name
+/// before is held (fund-units R35). The instructions of the day are dealt right after that transaction, before the next day is
+/// taken (fund-dealing R13). A failure rolls that day back and stops the fund. Reads ignore the tenant filter and name
 /// the Tenant themselves.
 /// </summary>
 public class StoreFundValuations(
-    IApplicationDbContext db, IFxRate fxRates, ICurrencyCatalog currencies, IPriceFundDay pricing, TimeProvider time)
+    IApplicationDbContext db, IFxRate fxRates, ICurrencyCatalog currencies, IPriceFundDay pricing, IDealFundDay dealing, TimeProvider time)
     : IStoreFundValuations
 {
     public async Task<StoredFundDays> ValueThroughAsync(
@@ -27,7 +29,7 @@ public class StoreFundValuations(
     {
         var (fundId, tenantId) = (fund.Id, fund.TenantId);
         var first = NextDay(fund);
-        if (first > throughDate)
+        if (first > throughDate && !fund.WaitsForDealing)
         {
             return StoredFundDays.None;
         }
@@ -35,8 +37,25 @@ public class StoreFundValuations(
         // What the days stored so far add up to.
         var done = new StoredFundDays(true, 0, 0);
         var day = first;
-        while (day <= throughDate)
+        while (true)
         {
+            // Fund-dealing R13: what was dealt at the price of a day counts in the next one, so it is dealt first.
+            var dealt = await dealing.DealAsync(tenantId, fundId, cancellationToken);
+            done = done with
+            {
+                InstructionsDealt = done.InstructionsDealt + dealt.Dealt,
+                InstructionsRejected = done.InstructionsRejected + dealt.Rejected
+            };
+            if (dealt.Failure is not null)
+            {
+                return done with { FailedDay = dealt.FailedDay, Failure = dealt.Failure };
+            }
+
+            if (day > throughDate)
+            {
+                break;
+            }
+
             FundValuation? stored = null;
             UnitPrice? price = null;
             var waits = false;
@@ -62,6 +81,13 @@ public class StoreFundValuations(
                     // R17: only the day after the valued-through date; a day already stored is left as it is.
                     if (NextDay(locked) != day)
                     {
+                        return;
+                    }
+
+                    // Another run settled the price of the day before in the meantime: it is dealt first.
+                    if (locked.WaitsForDealing)
+                    {
+                        again = true;
                         return;
                     }
 
