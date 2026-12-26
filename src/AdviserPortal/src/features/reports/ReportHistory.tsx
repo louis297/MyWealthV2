@@ -9,7 +9,7 @@ import {
   useGetReportsQuery,
   type ReportScope,
 } from "@/features/reports/reportsApi";
-import { CustodianReportParameters, namesSafekeepingAccount } from "@/features/reports/CustodianReconciliationGenerate";
+import { namesReconciledAccount, ReconciledAccountParameters } from "@/features/reports/reconciledAccounts";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
 import {
@@ -120,8 +120,8 @@ export function ReportHistory({
                     <TableCell>{item.triggerKind}</TableCell>
                     <TableCell>{item.created.slice(0, 10)}</TableCell>
                     <TableCell>
-                      {namesSafekeepingAccount(item.parameters) ? (
-                        <CustodianReportParameters parameters={item.parameters} />
+                      {namesReconciledAccount(item.parameters) ? (
+                        <ReconciledAccountParameters parameters={item.parameters} />
                       ) : catalog.data?.find((report) => report.id === item.reportId)?.code === dueDiligenceRegisterCode ? (
                         // D132: the year of a run of the Due Diligence Register.
                         registerParametersSummary(item.parameters)
