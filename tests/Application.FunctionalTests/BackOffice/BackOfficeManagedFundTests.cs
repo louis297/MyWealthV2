@@ -216,6 +216,22 @@ public partial class BackOfficePageTests
         Headers(without).ShouldBe(own);
     }
 
+    /// <summary>BO-F9: under the runs, the fund and the day of a held price, and who settles it.</summary>
+    [Test]
+    public async Task Configuration_NamesTheFundAndTheDayOfAHeldPrice_UnderTheValuationRuns()
+    {
+        var section = ConfigSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/config"), "Valuation runs", "Advisory fee runs");
+        var without = await GetLedgerPageAsync($"/tenants/{UnpaidTenantId}/config");
+
+        const string sentence =
+            "The unit price of North Balanced Fund is held for 2027-05-17. A TenantAdmin settles it in the Adviser Portal; the fund and the accounts that hold its units wait until then. A run after that deals the instructions that waited.";
+        section.ShouldContain(sentence);
+        section.IndexOf(sentence, StringComparison.Ordinal).ShouldBeGreaterThan(section.IndexOf("</table>", StringComparison.Ordinal));
+        section.IndexOf(sentence, StringComparison.Ordinal).ShouldBeLessThan(section.IndexOf(">Run through a date<", StringComparison.Ordinal));
+        Regex.Matches(section, "The unit price of ").Count.ShouldBe(1, "one fund of three has a held price");
+        without.ShouldNotContain("The unit price of ");
+    }
+
     /// <summary>The headers of every table of the markup, in their order.</summary>
     private static List<string> Headers(string markup) =>
         Regex.Matches(markup, "<th[^>]*>([^<]*)</th>").Select(match => match.Groups[1].Value).ToList();
