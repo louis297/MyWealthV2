@@ -1,3 +1,15 @@
+import { Muted } from "@/components/portal";
+import { ManagementFeeSection } from "@/features/fundCharges/ManagementFeeSection";
+
+/** adviser-portal-fund-charges "The tab Charges" (FC1). */
 export function FundChargesTab() {
-  return null;
+  return (
+    <div className="flex flex-col gap-6">
+      <Muted>
+        The charges of a fund are accrued for every day the fund is valued, two days after the day, and are inside the unit price of
+        that day. No unit holder has an entry for them.
+      </Muted>
+      <ManagementFeeSection />
+    </div>
+  );
 }
