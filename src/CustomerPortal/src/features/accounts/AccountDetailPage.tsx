@@ -24,7 +24,8 @@ import {
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
-import { formatMoney, minorDigits } from "@/shared/format/money";
+import { formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney, formatNumber, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 import { downloadExecution } from "@/features/reports/reportDownload";
@@ -33,6 +34,8 @@ const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
   FxConversion: "Currency exchange",
   Adjustment: "Adjustment",
+  UnitIssue: "Units issued",
+  UnitCancellation: "Units redeemed",
 };
 
 const corporateActionKinds: Record<string, string> = {
@@ -91,7 +94,14 @@ function typeLabel(row: Activity) {
     return "Rounding write-off";
   }
 
-  return typeLabels[row.type] ?? row.type;
+  const label = typeLabels[row.type] ?? row.type;
+  // customer-portal-fund-units C148, C149: "Units issued: 9,245.5621 NBF at 1.0816".
+  if (row.unitDealing) {
+    const { units, unitPrice } = row.unitDealing;
+    return `${label}: ${formatUnits(units)} ${row.security?.[0]?.symbol ?? ""} at ${formatNumber(unitPrice)}`;
+  }
+
+  return label;
 }
 
 /** C39: the status of an in-kind transfer in the Customer's words. */
@@ -689,6 +699,9 @@ export function AccountDetailPage() {
                         ) : null}
                         {fillLabel(row) && row.execution && row.type === "Reversal" ? (
                           <TradeDocumentLink name="Cancellation notice" document={row.execution.documents?.cancellation} />
+                        ) : null}
+                        {row.unitDealing ? (
+                          <p className="text-muted-foreground text-xs">{`Pricing day ${row.unitDealing.pricingDay}`}</p>
                         ) : null}
                         {row.type === "TransferIn" && row.bankReceipt ? (
                           <p className="text-muted-foreground text-xs">{`Value date ${row.bankReceipt.valueDate}`}</p>
