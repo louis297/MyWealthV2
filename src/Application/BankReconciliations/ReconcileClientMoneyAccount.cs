@@ -6,6 +6,7 @@ using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Orders;
 using MyWealthV2.Domain.ValueObjects;
 
@@ -289,6 +290,62 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             .Select(row => row.NetAmount)
             .ToListAsync(cancellationToken);
 
+        // Fund-dealing R35: the legs of a deal follow its settlement. One whose line on this account is matched is explained by
+        // that line; one whose line is on another bank account of the pool is that account's cash; any other waits. A payment
+        // that came back leaves two lines that add up to 0.
+        var dealLegs = await (
+                from leg in custodialLegs
+                join transaction in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals transaction.Id
+                where transaction.SourceKind == TransactionSourceKind.DealingInstruction
+                select new
+                {
+                    leg.TransactionId,
+                    leg.Amount,
+                    SettlementId = db.DealingInstructions.IgnoreQueryFilters()
+                        .Where(instruction => instruction.TenantId == tenantId && instruction.PublicId == transaction.SourcePublicId)
+                        .Select(instruction => instruction.DealingSettlementId)
+                        .FirstOrDefault()
+                })
+            .ToListAsync(cancellationToken);
+        var dealt = dealLegs.Select(leg => leg.TransactionId).ToHashSet();
+        var dealingLines = dealLegs.Count == 0
+            ? []
+            : (await (
+                    from line in db.BankStatementLines.IgnoreQueryFilters()
+                    join bank in db.ClientMoneyAccounts.IgnoreQueryFilters() on line.ClientMoneyAccountId equals bank.Id
+                    where line.TenantId == tenantId && line.DealingSettlementId != null && line.Currency == currency
+                          && line.Status == BankStatementLineStatus.Matched && bank.ManagedFundId == account.ManagedFundId
+                    group line by new { line.DealingSettlementId, line.ClientMoneyAccountId }
+                    into byAccount
+                    select new
+                    {
+                        byAccount.Key.DealingSettlementId,
+                        byAccount.Key.ClientMoneyAccountId,
+                        Sum = byAccount.Sum(line => line.Direction == BankLineDirection.Credit ? line.Amount : -line.Amount)
+                    })
+                .ToListAsync(cancellationToken))
+            .Where(row => row.Sum != 0m)
+            .ToDictionary(row => row.DealingSettlementId!.Value, row => row.ClientMoneyAccountId);
+        var unsettledDeals = new Bucket();
+        foreach (var leg in dealLegs)
+        {
+            if (leg.SettlementId is not int settlementId || !dealingLines.TryGetValue(settlementId, out var through))
+            {
+                unsettledDeals.Add(leg.TransactionId, leg.Amount);
+            }
+            else if (through != account.Id)
+            {
+                throughOther[leg.TransactionId] = through;
+                dealt.Remove(leg.TransactionId);
+            }
+        }
+
+        var openDealings = await db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.Status != DealingSettlementStatus.Completed
+                          && (row.ClientMoneyAccountId == account.Id || row.FundBankAccountId == account.Id))
+            .Select(row => row.Amount)
+            .ToListAsync(cancellationToken);
+
         // Migration-batches R32: the opening cash of a posted batch came in through its funding lines. It is split by
         // the client money account of those lines; what they do not cover stays other ledger cash.
         var migrationLegs = await (
@@ -325,7 +382,7 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
 
         var migrated = migrationLegs.Select(leg => leg.TransactionId).ToHashSet();
         perTransaction = perTransaction
-            .Where(row => !settledHere.Contains(row.TransactionId) && !migrated.Contains(row.TransactionId))
+            .Where(row => !settledHere.Contains(row.TransactionId) && !migrated.Contains(row.TransactionId) && !dealt.Contains(row.TransactionId))
             .ToList();
         var transactionIds = perTransaction.Select(row => row.TransactionId).ToList();
         var transactions = await (
@@ -351,7 +408,13 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                      && withdrawal.PublicId == transaction.SourcePublicId
                                      && payment.Kind == OutgoingPaymentKind.Withdrawal
                                select (int?)payment.ClientMoneyAccountId).FirstOrDefault()
-                            : null
+                            // Fund-dealing R35: what the fund paid or received is on its own bank account.
+                            : transaction.SourceKind == TransactionSourceKind.DealingSettlement
+                                ? db.DealingSettlements.IgnoreQueryFilters()
+                                    .Where(settlement => settlement.TenantId == tenantId && settlement.PublicId == transaction.SourcePublicId)
+                                    .Select(settlement => settlement.FundBankAccountId)
+                                    .FirstOrDefault()
+                                : null
                 })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var ledger = perTransaction
@@ -375,6 +438,16 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                       && OpenWithdrawals.Contains(withdrawal.Status)
                 select (decimal?)withdrawal.Amount)
             .SumAsync(cancellationToken) ?? 0m;
+
+        // Fund-dealing R25, R35: what a fund owes for redemptions is reserved on its account until its payment is posted.
+        if (account.ManagedFundId is int fundId)
+        {
+            reserved += await db.DealingSettlements.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Currency == currency
+                              && row.Direction == DealingDirection.Redemptions && row.PaidAt == null)
+                .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
+        }
+
         var inFlight = await db.OutgoingPayments.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == tenantId
                           && row.ClientMoneyAccountId == account.Id
@@ -416,6 +489,10 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             UnbookedFillsCount = unbookedFills.Count,
             OpenSettlementsCount = openSettlements.Count,
             OpenSettlementsAmount = openSettlements.Sum(),
+            UnsettledUnitDeals = unsettledDeals.Amount,
+            UnsettledUnitDealsCount = unsettledDeals.Count,
+            OpenDealingSettlementsCount = openDealings.Count,
+            OpenDealingSettlementsAmount = openDealings.Sum(),
             ReservedCash = reserved,
             PaymentsInFlightCount = inFlight?.Count ?? 0,
             PaymentsInFlightAmount = inFlight?.Amount ?? 0m,

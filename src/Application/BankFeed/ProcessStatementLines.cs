@@ -197,6 +197,11 @@ public sealed class ProcessStatementLines(
             return (null, UnmatchedReason.SeveralReferences);
         }
 
+        if (await BankDeposits.IsOfAFundWithAUnitAsync(db, accounts[0], cancellationToken))
+        {
+            return (null, UnmatchedReason.FundHasUnit);
+        }
+
         await db.LockAccountAsync(accounts[0].Id, cancellationToken);
 
         // Read again under the lock, so the checks see the row as it is now.

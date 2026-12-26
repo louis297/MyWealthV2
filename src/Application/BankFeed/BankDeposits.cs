@@ -23,6 +23,11 @@ internal static class BankDeposits
     public static FlowEntry Entry(BankStatementLine line, Account account) =>
         new(account, line.ValueDate, line.PublicId, _ => line.Amount);
 
+    /// <summary>Fund-dealing R34: money comes into a fund with units by an application, so its account takes no deposit.</summary>
+    public static async Task<bool> IsOfAFundWithAUnitAsync(IApplicationDbContext db, Account account, CancellationToken cancellationToken) =>
+        account.ManagedFundId is int fundId
+        && (await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == fundId, cancellationToken)).HasUnit;
+
     /// <summary>Managed-funds R23: the bank's interest on a fund bank account is the income of the fund. On a client money
     /// account it is the firm's (interest-run R40).</summary>
     public static bool IsFundInterest(BankStatementLine line, CustodyPool pool) =>

@@ -3,6 +3,7 @@ using System.Text.Json;
 using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.FunctionalTests.BankFeed;
 using MyWealthV2.Application.FunctionalTests.BankReconciliations;
+using MyWealthV2.Application.FunctionalTests.ClientMoneyAccounts;
 using MyWealthV2.Application.FunctionalTests.StatementLines;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -35,6 +36,18 @@ public class DealingReconciliationTests : TestBase
     private static List<(string Kind, string Class, decimal Amount, int Count)> Deals(JsonElement run) =>
         BankReconciliationHttp.Items(run).Where(item => item.Kind != "OtherLedgerCash").ToList();
 
+    /// <summary>The same for the Customers' bank account, less the units the world starts with: they were issued without a settlement,
+    /// so their 1,000,000.00 waits in every run.</summary>
+    private static List<(string Kind, string Class, decimal Amount, int Count)> CustomersDeals(JsonElement run)
+    {
+        var items = Deals(run);
+        var deals = items.Single(item => item.Kind == "UnitDealingUnsettled");
+        items.Remove(deals);
+        return deals.Count == 1 && deals.Amount == 1_000_000m
+            ? items
+            : [.. items, deals with { Amount = deals.Amount - 1_000_000m, Count = deals.Count - 1 }];
+    }
+
     private static (int Count, decimal Amount) Open(JsonElement run)
     {
         var open = run.GetProperty("openDealingSettlements");
@@ -55,7 +68,7 @@ public class DealingReconciliationTests : TestBase
 
         var customers = await RunAsync(world, clientMoney);
         var fund = await RunAsync(world, fundBank);
-        Deals(customers).ShouldBe([("UnitDealingUnsettled", "Timing", -1_000m, 2)]);
+        CustomersDeals(customers).ShouldBe([("UnitDealingUnsettled", "Timing", -1_000m, 2)]);
         Open(customers).ShouldBe((2, 3_000m));
         Deals(fund).ShouldBeEmpty();
         Open(fund).ShouldBe((2, 3_000m));
@@ -64,13 +77,13 @@ public class DealingReconciliationTests : TestBase
 
         await DealingSettlementDb.PayAsync(world, settlements[0]);
         customers = await RunAsync(world, clientMoney);
-        Deals(customers).ShouldBe([("UnitDealingUnsettled", "Timing", -2_000m, 1)]);
+        CustomersDeals(customers).ShouldBe([("UnitDealingUnsettled", "Timing", -2_000m, 1)]);
         Open(customers).ShouldBe((1, 2_000m));
         Deals(await RunAsync(world, fundBank)).ShouldBeEmpty();
 
         // The fund has paid, and the Customers' bank account has not received it yet.
         await DealingSettlementDb.PayAsync(world, settlements[1], received: false);
-        Deals(await RunAsync(world, clientMoney)).ShouldBe([("UnitDealingUnsettled", "Timing", -2_000m, 1)]);
+        CustomersDeals(await RunAsync(world, clientMoney)).ShouldBe([("UnitDealingUnsettled", "Timing", -2_000m, 1)]);
         fund = await RunAsync(world, fundBank);
         Deals(fund).ShouldBeEmpty();
         (fund.GetProperty("reservedCash").GetDecimal(), Open(fund)).ShouldBe((0m, (1, 2_000m)));
@@ -78,7 +91,7 @@ public class DealingReconciliationTests : TestBase
         BankFeedHttp.Feed.AddReceipt(clientMoney.AccountNumber, 2_000m, "NZD", settlements[1].Reference);
         await BankFeedHttp.RunAsync();
         customers = await RunAsync(world, clientMoney);
-        Deals(customers).ShouldBeEmpty();
+        CustomersDeals(customers).ShouldBeEmpty();
         Open(customers).ShouldBe((0, 0m));
     }
 
@@ -94,8 +107,33 @@ public class DealingReconciliationTests : TestBase
 
         var run = await RunAsync(world, clientMoney);
 
-        Deals(run).ShouldBe([("UnitDealingUnsettled", "Timing", 1_000m, 1)]);
+        CustomersDeals(run).ShouldBe([("UnitDealingUnsettled", "Timing", 1_000m, 1)]);
         Open(run).ShouldBe((1, 1_000m));
+    }
+
+    /// <summary>R35: after both sides changed their bank account, the money of the settlement is on the old ones.</summary>
+    [Test]
+    public async Task ADealPaidThroughAnotherBankAccountOfThePool_IsTheCashOfThatAccount()
+    {
+        var world = await DealingWorld.CreateAsync();
+        await DealingDb.ApplyAsync(world.FundId, world.CashId, 1_000m, Day(1));
+        await world.Units.RunAsync(1);
+        var old = await DealingSettlementDb.BanksAsync(world.Fund);
+        await DealingSettlementDb.PayAsync(world, (await DealingSettlementDb.OfAsync(world.FundId)).Single());
+        var (system, tenantId) = (world.Fund.System, world.Fund.Tenant.PublicId);
+        (await ClientMoneyHttp.SetActiveAsync(system, tenantId, old.ClientMoney.PublicId, active: false)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await ClientMoneyHttp.CreateAsync(system, tenantId, ClientMoneyHttp.Body("NZD", accountNumber: ClientMoneyHttp.UniqueNumber()));
+        (await FundOutsideHttp.SetActiveAsync(system, tenantId, world.FundId, FundOutsideHttp.Bank, old.FundBank.PublicId, active: false))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await FundOutsideHttp.AddAsync(system, tenantId, world.FundId, FundOutsideHttp.Bank, "NZD");
+        var (clientMoney, fundBank) = await DealingSettlementDb.BanksAsync(world.Fund);
+
+        var customers = await RunAsync(world, clientMoney);
+        var fund = await RunAsync(world, fundBank);
+
+        CustomersDeals(customers).ShouldBe([("OtherClientMoneyAccount", "Known", 1_000m, 1)]);
+        Deals(fund).ShouldBe([("OtherClientMoneyAccount", "Known", -1_000m, 1)]);
+        (Open(customers), Open(fund)).ShouldBe(((0, 0m), (0, 0m)));
     }
 
     /// <summary>R34: the money of a unit holder is an application; what names the fund's account waits for a person, who cannot
