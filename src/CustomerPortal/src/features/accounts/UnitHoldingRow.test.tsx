@@ -89,6 +89,14 @@ describe("the lines of a holding of units in a narrow window (customer-portal-fu
       expect(line).toHaveClass("whitespace-normal");
     }
   });
+
+  it("keep the day of the price in one piece", async () => {
+    const { atRest } = renderUnits();
+
+    await atRest();
+    expect(symbolCell("NBF").lines).toContain("Unit price 1.085 NZD for 2027-02-16");
+    expect(screen.queryByText("2027-02-16")).toHaveClass("whitespace-nowrap");
+  });
 });
 
 describe("the sentence under the table of holdings (customer-portal-fund-units C143)", () => {
