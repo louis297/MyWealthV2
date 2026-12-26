@@ -1,0 +1,127 @@
+using MyWealthV2.Domain.Entities;
+
+namespace MyWealthV2.Domain.ManagedFunds;
+
+/// <summary>What dealing an instruction moves (docs/features/fund-dealing.md R15, R16): the units and the money, at a
+/// price.</summary>
+public sealed record UnitDeal(decimal Units, decimal Price, decimal Amount, bool AllUnits);
+
+/// <summary>
+/// An application or a redemption of units of a managed fund for one Custodial account of a Customer
+/// (docs/features/fund-dealing.md R3 to R18). It waits for the unit price of its pricing day and is dealt at that price by the
+/// valuation run. Not an order and not a Transaction: it moves nothing in the ledger until it is dealt. Only a
+/// <see cref="DealingInstructionStatus.Waiting"/> instruction changes.
+/// </summary>
+public class DealingInstruction : BaseAuditableEntity
+{
+    public const int MemoMaxLength = 200;
+
+    public const string CutOffPassedMessage = "The cut-off of this instruction has passed, so it cannot be cancelled.";
+
+    private DealingInstruction()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int ManagedFundId { get; private set; }
+
+    public int AccountId { get; private set; }
+
+    public DealingInstructionKind Kind { get; private set; }
+
+    /// <summary>R10: set on a redemption only.</summary>
+    public RedemptionForm? Form { get; private set; }
+
+    /// <summary>What was asked for, in the base currency: an application, and a redemption by amount.</summary>
+    public decimal? RequestedAmount { get; private set; }
+
+    /// <summary>What was asked for: a redemption by units.</summary>
+    public decimal? RequestedUnits { get; private set; }
+
+    /// <summary>R5, R18: the day whose unit price it is dealt at.</summary>
+    public DateOnly PricingDay { get; private set; }
+
+    /// <summary>R18: the pricing day it was entered for.</summary>
+    public DateOnly FirstPricingDay { get; private set; }
+
+    /// <summary>R5: the cut-off of <see cref="FirstPricingDay"/>.</summary>
+    public DateTimeOffset CutOffAt { get; private set; }
+
+    public DealingInstructionStatus Status { get; private set; }
+
+    /// <summary>The units issued or cancelled; set when it is dealt, with the four below.</summary>
+    public decimal? Units { get; private set; }
+
+    public decimal? Price { get; private set; }
+
+    /// <summary>The money paid for the units, in the base currency; 0 for units worth nothing (R16).</summary>
+    public decimal? Amount { get; private set; }
+
+    public DateTimeOffset? DealtAt { get; private set; }
+
+    public int? TransactionId { get; private set; }
+
+    public long? UnitRegisterLineId { get; private set; }
+
+    /// <summary>R16: a redemption that left the account with no unit.</summary>
+    public bool AllUnits { get; private set; }
+
+    /// <summary>R23: the settlement its money is part of; none when its amount is 0.</summary>
+    public int? DealingSettlementId { get; private set; }
+
+    public DealingRejectedReason? RejectedReason { get; private set; }
+
+    public int EnteredByUserId { get; private set; }
+
+    public DateTimeOffset EnteredAt { get; private set; }
+
+    public int? CancelledByUserId { get; private set; }
+
+    public DateTimeOffset? CancelledAt { get; private set; }
+
+    /// <summary>An internal note; a Customer does not read it (R42).</summary>
+    public string? Memo { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = null!;
+
+    /// <summary>R6, R9: units of <paramref name="fund"/> for <paramref name="amount"/>.</summary>
+    public static DealingInstruction EnterApplication(
+        ManagedFund fund, Account account, decimal amount, DealingDay day, string? memo, int byUserId, DateTimeOffset at) =>
+        throw new NotImplementedException();
+
+    /// <summary>R6, R10: <paramref name="requested"/> is the units of the form <see cref="RedemptionForm.Units"/>, the amount
+    /// of the form <see cref="RedemptionForm.Amount"/>, and nothing for <see cref="RedemptionForm.All"/>.</summary>
+    public static DealingInstruction EnterRedemption(
+        ManagedFund fund, Account account, RedemptionForm form, decimal? requested, DealingDay day, string? memo, int byUserId,
+        DateTimeOffset at) =>
+        throw new NotImplementedException();
+
+    /// <summary>R11: whether a person can still cancel it at <paramref name="now"/>.</summary>
+    public bool CanCancel(DateTimeOffset now) => throw new NotImplementedException();
+
+    /// <summary>R11: while it waits and before its cut-off.</summary>
+    public void Cancel(int byUserId, DateTimeOffset now) => throw new NotImplementedException();
+
+    /// <summary>R18: its pricing day has no price, so it waits for that of <paramref name="pricingDay"/>. What was promised
+    /// about its cut-off stays.</summary>
+    public void MoveTo(DateOnly pricingDay) => throw new NotImplementedException();
+
+    /// <summary>R14 to R16: what dealing it at the published <paramref name="price"/> of its pricing day moves;
+    /// <paramref name="settings"/> is the row of that day and <paramref name="held"/> the units its account holds. None when
+    /// there is no unit to issue or to cancel (R17). Changes nothing.</summary>
+    public UnitDeal? WorkOut(UnitPrice price, UnitPricingSettings settings, decimal held, int moneyDecimals) =>
+        throw new NotImplementedException();
+
+    /// <summary>R12, R15, R16, R38: it was dealt, by the Transaction and the register line that moved the units.</summary>
+    public void MarkDealt(UnitDeal deal, int transactionId, long unitRegisterLineId, DateTimeOffset at) =>
+        throw new NotImplementedException();
+
+    /// <summary>R17: it cannot be dealt and is not tried again.</summary>
+    public void Reject(DealingRejectedReason reason) => throw new NotImplementedException();
+
+    /// <summary>R23: the settlement of its pricing day moves its money.</summary>
+    public void AttachSettlement(int dealingSettlementId) => throw new NotImplementedException();
+}
