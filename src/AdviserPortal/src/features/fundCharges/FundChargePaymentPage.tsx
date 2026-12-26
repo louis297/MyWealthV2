@@ -17,7 +17,8 @@ import { formatInstant } from "@/shared/time/instant";
 function BankAccount({ account, what }: { account: FundChargePayment["payee"]; what: string }) {
   return account ? (
     <>
-      {[account.accountName, account.accountNumber].filter(Boolean).join(" ")}
+      {account.accountName}
+      {account.accountNumber ? <> <span className="whitespace-nowrap">{account.accountNumber}</span></> : null}
       <span className="block text-xs text-muted-foreground">{what}</span>
     </>
   ) : (
@@ -38,7 +39,10 @@ function Grid({ payment, base }: { payment: FundChargePayment; base: string }) {
               chargeName(payment)
             )}
           </DetailItem>
-          <DetailItem label="Period">{`${payment.periodFrom} to ${payment.periodTo} (${payment.days} days)`}</DetailItem>
+          <DetailItem label="Period">
+            {`${payment.periodFrom} to ${payment.periodTo} `}
+            <span className="whitespace-nowrap">{`(${payment.days} days)`}</span>
+          </DetailItem>
           <DetailItem label="Accrued in the period">{`${accruedText(payment.accruedAmount)} ${payment.currency}`}</DetailItem>
           <DetailItem label="Amount">{money(payment.amount, payment.currency)}</DetailItem>
           {payment.averageBase === null ? null : (

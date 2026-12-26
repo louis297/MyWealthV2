@@ -34,13 +34,13 @@ function ExpenseTable({ expenses, base }: { expenses: FundExpense[]; base: strin
           <TableBody>
             {expenses.map((expense) => (
               <TableRow key={expense.id}>
-                <TableCell>
+                <TableCell className="min-w-32 whitespace-normal">
                   <Link to={`${base}/charges/expenses/${expense.id}`} className={recordLinkClass}>{expense.name}</Link>
                 </TableCell>
                 <TableCell numeric>{amount(expense.amount, expense.currency)}</TableCell>
-                <TableCell>{expenseDays(expense)}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">{expenseDays(expense)}</TableCell>
                 <TableCell numeric>{accruedText(expense.dailyAmount)}</TableCell>
-                <TableCell><FundExpenseStatus expense={expense} /></TableCell>
+                <TableCell className="min-w-36 whitespace-normal"><FundExpenseStatus expense={expense} /></TableCell>
                 <TableCell numeric>{accruedText(expense.accruedAmount)}</TableCell>
                 <TableCell numeric>{amount(expense.paidAmount, expense.currency)}</TableCell>
                 <TableCell numeric>{amount(expense.payableAmount, expense.currency)}</TableCell>

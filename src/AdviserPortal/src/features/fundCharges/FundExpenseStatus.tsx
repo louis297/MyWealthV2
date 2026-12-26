@@ -8,5 +8,12 @@ export function FundExpenseStatus({ expense }: { expense: FundExpense }) {
   if (expense.status === "Proposed") {
     return <StatusBadge status={words} tone="attention" />;
   }
-  return <>{expense.stopped ? `${words}, stopped after ${expense.stopped.lastDay}` : words}</>;
+  return expense.stopped ? (
+    <>
+      {`${words}, stopped after `}
+      <span className="whitespace-nowrap">{expense.stopped.lastDay}</span>
+    </>
+  ) : (
+    <>{words}</>
+  );
 }
