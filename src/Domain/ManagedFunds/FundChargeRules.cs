@@ -12,22 +12,31 @@ public static class FundChargeRules
     public const int DaysInYear = 365;
 
     /// <summary>R14: the fee of a day at <paramref name="ratePercent"/> a year on <paramref name="assets"/>.</summary>
-    public static decimal ManagementFee(decimal assets, decimal ratePercent) => 0m;
+    public static decimal ManagementFee(decimal assets, decimal ratePercent) =>
+        decimal.Round(ratePercent / 100m * assets / DaysInYear, AccrualDecimals, MidpointRounding.AwayFromZero);
 
     /// <summary>R7: the days from <paramref name="from"/> to <paramref name="to"/>, both counted.</summary>
-    public static int Days(DateOnly from, DateOnly to) => 0;
+    public static int Days(DateOnly from, DateOnly to) => to.DayNumber - from.DayNumber + 1;
 
     /// <summary>R7: <paramref name="amount"/> spread evenly over <paramref name="days"/>.</summary>
-    public static decimal DailyAmount(decimal amount, int days) => 0m;
+    public static decimal DailyAmount(decimal amount, int days) =>
+        decimal.Round(amount / days, AccrualDecimals, MidpointRounding.AwayFromZero);
 
     /// <summary>R18: what the fund owes for a charge: what it has accrued, to the cent, less what was paid.</summary>
-    public static decimal Payable(decimal accrued, decimal paid, int decimalPlaces) => 0m;
+    public static decimal Payable(decimal accrued, decimal paid, int decimalPlaces) =>
+        decimal.Round(accrued, decimalPlaces, MidpointRounding.AwayFromZero) - paid;
 
     /// <summary>R23: what the next payment of a charge pays: what it has accrued through its last day, to the cent, less the
     /// payments before it. 0 or less: nothing is paid.</summary>
-    public static decimal PaymentAmount(decimal accruedThrough, decimal earlierPayments, int decimalPlaces) => 0m;
+    public static decimal PaymentAmount(decimal accruedThrough, decimal earlierPayments, int decimalPlaces) =>
+        Payable(accruedThrough, earlierPayments, decimalPlaces);
 
     /// <summary>R24: the last day of the latest calendar month that has ended on or before
     /// <paramref name="valuedThrough"/>.</summary>
-    public static DateOnly BillingDate(DateOnly valuedThrough) => default;
+    public static DateOnly BillingDate(DateOnly valuedThrough)
+    {
+        // The day before the first of the month of the next day: that month has not ended.
+        var next = valuedThrough.AddDays(1);
+        return new DateOnly(next.Year, next.Month, 1).AddDays(-1);
+    }
 }
