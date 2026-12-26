@@ -38,6 +38,9 @@ public static class LedgerText
     public static string Instant(DateTimeOffset at) =>
         at.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
+    /// <summary>Back-office-managed-funds BO-F10: the name of an Account, with its fund on an account of a managed fund.</summary>
+    public static string Account(LedgerAccountRef account) => account.Name;
+
     /// <summary>Up to 8 decimal places, no trailing zeros, no thousands separator.</summary>
     public static string Quantity(decimal quantity) => quantity.ToString("0.########", CultureInfo.InvariantCulture);
 

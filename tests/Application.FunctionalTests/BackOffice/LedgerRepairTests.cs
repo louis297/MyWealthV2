@@ -65,6 +65,20 @@ public class LedgerRepairTests
             "Repair BBB in E2? The cost of 2 sales or transfers out is restated to the cost of the walk, and the Holdings row is written again. Every change is recorded. It cannot be undone here.");
     }
 
+    /// <summary>Back-office-managed-funds BO-F10.</summary>
+    [Test]
+    public void Confirm_ForAnAccountOfAFund_NamesTheFund()
+    {
+        var account = new LedgerAccountRef(
+            Guid.NewGuid(), "North Balanced Fund USD", null, "Custodial", "USD", Guid.NewGuid(), "North Balanced Fund");
+        var listed = new[] { Holding(account, Aaa, "CostDiffers", differingLegs: 1) };
+
+        LedgerRepair.Confirm(new RepairScope(TenantId, account.Id), "Acme Wealth", listed)
+            .ShouldStartWith("Repair 1 holding of North Balanced Fund USD (fund account of North Balanced Fund)?");
+        LedgerRepair.Confirm(new RepairScope(TenantId, account.Id, Aaa.Id), "Acme Wealth", listed)
+            .ShouldStartWith("Repair AAA in North Balanced Fund USD (fund account of North Balanced Fund)?");
+    }
+
     [Test]
     public void Confirm_WhenNoLegDiffers_LeavesOutTheSentenceAboutTheCost()
     {

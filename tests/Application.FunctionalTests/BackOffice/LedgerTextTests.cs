@@ -66,6 +66,18 @@ public class LedgerTextTests
         LedgerText.ReadLine(at, new LedgerCheckCounts(1, 1)).ShouldBe("Read 2026-11-29 02:10 UTC. 1 holding and 1 account walked.");
     }
 
+    /// <summary>Back-office-managed-funds BO-F10.</summary>
+    [Test]
+    public void Account_IsItsName_AndAnAccountOfAFundNamesTheFund()
+    {
+        var customer = new LedgerAccountRef(Guid.NewGuid(), "E1", Guid.NewGuid(), "External", "USD");
+        var fund = new LedgerAccountRef(
+            Guid.NewGuid(), "North Balanced Fund USD", null, "Custodial", "USD", Guid.NewGuid(), "North Balanced Fund");
+
+        LedgerText.Account(customer).ShouldBe("E1");
+        LedgerText.Account(fund).ShouldBe("North Balanced Fund USD (fund account of North Balanced Fund)");
+    }
+
     [Test]
     public void LeftOut_CountsTheLegs()
     {

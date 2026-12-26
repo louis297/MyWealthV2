@@ -611,7 +611,9 @@ public partial class BackOfficePageTests
                 ? [AaaHolding()]
                 : tenantId == FaultOnlyTenantId
                     ? [CccHolding(faultAt)]
-                    : [AaaHolding(), BbbHolding(), CccHolding(faultAt), DddHolding(), EeeHolding(custodialFaultAt)];
+                    : tenantId == FundTenantId
+                        ? [AaaHolding(), FundHolding()]
+                        : [AaaHolding(), BbbHolding(), CccHolding(faultAt), DddHolding(), EeeHolding(custodialFaultAt)];
             IReadOnlyList<LedgerCheckAccount> accounts = tenantId == NoCashTenantId
                 ? []
                 : closed
@@ -620,7 +622,7 @@ public partial class BackOfficePageTests
                         new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m)),
                         new LedgerCheckAccount(E2, -10m, new LedgerCashStep(Guid.NewGuid(), firstOpen, "Buy", -50m, -10m))
                     ]
-                    : [new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m))];
+                    : [new LedgerCheckAccount(tenantId == FundTenantId ? FundAccount : E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m))];
             if (accountId is { } only)
             {
                 holdings = holdings.Where(holding => holding.Account.Id == only).ToList();
@@ -695,7 +697,7 @@ public partial class BackOfficePageTests
                 return Task.FromResult(new LedgerReplayPage([], page, pageSize, 0));
             }
 
-            IReadOnlyList<LedgerReplayItem> items = [RepairRecord(), EntryRecord(), ReversalRecord()];
+            IReadOnlyList<LedgerReplayItem> items = tenantId == FundTenantId ? [FundRecord()] : [RepairRecord(), EntryRecord(), ReversalRecord()];
             items = items
                 .Where(item => accountId is not { } account || item.Account.Id == account)
                 .Where(item => instrumentId is not { } instrument || item.Instrument.Id == instrument)
@@ -716,6 +718,11 @@ public partial class BackOfficePageTests
                         new LedgerReplayLeg(SecondLegId, new DateTimeOffset(2026, 3, 20, 1, 0, 0, TimeSpan.Zero), "TransferOut", -80m, -1610.00m, -1040.00m)
                     ]
                 });
+            }
+
+            if (id == FundRecordId)
+            {
+                return Task.FromResult(FundRecord() with { Legs = [] });
             }
 
             if (id == EntryRecordId)
