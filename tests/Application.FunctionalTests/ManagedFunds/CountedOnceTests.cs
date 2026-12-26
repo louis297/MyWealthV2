@@ -205,6 +205,25 @@ public partial class CountedOnceTests : TestBase
         (await AdvisoryFeeDb.RowsAsync(fund)).ShouldBeEmpty();
     }
 
+    /// <summary>Fund-charges R34, R42: a Customer who holds units pays the advisory fee on their value at the price of the day, which is
+    /// after the charges of the fund. The charges themselves are on no Account of a Customer.</summary>
+    [Test]
+    public async Task TheChargesOfAFund_AreInItsPrice_AndTheAdvisoryFeeCountsTheUnitsAtIt()
+    {
+        var day = FundChargeWorld.March(5);
+        var (world, _) = await FundChargeWorld.WithChargesAsync();
+        await AdvisoryFeeDb.InsertScheduleAsync(world.Fund.Tenant.Id, "NZD", FundChargeWorld.March(1), new FeeBand(0m, 1m));
+        await world.RunAsync(day);
+
+        await AdvisoryFeeDb.RunAsync(world.Fund.Tenant.Id, day);
+
+        var price = (await FundUnitDb.PricesAsync(world.FundId)).Single(row => row.Date == day);
+        price.NetAssetValue.ShouldBeLessThan(1_095_000m);
+        (await AdvisoryFeeDb.RowsAsync(world.HolderId!.Value)).Single(row => row.Date == day).Value
+            .ShouldBe(decimal.Round(FundChargeWorld.Units * price.Price!.Value, 2, MidpointRounding.AwayFromZero));
+        (await AnswersAsync((world.Admin, $"/transactions?accountId={world.HolderId}&pageSize=100"))).ShouldNotContain("\"type\":\"Fee\"");
+    }
+
     [Test]
     public async Task TheInterestRun_AccruesAndPostsOnNoFundAccount()
     {

@@ -159,6 +159,16 @@ internal static class FundChargeDb
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Puts what a payment wrote on the account of the fund on a day of the past, as if its line had come then.</summary>
+    public static async Task BookOnAsync(Guid paymentId, TransactionType type, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Transactions.IgnoreQueryFilters()
+                .Where(row => row.SourceKind == TransactionSourceKind.FundChargePayment && row.SourcePublicId == paymentId && row.Type == type)
+                .ExecuteUpdateAsync(row => row.SetProperty(transaction => transaction.BookedAt, FundValuationDb.At(day, 13))))
+            .ShouldBe(1);
+    }
+
     /// <summary>Takes the payments of a fund away, as if no run had stored them.</summary>
     public static async Task RemovePaymentsAsync(Guid fundId)
     {

@@ -69,6 +69,12 @@ public sealed class SendBankPayments(
             return;
         }
 
+        if (payment.Kind == OutgoingPaymentKind.FundCharge)
+        {
+            // Fund-charges R27: not sent yet.
+            return;
+        }
+
         var request = await RequestAsync(payment, cancellationToken);
         if (request is null)
         {
