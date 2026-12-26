@@ -19,6 +19,7 @@ public partial class BackOfficePageTests
 
     private static readonly Guid FundTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000001");
     private static readonly Guid RegisterTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000002");
+    private static readonly Guid UnpaidTenantId = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000003");
     private static readonly Guid UnitInstrumentId = Guid.Parse("33333333-ffff-3333-3333-333333333333");
     private static readonly Guid BalancedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
     private static readonly Guid CashFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c20");
@@ -179,6 +180,22 @@ public partial class BackOfficePageTests
         section.ShouldContain(">Add firm bank account<");
     }
 
+    /// <summary>BO-F7: a tenant with a fund, and no firm bank account or only one that is not active.</summary>
+    [Test]
+    public async Task Configuration_WithAFundAndNoActiveFirmBankAccount_SaysThatAFundChargeCannotBePaid()
+    {
+        const string sentence = "This firm has a managed fund and no firm bank account. A fund charge cannot be paid until one is recorded.";
+        async Task<string> FirmSection(Guid tenantId) =>
+            ConfigSection(await GetLedgerPageAsync($"/tenants/{tenantId}/config"), "Firm bank accounts", "Safekeeping accounts");
+
+        (await FirmSection(RegisterTenantId)).ShouldContain(sentence);
+        var disabled = await FirmSection(UnpaidTenantId);
+        disabled.ShouldContain(sentence);
+        disabled.ShouldContain("38-9000-0000009-00");
+        (await FirmSection(FundTenantId)).ShouldNotContain(sentence, customMessage: "a firm bank account is active");
+        (await FirmSection(TenantId)).ShouldNotContain(sentence, customMessage: "the tenant has no fund");
+    }
+
     /// <summary>The headers of every table of the markup, in their order.</summary>
     private static List<string> Headers(string markup) =>
         Regex.Matches(markup, "<th[^>]*>([^<]*)</th>").Select(match => match.Groups[1].Value).ToList();
@@ -262,13 +279,10 @@ public partial class BackOfficePageTests
         public Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default)
         {
             FirmBankAccountLists.Add(tenantId);
-            return Task.FromResult<IReadOnlyList<FirmBankAccountItem>>(tenantId == FundTenantId
-                ?
-                [
-                    new FirmBankAccountItem(FirmNzdId, "NZD", "Simulator Bank", "North Advisory Ltd", "02-0100-0000009-00", true, "firm-rv1"),
-                    new FirmBankAccountItem(FirmUsdId, "USD", "Old Bank", "North Advisory Ltd USD", "38-9000-0000009-00", false, "firm-rv2")
-                ]
-                : []);
+            var active = new FirmBankAccountItem(FirmNzdId, "NZD", "Simulator Bank", "North Advisory Ltd", "02-0100-0000009-00", true, "firm-rv1");
+            var inactive = new FirmBankAccountItem(FirmUsdId, "USD", "Old Bank", "North Advisory Ltd USD", "38-9000-0000009-00", false, "firm-rv2");
+            return Task.FromResult<IReadOnlyList<FirmBankAccountItem>>(
+                tenantId == FundTenantId ? [active, inactive] : tenantId == UnpaidTenantId ? [inactive] : []);
         }
 
         public Task<Guid> CreateFirmBankAccountAsync(
@@ -284,11 +298,15 @@ public partial class BackOfficePageTests
 
         public List<Guid> ManagedFundLists { get; } = [];
 
-        /// <summary>FundTenantId has three funds: with a unit whose price is held, with no unit and no value yet, and Closed.</summary>
+        /// <summary>FundTenantId has three funds: with a unit whose price is held, with no unit and no value yet, and Closed.
+        /// UnpaidTenantId and RegisterTenantId have one.</summary>
         public Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default)
         {
             ManagedFundLists.Add(tenantId);
-            return Task.FromResult<IReadOnlyList<ManagedFundItem>>(tenantId == FundTenantId ? [BalancedFund, CashFund, OldFund] : []);
+            return Task.FromResult<IReadOnlyList<ManagedFundItem>>(
+                tenantId == FundTenantId ? [BalancedFund, CashFund, OldFund]
+                : tenantId == UnpaidTenantId || tenantId == RegisterTenantId ? [CashFund with { TenantId = tenantId }]
+                : []);
         }
 
         private static readonly ManagedFundItem BalancedFund = new(
