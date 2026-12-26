@@ -1,4 +1,6 @@
 import type { RouteObject } from "react-router";
+import { DealingSettlementPage } from "@/features/managedFunds/DealingSettlementPage";
+import { FundDealingTab } from "@/features/managedFunds/FundDealingTab";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
 import { FundSettingsTab } from "@/features/managedFunds/FundSettingsTab";
 import { FundValuationPage } from "@/features/managedFunds/FundValuationPage";
@@ -34,6 +36,9 @@ export const managedFundRoutes: RouteObject = {
         { path: "unit-prices", element: <UnitPricesTab /> },
         { path: "unit-prices/:date", element: <UnitPricePage /> },
         { path: "register", element: <UnitRegisterTab /> },
+        // adviser-portal-fund-dealing "Routes".
+        { path: "dealing", element: <FundDealingTab /> },
+        { path: "dealing/settlements/:settlementId", element: <DealingSettlementPage /> },
         { path: "settings", element: <FundSettingsTab /> },
         {
           element: <RoleGate allow={[roles.tenantAdmin]} />,

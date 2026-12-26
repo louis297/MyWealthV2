@@ -79,3 +79,23 @@ export const instructionDetail = (overrides: Record<string, unknown> = {}) => ({
   ...instruction(), firstPricingDay: "2026-12-24", canCancel: true, enteredBy: { id: "ann", name: "Ann Adviser" }, memo: null, allUnits: false, dealtAt: null,
   transactionId: null, dealingSettlementId: null, cancelledBy: null, cancelledAt: null, rowVersion: "AAAI", ...overrides,
 });
+
+export const settlementId = "5e5e5e5e-0000-0000-0000-000000000001";
+
+/** fund-dealing R44: the payment of the applications of a pricing day, sent and not received yet. */
+export const dealingSettlement = (overrides: Record<string, unknown> = {}) => ({
+  id: settlementId, pricingDay: "2026-12-22", direction: "Applications", currency: "NZD", amount: 1500, instructionCount: 2, reference: "DS-0A1B2C3D4E5F",
+  status: "AwaitingReceipt", failure: null as string | null, paidAt: "2026-12-24T01:10:00Z" as string | null, receivedAt: null as string | null, ...overrides,
+});
+
+export const settlementDetail = (overrides: Record<string, unknown> = {}) => ({
+  ...dealingSettlement(),
+  payingAccount: { kind: "ClientMoneyAccount", id: "cma-1", accountName: "Example Trust Account", accountNumber: "••••1234" },
+  receivingAccount: { kind: "FundBankAccount", id: "fba-1", accountName: "Example Balanced Fund NZD", accountNumber: "••••9876" },
+  instructions: [
+    { id: instructionId, accountName: "Mia units", customerName: "Mia Robinson", amount: 1000 },
+    { id: "d-2", accountName: "Noa units", customerName: "Noa Clark", amount: 500 },
+  ],
+  payments: [{ status: "Paid", attempts: 1, lastFailure: null, createdAt: "2026-12-24T01:00:00Z" }],
+  rowVersion: "AAAS", ...overrides,
+});
