@@ -1344,7 +1344,7 @@ public class BackOfficeApiTests
         await Should.NotThrowAsync(async () => accounts.Add((await platform.GetLedgerReplayAsync(LedgerReplayId)).Account));
 
         accounts.Count.ShouldBe(6);
-        accounts.Select(account => (Guid?)account.CustomerId).ShouldAllBe(customer => customer == null);
+        accounts.Select(account => account.CustomerId).ShouldAllBe(customer => customer == null);
         accounts.ShouldAllBe(account => account.Name == "North Balanced Fund NZD");
         accounts.ShouldAllBe(account => account.ManagedFundId == ManagedFundId && account.ManagedFundName == "North Balanced Fund");
     }

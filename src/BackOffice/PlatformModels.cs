@@ -492,11 +492,12 @@ public sealed record LedgerCheckItem(
 
 public sealed record LedgerCheckCounts(int Holdings, int Accounts);
 
-/// <summary>An Account as the ledger check and the ledger replay records name it.</summary>
+/// <summary>An Account as the ledger check and the ledger replay records name it, with its owner: the Customer, or on an
+/// account of a managed fund the fund (managed-funds R15).</summary>
 public sealed record LedgerAccountRef(
     Guid Id,
     string Name,
-    Guid CustomerId,
+    Guid? CustomerId,
     string CustodyMode,
     string Currency,
     Guid? ManagedFundId = null,
