@@ -159,3 +159,10 @@ export const unitPriceRecord = (overrides: Record<string, unknown> = {}) => ({
   allowed: [] as string[], statedValue: null, publishedAt: "2026-12-25T13:03:01Z", decision: null, runId: "r", workedOutAt: "2026-12-25T13:03:00Z",
   rowVersion: "AAAP", ...overrides,
 });
+
+/** fund-units R46: the first row of pricing settings of the fund, with the starting values. */
+export const settingsRow = (overrides: Record<string, unknown> = {}) => ({
+  id: "s-0", effectiveFrom: null, pricingWeekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], priceDecimals: 4, unitDecimals: 4,
+  priceMoveLimitPercent: 5, cutOffTime: "02:00", minimumApplicationAmount: 0, minimumHoldingUnits: 0, state: "InEffect", rowVersion: "AAAS",
+  ...overrides,
+});
