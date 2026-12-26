@@ -3,7 +3,7 @@ title: Adviser Portal — Account pages for a compliance officer
 status: accepted
 language: en
 created: 2026-12-17
-updated: 2026-12-24
+updated: 2026-12-27
 related:
   - README.md
   - frontend-conventions.md
@@ -264,3 +264,4 @@ What changed in this file after it was written. The text of each change is in gi
 | 2026-12-23 | [adviser-portal-advice.md](adviser-portal-advice.md), [adviser-portal-advice-records.md](adviser-portal-advice-records.md): the customer page of the role has a fourth tab, Advice, read only, and the tab Holdings of an account shows the block Portfolio and advice. CO1 to CO8 are as they were until those cuts land. Accepted, not landed |
 | 2026-12-23 | [adviser-portal-advice.md](adviser-portal-advice.md), [adviser-portal-advice-records.md](adviser-portal-advice-records.md) | Landed: the fourth tab of the customer page, and the block Portfolio and advice on Holdings with its one call. No other row changed |
 | 2026-12-24 | [advice-review.md](../features/advice-review.md) | The block Portfolio and advice on Holdings shows the open review reasons, with one more call. No other row changed. Landed |
+| 2026-12-27 | [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md) | A fund account for the role: Holdings, Activity and Valuation, with the fund as a link. On the tab Holdings the role sees neither "Apply for units" nor "Redeem". Accepted, not landed |

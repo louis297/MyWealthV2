@@ -521,6 +521,8 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
+The pages are [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) and [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md), accepted 2026-12-27; the prefix `/managed-funds` on the BFF of the Adviser Portal and the fund of the rich seed are in the "Server part" of the first. What follows is what this slice did.
+
 None in this slice. The funds of the firm, a fund's page and its forms in the Adviser Portal, and what a SystemAdmin sets for a fund in the Back Office, are MF6, with a spec in `adviser-portal/` and one in `backoffice/`.
 
 The pages of today read lists that a fund's rows now appear in for a TenantAdmin: the bank receipts, the trade settlements, the two reconciliations, the custody movements, the orders, the entitlements of a corporate action and the ledger check. No such row exists until a person opens a fund through the API, and no seed has one (§9.1). Whether each page shows a row with no Customer well is checked when MF6 is written, not here.
@@ -753,3 +755,4 @@ Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on th
 | 2026-12-26 | [fund-valuation.md](fund-valuation.md) landed: R6, the start day is also fixed once a day of the fund is valued. "Found while building" and "Still open": `valuedThrough` is on the fund item |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) accepted: R2, what an Adviser does and reads. R14, the close of the base currency account. R20, the first movement between two pools. R22, a deposit by reference once the fund has a unit. R31, R32, the fund's payment out, its reserved cash and its open dealing settlements. "Still open". Accepted, landed 2026-12-26 |
 | 2026-12-26 | [fund-charges.md](fund-charges.md) accepted: R2, who writes a rate and who approves an expense. R8, two fields on the fund item. R14, the close of the base currency account. R21, the entry `Fee`. R24, R31, money that leaves a fund for the firm. R32, the reserved cash of a run. R35, fee income. "Still open": the management fee has a spec. Accepted, landed 2026-12-26 |
+| 2026-12-27 | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) accepted: §9, the pages, the prefix of the BFF and the fund of the rich seed. No rule changed. Accepted, not landed |

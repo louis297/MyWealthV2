@@ -3,7 +3,7 @@ title: Adviser Portal — Fees
 status: accepted
 language: en
 created: 2026-11-15
-updated: 2026-12-04
+updated: 2026-12-27
 related:
   - README.md
   - frontend-conventions.md
@@ -228,3 +228,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-02 | [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) | Current slice, Routes, F1, F2, F13, Advisory fees |
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes: the place of the nav item |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, F1: the tab row is the shared page tabs, with Advisory fee runs as a third tab |
+| 2026-12-27 | [adviser-portal-fund-charges.md](adviser-portal-fund-charges.md) | The fee leg of a Transaction reads "Trade fee" for `Brokerage` (its FC18). Accepted, not landed |

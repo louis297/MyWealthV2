@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Managed funds: the fund, its value and its price
-status: review
+status: accepted
 language: en
 created: 2026-12-27
 updated: 2026-12-27
@@ -42,7 +42,7 @@ The tabs **Dealing** and **Charges** of the page of a fund are the cuts [adviser
 
 It needs **two server changes**, in "Server part": the prefix `/managed-funds` on the allow-list of this portal's BFF, and a managed fund in the rich seed, with the standing accounts of the simulator it needs. No route, table, permission or problem code.
 
-**Status is `review`** (2026-12-27). It is not a build contract. The eighteen points of "Points to confirm" wait for confirmation, and the changes of "Changes to other docs" are a plan until it is accepted.
+**Status is `accepted`** (2026-12-27), not landed. The eighteen points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed.
 
 Nothing on a page of this cut says that a fund is registered, that the firm is licensed, that a fund is a PIE, or that a price or a register meets the law (roadmap P9). A page says what the platform worked out and what a person did.
 
@@ -329,11 +329,11 @@ Once a firm has a fund, pages that exist read rows with no Customer, and bank or
 
 ### Rows that name a Customer
 
-On a row whose account is a fund's, the cell of the Customer shows the name of the fund as a link to the page of the fund, and no call under `/users/customers` is sent for it: the Transactions list and the legs of a Transaction, the Orders list and the page of an order, the account column of Place order, and the entitlements of a corporate action. The account select of Place order lists the fund accounts for a TenantAdmin, after the accounts of Customers, each as "<name> (fund account)". On a fund account's order Place order shows no trade fee line and no advice select.
+On a row whose account is a fund's, the cell of the Customer shows the name of the fund as a link to the page of the fund, and no call under `/users/customers` is sent for it: the Transactions list and the legs of a Transaction, the Orders list and the page of an order, the account column of Place order, and the entitlements of a corporate action. Place order has no select of an account: it is opened from one. Opened from a fund account it names the fund in the place of the Customer, and shows no trade fee line and no advice select.
 
 ### Bank and custodian records
 
-Where a row or a page reads `clientMoneyAccount`, it reads `fundBankAccount` when that is the one that is not `null`, and shows under the account name "Fund bank account of <managedFundName>": the Trade settlements list and the page of a settlement; the overview, the history and the page of a bank reconciliation. "Run now" on a row of a fund sends `fundBankAccountId`. The same holds for `safekeepingAccount` and `fundSafekeepingAccount` on the overview, the history and the page of a custodian reconciliation, with "Run now" sending `fundSafekeepingAccountId`. The overviews list the rows of the Customers' pool first, then each fund's by the name of the fund.
+Where a row or a page reads `clientMoneyAccount`, it reads `fundBankAccount` when that is the one that is not `null`, and shows under the account name "Fund bank account of <managedFundName>": the page of a settlement; the overview, the history and the page of a bank reconciliation. The Trade settlements list has no account name; there the words stand under the currency. "Run now" on a row of a fund sends `fundBankAccountId`. The same holds for `safekeepingAccount` and `fundSafekeepingAccount` on the overview, the history and the page of a custodian reconciliation, with "Run now" sending `fundSafekeepingAccountId`. The overviews list the rows of the Customers' pool first, then each fund's by the name of the fund.
 
 The list of bank receipts and the list of custody movements gain a column "Held for": "Customers", or the name of the fund. The page of a bank receipt shows the fund bank account of a fund's line. A line matched with the method `Interest` reads "The bank's interest", and the unmatched reasons `NoFundAccount` and `FundHasUnit` read "The fund has no account in this currency" and "The fund has units: money comes in by an application". The match-by-hand form of a fund's line lists the accounts of that fund only.
 
@@ -361,25 +361,27 @@ Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /managed-fund
 
 **The simulator.** Four standing accounts more, in the AppHost and in `deploy/compose.yml`, beside the accounts of the demo Tenant: the bank accounts `SIM-DEMO-FUND-NZD` and `SIM-DEMO-FUND-USD`, and the custodian accounts `SIM-DEMO-FUND-CUSTODY-NZD` and `SIM-DEMO-FUND-CUSTODY-USD`. They open empty. The simulator side of the seed writes nothing on them. The platform side checks before its first write that it will not write a fund whose bank accounts the configuration of the simulator lacks: this is the check of rich-seed-outside-development R19, made by the simulator side for the four accounts too.
 
-**The past, as rows** (rich-demo-seed R20: the past of a Custodial account cannot be written through a flow, and `POST /managed-funds` takes no start day in the past). The step is `RichSeedManagedFund`, after the Custodial accounts and their history, and before the firm work, the close and the runs of R30:
+**The past, as rows** (rich-demo-seed R20: the past of a Custodial account cannot be written through a flow, and `POST /managed-funds` takes no start day in the past). The step is `RichSeedManagedFund`, after the disclosure of R42, when it is known which accounts follow a portfolio, and before the firm work, the runs of R30 and the close of R26. The firm work reconciles the bank accounts and the accounts at the custodian of the fund too:
 
-1. The fund `Example Balanced Fund`, base currency `NZD`, start day `D − 120`, supervisor `Example Supervisors Limited`, custodian `Example Custody Nominees Limited`.
+1. The fund `Example Balanced Fund`, base currency `NZD`, start day `S`, the first weekday on or after `D − 120` (a weekend day is no pricing day), supervisor `Example Supervisors Limited`, custodian `Example Custody Nominees Limited`.
 2. Its fund bank accounts and fund safekeeping accounts in NZD and USD, with the four account numbers above and the connection `simulator`; a firm bank account in NZD, `EXAMPLE-FIRM-NZD`, which the simulator does not hold (fund-charges R22).
 3. Its fund accounts in NZD and USD, opened on the start day.
 4. Its unit, symbol `EXBF`, launch price `1.0000`, and the first row of pricing settings with the starting values of every field, except a price move limit of 25%, so that the walk of the seeded prices holds no day of the past.
 5. A management fee rate of 1.00% from the start day.
-6. **Unit holders.** Every Custodial account in NZD of the seed that follows no portfolio and is not the account of the requests of R24, and at least five at scale 1: the seed opens NZD Custodial accounts for approved Customers of R19 until there are five. Each puts between a fifth and a half of its opening cash into the fund on the start day: a `UnitIssue` Transaction with the source `Seed`, at the launch price, with its unit dealing detail, and its register line of the kind `Issue` with the reason `Application` and no instruction (the Domain allows a line with none). No unit holder has more than a third of the units.
-7. **The fund's own history.** On the start day a `TransferIn` of the sum of those amounts on the NZD fund account; then, as the Custodial accounts of R20 are written: a conversion of about 40% into the USD fund account, buys of four to six Instruments of the demo catalog quoted in NZD and in USD over the first two weeks, a buy or a sale each month after, and about 10% left as cash in NZD. Then its `Holdings` rows.
-8. Nothing is written for the money between the two pools: no dealing instruction, no dealing settlement and no bank line. The bank reconciliation of the fund's bank accounts and of the trust accounts differs by it, as the reconciliations of the seed differ by the history of R20 today.
+6. **Unit holders.** The seed opens six Custodial accounts of its own in NZD at every scale, as R19 opens one, for the approved Customers of R19 in turn, without the Customer the seed restricts. None follows a portfolio, and none is given to a later step of the seed. Each gets its opening day moved back to before `S` and a deposit, as R20 writes one. Five of them hold units: each has one application of between a fifth and a half of its deposit, entered before the cut-off of `S`, with the pricing day `S`, and dealt at the launch price on the second day after `S`, when the run deals. It is written through the Domain factories with the clock of those days: the instruction, `Dealt`; its `UnitIssue` Transaction with the source of the instruction; and its register line of the kind `Issue` with the reason `Application`. No account has more than a third of the units. The sixth account has money and no unit.
+7. **The fund's own history.** One dealing settlement of the applications of `S`, `Completed` on the day they are dealt, which every one of the five instructions names, and its `TransferIn` of the sum on the NZD fund account with the source of the settlement. Then, as the Custodial accounts of R20 are written: a conversion of about 40% into the USD fund account, buys of four to six Instruments of the demo catalog quoted in NZD and in USD over the first two weeks, a buy or a sale each month after, and about 10% left as cash in NZD. Then its `Holdings` rows.
+8. No bank line and no outgoing payment is written for the money between the two pools. The bank reconciliation of the fund's bank accounts and of the trust accounts differs by it, as the reconciliations of the seed differ by the history of R20 today.
 
-**The runs.** The valuation run of R30 then values the fund's accounts, the fund from its start day, and the accounts that hold units, in the order of fund-units R34: a fund valuation for every day, a unit price for every pricing day, a fee accrual for every day, and the payment of the management fee of every month that is complete, which the bank job of the worker sends afterwards. After that run, while the fund has a held price, the seed releases it as the demo TenantAdmin with the reason `Rich seed` (it passes the day over where a release is not allowed) and starts the run again, at most ten times; a fund that is still held after that makes the run fail with code 1.
+**The runs.** The valuation run of R30 then values the fund's accounts, the fund from its start day, and the accounts that hold units, in the order of fund-units R34: a fund valuation for every day, a unit price for every pricing day, a fee accrual for every day, and one payment of the management fee for the months that are complete, which the bank job of the worker sends afterwards. After that run, while the fund has a held price, the seed releases it as the demo TenantAdmin with the reason `Rich seed` (it passes the day over where a release is not allowed) and starts the run again, at most ten times; a fund that is still held after that makes the run fail with code 1.
+
+**The period close comes after that run** (rich-demo-seed R26, R30). A period cannot be closed over a day whose unit price is not settled (fund-units R39), and for a run day from 2 April to 29 July the last 31 March is inside the past of the fund. So the order is: the valuation run, the release of a held price, the period close, a second valuation run, which stores the closed days of the External accounts, then the interest run and the advisory fee run.
 
 **Work in progress, through the commands**, after the runs, by the people the flows name (rich-demo-seed R24):
 
 - A pending row of pricing settings from `D + 30`, with a cut-off of `03:00`.
 - A pending management fee rate of 0.95% from `D + 30`.
 - One fund expense `Proposed` by the demo TenantAdmin (`Example audit fee`), and one entered by the demo TenantAdmin and approved by the second (`Example supervisor fee`), for the 90 days from `D + 1`.
-- One application and one redemption of the form `Units` that wait, each of another unit holder and entered by that Customer's Adviser; one application that was entered and cancelled; and one application of a Customer who holds no unit yet.
+- One application and one redemption of the form `Units` that wait, each of another account that holds units and entered by that Customer's Adviser; one application that was entered and cancelled; and one application of the sixth account, which holds no unit yet.
 
 The seed leaves no price held (point 17). A top-up run writes none of this: a database that was seeded before this cut gets no fund (point 16). `TestSeed`, the demo seed and the Development smoke seed do not change (point 15).
 
@@ -427,7 +429,7 @@ Tests, in `RichSeed/RichSeedWholeRunTests` at the small scale: a whole run leave
 | FU34 | A fund account has the tabs Overview, Holdings, Activity, Valuation and Settings, and no tab Advisory fee. Overview shows no "Value and return" and neither of the two advisory figures; Settings shows only Deposit instructions, with the other sentence for a fund with a unit. |
 | FU35 | On a fund account Convert offers the other Open accounts of the same fund only; Transfer, Withdraw and Transfer securities are not shown; "Close" sends the plain close and shows a 400 of the server. |
 | FU36 | A row of a fund account shows the fund as a link in the cell of the Customer on the Transactions list, the legs of a Transaction, the Orders list, the page of an order, Place order and the entitlements of a corporate action. No link to `/customers/null` exists on any page. |
-| FU37 | Place order lists the fund accounts for a TenantAdmin, and shows no trade fee line and no advice select for one. |
+| FU37 | Place order, opened from a fund account, names the fund, shows no trade fee line and no advice select, and sends no read of a Customer. |
 | FU38 | The Trade settlements pages and the three pages of each reconciliation show a row of a fund with its fund bank account or fund safekeeping account and the name of the fund, and none fails on it. "Run now" on such a row sends the id in the field of its kind. |
 | FU39 | The lists of bank receipts and of custody movements show "Held for". The words of the method `Interest` and of the reasons `NoFundAccount` and `FundHasUnit` are as written, and the match-by-hand form of a fund's line lists that fund's accounts only. |
 | FU40 | The forms of the two reconciliation reports, on the Reports page and in a schedule, offer a fund's account and send the id in the field of its kind; History and a schedule name it. |
@@ -464,7 +466,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 Each point states the recommendation, which the sections above are written by, and the alternative.
 
@@ -486,6 +490,16 @@ Each point states the recommendation, which the sections above are written by, a
 16. **The seeded fund has a past, written as rows, and a database that was seeded before gets none.** Recommended: a fund that starts on the run day would show nothing for two days and then a price that never moves, because the seed cannot place the fund's orders after its money has arrived. The past cannot be added to a seeded database: the stored valuations of the unit holders' accounts exist and never change. The showcase gets its fund when its database is seeded again from empty. Alternative: on a top-up run, a second, plain fund that starts on the run day through the commands.
 17. **The seed leaves no price held.** Recommended: a held price stops the valuation of every account that holds units, and on a public showcase it would stay until a visitor settles it. The pages of a held price are proved with fixtures. Alternative: a second small fund with one unit holder and a held price.
 18. **Five unit holders at scale 1, not twenty.** Recommended: the investor tests of a PIE are read by MF12 and matter from MF9, and twenty unit holders need twenty Customers with a Custodial account in NZD and an approved due diligence record. This departs from roadmap P12; the item that checks the tests enlarges the seed. Alternative: twenty now.
+
+### Found at acceptance
+
+Read from the code on 2026-12-27, before the build. Each changed a sentence above.
+
+- **Units cannot be issued with the source `Seed`, and a register line always names its instruction.** `Transaction.Deal`, `UnitRegisterLine` and the CHECK `CK_UnitRegisterLines_Instruction` refuse both. S2 writes dealt applications and one completed settlement in their place, which is also what a person would find after a real deal. No rule of the Domain and no script changes.
+- **`D − 120` can be a Saturday or a Sunday**, which is no pricing day of the starting settings. S2 starts on the next weekday.
+- **The close of the seed would refuse over the past of the fund** for a run day from 2 April to 29 July. S2 says the order.
+- **No account of the seed is free to hold units.** Every Custodial account but the first follows a portfolio, and the first holds the requests of R24. S2 opens six of its own. With a small scale one Customer may have two of them, so the third of point 18 is of an account.
+- **Place order has no select of an account**, and the Trade settlements list no account name (FU37, FU38).
 
 ### Found while writing
 
@@ -513,7 +527,7 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-27). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -544,3 +558,4 @@ What changed in this file after it was written. The text of each change is in gi
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Written, for review. Eighteen points wait for confirmation |
+| 2026-12-27 | Accepted. The eighteen points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: S2 writes dealt applications and a completed settlement, its start day, the order of the close and the runs, the accounts of the unit holders; FU37 and FU38 as the pages are. Not landed |

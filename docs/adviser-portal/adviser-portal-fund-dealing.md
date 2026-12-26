@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Managed funds: applications and redemptions
-status: review
+status: accepted
 language: en
 created: 2026-12-27
 updated: 2026-12-27
@@ -32,9 +32,9 @@ Portal cut for dealing in the units of a managed fund. It is the second of the f
 
 It adds the forms that enter an application and a redemption for a Custodial account of a Customer, with an estimate of the units or the money; the nav item **Unit dealing** with the instructions in the caller's scope; the page of one instruction with its cancel and its Unit Confirmation; the instructions that wait on the page of an account; the tab **Dealing** of the page of a fund, with the dealing settlements and "Pay"; and the unit dealing detail on the page of a Transaction.
 
-It needs **one server change**, in "Server part": the prefixes `/dealing-instructions` and `/dealing-funds` on the allow-list of this portal's BFF. No route, table, permission or problem code. The seeded instructions are in [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S2.
+It needs **two server changes**, in "Server part": the prefixes `/dealing-instructions` and `/dealing-funds` on the allow-list of this portal's BFF, and three fields more on an item of the list of instructions. No route, table, permission or problem code. The seeded instructions are in [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S2.
 
-**Status is `review`** (2026-12-27). It is not a build contract. The eleven points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), whose page of a fund it adds a tab to.
+**Status is `accepted`** (2026-12-27), not landed. The eleven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), whose page of a fund it adds a tab to.
 
 Nothing on a page of this cut gives a price that an instruction will be dealt at. A page shows the last published price, says that it is the last, and says that the price of the pricing day is not known (roadmap P3). No page says "order", "buy" or "sell" of a unit (fund-dealing R3).
 
@@ -233,6 +233,12 @@ A heading with the pricing day and the direction, and the status. A grid: Amount
 
 Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /dealing-instructions` and to `GET /dealing-funds`, and a `POST /dealing-instructions` keeps its `Idempotency-Key`.
 
+### S2. `settled`, `rejectedReason` and `documents` on an item of the list
+
+[fund-dealing.md](../features/fund-dealing.md) R41: an item of `GET /dealing-instructions` gains `settled`, `rejectedReason` and `documents`, with the values the item of R42 has. The list shows "Dealt, the money has not arrived" from `settled`, and the list of the Customer Portal shows the reason and the Unit Confirmation ([customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) C146, C147, C150). The documents of a page are read in one call.
+
+Test, in `DealingInstructionReadTests`: the three fields of a dealt, a not settled and a rejected instruction are the same on the list and on the item.
+
 ---
 
 ## Acceptance (UD)
@@ -268,7 +274,7 @@ Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /dealing-inst
 | UD27 | On the page of a fund valuation, a line of the two dealing kinds shows its pricing day and links to its settlement. |
 | UD28 | A bank receipt with `dealingSettlementId` links to the settlement. A bank reconciliation shows the words of `UnitDealingUnsettled` and the open dealing settlements of a run. |
 | UD29 | No page of this cut holds the words "order", "buy" or "sell" about a unit, and none shows a price for a pricing day that is not `Published`. |
-| UD30 | Server part S1. |
+| UD30 | Server part S1 and S2. |
 
 ---
 
@@ -295,7 +301,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 1. **An instruction is entered from the account it is for.** Recommended: the two actions are on the tab Holdings, beside Place order, and the form keeps the header of the account. The fund is chosen in the form. Alternative: a form under the nav item, where a person first chooses a Customer and an account.
 2. **Two forms, not one with a switch.** Recommended: an application asks for money and reads the cash; a redemption asks for one of three things and reads the units. Alternative: one page with Kind as its first field.
@@ -308,6 +316,10 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 9. **"Pay" asks once and has no second person.** Recommended: as the server (fund-dealing R25): the payee is fixed and the amount is the sum of dealt instructions.
 10. **The Unit confirmation is a link on the instruction and on its Transaction.** Recommended: as the trade confirmation of a fill. It is not on the Reports page, which leaves out every report made by an event.
 11. **"Reverse" is hidden on the two Transaction types.** Recommended: the server refuses it, and the page says who corrects a deal.
+
+### Found at acceptance
+
+- **An item of the list had no `settled`, no `rejectedReason` and no `documents`**: only the item of one instruction had them (fund-dealing R41, R42). S2 adds them. The alternative was a call for each row.
 
 ### Found while writing
 
@@ -328,7 +340,7 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-27). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -339,7 +351,7 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | [adviser-portal-compliance-officer-accounts.md](adviser-portal-compliance-officer-accounts.md) | The role sees neither action on the tab Holdings. History row |
 | [README.md](README.md) | The row of this file |
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: the two prefixes (S1). History row |
-| [features/fund-dealing.md](../features/fund-dealing.md) | §8 and §9: the pages are this file, and the prefixes are added. History row |
+| [features/fund-dealing.md](../features/fund-dealing.md) | R41: the three fields of S2. §8 and §9: the pages are this file, and the prefixes are added. History row |
 | [features/compliance-role.md](../features/compliance-role.md) | R23: `/dealing-instructions`, the page of an instruction and the nav item for the role. History row |
 | [managed-fund-roadmap.md](../roadmaps/managed-fund-roadmap.md) | §9 step 6 and MF6: accepted |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md) | "Current work" names this file as open |
@@ -351,3 +363,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Written, for review. Eleven points wait for confirmation |
+| 2026-12-27 | Accepted. The eleven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" and S2 added: three fields on an item of the list of instructions. Not landed |

@@ -1,6 +1,6 @@
 ---
 title: Back Office — Managed funds
-status: review
+status: accepted
 language: en
 created: 2026-12-27
 updated: 2026-12-27
@@ -29,7 +29,7 @@ It adds, on the configuration page of a Tenant, the sections **Managed funds** a
 
 It needs **no server change**. The Back Office calls `webapi` itself with the SystemAdmin's token, so no allow-list changes.
 
-**Status is `review`** (2026-12-27). It is not a build contract. The seven points of "Points to confirm" wait for confirmation. It can be built at any time: every route it calls has landed. A firm cannot open an account of a fund before a SystemAdmin has recorded the fund's bank account (managed-funds R12), so this cut is what makes a fund usable without Scalar.
+**Status is `accepted`** (2026-12-27), not landed. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It can be built at any time: every route it calls has landed. A firm cannot open an account of a fund before a SystemAdmin has recorded the fund's bank account (managed-funds R12), so this cut is what makes a fund usable without Scalar.
 
 ---
 
@@ -85,7 +85,7 @@ On `/tenants/{id}/config`, after "Safekeeping accounts". A table from the list c
 
 ### The page of a fund
 
-`/tenants/{id}/managed-funds/{fundId}`. A fund of another Tenant than `{id}`, or an unknown one, shows the not-found page.
+`/tenants/{id}/managed-funds/{fundId}`. A fund of another Tenant than `{id}`, or an unknown one, shows "This tenant has no such managed fund." and nothing of the fund: the Back Office has no not-found page, and each of its pages says it in its own words.
 
 - **The fund**, read only: Name, Base currency, Status, Start day, Supervisor, Custodian, Valued through; and for a fund with a unit: Unit (the symbol), Priced through, Dealt through, and "Unit price held: <heldDate>" when there is one. A table of its accounts: Currency, Name, Status.
 - **Fund bank accounts.** A table from the list call: Currency, Bank, Account name, Account number, Connection, Statement, Active, with Disable or Enable on each row (sending its `rowVersion`). The columns Connection and Statement are those of the client money accounts (BO18), with the same three states and failure labels. "Add fund bank account": a currency picker over the enabled currencies, bank name, account name, account number, and a select of the bank connections. Over the table: "The bank account in which the fund's custodian holds the cash of this fund. It is not the firm's client money account. The firm can open an account of the fund in a currency once this fund has an active bank account in it."
@@ -133,7 +133,7 @@ An Instrument whose `managedFundId` is not `null` is a unit:
 | ID | Behaviour |
 | --- | --- |
 | BO-F1 | `/tenants/{id}/config` shows the section "Managed funds" after "Safekeeping accounts", with the columns as written, the mark of a held price, the sentence with none, and no action. |
-| BO-F2 | The page of a fund shows the fund and its accounts read only, with the fields of a unit only for a fund that has one. A fund of another Tenant shows the not-found page. |
+| BO-F2 | The page of a fund shows the fund and its accounts read only, with the fields of a unit only for a fund that has one. A fund of another Tenant shows the sentence that the Tenant has no such fund, and nothing of it. |
 | BO-F3 | "Fund bank accounts" lists the accounts of the fund with Connection and Statement as BO18, and Disable or Enable sends the row's `rowVersion`. |
 | BO-F4 | "Add fund bank account" sends the five fields, shows a 400 at its field, and reloads the table after a 201. The form is not shown for a Closed fund. |
 | BO-F5 | "Fund safekeeping accounts" lists, adds, disables and enables as BO30, under the fund's routes. |
@@ -156,7 +156,9 @@ What the server decides is not proved here: the uniqueness of an account number,
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 1. **A page per fund, linked from the configuration page.** Recommended: the two kinds of account belong to one fund, and a Tenant may have several funds (managed-funds R9); two tables per fund on the configuration page would make it longer than it is. Alternative: everything on the configuration page, each fund as a group.
 2. **The Back Office reads a fund and writes nothing on it.** Recommended: as the server (managed-funds R1, R2). The page shows the fund so that a SystemAdmin knows which fund an account number is for.
@@ -165,6 +167,11 @@ What the server decides is not proved here: the uniqueness of an account number,
 5. **A held price is named under the runs, and settled elsewhere.** Recommended: a SystemAdmin who sees accounts waiting needs the cause, and cannot remove it.
 6. **The Back Office shows the unit registers of the ledger check.** Recommended: it is the page a SystemAdmin opens when a firm reports a held price with the reason "the register differs". Nothing repairs it from a page; the fix is a matter for the platform team.
 7. **No pages for the valuations, the prices and the register of a fund.** Recommended: they are the firm's work and are in the Adviser Portal. Alternative: read-only copies here, for support.
+
+### Found at acceptance
+
+- **The Back Office has no not-found page.** BO-F2 shows a sentence.
+- **A write on a Closed fund is a 400 under the empty key**, which the forms of the configuration page do not show. The page of a fund shows it over the form.
 
 ### Found while writing
 
@@ -185,7 +192,7 @@ What the server decides is not proved here: the uniqueness of an account number,
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-27). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -204,3 +211,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
+| 2026-12-27 | Accepted. The seven points confirmed as recommended; "Changes to other docs" made. "Found at acceptance" added: BO-F2 shows a sentence in the place of a not-found page. Not landed |

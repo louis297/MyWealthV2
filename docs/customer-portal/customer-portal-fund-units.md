@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Units of a managed fund
-status: review
+status: accepted
 language: en
 created: 2026-12-27
 updated: 2026-12-27
@@ -25,9 +25,9 @@ Portal cut for what a Customer reads of the units they hold in a managed fund of
 
 It adds, on the page of an account held on the platform: the name of the fund and its last published price on a holding of units; a section with the Customer's applications and redemptions; and the activity rows of an issue and of a cancellation of units, with the Unit Confirmation.
 
-It needs **one server change**, in "Server part": the prefixes `/dealing-funds` and `/dealing-instructions` on the allow-list of this portal's BFF, for `GET` only. No route, table, permission or problem code.
+It needs **one server change of its own**, in "Server part": the prefixes `/dealing-funds` and `/dealing-instructions` on the allow-list of this portal's BFF, for `GET` only. It also reads `settled`, `rejectedReason` and `documents` on an item of the list of instructions, which [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) S2 adds. No route, table, permission or problem code.
 
-**Status is `review`** (2026-12-27). It is not a build contract. The seven points of "Points to confirm" wait for confirmation. It can be built once [fund-dealing.md](../features/fund-dealing.md) has landed, which it has; it needs no page of the Adviser Portal.
+**Status is `accepted`** (2026-12-27), not landed. The seven points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It can be built once [fund-dealing.md](../features/fund-dealing.md) has landed, which it has; it needs no page of the Adviser Portal.
 
 The portal stays read only (roadmap P10; custodial-roadmap D6). A Customer enters and cancels nothing. No page says that a fund is registered or that a document is the one a regulation asks for (roadmap P9), and no page shows a price for a day whose price is not published.
 
@@ -144,7 +144,7 @@ Each row has the link "Unit confirmation" when `unitDealing.documents.confirmati
 
 [bff-customer-portal.md](../features/bff-customer-portal.md) R20 and §8.3: the allow-list of the Customer Portal BFF gains `/dealing-funds` and `/dealing-instructions`, for `GET` only. A `POST` under `/dealing-instructions` is answered by the BFF with 404 and is not forwarded: a Customer holds no permission that writes there, and the portal sends none. `webapi` scopes both reads to the Customer (fund-dealing R1, R41, R43).
 
-Tests, in the BFF tests of the Customer Portal (`tests/Application.FunctionalTests/Bff`): a signed-in session is proxied to `GET /dealing-funds` and to `GET /dealing-instructions`; a `POST /api/dealing-instructions` is answered with 404.
+Tests, in the BFF tests of the Customer Portal (`tests/Application.FunctionalTests/BffCustomer`): a signed-in session is proxied to `GET /dealing-funds` and to `GET /dealing-instructions`; a `POST /api/dealing-instructions` is answered with 404.
 
 ---
 
@@ -176,13 +176,15 @@ Tests, in the BFF tests of the Customer Portal (`tests/Application.FunctionalTes
 | C144–C147 | `features/accounts/DealingInstructionsSection.test.tsx` |
 | C148–C150 | `features/accounts/AccountDetailPage.test.tsx` |
 | C151 | `features/accounts/AccountDetailPage.test.tsx`, with both reads failing |
-| C152 | The BFF tests of the Customer Portal, in `tests/Application.FunctionalTests/Bff` |
+| C152 | The BFF tests of the Customer Portal, in `tests/Application.FunctionalTests/BffCustomer` |
 
 The page is looked at in a browser before the cut lands, at 1280 and 390 pixels, in both themes, with the calls answered from fixtures.
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 1. **Everything is on the page of the account.** Recommended: a Customer finds units where their holdings are, and the portal has no page of an Instrument or of a Transaction. Alternative: a nav item "Funds".
 2. **The last published price comes from `GET /dealing-funds`.** Recommended: it is the one read of a price that a Customer holds a permission for, and it costs the Customer nothing (fund-units §11, what was read). No server change but the prefix. The read also carries the cut-off and the least amounts of every Open fund of the firm; the page shows only the name and the last price.
@@ -191,6 +193,11 @@ The page is looked at in a browser before the cut lands, at 1280 and 390 pixels,
 5. **No page of one instruction.** Recommended: a row holds what a Customer may read of it.
 6. **"Done" and "Not carried out" for `Dealt` and `Rejected`.** Recommended: plain words for a reader who did not enter the instruction. Alternative: the words of the Adviser Portal.
 7. **Nothing about the charges of the fund.** Recommended: no entry of the Customer carries a charge, and how a firm tells its Customers of its fees is the firm's, in its disclosure (fund-charges R34). The Unit Confirmation prints "Fees deducted: None". Alternative: one sentence under the holdings, "The fund's charges are inside its unit price."
+
+### Found at acceptance
+
+- **An item of the list of instructions had none of the three fields that C146, C147 and C150 show.** The dealing cut of the Adviser Portal adds them to the server.
+- **A `POST` is answered with 404 before the header of a mutating call is looked at**, so it is 404 with and without `X-MyWealth-Request`.
 
 ### Found while writing
 
@@ -211,7 +218,7 @@ The page is looked at in a browser before the cut lands, at 1280 and 390 pixels,
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-27). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -229,3 +236,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Written, for review. Seven points wait for confirmation |
+| 2026-12-27 | Accepted. The seven points confirmed as recommended, Q19 of the roadmap as this file writes it; "Changes to other docs" made. "Found at acceptance" added: the three fields of the list, and the folder of the tests. Not landed |

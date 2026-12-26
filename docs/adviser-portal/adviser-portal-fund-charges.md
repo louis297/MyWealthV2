@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Managed funds: the management fee and the expenses
-status: review
+status: accepted
 language: en
 created: 2026-12-27
 updated: 2026-12-27
@@ -31,7 +31,7 @@ It adds the tab **Charges** of the page of a fund, with the management fee rate 
 
 It needs **no server change**. Its routes are under `/managed-funds`, which [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md) S1 puts on the allow-list of the BFF. The seeded rate and expenses are in its S2.
 
-**Status is `review`** (2026-12-27). It is not a build contract. The nine points of "Points to confirm" wait for confirmation. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), and may be built before or after [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md).
+**Status is `accepted`** (2026-12-27), not landed. The nine points of "Points confirmed" are confirmed as recommended, and the docs of "Changes to other docs" are changed. It is built after [adviser-portal-managed-funds.md](adviser-portal-managed-funds.md), and may be built before or after [adviser-portal-fund-dealing.md](adviser-portal-fund-dealing.md).
 
 Nothing on a page of this cut says that a fee is fair, reasonable or allowed by a governing document, or that the "fund charges" of a page are those of a fund update (fund-charges R3; roadmap P9). A page says what was accrued, on which base and at which rate, and what was paid.
 
@@ -230,7 +230,9 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ---
 
-## Points to confirm
+## Points confirmed
+
+Confirmed as recommended on 2026-12-27, when this file was accepted.
 
 1. **One tab Charges with three sections, and the accruals on a page under it.** Recommended: the rate, the expenses and the payments are read together, and the accruals are a long list that a person opens to check a figure (PS8). Alternative: a tab for the fee and a tab for the expenses, which the limit of seven tabs does not allow.
 2. **An expense has a page; a rate has none.** Recommended: an expense has people, a stop, payments and three actions; a rate has two fields.
@@ -261,7 +263,7 @@ The pages are looked at in a browser before the cut lands, at 1280, 800 and 390 
 
 ## Changes to other docs
 
-A plan while this file is in `review`. They are made when it is accepted, and the rows of the landing with the code.
+Made when this file was accepted (2026-12-27). The rows of the landing are made with the code.
 
 | Doc | Change |
 | --- | --- |
@@ -282,3 +284,4 @@ A plan while this file is in `review`. They are made when it is accepted, and th
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Written, for review. Nine points wait for confirmation |
+| 2026-12-27 | Accepted. The nine points confirmed as recommended; "Changes to other docs" made. Not landed |
