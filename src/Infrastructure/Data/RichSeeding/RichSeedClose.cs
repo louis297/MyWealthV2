@@ -13,14 +13,18 @@ using MyWealthV2.Infrastructure.Identity;
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
 /// <summary>
-/// Rich-demo-seed R26, R30: the demo TenantAdmin closes the period, then the SystemAdmin of rich-seed-outside-development
-/// R10 starts a valuation run, an interest run and an advisory fee run, each of which runs at once. The close does not
-/// hold back the runs: the valuation run reads the close date only for External accounts, and the other two do not
-/// read it.
+/// Rich-demo-seed R26, R30: the SystemAdmin of rich-seed-outside-development R10 starts a valuation run, the demo TenantAdmin
+/// closes the period, and the SystemAdmin starts a second valuation run, an interest run and an advisory fee run, each of
+/// which runs at once. A period cannot be closed over a day whose unit price is not settled (fund-units R39), so the first run
+/// values and prices the managed fund of R43 before the close. The second one stores the closed days of the External
+/// accounts, the only ones for which a valuation run reads the close date. The other two runs do not read it.
 /// </summary>
 public static class RichSeedClose
 {
     public const string Note = "Rich seed";
+
+    /// <summary>R30: how many held prices of the managed fund are settled before the seed gives up.</summary>
+    private const int MostHeldPrices = 10;
 
     /// <summary>R26: the last 31 March that is at least two days before the run day.</summary>
     public static DateOnly CloseThrough(DateOnly runDay)
@@ -44,6 +48,22 @@ public static class RichSeedClose
                 .SingleAsync(cancellationToken);
         }
 
+        var systemAdmin = await SystemAdminAsync(services, cancellationToken);
+        var lastFinalDay = Date(ValuationRules.LastFinalDay(window.RunDay));
+        async Task ValueAsync() => await actor.SendAsync(
+            systemAdmin, new StartValuationRunCommand { TenantId = tenant, ThroughDate = lastFinalDay }, cancellationToken);
+
+        await ValueAsync();
+        for (var settled = 0; await RichSeedManagedFund.SettleHeldPriceAsync(services, directory, cancellationToken); settled++)
+        {
+            if (settled == MostHeldPrices)
+            {
+                throw new InvalidOperationException($"The managed fund still has a held price after {MostHeldPrices} were settled.");
+            }
+
+            await ValueAsync();
+        }
+
         var closeThrough = CloseThrough(window.RunDay);
         await actor.SendAsync(directory[DevelopmentIdentitySeeder.TenantAdminEmail], new ChangeCloseDateCommand
         {
@@ -51,9 +71,7 @@ public static class RichSeedClose
             Note = Note
         }, cancellationToken);
 
-        var systemAdmin = await SystemAdminAsync(services, cancellationToken);
-        var lastFinalDay = Date(ValuationRules.LastFinalDay(window.RunDay));
-        await actor.SendAsync(systemAdmin, new StartValuationRunCommand { TenantId = tenant, ThroughDate = lastFinalDay }, cancellationToken);
+        await ValueAsync();
         await actor.SendAsync(systemAdmin, new StartInterestRunCommand { TenantId = tenant, AsOfDate = window.To }, cancellationToken);
         await actor.SendAsync(systemAdmin, new StartAdvisoryFeeRunCommand { TenantId = tenant, ThroughDate = lastFinalDay }, cancellationToken);
     }

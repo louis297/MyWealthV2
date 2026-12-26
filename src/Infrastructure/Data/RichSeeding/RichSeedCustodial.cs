@@ -195,7 +195,7 @@ public static class RichSeedCustodial
     }
 
     /// <summary>R23: the rows written above must leave a ledger that agrees.</summary>
-    private static async Task EnsureLedgerAgreesAsync(
+    internal static async Task EnsureLedgerAgreesAsync(
         IServiceProvider services, RichSeedPeopleDirectory directory, CancellationToken cancellationToken)
     {
         Guid tenant;
@@ -217,23 +217,23 @@ public static class RichSeedCustodial
         }
     }
 
-    private static async Task<decimal> PriceAsync(ApplicationDbContext db, int instrumentId, DateOnly day, CancellationToken cancellationToken) =>
+    internal static async Task<decimal> PriceAsync(ApplicationDbContext db, int instrumentId, DateOnly day, CancellationToken cancellationToken) =>
         await db.InstrumentPrices.AsNoTracking()
             .Where(row => row.InstrumentId == instrumentId && row.AsOfDate <= day)
             .OrderByDescending(row => row.AsOfDate)
             .Select(row => row.Price)
             .FirstAsync(cancellationToken);
 
-    private static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(new TimeOnly(11, 0)), TimeSpan.Zero);
+    internal static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(new TimeOnly(11, 0)), TimeSpan.Zero);
 
-    private static DateOnly Weekday(DateOnly day) => day.DayOfWeek switch
+    internal static DateOnly Weekday(DateOnly day) => day.DayOfWeek switch
     {
         DayOfWeek.Saturday => day.AddDays(2),
         DayOfWeek.Sunday => day.AddDays(1),
         _ => day
     };
 
-    private static void Stamp(BaseAuditableEntity entity)
+    internal static void Stamp(BaseAuditableEntity entity)
     {
         entity.Created = entity.Created == default ? TimeProvider.System.GetUtcNow() : entity.Created;
         entity.CreatedBy = CreatedBy;

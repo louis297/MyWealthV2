@@ -139,6 +139,12 @@ public static class RichSeed
             await RichSeedDisclosure.RunAsync(services, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: disclosure statement, adviser statements and disclosure lines done");
 
+            // Rich-demo-seed R43: on a full run only, after the portfolios, which none of its accounts gets, and before the firm
+            // work, which reconciles the fund's accounts at the bank and at the custodian too.
+            step = "managed fund";
+            var managedFund = await RichSeedManagedFund.RunAsync(services, settings, window, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: a managed fund with a past done, the ledger check agrees");
+
             step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);
             logger.LogInformation("Rich seed: migration batches, corporate actions, reports, an account closure and reconciliations done");
@@ -166,6 +172,10 @@ public static class RichSeed
             step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
+
+            step = "work in progress of the managed fund";
+            await RichSeedManagedFund.WorkInProgressAsync(services, settings, window, managedFund, directory, cancellationToken);
+            logger.LogInformation("Rich seed: pending settings and rate, expenses, applications and a redemption of the managed fund done");
 
             // Account-monitoring §9.1: alerts in their states and a suspicion record, then checkedThrough at the end of the seed.
             step = "account monitoring";

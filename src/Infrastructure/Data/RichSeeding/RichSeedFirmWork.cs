@@ -203,30 +203,45 @@ public static class RichSeedFirmWork
             IdempotencyKey = keys.For("account-closure", 0)
         }, cancellationToken);
 
-        // A reconciliation of each client money and safekeeping account.
-        var (clientMoney, safekeeping) = await ReconciledAccountsAsync(services, cancellationToken);
-        foreach (var id in clientMoney)
+        // A reconciliation of each client money and safekeeping account, and of those of the managed fund, which a caller names
+        // by fields of their own (managed-funds R33).
+        var (bank, custodian) = await ReconciledAccountsAsync(services, cancellationToken);
+        foreach (var account in bank)
         {
-            await actor.SendAsync(tenantAdmin, new RunBankReconciliationCommand { ClientMoneyAccountId = id }, cancellationToken);
+            await actor.SendAsync(
+                tenantAdmin,
+                account.OfFund
+                    ? new RunBankReconciliationCommand { FundBankAccountId = account.Id }
+                    : new RunBankReconciliationCommand { ClientMoneyAccountId = account.Id },
+                cancellationToken);
         }
 
-        foreach (var id in safekeeping)
+        foreach (var account in custodian)
         {
-            await actor.SendAsync(tenantAdmin, new RunCustodianReconciliationCommand { SafekeepingAccountId = id }, cancellationToken);
+            await actor.SendAsync(
+                tenantAdmin,
+                account.OfFund
+                    ? new RunCustodianReconciliationCommand { FundSafekeepingAccountId = account.Id }
+                    : new RunCustodianReconciliationCommand { SafekeepingAccountId = account.Id },
+                cancellationToken);
         }
     }
 
     private static string Date(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static async Task<(List<Guid> ClientMoney, List<Guid> Safekeeping)> ReconciledAccountsAsync(
+    private sealed record ReconciledAccount(Guid Id, bool OfFund);
+
+    private static async Task<(List<ReconciledAccount> Bank, List<ReconciledAccount> Custodian)> ReconciledAccountsAsync(
         IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var demo = db.Tenants.Where(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode).Select(tenant => tenant.Id);
         return (
-            await db.ClientMoneyAccounts.AsNoTracking().Where(row => row.IsActive && row.ManagedFundId == null && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken),
-            await db.SafekeepingAccounts.AsNoTracking().Where(row => row.IsActive && row.ManagedFundId == null && demo.Contains(row.TenantId)).Select(row => row.PublicId).ToListAsync(cancellationToken));
+            await db.ClientMoneyAccounts.AsNoTracking().Where(row => row.IsActive && demo.Contains(row.TenantId))
+                .Select(row => new ReconciledAccount(row.PublicId, row.ManagedFundId != null)).ToListAsync(cancellationToken),
+            await db.SafekeepingAccounts.AsNoTracking().Where(row => row.IsActive && demo.Contains(row.TenantId))
+                .Select(row => new ReconciledAccount(row.PublicId, row.ManagedFundId != null)).ToListAsync(cancellationToken));
     }
 
     private static async Task<Guid> ReportAsync(IServiceProvider services, string code, CancellationToken cancellationToken)

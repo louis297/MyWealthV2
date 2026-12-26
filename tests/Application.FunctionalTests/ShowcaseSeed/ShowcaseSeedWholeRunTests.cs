@@ -201,7 +201,9 @@ public class ShowcaseSeedWholeRunTests : TestBase
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return (await db.InstrumentPrices.CountAsync(row => row.Source != RichSeedMarket.Source),
+        // Without the price rows of the unit of a managed fund: the platform writes them (fund-units R24), and no job feeds them.
+        return (await db.InstrumentPrices.CountAsync(row => row.Source != RichSeedMarket.Source
+                && !db.Instruments.Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null)),
             await db.FxRates.CountAsync(row => row.Source != RichSeedMarket.Source));
     }
 
@@ -224,7 +226,7 @@ public class ShowcaseSeedWholeRunTests : TestBase
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        // The price rows of the unit of a managed fund are the platform's own (fund-units R26), and no job feeds them.
+        // Without the price rows of a unit, as above.
         var prices = await db.InstrumentPrices.AsNoTracking()
             .Where(row => !db.Instruments.Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null))
             .GroupBy(row => row.InstrumentId)

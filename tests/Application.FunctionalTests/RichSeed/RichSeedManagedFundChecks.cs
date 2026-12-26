@@ -191,7 +191,9 @@ internal static class RichSeedManagedFundChecks
 
         var accruals = await db.Set<FundChargeAccrual>().AsNoTracking()
             .Where(row => row.ManagedFundId == fund.Id && row.Kind == FundChargeKind.ManagementFee).OrderBy(row => row.Date).ToListAsync();
-        accruals.Select(row => row.Date).ShouldBe(days);
+        // Fund-charges R14: a day with no assets stores no row, and the money of the first applications comes after the start day.
+        valuations.Where(row => row.Assets == 0m).Select(row => row.Date).ShouldBe([StartDay]);
+        accruals.Select(row => row.Date).ShouldBe(days.Skip(1));
         var payments = await db.Set<FundChargePayment>().AsNoTracking().Where(row => row.ManagedFundId == fund.Id).ToListAsync();
         payments.ShouldNotBeEmpty();
         payments.ShouldAllBe(row => row.Kind == FundChargeKind.ManagementFee && row.Status == FundChargePaymentStatus.AwaitingPayment && row.Amount > 0m);
