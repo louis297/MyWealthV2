@@ -13,9 +13,13 @@ public class UnitPricingSettings : BaseAuditableEntity
     public const int StartingUnitDecimals = 4;
     public const decimal StartingPriceMoveLimitPercent = 5m;
 
+    /// <summary>Fund-dealing R4: 02:00 UTC.</summary>
+    public static readonly TimeOnly StartingCutOffTime = new(2, 0);
+
     public const string PriceDecimalsMessage = "PriceDecimals must be a whole number from 0 to 8.";
     public const string UnitDecimalsMessage = "UnitDecimals must be a whole number from 0 to 8.";
     public const string PriceMoveLimitMessage = "PriceMoveLimitPercent must be above 0 and at most 100, with at most 2 decimal places.";
+    public const string CutOffTimeMessage = "CutOffTime must be a time of day in UTC as HH:mm, from 00:00 to 23:59.";
     public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
     public const string LaunchPriceLostMessage = "The launch price of the fund rounds to 0 at this number of decimal places.";
 
@@ -39,6 +43,15 @@ public class UnitPricingSettings : BaseAuditableEntity
     public int UnitDecimals { get; private set; }
 
     public decimal PriceMoveLimitPercent { get; private set; }
+
+    /// <summary>Fund-dealing R4: the cut-off of each pricing day of the row, a time of day in UTC.</summary>
+    public TimeOnly CutOffTime { get; private set; }
+
+    /// <summary>Fund-dealing R4: 0 is no minimum. Application holds the decimals of the base currency.</summary>
+    public decimal MinimumApplicationAmount { get; private set; }
+
+    /// <summary>Fund-dealing R4: 0 is no minimum.</summary>
+    public decimal MinimumHoldingUnits { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
