@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
 import { DealingInstructionsSection } from "@/features/accounts/DealingInstructionsSection";
+import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
 import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge, type StatusTone } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -28,7 +28,6 @@ import { formatUnits } from "@/features/accounts/unitFormat";
 import { formatMoney, formatNumber, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
-import { downloadExecution } from "@/features/reports/reportDownload";
 
 const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
@@ -784,26 +783,5 @@ export function AccountDetailPage() {
         ) : null}
       </Section>
     </Page>
-  );
-}
-
-/** C100: the link of a trade document that was made; nothing for any other status. */
-function TradeDocumentLink({ name, document }: { name: string; document?: { executionId: string; status: string } | null }) {
-  const [unavailable, setUnavailable] = useState(false);
-  if (document?.status !== "Succeeded") {
-    return null;
-  }
-
-  return (
-    <p className="text-xs">
-      <button
-        type="button"
-        className={recordLinkClass}
-        onClick={() => void downloadExecution(document.executionId).then((ok) => setUnavailable(!ok))}
-      >
-        {name}
-      </button>
-      {unavailable ? <span className="text-muted-foreground">{" Download not available."}</span> : null}
-    </p>
   );
 }
