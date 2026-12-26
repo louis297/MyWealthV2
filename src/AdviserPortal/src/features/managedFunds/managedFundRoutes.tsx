@@ -5,6 +5,9 @@ import { FundValuationsTab } from "@/features/managedFunds/FundValuationsTab";
 import { EditManagedFundForm, NewManagedFundPage } from "@/features/managedFunds/ManagedFundFormPage";
 import { ManagedFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { ManagedFundsPage } from "@/features/managedFunds/ManagedFundsPage";
+import { UnitPricePage } from "@/features/managedFunds/UnitPricePage";
+import { UnitPricesTab } from "@/features/managedFunds/UnitPricesTab";
+import { UnitSetupPage } from "@/features/managedFunds/UnitSetupPage";
 import { RoleGate } from "@/features/session/RoleGate";
 import { roles } from "@/features/session/roles";
 
@@ -25,7 +28,15 @@ export const managedFundRoutes: RouteObject = {
         { index: true, element: <FundOverviewTab /> },
         { path: "valuations", element: <FundValuationsTab /> },
         { path: "valuations/:date", element: <FundValuationPage /> },
-        { element: <RoleGate allow={[roles.tenantAdmin]} />, children: [{ path: "edit", element: <EditManagedFundForm /> }] },
+        { path: "unit-prices", element: <UnitPricesTab /> },
+        { path: "unit-prices/:date", element: <UnitPricePage /> },
+        {
+          element: <RoleGate allow={[roles.tenantAdmin]} />,
+          children: [
+            { path: "edit", element: <EditManagedFundForm /> },
+            { path: "unit/new", element: <UnitSetupPage /> },
+          ],
+        },
       ],
     },
   ],

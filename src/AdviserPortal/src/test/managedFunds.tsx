@@ -146,3 +146,16 @@ export const valuation = (overrides: Record<string, unknown> = {}) => ({
   date: "2026-12-24", baseCurrency: "NZD", assets: 1310250.52, liabilities: 6250, netAssetValue: 1304000.52, complete: true, incompleteLines: 0,
   ...overrides,
 });
+
+/** fund-units R42: a unit price record as the list has it. */
+export const unitPrice = (overrides: Record<string, unknown> = {}) => ({
+  date: "2026-12-23", status: "Published", basis: "NetAssetValue", currency: "NZD", price: 1.0432, workedOutPrice: 1.0432, netAssetValue: 1304000.52,
+  unitsOnIssue: 1250000.5, movePercent: 0.31, holdReasons: [] as string[], ...overrides,
+});
+
+/** fund-units R43: the record of one day. Its price has 5 decimals, so that a page that ignores `priceDecimals` shows it. */
+export const unitPriceRecord = (overrides: Record<string, unknown> = {}) => ({
+  ...unitPrice(), managedFundId: fundId, priceDecimals: 5, valuationComplete: true, previous: { date: "2026-12-22", price: 1.04 }, priceMoveLimitPercent: 5,
+  allowed: [] as string[], statedValue: null, publishedAt: "2026-12-25T13:03:01Z", decision: null, runId: "r", workedOutAt: "2026-12-25T13:03:00Z",
+  rowVersion: "AAAP", ...overrides,
+});
