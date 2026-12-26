@@ -13,20 +13,25 @@ concurrency:
 
 # The full suite is split over parallel jobs, each on its own runner: one runner ran out of
 # the 30-minute limit. Application.FunctionalTests is cut into shards by top-level folder.
-# Shards 1, 2 and seeds name their folders; the "rest" shard runs every test not in them, so
-# a new folder is never left out. The seed folders have a shard of their own because their
+# Shards 1, 2, 3 and seeds name their folders; the "rest" shard runs every test not in them,
+# so a new folder is never left out. The seed folders have a shard of their own because their
 # whole-run fixtures take about 6 minutes each and would otherwise start late and end last.
-# The lists were balanced on the test times of CI run 49400117054 (2026-12-14): about 91
-# summed test minutes for each of 1, 2 and rest, 17 for seeds. Move folders between the
-# lists, or add a shard, when one shard grows much slower than the others.
+# The lists were balanced on the average of four CI runs (2026-12-26): about 110 summed test
+# minutes for each of 1, 2 and 3, 100 for rest, which takes the new folders, and 6 for seeds.
+# A runner gets through about 12 of them in a minute. Move folders between the lists, or add a
+# shard, when one shard is much slower than the others over several runs: the same tests can
+# take twice as long on one runner as on another.
 env:
   FUNCTIONAL_NAMESPACE: MyWealthV2.Application.FunctionalTests
   FUNCTIONAL_SHARD_1: >-
-    AdvisoryFees BffCustomer Broker Countries Fees Fx LedgerChecks MigrationBatches
-    NetWorth Portfolios Rebalances TaxYears Tenants Transactions
+    AccountClosures AccountMonitoring AdvisoryFees BffCustomer Broker Countries Fees Fx
+    LedgerChecks Portfolios Rebalances TaxYears Transactions
   FUNCTIONAL_SHARD_2: >-
-    AdjustmentRequests BankReconciliations Bff Custody DueDiligence InKindTransfers
-    NominatedBankAccounts Performance PeriodClose Reports Users Valuations Withdrawals
+    BankReconciliations Bff Custody DueDiligence InKindTransfers NominatedBankAccounts
+    Performance Users Valuations
+  FUNCTIONAL_SHARD_3: >-
+    Accounts AdjustmentRequests CorporateActions Instruments MigrationBatches NetWorth
+    PeriodClose Reports Tenants TradeSettlements Withdrawals
   FUNCTIONAL_SHARD_SEEDS: RichSeed ShowcaseSeed
 
 jobs:
@@ -53,6 +58,10 @@ jobs:
             id: functional-2
             projects: tests/Application.FunctionalTests
             shard: '2'
+          - name: functional 3
+            id: functional-3
+            projects: tests/Application.FunctionalTests
+            shard: '3'
           - name: functional rest
             id: functional-rest
             projects: tests/Application.FunctionalTests
@@ -88,7 +97,7 @@ jobs:
         run: |
           filter=""
           if [ "$SHARD" = rest ]; then
-            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2 $FUNCTIONAL_SHARD_SEEDS; do
+            for folder in $FUNCTIONAL_SHARD_1 $FUNCTIONAL_SHARD_2 $FUNCTIONAL_SHARD_3 $FUNCTIONAL_SHARD_SEEDS; do
               filter+="&FullyQualifiedName!~$FUNCTIONAL_NAMESPACE.$folder."
             done
           elif [ -n "$SHARD" ]; then
@@ -107,12 +116,8 @@ jobs:
             --blame-hang-timeout 10m --blame-hang-dump-type none)
           if [ -n "$filter" ]; then
             echo "Filter: $filter"
+            # tests/test.runsettings raises the number of tests a filter may select.
             args+=(--filter "$filter")
-            # When a filter selects more tests than NUnit.AssemblySelectLimit (default 2000),
-            # the NUnit adapter runs every test of the assembly and reports only those that
-            # match. Shard 2 crossed 2000 tests and ran the whole functional suite. Raise the
-            # limit so a shard runs only its own tests. RunSettings arguments go last.
-            args+=(-- NUnit.AssemblySelectLimit=100000)
           fi
 
           status=0
@@ -136,24 +141,27 @@ jobs:
           retention-days: 7
 
   # Keeps the "Build and Test" check that the master ruleset requires: it passes only when
-  # every test job passed.
+  # every test job and both portals passed.
   build-and-test:
     name: Build and Test
-    needs: test
+    needs: [test, adviser-portal, customer-portal]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check the test jobs
+      - name: Check the jobs
         run: |
           echo "Test jobs: ${{ needs.test.result }}"
+          echo "Adviser portal: ${{ needs.adviser-portal.result }}"
+          echo "Customer portal: ${{ needs.customer-portal.result }}"
           test "${{ needs.test.result }}" = success
+          test "${{ needs.adviser-portal.result }}" = success
+          test "${{ needs.customer-portal.result }}" = success
 
   adviser-portal:
-    name: Adviser portal Build
+    name: Adviser portal
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # needs: build-and-test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -161,7 +169,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: src/AdviserPortal/package-lock.json
 
@@ -170,12 +178,15 @@ jobs:
         run: |
           npm ci
           npm run build
-          
+
+      - name: Test
+        working-directory: src/AdviserPortal
+        run: npm test
+
   customer-portal:
-    name: Customer portal Build
+    name: Customer portal
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # needs: build-and-test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -183,7 +194,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: src/CustomerPortal/package-lock.json
 
@@ -192,3 +203,7 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Test
+        working-directory: src/CustomerPortal
+        run: npm test

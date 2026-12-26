@@ -6,5 +6,7 @@
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Every dotnet test run takes this file, on a dev machine and on CI. -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)tests/test.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 </Project>

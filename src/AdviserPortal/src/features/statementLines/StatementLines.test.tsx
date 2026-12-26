@@ -378,7 +378,7 @@ describe("StatementLineDetailPage (deposit-matching D35, D37)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Undo match" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("This posts a reversal of the deposit on Managed portfolio.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("This posts a reversal of the deposit on Managed portfolio.")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Note"), { target: { value: "Wrong customer" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
 

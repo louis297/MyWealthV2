@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -378,11 +378,14 @@ describe("CreateAccountPage", () => {
 
   // client-money-accounts D33: a Custodial account is offered only the currencies with a client money account.
   describe("client money currencies", () => {
-    async function currencyOptions() {
+    /** The list is open before the currencies are read. */
+    async function expectCurrencyOptions(expected: string[]) {
       await openSelect("Currency");
-      const options = (await screen.findAllByRole("option")).map((option) => option.textContent?.trim());
+      await waitFor(() => {
+        const options = screen.getAllByRole("option").map((option) => option.textContent?.trim());
+        expect(options.filter((option) => option !== "Select a currency")).toEqual(expected);
+      });
       fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
-      return options.filter((option) => option !== "Select a currency");
     }
 
     it("offers only the firm's client money currencies while Custodial is chosen", async () => {
@@ -390,7 +393,7 @@ describe("CreateAccountPage", () => {
 
       fireEvent.click(await screen.findByRole("radio", { name: custodial }));
 
-      expect(await currencyOptions()).toEqual(["USD"]);
+      await expectCurrencyOptions(["USD"]);
     });
 
     it("keeps every enabled currency for an External account", async () => {
@@ -399,7 +402,7 @@ describe("CreateAccountPage", () => {
       fireEvent.click(await screen.findByRole("radio", { name: external }));
       await screen.findByLabelText("Currency");
 
-      expect(await currencyOptions()).toEqual(["NZD", "USD"]);
+      await expectCurrencyOptions(["NZD", "USD"]);
     });
 
     it("explains and blocks a Custodial account when the firm has no client money account", async () => {

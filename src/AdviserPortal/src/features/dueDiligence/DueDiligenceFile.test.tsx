@@ -138,6 +138,8 @@ describe("Make the file (adviser-portal-due-diligence-file DF7)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Make the file" }));
     await waitFor(() => expect(requests.filter((request) => request.method === "POST")).toHaveLength(1));
     expect((await (requests.find((request) => request.method === "POST") as Request).json()).copies).toBe(false);
+    // The download ends in this test, not in the next one.
+    await within(dialog).findByText(/^The file was made\./);
   });
 });
 

@@ -19,5 +19,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
+    // Longer than the wait of one find in src/test/setup.ts, so a find that fails is the one that is reported.
+    testTimeout: 20_000,
   },
 });

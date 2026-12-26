@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <NUnit>
+    <!-- When a filter selects more tests than this limit (default 2000), the NUnit adapter drops the filter, runs every
+         test of the assembly and reports only those that match. The run is slow and nothing says why. -->
+    <AssemblySelectLimit>100000</AssemblySelectLimit>
+  </NUnit>
+</RunSettings>

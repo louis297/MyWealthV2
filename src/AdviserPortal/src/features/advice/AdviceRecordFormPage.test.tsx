@@ -376,7 +376,7 @@ describe("the form of an advice record (adviser-portal-advice-records AR12 to AR
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
       answers = true;
       fireEvent.click(again);
-      expect(await screen.findByRole("button", { name: keepMine })).toBeEnabled();
+      await waitFor(() => expect(screen.getByRole("button", { name: keepMine })).toBeEnabled());
       expect(requestsTo(requests, "PUT", `${recordsPath}/${openId}`)).toHaveLength(1);
     });
   });

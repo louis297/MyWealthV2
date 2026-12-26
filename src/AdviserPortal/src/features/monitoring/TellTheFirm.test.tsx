@@ -113,6 +113,7 @@ describe("nothing of an alert on the pages of an Adviser (adviser-portal-account
     await screen.findByRole("heading", { name: "Particulars" });
     // The currencies are read after the record: the amounts take their decimal places then.
     await screen.findByText("60,000.00 NZD");
+    await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
     const before = document.body.textContent;
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByLabelText("What you saw"), { target: { value: "Sample data." } });
@@ -121,7 +122,8 @@ describe("nothing of an alert on the pages of an Adviser (adviser-portal-account
     fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
-    expect(document.body.textContent).toBe(before);
+    // The page reads its parts again after the sending.
+    await waitFor(() => expect(document.body.textContent).toBe(before));
     expect(document.body.textContent).not.toMatch(/\balerts?\b/i);
   });
 

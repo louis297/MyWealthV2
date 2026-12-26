@@ -398,7 +398,7 @@ Each point states the recommendation, which the sections above are written by, a
 - **The form of the record reads the evidence** of the record, to say "Changing the text of a source means it has to be verified again." when a verification in force names a source. It is a read of "Calls" of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md), and a Customer with no record does not send it.
 - **The rating of the fixtures with the band High needs the enhanced level**, as in the starting list (due-diligence-enhanced R33). The test of DD6 that approved a record at the standard level with that rating now chooses another one.
 - **The words test of DD28** lets "has to be stated above and verified" through, as what is still to do; ED18 adds "conducted" and a source said to be verified without "by".
-- **The portal suite has a flaky unhandled error** after the teardown of a test file, `Cannot read properties of null (reading '_location')`, in about half of the full runs; every test passes. It is on `master` before this cut too, from files of other features, and is not changed here.
+- **The portal suite has a flaky unhandled error** after the teardown of a test file, `Cannot read properties of null (reading '_location')`, in about half of the full runs; every test passes. It is on `master` before this cut too, from files of other features, and is not changed here. Fixed on 2026-12-26: a timer of RTK Query outlived the test file, and `src/test/timers.ts` now ends the timers of a file with it.
 
 ---
 
