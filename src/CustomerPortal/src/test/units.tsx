@@ -1,6 +1,6 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import type { Account, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
+import type { Account, Activity, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
 import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
 
 // The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
@@ -77,6 +77,44 @@ export const dealt = {
   settled: true,
 } satisfies Partial<DealingInstruction>;
 
+/** The Transaction of an application that was dealt: 9,245.5621 units for 10,000.00 NZD. */
+export function unitIssue(deal: Partial<NonNullable<Activity["unitDealing"]>> = {}, overrides: Partial<Activity> = {}): Activity {
+  return {
+    id: "t-issue",
+    type: "UnitIssue",
+    bookedAt: "2027-02-17T13:00:41Z",
+    memo: null,
+    cash: [{ accountId, amount: -10000, currency: "NZD", role: "Principal" }],
+    security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: 9245.5621 }],
+    source: { kind: "DealingInstruction", id: "d-1" },
+    unitDealing: {
+      managedFundId: fundId,
+      managedFundName: "North Balanced Fund",
+      dealingInstructionId: "d-1",
+      pricingDay: "2027-02-15",
+      unitPrice: 1.0816,
+      units: 9245.5621,
+      documents: { confirmation: null },
+      ...deal,
+    },
+    ...overrides,
+  };
+}
+
+/** The Transaction of a redemption that was dealt: 12,345.6789 units for 13,395.06 NZD. */
+export const unitCancellation = (deal: Partial<NonNullable<Activity["unitDealing"]>> = {}, overrides: Partial<Activity> = {}) =>
+  unitIssue(
+    { dealingInstructionId: "d-2", pricingDay: "2027-02-16", unitPrice: 1.085, units: 12345.6789, ...deal },
+    {
+      id: "t-cancellation",
+      type: "UnitCancellation",
+      bookedAt: "2027-02-18T13:00:09Z",
+      cash: [{ accountId, amount: 13395.06, currency: "NZD", role: "Principal" }],
+      security: [{ accountId, instrumentId: unitId, symbol: "NBF", quantity: -12345.6789 }],
+      ...overrides,
+    },
+  );
+
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
@@ -84,6 +122,7 @@ export type UnitWorld = {
   holdings: Holding[];
   funds: Answer<DealingFund>;
   instructions: Answer<DealingInstruction>;
+  activity: Activity[];
 };
 
 function list<T>(answer: Answer<T>) {
@@ -92,11 +131,12 @@ function list<T>(answer: Answer<T>) {
 
 /** The page of the account, whose reads give a world. */
 export function renderUnits(world: Partial<UnitWorld> = {}) {
-  const { account, holdings, funds, instructions }: UnitWorld = {
+  const { account, holdings, funds, instructions, activity }: UnitWorld = {
     account: {},
     holdings: [unitHolding],
     funds: [dealingFund()],
     instructions: [],
+    activity: [],
     ...world,
   };
   const { store } = renderAdvice(
@@ -106,6 +146,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
       [`/accounts/${accountId}/holdings`]: list(holdings),
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),
+      "/transactions": list(activity),
     },
   );
 

@@ -221,7 +221,7 @@ export type Activity = {
   /** interest-run R34: the period an interest posting pays; otherwise null. */
   interest?: { periodFrom: string; periodTo: string; days: number; accruedAmount: number; grossAmount: number } | null;
   /** The security legs on the caller's own accounts. */
-  security?: { accountId: string; instrumentId: string; quantity: number }[];
+  security?: { accountId: string; instrumentId: string; symbol: string; quantity: number }[];
   /** orders R38: the broker's execution behind an order fill; otherwise null. */
   execution?: {
     orderId: string;
@@ -255,6 +255,16 @@ export type Activity = {
     reinvestmentPrice: number | null;
     exDate: string | null;
     paymentDate: string | null;
+  } | null;
+  /** fund-dealing R45: the deal behind a UnitIssue or a UnitCancellation, its units above 0 for both; otherwise null. */
+  unitDealing?: {
+    managedFundId: string;
+    managedFundName: string;
+    dealingInstructionId: string;
+    pricingDay: string;
+    unitPrice: number;
+    units: number;
+    documents: UnitDocuments;
   } | null;
   /** corporate-actions R37: the event behind an entitlement posting; otherwise null. */
   corporateAction?: {
