@@ -41,6 +41,8 @@ export type StatementLine = FundOfRecord & {
   returnReason?: string | null;
   /** trade-settlement R21: the trade settlement whose cash this line is. */
   tradeSettlementId?: string | null;
+  /** fund-charges R40: the payment of a charge of the fund that this debit paid. */
+  fundChargePaymentId?: string | null;
   /** migration-batches R30: the migration batch this line funds. */
   migrationBatchId?: string | null;
   /** dividends R53: the dividend this line is the receipt of. */

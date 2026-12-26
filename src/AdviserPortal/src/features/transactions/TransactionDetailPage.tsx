@@ -20,6 +20,8 @@ import { DividendPostingBlock } from "@/features/corporateActions/DividendPostin
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
 import { AdvisoryFeeCollectionBlock } from "@/features/advisoryFees/AdvisoryFeeCollectionBlock";
+import { FundChargeBlock } from "@/features/fundCharges/FundChargeBlock";
+import { feeKindWords } from "@/features/fundCharges/fundChargeText";
 import { useGetTransactionQuery, type Transaction } from "@/features/transactions/transactionsApi";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
@@ -194,6 +196,7 @@ export function TransactionDetailPage() {
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
             {data.advisoryFee ? <AdvisoryFeeCollectionBlock transaction={data} places={places} /> : null}
+            {data.fundCharge ? <FundChargeBlock charge={data.fundCharge} /> : null}
             {/* external-income D113: a hand Interest with tax has no interest detail. */}
             {!data.interest && data.type === "Interest" && data.cash.some((leg) => leg.role === "Tax")
               ? <EnteredInterestBlock transaction={data} />
@@ -260,7 +263,7 @@ export function TransactionDetailPage() {
                           </p>
                         ) : leg.fee ? (
                           <p className="text-muted-foreground text-xs">
-                            {`${leg.fee.kind} ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))} on ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}`}
+                            {`${feeKindWords[leg.fee.kind] ?? leg.fee.kind} ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))} on ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}`}
                             {leg.fee.scheduleId ? (
                               <>
                                 {" "}

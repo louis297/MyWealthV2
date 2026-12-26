@@ -9,6 +9,16 @@ export const rateText = (percent: number) => `${percent}% a year`;
 /** An accrued amount, with the 8 decimals the server keeps. */
 export const accruedText = (amount: number) => formatAmount(amount, 8);
 
+export const fundChargeKindWords: Record<string, string> = { ManagementFee: "Management fee", Expense: "Expense" };
+
+/** What a fee leg of a Transaction is for, by the kind the server sends. */
+export const feeKindWords: Record<string, string> = {
+  Brokerage: "Trade fee",
+  Advisory: "Advisory fee",
+  Management: "Management fee",
+  FundExpense: "Fund expense",
+};
+
 export const rateStateWords: Record<string, string> = { InEffect: "In effect", Pending: "Not yet in effect" };
 
 export const paymentStatusWords: Record<string, string> = {
@@ -26,7 +36,7 @@ export const paymentFailureWords: Record<string, string> = {
 
 /** What a payment or an accrual is of: "Management fee", or the name of the expense. */
 export const chargeName = (item: { kind: string; fundExpenseName: string | null }) =>
-  item.kind === "ManagementFee" ? "Management fee" : (item.fundExpenseName ?? "Expense");
+  item.fundExpenseName ?? fundChargeKindWords[item.kind] ?? item.kind;
 
 export const expenseStatusWords: Record<string, string> = { Proposed: "Proposed, waits for a second person", Approved: "Approved" };
 

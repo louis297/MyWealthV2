@@ -39,7 +39,7 @@ export const adjustSentence = "Correct the account with an adjustment, then igno
 /** D50: a match the platform made for a payment, a returned payment or a recall is undone only by its flow. */
 // dividends D98: a receipt matched to a dividend offers no action either; nor does the interest of a fund's bank
 // (managed-funds R23).
-const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest"];
+const platformMethods = ["Payment", "PaymentReturn", "Recall", "Settlement", "Dividend", "Interest", "FundCharge"];
 
 /** D35, D50: one bank statement line with its match, its last action and the actions its status allows (R23,
  * bank-returns R9). */
@@ -211,6 +211,14 @@ export function StatementLineDetailPage() {
                 <Link to={`/trade-settlements/${line.tradeSettlementId}`} className={recordLinkClass}>Trade settlement</Link>
               </DetailItem>
             ) : null}
+            {line.fundChargePaymentId && line.managedFundId ? (
+              // adviser-portal-fund-charges FC19.
+              <DetailItem label="Fund charge payment">
+                <Link to={`/managed-funds/${line.managedFundId}/charges/payments/${line.fundChargePaymentId}`} className={recordLinkClass}>
+                  Fund charge payment
+                </Link>
+              </DetailItem>
+            ) : null}
           </DetailGrid>
         </CardContent>
       </Card>
@@ -299,6 +307,8 @@ function transactionLabel(method: string) {
       return "Reversal";
     case "Interest":
       return "Interest";
+    case "FundCharge":
+      return "Fund charge";
     default:
       return "Deposit";
   }

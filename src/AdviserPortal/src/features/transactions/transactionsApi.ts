@@ -14,6 +14,17 @@ export type TransactionFee = {
   currency: string;
 };
 
+/** fund-charges R40: the payment of a charge that a Transaction of a fund account booked. */
+export type TransactionFundCharge = {
+  managedFundId: string;
+  managedFundName: string;
+  fundChargePaymentId: string;
+  kind: string;
+  fundExpenseName: string | null;
+  periodFrom: string;
+  periodTo: string;
+};
+
 export type TransactionCash = {
   accountId: string;
   /** names-not-ids S1: the names as stored at the read. */
@@ -131,6 +142,7 @@ export type Transaction = {
   ledgerReplay?: { restatedLegs: number } | null;
   /** advisory-fee-collection R29: the charge behind a `Fee` of kind `Advisory`; otherwise null. */
   advisoryFee?: TransactionAdvisoryFee | null;
+  fundCharge?: TransactionFundCharge | null;
 };
 
 /** advisory-fee-collection R29. */

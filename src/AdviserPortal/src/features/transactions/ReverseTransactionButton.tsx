@@ -92,6 +92,8 @@ export function sourceLabel(kind: string | undefined) {
       return "Adjustment request";
     case "AdvisoryFeeRun":
       return "Advisory fee run";
+    case "FundChargePayment":
+      return "Fund charge payment";
     default:
       return kind;
   }
