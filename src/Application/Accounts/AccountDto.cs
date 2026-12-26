@@ -1,4 +1,5 @@
 using MyWealthV2.Application.AccountClosures;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.Accounts;
@@ -34,12 +35,17 @@ public sealed class AccountDto
 
     public required decimal CashBalance { get; init; }
 
-    /// <summary>The sum of the Account's open withdrawals; 0 on an External account (withdrawals R35).</summary>
+    /// <summary>The cash held back for the Account's open withdrawals, live buy orders and waiting applications; 0 on an
+    /// External account (withdrawals R35, orders R39, fund-dealing R9).</summary>
     public required decimal ReservedCash { get; init; }
 
     /// <summary>Cash balance minus reserved cash minus the unpaid advisory fee; may be below 0 (withdrawals R35,
     /// advisory-fee-collection R16).</summary>
     public required decimal AvailableCash { get; init; }
+
+    /// <summary>Fund-dealing R45: the units of each fund that the Account's waiting redemptions hold back; empty when nothing
+    /// is reserved.</summary>
+    public IReadOnlyList<ReservedUnitsDto> ReservedUnits { get; init; } = [];
 
     /// <summary>The net cash of the Account's posted sell fills that have not settled; 0 on an External account
     /// (orders R44).</summary>
@@ -95,7 +101,8 @@ public sealed class AccountDto
         decimal unsettledCash = 0m,
         int pendingDividends = 0,
         decimal accruedAdvisoryFee = 0m,
-        decimal unpaidAdvisoryFee = 0m) => new()
+        decimal unpaidAdvisoryFee = 0m,
+        IEnumerable<ReservedUnitsDto>? reservedUnits = null) => new()
     {
         Id = owned.Account.PublicId,
         TenantId = tenant.PublicId,
@@ -110,6 +117,7 @@ public sealed class AccountDto
         DepositReference = owned.Account.DepositReference?.Value,
         CashBalance = cashBalance,
         ReservedCash = reservedCash,
+        ReservedUnits = reservedUnits?.ToList() ?? [],
         AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, unpaidAdvisoryFee),
         UnsettledCash = unsettledCash,
         WithdrawableCash = owned.Account.CustodyMode == Domain.Enums.CustodyMode.Custodial

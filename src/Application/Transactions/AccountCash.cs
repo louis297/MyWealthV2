@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -6,9 +7,10 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Withdrawals R35, orders R39, advisory-fee-collection R15, R16: an Account's cash balance, the cash reserved for its
-/// open withdrawals and its live buy orders, its unpaid advisory fee, and what is available. Writes read it under the Account lock (R22, R36). An order stores what it
-/// reserves now, 0 when it is not live, so the orders' part is a plain sum.
+/// Withdrawals R35, orders R39, fund-dealing R9, advisory-fee-collection R15, R16: an Account's cash balance, the cash
+/// reserved for its open withdrawals, its live buy orders and its waiting applications, its unpaid advisory fee, and what is
+/// available. Writes read it under the Account lock (R22, R36). An order stores what it reserves now, 0 when it is not live,
+/// so the orders' part is a plain sum.
 /// </summary>
 internal static class AccountCash
 {
@@ -26,7 +28,7 @@ internal static class AccountCash
         var orders = await db.Orders
             .Where(row => row.AccountId == accountId)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        return withdrawals + orders;
+        return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Orders R36: the reserved cash of the Account without what <paramref name="orderId"/> reserves, for a
@@ -43,7 +45,7 @@ internal static class AccountCash
         var orders = await db.Orders
             .Where(row => row.AccountId == accountId && row.Id != orderId)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
-        return withdrawals + orders;
+        return withdrawals + orders + await DealingReservations.CashAsync(db, accountId, cancellationToken);
     }
 
     /// <summary>Advisory-fee-collection R16: the cash balance minus reserved cash minus the unpaid advisory fee; it may
@@ -133,6 +135,11 @@ internal static class AccountCash
         foreach (var order in orders)
         {
             reserved[order.AccountId] = reserved.GetValueOrDefault(order.AccountId) + order.Sum;
+        }
+
+        foreach (var (accountId, amount) in await DealingReservations.CashAsync(db, accountIds, cancellationToken))
+        {
+            reserved[accountId] = reserved.GetValueOrDefault(accountId) + amount;
         }
 
         return reserved;

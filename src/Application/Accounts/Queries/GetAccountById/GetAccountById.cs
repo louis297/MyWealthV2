@@ -1,6 +1,7 @@
 using MyWealthV2.Application.AccountClosures;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -28,9 +29,10 @@ public class GetAccountByIdQueryHandler(IApplicationDbContext db, ICurrentUser c
         var dividends = await CorporateActions.PendingDividends.CountAsync(db, [row.Account.Id], cancellationToken);
         var advisoryFee = await AdvisoryFees.Accruals.AccruedAdvisoryFee.UncollectedAsync(db, [row.Account.Id], cancellationToken);
         var unpaidFee = await AccountCash.UnpaidAdvisoryFeeAsync(db, row.Account.Id, cancellationToken);
+        var reservedUnits = await DealingReservations.ReservedUnitsAsync(db, [row.Account.Id], cancellationToken);
         return AccountDto.From(
             row, tenant, cashBalance, reserved, closures.GetValueOrDefault(row.Account.Id),
             accrued.GetValueOrDefault(row.Account.Id), unsettled, dividends.GetValueOrDefault(row.Account.Id),
-            advisoryFee.GetValueOrDefault(row.Account.Id), unpaidFee);
+            advisoryFee.GetValueOrDefault(row.Account.Id), unpaidFee, reservedUnits[row.Account.Id]);
     }
 }

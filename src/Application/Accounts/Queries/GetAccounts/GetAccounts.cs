@@ -2,6 +2,7 @@ using MyWealthV2.Application.AccountClosures;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -196,6 +197,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         var dividends = await CorporateActions.PendingDividends.CountAsync(db, accountIds, cancellationToken);
         var advisoryFees = await AdvisoryFees.Accruals.AccruedAdvisoryFee.UncollectedAsync(db, accountIds, cancellationToken);
         var unpaidFees = await AccountCash.UnpaidAdvisoryFeeAsync(db, accountIds, cancellationToken);
+        var reservedUnits = await DealingReservations.ReservedUnitsAsync(db, accountIds, cancellationToken);
 
         return new PagedList<AccountDto>
         {
@@ -209,7 +211,8 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
                 unsettled.GetValueOrDefault(row.account.Id),
                 dividends.GetValueOrDefault(row.account.Id),
                 advisoryFees.GetValueOrDefault(row.account.Id),
-                unpaidFees.GetValueOrDefault(row.account.Id))).ToList(),
+                unpaidFees.GetValueOrDefault(row.account.Id),
+                reservedUnits[row.account.Id])).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

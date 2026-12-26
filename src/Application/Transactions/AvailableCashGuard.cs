@@ -9,15 +9,16 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Withdrawals R36, R37, orders R39, advisory-fee-collection R17–R19: after a write a person starts that lowers cash on
-/// a Custodial account, still under the Account lock, the cash <c>SUM</c> must cover the cash reserved for open
-/// withdrawals and live buy orders and the unpaid advisory fee. A write that does not lower the cash is never refused
-/// for it (R18): available cash may be below 0 before it. External accounts keep posting R9 only.
+/// Withdrawals R36, R37, orders R39, fund-dealing R9, advisory-fee-collection R17–R19: after a write a person starts
+/// that lowers cash on a Custodial account, still under the Account lock, the cash <c>SUM</c> must cover the cash
+/// reserved for open withdrawals, live buy orders and waiting applications, and the unpaid advisory fee. A write that
+/// does not lower the cash is never refused for it (R18): available cash may be below 0 before it. External accounts
+/// keep posting R9 only.
 /// </summary>
 internal static class AvailableCashGuard
 {
     public static string Message(decimal reserved, string currency, int decimalPlaces) =>
-        $"Available cash cannot become negative: {Amount(reserved, decimalPlaces)} {currency} is reserved for withdrawals and orders.";
+        $"Available cash cannot become negative: {Amount(reserved, decimalPlaces)} {currency} is reserved for withdrawals, orders and applications.";
 
     /// <summary>R19: the message with the parts that are not 0.</summary>
     public static string Message(decimal reserved, decimal unpaidFee, string currency, int decimalPlaces) =>
@@ -25,7 +26,7 @@ internal static class AvailableCashGuard
             ? Message(reserved, currency, decimalPlaces)
             : reserved <= 0m
                 ? $"Available cash cannot become negative: {Amount(unpaidFee, decimalPlaces)} {currency} is an unpaid advisory fee."
-                : $"Available cash cannot become negative: {Amount(reserved, decimalPlaces)} {currency} is reserved for withdrawals and orders and {Amount(unpaidFee, decimalPlaces)} {currency} is an unpaid advisory fee.";
+                : $"Available cash cannot become negative: {Amount(reserved, decimalPlaces)} {currency} is reserved for withdrawals, orders and applications and {Amount(unpaidFee, decimalPlaces)} {currency} is an unpaid advisory fee.";
 
     /// <summary>R19: the sentence a withdrawal request and a buy order end with when an advisory fee is unpaid.</summary>
     public static string UnpaidSentence(decimal unpaidFee, string currency, int decimalPlaces) =>
