@@ -1,9 +1,9 @@
-import { Muted, Section } from "@/components/portal";
+import { Muted, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type DealingInstruction, useGetAccountDealingInstructionsQuery } from "@/features/accounts/accountsApi";
 import { formatUnits } from "@/features/accounts/unitFormat";
-import { formatMoney } from "@/shared/format/money";
+import { formatMoney, formatNumber } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
 const title = "Applications and redemptions";
@@ -14,6 +14,25 @@ function askedFor({ form, requestedAmount, requestedUnits, currency }: DealingIn
     return "All your units";
   }
   return form === "Units" ? `${formatUnits(requestedUnits ?? 0)} units` : formatMoney(requestedAmount ?? 0, currency);
+}
+
+/** C145: the word of a status for the Customer, and what it asks of them. */
+function statusOf({ status }: DealingInstruction): { word: string; tone: StatusTone } {
+  switch (status) {
+    case "Waiting":
+      return { word: "Waiting for its price", tone: "progress" };
+    case "Dealt":
+      return { word: "Done", tone: "done" };
+    default:
+      return { word: status, tone: "neutral" };
+  }
+}
+
+/** C145: what was dealt. Nothing has a price before that. */
+function resultOf({ status, units, price, amount, currency }: DealingInstruction) {
+  return status === "Dealt"
+    ? `${formatUnits(units ?? 0)} units at ${formatNumber(price ?? 0)}, ${formatMoney(amount ?? 0, currency)}`
+    : null;
 }
 
 /** customer-portal-fund-units C144 to C147: the Customer's applications for units and redemptions on an account held on the
@@ -53,14 +72,19 @@ export function DealingInstructionsSection({ accountId }: { accountId: string })
                   </TableCell>
                   <TableCell>{askedFor(item)}</TableCell>
                   <TableCell>{item.pricingDay}</TableCell>
-                  <TableCell>{item.status}</TableCell>
-                  <TableCell />
+                  <TableCell>
+                    <StatusBadge status={statusOf(item).word} tone={statusOf(item).tone} />
+                  </TableCell>
+                  <TableCell>{resultOf(item)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+      {data.items.some((item) => item.kind === "Application" && item.status === "Waiting") ? (
+        <Muted>The money of an application that waits stays in this account and is set aside for it.</Muted>
+      ) : null}
       {data.totalCount > 20 ? (
         <Muted>The newest 20 are shown. Every one that was carried out is in the activity below.</Muted>
       ) : null}
