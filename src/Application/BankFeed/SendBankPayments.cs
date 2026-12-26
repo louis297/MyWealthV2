@@ -13,7 +13,7 @@ namespace MyWealthV2.Application.BankFeed;
 /// first. Each attempt is recorded and committed before the call; each outcome is one database transaction guarded by
 /// the payment's row version. A payment's failure never stops the others. A receipt return is sent the same way
 /// and its outcome moves the returned line (docs/features/bank-returns.md R6). So is the money of a dealing settlement
-/// (docs/features/fund-dealing.md R26).
+/// (docs/features/fund-dealing.md R26), and that of a fund charge payment (docs/features/fund-charges.md R27).
 /// </summary>
 public sealed class SendBankPayments(
     IApplicationDbContext db,
@@ -69,12 +69,6 @@ public sealed class SendBankPayments(
             return;
         }
 
-        if (payment.Kind == OutgoingPaymentKind.FundCharge)
-        {
-            // Fund-charges R27: not sent yet.
-            return;
-        }
-
         var request = await RequestAsync(payment, cancellationToken);
         if (request is null)
         {
@@ -108,6 +102,13 @@ public sealed class SendBankPayments(
             if (payment.Kind == OutgoingPaymentKind.DealingSettlement)
             {
                 await ApplyToDealingAsync(payment, result, token);
+                await db.SaveChangesAsync(token);
+                return;
+            }
+
+            if (payment.Kind == OutgoingPaymentKind.FundCharge)
+            {
+                await ApplyToFundChargeAsync(payment, result, token);
                 await db.SaveChangesAsync(token);
                 return;
             }
@@ -209,6 +210,27 @@ public sealed class SendBankPayments(
         }
     }
 
+    /// <summary>Fund-charges R27: accepted changes only the payment; a rejection fails the fund charge payment. The outgoing
+    /// payment keeps the name of the reason.</summary>
+    private async Task ApplyToFundChargeAsync(OutgoingPayment payment, BankPaymentResult result, CancellationToken cancellationToken)
+    {
+        if (result.PaymentId is { } paymentId)
+        {
+            payment.Accept(paymentId, time.GetUtcNow());
+        }
+        else if (result.RejectReason is { } reason)
+        {
+            payment.Reject(reason);
+            var charge = await db.FundChargePayments.IgnoreQueryFilters()
+                .SingleAsync(row => row.Id == payment.FundChargePaymentId, cancellationToken);
+            charge.RejectPayment();
+        }
+        else
+        {
+            RecordFailure(payment, result);
+        }
+    }
+
     private void RecordFailure(OutgoingPayment payment, BankPaymentResult result)
     {
         payment.RecordFailure(result.Failure!.Value);
@@ -263,6 +285,20 @@ public sealed class SendBankPayments(
             return new BankPaymentRequest(
                 payment.Connection, trustAccount, payment.InstructionPublicId, payment.Amount, payment.Currency.Trim(),
                 payment.Reference, receiver);
+        }
+
+        if (payment.Kind == OutgoingPaymentKind.FundCharge)
+        {
+            // Fund-charges R26: the payee is the bank account of the firm that the payment was started with.
+            var firm = await (
+                    from charge in db.FundChargePayments.IgnoreQueryFilters().AsNoTracking()
+                    join bank in db.FirmBankAccounts.IgnoreQueryFilters().AsNoTracking() on charge.FirmBankAccountId equals bank.Id
+                    where charge.Id == payment.FundChargePaymentId
+                    select new BankPaymentPayee(bank.AccountNumber, bank.AccountName))
+                .SingleAsync(cancellationToken);
+            return new BankPaymentRequest(
+                payment.Connection, trustAccount, payment.InstructionPublicId, payment.Amount, payment.Currency.Trim(),
+                payment.Reference, firm);
         }
 
         var payee = await (

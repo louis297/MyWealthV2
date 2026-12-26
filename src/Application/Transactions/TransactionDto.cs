@@ -54,6 +54,10 @@ public sealed class TransactionDto
     /// (advisory-fee-collection R29).</summary>
     public TransactionAdvisoryFeeDto? AdvisoryFee { get; init; }
 
+    /// <summary>The fund charge payment behind a <c>Fee</c> of a fund account and its Reversal; otherwise null (fund-charges
+    /// R40).</summary>
+    public TransactionFundChargeDto? FundCharge { get; init; }
+
     /// <summary>The event behind an entitlement posting, on the posting and its Reversal; otherwise null
     /// (corporate-actions R37).</summary>
     public TransactionCorporateActionDto? CorporateAction { get; init; }
@@ -331,6 +335,17 @@ public sealed class TransactionAdvisoryFeeDto
 
     public required decimal ChargeAmount { get; init; }
 }
+
+/// <summary>Fund-charges R40: the payment behind a <c>Fee</c> Transaction of kind <c>Management</c> or
+/// <c>FundExpense</c>.</summary>
+public sealed record TransactionFundChargeDto(
+    Guid ManagedFundId,
+    string ManagedFundName,
+    Guid FundChargePaymentId,
+    string Kind,
+    string? FundExpenseName,
+    string PeriodFrom,
+    string PeriodTo);
 
 /// <summary>A <c>Fee</c> leg's fee detail. <see cref="Amount"/> is in the quote currency (trade-fees R18).</summary>
 public sealed class TransactionFeeDto

@@ -74,6 +74,7 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             Payment = legs.Payment.GetValueOrDefault(row.transaction.Id),
             Interest = legs.Interest.GetValueOrDefault(row.transaction.Id),
             AdvisoryFee = legs.AdvisoryFee.GetValueOrDefault(row.transaction.Id),
+            FundCharge = legs.FundCharge.GetValueOrDefault(row.transaction.Id),
             CorporateAction = legs.CorporateAction.GetValueOrDefault(row.transaction.Id),
             Execution = executions.GetValueOrDefault(row.transaction.Id),
             Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),

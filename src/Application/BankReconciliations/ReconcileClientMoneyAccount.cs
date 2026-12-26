@@ -414,7 +414,13 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                     .Where(settlement => settlement.TenantId == tenantId && settlement.PublicId == transaction.SourcePublicId)
                                     .Select(settlement => settlement.FundBankAccountId)
                                     .FirstOrDefault()
-                                : null
+                                // Fund-charges R31: so is what it paid the firm.
+                                : transaction.SourceKind == TransactionSourceKind.FundChargePayment
+                                    ? db.FundChargePayments.IgnoreQueryFilters()
+                                        .Where(payment => payment.TenantId == tenantId && payment.PublicId == transaction.SourcePublicId)
+                                        .Select(payment => payment.FundBankAccountId)
+                                        .FirstOrDefault()
+                                    : null
                 })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var ledger = perTransaction
@@ -445,6 +451,12 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             reserved += await db.DealingSettlements.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Currency == currency
                               && row.Direction == DealingDirection.Redemptions && row.PaidAt == null)
+                .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
+
+            // Fund-charges R26, R31: and what is being paid to the firm.
+            reserved += await db.FundChargePayments.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Currency == currency
+                              && row.Status == FundChargePaymentStatus.AwaitingPayment)
                 .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
         }
 
