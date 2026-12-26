@@ -145,6 +145,33 @@ export type DealingFund = {
   lastPrice: { date: string; price: number } | null;
 };
 
+/** fund-dealing R41: an application or a redemption of the Customer. The units, the price and the amount are null until it is
+ * dealt. */
+export type DealingInstruction = {
+  id: string;
+  kind: string;
+  status: string;
+  managedFundName: string;
+  symbol: string;
+  currency: string;
+  /** How a redemption was asked for: `Units`, `Amount` or `All`; null on an application. */
+  form: string | null;
+  requestedAmount: number | null;
+  requestedUnits: number | null;
+  pricingDay: string;
+  units: number | null;
+  price: number | null;
+  amount: number | null;
+  enteredAt: string;
+  /** Whether its money has arrived, or it has none (R12). */
+  settled: boolean;
+  rejectedReason: string | null;
+  documents: UnitDocuments;
+};
+
+/** fund-dealing R40: the Unit Confirmation of a deal; null when there is none. */
+export type UnitDocuments = { confirmation: { executionId: string; status: string } | null };
+
 /** orders R15: an order as the Customer reads it; no memo, no cancel note and no send attempts. */
 export type CustomerOrder = {
   id: string;

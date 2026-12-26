@@ -1,7 +1,7 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
-import type { Account, DealingFund, Holding } from "@/features/accounts/accountsApi";
-import { accountId, adviceWorld, renderAdvice } from "@/test/advice";
+import type { Account, DealingFund, DealingInstruction, Holding } from "@/features/accounts/accountsApi";
+import { accountId, adviceWorld, me, renderAdvice } from "@/test/advice";
 
 // The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
 // of customer-portal-fund-units.
@@ -34,12 +34,47 @@ export function dealingFund(overrides: Partial<DealingFund> = {}) {
 export const unitHolding: Holding = { id: "h-unit", instrumentId: unitId, symbol: "NBF", name: "North Balanced Fund", quantity: 27654.3211 };
 export const shareHolding: Holding = { id: "h-share", instrumentId: shareId, symbol: "VTI", name: "Total market fund", quantity: 12 };
 
+/** An item of `GET /dealing-instructions`: an application of 10,000.00 NZD that waits. */
+export function instruction(overrides: Partial<DealingInstruction> = {}) {
+  return {
+    id: "d-1",
+    kind: "Application",
+    status: "Waiting",
+    managedFundId: fundId,
+    managedFundName: "North Balanced Fund",
+    symbol: "NBF",
+    accountId,
+    accountName: "Savings",
+    customerId: me.id,
+    customerName: me.name,
+    currency: "NZD",
+    form: null,
+    requestedAmount: 10000,
+    requestedUnits: null,
+    pricingDay: "2027-02-17",
+    cutOffAt: "2027-02-17T02:00:00Z",
+    units: null,
+    price: null,
+    amount: null,
+    enteredAt: "2027-02-16T22:30:00Z",
+    settled: false,
+    rejectedReason: null,
+    documents: { confirmation: null },
+    ...overrides,
+  } satisfies DealingInstruction & Record<string, unknown>;
+}
+
+/** A redemption of 12,345.6789 units that waits. */
+export const redemption = (overrides: Partial<DealingInstruction> = {}) =>
+  instruction({ id: "d-2", kind: "Redemption", form: "Units", requestedAmount: null, requestedUnits: 12345.6789, ...overrides });
+
 type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
   account: Partial<Account>;
   holdings: Holding[];
   funds: Answer<DealingFund>;
+  instructions: Answer<DealingInstruction>;
 };
 
 function list<T>(answer: Answer<T>) {
@@ -48,13 +83,20 @@ function list<T>(answer: Answer<T>) {
 
 /** The page of the account, whose reads give a world. */
 export function renderUnits(world: Partial<UnitWorld> = {}) {
-  const { account, holdings, funds }: UnitWorld = { account: {}, holdings: [unitHolding], funds: [dealingFund()], ...world };
+  const { account, holdings, funds, instructions }: UnitWorld = {
+    account: {},
+    holdings: [unitHolding],
+    funds: [dealingFund()],
+    instructions: [],
+    ...world,
+  };
   const { store } = renderAdvice(
     `/accounts/${accountId}`,
     adviceWorld({ account: { ...adviceWorld().account, ...account } }),
     {
       [`/accounts/${accountId}/holdings`]: list(holdings),
       "/dealing-funds": list(funds),
+      "/dealing-instructions": list(instructions),
     },
   );
 
