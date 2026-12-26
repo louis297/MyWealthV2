@@ -18,6 +18,19 @@ public sealed record ReservedUnitsDto(Guid ManagedFundId, string Symbol, decimal
 /// waiting applications and units for its waiting redemptions; on one of a fund, the cash of the redemptions that it owes.</summary>
 internal static class DealingReservations
 {
+    /// <summary>R12, R30: the money of the dealt redemptions of each Account that has not arrived in the Customers' bank account; an
+    /// Account without any is missing.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
+        db.DealingInstructions.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => accountIds.Contains(row.AccountId) && row.Kind == DealingInstructionKind.Redemption
+                          && row.Status == DealingInstructionStatus.Dealt && row.Amount > 0m
+                          && !db.DealingSettlements.IgnoreQueryFilters()
+                              .Any(settlement => settlement.Id == row.DealingSettlementId && settlement.ReceivedAt != null))
+            .GroupBy(row => row.AccountId)
+            .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.Amount!.Value) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
+
     /// <summary>R9, R25: the reserved cash of an Account.</summary>
     public static async Task<decimal> CashAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
         (await CashAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);

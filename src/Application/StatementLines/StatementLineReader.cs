@@ -51,6 +51,14 @@ internal static class StatementLineReader
                 .Where(row => settlementIds.Contains(row.Id))
                 .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
 
+        var dealingIds = lines.Where(line => line.DealingSettlementId is not null)
+            .Select(line => line.DealingSettlementId!.Value).Distinct().ToList();
+        var dealings = dealingIds.Count == 0
+            ? []
+            : await db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => dealingIds.Contains(row.Id))
+                .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+
         var dividendIds = lines.Where(line => line.CorporateActionId is not null)
             .Select(line => line.CorporateActionId!.Value).Distinct().ToList();
         var dividends = dividendIds.Count == 0
@@ -135,6 +143,7 @@ internal static class StatementLineReader
             WithdrawalId = line.WithdrawalId is int withdrawalId ? withdrawals[withdrawalId] : null,
             ReturnReason = line.ReturnReason,
             TradeSettlementId = line.TradeSettlementId is int settlementId ? settlements[settlementId] : null,
+            DealingSettlementId = line.DealingSettlementId is int dealingId ? dealings[dealingId] : null,
             MigrationBatchId = line.MigrationBatchId is int batchId ? batches[batchId] : null,
             CorporateActionId = line.CorporateActionId is int dividendId ? dividends[dividendId] : null,
             ReturnPayment = returnPayments.TryGetValue(line.Id, out var payment)

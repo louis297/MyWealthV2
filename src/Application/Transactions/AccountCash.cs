@@ -83,8 +83,9 @@ internal static class AccountCash
                 .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
 
     /// <summary>
-    /// Orders R44: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled, of the
-    /// fill's net cash on the Account when that is above 0. The cash of an unsettled buy is not netted against it.
+    /// Orders R44, fund-dealing R30: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled,
+    /// of the fill's net cash on the Account when that is above 0, and the money of its redemptions that the fund's payment has not
+    /// brought yet. The cash of an unsettled buy is not netted against it.
     /// </summary>
     public static async Task<decimal> UnsettledAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
         (await UnsettledAsync(db, [accountId], cancellationToken)).GetValueOrDefault(accountId);
@@ -93,23 +94,34 @@ internal static class AccountCash
     public static async Task<Dictionary<int, decimal>> UnsettledAsync(
         IApplicationDbContext db,
         IReadOnlyCollection<int> accountIds,
-        CancellationToken cancellationToken) =>
-        accountIds.Count == 0
-            ? []
-            : await (
-                    from fill in db.OrderFills.AsNoTracking()
-                    join order in db.Orders.AsNoTracking() on fill.OrderId equals order.Id
-                    where accountIds.Contains(order.AccountId)
-                          && order.Side == OrderSide.Sell
-                          // Trade-settlement R33: a broken sell that could not be reversed still counts.
-                          && (fill.Status == OrderFillStatus.Posted
-                              || (fill.Status == OrderFillStatus.Broken && fill.BreakOutcome == FillBreakOutcome.NotApplied))
-                          && fill.SettledAt == null
-                          && fill.NetCash > 0
-                    group fill by order.AccountId
-                    into grouped
-                    select new { AccountId = grouped.Key, Sum = grouped.Sum(fill => fill.NetCash!.Value) })
+        CancellationToken cancellationToken)
+    {
+        if (accountIds.Count == 0)
+        {
+            return [];
+        }
+
+        var unsettled = await (
+                from fill in db.OrderFills.AsNoTracking()
+                join order in db.Orders.AsNoTracking() on fill.OrderId equals order.Id
+                where accountIds.Contains(order.AccountId)
+                      && order.Side == OrderSide.Sell
+                      // Trade-settlement R33: a broken sell that could not be reversed still counts.
+                      && (fill.Status == OrderFillStatus.Posted
+                          || (fill.Status == OrderFillStatus.Broken && fill.BreakOutcome == FillBreakOutcome.NotApplied))
+                      && fill.SettledAt == null
+                      && fill.NetCash > 0
+                group fill by order.AccountId
+                into grouped
+                select new { AccountId = grouped.Key, Sum = grouped.Sum(fill => fill.NetCash!.Value) })
                 .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
+        foreach (var (accountId, amount) in await DealingReservations.UnsettledAsync(db, accountIds, cancellationToken))
+        {
+            unsettled[accountId] = unsettled.GetValueOrDefault(accountId) + amount;
+        }
+
+        return unsettled;
+    }
 
     /// <summary>Reserved cash of each Account in <paramref name="accountIds"/>; an Account without one is missing.</summary>
     public static async Task<Dictionary<int, decimal>> ReservedAsync(

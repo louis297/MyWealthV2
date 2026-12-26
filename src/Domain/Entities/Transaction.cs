@@ -922,16 +922,53 @@ public class Transaction : BaseAuditableEntity
     /// leg, source <c>DealingSettlement</c>, memo <see cref="DealingReceiptMemo"/> and the bank receipt detail.
     /// </summary>
     public static Transaction PostDealingReceipt(
-        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankReceipt receipt) =>
-        throw new NotImplementedException();
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankReceipt receipt)
+    {
+        var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, 1, bookedAt, source);
+        transaction.BankReceiptDetail = TransactionBankReceiptDetail.Create(tenantId, receipt);
+        return transaction;
+    }
 
     /// <summary>
     /// The money of a <c>Redemptions</c> settlement on the account of the fund (fund-dealing R27): one <c>TransferOut</c> cash leg
     /// of <c>−amount</c>, source <c>DealingSettlement</c>, memo <see cref="DealingPaymentMemo"/> and the payment detail.
     /// </summary>
     public static Transaction PostDealingPayment(
-        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment) =>
-        throw new NotImplementedException();
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment)
+    {
+        var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, -1, bookedAt, source);
+        transaction.PaymentDetail = TransactionPaymentDetail.Create(tenantId, payment);
+        return transaction;
+    }
+
+    private static Transaction PostDealingMoney(
+        int tenantId, int accountId, string accountCurrency, decimal amount, int sign, DateTimeOffset bookedAt, TransactionSource source)
+    {
+        if (amount <= 0m)
+        {
+            throw new DomainException("The money of a dealing settlement must be greater than zero.");
+        }
+
+        if (source.Kind != TransactionSourceKind.DealingSettlement)
+        {
+            throw new DomainException("The money of a dealing settlement comes from the settlement.");
+        }
+
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = sign > 0 ? TransactionType.TransferIn : TransactionType.TransferOut,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = sign > 0 ? DealingReceiptMemo : DealingPaymentMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.Create(tenantId, accountId, sign * amount, Money.Create(0m, accountCurrency).Currency)]
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>The memo every payout carries (withdrawals R41).</summary>
     public const string PayoutMemo = "Withdrawal";

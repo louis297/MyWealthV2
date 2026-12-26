@@ -77,11 +77,13 @@ public sealed class ProcessStatementLines(
         }
 
         var payouts = new BankPayouts(db, time, catalog, flowBookedAt, logger);
+        var dealings = new BankDealings(db, time, flowBookedAt);
         if (line.Direction == BankLineDirection.Debit)
         {
             if (await payouts.ProcessDebitAsync(line, cancellationToken)
                 || await new BankReturns(db, time).ProcessReturnPaidAsync(line, cancellationToken)
-                || await new BankSettlements(db, time).ProcessPaidAsync(line, cancellationToken))
+                || await new BankSettlements(db, time).ProcessPaidAsync(line, cancellationToken)
+                || await dealings.ProcessPaidAsync(line, cancellationToken))
             {
                 return;
             }
@@ -100,9 +102,10 @@ public sealed class ProcessStatementLines(
 
         if (line.ReturnOfOutsideId is not null)
         {
-            // R8: a credit that takes back a line other than a payout is a receipt again, for a person to place.
+            // R8: a credit that takes back a line other than a payment is a receipt again, for a person to place.
             if (!await payouts.ProcessReturnAsync(line, cancellationToken)
-                && !await new BankSettlements(db, time).ProcessReturnAsync(line, cancellationToken))
+                && !await new BankSettlements(db, time).ProcessReturnAsync(line, cancellationToken)
+                && !await dealings.ProcessReturnAsync(line, cancellationToken))
             {
                 line.MarkUnknown(UnmatchedReason.UnknownReturn);
                 await db.SaveChangesAsync(cancellationToken);
@@ -111,8 +114,10 @@ public sealed class ProcessStatementLines(
             return;
         }
 
-        // Trade-settlement R19: the broker's settlement cash is checked before deposit matching.
-        if (await new BankSettlements(db, time).ProcessReceiptAsync(line, cancellationToken))
+        // Trade-settlement R19, fund-dealing R28: the broker's settlement cash and the money of a dealing settlement are checked
+        // before deposit matching.
+        if (await new BankSettlements(db, time).ProcessReceiptAsync(line, cancellationToken)
+            || await dealings.ProcessReceiptAsync(line, cancellationToken))
         {
             return;
         }
