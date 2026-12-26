@@ -31,6 +31,7 @@ describe("The tab Overview of a fund (adviser-portal-managed-funds FU8)", () => 
       Custodian: "Example Custody Nominees Limited",
       "Valued through": "2026-12-24",
       "Net asset value": "1,304,000.52 NZDIncompletefor 2026-12-24",
+      "Management fee": "1% a year",
       Unit: "EXBF",
       "Launch price": "1.0000 NZD",
       "Last unit price": "1.0432 NZDfor 2026-12-24",
@@ -46,10 +47,10 @@ describe("The tab Overview of a fund (adviser-portal-managed-funds FU8)", () => 
   });
 
   it("shows no line of a unit for a fund with none, and says what is not there yet", async () => {
-    const { requests } = renderFund(F, { [F]: fund({ unit: null, valuedThrough: null, supervisorName: null, custodianName: null }) });
+    const { requests } = renderFund(F, { [F]: fund({ unit: null, valuedThrough: null, supervisorName: null, custodianName: null, managementFee: null }) });
 
     const root = await section("The fund");
-    expect(grid(root)).toEqual({ Supervisor: "—", Custodian: "—", "Valued through": "Not valued yet", "Net asset value": "Not valued yet" });
+    expect(grid(root)).toEqual({ Supervisor: "—", Custodian: "—", "Valued through": "Not valued yet", "Net asset value": "Not valued yet", "Management fee": "None" });
     expect(requestsOf(requests, "GET", `${F}/valuations`)).toHaveLength(0);
   });
 
@@ -85,6 +86,27 @@ describe("The tab Overview of a fund (adviser-portal-managed-funds FU8)", () => 
     renderFund(F, { [F]: fund({ unit: null }) });
 
     expect(within(await section("What comes next")).getByRole("link", { name: "Set up the units" })).toHaveAttribute("href", `${F}/unit/new`);
+  });
+});
+
+describe("The charges of a fund on Overview (adviser-portal-fund-charges FC15)", () => {
+  const paymentsWait = "2 payment(s) of fund charges are not paid.";
+  const expensesWait = "3 expense(s) wait for a second person.";
+
+  it.each([
+    ["both", 2, 3, [paymentsWait, expensesWait]],
+    ["the payments only", 2, 0, [paymentsWait]],
+    ["the expenses only", 0, 3, [expensesWait]],
+    ["neither", 0, 0, []],
+  ])("says what waits for a person, each with its number: %s", async (_case, openFundChargePayments, waiting, sentences) => {
+    const { requests } = renderFund(F, { [F]: fund({ openFundChargePayments }), [`${F}/expenses`]: page([], waiting) });
+
+    const root = await section("The fund");
+    for (const sentence of sentences) {
+      expect(await within(root).findByRole("link", { name: sentence })).toHaveAttribute("href", `${F}/charges`);
+    }
+    await waitFor(() => expect(queriesTo(requests, `${F}/expenses`)).toEqual([{ status: "Proposed", pageSize: "1" }]));
+    expect(within(root).queryAllByRole("link", { name: /^\d+ (payment|expense)\(s\)/ })).toHaveLength(sentences.length);
   });
 });
 

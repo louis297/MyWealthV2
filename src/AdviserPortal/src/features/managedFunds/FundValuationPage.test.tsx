@@ -65,6 +65,20 @@ describe("The fund valuation of a day (adviser-portal-managed-funds FU12 to FU14
     expect(cells.slice(1)).toEqual(["NZD", "42.50", "", "42.50", ""]);
   });
 
+  it("shows what the two lines of a charge owe, with a link to the expense and no account (adviser-portal-fund-charges FC17)", async () => {
+    const fee = { ...expense, kind: "ManagementFeePayable", amount: 861.53, value: 861.53, accrued: 1930.02345678, paid: 1068.49 };
+    const cost = { ...expense, accrued: 4619.56521765, paid: 1000, fundExpenseId: "e-1", fundExpenseName: "Example audit fee" };
+    renderFund(path, { [path]: stored({ lines: [fee, cost] }) });
+
+    const rows = within(await screen.findByRole("table", { name: "Liabilities" }));
+    const [first, second] = rows.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]);
+    expect(first).toHaveTextContent("Management fee not yet paidAccrued 1,930.02345678, paid 1,068.49");
+    expect(second).toHaveTextContent("Expense not yet paid: Example audit feeAccrued 4,619.56521765, paid 1,000.00");
+    expect(rows.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Expense not yet paid: Example audit fee", `${F}/charges/expenses/e-1`],
+    ]);
+  });
+
   it("says that a rate was too old, and that nothing is owed", async () => {
     renderFund(path, { [path]: stored({ lines: [{ ...usd, status: "StaleRate" }] }) });
 
