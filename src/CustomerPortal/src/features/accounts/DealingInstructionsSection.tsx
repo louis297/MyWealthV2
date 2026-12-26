@@ -41,11 +41,9 @@ function statusOf(item: DealingInstruction): { word: string; tone: StatusTone; n
   }
 }
 
-/** C145: what was dealt. Nothing has a price before that. */
-function resultOf({ status, units, price, amount, currency }: DealingInstruction) {
-  return status === "Dealt"
-    ? `${formatUnits(units ?? 0)} units at ${formatNumber(price ?? 0)}, ${formatMoney(amount ?? 0, currency)}`
-    : null;
+/** C145: what an instruction was dealt at. One that is not dealt has none of the three. */
+function resultOf({ units, price, amount, currency }: DealingInstruction) {
+  return `${formatUnits(units ?? 0)} units at ${formatNumber(price ?? 0)}, ${formatMoney(amount ?? 0, currency)}`;
 }
 
 /** customer-portal-fund-units C144 to C147, C150: the Customer's applications for units and redemptions on an account held on the
@@ -83,18 +81,21 @@ export function DealingInstructionsSection({ accountId }: { accountId: string })
                     <TableCell>{formatInstant(item.enteredAt).slice(0, 10)}</TableCell>
                     <TableCell>
                       {item.kind}
-                      <p className="text-muted-foreground text-xs">{`${item.managedFundName} (${item.symbol})`}</p>
+                      <p className="min-w-32 text-xs whitespace-normal text-muted-foreground">{`${item.managedFundName} (${item.symbol})`}</p>
                     </TableCell>
                     <TableCell>{askedFor(item)}</TableCell>
                     <TableCell>{item.pricingDay}</TableCell>
                     <TableCell>
                       <StatusBadge status={word} tone={tone} />
-                      {note ? <p className="text-muted-foreground text-xs whitespace-normal">{note}</p> : null}
+                      {note ? <p className="mt-1 text-xs whitespace-normal text-muted-foreground">{note}</p> : null}
                     </TableCell>
                     <TableCell>
-                      {resultOf(item)}
                       {item.status === "Dealt" ? (
-                        <TradeDocumentLink name="Unit confirmation" document={item.documents.confirmation} />
+                        // A cell does not wrap by itself: with these widths the six columns fit in a window of 1,280 px.
+                        <div className="min-w-36 whitespace-normal">
+                          {resultOf(item)}
+                          <TradeDocumentLink name="Unit confirmation" document={item.documents.confirmation} />
+                        </div>
                       ) : null}
                     </TableCell>
                   </TableRow>

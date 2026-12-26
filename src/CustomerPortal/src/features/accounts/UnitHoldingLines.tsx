@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { DealingFund } from "@/features/accounts/accountsApi";
 import { formatUnits } from "@/features/accounts/unitFormat";
 import { formatNumber } from "@/shared/format/money";
@@ -7,17 +8,18 @@ import { formatNumber } from "@/shared/format/money";
 export function UnitHoldingLines({ fund, reservedUnits }: { fund: DealingFund; reservedUnits: number }) {
   return (
     <>
-      <p className="text-muted-foreground text-xs">{`Units of ${fund.name}`}</p>
-      <p className="text-muted-foreground text-xs">
+      <Line>{`Units of ${fund.name}`}</Line>
+      <Line>
         {fund.lastPrice
           ? `Unit price ${formatNumber(fund.lastPrice.price)} ${fund.baseCurrency} for ${fund.lastPrice.date}`
           : "No unit price is published yet."}
-      </p>
-      {reservedUnits > 0 ? (
-        <p className="text-muted-foreground text-xs">
-          {`${formatUnits(reservedUnits)} units are set aside for a redemption that waits.`}
-        </p>
-      ) : null}
+      </Line>
+      {reservedUnits > 0 ? <Line>{`${formatUnits(reservedUnits)} units are set aside for a redemption that waits.`}</Line> : null}
     </>
   );
+}
+
+/** A line wraps, where a cell does not: the quantity beside it stays in view in a narrow window. */
+function Line({ children }: { children: ReactNode }) {
+  return <p className="text-muted-foreground text-xs whitespace-normal">{children}</p>;
 }
