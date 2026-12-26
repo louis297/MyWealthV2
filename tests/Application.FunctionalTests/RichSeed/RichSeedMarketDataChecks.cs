@@ -153,7 +153,8 @@ internal static class RichSeedMarketDataChecks
 
     /// <summary>
     /// Rich-seed-outside-development R16: every price and rate the seed wrote carries the source Seed. TestSeed's rows,
-    /// from 2026-01-01 to 2026-03-31, and the price stored before the run keep theirs.
+    /// from 2026-01-01 to 2026-03-31, and the price stored before the run keep theirs. The price rows of the unit of the
+    /// managed fund of R43 come from the valuation run and not from the seed (fund-units R26).
     /// </summary>
     internal static async Task Run_MarksEveryPriceAndRateItWrote_WithTheSourceSeed((int InstrumentId, DateOnly Day, decimal Price) stored)
     {
@@ -165,7 +166,8 @@ internal static class RichSeedMarketDataChecks
         var prices = await db.InstrumentPrices.AsNoTracking()
             .Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To
                 && (row.AsOfDate < OpeningDay || row.AsOfDate > testSeedTo)
-                && !(row.InstrumentId == stored.InstrumentId && row.AsOfDate == stored.Day))
+                && !(row.InstrumentId == stored.InstrumentId && row.AsOfDate == stored.Day)
+                && !db.Instruments.Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null))
             .Select(row => row.Source)
             .ToListAsync();
         prices.ShouldNotBeEmpty();

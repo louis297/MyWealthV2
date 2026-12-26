@@ -76,12 +76,17 @@ public class ShowcaseSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
+        await RichSeedManagedFundChecks.Run_WritesAManagedFund_WithItsAccountsAtTheBankAndTheCustodian_AndAFirmBankAccount();
+        await RichSeedManagedFundChecks.Run_GivesFiveAccountsUnitsByADealtApplication_AndASixthMoneyAndNoUnit();
+        await RichSeedManagedFundChecks.Run_SettlesTheApplications_AndGivesTheFundAHistoryOfItsOwn();
+        await RichSeedManagedFundChecks.Run_ValuesAndPricesTheFundThroughTheLastFinalDay_AndLeavesNoPriceHeld();
+        await RichSeedManagedFundChecks.Run_LeavesWorkInProgressOnTheFund_ByThePeopleTheFlowsName();
 
         // R2: every seeded person signs in with the operator's password, none with the Development password.
         await EveryoneSignsInWithTheOperatorsPasswordOnlyAsync();
 
         // R10: the runs name the bootstrap SystemAdmin.
-        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheSystemAdmin(OwnerEmail);
+        await RichSeedRunsChecks.Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(OwnerEmail);
 
         // R13, R16: the real rows are kept, no Seed row lies after a live series' first real row, and every row the
         // seed wrote has the source Seed.
@@ -219,7 +224,9 @@ public class ShowcaseSeedWholeRunTests : TestBase
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        // The price rows of the unit of a managed fund are the platform's own (fund-units R26), and no job feeds them.
         var prices = await db.InstrumentPrices.AsNoTracking()
+            .Where(row => !db.Instruments.Any(unit => unit.Id == row.InstrumentId && unit.ManagedFundId != null))
             .GroupBy(row => row.InstrumentId)
             .Select(group => new
             {

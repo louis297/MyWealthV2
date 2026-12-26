@@ -8,7 +8,8 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
-// rich-demo-seed R26, R30: the period is closed, then three manual runs store the past days before the seed exits.
+// rich-demo-seed R26, R30: a valuation run, the close of the period, and three more manual runs store the past days before the seed
+// exits.
 internal static class RichSeedRunsChecks
 {
     private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
@@ -66,15 +67,16 @@ internal static class RichSeedRunsChecks
             .ShouldBeGreaterThan(0);
     }
 
-    /// <summary>Rich-seed-outside-development R10: in Development the Development SystemAdmin, on the VPS the bootstrap one.</summary>
-    internal static async Task Run_StartsEachRunOnce_AsTheSystemAdmin(string systemAdminEmail)
+    /// <summary>Rich-seed-outside-development R10: in Development the Development SystemAdmin, on the VPS the bootstrap one.
+    /// Rich-demo-seed R30: one valuation run before the close, and one after it for the closed days of the External accounts.</summary>
+    internal static async Task Run_StartsTheValuationRunTwice_AndTheOtherRunsOnce_AsTheSystemAdmin(string systemAdminEmail)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var systemAdmin = await db.DomainUsers.AsNoTracking()
             .SingleAsync(person => person.Role == UserRole.SystemAdmin && person.Email == systemAdminEmail);
         (await db.ValuationRuns.AsNoTracking().Where(run => run.Trigger == ValuationRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())
-            .ShouldBe([systemAdmin.Id]);
+            .ShouldBe([systemAdmin.Id, systemAdmin.Id]);
         (await db.InterestRuns.AsNoTracking().Where(run => run.RanByUserId != null).Select(run => run.RanByUserId).ToListAsync())
             .ShouldBe([systemAdmin.Id]);
         (await db.AdvisoryFeeRuns.AsNoTracking().Where(run => run.Trigger == AdvisoryFeeRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())
