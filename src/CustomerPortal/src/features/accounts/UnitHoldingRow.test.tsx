@@ -77,6 +77,20 @@ describe("the units set aside for a redemption that waits (customer-portal-fund-
   });
 });
 
+describe("the lines of a holding of units in a narrow window (customer-portal-fund-units C140, C142)", () => {
+  it("wrap, so that the quantity stays in view", async () => {
+    const { atRest } = renderUnits({ account: { reservedUnits: [{ managedFundId: fundId, symbol: "NBF", units: 5000 }] } });
+
+    await atRest();
+    const cell = screen.getByText("Units of North Balanced Fund").closest("td")!;
+    const lines = [...cell.querySelectorAll("p")];
+    expect(lines).toHaveLength(3);
+    for (const line of lines) {
+      expect(line).toHaveClass("whitespace-normal");
+    }
+  });
+});
+
 describe("the sentence under the table of holdings (customer-portal-fund-units C143)", () => {
   const sentence =
     "The price of a day is worked out two days after it. Units are issued and redeemed by the fund, through your adviser.";

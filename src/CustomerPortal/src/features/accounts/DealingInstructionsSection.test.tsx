@@ -180,3 +180,21 @@ describe("a rejected and a cancelled instruction (customer-portal-fund-units C14
     }
   });
 });
+
+describe("the table of applications and redemptions in a window of 1,280 px (customer-portal-fund-units C144)", () => {
+  it("wraps its long texts, so that the result stays in view", async () => {
+    const { section } = await sectionOf({
+      instructions: [redemption({ ...dealt, settled: false }), instruction({ status: "Rejected", rejectedReason: "NoUnits" })],
+    });
+
+    const long = [
+      within(section).getAllByText("North Balanced Fund (NBF)")[0],
+      within(section).getByText("The money can be withdrawn once the fund has paid it."),
+      within(section).getByText("The amount was too small for one unit."),
+      within(section).getByText("9,245.5621 units at 1.0816, 10,000.00 NZD"),
+    ];
+    for (const text of long) {
+      expect(text.closest(".whitespace-normal")).toBeInTheDocument();
+    }
+  });
+});
