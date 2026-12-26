@@ -20,7 +20,7 @@ const stated = (statedBy: { id: string; name: string } = ann) => ({
 const serve = (record: unknown, more: Record<string, unknown> = {}) => ({ [F]: heldFund(), [path]: record, ...more });
 const heading = () => screen.findByRole("heading", { level: 2, name: new RegExp(`Unit price of ${day}`) });
 const grid = () => Object.fromEntries([...document.querySelectorAll("dt")].map((label) => [label.textContent, label.nextElementSibling?.textContent]));
-const actions = ["Release at 1.1000", "Release at the launch price", "State a value", "Approve the stated value", "Withdraw the stated value", "Pass the day over"];
+const actions = ["Release at 1.10000", "Release at the launch price", "State a value", "Approve the stated value", "Withdraw the stated value", "Pass the day over"];
 const shownActions = () => actions.filter((name) => screen.queryByRole("button", { name }));
 const inDialog = () => within(screen.getByRole("dialog"));
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -93,10 +93,10 @@ describe("The unit price of a day (adviser-portal-managed-funds FU19)", () => {
 
 describe("The actions on a held price (adviser-portal-managed-funds FU20)", () => {
   it.each([
-    ["all three ways out", held(), feeUser(), ["Release at 1.1000", "State a value", "Pass the day over"]],
+    ["all three ways out", held(), feeUser(), ["Release at 1.10000", "State a value", "Pass the day over"]],
     ["the launch price", held({ basis: "Launch" }), feeUser(), ["Release at the launch price", "State a value", "Pass the day over"]],
     ["no release", held({ allowed: ["StateValue", "PassOver"] }), feeUser(), ["State a value", "Pass the day over"]],
-    ["a stated value", held({ statedValue: stated() }), feeUser(), ["Release at 1.1000", "State a value", "Approve the stated value", "Withdraw the stated value", "Pass the day over"]],
+    ["a stated value", held({ statedValue: stated() }), feeUser(), ["Release at 1.10000", "State a value", "Approve the stated value", "Withdraw the stated value", "Pass the day over"]],
     ["a ComplianceOfficer", held({ statedValue: stated() }), officer(), []],
     ["a Published record", unitPriceRecord({ allowed: ["Release", "StateValue"] }), feeUser(), []],
   ])("are those the server allows: %s", async (_case, record, me, names) => {
@@ -115,7 +115,7 @@ describe("The actions on a held price (adviser-portal-managed-funds FU20)", () =
 
 describe("Release and Pass the day over (adviser-portal-managed-funds FU21, FU24)", () => {
   it.each([
-    ["Release at 1.1000", "release", "The price is published as it was worked out and cannot be changed afterwards. Instructions that wait for this day are dealt at it.", "Published"],
+    ["Release at 1.10000", "release", "The price is published as it was worked out and cannot be changed afterwards. Instructions that wait for this day are dealt at it.", "Published"],
     ["Pass the day over", "pass", "This day gets no price, now or later. Instructions that wait for it get the price of the next pricing day.", "NotPriced"],
   ])("%s needs a reason, sends it with the rowVersion and reads the record and the fund again", async (name, call, sentence, status) => {
     let decided = false;
@@ -149,9 +149,9 @@ describe("Release and Pass the day over (adviser-portal-managed-funds FU21, FU24
     renderFund(path, serve(held(), { [`POST ${path}/release`]: () => problem(400, { errors: { "": ["The price cannot be released."] } }) }));
 
     await heading();
-    press("Release at 1.1000");
+    press("Release at 1.10000");
     fireEvent.change(inDialog().getByLabelText("Reason"), { target: { value: "Checked" } });
-    confirm("Release at 1.1000");
+    confirm("Release at 1.10000");
 
     expect(await inDialog().findByText("The price cannot be released.")).toBeInTheDocument();
   });

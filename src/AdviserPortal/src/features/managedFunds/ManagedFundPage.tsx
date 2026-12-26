@@ -116,6 +116,7 @@ export function ManagedFundPage() {
       <PageTabs label="Fund pages" tabs={[
           { to: base, label: "Overview", end: true },
           { to: `${base}/valuations`, label: "Valuation" },
+          { to: `${base}/unit-prices`, label: "Unit prices" },
         ]} />
       <Outlet context={{ fund, base, mayWrite, mayChange: mayWrite && open, readAgain: () => void refetch() } satisfies FundPageContext} />
       {closing ? (
