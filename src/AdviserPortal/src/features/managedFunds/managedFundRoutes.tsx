@@ -1,6 +1,8 @@
 import type { RouteObject } from "react-router";
 import { FundChargePaymentPage } from "@/features/fundCharges/FundChargePaymentPage";
 import { FundChargesTab } from "@/features/fundCharges/FundChargesTab";
+import { FundExpenseFormPage } from "@/features/fundCharges/FundExpenseFormPage";
+import { FundExpensePage } from "@/features/fundCharges/FundExpensePage";
 import { ManagementFeeRateFormPage } from "@/features/fundCharges/ManagementFeeRateFormPage";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
 import { FundSettingsTab } from "@/features/managedFunds/FundSettingsTab";
@@ -38,6 +40,7 @@ export const managedFundRoutes: RouteObject = {
         { path: "unit-prices/:date", element: <UnitPricePage /> },
         { path: "register", element: <UnitRegisterTab /> },
         { path: "charges", element: <FundChargesTab /> },
+        { path: "charges/expenses/:expenseId", element: <FundExpensePage /> },
         { path: "charges/payments/:paymentId", element: <FundChargePaymentPage /> },
         { path: "settings", element: <FundSettingsTab /> },
         {
@@ -45,6 +48,8 @@ export const managedFundRoutes: RouteObject = {
           children: [
             { path: "edit", element: <EditManagedFundForm /> },
             { path: "unit/new", element: <UnitSetupPage /> },
+            { path: "charges/expenses/new", element: <FundExpenseFormPage /> },
+            { path: "charges/expenses/:expenseId/edit", element: <FundExpenseFormPage /> },
             { path: "charges/rates/new", element: <ManagementFeeRateFormPage /> },
             { path: "charges/rates/:rateId/edit", element: <ManagementFeeRateFormPage /> },
             { path: "settings/pricing/new", element: <PricingSettingsFormPage /> },

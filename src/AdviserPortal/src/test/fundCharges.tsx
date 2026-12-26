@@ -65,3 +65,16 @@ export const paymentRecord = (item: Record<string, unknown>, overrides: Record<s
   payee: { id: "ba-2", accountName: "Example Firm Limited", accountNumber: "****9876" },
   requestedBy: null, transactionId: null, payments: [] as unknown[], rowVersion: "AAAP", ...overrides,
 });
+
+/** fund-charges R37: an approved expense with a part of it accrued and a part of that paid. */
+export const expense = (overrides: Record<string, unknown> = {}) => ({
+  id: "e-1", name: "Example audit fee", currency: "NZD", amount: 5000, from: "2026-10-01", to: "2099-12-31", lastDay: "2099-12-31", days: 92,
+  dailyAmount: 54.34782609, status: "Approved", accruedAmount: 4619.56521765, paidAmount: 1000, payableAmount: 3619.56,
+  enteredBy: ann, enteredAt: "2026-09-20T01:00:00Z", approvedBy: bo, approvedAt: "2026-09-21T02:00:00Z", stopped: null, memo: null, rowVersion: "AAAE",
+  ...overrides,
+});
+
+export const proposed = (overrides: Record<string, unknown> = {}) =>
+  expense({
+    status: "Proposed", from: "2099-10-01", accruedAmount: 0, paidAmount: 0, payableAmount: 0, approvedBy: null, approvedAt: null, ...overrides,
+  });
