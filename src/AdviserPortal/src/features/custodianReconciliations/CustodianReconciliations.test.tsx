@@ -4,6 +4,7 @@ import { CustodianReconciliationDetailPage } from "@/features/custodianReconcili
 import { CustodianReconciliationHistoryPage } from "@/features/custodianReconciliations/CustodianReconciliationHistoryPage";
 import { CustodianReconciliationOverviewPage } from "@/features/custodianReconciliations/CustodianReconciliationOverviewPage";
 import { feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const runId = "66666666-0000-0000-0000-000000000001";
@@ -206,5 +207,68 @@ describe("CustodianReconciliationHistoryPage (in-kind-transfers D92)", () => {
 
     expect(await screen.findByText("2 breaks")).toBeInTheDocument();
     expect(new URL(requestsTo(requests, "GET", "/custodian-reconciliations")[0].url).searchParams.get("safekeepingAccountId")).toBe(safekeepingId);
+  });
+});
+
+describe("A custodian reconciliation of a fund (adviser-portal-managed-funds FU38)", () => {
+  const fundSafekeepingId = "55555555-0000-0000-0000-00000000000f";
+  const fundSafekeeping = { ...safekeeping, id: fundSafekeepingId, accountName: "Example Balanced Fund", accountNumber: "SIM-FUND-CUSTODY-USD" };
+  const poolRow = { safekeepingAccount: null, fundSafekeepingAccount: fundSafekeeping, ...ofFund };
+  const fundRun = { ...listItem, ...poolRow, id: "66666666-0000-0000-0000-00000000000f" };
+  const words = `Fund safekeeping account of ${fundName}`;
+
+  it("lists the account of the Customers' pool first, and runs one of a fund now", async () => {
+    stubBrowser("/custodian-reconciliations");
+    const { requests } = renderFees(
+      feeUser(),
+      [
+        { path: "/custodian-reconciliations", element: <CustodianReconciliationOverviewPage /> },
+        { path: "/custodian-reconciliations/:id", element: <p>Run page</p> },
+      ],
+      "/custodian-reconciliations",
+      (request) => {
+        if (request.method === "POST") {
+          return json({ id: fundRun.id }, 201);
+        }
+        return new URL(request.url).pathname === "/api/custodian-reconciliations/overview"
+          ? page([{ ...poolRow, custodianFeed: null, latest: fundRun }, { safekeepingAccount: safekeeping, custodianFeed: null, latest: listItem }])
+          : undefined;
+      });
+
+    const row = await screen.findByRole("row", { name: /SIM-FUND-CUSTODY-USD/ });
+    expect(row).toHaveTextContent(words);
+    expect(screen.getAllByRole("row").slice(1).map((item) => within(item).getAllByRole("cell")[2].textContent))
+      .toEqual(["SIM-DEMO-CUSTODY-USD", `SIM-FUND-CUSTODY-USD${words}`]);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Run now" }));
+    expect(await screen.findByText("Run page")).toBeInTheDocument();
+    expect(JSON.parse(await requestsTo(requests, "POST", "/custodian-reconciliations")[0].text())).toEqual({ fundSafekeepingAccountId: fundSafekeepingId });
+  });
+
+  it("shows its run, and the history of its account", async () => {
+    stubBrowser(`/custodian-reconciliations/${fundRun.id}`);
+    const { requests } = renderFees(
+      feeUser(),
+      [
+        { path: "/custodian-reconciliations/history", element: <CustodianReconciliationHistoryPage /> },
+        { path: "/custodian-reconciliations/:id", element: <CustodianReconciliationDetailPage /> },
+      ],
+      `/custodian-reconciliations/${fundRun.id}`,
+      (request) => {
+        const pathname = new URL(request.url).pathname;
+        if (pathname === `/api/custodian-reconciliations/${fundRun.id}`) {
+          return json({ ...run, ...fundRun });
+        }
+        return pathname === "/api/custodian-reconciliations" ? page([fundRun, listItem]) : undefined;
+      });
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByText(/SIM-FUND-CUSTODY-USD · USD/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+
+    expect(await screen.findByRole("row", { name: /SIM-FUND-CUSTODY-USD/ })).toHaveTextContent(words);
+    expect(screen.getByRole("row", { name: /SIM-DEMO-CUSTODY-USD/ })).not.toHaveTextContent("Fund safekeeping account");
+    const sent = new URL(requestsTo(requests, "GET", "/custodian-reconciliations")[0].url).searchParams;
+    expect([sent.get("fundSafekeepingAccountId"), sent.has("safekeepingAccountId")]).toEqual([fundSafekeepingId, false]);
   });
 });

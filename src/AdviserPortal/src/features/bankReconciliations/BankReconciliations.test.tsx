@@ -11,6 +11,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
+import { fundName, ofFund } from "@/test/managedFunds";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { newSchedule, reportRows, runReport } from "@/test/reports";
 
@@ -532,5 +533,66 @@ describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-p
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
     expect(requests.some((request) => new URL(request.url).searchParams.get("scope") === "Tenant")).toBe(false);
+  });
+});
+
+describe("A bank reconciliation of a fund (adviser-portal-managed-funds FU38)", () => {
+  const fundBankId = "bbbbbbbb-0000-0000-0000-00000000000f";
+  const fundBank = { ...usd, id: fundBankId, currency: "NZD", accountName: "Example Balanced Fund", accountNumber: "SIM-FUND-NZD" };
+  const poolRow = { clientMoneyAccount: null, fundBankAccount: fundBank, ...ofFund };
+  const fundRun = { ...listItem, ...poolRow, id: "3f2c0000-0000-0000-0000-0000000000f9" };
+  const words = `Fund bank account of ${fundName}`;
+
+  it("lists the accounts of the Customers' pool first, then each fund's by its name, and runs one now", async () => {
+    stubBrowser("/bank-reconciliations");
+    const other = {
+      clientMoneyAccount: null, fundBankAccount: { ...fundBank, id: "bbbbbbbb-0000-0000-0000-0000000000f2", accountNumber: "SIM-ACTIVE-NZD" },
+      managedFundId: "f0f0f0f0-0000-0000-0000-000000000002", managedFundName: "Active Fund", bankFeed: null, latest: null,
+    };
+    const { requests } = renderFees(
+      feeUser(),
+      [{ path: "/bank-reconciliations", element: <BankReconciliationOverviewPage /> }, { path: "/bank-reconciliations/:id", element: <p>Run page</p> }],
+      "/bank-reconciliations",
+      (request) => {
+        if (request.method === "POST") {
+          return json({ id: fundRun.id }, 201);
+        }
+        return path(request) === "/bank-reconciliations/overview"
+          ? envelope([{ ...poolRow, bankFeed: null, latest: fundRun }, other, ...overview])
+          : serve(request);
+      });
+
+    const row = await screen.findByRole("row", { name: /SIM-FUND-NZD/ });
+    expect(row).toHaveTextContent(words);
+    expect(row).toHaveTextContent("12,512.40");
+    expect(screen.getAllByRole("row").slice(1).map((item) => /SIM-[A-Z]+-[A-Z]+/.exec(item.textContent ?? "")?.[0]))
+      .toEqual(["SIM-DEMO-USD", "SIM-DEMO-NZD", "SIM-OLD-USD", "SIM-ACTIVE-NZD", "SIM-FUND-NZD"]);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Run now" }));
+    expect(await screen.findByText("Run page")).toBeInTheDocument();
+    expect(JSON.parse(await requestsTo(requests, "POST", "/bank-reconciliations")[0].clone().text())).toEqual({ fundBankAccountId: fundBankId });
+  });
+
+  it("shows its run, and the history of its account", async () => {
+    stubBrowser(`/bank-reconciliations/${fundRun.id}`);
+    const { requests } = renderFees(
+      feeUser(),
+      [
+        { path: "/bank-reconciliations/history", element: <BankReconciliationHistoryPage /> },
+        { path: "/bank-reconciliations/:id", element: <BankReconciliationDetailPage /> },
+      ],
+      `/bank-reconciliations/${fundRun.id}`,
+      (request) => path(request) === `/bank-reconciliations/${fundRun.id}`
+        ? json({ ...run, ...fundRun })
+        : path(request) === "/bank-reconciliations" ? envelope([fundRun, listItem]) : serve(request));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByText(/SIM-FUND-NZD · NZD/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+
+    expect(await screen.findByRole("row", { name: /SIM-FUND-NZD/ })).toHaveTextContent(words);
+    expect(screen.getByRole("row", { name: /SIM-DEMO-USD/ })).not.toHaveTextContent("Fund bank account");
+    const sent = new URL(requestsTo(requests, "GET", "/bank-reconciliations")[0].url).searchParams;
+    expect([sent.get("fundBankAccountId"), sent.has("clientMoneyAccountId")]).toEqual([fundBankId, false]);
   });
 });
