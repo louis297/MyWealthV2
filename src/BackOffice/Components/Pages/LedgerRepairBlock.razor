@@ -19,7 +19,7 @@
                     @foreach (var rebuilt in Result.Rebuilt)
                     {
                         <tr>
-                            <td>@rebuilt.Account.Name</td>
+                            <td>@LedgerText.Account(rebuilt.Account)</td>
                             <td>@rebuilt.Instrument.Symbol</td>
                             <td>@LedgerText.Quantity(rebuilt.Quantity)</td>
                             <td>@LedgerText.Money(rebuilt.CostBefore, rebuilt.CostCurrency)</td>
@@ -42,7 +42,7 @@
                     @foreach (var notRebuilt in Result.NotRebuilt)
                     {
                         <tr>
-                            <td>@notRebuilt.Account.Name</td>
+                            <td>@LedgerText.Account(notRebuilt.Account)</td>
                             <td>@notRebuilt.Instrument.Symbol</td>
                             <td>@LedgerRepair.Reason(notRebuilt)</td>
                         </tr>

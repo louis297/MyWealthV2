@@ -48,7 +48,7 @@ else if (list is not null)
                         <td>@LedgerText.Instant(record.ReplayedAt)</td>
                         <td>@LedgerText.Cause(record.Cause)</td>
                         <td>@LedgerText.RanBy(record.RanBy)</td>
-                        <td><MudLink Href="@($"/tenants/{Id}/ledger-replays?accountId={record.Account.Id}")">@record.Account.Name</MudLink></td>
+                        <td><MudLink Href="@($"/tenants/{Id}/ledger-replays?accountId={record.Account.Id}")">@LedgerText.Account(record.Account)</MudLink></td>
                         <td>@record.Instrument.Symbol</td>
                         <td>@LedgerText.Quantity(record.Quantity)</td>
                         <td>@LedgerText.Money(record.CostBefore, record.CostCurrency)</td>
@@ -132,8 +132,8 @@ else if (list is not null)
         var first = list.Items[0];
         return (accountId, instrumentId) switch
         {
-            (not null, not null) => $"Records of {first.Instrument.Symbol} in {first.Account.Name}",
-            (not null, null) => $"Records of {first.Account.Name}",
+            (not null, not null) => $"Records of {first.Instrument.Symbol} in {LedgerText.Account(first.Account)}",
+            (not null, null) => $"Records of {LedgerText.Account(first.Account)}",
             _ => $"Records of {first.Instrument.Symbol}"
         };
     }
