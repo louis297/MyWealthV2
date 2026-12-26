@@ -53,12 +53,12 @@ function SettingsTable({ rows, onRemove }: { rows: PricingSettings[]; onRemove: 
               <TableHead>From</TableHead>
               <TableHead>State</TableHead>
               <TableHead>Pricing days</TableHead>
-              <TableHead numeric>Price decimals</TableHead>
-              <TableHead numeric>Unit decimals</TableHead>
-              <TableHead numeric>Price move limit</TableHead>
+              <TableHead numeric className="whitespace-normal">Price decimals</TableHead>
+              <TableHead numeric className="whitespace-normal">Unit decimals</TableHead>
+              <TableHead numeric className="whitespace-normal">Price move limit</TableHead>
               <TableHead>Cut-off</TableHead>
-              <TableHead numeric>Least application</TableHead>
-              <TableHead numeric>Least holding</TableHead>
+              <TableHead numeric className="whitespace-normal">Least application</TableHead>
+              <TableHead numeric className="whitespace-normal">Least holding</TableHead>
               {mayChange ? <TableHead /> : null}
             </TableRow>
           </TableHeader>
@@ -66,7 +66,7 @@ function SettingsTable({ rows, onRemove }: { rows: PricingSettings[]; onRemove: 
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell>{row.effectiveFrom ?? "The fund's first day"}</TableCell>
-                <TableCell>{stateWords[row.state] ?? row.state}</TableCell>
+                <TableCell className="min-w-24 whitespace-normal">{stateWords[row.state] ?? row.state}</TableCell>
                 <TableCell>{daysText(row.pricingWeekdays)}</TableCell>
                 <TableCell numeric>{row.priceDecimals}</TableCell>
                 <TableCell numeric>{row.unitDecimals}</TableCell>

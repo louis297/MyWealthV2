@@ -37,19 +37,19 @@ function Instructions({ items }: { items: DealingInstruction[] }) {
                   <Link to={`/dealing-instructions/${item.id}`} className={recordLinkClass}>{formatInstant(item.enteredAt)}</Link>
                 </TableCell>
                 <TableCell>{kindWords[item.kind] ?? item.kind}</TableCell>
-                <TableCell>
+                <TableCell className="min-w-36 whitespace-normal">
                   <FundName item={item} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="min-w-28 whitespace-normal">
                   <Link to={`/customers/${item.customerId}`} className={recordLinkClass}>{item.customerName}</Link>
                 </TableCell>
-                <TableCell>
+                <TableCell className="min-w-28 whitespace-normal">
                   <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>{item.accountName}</Link>
                 </TableCell>
                 <TableCell numeric>{askedFor(item, money)}</TableCell>
                 <TableCell>{item.pricingDay}</TableCell>
-                <TableCell>{instructionStatus(item)}</TableCell>
-                <TableCell numeric>{dealOf(item, money)}</TableCell>
+                <TableCell className="min-w-28 whitespace-normal">{instructionStatus(item)}</TableCell>
+                <TableCell numeric className="min-w-36 whitespace-normal">{dealOf(item, money)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
