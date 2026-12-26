@@ -166,6 +166,10 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.DealingSettlement, settlementPublicId);
     }
 
+    /// <summary>The source of a fund charge on the fund's account, and of its Reversal: the PublicId of the fund charge payment
+    /// (fund-charges R30).</summary>
+    public static TransactionSource FundChargePayment(Guid paymentPublicId) => throw new NotImplementedException();
+
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
         kind switch
