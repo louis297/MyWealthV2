@@ -77,7 +77,7 @@ A failed read of `GET /dealing-funds` or of `GET /dealing-instructions` leaves t
 ## Dates and words
 
 - A pricing day and the day of a price are UTC dates, shown as the day the server sent. An instant is shown as the portal shows any instant ([customer-portal-look.md](customer-portal-look.md)).
-- A unit price is shown with the decimals it has, and a number of units with the decimals it has, at least 4.
+- A unit price and a number of units are shown with the decimals they have, at least 4: "1.0850". The number as sent has no zeros at its end, and no instruction or activity says how many decimals the fund prices with.
 
 | Value | Shown as |
 | --- | --- |
@@ -124,7 +124,8 @@ A section under the holdings, shown when the read has at least one instruction o
 - Over the table: "Your adviser enters these for you. Each gets the unit price of its pricing day, which is worked out after that day, so it is not known when the instruction is entered."
 - While an application waits: under the table, "The money of an application that waits stays in this account and is set aside for it."
 - A `Dealt` instruction whose `documents.confirmation.status` is `Succeeded` has the link "Unit confirmation" in its row.
-- The section shows the newest 20 and no pager. With more than 20: "The newest 20 are shown. Every one that was carried out is in the activity below."
+- The section shows the newest 20 and no pager. With more than 20: "The newest 20 are shown. Ask your adviser about an older one." The activity is no way to the older ones: it reads its newest 20 as well.
+- While the account has a `Dealt` redemption that is not settled, the label of the unsettled cash (C33) reads "From sales and redemptions, not settled yet": `unsettledCash` holds the money of that redemption too (fund-dealing R30).
 - No row has an action. `memo`, the people and the dealing settlement are `null` for a Customer and are not shown.
 
 ### The activity
@@ -158,7 +159,7 @@ Tests, in the BFF tests of the Customer Portal (`tests/Application.FunctionalTes
 | C143 | A Customer who holds units | The page of the account | The sentence under the table of holdings is shown; an account with no unit does not have it. |
 | C144 | A Customer with instructions on the account | The page of the account | The section "Applications and redemptions" with the columns as written, newest first, and its sentence. An account with none has no section. |
 | C145 | A Customer with a dealt and a waiting instruction | The section | The waiting one shows "Waiting for its price" and no result; the dealt one its units, its price and its amount. No row shows a price before it is dealt. |
-| C146 | A Customer with a dealt redemption whose money has not arrived | The section | The status reads "Done. The money can be withdrawn once the fund has paid it." |
+| C146 | A Customer with a dealt redemption whose money has not arrived | The section | The status reads "Done. The money can be withdrawn once the fund has paid it." Until then the unsettled cash reads "From sales and redemptions, not settled yet". |
 | C147 | A Customer with a rejected and a cancelled instruction | The section | "Not carried out" with the words of the reason; "Cancelled". No name of a person. |
 | C148 | A Customer with a dealt application | The activity | The row reads "Units issued: <units> <symbol> at <unitPrice>" with its pricing day, and the amount of its cash leg. |
 | C149 | A Customer with a dealt redemption | The activity | The row reads "Units redeemed: …" with its pricing day. |

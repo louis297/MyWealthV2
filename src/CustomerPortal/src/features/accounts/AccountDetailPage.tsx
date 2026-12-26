@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
-import { DealingInstructionsSection } from "@/features/accounts/DealingInstructionsSection";
+import { DealingInstructionsSection, isUnpaidRedemption } from "@/features/accounts/DealingInstructionsSection";
 import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
 import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
@@ -19,13 +19,14 @@ import {
   useGetAccountInKindTransfersQuery,
   useGetActivityQuery,
   useGetCashBalanceQuery,
+  useGetAccountDealingInstructionsQuery,
   useGetDealingFundsQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
-import { formatUnits } from "@/features/accounts/unitFormat";
-import { formatMoney, formatNumber, minorDigits } from "@/shared/format/money";
+import { formatUnitPrice, formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
@@ -97,7 +98,7 @@ function typeLabel(row: Activity) {
   // customer-portal-fund-units C148, C149: "Units issued: 9,245.5621 NBF at 1.0816".
   if (row.unitDealing) {
     const { units, unitPrice } = row.unitDealing;
-    return `${label}: ${formatUnits(units)} ${row.security?.[0]?.symbol ?? ""} at ${formatNumber(unitPrice)}`;
+    return `${label}: ${formatUnits(units)} ${row.security?.[0]?.symbol ?? ""} at ${formatUnitPrice(unitPrice)}`;
   }
 
   return label;
@@ -303,6 +304,8 @@ export function AccountDetailPage() {
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
   // customer-portal-fund-units C140, C151: which holdings are units; a failed read leaves the holdings as they are.
   const funds = useGetDealingFundsQuery(undefined, { skip: !custodial || !holdings.data?.items.length }).data?.items ?? [];
+  // customer-portal-fund-units C146: the section Applications and redemptions sends the same read.
+  const dealing = useGetAccountDealingInstructionsQuery(id, { skip: !custodial });
   // customer-portal-advice C124: a 404 means that the account follows no portfolio, and the page says nothing.
   const advice = useGetAccountPortfolioQuery(id, { skip: !custodial }).data?.advice;
   // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
@@ -427,7 +430,11 @@ export function AccountDetailPage() {
               <DetailItem label="Advisory fee owed">{formatMoney(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.unsettledCash ?? 0) !== 0 ? (
-              <DetailItem label="From sales, not settled yet">
+              <DetailItem
+                label={dealing.data?.items.some(isUnpaidRedemption)
+                  ? "From sales and redemptions, not settled yet"
+                  : "From sales, not settled yet"}
+              >
                 {formatMoney(cash.data.unsettledCash ?? 0, cash.data.currency)}
               </DetailItem>
             ) : null}

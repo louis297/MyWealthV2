@@ -3,8 +3,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type DealingInstruction, useGetAccountDealingInstructionsQuery } from "@/features/accounts/accountsApi";
 import { TradeDocumentLink } from "@/features/accounts/TradeDocumentLink";
-import { formatUnits } from "@/features/accounts/unitFormat";
-import { formatMoney, formatNumber } from "@/shared/format/money";
+import { formatUnitPrice, formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
 const title = "Applications and redemptions";
@@ -31,7 +31,7 @@ function statusOf(item: DealingInstruction): { word: string; tone: StatusTone; n
     case "Waiting":
       return { word: "Waiting for its price", tone: "progress" };
     case "Dealt":
-      return item.kind === "Redemption" && !item.settled
+      return isUnpaidRedemption(item)
         ? { word: "Done.", tone: "done", note: "The money can be withdrawn once the fund has paid it." }
         : { word: "Done", tone: "done" };
     case "Rejected":
@@ -43,8 +43,12 @@ function statusOf(item: DealingInstruction): { word: string; tone: StatusTone; n
 
 /** C145: what an instruction was dealt at. One that is not dealt has none of the three. */
 function resultOf({ units, price, amount, currency }: DealingInstruction) {
-  return `${formatUnits(units ?? 0)} units at ${formatNumber(price ?? 0)}, ${formatMoney(amount ?? 0, currency)}`;
+  return `${formatUnits(units ?? 0)} units at ${formatUnitPrice(price ?? 0)}, ${formatMoney(amount ?? 0, currency)}`;
 }
+
+/** C146: the fund has not paid the money of a redemption yet, so it is in the cash that is not settled. */
+export const isUnpaidRedemption = (item: DealingInstruction) =>
+  item.kind === "Redemption" && item.status === "Dealt" && !item.settled;
 
 /** customer-portal-fund-units C144 to C147, C150: the Customer's applications for units and redemptions on an account held on the
  * platform. Nothing is drawn when there are none, or when the read failed (C151). */
@@ -109,7 +113,7 @@ export function DealingInstructionsSection({ accountId }: { accountId: string })
         <Muted>The money of an application that waits stays in this account and is set aside for it.</Muted>
       ) : null}
       {data.totalCount > 20 ? (
-        <Muted>The newest 20 are shown. Every one that was carried out is in the activity below.</Muted>
+        <Muted>The newest 20 are shown. Ask your adviser about an older one.</Muted>
       ) : null}
     </Section>
   );
