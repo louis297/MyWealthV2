@@ -72,7 +72,7 @@ describe("the applications and redemptions of an account (customer-portal-fund-u
   ])("of %s, says %s times that the newest 20 are shown", async (totalCount, times) => {
     const { section } = await sectionOf({ instructions: () => Response.json({ items: [instruction()], page: 1, pageSize: 20, totalCount }) });
 
-    expect(within(section).queryAllByText("The newest 20 are shown. Every one that was carried out is in the activity below.")).toHaveLength(times);
+    expect(within(section).queryAllByText("The newest 20 are shown. Ask your adviser about an older one.")).toHaveLength(times);
   });
 
   it("is not there on an account with none", async () => {
@@ -115,7 +115,7 @@ describe("an instruction that waits and one that is dealt (customer-portal-fund-
       waits,
       waits,
       { ...done, result: "9,245.5621 units at 1.0816, 10,000.00 NZD" },
-      { ...done, result: "12,345.5000 units at 1.085, 13,394.87 NZD" },
+      { ...done, result: "12,345.5000 units at 1.0850, 13,394.87 NZD" },
     ]);
   });
 
@@ -149,6 +149,21 @@ describe("a dealt redemption whose money has not arrived (customer-portal-fund-u
       "Waiting for its price",
     ]);
     expect(outcomeOf(rows[0])).toMatchObject({ tone: "done", result: "9,245.5621 units at 1.0816, 10,000.00 NZD" });
+  });
+});
+
+describe("the cash of a redemption the fund has not paid yet (customer-portal-fund-units C146)", () => {
+  const cash = { cashBalance: 14894.87, availableCash: 14894.87, unsettledCash: 13394.87, withdrawableCash: 1500 };
+
+  it.each([
+    ["with a redemption the fund has not paid", [redemption({ ...dealt, settled: false })], "From sales and redemptions, not settled yet"],
+    ["with a redemption the fund has paid", [redemption(dealt)], "From sales, not settled yet"],
+    ["with no redemption", [], "From sales, not settled yet"],
+  ])("is named beside the cash from sales on an account %s", async (_account, instructions, label) => {
+    const { atRest } = renderUnits({ cash, instructions });
+    await atRest();
+
+    expect(screen.getByText(/^From sales.*not settled yet$/)).toHaveTextContent(label);
   });
 });
 

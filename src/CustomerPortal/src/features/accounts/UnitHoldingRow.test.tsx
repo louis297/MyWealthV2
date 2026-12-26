@@ -20,7 +20,7 @@ describe("a holding of units (customer-portal-fund-units C140, C141)", () => {
     await atRest();
     expect(symbolCell("NBF")).toEqual({
       symbol: "NBF",
-      lines: ["Units of North Balanced Fund", "Unit price 1.085 NZD for 2027-02-16"],
+      lines: ["Units of North Balanced Fund", "Unit price 1.0850 NZD for 2027-02-16"],
     });
     // A holding whose Instrument is in no entry is drawn as today, and a fund that the account does not hold is not named.
     expect(symbolCell("VTI").lines).toEqual([]);
@@ -94,7 +94,7 @@ describe("the lines of a holding of units in a narrow window (customer-portal-fu
     const { atRest } = renderUnits();
 
     await atRest();
-    expect(symbolCell("NBF").lines).toContain("Unit price 1.085 NZD for 2027-02-16");
+    expect(symbolCell("NBF").lines).toContain("Unit price 1.0850 NZD for 2027-02-16");
     expect(screen.queryByText("2027-02-16")).toHaveClass("whitespace-nowrap");
   });
 });

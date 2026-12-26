@@ -123,6 +123,7 @@ type Answer<T> = T[] | (() => Response);
 
 export type UnitWorld = {
   account: Partial<Account>;
+  cash: Record<string, number>;
   holdings: Holding[];
   funds: Answer<DealingFund>;
   instructions: Answer<DealingInstruction>;
@@ -135,8 +136,9 @@ function list<T>(answer: Answer<T>) {
 
 /** The page of the account, whose reads give a world. */
 export function renderUnits(world: Partial<UnitWorld> = {}) {
-  const { account, holdings, funds, instructions, activity }: UnitWorld = {
+  const { account, cash, holdings, funds, instructions, activity }: UnitWorld = {
     account: {},
+    cash: {},
     holdings: [unitHolding],
     funds: [dealingFund()],
     instructions: [],
@@ -147,6 +149,7 @@ export function renderUnits(world: Partial<UnitWorld> = {}) {
     `/accounts/${accountId}`,
     adviceWorld({ account: { ...adviceWorld().account, ...account } }),
     {
+      [`/accounts/${accountId}/cash-balance`]: () => Response.json({ accountId, currency: "NZD", cashBalance: 100, ...cash }),
       [`/accounts/${accountId}/holdings`]: list(holdings),
       "/dealing-funds": list(funds),
       "/dealing-instructions": list(instructions),

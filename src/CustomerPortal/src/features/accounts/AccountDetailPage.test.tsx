@@ -45,8 +45,8 @@ describe("the activity of units (customer-portal-fund-units C148, C149)", () => 
     });
 
     expect(rows).toEqual([
-      { label: "Units redeemed: 12,345.6789 NBF at 1.085", lines: ["Pricing day 2027-02-16"], amount: "13,395.06 NZD" },
-      { label: "Units redeemed: 0.5000 NBF at 1.085", lines: ["Pricing day 2027-02-16"], amount: "" },
+      { label: "Units redeemed: 12,345.6789 NBF at 1.0850", lines: ["Pricing day 2027-02-16"], amount: "13,395.06 NZD" },
+      { label: "Units redeemed: 0.5000 NBF at 1.0850", lines: ["Pricing day 2027-02-16"], amount: "" },
     ]);
   });
 });
