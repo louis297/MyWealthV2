@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { FundChargePaymentPage } from "@/features/fundCharges/FundChargePaymentPage";
 import { FundChargesTab } from "@/features/fundCharges/FundChargesTab";
 import { ManagementFeeRateFormPage } from "@/features/fundCharges/ManagementFeeRateFormPage";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
@@ -37,6 +38,7 @@ export const managedFundRoutes: RouteObject = {
         { path: "unit-prices/:date", element: <UnitPricePage /> },
         { path: "register", element: <UnitRegisterTab /> },
         { path: "charges", element: <FundChargesTab /> },
+        { path: "charges/payments/:paymentId", element: <FundChargePaymentPage /> },
         { path: "settings", element: <FundSettingsTab /> },
         {
           element: <RoleGate allow={[roles.tenantAdmin]} />,

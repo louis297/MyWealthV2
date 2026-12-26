@@ -43,3 +43,25 @@ export const inTurn = (...lists: unknown[][]) => {
     return json({ items, page: 1, pageSize: 100, totalCount: items.length });
   };
 };
+
+/** fund-charges R39: the payment of the management fee of a month, as the list has it. */
+export const payment = (overrides: Record<string, unknown> = {}) => ({
+  id: "p-1", kind: "ManagementFee", fundExpenseId: null, fundExpenseName: null, periodFrom: "2026-11-01", periodTo: "2026-11-30", days: 30,
+  accruedAmount: 1068.49315068, averageBase: 1300000.25, currency: "NZD", amount: 1068.49, reference: "FC-000001", status: "AwaitingCash",
+  failure: null, paidAt: null, createdAt: "2026-12-03T13:05:00Z", ...overrides,
+});
+
+/** The payment of what an expense has accrued. */
+export const expensePayment = (overrides: Record<string, unknown> = {}) =>
+  payment({
+    id: "p-2", kind: "Expense", fundExpenseId: "e-1", fundExpenseName: "Example audit fee", periodFrom: "2026-10-01", periodTo: "2026-12-24", days: 85,
+    accruedAmount: 4657.53424655, averageBase: null, amount: 4657.53, reference: "FC-000002", ...overrides,
+  });
+
+/** What the item of a payment has beside the fields of the list. */
+export const paymentRecord = (item: Record<string, unknown>, overrides: Record<string, unknown> = {}) => ({
+  ...item,
+  payingAccount: { id: "ba-1", accountName: "Example Balanced Fund", accountNumber: "****1234" },
+  payee: { id: "ba-2", accountName: "Example Firm Limited", accountNumber: "****9876" },
+  requestedBy: null, transactionId: null, payments: [] as unknown[], rowVersion: "AAAP", ...overrides,
+});
