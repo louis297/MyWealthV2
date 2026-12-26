@@ -559,6 +559,24 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
     public Task EnableSafekeepingAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(HttpMethod.Post, $"{SafekeepingAccountsPath(tenantId)}/{id}/enable", RowVersion(rowVersion), cancellationToken);
 
+    public Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FirmBankAccountItem>>([]);
+
+    public Task<Guid> CreateFirmBankAccountAsync(
+        Guid tenantId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Guid.Empty);
+
+    public Task DisableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task EnableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     public async Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default)
     {
         var page = await ReadAsync<ManagedFundPage>(

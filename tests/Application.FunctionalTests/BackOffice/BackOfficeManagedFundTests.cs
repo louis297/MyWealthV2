@@ -23,6 +23,8 @@ public partial class BackOfficePageTests
     private static readonly Guid BalancedFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10");
     private static readonly Guid CashFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c20");
     private static readonly Guid OldFundId = Guid.Parse("5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c30");
+    private static readonly Guid FirmNzdId = Guid.Parse("88888888-8888-8888-8888-8888888888f1");
+    private static readonly Guid FirmUsdId = Guid.Parse("88888888-8888-8888-8888-8888888888f2");
     private static readonly Guid FundRecordId = Guid.Parse("abababab-0000-0000-0000-0000000000f0");
 
     private static readonly LedgerAccountRef FundAccount = new(
@@ -144,6 +146,47 @@ public partial class BackOfficePageTests
         section.ShouldNotContain("<button");
     }
 
+    /// <summary>BO-F6: the accounts of the firm itself, with Disable or Enable, and the form of four fields.</summary>
+    [Test]
+    public async Task Configuration_ListsTheFirmBankAccounts_AfterTheClientMoneyAccounts_WithTheAddForm()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{FundTenantId}/config");
+
+        _api.FirmBankAccountLists.ShouldContain(FundTenantId);
+        body.IndexOf(">Firm bank accounts<", StringComparison.Ordinal)
+            .ShouldBeGreaterThan(body.IndexOf(">Add client money account<", StringComparison.Ordinal));
+        var section = ConfigSection(body, "Firm bank accounts", "Safekeeping accounts");
+        section.ShouldContain(
+            "The firm's own bank account. A managed fund of this firm pays its management fee and its expenses into it. The platform does not read it and sends nothing from it.");
+        Headers(section).ShouldBe(["Currency", "Bank", "Account name", "Account number", "Active", ""]);
+        Cells(section, $"data-firm-bank-account=\"{FirmNzdId}\"").ShouldBe(
+            ["NZD", "Simulator Bank", "North Advisory Ltd", "02-0100-0000009-00", "Yes", "Disable"]);
+        Cells(section, $"data-firm-bank-account=\"{FirmUsdId}\"").ShouldBe(
+            ["USD", "Old Bank", "North Advisory Ltd USD", "38-9000-0000009-00", "No", "Enable"]);
+        section.ShouldContain(">Add firm bank account<");
+        Labels(section).ShouldBe(["Currency", "Bank name", "Account name", "Account number"]);
+        SubmitButton(section, "Add firm bank account").ShouldNotContain(" disabled");
+    }
+
+    /// <summary>BO-F6: a tenant with no firm bank account.</summary>
+    [Test]
+    public async Task Configuration_WithNoFirmBankAccount_SaysSo()
+    {
+        var section = ConfigSection(await GetLedgerPageAsync($"/tenants/{TenantId}/config"), "Firm bank accounts", "Safekeeping accounts");
+
+        section.ShouldContain("No firm bank accounts.");
+        section.ShouldNotContain("<table");
+        section.ShouldContain(">Add firm bank account<");
+    }
+
+    /// <summary>The headers of every table of the markup, in their order.</summary>
+    private static List<string> Headers(string markup) =>
+        Regex.Matches(markup, "<th[^>]*>([^<]*)</th>").Select(match => match.Groups[1].Value).ToList();
+
+    /// <summary>The labels of the form fields of the markup, in their order.</summary>
+    private static List<string> Labels(string markup) =>
+        Regex.Matches(markup, "<label[^>]*>([^<]+)</label>").Select(match => match.Groups[1].Value.Trim()).ToList();
+
     /// <summary>One section of the configuration page: from its heading to the next one.</summary>
     private static string ConfigSection(string body, string heading, string next)
     {
@@ -214,6 +257,31 @@ public partial class BackOfficePageTests
 
     private sealed partial class StubApi
     {
+        public List<Guid> FirmBankAccountLists { get; } = [];
+
+        public Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default)
+        {
+            FirmBankAccountLists.Add(tenantId);
+            return Task.FromResult<IReadOnlyList<FirmBankAccountItem>>(tenantId == FundTenantId
+                ?
+                [
+                    new FirmBankAccountItem(FirmNzdId, "NZD", "Simulator Bank", "North Advisory Ltd", "02-0100-0000009-00", true, "firm-rv1"),
+                    new FirmBankAccountItem(FirmUsdId, "USD", "Old Bank", "North Advisory Ltd USD", "38-9000-0000009-00", false, "firm-rv2")
+                ]
+                : []);
+        }
+
+        public Task<Guid> CreateFirmBankAccountAsync(
+            Guid tenantId, string currency, string bankName, string accountName, string accountNumber,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(FirmNzdId);
+
+        public Task DisableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task EnableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
         public List<Guid> ManagedFundLists { get; } = [];
 
         /// <summary>FundTenantId has three funds: with a unit whose price is held, with no unit and no value yet, and Closed.</summary>

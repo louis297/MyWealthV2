@@ -333,6 +333,18 @@ public sealed record CustodianFeedState(
 
 public sealed record SafekeepingAccountPage(IReadOnlyList<SafekeepingAccountItem> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>A bank account of the firm itself (docs/features/fund-charges.md R22). It has no bank connection and no feed.</summary>
+public sealed record FirmBankAccountItem(
+    Guid Id,
+    string Currency,
+    string BankName,
+    string AccountName,
+    string AccountNumber,
+    bool IsActive,
+    string RowVersion);
+
+public sealed record FirmBankAccountPage(IReadOnlyList<FirmBankAccountItem> Items, int Page, int PageSize, int TotalCount);
+
 /// <summary>A managed fund of a tenant (docs/features/managed-funds.md R8), as the list has it: with the fields the Back Office
 /// shows.</summary>
 public sealed record ManagedFundItem(

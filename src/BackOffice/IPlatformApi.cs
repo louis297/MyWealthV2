@@ -130,6 +130,22 @@ public interface IPlatformApi
     /// <summary>In-kind transfers BO30: the tenant's safekeeping accounts with their feed.</summary>
     Task<IReadOnlyList<SafekeepingAccountItem>> ListSafekeepingAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>The bank accounts of the firm itself, that its managed funds pay their charges into (back-office-managed-funds
+    /// BO-F6).</summary>
+    Task<IReadOnlyList<FirmBankAccountItem>> ListFirmBankAccountsAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateFirmBankAccountAsync(
+        Guid tenantId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        CancellationToken cancellationToken = default);
+
+    Task DisableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
+    Task EnableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
+
     /// <summary>The managed funds of the tenant, in the order of the read (back-office-managed-funds BO-F1).</summary>
     Task<IReadOnlyList<ManagedFundItem>> ListManagedFundsAsync(Guid tenantId, CancellationToken cancellationToken = default);
 
