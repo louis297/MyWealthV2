@@ -1,0 +1,50 @@
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { dealingFund, renderUnits, shareHolding, unitHolding } from "@/test/units";
+
+const fundsRead = "GET /dealing-funds?pageSize=100";
+
+/** The first cell of the row of a holding: its symbol, then its lines. */
+function symbolCell(symbol: string) {
+  const cell = screen.getAllByRole("cell").find((item) => item.firstChild?.textContent === symbol)!;
+  return { symbol: cell.firstChild?.textContent, lines: [...cell.querySelectorAll("p")].map((line) => line.textContent) };
+}
+
+describe("a holding of units (customer-portal-fund-units C140, C141)", () => {
+  it("names the fund and gives its last published price with its currency and its day, under the symbol (C140)", async () => {
+    const { sent, atRest } = renderUnits({
+      holdings: [shareHolding, unitHolding],
+      funds: [dealingFund({ managedFundId: "f-other", instrumentId: "i-other", name: "South Growth Fund" }), dealingFund()],
+    });
+
+    await atRest();
+    expect(symbolCell("NBF")).toEqual({
+      symbol: "NBF",
+      lines: ["Units of North Balanced Fund", "Unit price 1.085 NZD for 2027-02-16"],
+    });
+    // A holding whose Instrument is in no entry is drawn as today, and a fund that the account does not hold is not named.
+    expect(symbolCell("VTI").lines).toEqual([]);
+    expect(screen.queryByText(/South Growth Fund/)).not.toBeInTheDocument();
+    expect(sent().filter((call) => call.includes("/dealing-funds"))).toEqual([fundsRead]);
+  });
+
+  it("says that no unit price is published yet, and gives no figure (C141)", async () => {
+    const { atRest } = renderUnits({ funds: [dealingFund({ lastPrice: null })] });
+
+    await atRest();
+    const { lines } = symbolCell("NBF");
+    expect(lines).toEqual(["Units of North Balanced Fund", "No unit price is published yet."]);
+    expect(lines.join()).not.toMatch(/\d/);
+  });
+
+  it.each([
+    ["an account held elsewhere", { account: { custodyMode: "External" } }],
+    ["an account with no holding", { holdings: [] }],
+  ])("does not ask for the funds on %s", async (_case, world) => {
+    const { sent, atRest } = renderUnits(world);
+
+    await atRest();
+    expect(screen.queryByText(/Units of/)).not.toBeInTheDocument();
+    expect(sent()).not.toContain(fundsRead);
+  });
+});

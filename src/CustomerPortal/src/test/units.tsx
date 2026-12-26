@@ -1,0 +1,78 @@
+import { waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
+import type { DealingFund, Holding } from "@/features/accounts/accountsApi";
+import { accountId, adviceWorld, renderAdvice } from "@/test/advice";
+
+// The account of a Customer who holds units of a managed fund, with the figures of fund-dealing §1.1 and §8.1, for the tests
+// of customer-portal-fund-units.
+
+export const fundId = "5d0c1b7e-3a52-4f0e-9c1d-7b2e4a6f8c10";
+export const unitId = "3e9b5c70-1d24-4a86-b3f7-8c0d2e6a9b41";
+export const shareId = "22222222-aaaa-4000-8000-000000000001";
+
+/** An entry of `GET /dealing-funds`. An entry carries what the server sends, also what no page shows. */
+export function dealingFund(overrides: Partial<DealingFund> = {}) {
+  return {
+    managedFundId: fundId,
+    name: "North Balanced Fund",
+    baseCurrency: "NZD",
+    instrumentId: unitId,
+    symbol: "NBF",
+    lastPrice: { date: "2027-02-16", price: 1.085 },
+    heldDate: null,
+    nextPricingDay: "2027-02-19",
+    nextCutOffAt: "2027-02-19T02:00:00Z",
+    cutOffTime: "02:00",
+    minimumApplicationAmount: 1000,
+    minimumHoldingUnits: 500,
+    priceDecimals: 4,
+    unitDecimals: 4,
+    ...overrides,
+  } satisfies DealingFund & Record<string, unknown>;
+}
+
+export const unitHolding: Holding = { id: "h-unit", instrumentId: unitId, symbol: "NBF", name: "North Balanced Fund", quantity: 27654.3211 };
+export const shareHolding: Holding = { id: "h-share", instrumentId: shareId, symbol: "VTI", name: "Total market fund", quantity: 12 };
+
+type Answer<T> = T[] | (() => Response);
+
+export type UnitWorld = {
+  account: Record<string, unknown>;
+  holdings: Holding[];
+  funds: Answer<DealingFund>;
+};
+
+function list<T>(answer: Answer<T>) {
+  return () => (typeof answer === "function" ? answer() : Response.json({ items: answer, page: 1, pageSize: 100, totalCount: answer.length }));
+}
+
+/** The page of the account, whose reads give a world. */
+export function renderUnits(world: Partial<UnitWorld> = {}) {
+  const { account, holdings, funds }: UnitWorld = { account: {}, holdings: [unitHolding], funds: [dealingFund()], ...world };
+  const { store } = renderAdvice(
+    `/accounts/${accountId}`,
+    adviceWorld({ account: { ...adviceWorld().account, ...account } }),
+    {
+      [`/accounts/${accountId}/holdings`]: list(holdings),
+      "/dealing-funds": list(funds),
+    },
+  );
+
+  /** Every call the page sent, as "GET /path?query". */
+  const sent = () =>
+    vi.mocked(fetch).mock.calls.map(([input, init]) => {
+      const request = input instanceof Request ? input : new Request(new URL(String(input), "http://localhost:3000"), init);
+      const url = new URL(request.url);
+      return `${request.method} ${url.pathname.replace(/^\/api/, "")}${url.search}`;
+    });
+
+  /** Until the holdings are read and no read is under way, so that a test can say what the page does not show. */
+  const atRest = () =>
+    waitFor(() => {
+      const reads = Object.values(store.getState().api.queries);
+      expect(reads.some((read) => read?.endpointName === "getHoldings")).toBe(true);
+      expect(reads.filter((read) => read?.status === "pending")).toEqual([]);
+    });
+
+  return { sent, atRest };
+}

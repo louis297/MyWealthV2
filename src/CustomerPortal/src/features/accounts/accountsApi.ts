@@ -130,6 +130,17 @@ export type Holding = {
   unsettledQuantity?: number;
 };
 
+/** fund-dealing R43: an Open managed fund of the Customer's firm that has a unit, with the fields that this portal shows. */
+export type DealingFund = {
+  managedFundId: string;
+  name: string;
+  baseCurrency: string;
+  instrumentId: string;
+  symbol: string;
+  /** The latest published unit price and its pricing day, or null before the first. */
+  lastPrice: { date: string; price: number } | null;
+};
+
 /** orders R15: an order as the Customer reads it; no memo, no cancel note and no send attempts. */
 export type CustomerOrder = {
   id: string;

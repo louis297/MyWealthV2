@@ -339,8 +339,8 @@ function answer(path: string, world: AdviceWorld): unknown {
   return null;
 }
 
-/** The app at a path, with the answers of a world, those of `files` by their path before them, and every request it sent, as
- * "GET /path". */
+/** The app at a path, with the answers of a world, those of `files` by their path before them, every request it sent, as
+ * "GET /path", and its store. */
 export function renderAdvice(path: string, world = adviceWorld(), files: Record<string, () => Response> = {}) {
   const requests: string[] = [];
   vi.stubGlobal("location", { origin: "http://localhost:3000", pathname: path, search: "", href: `http://localhost:3000${path}`, assign: vi.fn() });
@@ -367,7 +367,7 @@ export function renderAdvice(path: string, world = adviceWorld(), files: Record<
       <RouterProvider router={router} />
     </Provider>,
   );
-  return { router, requests };
+  return { router, requests, store };
 }
 
 /** The section of a page under a heading of the second level. */
