@@ -73,33 +73,149 @@ public class FundChargePayment : BaseAuditableEntity
 
     /// <summary>R23, R24: the management fee of the calendar months that <paramref name="period"/> ends. It awaits the fund's
     /// cash until <see cref="StartPayment"/>.</summary>
-    public static FundChargePayment ForManagementFee(ManagedFund fund, FundChargePeriod period, decimal amount, int valuationRunId) =>
-        throw new NotImplementedException();
+    public static FundChargePayment ForManagementFee(ManagedFund fund, FundChargePeriod period, decimal amount, int valuationRunId)
+    {
+        var payment = New(fund, FundChargeKind.ManagementFee, period, amount);
+        payment.AverageBase = FundChargeRules.AverageBase(
+            period.BaseTotal ?? throw new DomainException("The payment of a management fee has the bases of its days."), period.Days);
+        payment.ValuationRunId = valuationRunId;
+        return payment;
+    }
 
     /// <summary>R23, R25: what <paramref name="expense"/> has accrued and not been paid, asked for by
     /// <paramref name="requestedByUserId"/>.</summary>
     public static FundChargePayment ForExpense(
-        ManagedFund fund, FundExpense expense, FundChargePeriod period, decimal amount, int requestedByUserId) =>
-        throw new NotImplementedException();
+        ManagedFund fund, FundExpense expense, FundChargePeriod period, decimal amount, int requestedByUserId)
+    {
+        ArgumentNullException.ThrowIfNull(expense);
+        var payment = New(fund, FundChargeKind.Expense, period, amount);
+        if (expense.TenantId != fund.TenantId || expense.ManagedFundId != fund.Id)
+        {
+            throw new DomainException("A fund pays its own expenses only.");
+        }
+
+        payment.FundExpenseId = expense.Id;
+        payment.RequestedByUserId = requestedByUserId;
+        return payment;
+    }
 
     /// <summary>R26: an outgoing payment is stored with it, between the bank accounts that are active now.</summary>
-    public void StartPayment(ClientMoneyAccount fundBank, FirmBankAccount firmBank) => throw new NotImplementedException();
+    public void StartPayment(ClientMoneyAccount fundBank, FirmBankAccount firmBank)
+    {
+        ArgumentNullException.ThrowIfNull(fundBank);
+        ArgumentNullException.ThrowIfNull(firmBank);
+        EnsureCanBePaid();
+        SetBankAccounts(fundBank, firmBank);
+        Status = FundChargePaymentStatus.AwaitingPayment;
+        Failure = null;
+    }
 
     /// <summary>R26: the fund's account cannot pay it; a person has it paid later.</summary>
-    public void WaitForCash(ClientMoneyAccount fundBank, FirmBankAccount firmBank) => throw new NotImplementedException();
+    public void WaitForCash(ClientMoneyAccount fundBank, FirmBankAccount firmBank)
+    {
+        ArgumentNullException.ThrowIfNull(fundBank);
+        ArgumentNullException.ThrowIfNull(firmBank);
+        EnsureCanBePaid();
+        SetBankAccounts(fundBank, firmBank);
+        Status = FundChargePaymentStatus.AwaitingCash;
+        Failure = null;
+    }
 
     /// <summary>R26: the fund has no account or no active bank account in its base currency, or the firm has none.</summary>
-    public void FailNoBankAccount(ClientMoneyAccount? fundBank, FirmBankAccount? firmBank) => throw new NotImplementedException();
+    public void FailNoBankAccount(ClientMoneyAccount? fundBank, FirmBankAccount? firmBank)
+    {
+        EnsureCanBePaid();
+        SetBankAccounts(fundBank, firmBank);
+        Fail(FundChargePaymentFailure.NoBankAccount);
+    }
 
     /// <summary>R26: throws <see cref="FundChargePaymentStatusException"/> unless a payment can be stored with it.</summary>
-    public void EnsureCanBePaid() => throw new NotImplementedException();
+    public void EnsureCanBePaid()
+    {
+        if (Status is not (FundChargePaymentStatus.AwaitingCash or FundChargePaymentStatus.PaymentFailed))
+        {
+            throw new FundChargePaymentStatusException($"This payment is {Status} and cannot be paid again.");
+        }
+    }
 
     /// <summary>R28: the debit line arrived, and <paramref name="transactionId"/> is the <c>Fee</c> it posted.</summary>
-    public void MarkPaid(DateTimeOffset at, int transactionId) => throw new NotImplementedException();
+    public void MarkPaid(DateTimeOffset at, int transactionId)
+    {
+        EnsureStatus(FundChargePaymentStatus.AwaitingPayment, "be paid");
+        Status = FundChargePaymentStatus.Paid;
+        PaidAt = at;
+        FeeTransactionId = transactionId;
+    }
 
     /// <summary>R27: the bank refused its outgoing payment.</summary>
-    public void RejectPayment() => throw new NotImplementedException();
+    public void RejectPayment()
+    {
+        EnsureStatus(FundChargePaymentStatus.AwaitingPayment, "be refused by the bank");
+        Fail(FundChargePaymentFailure.PaymentRejected);
+    }
 
     /// <summary>R29: the money came back, and its <c>Fee</c> is reversed.</summary>
-    public void ReturnPayment() => throw new NotImplementedException();
+    public void ReturnPayment()
+    {
+        EnsureStatus(FundChargePaymentStatus.Paid, "come back");
+        PaidAt = null;
+        FeeTransactionId = null;
+        Fail(FundChargePaymentFailure.PaymentReturned);
+    }
+
+    private static FundChargePayment New(ManagedFund fund, FundChargeKind kind, FundChargePeriod period, decimal amount)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        ArgumentNullException.ThrowIfNull(period);
+        if (amount <= 0m)
+        {
+            throw new DomainException("A fund charge payment pays more than 0.");
+        }
+
+        var publicId = Guid.NewGuid();
+        return new FundChargePayment
+        {
+            PublicId = publicId,
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Kind = kind,
+            PeriodFrom = period.From,
+            PeriodTo = period.To,
+            Days = period.Days,
+            AccruedAmount = period.Accrued,
+            Currency = fund.BaseCurrency.Trim(),
+            Amount = amount,
+            Reference = ReferencePrefix + publicId.ToString("N")[..12].ToUpperInvariant(),
+            Status = FundChargePaymentStatus.AwaitingCash
+        };
+    }
+
+    private void SetBankAccounts(ClientMoneyAccount? fundBank, FirmBankAccount? firmBank)
+    {
+        if ((fundBank is not null && (fundBank.TenantId != TenantId || fundBank.ManagedFundId != ManagedFundId || !IsMine(fundBank.Currency)))
+            || (firmBank is not null && (firmBank.TenantId != TenantId || !IsMine(firmBank.Currency))))
+        {
+            throw new DomainException(
+                "A fund charge is paid from a bank account of its fund to a bank account of its firm, in the fund's base currency.");
+        }
+
+        FundBankAccountId = fundBank?.Id;
+        FirmBankAccountId = firmBank?.Id;
+    }
+
+    private bool IsMine(string currency) => string.Equals(currency.Trim(), Currency, StringComparison.OrdinalIgnoreCase);
+
+    private void Fail(FundChargePaymentFailure failure)
+    {
+        Status = FundChargePaymentStatus.PaymentFailed;
+        Failure = failure;
+    }
+
+    private void EnsureStatus(FundChargePaymentStatus from, string change)
+    {
+        if (Status != from)
+        {
+            throw new FundChargePaymentStatusException($"This payment is {Status} and cannot {change}.");
+        }
+    }
 }

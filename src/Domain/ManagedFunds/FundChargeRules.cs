@@ -32,7 +32,8 @@ public static class FundChargeRules
         Payable(accruedThrough, earlierPayments, decimalPlaces);
 
     /// <summary>R23: the average of the bases of a payment, whose sum is <paramref name="baseTotal"/>, to 4 decimals.</summary>
-    public static decimal AverageBase(decimal baseTotal, int days) => 0m;
+    public static decimal AverageBase(decimal baseTotal, int days) =>
+        decimal.Round(baseTotal / days, 4, MidpointRounding.AwayFromZero);
 
     /// <summary>R24: the last day of the latest calendar month that has ended on or before
     /// <paramref name="valuedThrough"/>.</summary>

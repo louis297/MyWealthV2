@@ -43,11 +43,56 @@ public class FundChargeAccrual
 
     /// <summary>R13, R14, R17: the management fee of the day of <paramref name="valuation"/>, on its assets as stored;
     /// <c>null</c> for an amount of 0. <paramref name="rate"/> is the rate of that day.</summary>
-    public static FundChargeAccrual? ForManagementFee(FundValuation valuation, ManagementFeeRate rate, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public static FundChargeAccrual? ForManagementFee(FundValuation valuation, ManagementFeeRate rate, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(rate);
+        var row = New(valuation, FundChargeKind.ManagementFee, rate.TenantId, rate.ManagedFundId, at);
+        if (rate.EffectiveFrom > valuation.Date)
+        {
+            throw new DomainException("A day is charged at the management fee rate of that day.");
+        }
+
+        row.Amount = FundChargeRules.ManagementFee(valuation.Assets, rate.RatePercent);
+        row.ManagementFeeRateId = rate.Id;
+        row.Base = valuation.Assets;
+        row.RatePercent = rate.RatePercent;
+        row.Complete = valuation.Complete;
+        return row.Amount > 0m ? row : null;
+    }
 
     /// <summary>R15: the daily amount of <paramref name="expense"/>, which accrues on the day of
     /// <paramref name="valuation"/>.</summary>
-    public static FundChargeAccrual ForExpense(FundValuation valuation, FundExpense expense, DateTimeOffset at) =>
-        throw new NotImplementedException();
+    public static FundChargeAccrual ForExpense(FundValuation valuation, FundExpense expense, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(expense);
+        var row = New(valuation, FundChargeKind.Expense, expense.TenantId, expense.ManagedFundId, at);
+        if (!expense.AccruesOn(valuation.Date))
+        {
+            throw new DomainException("A fund expense accrues on the days of its period only, once it is approved.");
+        }
+
+        row.Amount = expense.DailyAmount;
+        row.FundExpenseId = expense.Id;
+        row.Complete = true;
+        return row;
+    }
+
+    private static FundChargeAccrual New(FundValuation valuation, FundChargeKind kind, int tenantId, int managedFundId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(valuation);
+        if (valuation.TenantId != tenantId || valuation.ManagedFundId != managedFundId)
+        {
+            throw new DomainException("A fund charge accrues with a fund valuation of its own fund.");
+        }
+
+        return new FundChargeAccrual
+        {
+            TenantId = tenantId,
+            ManagedFundId = managedFundId,
+            Date = valuation.Date,
+            Kind = kind,
+            FundValuationId = valuation.Id,
+            AccruedAt = at
+        };
+    }
 }

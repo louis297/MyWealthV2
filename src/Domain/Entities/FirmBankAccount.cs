@@ -30,10 +30,31 @@ public class FirmBankAccount : BaseAuditableEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     public static FirmBankAccount Create(
-        int tenantId, Currency currency, string bankName, string accountName, string accountNumber, Guid? publicId = null) =>
-        throw new NotImplementedException();
+        int tenantId, Currency currency, string bankName, string accountName, string accountNumber, Guid? publicId = null)
+    {
+        if (currency is null || string.IsNullOrWhiteSpace(currency.Code))
+        {
+            throw new DomainException("Currency is required.");
+        }
 
-    public void Disable() => throw new NotImplementedException();
+        if (!currency.IsActive)
+        {
+            throw new DomainException("Currency must be enabled.");
+        }
 
-    public void Enable() => throw new NotImplementedException();
+        return new FirmBankAccount
+        {
+            TenantId = tenantId,
+            Currency = currency.Code.ToUpperInvariant(),
+            BankName = ClientMoneyAccount.NormaliseText(bankName, ClientMoneyAccount.BankNameMaxLength, "Bank name"),
+            AccountName = ClientMoneyAccount.NormaliseText(accountName, ClientMoneyAccount.AccountNameMaxLength, "Account name"),
+            AccountNumber = ClientMoneyAccount.NormaliseAccountNumber(accountNumber),
+            PublicId = publicId ?? Guid.NewGuid(),
+            IsActive = true
+        };
+    }
+
+    public void Disable() => IsActive = false;
+
+    public void Enable() => IsActive = true;
 }
