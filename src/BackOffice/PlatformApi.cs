@@ -610,7 +610,7 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return page.Items;
     }
 
-    public Task<Guid> CreateFundBankAccountAsync(
+    public async Task<Guid> CreateFundBankAccountAsync(
         Guid tenantId,
         Guid fundId,
         string currency,
@@ -618,8 +618,15 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string accountName,
         string accountNumber,
         string bankConnection,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Guid.Empty);
+        CancellationToken cancellationToken = default)
+    {
+        var created = await ReadAsync<Created>(
+            HttpMethod.Post,
+            FundBankAccountsPath(tenantId, fundId),
+            JsonSerializer.Serialize(new { currency, bankName, accountName, accountNumber, bankConnection }, Json),
+            cancellationToken);
+        return created.Id;
+    }
 
     public Task DisableFundBankAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>

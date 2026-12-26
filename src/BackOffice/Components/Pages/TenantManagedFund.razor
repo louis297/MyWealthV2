@@ -101,9 +101,52 @@
         </MudSimpleTable>
     }
 
-    @if (bankRefusal is not null)
+    @if (bankRefusal.OverForm is { } bankSentence)
     {
-        <MudAlert Severity="Severity.Error" Class="mt-4">@bankRefusal</MudAlert>
+        <MudAlert Severity="Severity.Error" Class="mt-4">@bankSentence</MudAlert>
+    }
+
+    @* BO-F4. *@
+    @if (TakesNewAccounts)
+    {
+        <MudText Typo="Typo.h6" Class="mt-6 mb-2">Add fund bank account</MudText>
+        <MudPaper Class="pa-4" Outlined="true">
+            <EditForm Model="newBankAccount" OnValidSubmit="AddBankAccount" FormName="new-fund-bank-account">
+                <MudStack Spacing="3" Style="max-width: 28rem;">
+                    <MudSelect T="string" @bind-Value="newBankAccount.Currency" Label="Currency" Variant="Variant.Outlined"
+                               Error="@HasBankError("Currency")" ErrorText="@BankError("Currency")">
+                        @foreach (var currency in currencies)
+                        {
+                            <MudSelectItem T="string" Value="@currency.Code">@currency.Code</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField @bind-Value="newBankAccount.BankName" Label="Bank name" Variant="Variant.Outlined"
+                                  Error="@HasBankError("BankName")" ErrorText="@BankError("BankName")" />
+                    <MudTextField @bind-Value="newBankAccount.AccountName" Label="Account name" Variant="Variant.Outlined"
+                                  Error="@HasBankError("AccountName")" ErrorText="@BankError("AccountName")" />
+                    <MudTextField @bind-Value="newBankAccount.AccountNumber" Label="Account number" Variant="Variant.Outlined"
+                                  Error="@HasBankError("AccountNumber")" ErrorText="@BankError("AccountNumber")" />
+                    @if (bankConnections.Count == 0)
+                    {
+                        <MudText Color="Color.Warning">No bank connection is configured.</MudText>
+                    }
+                    else
+                    {
+                        <MudSelect T="string" @bind-Value="newBankAccount.BankConnection" Label="Bank connection" Variant="Variant.Outlined"
+                                   Error="@HasBankError("BankConnection")" ErrorText="@BankError("BankConnection")">
+                            @foreach (var connection in bankConnections)
+                            {
+                                <MudSelectItem T="string" Value="@connection.Name">@connection.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="@(bankConnections.Count == 0)">Add fund bank account</MudButton>
+                    </MudStack>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
     }
 }
 
@@ -116,10 +159,23 @@
 
     private ManagedFundItem? fund;
     private IReadOnlyList<ClientMoneyAccountItem> bankAccounts = [];
-    private string? bankRefusal;
+    private FundAccountRefusal bankRefusal = FundAccountRefusal.None;
+    private readonly BankAccountForm newBankAccount = new();
+    private IReadOnlyList<CurrencyItem> currencies = [];
+    private IReadOnlyList<BankConnectionItem> bankConnections = [];
     private string? error;
 
-    protected override async Task OnParametersSetAsync() => await Load();
+    private bool TakesNewAccounts => fund is not null && fund.Status != ManagedFundItem.Closed;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        bankRefusal = FundAccountRefusal.None;
+        await Load();
+        if (TakesNewAccounts)
+        {
+            await LoadChoices();
+        }
+    }
 
     private async Task Load()
     {
@@ -145,23 +201,66 @@
         }
     }
 
+    /// <summary>The selects of the forms, with the first currency and an only connection chosen.</summary>
+    private async Task LoadChoices()
+    {
+        try
+        {
+            currencies = await Api.ListCurrenciesAsync();
+            newBankAccount.Currency = currencies.FirstOrDefault()?.Code ?? "";
+            bankConnections = await Api.ListBankConnectionsAsync();
+            newBankAccount.BankConnection = bankConnections.Count == 1 ? bankConnections[0].Name : "";
+        }
+        catch (PlatformApiException exception)
+        {
+            error = LedgerText.Problem(exception);
+        }
+    }
+
+    private bool HasBankError(string field) => bankRefusal.AtFields.ContainsKey(field);
+
+    private string? BankError(string field) => bankRefusal.AtFields.GetValueOrDefault(field);
+
+    private Task AddBankAccount() => WriteBankAccount(async () =>
+    {
+        await Api.CreateFundBankAccountAsync(
+            TenantId, FundId, newBankAccount.Currency, newBankAccount.BankName, newBankAccount.AccountName, newBankAccount.AccountNumber,
+            newBankAccount.BankConnection);
+        newBankAccount.BankName = "";
+        newBankAccount.AccountName = "";
+        newBankAccount.AccountNumber = "";
+    }, BankAccountForm.Fields);
+
     private Task DisableBankAccount(ClientMoneyAccountItem row) =>
         WriteBankAccount(() => Api.DisableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
 
     private Task EnableBankAccount(ClientMoneyAccountItem row) =>
         WriteBankAccount(() => Api.EnableFundBankAccountAsync(TenantId, FundId, row.Id, row.RowVersion));
 
-    private async Task WriteBankAccount(Func<Task> write)
+    /// <summary>A write, then the tables again. A refusal is shown at the <paramref name="fields"/> of the form that wrote, and over the
+    /// form when none has it; the write of a row has no fields.</summary>
+    private async Task WriteBankAccount(Func<Task> write, params string[] fields)
     {
         try
         {
             await write();
-            bankRefusal = null;
+            bankRefusal = FundAccountRefusal.None;
             await Load();
         }
         catch (PlatformApiException exception)
         {
-            bankRefusal = LedgerText.Problem(exception);
+            bankRefusal = FundAccountRefusal.From(exception, fields);
         }
+    }
+
+    private sealed class BankAccountForm
+    {
+        public static readonly string[] Fields = ["Currency", "BankName", "AccountName", "AccountNumber", "BankConnection"];
+
+        public string Currency { get; set; } = "";
+        public string BankName { get; set; } = "";
+        public string AccountName { get; set; } = "";
+        public string AccountNumber { get; set; } = "";
+        public string BankConnection { get; set; } = "";
     }
 }

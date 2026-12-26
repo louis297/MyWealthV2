@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.HtmlRendering.Infrastructure;
 using Microsoft.AspNetCore.Components.RenderTree;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,7 @@ namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
 /// <summary>A page of the Back Office that runs in the test, with no browser and no circuit: a test fills its fields, clicks its
 /// buttons and submits its forms, and reads the markup after each. A GET shows only the first render.</summary>
-internal sealed class LivePage : StaticHtmlRenderer
+internal sealed class LivePage : StaticHtmlRenderer, IAsyncDisposable
 {
     private readonly AsyncServiceScope _scope;
     private int _root;
@@ -25,7 +26,11 @@ internal sealed class LivePage : StaticHtmlRenderer
     public static async Task<LivePage> OpenAsync<TPage>(IServiceProvider host, IDictionary<string, object?> parameters)
         where TPage : IComponent
     {
-        var page = new LivePage(host.CreateAsyncScope());
+        var scope = host.CreateAsyncScope();
+        // A form element is written with the address of its page, which the host sets when a request or a circuit starts.
+        ((IHostEnvironmentNavigationManager)scope.ServiceProvider.GetRequiredService<NavigationManager>())
+            .Initialize("https://localhost/", "https://localhost/");
+        var page = new LivePage(scope);
         await page.Dispatcher.InvokeAsync(async () =>
         {
             page._root = page.AssignRootComponentId(page.InstantiateComponent(typeof(TPage)));
@@ -69,13 +74,10 @@ internal sealed class LivePage : StaticHtmlRenderer
     public Task SubmitAsync(string submitLabel) => Dispatcher.InvokeAsync(() =>
         DispatchEventAsync(Form(Elements(), submitLabel).Handlers["onsubmit"], null, EventArgs.Empty));
 
-    protected override void Dispose(bool disposing)
+    public new async ValueTask DisposeAsync()
     {
-        base.Dispose(disposing);
-        if (disposing)
-        {
-            _scope.Dispose();
-        }
+        await base.DisposeAsync();
+        await _scope.DisposeAsync();
     }
 
     private static Element Form(IReadOnlyList<Element> elements, string submitLabel) =>

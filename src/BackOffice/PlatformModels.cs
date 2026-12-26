@@ -358,7 +358,11 @@ public sealed record ManagedFundItem(
     string Status,
     DateOnly? ValuedThrough,
     ManagedFundUnitItem? Unit,
-    IReadOnlyList<ManagedFundAccountItem> Accounts);
+    IReadOnlyList<ManagedFundAccountItem> Accounts)
+{
+    /// <summary>The status of a fund that takes no new account (managed-funds R7).</summary>
+    public const string Closed = "Closed";
+}
 
 /// <summary>The unit of a managed fund (fund-units R41, fund-dealing R45). <c>HeldDate</c> is the day whose price is held.</summary>
 public sealed record ManagedFundUnitItem(string Symbol, DateOnly? PricedThrough, DateOnly? HeldDate, DateOnly? DealtThrough);
