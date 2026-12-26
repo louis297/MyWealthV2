@@ -2,8 +2,9 @@ namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
 /// A row of the pricing settings of a managed fund with a unit (docs/features/fund-units.md R9–R12): the weekdays it is
-/// priced on, the decimals of a price and of a number of units, and the move beyond which a price is held. The first row
-/// has no <see cref="EffectiveFrom"/> and holds from the fund's first day. A row in effect never changes.
+/// priced on, the decimals of a price and of a number of units, and the move beyond which a price is held; and the cut-off
+/// and the two minimums of dealing (docs/features/fund-dealing.md R4). The first row has no <see cref="EffectiveFrom"/> and
+/// holds from the fund's first day. A row in effect never changes.
 /// </summary>
 public class UnitPricingSettings : BaseAuditableEntity
 {
@@ -128,6 +129,21 @@ public class UnitPricingSettings : BaseAuditableEntity
             throw new DomainException(PriceMoveLimitMessage);
         }
 
+        if (!IsCutOffTime(terms.CutOffTime))
+        {
+            throw new DomainException(CutOffTimeMessage);
+        }
+
+        if (terms.MinimumApplicationAmount < 0m)
+        {
+            throw new DomainException("MinimumApplicationAmount must be 0 or more.");
+        }
+
+        if (!IsMinimumHolding(terms.MinimumHoldingUnits, terms.UnitDecimals))
+        {
+            throw new DomainException(MinimumHoldingUnitsMessage(terms.UnitDecimals));
+        }
+
         if (!fund.HasLaunchPriceAt(terms.PriceDecimals))
         {
             throw new DomainException(LaunchPriceLostMessage);
@@ -137,7 +153,19 @@ public class UnitPricingSettings : BaseAuditableEntity
         PriceDecimals = terms.PriceDecimals;
         UnitDecimals = terms.UnitDecimals;
         PriceMoveLimitPercent = terms.PriceMoveLimitPercent;
+        CutOffTime = terms.CutOffTime;
+        MinimumApplicationAmount = terms.MinimumApplicationAmount;
+        MinimumHoldingUnits = terms.MinimumHoldingUnits;
     }
+
+    /// <summary>Fund-dealing R4: 0 or more, with at most the unit decimals of the row.</summary>
+    public static bool IsMinimumHolding(decimal units, int unitDecimals) => units >= 0m && decimal.Round(units, unitDecimals) == units;
+
+    public static string MinimumHoldingUnitsMessage(int unitDecimals) =>
+        $"MinimumHoldingUnits must be 0 or more, with at most {unitDecimals} decimal places.";
+
+    /// <summary>Fund-dealing R4: a whole minute.</summary>
+    private static bool IsCutOffTime(TimeOnly time) => time.Ticks % TimeSpan.TicksPerMinute == 0;
 
     /// <summary>R9: above 0 and at most 100, with at most 2 decimals.</summary>
     public static bool IsMoveLimit(decimal percent) => percent is > 0m and <= 100m && decimal.Round(percent, 2) == percent;

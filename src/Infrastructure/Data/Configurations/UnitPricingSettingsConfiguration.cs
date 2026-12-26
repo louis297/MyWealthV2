@@ -18,6 +18,10 @@ public class UnitPricingSettingsConfiguration : IEntityTypeConfiguration<UnitPri
             .HasConversion(weekdays => weekdays.Mask, mask => PricingWeekdays.FromMask(mask))
             .IsRequired();
         builder.Property(row => row.PriceMoveLimitPercent).HasColumnType("decimal(5,2)").IsRequired();
+        // Fund-dealing R4: their columns come with the script of that slice.
+        builder.Ignore(row => row.CutOffTime);
+        builder.Ignore(row => row.MinimumApplicationAmount);
+        builder.Ignore(row => row.MinimumHoldingUnits);
         builder.Property(row => row.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(row => row.RowVersion).IsRowVersion();
         builder.HasIndex(row => row.PublicId).IsUnique();
