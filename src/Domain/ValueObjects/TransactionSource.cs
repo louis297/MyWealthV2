@@ -168,7 +168,15 @@ public sealed class TransactionSource : ValueObject
 
     /// <summary>The source of a fund charge on the fund's account, and of its Reversal: the PublicId of the fund charge payment
     /// (fund-charges R30).</summary>
-    public static TransactionSource FundChargePayment(Guid paymentPublicId) => throw new NotImplementedException();
+    public static TransactionSource FundChargePayment(Guid paymentPublicId)
+    {
+        if (paymentPublicId == Guid.Empty)
+        {
+            throw new DomainException("A fund charge payment source needs the payment's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.FundChargePayment, paymentPublicId);
+    }
 
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
@@ -189,6 +197,7 @@ public sealed class TransactionSource : ValueObject
             TransactionSourceKind.AdvisoryFeeRun => AdvisoryFeeRun(publicId ?? Guid.Empty),
             TransactionSourceKind.DealingInstruction => DealingInstruction(publicId ?? Guid.Empty),
             TransactionSourceKind.DealingSettlement => DealingSettlement(publicId ?? Guid.Empty),
+            TransactionSourceKind.FundChargePayment => FundChargePayment(publicId ?? Guid.Empty),
             _ => new TransactionSource(kind, publicId)
         };
 

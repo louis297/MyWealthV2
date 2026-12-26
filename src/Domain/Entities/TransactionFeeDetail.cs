@@ -65,11 +65,27 @@ public class TransactionFeeDetail
         return detail;
     }
 
+    /// <summary>Fund-charges R30: the detail of a <c>Management</c> or a <c>FundExpense</c> fee, which names the fund charge
+    /// payment, no schedule and no advisory fee charge.</summary>
+    internal static TransactionFeeDetail CreateFundCharge(
+        int tenantId,
+        FeeKind kind,
+        int fundChargePaymentId,
+        decimal basisAmount,
+        decimal feeAmount,
+        string currency)
+    {
+        var detail = Create(tenantId, kind, null, basisAmount, feeAmount, currency);
+        detail.FundChargePaymentId = fundChargePaymentId;
+        return detail;
+    }
+
     /// <summary>A new row with the same values, for the matching leg of a Reversal (trade-fees R19).</summary>
     internal TransactionFeeDetail Copy()
     {
         var copy = Create(TenantId, Kind, TradeFeeScheduleId, BasisAmount, FeeAmount, Currency);
         copy.AdvisoryFeeChargeId = AdvisoryFeeChargeId;
+        copy.FundChargePaymentId = FundChargePaymentId;
         return copy;
     }
 }

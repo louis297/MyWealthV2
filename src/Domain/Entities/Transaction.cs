@@ -615,6 +615,11 @@ public class Transaction : BaseAuditableEntity
             throw new DomainException("An advisory fee is posted by the advisory fee run.");
         }
 
+        if (account.IsFundAccount)
+        {
+            throw new DomainException("A fund account is charged no advisory fee.");
+        }
+
         if (charge.TenantId != account.TenantId || charge.AccountId != account.Id)
         {
             throw new DomainException("An advisory fee is collected from the account of its charge.");
@@ -659,8 +664,43 @@ public class Transaction : BaseAuditableEntity
     /// R7).
     /// </summary>
     public static Transaction PostFundCharge(
-        Account account, FundChargePayment payment, FundExpense? expense, DateTimeOffset bookedAt, BankPayment bankPayment) =>
-        throw new NotImplementedException();
+        Account account, FundChargePayment payment, FundExpense? expense, DateTimeOffset bookedAt, BankPayment bankPayment)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(payment);
+        if (account.ManagedFundId != payment.ManagedFundId || account.TenantId != payment.TenantId
+            || !string.Equals(account.Currency.Trim(), payment.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("A fund charge is paid from the account of its fund in the base currency.");
+        }
+
+        if (payment.FundExpenseId != expense?.Id)
+        {
+            throw new DomainException("The payment of an expense is posted with its expense, and that of a management fee with none.");
+        }
+
+        var currency = Money.Create(0m, account.Currency).Currency;
+        var detail = TransactionFeeDetail.CreateFundCharge(
+            account.TenantId, expense is null ? FeeKind.Management : FeeKind.FundExpense, payment.Id,
+            expense?.Amount ?? payment.AverageBase!.Value, payment.Amount, currency);
+        var source = TransactionSource.FundChargePayment(payment.PublicId);
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = TransactionType.Fee,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = expense is null ? ManagementFeeMemo : FundExpenseMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.CreateFee(account.TenantId, account.Id, -payment.Amount, currency, detail)],
+            FeeDetails = [detail],
+            PaymentDetail = TransactionPaymentDetail.Create(account.TenantId, bankPayment)
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>The memo every interest posting carries (interest-run R23).</summary>
     public const string InterestMemo = "Interest";
