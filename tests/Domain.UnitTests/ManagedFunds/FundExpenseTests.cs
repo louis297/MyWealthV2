@@ -60,7 +60,7 @@ public class FundExpenseTests
     [TestCase(0)]
     [TestCase(-1)]
     [TestCase(10.005)]
-    [TestCase(10_000_000_000)]
+    [TestCase(10_000_000_000.0)]
     public void AnAmountOutsideItsShape_IsRefused(decimal amount) =>
         Should.Throw<DomainException>(() => Enter(Supervisor with { Amount = amount }));
 

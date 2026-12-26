@@ -80,25 +80,127 @@ public class FundExpense : BaseAuditableEntity
     /// <summary>R8: a Proposed expense of <paramref name="fund"/>, from a day after <paramref name="today"/>.
     /// <paramref name="currencyDecimals"/> are those of the base currency.</summary>
     public static FundExpense Enter(
-        ManagedFund fund, FundExpenseTerms terms, int currencyDecimals, int byUserId, DateOnly today, DateTimeOffset now) =>
-        throw new NotImplementedException();
+        ManagedFund fund, FundExpenseTerms terms, int currencyDecimals, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var expense = new FundExpense
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Currency = fund.BaseCurrency.Trim(),
+            Status = FundExpenseStatus.Proposed
+        };
+        expense.Apply(terms, currencyDecimals, byUserId, today, now);
+        return expense;
+    }
 
     /// <summary>R8: replaces the whole of a Proposed expense; <paramref name="byUserId"/> becomes the person who entered
     /// it.</summary>
-    public void Change(FundExpenseTerms terms, int currencyDecimals, int byUserId, DateOnly today, DateTimeOffset now) =>
-        throw new NotImplementedException();
+    public void Change(FundExpenseTerms terms, int currencyDecimals, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        EnsureProposed();
+        Apply(terms, currencyDecimals, byUserId, today, now);
+    }
 
     /// <summary>R8: refuses the change and the delete of an Approved expense.</summary>
-    public void EnsureProposed() => throw new NotImplementedException();
+    public void EnsureProposed()
+    {
+        if (Status != FundExpenseStatus.Proposed)
+        {
+            throw new FundExpenseStatusException(ApprovedMessage);
+        }
+    }
 
     /// <summary>R9: by a person other than the one who entered it, before its first day.</summary>
-    public void Approve(int byUserId, DateOnly today, DateTimeOffset now) => throw new NotImplementedException();
+    public void Approve(int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        if (Status != FundExpenseStatus.Proposed)
+        {
+            throw new FundExpenseStatusException(AlreadyApprovedMessage);
+        }
+
+        if (byUserId == EnteredByUserId)
+        {
+            throw new FundExpenseStatusException(SecondPersonMessage);
+        }
+
+        if (From <= today)
+        {
+            throw new FundExpenseDayException(FirstDayHasComeMessage);
+        }
+
+        Status = FundExpenseStatus.Approved;
+        ApprovedByUserId = byUserId;
+        ApprovedAt = now;
+    }
 
     /// <summary>R10: it accrues through <paramref name="lastDay"/> only, a day that has not passed. A day before
     /// <see cref="From"/> means that it never accrues.</summary>
-    public void Stop(DateOnly lastDay, string reason, int byUserId, DateOnly today, DateTimeOffset now) =>
-        throw new NotImplementedException();
+    public void Stop(DateOnly lastDay, string reason, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        if (Status != FundExpenseStatus.Approved)
+        {
+            throw new FundExpenseStatusException(NotApprovedMessage);
+        }
 
-    /// <summary>R11.</summary>
-    public bool AccruesOn(DateOnly day) => throw new NotImplementedException();
+        if (lastDay < today || lastDay >= LastDay)
+        {
+            throw new FundExpenseDayException(LastDayMessage);
+        }
+
+        StopReason = Text(reason, StopReasonMaxLength, "Reason");
+        LastDay = lastDay;
+        StoppedByUserId = byUserId;
+        StoppedAt = now;
+    }
+
+    /// <summary>R11: Approved, and a day from <see cref="From"/> to <see cref="LastDay"/>.</summary>
+    public bool AccruesOn(DateOnly day) => Status == FundExpenseStatus.Approved && day >= From && day <= LastDay;
+
+    /// <summary>R7: above 0, with at most <paramref name="currencyDecimals"/> decimals.</summary>
+    public static bool IsAmount(decimal amount, int currencyDecimals) =>
+        amount is > 0m and <= MaxAmount && decimal.Round(amount, currencyDecimals) == amount;
+
+    public static string AmountMessage(int currencyDecimals) =>
+        $"Amount must be above 0 and at most 9,999,999,999.9999, with at most {currencyDecimals} decimal places.";
+
+    private void Apply(FundExpenseTerms terms, int currencyDecimals, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        var name = Text(terms.Name, NameMaxLength, "Name");
+        var memo = string.IsNullOrWhiteSpace(terms.Memo) ? null : Text(terms.Memo, MemoMaxLength, "Memo");
+        if (!IsAmount(terms.Amount, currencyDecimals))
+        {
+            throw new DomainException(AmountMessage(currencyDecimals));
+        }
+
+        if (terms.From <= today)
+        {
+            throw new DomainException(FromMessage);
+        }
+
+        if (FundChargeRules.Days(terms.From, terms.To) is < 1 or > MaxDays)
+        {
+            throw new DomainException(ToMessage);
+        }
+
+        Name = name;
+        Memo = memo;
+        Amount = terms.Amount;
+        From = terms.From;
+        To = terms.To;
+        LastDay = terms.To;
+        DailyAmount = FundChargeRules.DailyAmount(terms.Amount, Days);
+        EnteredByUserId = byUserId;
+        EnteredAt = now;
+    }
+
+    private static string Text(string? value, int maxLength, string label)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        return trimmed.Length >= 1 && trimmed.Length <= maxLength
+            ? trimmed
+            : throw new DomainException($"{label} must be 1 to {maxLength} characters.");
+    }
 }
