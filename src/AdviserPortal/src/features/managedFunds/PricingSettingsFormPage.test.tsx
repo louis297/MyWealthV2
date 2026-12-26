@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { json, problem } from "@/test/fees";
-import { F, noContent, page, queriesTo, renderFund, sentTo, settingsRow } from "@/test/managedFunds";
+import { F, noContent, page, renderFund, requestsOf, sentTo, settingsRow } from "@/test/managedFunds";
 
 const rows = `${F}/unit-pricing-settings`;
 const fresh = `${F}/settings/pricing/new`;
@@ -75,7 +75,7 @@ describe("The form of a row of pricing settings (adviser-portal-managed-funds FU
     save();
 
     expect(await screen.findByText(detail)).toBeInTheDocument();
-    await waitFor(() => expect(queriesTo(requests, `${rows}/s-2`)).toHaveLength(2));
+    await waitFor(() => expect(requestsOf(requests, "GET", `${rows}/s-2`)).toHaveLength(2));
   });
 
   it("opens the tab for a row that is in effect", async () => {

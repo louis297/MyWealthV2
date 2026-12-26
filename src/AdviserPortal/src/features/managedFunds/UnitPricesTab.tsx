@@ -1,18 +1,17 @@
 import { Link } from "react-router";
 import { FilterBar, Muted, recordLinkClass, SelectField, StatusBadge, TextField } from "@/components/portal";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatUnitPrice, noUnitSentence, useMoney } from "@/features/managedFunds/fundText";
+import { formatUnitPrice, useMoney } from "@/features/managedFunds/fundText";
 import { useFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { type ManagedFundDetail, type UnitPriceSummary, useGetUnitPricesQuery } from "@/features/managedFunds/managedFundsApi";
+import { NoUnit } from "@/features/managedFunds/NoUnit";
 import { formatMove, holdReasonText, priceStatusWords } from "@/features/managedFunds/unitPriceText";
 import { formatUnits } from "@/features/managedFunds/units";
 import { useListParams } from "@/features/managedFunds/useListParams";
 import { Pager } from "@/shared/components/Pager";
 import { ValueChart } from "@/shared/components/ValueChart";
-import { cn } from "cn";
 
 /** FU17: the newest 100 published prices, oldest to newest. */
 function PriceChart({ fund }: { fund: ManagedFundDetail }) {
@@ -112,18 +111,9 @@ function PriceTable({ fund, base }: { fund: ManagedFundDetail; base: string }) {
 
 /** adviser-portal-managed-funds "Unit prices" (FU15, FU17, FU18). */
 export function UnitPricesTab() {
-  const { fund, base, mayChange } = useFundPage();
+  const { fund, base } = useFundPage();
   if (!fund.unit) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <Muted>{noUnitSentence}</Muted>
-        {mayChange ? (
-          <Link to={`${base}/unit/new`} className={cn(buttonVariants({ size: "sm" }))}>
-            Set up the units
-          </Link>
-        ) : null}
-      </div>
-    );
+    return <NoUnit />;
   }
   return (
     <div className="flex flex-col gap-4">
