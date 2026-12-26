@@ -1,16 +1,23 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Transactions;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
 
-/// <summary>Applications and redemptions by their routes (docs/features/fund-dealing.md §8).</summary>
+/// <summary>Applications and redemptions, and the funds that can be dealt in, by their routes (docs/features/fund-dealing.md
+/// §8).</summary>
 internal static class DealingHttp
 {
     public const string Path = "/dealing-instructions";
+
+    public const string FundsPath = "/dealing-funds";
+
+    public const string StaleRowVersion = "AAAAAAAAAAE=";
 
     public static Dictionary<string, object?> Application(Guid fundId, Guid accountId, decimal amount) => new()
     {
@@ -46,10 +53,32 @@ internal static class DealingHttp
     public static async Task<Guid> EnterAsync(string accessToken, Dictionary<string, object?> body, Guid? key = null) =>
         (await FundHttp.JsonAsync(await PostAsync(accessToken, body, key), HttpStatusCode.Created)).GetProperty("id").GetGuid();
 
-    /// <summary>Every route of dealing.</summary>
+    public static async Task<JsonElement> GetAsync(string accessToken, Guid id) =>
+        await FundHttp.JsonAsync(await TenantHttp.Send(HttpMethod.Get, $"{Path}/{id}", accessToken), HttpStatusCode.OK);
+
+    public static async Task<JsonElement> ListAsync(string accessToken, string query = "") =>
+        await FundHttp.JsonAsync(await TenantHttp.Send(HttpMethod.Get, Path + query, accessToken), HttpStatusCode.OK);
+
+    public static async Task<List<Guid>> IdsAsync(string accessToken, string query = "") =>
+        (await ListAsync(accessToken, query)).GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToList();
+
+    /// <summary>Posts a cancel with the current <c>rowVersion</c> of the instruction.</summary>
+    public static async Task<HttpResponseMessage> CancelAsync(string accessToken, Guid id) =>
+        await TenantHttp.Send(
+            HttpMethod.Post, $"{Path}/{id}/cancel", accessToken, new { rowVersion = Convert.ToBase64String((await FindAsync(id)).RowVersion) });
+
+    public static async Task<List<JsonElement>> FundsAsync(string accessToken, string query = "") =>
+        (await FundHttp.JsonAsync(await TenantHttp.Send(HttpMethod.Get, FundsPath + query, accessToken), HttpStatusCode.OK))
+        .GetProperty("items").EnumerateArray().ToList();
+
+    /// <summary>The reads and the two writes.</summary>
     public static IEnumerable<(HttpMethod Method, string Route, object? Body)> Routes(Guid fundId, Guid accountId, Guid id)
     {
+        yield return (HttpMethod.Get, Path, null);
+        yield return (HttpMethod.Get, $"{Path}/{id}", null);
+        yield return (HttpMethod.Get, FundsPath, null);
         yield return (HttpMethod.Post, Path, Application(fundId, accountId, 1m));
+        yield return (HttpMethod.Post, $"{Path}/{id}/cancel", new { rowVersion = StaleRowVersion });
     }
 
     /// <summary>The instruction as the database has it.</summary>
@@ -64,6 +93,15 @@ internal static class DealingHttp
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().DealingInstructions.IgnoreQueryFilters().CountAsync();
+    }
+
+    /// <summary>Moves the cut-off of an instruction into the past, as time does.</summary>
+    public static async Task PassCutOffAsync(Guid id)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var past = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [DealingInstructions] SET [CutOffAt] = {past} WHERE [PublicId] = {id}");
     }
 
     /// <summary>The pricing day and the cut-off of an instruction entered at <paramref name="at"/> in a fund with the starting
