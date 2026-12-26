@@ -3,7 +3,7 @@ title: Managed fund roadmap
 status: note
 language: en
 created: 2026-12-25
-updated: 2026-12-26
+updated: 2026-12-27
 related:
   - ../function-plan.md
   - ../future-plans.md
@@ -62,6 +62,11 @@ related:
   - ../features/fund-units.md
   - ../features/fund-dealing.md
   - ../features/fund-charges.md
+  - ../adviser-portal/adviser-portal-managed-funds.md
+  - ../adviser-portal/adviser-portal-fund-dealing.md
+  - ../adviser-portal/adviser-portal-fund-charges.md
+  - ../customer-portal/customer-portal-fund-units.md
+  - ../backoffice/back-office-managed-funds.md
   - ../adr/0010-instrument-catalog.md
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../adr/0020-account-custody-mode.md
@@ -73,7 +78,7 @@ related:
 
 # Managed fund roadmap
 
-This document plans what the platform does so that a firm can run a fund of its own: a fund with assets, units that Customers hold, a unit price that the platform works out for each pricing day, applications and redemptions at that price, a management fee inside the price, the tax of the fund attributed to each unit holder, and the documents of a fund. It opens the row "A managed fund of the firm" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §15. Its first four items, MF1 to MF4, are built (MF1 to MF3 accepted 2026-12-25; MF1 landed on that day, MF2 and MF3 on 2026-12-26; MF4 accepted 2026-12-26, landed 2026-12-26); nothing else of it is. Its fifth, MF5, has an accepted spec (2026-12-26) and is not built.
+This document plans what the platform does so that a firm can run a fund of its own: a fund with assets, units that Customers hold, a unit price that the platform works out for each pricing day, applications and redemptions at that price, a management fee inside the price, the tax of the fund attributed to each unit holder, and the documents of a fund. It opens the row "A managed fund of the firm" of [function-plan.md](../function-plan.md) §7 and the direction of [future-plans.md](../future-plans.md) §15. Its first four items, MF1 to MF4, are built (MF1 to MF3 accepted 2026-12-25; MF1 landed on that day, MF2 and MF3 on 2026-12-26; MF4 accepted 2026-12-26, landed 2026-12-26); nothing else of it is. Its fifth, MF5, has an accepted spec (2026-12-26) and is not built. Its sixth, MF6, the pages, has five portal specs in `review` (2026-12-27), which are not build contracts.
 
 Today the platform holds and trades the Instruments of a catalog for a Customer, in the Customer's own account. Every price comes from a market data connection; the platform works out none. A fund is a second kind of product: many people own one pool of assets together, and each owns a share of it that only the fund's own arithmetic can price. This plan adds the pool, the share, the price, and the two things that follow from a pool: what happens when the price was wrong, and whose tax the fund's income is.
 
@@ -322,6 +327,7 @@ MF1 to MF12 have an order (§9). MF13 to MF21 are candidates: each is worth doin
 - **What:** in the Adviser Portal, the funds of the firm; a fund's page with its accounts, the net asset value of a day with its lines, the price history, the register, the applications and redemptions, the fee; the forms to open a fund and to enter an application or a redemption; a held price to release. In the Customer Portal, units as a holding with their price, and the confirmations. In the Back Office, what a SystemAdmin sets for a fund. From MF3: a held price must be easy to see and a person is told of it, since the fund and every Account that holds its units wait while it is held, and with them the advisory fee accrual, the performance and the statement of those Accounts (fund-units R36, §11 "Found while writing"); the pages for the pricing settings and for the three ways out of a held price; the Customer reads the price at no cost (fund-units §11, what was read); and a seed with a fund. From MF4: the forms, the estimate of the units or the money before a deal, the BFF allow-lists, `unitDealing` on the transaction page, and a seeded fund with unit holders (fund-dealing R46, §9). From MF5: the rate, the expenses with their approval, the accruals and the payments of a fund, the two liability lines on the page of a fund valuation, `fundCharge` on the transaction page, the firm bank account in the Back Office, and a rate on the seeded fund (fund-charges R41, §9).
 - **Changes:** portal specs only; small server changes go in their "Server part".
 - **Depends on:** MF1 to MF5. It may be split, one portal spec per item, as the pages of the KYC roadmap were.
+- **Specs:** five portal specs, all in `review` (2026-12-27) and none a build contract. [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md) draws MF1 to MF3: a nav group Managed funds, the list and the page of a fund with its tabs, the fund valuation of a day with its lines, the unit price of a day with the three ways out of a held price, the register and the pricing settings; it also makes the pages of today show a fund account and a bank or custodian record of a fund, several of which fail on one today. [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md) draws MF4: the forms of an application and a redemption with their estimate, the instructions, the dealing settlements of a fund and the unit dealing detail of a Transaction. [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md) draws MF5: the rate, the expenses with their approval, the accruals and the payments. [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) is what a Customer reads: the fund and its last published price on a holding of units, their applications and redemptions, and the Unit Confirmation. [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) is what a SystemAdmin sets and reads: the fund bank accounts, the fund safekeeping accounts, the firm bank account, the counts of a run and the unit registers of the ledger check. The server changes are in their "Server part": three prefixes on the Adviser Portal BFF, two on the Customer Portal BFF, and a managed fund in the rich seed with four standing accounts of the simulator. They propose to decide what the earlier specs left to the pages: the notice of a held price is a nav count, a Dashboard line and a notice on the fund, with no email; the estimate of a form is worked out in the portal from the last published price; a Customer reads the last published price and no list of every day (Q19 in part); the rich seed gets a fund with a past written as rows, with five unit holders and no held price, and `TestSeed` gets none (P12 in part). Their fifty-two points wait for confirmation.
 
 ### MF7. Pricing errors
 
@@ -458,7 +464,7 @@ Each step depends only on earlier steps.
 | 3 | MF3 the unit, the register and the unit price | "unit pricing, a register of units" of function-plan §7; reports-roadmap F3 for a unit | [features/fund-units.md](../features/fund-units.md) | accepted (2026-12-25); landed 2026-12-26. Its twenty-nine points confirmed as recommended. It says "pricing day" for a day a fund is priced on, and leaves the first line of a register to MF4 |
 | 4 | MF4 applications and redemptions | — | [features/fund-dealing.md](../features/fund-dealing.md) | accepted (2026-12-26); landed 2026-12-26. Its thirty-two points confirmed as recommended. It books a deal at the platform time, with the pricing day on the register line, and moves the money by one payment per fund, pricing day and direction |
 | 5 | MF5 the management fee | — | [features/fund-charges.md](../features/fund-charges.md) | accepted 2026-12-26, landed 2026-12-26. It charges the fee on the `assets` of the day, adds the expenses of a fund with a second person, and pays both to a bank account of the firm's own |
-| 6 | MF6 pages for the first five items | — | — | not started |
+| 6 | MF6 pages for the first five items | — | [adviser-portal-managed-funds.md](../adviser-portal/adviser-portal-managed-funds.md), [adviser-portal-fund-dealing.md](../adviser-portal/adviser-portal-fund-dealing.md), [adviser-portal-fund-charges.md](../adviser-portal/adviser-portal-fund-charges.md), [customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md), [back-office-managed-funds.md](../backoffice/back-office-managed-funds.md) | five portal specs in review (2026-12-27). The first Adviser Portal spec is built before the other two; the Customer Portal and the Back Office specs can be built at any time |
 | 7 | MF7 pricing errors | The pricing question of future-plans §15 | — | not started |
 | 8 | MF8 the income of the fund | "The periodic FDR method of unit valuers" that fif-income §2 leaves out | — | not started |
 | 9 | MF9 the tax of each unit holder | "the tax of a PIE" of function-plan §7 | — | not started |

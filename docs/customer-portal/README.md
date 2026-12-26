@@ -3,7 +3,7 @@ title: Customer Portal
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-12-24
+updated: 2026-12-27
 related:
   - ../README.md
   - ../function-plan.md
@@ -13,6 +13,7 @@ related:
   - customer-portal-look.md
   - customer-portal-performance.md
   - customer-portal-due-diligence.md
+  - customer-portal-fund-units.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../roadmaps/kyc-roadmap.md
 ---
@@ -32,6 +33,7 @@ This folder owns the Customer Portal SPA only. Session edge is the BFF Feature S
 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Due diligence on the Profile page (`accepted` 2026-12-14, landed 2026-12-14). A section "Your details": the status in two words, "Approved" or "In progress", with one sentence; the legal name, the date of birth and the address the firm holds; what the adviser still needs, from what is missing and what is not verified; and the identity documents the firm has recorded, each by its type and its day. On the Dashboard of a Customer with no account, one line that points there while the status is not approved. No rating, level, note, number of a document, copy or restriction, and no word that a record was declined. It owns the rows C101 to C107, to which customer-portal.md points. Read only. Consumes [due-diligence-records](../features/due-diligence-records.md), [due-diligence-evidence](../features/due-diligence-evidence.md) and [due-diligence-decision](../features/due-diligence-decision.md); no server change and no BFF prefix. Every point as recommended. Step 4 of [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) §9 (KY4), with [the Adviser Portal part](../adviser-portal/adviser-portal-due-diligence.md) |
 | [customer-portal-advice.md](customer-portal-advice.md) | Advice (accepted and landed 2026-12-23). The third of the four portal specs of item AD6 of the advice roadmap. A nav item Advice with one read-only page of three sections, "What you told us", "Your risk profile" and "Advice you were given", and the pages of one assessment, of one advice record as it was given and of one version of the fact find. On the page of an account, one line that names the portfolio and the advice it follows, while it follows one. No server change of its own. C108–C124. Its nine points were confirmed, point 9 as decided on 2026-12-23 |
 | [customer-portal-disclosure.md](customer-portal-disclosure.md) | Disclosure (accepted and landed 2026-12-24). The third of the three portal specs for the pages of item AD7 of the advice roadmap. A fourth section of the page Advice, "What the firm told you about itself", with a row for each time the Customer was given disclosure, and a page of one line with the firm's texts as they were given, the advisory fee rates of that day, what the firm stated about the adviser and the acknowledgement. Read only, and no state is shown. No server change. C127–C139. Built after the Adviser Portal spec. Its eight points were confirmed as recommended |
+| [customer-portal-fund-units.md](customer-portal-fund-units.md) | Units of a managed fund (`review`, 2026-12-27; not a build contract). The fourth of the five portal specs of item MF6 of the managed fund roadmap. On the page of an account held on the platform: the name of the fund and its last published unit price on a holding of units, a section with the Customer's applications and redemptions, and the activity rows of an issue and a redemption of units with the Unit Confirmation. Read only. One server change: the prefixes `/dealing-funds` and `/dealing-instructions` on the BFF, for `GET`. C140–C152. Seven points wait for confirmation |
 | [../features/bff-customer-portal.md](../features/bff-customer-portal.md) | Session edge (accepted). Not a page spec |
 
 [customer-portal.md](customer-portal.md) is **accepted**. Implementation follows this file and the BFF Feature Spec. [customer-portal-advisory-fees.md](customer-portal-advisory-fees.md) is **accepted**: it owns the rows C61 to C67, to which customer-portal.md points. [customer-portal-look.md](customer-portal-look.md) is **accepted**: it owns the rows C68 to C87, to which customer-portal.md points. [customer-portal-performance.md](customer-portal-performance.md) is **accepted**: it owns the rows C89 to C98, to which customer-portal.md points. [customer-portal-due-diligence.md](customer-portal-due-diligence.md) is **accepted** and landed 2026-12-14: it owns the rows C101 to C107, to which customer-portal.md points.

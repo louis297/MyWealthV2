@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Docs index
@@ -14,6 +14,17 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-27 | [Adviser Portal — Managed funds: the management fee and the expenses](adviser-portal/adviser-portal-fund-charges.md) | review | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Managed funds: applications and redemptions](adviser-portal/adviser-portal-fund-dealing.md) | review | adviser-portal |
+| 2026-12-27 | [Adviser Portal — Managed funds: the fund, its value and its price](adviser-portal/adviser-portal-managed-funds.md) | review | adviser-portal |
+| 2026-12-27 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
+| 2026-12-27 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | review | backoffice |
+| 2026-12-27 | [Back Office](backoffice/README.md) | accepted | backoffice |
+| 2026-12-27 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | review | customer-portal |
+| 2026-12-27 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2026-12-27 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-27 | [Documentation](README.md) | draft | . |
+| 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [API design](api-design.md) | accepted | . |
 | 2026-12-26 | [Database design](database-design.md) | draft | . |
 | 2026-12-26 | [Domain model](domain-model.md) | accepted | . |
@@ -76,12 +87,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-26 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-26 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-26 | [Future plans](future-plans.md) | note | . |
 | 2026-12-26 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-26 | [Documentation](README.md) | draft | . |
 | 2026-12-26 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-26 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-25 | [ADR 0023: An Account may belong to a managed fund, and Custodial accounts fall into custody pools](adr/0023-accounts-of-a-managed-fund.md) | accepted | adr |
@@ -117,15 +125,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-24 | [Adviser Portal — Page pass](adviser-portal/adviser-portal-page-pass.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-24 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
-| 2026-12-24 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
 | 2026-12-24 | [Architecture](architecture.md) | draft | . |
 | 2026-12-24 | [Back Office — Advice settings and the risk questionnaire](backoffice/back-office-advice.md) | accepted | backoffice |
 | 2026-12-24 | [Back Office — Disclosure statement and the disclosure setting](backoffice/back-office-disclosure.md) | accepted | backoffice |
 | 2026-12-24 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-24 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-24 | [Customer Portal — Disclosure](customer-portal/customer-portal-disclosure.md) | accepted | customer-portal |
 | 2026-12-24 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-24 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-24 | [Assignments that follow advice](features/advice-assignments.md) | accepted | features |
 | 2026-12-24 | [Disclosure for advice](features/advice-disclosure.md) | accepted | features |
 | 2026-12-24 | [Review of advice: reasons to look again](features/advice-review.md) | accepted | features |
