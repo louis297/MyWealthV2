@@ -1,0 +1,103 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { formatInstant } from "@/shared/time/instant";
+import { problem } from "@/test/fees";
+import { F, fund, fundAccountId, fundName, otherFundAccountId, renderFund, tableRows, valuation } from "@/test/managedFunds";
+import { numericColumns, numericOnly } from "@/test/numeric";
+
+const day = "2026-12-23";
+const path = `${F}/valuations/${day}`;
+const base = { corporateActionId: undefined, side: "Asset", status: "Counted", fx: null };
+const nzd = {
+  ...base, kind: "Account", accountId: fundAccountId, accountName: "Example NZD", currency: "NZD", amount: 1250.5, value: 1250.5, cash: 250.5,
+  holdingsValue: 1000, valuationComplete: true, unvaluedCount: 0,
+};
+const usd = {
+  ...nzd, accountId: otherFundAccountId, accountName: "Example USD", currency: "USD", amount: 600, value: 1000, cash: 0, holdingsValue: 600,
+  valuationComplete: false, unvaluedCount: 1, fx: { rate: 1.666667, date: "2026-12-22", source: "Simulator" },
+};
+const dividend = {
+  ...base, kind: "DividendReceivable", accountId: otherFundAccountId, accountName: "Example USD", corporateActionId: "ca-1", symbol: "AAPL",
+  name: "Apple Inc.", exDay: "2026-12-20", currency: "USD", grossAmount: 100, foreignTax: 15, amount: 85, value: null, status: "NoRate",
+};
+const expense = {
+  ...base, side: "Liability", kind: "ExpensePayable", accountId: null, accountName: null, currency: "NZD", amount: 42.5, value: 42.5,
+};
+const stored = (overrides: Record<string, unknown> = {}) => ({
+  ...valuation({ date: day }), managedFundId: "x", lines: [nzd, usd, dividend, expense], valuedAt: "2026-12-25T13:02:00Z", ...overrides,
+});
+
+describe("The fund valuation of a day (adviser-portal-managed-funds FU12 to FU14)", () => {
+  it("shows the totals, and the two tables in the order of the read, with the rate of a line", async () => {
+    renderFund(path, { [path]: stored() });
+
+    expect(await screen.findByRole("heading", { level: 2, name: `Fund valuation of ${day}` })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: fundName })).toBeInTheDocument();
+    for (const figure of ["1,310,250.52 NZD", "6,250.00 NZD", "1,304,000.52 NZD"]) {
+      expect(screen.getByText(figure)).toBeInTheDocument();
+    }
+    expect(screen.getByText(`Stored ${formatInstant("2026-12-25T13:02:00Z")}`)).toBeInTheDocument();
+    const assets = screen.getByRole("table", { name: "Assets" });
+    expect(tableRows(assets)).toEqual([
+      ["What", "Currency", "Amount", "Exchange rate", "Value in NZD", "Status"],
+      ["Example NZDCash 250.50, holdings 1,000.00", "NZD", "1,250.50", "", "1,250.50", ""],
+      ["Example USDCash 0.00, holdings 600.001 holding(s) could not be valued", "USD", "600.00", "1.6666672026-12-22, Simulator", "1,000.00", ""],
+      ["Dividend not yet paidAAPL Apple Inc., ex day 2026-12-20Gross 100.00, foreign tax 15.00Corporate action", "USD", "85.00", "", "—", "No exchange rate"],
+    ]);
+    expect(numericColumns(assets)).toEqual(numericOnly(["Amount", "Exchange rate", "Value in NZD"]));
+    expect(within(assets).getByRole("link", { name: "Example USD" })).toHaveAttribute("href", `/accounts/${otherFundAccountId}/valuation?date=${day}`);
+    expect(within(assets).getByRole("link", { name: "Corporate action" })).toHaveAttribute("href", "/corporate-actions/ca-1");
+    expect(screen.getByText("Interest that the fund's bank has not paid yet is in no line.")).toBeInTheDocument();
+    expect(screen.queryByText(/^This day is incomplete/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["ApplicationsReceivable", "Asset", "Applications not yet paid in"],
+    ["RedemptionsPayable", "Liability", "Redemptions not yet paid"],
+    ["ManagementFeePayable", "Liability", "Management fee not yet paid"],
+    ["ExpensePayable", "Liability", "Expense not yet paid"],
+  ])("shows a line of the kind %s with the words of its kind, its amount and its value", async (kind, side, words) => {
+    renderFund(path, { [path]: stored({ lines: [{ ...expense, kind, side }] }) });
+
+    const table = await screen.findByRole("table", { name: side === "Asset" ? "Assets" : "Liabilities" });
+    const [, cells] = tableRows(table);
+    expect(cells[0]).toContain(words);
+    expect(cells.slice(1)).toEqual(["NZD", "42.50", "", "42.50", ""]);
+  });
+
+  it("says that a rate was too old, and that nothing is owed", async () => {
+    renderFund(path, { [path]: stored({ lines: [{ ...usd, status: "StaleRate" }] }) });
+
+    expect(await screen.findByText("The exchange rate is too old")).toBeInTheDocument();
+    expect(screen.getByText("Nothing owed on this day.")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Liabilities" })).not.toBeInTheDocument();
+  });
+
+  it("says what an incomplete day leaves out", async () => {
+    renderFund(path, { [path]: stored({ complete: false, incompleteLines: 2 }) });
+
+    expect(await screen.findByText(
+      "This day is incomplete: 2 line(s) could not be counted in full. The totals leave out what could not be counted, so they are not the net asset value of the fund. The day is not worked out again.",
+    )).toBeInTheDocument();
+  });
+
+  it.each([
+    [day, "2026-12-22", "2026-12-24"],
+    ["2026-12-24", "2026-12-23", null],
+    ["2026-09-01", null, "2026-09-02"],
+  ])("opens the days beside %s", async (date, before, after) => {
+    const at = `${F}/valuations/${date}`;
+    renderFund(at, { [F]: fund(), [at]: stored({ date }) });
+
+    await screen.findByRole("heading", { level: 2, name: `Fund valuation of ${date}` });
+    expect(screen.queryByRole("link", { name: "Day before" })?.getAttribute("href") ?? null).toBe(before && `${F}/valuations/${before}`);
+    expect(screen.queryByRole("link", { name: "Day after" })?.getAttribute("href") ?? null).toBe(after && `${F}/valuations/${after}`);
+  });
+
+  it("says that a day has no fund valuation, with the way back to the tab", async () => {
+    renderFund(path, { [path]: () => problem(404, {}) });
+
+    expect(await screen.findByText("This day is not valued.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All fund valuations" })).toHaveAttribute("href", `${F}/valuations`);
+  });
+});

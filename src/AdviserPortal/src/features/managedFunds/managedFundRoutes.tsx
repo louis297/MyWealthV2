@@ -1,5 +1,7 @@
 import type { RouteObject } from "react-router";
 import { FundOverviewTab } from "@/features/managedFunds/FundOverviewTab";
+import { FundValuationPage } from "@/features/managedFunds/FundValuationPage";
+import { FundValuationsTab } from "@/features/managedFunds/FundValuationsTab";
 import { EditManagedFundForm, NewManagedFundPage } from "@/features/managedFunds/ManagedFundFormPage";
 import { ManagedFundPage } from "@/features/managedFunds/ManagedFundPage";
 import { ManagedFundsPage } from "@/features/managedFunds/ManagedFundsPage";
@@ -21,6 +23,8 @@ export const managedFundRoutes: RouteObject = {
       element: <ManagedFundPage />,
       children: [
         { index: true, element: <FundOverviewTab /> },
+        { path: "valuations", element: <FundValuationsTab /> },
+        { path: "valuations/:date", element: <FundValuationPage /> },
         { element: <RoleGate allow={[roles.tenantAdmin]} />, children: [{ path: "edit", element: <EditManagedFundForm /> }] },
       ],
     },

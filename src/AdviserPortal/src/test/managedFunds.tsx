@@ -140,3 +140,9 @@ export const tableRows = (table: HTMLElement) =>
 
 export const requestsOf = (requests: Request[], method: string, path: string) =>
   requests.filter((request) => request.method === method && pathOf(request) === path);
+
+/** fund-valuation R25: a stored day of the fund as the list has it. */
+export const valuation = (overrides: Record<string, unknown> = {}) => ({
+  date: "2026-12-24", baseCurrency: "NZD", assets: 1310250.52, liabilities: 6250, netAssetValue: 1304000.52, complete: true, incompleteLines: 0,
+  ...overrides,
+});
