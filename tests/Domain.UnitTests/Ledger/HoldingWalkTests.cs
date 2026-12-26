@@ -109,11 +109,11 @@ public class HoldingWalkTests
     }
 
     [Test]
-    public void OnlyASellAndAStockOut_Release()
+    public void OnlyASell_AStockOut_AndACancellationOfUnits_Release()
     {
         foreach (var type in Enum.GetValues<TransactionType>())
         {
-            HoldingWalk.IsReleasing(type).ShouldBe(type is TransactionType.Sell or TransactionType.StockOut, type.ToString());
+            HoldingWalk.IsReleasing(type).ShouldBe(type is TransactionType.Sell or TransactionType.StockOut or TransactionType.UnitCancellation, type.ToString());
         }
     }
 

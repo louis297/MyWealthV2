@@ -154,6 +154,7 @@ Three invariants hold:
 | `Dividend` | allowed, on `POST /transactions/dividend` ([external-income.md](external-income.md) R21) | **refused** | Corporate actions: `Transaction.PostDividend`, source `CorporateAction` (dividends R43) |
 | `Adjustment` | **refused** | allowed through an adjustment request that a second person approves, with `transactions.adjust` (adjustment-review R16) | The approval of the request |
 | `Fee` | **refused** | **refused** | The advisory fee run: `Transaction.PostAdvisoryFee` ([advisory-fee-collection.md](advisory-fee-collection.md) R14). On an External account a fee paid elsewhere is a `TransferOut` or the fee of a trade |
+| `UnitIssue` / `UnitCancellation` | **refused** | **refused** | A dealing instruction: `Transaction.PostUnitIssue` / `PostUnitCancellation`, source `DealingInstruction` ([fund-dealing.md](fund-dealing.md) R21) |
 | `Reversal` (reverse) | allowed | allowed only for source `Manual`, and never for an `Adjustment` (transaction-source R13, rebalances R28, adjustment-review R15) | Each flow undoes its own writes |
 
 What follows from the matrix:
@@ -178,6 +179,7 @@ All are ordinary validation, under `errors.AccountId` on the create route of the
 | Custodial | `StockIn`, `StockOut` | `Securities move in or out of a Custodial account by an in-kind transfer. Request a transfer.` |
 | Custodial | `Split`, `Bonus`, `Scrip` | `Corporate actions cannot be entered by hand on a Custodial account.` |
 | Both | `Fee` | `A fee is posted by the platform.` (advisory-fee-collection R14). No create route takes `Fee`; the matrix keeps the message |
+| Both | `UnitIssue`, `UnitCancellation` | `Units of a managed fund are issued and cancelled by a dealing instruction.` (fund-dealing R21). No create route takes them; the matrix keeps the message |
 | Custodial | `Dividend` | `errors.AccountId` on `POST /transactions/dividend` ([external-income.md](external-income.md) R2): `Dividends are paid by the platform from the company's announcement.` |
 | Custodial | `InternalTransfer` to another Customer's account | `errors.ToAccountId` on `POST /transactions/transfer`: `Cash can be transferred between Custodial accounts of the same customer only.` |
 | Custodial | `InternalTransfer` with a fund account on either side | `errors.ToAccountId` on `POST /transactions/transfer`: `Cash is not transferred into or out of a fund account.` ([managed-funds.md](managed-funds.md) R26; accepted and landed 2026-12-25) |
@@ -470,4 +472,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-16 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | R4: the order of the checks on opening and reopening an account, with the end of a business relationship first. Accepted, not landed |
 | 2026-12-17 | [due-diligence-file-and-register.md](due-diligence-file-and-register.md) | The rows of 2026-12-16 above landed as written. No rule changed |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R3, R4: a fund account is `Custodial` and `Brokerage`; its open has checks of its own. R8: the leg accounts of a Transaction are also in one custody pool. §4.2 the matrix rows `InternalTransfer`, `FxConversion` and `Interest`, and §4.2.1: the two new messages. R14, R15: a fund account is not eligible. R18: the plain close of a fund account. Accepted and landed |
-| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R7, R12: the two Transaction types of a deal are outside the matrix and are booked at the platform time. Accepted, not landed |
+| 2026-12-26 | [fund-dealing.md](fund-dealing.md) | R7, R12: the two Transaction types of a deal are built without the matrix and are booked at the platform time. §4.2 the matrix row `UnitIssue` / `UnitCancellation`, refused on both modes, and §4.2.1 its message. Accepted, not landed |

@@ -414,6 +414,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     {
         base.OnModelCreating(builder);
         builder.UseOpenIddict();
+        // Fund-dealing R21: its table comes with the script of that slice.
+        builder.Ignore<TransactionUnitDealingDetail>();
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
         ApplyTenantQueryFilters(builder);
     }

@@ -170,10 +170,18 @@ public static class TaxLedger
         {
             case TransactionType.Buy:
             case TransactionType.Sell:
-                var kind = fact.Type == TransactionType.Buy ? TaxEventKind.Acquisition : TaxEventKind.Disposal;
+            case TransactionType.UnitIssue:
+            case TransactionType.UnitCancellation:
+                // Fund-dealing R21: units issued are acquired and units cancelled are disposed of. Units worth nothing are
+                // cancelled with no cash leg, so the currency is that of the holding: a unit is quoted in it.
+                var kind = fact.Type is TransactionType.Buy or TransactionType.UnitIssue ? TaxEventKind.Acquisition : TaxEventKind.Disposal;
                 foreach (var leg in legs)
                 {
-                    yield return FromLeg(fact, leg, kind) with { Trade = Trade(fact, leg.AccountId, CashLegRole.Principal) };
+                    var trade = Trade(fact, leg.AccountId, CashLegRole.Principal);
+                    yield return FromLeg(fact, leg, kind) with
+                    {
+                        Trade = trade.Currency.Length > 0 ? trade : trade with { Currency = Code(leg.CostCurrency) }
+                    };
                 }
 
                 break;

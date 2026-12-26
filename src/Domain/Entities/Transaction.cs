@@ -86,6 +86,9 @@ public class Transaction : BaseAuditableEntity
     /// <summary>Fund-dealing R21: exactly one on a <c>UnitIssue</c> and on a <c>UnitCancellation</c>.</summary>
     public TransactionUnitDealingDetail? UnitDealingDetail { get; private set; }
 
+    /// <summary>Fund-dealing R21: units of a managed fund issued or cancelled.</summary>
+    public bool IsUnitDeal => Type is TransactionType.UnitIssue or TransactionType.UnitCancellation;
+
     /// <summary>Fund-dealing R21: the refusal of a reverse of an issue or a cancellation of units.</summary>
     public const string UnitReverseMessage = "An issue or a cancellation of units is corrected by its fund.";
 
@@ -1535,8 +1538,24 @@ public class Transaction : BaseAuditableEntity
         decimal amount,
         DateTimeOffset bookedAt,
         TransactionSource source,
-        decimal currentCashSum) =>
-        throw new NotImplementedException();
+        decimal currentCashSum)
+    {
+        if (amount <= 0m)
+        {
+            throw new DomainException("An issue of units is paid for.");
+        }
+
+        if (currentCashSum - amount < 0m)
+        {
+            throw new DomainException("Cash balance cannot become negative.");
+        }
+
+        var currency = Money.Create(0m, baseCurrency).Currency;
+        return Deal(
+            TransactionType.UnitIssue, tenantId, dealing, bookedAt, source,
+            [TransactionCashLeg.Create(tenantId, accountId, -amount, currency)],
+            TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, dealing.Units, amount, currency));
+    }
 
     /// <summary>
     /// A dealt redemption (fund-dealing R16, R20, R21): a security leg of <c>−units</c> that releases cost as a <c>Sell</c>
@@ -1553,8 +1572,46 @@ public class Transaction : BaseAuditableEntity
         DateTimeOffset bookedAt,
         TransactionSource source,
         decimal currentQuantity,
-        decimal currentCost) =>
-        throw new NotImplementedException();
+        decimal currentCost)
+    {
+        if (amount < 0m)
+        {
+            throw new DomainException("A cancellation of units pays 0 or more.");
+        }
+
+        EnsureCanRelease(dealing.Units, currentQuantity);
+        var currency = Money.Create(0m, baseCurrency).Currency;
+        var released = AverageCost.Release(currentCost, dealing.Units, currentQuantity, HoldingWalk.CostDecimalPlaces);
+        return Deal(
+            TransactionType.UnitCancellation, tenantId, dealing, bookedAt, source,
+            amount == 0m ? [] : [TransactionCashLeg.Create(tenantId, accountId, amount, currency)],
+            TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, -dealing.Units, -released, currency));
+    }
+
+    private static Transaction Deal(
+        TransactionType type, int tenantId, UnitDealing dealing, DateTimeOffset bookedAt, TransactionSource source,
+        List<TransactionCashLeg> cashLegs, TransactionSecurityLeg unitLeg)
+    {
+        if (source.Kind != TransactionSourceKind.DealingInstruction)
+        {
+            throw new DomainException("Units are issued and cancelled by a dealing instruction.");
+        }
+
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = type,
+            BookedAt = bookedAt.ToUniversalTime(),
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = cashLegs,
+            SecurityLegs = [unitLeg],
+            UnitDealingDetail = TransactionUnitDealingDetail.Create(tenantId, dealing)
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     public static Transaction PostSplit(
         int tenantId,
@@ -1704,15 +1761,15 @@ public class Transaction : BaseAuditableEntity
     }
 
     /// <summary>
-    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c> or <c>StockOut</c> on one
-    /// holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
+    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c>, <c>StockOut</c> or
+    /// <c>UnitCancellation</c> on one holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
     /// </summary>
     public void RestateReleasedCost(int accountId, int instrumentId, decimal cost)
     {
         // R3: only a releasing leg whose Transaction is not reversed; a fact and a reversed pair stay as posted.
         if (!HoldingWalk.IsReleasing(Type))
         {
-            throw new DomainException("Only the cost of a Sell or a StockOut can be restated.");
+            throw new DomainException("Only the cost of a Sell, a StockOut or a UnitCancellation can be restated.");
         }
 
         if (ReversedByTransactionId is not null || ReversedBy is not null)
@@ -1761,6 +1818,11 @@ public class Transaction : BaseAuditableEntity
         if (Type == TransactionType.Adjustment)
         {
             throw new DomainException(AdjustmentReverseMessage);
+        }
+
+        if (IsUnitDeal)
+        {
+            throw new DomainException(UnitReverseMessage);
         }
 
         if (ReversedByTransactionId is not null || ReversedBy is not null)

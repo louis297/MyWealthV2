@@ -81,8 +81,10 @@ public static class HoldingWalk
     /// <summary>The scale of the cost column (holdings R13), the places posting releases with.</summary>
     public const int CostDecimalPlaces = 4;
 
-    /// <summary>R6: the security leg of a <c>Sell</c> or a <c>StockOut</c> releases cost; every other leg is a fact.</summary>
-    public static bool IsReleasing(TransactionType type) => type is TransactionType.Sell or TransactionType.StockOut;
+    /// <summary>R6: the security leg of a <c>Sell</c> or a <c>StockOut</c>, and of a <c>UnitCancellation</c> (fund-dealing
+    /// R21), releases cost; every other leg is a fact.</summary>
+    public static bool IsReleasing(TransactionType type) =>
+        type is TransactionType.Sell or TransactionType.StockOut or TransactionType.UnitCancellation;
 
     /// <summary>R5: a leg of a reversed Transaction or of a Reversal is not walked.</summary>
     public static bool IsLeftOut(HoldingLeg leg) => leg.Reversed || leg.Type == TransactionType.Reversal;
