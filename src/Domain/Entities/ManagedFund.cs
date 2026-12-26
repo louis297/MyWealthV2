@@ -65,6 +65,10 @@ public class ManagedFund : BaseAuditableEntity
     /// (fund-units R33).</summary>
     public DateOnly? PricedThrough { get; private set; }
 
+    /// <summary>The last UTC day whose dealing is done: <see cref="PricedThrough"/>, or the day before it (fund-dealing
+    /// R13).</summary>
+    public DateOnly? DealtThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 
@@ -236,6 +240,13 @@ public class ManagedFund : BaseAuditableEntity
 
         PricedThrough = day;
     }
+
+    /// <summary>Fund-dealing R13: the price of the last day that was settled has not been dealt at yet.</summary>
+    public bool WaitsForDealing => false;
+
+    /// <summary>Fund-dealing R13: the instructions of <paramref name="day"/> are dealt. Only the last day whose price is
+    /// settled, and once.</summary>
+    public void MarkDealt(DateOnly day) => throw new NotImplementedException();
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
     /// <paramref name="priceDecimals"/>.</summary>

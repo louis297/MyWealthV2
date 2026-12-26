@@ -16,6 +16,9 @@ public class UnitRegisterTests
     private static readonly DateTimeOffset At = new(2027, 2, 3, 13, 0, 0, TimeSpan.Zero);
     private static readonly Currency Nzd = Currency.Create("NZD", "New Zealand Dollar", 2);
 
+    private static readonly UnitRegisterSource Applied = new(UnitRegisterLineReason.Application, 401, 501);
+    private static readonly UnitRegisterSource Redeemed = new(UnitRegisterLineReason.Redemption, 402, 502);
+
     private readonly List<UnitRegisterLine> _lines = [];
     private readonly ManagedFund _fund = Fund();
 
@@ -39,10 +42,10 @@ public class UnitRegisterTests
     private static DepositReference Reference() => DepositReference.Generate(new FirstSymbol());
 
     private UnitRegisterLine Issue(int account, DateOnly date, decimal units, DateOnly? priced = null) =>
-        Add(UnitRegisterLine.Issue(_fund, AccountOf(account), date, units, Settings(), priced, LinesOf(account), At));
+        Add(UnitRegisterLine.Issue(_fund, AccountOf(account), date, units, Settings(), priced, LinesOf(account), Applied, At));
 
     private UnitRegisterLine Cancel(int account, DateOnly date, decimal units, DateOnly? priced = null) =>
-        Add(UnitRegisterLine.Cancel(_fund, AccountOf(account), date, units, Settings(), priced, LinesOf(account), At));
+        Add(UnitRegisterLine.Cancel(_fund, AccountOf(account), date, units, Settings(), priced, LinesOf(account), Redeemed, At));
 
     private UnitPricingSettings Settings(int unitDecimals = 4) =>
         UnitPricingSettings.First(_fund, UnitPricingTerms.Starting with { UnitDecimals = unitDecimals });
@@ -69,6 +72,37 @@ public class UnitRegisterTests
 
         var cancellation = Cancel(1, Start.AddDays(1), 250.5m);
         (cancellation.Kind, cancellation.Units, cancellation.SignedUnits).ShouldBe((UnitRegisterLineKind.Cancellation, 250.5m, -250.5m));
+    }
+
+    /// <summary>Fund-dealing R19: the reason, the instruction and the Transaction that moved the units.</summary>
+    [Test]
+    public void ALine_NamesWhatMovedItsUnits()
+    {
+        var issue = Issue(1, Start, 10m);
+        var cancellation = Cancel(1, Start, 4m);
+
+        (issue.Reason, issue.DealingInstructionId, issue.TransactionId).ShouldBe((UnitRegisterLineReason.Application, 401, 501));
+        (cancellation.Reason, cancellation.DealingInstructionId, cancellation.TransactionId)
+            .ShouldBe((UnitRegisterLineReason.Redemption, 402, 502));
+    }
+
+    /// <summary>Fund-dealing R19: an application issues and a redemption cancels, and each names its instruction.</summary>
+    [Test]
+    public void ALine_WhoseSourceDoesNotFit_IsRefused()
+    {
+        Issue(1, Start, 10m);
+
+        foreach (var source in new[] { Redeemed, Applied with { DealingInstructionId = null }, Applied with { TransactionId = 0 } })
+        {
+            Should.Throw<DomainException>(
+                () => UnitRegisterLine.Issue(_fund, AccountOf(1), Start, 1m, Settings(), null, LinesOf(1), source, At), source.ToString());
+        }
+
+        foreach (var source in new[] { Applied, Redeemed with { DealingInstructionId = null } })
+        {
+            Should.Throw<DomainException>(
+                () => UnitRegisterLine.Cancel(_fund, AccountOf(1), Start, 1m, Settings(), null, LinesOf(1), source, At), source.ToString());
+        }
     }
 
     /// <summary>R14: the figure at the end of a day, of each Account and of the fund.</summary>
@@ -110,7 +144,7 @@ public class UnitRegisterTests
 
         Should.Throw<DomainException>(() => Issue(1, Start, units));
         Should.Throw<DomainException>(() => Cancel(1, Start, units));
-        Should.Throw<DomainException>(() => UnitRegisterLine.Issue(_fund, AccountOf(1), Start, 1.5m, Settings(unitDecimals: 0), null, [], At));
+        Should.Throw<DomainException>(() => UnitRegisterLine.Issue(_fund, AccountOf(1), Start, 1.5m, Settings(unitDecimals: 0), null, [], Applied, At));
     }
 
     /// <summary>R15: not only the units at the end, but those at the end of any day.</summary>
@@ -156,7 +190,7 @@ public class UnitRegisterTests
 
         foreach (var account in new[] { AccountOf(1, CustodyMode.External), AccountOf(1, tenantId: 8), ofTheFund })
         {
-            Should.Throw<DomainException>(() => UnitRegisterLine.Issue(_fund, account, Start, 10m, Settings(), null, [], At));
+            Should.Throw<DomainException>(() => UnitRegisterLine.Issue(_fund, account, Start, 10m, Settings(), null, [], Applied, At));
         }
     }
 
@@ -165,7 +199,7 @@ public class UnitRegisterTests
     {
         var fund = ManagedFund.Open(7, "South Fund", Nzd, Start, null, null, new DateOnly(2027, 1, 20));
 
-        Should.Throw<DomainException>(() => UnitRegisterLine.Issue(fund, AccountOf(1), Start, 10m, Settings(), null, [], At));
+        Should.Throw<DomainException>(() => UnitRegisterLine.Issue(fund, AccountOf(1), Start, 10m, Settings(), null, [], Applied, At));
     }
 
     /// <summary>R18: both sides are compared, so an Account on one side only is a difference too.</summary>

@@ -16,6 +16,10 @@ public class UnitRegisterLineConfiguration : IEntityTypeConfiguration<UnitRegist
         builder.Property(line => line.PublicId).IsRequired();
         builder.Property(line => line.Date).HasColumnName("EffectiveDate").HasColumnType("date").IsRequired();
         builder.Property(line => line.Units).HasColumnType("decimal(18,8)").IsRequired();
+        // Fund-dealing R19: their columns come with the script of that slice.
+        builder.Ignore(line => line.Reason);
+        builder.Ignore(line => line.DealingInstructionId);
+        builder.Ignore(line => line.TransactionId);
         builder.HasIndex(line => line.PublicId).IsUnique();
         builder.HasIndex(line => new { line.ManagedFundId, line.Date });
         builder.HasOne<ManagedFund>()

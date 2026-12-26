@@ -3,7 +3,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// <summary>
 /// One issue or one cancellation of units of a managed fund for one Account (docs/features/fund-units.md R13–R16): the day
 /// it takes effect, the kind and the units. Never changed after it is written; a wrong line is put right by a line of the
-/// other kind. No flow writes one yet (R17).
+/// other kind. The dealing of an instruction writes one, with the Transaction that moves the same units
+/// (docs/features/fund-dealing.md R19).
 /// </summary>
 public class UnitRegisterLine
 {
@@ -31,26 +32,36 @@ public class UnitRegisterLine
 
     public DateTimeOffset RecordedAt { get; private set; }
 
+    /// <summary>Fund-dealing R19: why the units were issued or cancelled.</summary>
+    public UnitRegisterLineReason Reason { get; private set; }
+
+    /// <summary>Fund-dealing R19: the instruction that was dealt.</summary>
+    public int? DealingInstructionId { get; private set; }
+
+    /// <summary>Fund-dealing R19: the Transaction that moved the same units on the account.</summary>
+    public int TransactionId { get; private set; }
+
     /// <summary>The units the line adds to its Account: below 0 for a cancellation.</summary>
     public decimal SignedUnits => Kind == UnitRegisterLineKind.Issue ? Units : -Units;
 
     /// <summary>R13, R15, R16: units issued to <paramref name="account"/>. <paramref name="settings"/> is the row of
     /// <paramref name="date"/>, <paramref name="latestPricedDay"/> the latest pricing day of the fund that has a unit price
-    /// record, and <paramref name="accountLines"/> every line of the Account on the register of the fund.</summary>
+    /// record, <paramref name="accountLines"/> every line of the Account on the register of the fund, and
+    /// <paramref name="source"/> what moved the units (fund-dealing R19).</summary>
     public static UnitRegisterLine Issue(
         ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
-        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at) =>
-        New(UnitRegisterLineKind.Issue, fund, account, date, units, settings, latestPricedDay, accountLines, at);
+        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, UnitRegisterSource source, DateTimeOffset at) =>
+        New(UnitRegisterLineKind.Issue, fund, account, date, units, settings, latestPricedDay, accountLines, source, at);
 
     /// <summary>R13, R15, R16: units of <paramref name="account"/> cancelled; see <see cref="Issue"/>.</summary>
     public static UnitRegisterLine Cancel(
         ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
-        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at) =>
-        New(UnitRegisterLineKind.Cancellation, fund, account, date, units, settings, latestPricedDay, accountLines, at);
+        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, UnitRegisterSource source, DateTimeOffset at) =>
+        New(UnitRegisterLineKind.Cancellation, fund, account, date, units, settings, latestPricedDay, accountLines, source, at);
 
     private static UnitRegisterLine New(
         UnitRegisterLineKind kind, ManagedFund fund, Account account, DateOnly date, decimal units, UnitPricingSettings settings,
-        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, DateTimeOffset at)
+        DateOnly? latestPricedDay, IReadOnlyCollection<UnitRegisterLine> accountLines, UnitRegisterSource source, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(fund);
         ArgumentNullException.ThrowIfNull(account);
