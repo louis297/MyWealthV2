@@ -278,7 +278,9 @@ public sealed record InstrumentItem(
     string? IssuerCountry = null,
     IReadOnlyList<FifTreatmentItem>? FifTreatments = null,
     IReadOnlyList<AssetCategoryItem>? AssetCategories = null,
-    string? AssetCategoryNote = null);
+    string? AssetCategoryNote = null,
+    Guid? ManagedFundId = null,
+    string? ManagedFundName = null);
 
 /// <summary>One FIF treatment row of an instrument (instrument-tax-attributes §8.1).</summary>
 public sealed record FifTreatmentItem(int TaxYear, string Treatment, string? Note);

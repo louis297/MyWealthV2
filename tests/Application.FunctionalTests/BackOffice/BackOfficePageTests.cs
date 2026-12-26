@@ -1349,6 +1349,11 @@ public partial class BackOfficePageTests
                     2));
             }
 
+            if (tenantId == FundTenantId)
+            {
+                return Task.FromResult(new InstrumentPage([UnitInstrument(), new InstrumentItem(InstrumentId, tenantId, "VTI", "Vanguard", "USD", true, "rv1")], page, pageSize, 2));
+            }
+
             if (tenantId == OutsideTenantId)
             {
                 return Task.FromResult(new InstrumentPage(
@@ -1396,6 +1401,11 @@ public partial class BackOfficePageTests
             if (id == SecondInstrumentId)
             {
                 return Task.FromResult(new InstrumentItem(id, TenantId, "CASH", "Cash", "NZD", false, "rv2"));
+            }
+
+            if (id == UnitInstrumentId)
+            {
+                return Task.FromResult(UnitInstrument());
             }
 
             if (id == MarketInstrumentId)

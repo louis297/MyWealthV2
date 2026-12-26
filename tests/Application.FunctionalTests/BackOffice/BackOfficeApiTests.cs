@@ -1310,6 +1310,21 @@ public class BackOfficeApiTests
         leg.CostAfter.ShouldBe(-520m);
     }
 
+    /// <summary>Back-office-managed-funds BO-F12.</summary>
+    [Test]
+    public async Task Instrument_ReadsTheFundOfAUnit()
+    {
+        var id = Guid.Parse("33333333-ffff-3333-3333-333333333333");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, InstrumentJson(id).Replace(
+            "\"isActive\":true", $"\"isActive\":true,\"managedFundId\":\"{ManagedFundId}\",\"managedFundName\":\"North Balanced Fund\""));
+
+        var unit = await Create(api).GetInstrumentAsync(id);
+
+        unit.ManagedFundId.ShouldBe(ManagedFundId);
+        unit.ManagedFundName.ShouldBe("North Balanced Fund");
+    }
+
     /// <summary>Back-office-managed-funds BO-F11.</summary>
     [Test]
     public async Task LedgerCheck_ReadsTheUnitRegisters()

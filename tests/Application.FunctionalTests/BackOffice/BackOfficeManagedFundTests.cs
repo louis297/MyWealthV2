@@ -104,6 +104,41 @@ public partial class BackOfficePageTests
         one.ShouldContain("Account E5 only");
     }
 
+    /// <summary>BO-F12: the list names the fund where a row shows the market data connection.</summary>
+    [Test]
+    public async Task Instruments_ShowTheFundOfAUnit()
+    {
+        var body = await GetAsync($"/instruments?tenantId={FundTenantId}");
+
+        Regex.Matches(body, "Unit of ").Count.ShouldBe(1);
+        var mark = body.IndexOf("Unit of North Balanced Fund<", StringComparison.Ordinal);
+        mark.ShouldBeGreaterThan(body.IndexOf(">NBF<", StringComparison.Ordinal));
+        mark.ShouldBeLessThan(body.IndexOf(">VTI<", StringComparison.Ordinal));
+        body.ShouldNotContain("Prices from");
+    }
+
+    /// <summary>BO-F12: the page of a unit says where its price comes from and has none of the writes that the server refuses.
+    /// The tax attributes and the asset categories stay.</summary>
+    [Test]
+    public async Task InstrumentDetail_OfAUnit_NamesItsFund_AndHasNoChangeDisableOrEnable()
+    {
+        var unit = await GetAsync($"/instruments/{UnitInstrumentId}");
+        var share = await GetAsync($"/instruments/{InstrumentId}");
+
+        unit.ShouldContain(
+            "Unit of North Balanced Fund. The platform works out its price for each pricing day of the fund; no market data connection is asked for it.");
+        unit.ShouldNotContain("Prices from");
+        Regex.IsMatch(unit, ">Name</[^>]+>\\s*<[^>]+>North Balanced Fund<").ShouldBeTrue("the name, as text");
+        ButtonLabels(unit).ShouldBe(["Add tax year", "Save tax attributes", "Add category", "Save asset categories"]);
+        unit.ShouldNotContain("value=\"NBF\"");
+        ButtonLabels(share).ShouldBe(["Save", "Add tax year", "Save tax attributes", "Add category", "Save asset categories", "Disable"]);
+        share.ShouldNotContain("Unit of");
+    }
+
+    /// <summary>The labels of the text buttons of a page, in their order.</summary>
+    private static List<string> ButtonLabels(string body) =>
+        Regex.Matches(body, "<button[^>]*><span class=\"mud-button-label\">([^<]*)<").Select(match => match.Groups[1].Value).ToList();
+
     /// <summary>The markup of one component of the host, with entities decoded.</summary>
     private async Task<string> RenderAsync<TComponent>(IDictionary<string, object?> parameters)
         where TComponent : IComponent
@@ -116,6 +151,10 @@ public partial class BackOfficePageTests
 
     private sealed partial class StubApi
     {
+        private static InstrumentItem UnitInstrument() =>
+            new(UnitInstrumentId, FundTenantId, "NBF", "North Balanced Fund", "NZD", true, "rv1",
+                ManagedFundId: BalancedFundId, ManagedFundName: "North Balanced Fund");
+
         /// <summary>A check in which only the register of a fund differs.</summary>
         private static LedgerCheckItem RegisterCheck(Guid? accountId, DateTimeOffset readAt) =>
             new(RegisterTenantId, accountId, readAt, new LedgerCheckCounts(3, 2, 1), false, [], [],
