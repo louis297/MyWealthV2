@@ -102,4 +102,16 @@ public class UnitPriceRulesTests
         Reasons(null, 5.0000m, complete: false, differs: true, basis: UnitPriceBasis.Launch)
             .ShouldBe(UnitPriceHoldReasons.RegisterDiffers);
     }
+
+    /// <summary>Fund-dealing R33: value that belongs to nobody, on a day somebody comes in.</summary>
+    [Test]
+    public void ValueWithoutUnits_HoldsTheLaunchPrice_AndNoOther()
+    {
+        UnitPriceRules.HoldReasons(UnitPriceBasis.Launch, true, null, null, 5m, registerDiffers: false, valueWithoutUnits: true)
+            .ShouldBe(UnitPriceHoldReasons.ValueWithoutUnits);
+        UnitPriceRules.HoldReasons(UnitPriceBasis.Launch, true, null, null, 5m, registerDiffers: true, valueWithoutUnits: true)
+            .ShouldBe(UnitPriceHoldReasons.ValueWithoutUnits | UnitPriceHoldReasons.RegisterDiffers);
+        UnitPriceRules.HoldReasons(UnitPriceBasis.NetAssetValue, true, 1m, 1m, 5m, registerDiffers: false, valueWithoutUnits: true)
+            .ShouldBe(UnitPriceHoldReasons.None);
+    }
 }

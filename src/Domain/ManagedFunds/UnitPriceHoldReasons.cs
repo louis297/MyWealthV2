@@ -1,6 +1,6 @@
 namespace MyWealthV2.Domain.ManagedFunds;
 
-/// <summary>What holds a unit price back (docs/features/fund-units.md R23). Every reason that applies is stored.</summary>
+/// <summary>What holds a unit price back (docs/features/fund-units.md R23; docs/features/fund-dealing.md R33). Every reason that applies is stored.</summary>
 [Flags]
 public enum UnitPriceHoldReasons
 {
@@ -16,5 +16,8 @@ public enum UnitPriceHoldReasons
     PriceMove = 4,
 
     /// <summary>The unit register does not agree with the holdings of the unit.</summary>
-    RegisterDiffers = 8
+    RegisterDiffers = 8,
+
+    /// <summary>The fund has value and no unit on issue, and an application waits for the price of the day.</summary>
+    ValueWithoutUnits = 16
 }

@@ -110,6 +110,10 @@ public class FundValuationLine
     /// <summary>The entitlement a <see cref="FundValuationLineKind.DividendReceivable"/> line read.</summary>
     public long? CorporateActionEntitlementId { get; private set; }
 
+    /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/> or a
+    /// <see cref="FundValuationLineKind.RedemptionsPayable"/> line read.</summary>
+    public int? DealingSettlementId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }
@@ -156,6 +160,11 @@ public class FundValuationLine
         line.CorporateActionEntitlementId = entitlement.Id;
         return line;
     }
+
+    /// <summary>Fund-dealing R32: the line of a settlement whose money is not booked on the account of the fund in its base
+    /// currency, <paramref name="accountId"/>.</summary>
+    public static FundValuationLine ForSettlement(DealingSettlement settlement, int accountId, FundLineFold fold) =>
+        throw new NotImplementedException();
 
     private static FundValuationLine New(
         int tenantId, FundValuationLineKind kind, int accountId, string currency, decimal amount, FundLineFold fold)

@@ -308,4 +308,37 @@ public class UnitPriceTests
     private static void ShouldHaveNoStatedValue(UnitPrice price) =>
         (price.StatedNetAssetValue, price.StatedPrice, price.StatedReason, price.StatedByUserId, price.StatedAt)
         .ShouldBe((null, null, null, null, null));
+
+    /// <summary>Fund-dealing R33: released at the launch price or passed over, and no value is stated.</summary>
+    [Test]
+    public void AFundWithValueAndNoUnit_IsHeld_OnlyWhenAnApplicationWaits()
+    {
+        UnitPrice Launch(decimal netAssetValue, bool applicationsWait) =>
+            UnitPrice.WorkOut(Fund, Valuation(1, netAssetValue, true), 0m, Settings, null, false, At, applicationsWait);
+
+        Launch(1_000m, applicationsWait: false).Status.ShouldBe(UnitPriceStatus.Published);
+        Launch(0m, applicationsWait: true).Status.ShouldBe(UnitPriceStatus.Published);
+        var held = Launch(1_000m, applicationsWait: true);
+        (held.Status, held.HoldReasons).ShouldBe((UnitPriceStatus.Held, UnitPriceHoldReasons.ValueWithoutUnits));
+        held.Allowed.ShouldBe([UnitPriceWayOut.Release, UnitPriceWayOut.PassOver]);
+
+        held.Release(Fund, "Checked", Alex, Later);
+
+        (held.Status, held.Price).ShouldBe((UnitPriceStatus.Published, Fund.LaunchPrice));
+    }
+
+    /// <summary>Fund-dealing R33: every unit was redeemed and the fund still owes the money, so who comes in would owe it.</summary>
+    [Test]
+    public void AFundThatOwesMoreThanItHolds_AndHasNoUnit_IsHeldToo()
+    {
+        var owed = DealingSettlement.ForRedemptions(Fund, February(1), 1m, null, null);
+        var valuation = FundValuation.From(
+            Fund, February(2),
+            [FundValuationLine.ForSettlement(owed, 7, new FundLineFold(FundValuationLineStatus.Counted, null, 1m))], 21, At);
+        valuation.NetAssetValue.ShouldBe(-1m);
+
+        var held = UnitPrice.WorkOut(Fund, valuation, 0m, Settings, null, false, At, applicationsWait: true);
+
+        (held.Status, held.HoldReasons).ShouldBe((UnitPriceStatus.Held, UnitPriceHoldReasons.ValueWithoutUnits));
+    }
 }

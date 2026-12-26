@@ -232,6 +232,21 @@ public class DealingSettlementTests
         Should.Throw<DomainException>(() => OutgoingPayment.ForDealingSettlement(Saved(Redemptions()), OfFund()));
     }
 
+    /// <summary>R32: an asset until the fund has the money, or a liability until it has paid it.</summary>
+    [Test]
+    public void ItsLineOfAFundValuation_IsWhatTheFundIsOwed_OrOwes()
+    {
+        var fold = FundValuationRules.Fold(10_000m, "NZD", "NZD", 2, null, Tuesday);
+        var receivable = FundValuationLine.ForSettlement(Saved(Applications()), 12, fold);
+        var payable = FundValuationLine.ForSettlement(
+            Saved(Redemptions()), 12, FundValuationRules.Fold(13_395.06m, "NZD", "NZD", 2, null, Tuesday));
+
+        (receivable.Kind, receivable.Side, receivable.AccountId, receivable.DealingSettlementId, receivable.Currency, receivable.Value)
+            .ShouldBe((FundValuationLineKind.ApplicationsReceivable, FundValuationLineSide.Asset, 12, 60, "NZD", 10_000m));
+        (payable.Kind, payable.Side, payable.Amount, payable.Value, payable.StoredValuationId, payable.CorporateActionEntitlementId)
+            .ShouldBe((FundValuationLineKind.RedemptionsPayable, FundValuationLineSide.Liability, 13_395.06m, 13_395.06m, null, null));
+    }
+
     private static DealingSettlement Saved(DealingSettlement settlement)
     {
         settlement.Id = 60;

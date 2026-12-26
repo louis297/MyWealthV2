@@ -20,14 +20,15 @@ public static class UnitPriceRules
         Math.Abs(price - previous) * 100m > limitPercent * previous;
 
     /// <summary>R23: every reason that holds the price back. On the basis <see cref="UnitPriceBasis.Launch"/> only the register
-    /// is asked, because nothing was worked out.</summary>
+    /// and <paramref name="valueWithoutUnits"/> are asked, because nothing was worked out.</summary>
     public static UnitPriceHoldReasons HoldReasons(
         UnitPriceBasis basis,
         bool valuationComplete,
         decimal? workedOutPrice,
         decimal? previousPrice,
         decimal moveLimitPercent,
-        bool registerDiffers)
+        bool registerDiffers,
+        bool valueWithoutUnits = false)
     {
         var reasons = registerDiffers ? UnitPriceHoldReasons.RegisterDiffers : UnitPriceHoldReasons.None;
         if (basis == UnitPriceBasis.Launch)
