@@ -17,6 +17,9 @@ const grid = () => Object.fromEntries([...document.querySelectorAll("dt")].map((
 const inDialog = () => within(screen.getByRole("dialog"));
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const confirm = (name: string) => fireEvent.click(inDialog().getByRole("button", { name }));
+/** The header of the fund has an "Edit" of its own. */
+const editLinks = () =>
+  screen.queryAllByRole("link", { name: "Edit" }).map((link) => link.getAttribute("href")).filter((href) => href?.includes("/expenses/"));
 const actions = () => screen.queryAllByRole("button").map((button) => button.textContent).filter((name) => /Approve|Remove|Stop|Pay/.test(name ?? ""));
 
 describe("The page of an expense (adviser-portal-fund-charges FC7)", () => {
@@ -62,7 +65,7 @@ describe("The page of an expense (adviser-portal-fund-charges FC7)", () => {
 
     await heading();
     expect(actions()).toEqual([]);
-    expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(editLinks()).toEqual([]);
   });
 });
 
@@ -70,7 +73,7 @@ describe("A proposed expense (adviser-portal-fund-charges FC8)", () => {
   it("is approved by another person, after a dialog with the amount of a day", async () => {
     let approved = false;
     const { requests } = show({}, {
-      [call]: () => json(approved ? expense({ from: "2099-10-01" }) : proposed()),
+      [call]: () => json(approved ? expense({ from: "2099-10-01", accruedAmount: 0, paidAmount: 0, payableAmount: 0 }) : proposed()),
       [`POST ${call}/approve`]: () => {
         approved = true;
         return noContent();
@@ -78,7 +81,7 @@ describe("A proposed expense (adviser-portal-fund-charges FC8)", () => {
     });
 
     expect(await heading()).toHaveTextContent("Proposed, waits for a second person");
-    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", `${path}/edit`);
+    expect(editLinks()).toEqual([`${path}/edit`]);
     expect(actions()).toEqual(["Remove", "Approve"]);
     press("Approve");
     const dialog = screen.getByRole("dialog", { name: "Approve this expense?" });

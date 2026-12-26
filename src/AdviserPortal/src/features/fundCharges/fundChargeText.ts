@@ -1,3 +1,4 @@
+import type { FundExpense } from "@/features/fundCharges/fundChargesApi";
 import { formatAmount } from "@/shared/format/money";
 
 // adviser-portal-fund-charges "Amounts and words". Every figure is a field of a read: nothing is added or rounded here.
@@ -26,3 +27,9 @@ export const paymentFailureWords: Record<string, string> = {
 /** What a payment or an accrual is of: "Management fee", or the name of the expense. */
 export const chargeName = (item: { kind: string; fundExpenseName: string | null }) =>
   item.kind === "ManagementFee" ? "Management fee" : (item.fundExpenseName ?? "Expense");
+
+export const expenseStatusWords: Record<string, string> = { Proposed: "Proposed, waits for a second person", Approved: "Approved" };
+
+/** The days an expense accrues for. A stop keeps the first last day in `to`. */
+export const expenseDays = ({ from, to, lastDay, stopped }: Pick<FundExpense, "from" | "to" | "lastDay" | "stopped">) =>
+  stopped ? `${from} to ${lastDay}, of ${to}` : `${from} to ${to}`;
