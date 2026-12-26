@@ -7,6 +7,7 @@ using MyWealthV2.Application.Reports.DueDiligenceRegister;
 using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.FeeIncome;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
@@ -53,6 +54,10 @@ public static class ReportServices
         services.AddScoped<IReportRequests, CustomerTradeConfirmationReportRequests>();
         services.AddScoped<IReportGenerator, CustomerTradeConfirmationReportGenerator>();
         services.AddScoped<TradeConfirmationSourceReader>();
+
+        services.AddScoped<IReportRequests, CustomerUnitConfirmationReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerUnitConfirmationReportGenerator>();
+        services.AddScoped<UnitConfirmationSourceReader>();
 
         services.AddScoped<IReportRequests, FundsUnderManagementReportRequests>();
         services.AddScoped<IReportGenerator, FundsUnderManagementReportGenerator>();

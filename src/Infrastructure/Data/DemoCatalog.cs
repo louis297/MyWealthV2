@@ -44,11 +44,14 @@ public static class DemoCatalog
     /// <summary>Advice-document R1, R38: the thirteenth catalog report.</summary>
     public const string CustomerAdviceDocumentReportCode = "customer-advice-document";
 
+    /// <summary>Fund-dealing R37: the fourteenth catalog report.</summary>
+    public const string CustomerUnitConfirmationReportCode = "customer-unit-confirmation";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode,
             FeeIncomeReportCode, CustodianReconciliationReportCode, DueDiligenceRegisterReportCode,
-            CustomerAdviceDocumentReportCode];
+            CustomerAdviceDocumentReportCode, CustomerUnitConfirmationReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(

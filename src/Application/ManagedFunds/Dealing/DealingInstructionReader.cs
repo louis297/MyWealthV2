@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
@@ -54,6 +55,7 @@ internal static class DealingInstructionReader
             Settled = row.Status == DealingInstructionStatus.Dealt && (row.Amount == 0m || settlement?.ReceivedAt is not null),
             TransactionId = transactionId,
             DealingSettlementId = customerView ? null : settlement?.PublicId,
+            Documents = (await UnitDocuments.ForInstructionsAsync(db, [row.PublicId], cancellationToken))[row.PublicId],
             CancelledBy = customerView || row.CancelledByUserId is not { } cancelledBy ? null : people[cancelledBy]
         };
     }

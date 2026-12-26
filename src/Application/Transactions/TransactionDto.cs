@@ -130,8 +130,22 @@ public sealed record TransactionUnitDealingDto(
     decimal UnitPrice,
     decimal Units)
 {
-    /// <summary>Fund-dealing R40: the Unit Confirmation of the deal.</summary>
+    /// <summary>Fund-dealing R40: the Unit Confirmation of the deal; none is looked up for a report.</summary>
     public UnitDocumentsDto Documents { get; init; } = new(null);
+
+    /// <summary>Fund-dealing R40: each deal with the documents of its instruction.</summary>
+    public static async Task<IReadOnlyDictionary<int, TransactionUnitDealingDto>> WithDocumentsAsync(
+        IApplicationDbContext db, IReadOnlyDictionary<int, TransactionUnitDealingDto> deals, CancellationToken cancellationToken)
+    {
+        if (deals.Count == 0)
+        {
+            return deals;
+        }
+
+        var documents = await UnitDocuments.ForInstructionsAsync(
+            db, deals.Values.Select(deal => deal.DealingInstructionId).ToList(), cancellationToken);
+        return deals.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.DealingInstructionId] });
+    }
 }
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>

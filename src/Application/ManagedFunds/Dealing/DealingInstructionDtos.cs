@@ -133,7 +133,7 @@ public sealed class DealingInstructionDetailDto : DealingInstructionDto
 
     /// <summary>R40: the Unit Confirmation of the deal.</summary>
     [JsonPropertyOrder(1)]
-    public UnitDocumentsDto Documents { get; init; } = new(null);
+    public required UnitDocumentsDto Documents { get; init; }
 
     [JsonPropertyOrder(2)]
     public string RowVersion { get; }
