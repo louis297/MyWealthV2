@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
+import { DealingInstructionsSection } from "@/features/accounts/DealingInstructionsSection";
 import { UnitHoldingLines } from "@/features/accounts/UnitHoldingLines";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
@@ -554,6 +555,7 @@ export function AccountDetailPage() {
           </Muted>
         ) : null}
       </Section>
+      {custodial ? <DealingInstructionsSection accountId={id} /> : null}
       {custodial && shownOrders.length > 0 ? (
         <Section title="Orders">
           <Card className="gap-0 py-0">

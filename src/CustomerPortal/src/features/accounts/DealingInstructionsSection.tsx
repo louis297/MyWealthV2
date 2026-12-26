@@ -1,0 +1,69 @@
+import { Muted, Section } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { type DealingInstruction, useGetAccountDealingInstructionsQuery } from "@/features/accounts/accountsApi";
+import { formatUnits } from "@/features/accounts/unitFormat";
+import { formatMoney } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
+
+const title = "Applications and redemptions";
+
+/** What was asked for: money for an application; units, money or all the units for a redemption. */
+function askedFor({ form, requestedAmount, requestedUnits, currency }: DealingInstruction) {
+  if (form === "All") {
+    return "All your units";
+  }
+  return form === "Units" ? `${formatUnits(requestedUnits ?? 0)} units` : formatMoney(requestedAmount ?? 0, currency);
+}
+
+/** customer-portal-fund-units C144 to C147: the Customer's applications for units and redemptions on an account held on the
+ * platform. Nothing is drawn when there are none, or when the read failed (C151). */
+export function DealingInstructionsSection({ accountId }: { accountId: string }) {
+  const { data } = useGetAccountDealingInstructionsQuery(accountId);
+  if (!data?.items.length) {
+    return null;
+  }
+
+  return (
+    <Section title={title}>
+      <Muted>
+        Your adviser enters these for you. Each gets the unit price of its pricing day, which is worked out after that day, so it
+        is not known when the instruction is entered.
+      </Muted>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label={title}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Entered</TableHead>
+                <TableHead>What</TableHead>
+                <TableHead>Asked for</TableHead>
+                <TableHead>Pricing day</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Result</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{formatInstant(item.enteredAt).slice(0, 10)}</TableCell>
+                  <TableCell>
+                    {item.kind}
+                    <p className="text-muted-foreground text-xs">{`${item.managedFundName} (${item.symbol})`}</p>
+                  </TableCell>
+                  <TableCell>{askedFor(item)}</TableCell>
+                  <TableCell>{item.pricingDay}</TableCell>
+                  <TableCell>{item.status}</TableCell>
+                  <TableCell />
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      {data.totalCount > 20 ? (
+        <Muted>The newest 20 are shown. Every one that was carried out is in the activity below.</Muted>
+      ) : null}
+    </Section>
+  );
+}

@@ -399,6 +399,10 @@ export const accountsApi = api.injectEndpoints({
     getDealingFunds: builder.query<PagedList<DealingFund>, void>({
       query: () => "/dealing-funds?pageSize=100",
     }),
+    /** customer-portal-fund-units C144: the newest 20 applications and redemptions on one account. */
+    getAccountDealingInstructions: builder.query<PagedList<DealingInstruction>, string>({
+      query: (accountId) => `/dealing-instructions?accountId=${encodeURIComponent(accountId)}&pageSize=20`,
+    }),
     getActivity: builder.query<PagedList<Activity>, string>({
       query: (id) => `/transactions?accountId=${encodeURIComponent(id)}&page=1&pageSize=20`,
       providesTags: ["Transaction"],
@@ -421,6 +425,7 @@ export const {
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
   useGetDealingFundsQuery,
+  useGetAccountDealingInstructionsQuery,
   useGetActivityQuery,
   useGetAdvisoryFeeScheduleQuery,
   useGetAdvisoryFeeChargesQuery,
