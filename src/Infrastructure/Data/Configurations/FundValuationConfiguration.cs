@@ -62,6 +62,8 @@ public class FundValuationLineConfiguration : IEntityTypeConfiguration<FundValua
         builder.Property(line => line.FxDate).HasColumnType("date");
         builder.Property(line => line.FxSource).HasMaxLength(50);
         builder.Property(line => line.Value).HasColumnType("decimal(18,4)");
+        // The column comes with the script of fund-charges.
+        builder.Ignore(line => line.FundExpenseId);
         builder.HasIndex(line => new { line.FundValuationId, line.StoredValuationId })
             .IsUnique()
             .HasFilter("[StoredValuationId] IS NOT NULL");

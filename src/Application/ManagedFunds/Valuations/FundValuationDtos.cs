@@ -35,9 +35,13 @@ public sealed class FundValuationLineDto
 
     public required string Side { get; init; }
 
-    public required Guid AccountId { get; init; }
+    /// <summary>The fund account of the line; <c>null</c> on a charge of the fund, which is on no account (fund-charges
+    /// R40).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required Guid? AccountId { get; init; }
 
-    public required string AccountName { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required string? AccountName { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? CorporateActionId { get; init; }

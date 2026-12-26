@@ -143,6 +143,55 @@ public class FundValuationTests
     public void AnEntitlementThatIsNoDividend_HasNoAmount() =>
         Should.Throw<DomainException>(() => FundValuationRules.DividendAmount(CorporateActionEntitlement.Create(Tenant, 5, UsdAccount)));
 
+    /// <summary>Fund-charges R13: what the charges of the day are worked out on, before their own lines exist.</summary>
+    [Test]
+    public void TheAssetsOfLines_AreTheCountedAssets_WithNoLiabilityTakenOff()
+    {
+        var day = February(3);
+        List<FundValuationLine> lines =
+        [
+            Account(day, NzdAccount, "NZD", 606_000.00m, null),
+            Account(day, UsdAccount, "USD", 249_300.00m, null),
+            FundValuationLine.ForManagementFee(Fund, 59.97m)!
+        ];
+
+        FundValuation.AssetsOf(lines).ShouldBe(606_000.00m);
+        FundValuation.AssetsOf(lines).ShouldBe(FundValuation.From(Fund, day, lines, Run, At).Assets);
+        FundValuation.AssetsOf([]).ShouldBe(0m);
+    }
+
+    /// <summary>Fund-charges R18, R19 and the row of 04-02 of its §1.1: two liabilities in the base currency, on no
+    /// account.</summary>
+    [Test]
+    public void TheChargesPayable_AreLiabilities_OnNoAccount_AndLowerTheNetAssetValue()
+    {
+        var day = new DateOnly(2027, 4, 2);
+        var expense = FundChargeFixtures.Expense(fund: Fund);
+        var fee = FundValuationLine.ForManagementFee(Fund, 59.97m)!;
+        var cost = FundValuationLine.ForExpense(expense, 660.00m)!;
+
+        var valuation = FundValuation.From(Fund, day, [Account(day, NzdAccount, "NZD", 1_094_069.76m, null), fee, cost], Run, At);
+
+        (valuation.Assets, valuation.Liabilities, valuation.NetAssetValue, valuation.Complete).ShouldBe((1_094_069.76m, 719.97m, 1_093_349.79m, true));
+        (fee.Kind, fee.Side, fee.AccountId, fee.FundExpenseId).ShouldBe((FundValuationLineKind.ManagementFeePayable, FundValuationLineSide.Liability, null, null));
+        (cost.Kind, cost.Side, cost.AccountId, cost.FundExpenseId)
+            .ShouldBe((FundValuationLineKind.ExpensePayable, FundValuationLineSide.Liability, null, expense.Id));
+        new[] { fee, cost }.Select(line => (line.TenantId, line.Currency, line.Amount, line.Value, line.Status, line.FxRate)).ShouldBe(
+        [
+            (Tenant, "NZD", 59.97m, 59.97m, FundValuationLineStatus.Counted, null),
+            (Tenant, "NZD", 660.00m, 660.00m, FundValuationLineStatus.Counted, null)
+        ]);
+    }
+
+    [Test]
+    public void AChargeWithNothingPayable_HasNoLine_AndOneBelowZeroIsRefused()
+    {
+        FundValuationLine.ForManagementFee(Fund, 0m).ShouldBeNull();
+        FundValuationLine.ForExpense(FundChargeFixtures.Expense(fund: Fund), 0m).ShouldBeNull();
+        Should.Throw<DomainException>(() => FundValuationLine.ForManagementFee(Fund, -0.01m));
+        Should.Throw<DomainException>(() => FundValuationLine.ForExpense(FundChargeFixtures.Expense(fund: Fund), -0.01m));
+    }
+
     [Test]
     public void ALineBelowZero_OrOfAnotherTenant_IsRefused()
     {

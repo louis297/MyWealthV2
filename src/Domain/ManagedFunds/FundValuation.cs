@@ -77,6 +77,10 @@ public class FundValuation
         return valuation;
     }
 
+    /// <summary>Fund-charges R13: the assets of <paramref name="lines"/>, which the charges of the day are worked out on before
+    /// their own lines exist.</summary>
+    public static decimal AssetsOf(IEnumerable<FundValuationLine> lines) => throw new NotImplementedException();
+
     private static decimal Total(IEnumerable<FundValuationLine> lines, FundValuationLineSide side) =>
         lines.Where(line => line.Side == side && line.Status == FundValuationLineStatus.Counted).Sum(line => line.Value!.Value);
 }
@@ -101,8 +105,9 @@ public class FundValuationLine
 
     public FundValuationLineKind Kind { get; private set; }
 
-    /// <summary>The fund account the line is about.</summary>
-    public int AccountId { get; private set; }
+    /// <summary>The fund account the line is about; none for a charge of the fund, which is on no account until it is paid
+    /// (fund-charges R19).</summary>
+    public int? AccountId { get; private set; }
 
     /// <summary>The stored valuation an <see cref="FundValuationLineKind.Account"/> line read.</summary>
     public long? StoredValuationId { get; private set; }
@@ -113,6 +118,9 @@ public class FundValuationLine
     /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/> or a
     /// <see cref="FundValuationLineKind.RedemptionsPayable"/> line read.</summary>
     public int? DealingSettlementId { get; private set; }
+
+    /// <summary>The expense of an <see cref="FundValuationLineKind.ExpensePayable"/> line.</summary>
+    public int? FundExpenseId { get; private set; }
 
     public string Currency { get; private set; } = string.Empty;
 
@@ -178,8 +186,16 @@ public class FundValuationLine
         return line;
     }
 
+    /// <summary>Fund-charges R18, R19: the management fee that <paramref name="fund"/> has accrued and not paid,
+    /// <paramref name="payable"/>, in its base currency. <c>null</c> when it is 0.</summary>
+    public static FundValuationLine? ForManagementFee(ManagedFund fund, decimal payable) => throw new NotImplementedException();
+
+    /// <summary>Fund-charges R18, R19: what <paramref name="expense"/> has accrued and not been paid; see
+    /// <see cref="ForManagementFee"/>.</summary>
+    public static FundValuationLine? ForExpense(FundExpense expense, decimal payable) => throw new NotImplementedException();
+
     private static FundValuationLine New(
-        int tenantId, FundValuationLineKind kind, int accountId, string currency, decimal amount, FundLineFold fold)
+        int tenantId, FundValuationLineKind kind, int? accountId, string currency, decimal amount, FundLineFold fold)
     {
         ArgumentNullException.ThrowIfNull(fold);
         if (amount < 0m)

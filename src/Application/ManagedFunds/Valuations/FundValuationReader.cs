@@ -28,7 +28,7 @@ internal static class FundValuationReader
     public static async Task<FundValuationDto> ItemAsync(
         IApplicationDbContext db, ManagedFund fund, FundValuation stored, CancellationToken cancellationToken)
     {
-        var accountIds = stored.Lines.Select(line => line.AccountId).Distinct().ToList();
+        var accountIds = stored.Lines.Where(line => line.AccountId != null).Select(line => line.AccountId!.Value).Distinct().ToList();
         var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
             .Where(account => account.TenantId == fund.TenantId && accountIds.Contains(account.Id))
             .Select(account => new { account.Id, account.PublicId, account.Name })
@@ -67,7 +67,7 @@ internal static class FundValuationReader
         var lines = stored.Lines
             .Select(line =>
             {
-                var account = accounts[line.AccountId];
+                var account = line.AccountId is { } accountId ? accounts[accountId] : null;
                 var valuation = line.StoredValuationId is { } valuationId ? valuations[valuationId] : null;
                 var dividend = line.CorporateActionEntitlementId is { } entitlementId ? dividends[entitlementId] : null;
                 var settlement = line.DealingSettlementId is { } settlementId ? settlements[settlementId] : null;
@@ -75,8 +75,8 @@ internal static class FundValuationReader
                 {
                     Kind = line.Kind.ToString(),
                     Side = line.Side.ToString(),
-                    AccountId = account.PublicId,
-                    AccountName = account.Name,
+                    AccountId = account?.PublicId,
+                    AccountName = account?.Name,
                     CorporateActionId = dividend?.Action.PublicId,
                     InstrumentId = dividend?.InstrumentId,
                     Symbol = dividend?.Symbol,

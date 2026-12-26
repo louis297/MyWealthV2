@@ -1,7 +1,7 @@
 namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>What a line of a fund valuation counts (docs/features/fund-valuation.md R8, R11; docs/features/fund-dealing.md
-/// R32).</summary>
+/// R32; docs/features/fund-charges.md R19).</summary>
 public enum FundValuationLineKind
 {
     Account = 0,
@@ -11,5 +11,11 @@ public enum FundValuationLineKind
     ApplicationsReceivable = 2,
 
     /// <summary>The money of redemptions that were dealt and has not left the fund account; a liability.</summary>
-    RedemptionsPayable = 3
+    RedemptionsPayable = 3,
+
+    /// <summary>The management fee that accrued and has not left the fund account; a liability with no account.</summary>
+    ManagementFeePayable = 4,
+
+    /// <summary>What one fund expense accrued and has not left the fund account; a liability with no account.</summary>
+    ExpensePayable = 5
 }
