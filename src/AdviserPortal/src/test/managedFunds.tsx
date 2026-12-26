@@ -1,4 +1,8 @@
-import { json } from "@/test/fees";
+import { within } from "@testing-library/react";
+import { expect } from "vitest";
+import { managedFundRoutes } from "@/features/managedFunds/managedFundRoutes";
+import type { CurrentUser } from "@/features/session/sessionSlice";
+import { feeUser, json, renderFees, stubBrowser } from "@/test/fees";
 
 /** The fund that the tests of a row of a managed fund read (adviser-portal-managed-funds FU33 to FU41). */
 export const fundId = "f0f0f0f0-0000-0000-0000-000000000001";
@@ -87,3 +91,52 @@ export function fund(overrides: Record<string, unknown> = {}) {
 export const page = (items: unknown[], totalCount = items.length) => json({ items, page: 1, pageSize: 20, totalCount });
 
 export const pathOf = (request: Request) => new URL(request.url).pathname.replace(/^\/api/, "");
+
+export const forbidden = { path: "/forbidden", element: <p>Forbidden page</p> };
+
+/** The base of the calls and of the routes of the fund. */
+export const F = `/managed-funds/${fundId}`;
+
+type Answers = Record<string, unknown | ((request: Request) => Response | Promise<Response>)>;
+
+/**
+ * Renders the pages of a fund at `path` (`F` and what follows it). The reads of the fund are answered; `answers` adds to them or
+ * replaces them, by "METHOD /path" or by "/path" for a GET. A value is sent as JSON; a function gives the answer itself.
+ */
+export function renderFund(path: string, answers: Answers = {}, me: CurrentUser = feeUser()) {
+  stubBrowser(path);
+  const world: Answers = {
+    [F]: fund(),
+    [`${F}/valuations`]: page([]),
+    [`${F}/unit-prices`]: page([]),
+    ...answers,
+  };
+  return renderFees(me, [managedFundRoutes, forbidden], path, async (request) => {
+    const key = `${request.method} ${pathOf(request)}`;
+    const answer = world[key] ?? (request.method === "GET" ? world[pathOf(request)] : undefined);
+    if (typeof answer === "function") {
+      return (answer as (request: Request) => Response | Promise<Response>)(request);
+    }
+    return answer instanceof Response ? answer.clone() : answer === undefined ? undefined : json(answer);
+  });
+}
+
+export const noContent = () => new Response(null, { status: 204 });
+
+/** The query of each call to `path`, in the order they were sent. */
+export const queriesTo = (requests: Request[], path: string) =>
+  requests.filter((request) => pathOf(request) === path).map((request) => Object.fromEntries(new URL(request.url).searchParams));
+
+/** The body of the only call of `method` to `path`. */
+export async function sentTo(requests: Request[], method: string, path: string) {
+  const calls = requests.filter((request) => request.method === method && pathOf(request) === path);
+  expect(calls).toHaveLength(1);
+  return JSON.parse(await calls[0].clone().text());
+}
+
+/** The texts of the cells of each row of a table, the header first. */
+export const tableRows = (table: HTMLElement) =>
+  within(table).getAllByRole("row").map((row) => [...row.querySelectorAll("th,td")].map((cell) => cell.textContent));
+
+export const requestsOf = (requests: Request[], method: string, path: string) =>
+  requests.filter((request) => request.method === method && pathOf(request) === path);
