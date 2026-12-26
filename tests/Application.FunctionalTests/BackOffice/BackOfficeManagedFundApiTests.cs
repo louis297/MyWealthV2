@@ -89,6 +89,25 @@ public partial class BackOfficeApiTests
         Members(api.Requests[2]).ShouldBe([("rowVersion", "rv2")]);
     }
 
+    /// <summary>BO-F4: the five fields of a new account.</summary>
+    [Test]
+    public async Task CreateFundBankAccount_SendsTheFiveFields_ToTheRouteOfTheFund()
+    {
+        var rowId = Guid.Parse("88888888-8888-8888-8888-8888888888b1");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{rowId}}"}""");
+
+        var created = await Create(api).CreateFundBankAccountAsync(
+            TenantId, ManagedFundId, "NZD", "Simulator Bank", "Harbour Custody - NBF", "SIM-NBF-NZD", "simulator");
+
+        Calls(api).ShouldBe([$"POST /tenants/{TenantId}/managed-funds/{ManagedFundId}/bank-accounts"]);
+        created.ShouldBe(rowId);
+        Members(api.Requests[0]).ShouldBe([
+            ("currency", "NZD"), ("bankName", "Simulator Bank"), ("accountName", "Harbour Custody - NBF"), ("accountNumber", "SIM-NBF-NZD"),
+            ("bankConnection", "simulator")
+        ]);
+    }
+
     /// <summary>BO-F6: the four fields of a new account, and the <c>rowVersion</c> of a row.</summary>
     [Test]
     public async Task FirmBankAccountCalls_UseTheTenantRoutes_AndSendTheRowVersion()

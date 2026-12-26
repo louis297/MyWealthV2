@@ -610,6 +610,17 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return page.Items;
     }
 
+    public Task<Guid> CreateFundBankAccountAsync(
+        Guid tenantId,
+        Guid fundId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        string bankConnection,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Guid.Empty);
+
     public Task DisableFundBankAccountAsync(
         Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(

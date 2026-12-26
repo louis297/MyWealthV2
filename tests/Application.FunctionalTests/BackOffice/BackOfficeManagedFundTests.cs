@@ -363,6 +363,116 @@ public partial class BackOfficePageTests
         Cells(section, $"data-fund-bank-account=\"{FundBankUsdId}\"")[^1].ShouldBe("Enable");
     }
 
+    /// <summary>BO-F4: the form sends its five fields and is emptied, and the table is read again.</summary>
+    [Test]
+    public async Task ManagedFund_AddsABankAccount_AndReadsTheTableAgain()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+        Labels(AddForm(BankSection(await page.MarkupAsync()), "bank")).ShouldBe(
+            ["Currency", "Bank name", "Account name", "Account number", "Bank connection"]);
+        _api.FundWrites.Clear();
+        var before = _api.FundBankAccountLists.Count;
+
+        await FillBankAccountAsync(page);
+        await page.SubmitAsync("Add fund bank account");
+
+        _api.FundWrites.ShouldBe([$"add bank {FundTenantId} {BalancedFundId} NZD|New Bank|New name|NEW-1|simulator"]);
+        _api.FundBankAccountLists.Skip(before).ShouldBe([(FundTenantId, BalancedFundId)]);
+        (await page.MarkupAsync()).ShouldNotContain("value=\"NEW-1\"");
+    }
+
+    /// <summary>BO-F4: a 400 is shown at its field, what the person typed stays, and the table is not read again.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsARefusedBankAccount_AtItsField()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+        var before = _api.FundBankAccountLists.Count;
+
+        await FillBankAccountAsync(page);
+        await SubmitRefusedAsync(page, "Add fund bank account", Refusal("AccountNumber", "This account number is in use."));
+
+        var form = AddForm(BankSection(await page.MarkupAsync()), "bank");
+        Regex.IsMatch(form, "mud-input-helper-text[^>]*mud-input-error[^>]*>.*?This account number is in use\\.", RegexOptions.Singleline)
+            .ShouldBeTrue("the message is at a field");
+        form.ShouldContain("value=\"NEW-1\"");
+        _api.FundBankAccountLists.Count.ShouldBe(before);
+    }
+
+    /// <summary>BO-F4: a fund that was closed since the page was read answers under no field.</summary>
+    [Test]
+    public async Task ManagedFund_ShowsTheSentenceOfAClosedFund_OverTheForm()
+    {
+        await using var page = await OpenFundAsync(BalancedFundId);
+
+        await FillBankAccountAsync(page);
+        await SubmitRefusedAsync(page, "Add fund bank account", Refusal("", "A closed managed fund cannot be changed."));
+
+        var section = BankSection(await page.MarkupAsync());
+        var sentence = section.IndexOf("A closed managed fund cannot be changed.", StringComparison.Ordinal);
+        sentence.ShouldBeGreaterThan(section.IndexOf("</table>", StringComparison.Ordinal));
+        sentence.ShouldBeLessThan(section.IndexOf("<form", StringComparison.Ordinal));
+        AddForm(section, "bank").ShouldNotContain("A closed managed fund cannot be changed.");
+    }
+
+    /// <summary>BO-F4: no new account on a Closed fund; an account it has can still be disabled and enabled.</summary>
+    [Test]
+    public async Task ManagedFund_ThatIsClosed_HasNoFormForABankAccount()
+    {
+        var closed = BankSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{OldFundId}"));
+        var open = BankSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}"));
+
+        open.ShouldContain(">Add fund bank account<");
+        closed.ShouldNotContain("Add fund bank account");
+        closed.ShouldNotContain("<form");
+        ButtonLabels(closed).ShouldBe(["Disable", "Disable", "Enable"]);
+    }
+
+    /// <summary>BO-F4: as the form of a client money account.</summary>
+    [Test]
+    public async Task ManagedFund_WithNoBankConnection_SaysSo_AndTheFormCannotBeSubmitted()
+    {
+        _api.BankConnections = [];
+        try
+        {
+            var section = BankSection(await GetLedgerPageAsync($"/tenants/{FundTenantId}/managed-funds/{BalancedFundId}"));
+
+            section.ShouldContain("No bank connection is configured.");
+            SubmitButton(section, "Add fund bank account").ShouldContain(" disabled");
+        }
+        finally
+        {
+            _api.BankConnections = [new("simulator", "Simulator")];
+        }
+    }
+
+    private static async Task FillBankAccountAsync(LivePage page)
+    {
+        await page.FillAsync("Add fund bank account", "Bank name", "New Bank");
+        await page.FillAsync("Add fund bank account", "Account name", "New name");
+        await page.FillAsync("Add fund bank account", "Account number", "NEW-1");
+    }
+
+    private async Task SubmitRefusedAsync(LivePage page, string submitLabel, PlatformApiException refusal)
+    {
+        _api.FundRefusal = refusal;
+        try
+        {
+            await page.SubmitAsync(submitLabel);
+        }
+        finally
+        {
+            _api.FundRefusal = null;
+        }
+    }
+
+    /// <summary>The form of a new bank or safekeeping account in its section.</summary>
+    private static string AddForm(string section, string kind)
+    {
+        var form = Regex.Match(section, "<form.*?</form>", RegexOptions.Singleline);
+        form.Success.ShouldBeTrue($"no form for a {kind} account");
+        return form.Value;
+    }
+
     private Task<LivePage> OpenFundAsync(Guid fundId) =>
         LivePage.OpenAsync<TenantManagedFund>(
             _factory.Services, new Dictionary<string, object?> { ["TenantId"] = FundTenantId, ["FundId"] = fundId });
@@ -542,6 +652,14 @@ public partial class BackOfficePageTests
                         FundBankUsdId, tenantId, "USD", "Old Bank", "Harbour Custody - NBF USD", "OLD-NBF-USD", false, "fund-bank-rv3",
                         DateTimeOffset.UnixEpoch, "other-bank")
                 ]);
+        }
+
+        public async Task<Guid> CreateFundBankAccountAsync(
+            Guid tenantId, Guid fundId, string currency, string bankName, string accountName, string accountNumber, string bankConnection,
+            CancellationToken cancellationToken = default)
+        {
+            await WriteFund($"add bank {tenantId} {fundId} {currency}|{bankName}|{accountName}|{accountNumber}|{bankConnection}");
+            return FundBankNzdId;
         }
 
         public Task DisableFundBankAccountAsync(

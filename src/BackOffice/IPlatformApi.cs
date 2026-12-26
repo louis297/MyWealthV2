@@ -158,6 +158,16 @@ public interface IPlatformApi
         Guid fundId,
         CancellationToken cancellationToken = default);
 
+    Task<Guid> CreateFundBankAccountAsync(
+        Guid tenantId,
+        Guid fundId,
+        string currency,
+        string bankName,
+        string accountName,
+        string accountNumber,
+        string bankConnection,
+        CancellationToken cancellationToken = default);
+
     Task DisableFundBankAccountAsync(Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
 
     Task EnableFundBankAccountAsync(Guid tenantId, Guid fundId, Guid id, string rowVersion, CancellationToken cancellationToken = default);
