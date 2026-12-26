@@ -130,7 +130,7 @@ An Adviser is sent no call under `/managed-funds`: what an Adviser reads of a fu
 | `direction`: `Applications`, `Redemptions` | "Applications: the client money account pays the fund", "Redemptions: the fund pays the client money account" |
 | Status of a settlement: `AwaitingCash`, `AwaitingPayment`, `AwaitingReceipt`, `PaymentFailed`, `Completed` | "Waiting for cash in the fund", "Payment sent to the bank", "Paid, not yet received", "Payment failed", "Completed" |
 | `failure`: `NoBankAccount`, `PaymentRejected`, `PaymentReturned` | "A bank account is missing", "The bank rejected the payment", "The payment came back" |
-| Statement line method `DealingSettlement`; reason `SettlementMismatch` | "Dealing settlement"; "The amount is not that of the dealing settlement it names" |
+| Statement line method `DealingSettlement`; reason `SettlementMismatch` on a line whose reference starts with `DS-` | "Dealing settlement"; "The amount is not that of the dealing settlement it names" |
 | Bank reconciliation item `UnitDealingUnsettled` | "Units dealt, money not yet moved" |
 
 A settlement that is `AwaitingCash` or `PaymentFailed` has the tone of something that waits for a person. A waiting instruction is plain text: nothing of it waits for a person.
@@ -219,7 +219,7 @@ A heading with the pricing day and the direction, and the status. A grid: Amount
 - **The page of a Transaction.** For a Transaction with `unitDealing`: a section **Unit dealing**: Fund (a link to the page of the fund for a TenantAdmin and a ComplianceOfficer; text for an Adviser), Pricing day, Price per unit, Units, the link "Instruction", and the Unit confirmation as on the page of the instruction. Under it: "Booked when the instruction was dealt, not on its pricing day." "Reverse" is not shown on a `UnitIssue` or a `UnitCancellation`: "An issue or a cancellation of units is corrected by its fund."
 - **Type and source.** Every list and page that shows a Transaction type or a source kind uses the words of "Words".
 - **A fund valuation of a day** ([adviser-portal-managed-funds.md](adviser-portal-managed-funds.md)). A line `ApplicationsReceivable` or `RedemptionsPayable` reads "Pricing day <pricingDay>", with a link to its dealing settlement.
-- **A bank receipt.** A line with `dealingSettlementId` links to the settlement, and accepts no action.
+- **A bank receipt.** A line with `dealingSettlementId` links to the settlement, and accepts no action. The reason `SettlementMismatch` is one code for two kinds of settlement: a line whose reference starts with `DS-`, the platform's reference of a dealing settlement, has the words of "Words", and any other keeps those of a trade settlement.
 - **A bank reconciliation.** The item `UnitDealingUnsettled` has its words and its count. A run of a fund bank account or of a client money account shows "Open dealing settlements: <count>, <sum>" when the count is above 0.
 - **Close account and Assign.** The refusals of fund-dealing R36 are shown as the server words them, where the page shows a refusal today.
 
@@ -238,6 +238,12 @@ Test, in `Bff/BffApiTests`: a signed-in session is proxied to `GET /dealing-inst
 [fund-dealing.md](../features/fund-dealing.md) R41: an item of `GET /dealing-instructions` gains `settled`, `rejectedReason` and `documents`, with the values the item of R42 has. The list shows "Dealt, the money has not arrived" from `settled`, and the list of the Customer Portal shows the reason and the Unit Confirmation ([customer-portal-fund-units.md](../customer-portal/customer-portal-fund-units.md) C146, C147, C150). The documents of a page are read in one call.
 
 Test, in `DealingInstructionReadTests`: the three fields of a dealt, a not settled and a rejected instruction are the same on the list and on the item.
+
+### S3. `dealingSettlementFundId` on a statement line
+
+[fund-dealing.md](../features/fund-dealing.md) R45: the item of a statement line gains `dealingSettlementFundId`, the fund of its `dealingSettlementId`. The page of a settlement is under its fund, and a line on the client money account names no fund.
+
+Test, in `DealingBankLineTests`: the line that paid the applications of a day, on the client money account, gives the fund of its settlement.
 
 ---
 

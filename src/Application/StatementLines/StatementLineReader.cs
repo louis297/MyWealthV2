@@ -57,7 +57,10 @@ internal static class StatementLineReader
             ? []
             : await db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
                 .Where(row => dealingIds.Contains(row.Id))
-                .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+                .Join(
+                    db.ManagedFunds.IgnoreQueryFilters(), row => row.ManagedFundId, fund => fund.Id,
+                    (row, fund) => new { row.Id, row.PublicId, FundId = fund.PublicId })
+                .ToDictionaryAsync(row => row.Id, row => (row.PublicId, row.FundId), cancellationToken);
 
         var chargeIds = lines.Where(line => line.FundChargePaymentId is not null)
             .Select(line => line.FundChargePaymentId!.Value).Distinct().ToList();
@@ -151,7 +154,8 @@ internal static class StatementLineReader
             WithdrawalId = line.WithdrawalId is int withdrawalId ? withdrawals[withdrawalId] : null,
             ReturnReason = line.ReturnReason,
             TradeSettlementId = line.TradeSettlementId is int settlementId ? settlements[settlementId] : null,
-            DealingSettlementId = line.DealingSettlementId is int dealingId ? dealings[dealingId] : null,
+            DealingSettlementId = line.DealingSettlementId is int dealingId ? dealings[dealingId].PublicId : null,
+            DealingSettlementFundId = line.DealingSettlementId is int fundOfDealingId ? dealings[fundOfDealingId].FundId : null,
             FundChargePaymentId = line.FundChargePaymentId is int chargeId ? charges[chargeId] : null,
             MigrationBatchId = line.MigrationBatchId is int batchId ? batches[batchId] : null,
             CorporateActionId = line.CorporateActionId is int dividendId ? dividends[dividendId] : null,
