@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { FundChargeAccrualsPage } from "@/features/fundCharges/FundChargeAccrualsPage";
 import { FundChargePaymentPage } from "@/features/fundCharges/FundChargePaymentPage";
 import { FundChargesTab } from "@/features/fundCharges/FundChargesTab";
 import { FundExpenseFormPage } from "@/features/fundCharges/FundExpenseFormPage";
@@ -40,6 +41,7 @@ export const managedFundRoutes: RouteObject = {
         { path: "unit-prices/:date", element: <UnitPricePage /> },
         { path: "register", element: <UnitRegisterTab /> },
         { path: "charges", element: <FundChargesTab /> },
+        { path: "charges/accruals", element: <FundChargeAccrualsPage /> },
         { path: "charges/expenses/:expenseId", element: <FundExpensePage /> },
         { path: "charges/payments/:paymentId", element: <FundChargePaymentPage /> },
         { path: "settings", element: <FundSettingsTab /> },
