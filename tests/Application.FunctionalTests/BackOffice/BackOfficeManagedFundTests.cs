@@ -176,6 +176,47 @@ public partial class BackOfficePageTests
         SubmitButton(section, "Add firm bank account").ShouldNotContain(" disabled");
     }
 
+    /// <summary>BO-F6: the form sends its four fields, a row its <c>rowVersion</c>, and the table is read again after each.</summary>
+    [Test]
+    public async Task Configuration_AddsDisablesAndEnablesAFirmBankAccount_AndReadsTheTableAgain()
+    {
+        await using var page = await OpenConfigurationAsync();
+        _api.FundWrites.Clear();
+        var before = _api.FirmBankAccountLists.Count;
+
+        await page.FillAsync("Add firm bank account", "Bank name", "New Bank");
+        await page.FillAsync("Add firm bank account", "Account name", "New name");
+        await page.FillAsync("Add firm bank account", "Account number", "NEW-3");
+        await page.SubmitAsync("Add firm bank account");
+        await page.ClickAsync("data-firm-bank-account", FirmNzdId.ToString(), "Disable");
+        await page.ClickAsync("data-firm-bank-account", FirmUsdId.ToString(), "Enable");
+
+        _api.FundWrites.ShouldBe([
+            $"add firm {FundTenantId} NZD|New Bank|New name|NEW-3",
+            $"disable firm {FundTenantId} {FirmNzdId} firm-rv1",
+            $"enable firm {FundTenantId} {FirmUsdId} firm-rv2"
+        ]);
+        _api.FirmBankAccountLists.Skip(before).ShouldBe([FundTenantId, FundTenantId, FundTenantId]);
+        (await page.MarkupAsync()).ShouldNotContain("value=\"NEW-3\"");
+    }
+
+    /// <summary>BO-F6: a 400 is shown at its field, and the table is not read again.</summary>
+    [Test]
+    public async Task Configuration_ShowsARefusedFirmBankAccount_AtItsField()
+    {
+        await using var page = await OpenConfigurationAsync();
+        var before = _api.FirmBankAccountLists.Count;
+
+        await SubmitRefusedAsync(page, "Add firm bank account", Refusal("AccountNumber", "This account number is in use."));
+
+        AddForm(ConfigSection(await page.MarkupAsync(), "Firm bank accounts", "Safekeeping accounts"), "firm bank")
+            .ShouldContain("This account number is in use.");
+        _api.FirmBankAccountLists.Count.ShouldBe(before);
+    }
+
+    private Task<LivePage> OpenConfigurationAsync() =>
+        LivePage.OpenAsync<TenantConfig>(_factory.Services, new Dictionary<string, object?> { ["TenantId"] = FundTenantId });
+
     /// <summary>BO-F6: a tenant with no firm bank account.</summary>
     [Test]
     public async Task Configuration_WithNoFirmBankAccount_SaysSo()
@@ -729,16 +770,19 @@ public partial class BackOfficePageTests
                 tenantId == FundTenantId ? [active, inactive] : tenantId == UnpaidTenantId ? [inactive] : []);
         }
 
-        public Task<Guid> CreateFirmBankAccountAsync(
+        public async Task<Guid> CreateFirmBankAccountAsync(
             Guid tenantId, string currency, string bankName, string accountName, string accountNumber,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(FirmNzdId);
+            CancellationToken cancellationToken = default)
+        {
+            await WriteFund($"add firm {tenantId} {currency}|{bankName}|{accountName}|{accountNumber}");
+            return FirmNzdId;
+        }
 
         public Task DisableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+            WriteFund($"disable firm {tenantId} {id} {rowVersion}");
 
         public Task EnableFirmBankAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+            WriteFund($"enable firm {tenantId} {id} {rowVersion}");
 
         public List<Guid> ManagedFundLists { get; } = [];
 
@@ -755,10 +799,10 @@ public partial class BackOfficePageTests
 
         public List<(Guid TenantId, Guid FundId)> FundBankAccountLists { get; } = [];
 
-        /// <summary>Every write on an account of a fund, as "disable bank tenant fund account rowVersion".</summary>
+        /// <summary>Every write on an account of a fund or of the firm, as "disable bank tenant fund account rowVersion".</summary>
         public List<string> FundWrites { get; } = [];
 
-        /// <summary>When set, every write on an account of a fund is refused with it.</summary>
+        /// <summary>When set, every write on an account of a fund or of the firm is refused with it.</summary>
         public PlatformApiException? FundRefusal { get; set; }
 
         public Task<IReadOnlyList<ClientMoneyAccountItem>> ListFundBankAccountsAsync(

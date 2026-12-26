@@ -65,7 +65,7 @@ internal sealed class LivePage : StaticHtmlRenderer, IAsyncDisposable
         var label = elements.FirstOrDefault(element =>
                 element.Name == "label" && element.Text.Trim() == fieldLabel && element.SelfAndAncestors().Contains(form))
             .ShouldNotBeNull($"a field {fieldLabel} in the form {submitLabel}");
-        var input = elements.Where(element => element.Name == "input" && Equals(element.Attributes["id"], label.Attributes["for"]))
+        var input = elements.Where(element => element.Name == "input" && Equals(element.Attributes.GetValueOrDefault("id"), label.Attributes["for"]))
             .ShouldHaveSingleItem($"the input of {fieldLabel}");
         return DispatchEventAsync(input.Handlers["onchange"], null, new ChangeEventArgs { Value = value });
     });
