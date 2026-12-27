@@ -1,4 +1,6 @@
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Reports.CustomerPricingErrorNotice;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.ValueObjects;
@@ -80,6 +82,14 @@ public sealed class TransactionDto
     /// <summary>Fund-dealing R45: the deal behind a <c>UnitIssue</c> or a <c>UnitCancellation</c>; otherwise null.</summary>
     public TransactionUnitDealingDto? UnitDealing { get; init; }
 
+    /// <summary>Fund-pricing-errors R44: the compensation behind a <c>UnitIssue</c> or a <c>UnitCompensation</c>; otherwise
+    /// null.</summary>
+    public TransactionPricingErrorCompensationDto? PricingErrorCompensation { get; init; }
+
+    /// <summary>Fund-pricing-errors R44: the pricing error for which the firm paid a <c>TransferIn</c> into the fund; otherwise
+    /// null.</summary>
+    public TransactionPricingErrorPaymentDto? PricingErrorPayment { get; init; }
+
     /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
     /// otherwise null.</summary>
     public TransactionLedgerReplayDto? LedgerReplay { get; init; }
@@ -125,11 +135,11 @@ public sealed record TransactionInKindTransferDto(
 public sealed record TransactionMigrationDto(string AsOfDate, string PreviousProvider);
 
 /// <summary>Fund-dealing R45: an application or a redemption that was dealt: the fund, the instruction, and the units at the price of
-/// the pricing day.</summary>
+/// the pricing day. The units of a compensation for a pricing error have no instruction (fund-pricing-errors R44).</summary>
 public sealed record TransactionUnitDealingDto(
     Guid ManagedFundId,
     string ManagedFundName,
-    Guid DealingInstructionId,
+    Guid? DealingInstructionId,
     string PricingDay,
     decimal UnitPrice,
     decimal Units)
@@ -147,10 +157,35 @@ public sealed record TransactionUnitDealingDto(
         }
 
         var documents = await UnitDocuments.ForInstructionsAsync(
-            db, deals.Values.Select(deal => deal.DealingInstructionId).ToList(), cancellationToken);
-        return deals.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.DealingInstructionId] });
+            db, deals.Values.Select(deal => deal.DealingInstructionId).OfType<Guid>().ToList(), cancellationToken);
+        return deals.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value.DealingInstructionId is { } id ? pair.Value with { Documents = documents[id] } : pair.Value);
     }
 }
+
+/// <summary>Fund-pricing-errors R44: what a unit holder was given for a pricing error of the fund, and the notice of it.</summary>
+public sealed record TransactionPricingErrorCompensationDto(
+    Guid ManagedFundId, string ManagedFundName, Guid PricingErrorId, Guid CompensationLineId, CompensationDocumentsDto Documents)
+{
+    /// <summary>Fund-pricing-errors R43: each compensation with the notice of its line; none is looked up for a report.</summary>
+    public static async Task<IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto>> WithDocumentsAsync(
+        IApplicationDbContext db, IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto> compensations,
+        CancellationToken cancellationToken)
+    {
+        if (compensations.Count == 0)
+        {
+            return compensations;
+        }
+
+        var documents = await PricingErrorNotices.ForLinesAsync(
+            db, compensations.Values.Select(row => row.CompensationLineId).ToList(), cancellationToken);
+        return compensations.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.CompensationLineId] });
+    }
+}
+
+/// <summary>Fund-pricing-errors R44: the firm's payment into the fund for a pricing error.</summary>
+public sealed record TransactionPricingErrorPaymentDto(Guid ManagedFundId, Guid PricingErrorId);
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto

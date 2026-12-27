@@ -7,7 +7,7 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 
 namespace MyWealthV2.Application.ManagedFunds.Units;
 
-/// <summary>Fund-units R46, fund-dealing R4: a row of pricing settings. <c>EffectiveFrom</c> is <c>null</c> on the first row.</summary>
+/// <summary>Fund-units R46, fund-dealing R4, fund-pricing-errors R4: a row of pricing settings. <c>EffectiveFrom</c> is <c>null</c> on the first row.</summary>
 public sealed record UnitPricingSettingsDto(
     Guid Id,
     DateOnly? EffectiveFrom,
@@ -18,6 +18,8 @@ public sealed record UnitPricingSettingsDto(
     string CutOffTime,
     decimal MinimumApplicationAmount,
     decimal MinimumHoldingUnits,
+    decimal PricingErrorThresholdPercent,
+    decimal MinimumCompensationAmount,
     string State,
     string RowVersion)
 {
@@ -31,6 +33,8 @@ public sealed record UnitPricingSettingsDto(
         UnitPricingTermsInput.Text(row.CutOffTime),
         row.MinimumApplicationAmount,
         row.MinimumHoldingUnits,
+        row.PricingErrorThresholdPercent,
+        row.MinimumCompensationAmount,
         row.IsInEffect(today) ? "InEffect" : "Pending",
         Convert.ToBase64String(row.RowVersion ?? []));
 }

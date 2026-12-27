@@ -93,6 +93,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The fund charge payment that this line paid or brought back (fund-charges R28, R29).</summary>
     public int? FundChargePaymentId { get; private set; }
 
+    /// <summary>The pricing error for which the firm paid this money into the fund (fund-pricing-errors R33).</summary>
+    public int? PricingErrorId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 
@@ -221,6 +224,12 @@ public class BankStatementLine : BaseAuditableEntity
             // Fund-dealing R28: it accepts no action; only a returned payment undoes it.
             throw new StatementLineStatusException("This line is the money of a dealing settlement and cannot be unmatched.");
         }
+
+        if (MatchMethod == StatementLineMatchMethod.PricingErrorPayment)
+        {
+            // Fund-pricing-errors R33: it accepts no action.
+            throw new StatementLineStatusException("This line is the firm's payment for a pricing error and cannot be unmatched.");
+        }
     }
 
     /// <summary>The platform matched it by its deposit reference (R17).</summary>
@@ -294,6 +303,16 @@ public class BankStatementLine : BaseAuditableEntity
         SetMatch(null, null, StatementLineMatchMethod.PaymentReturn, at);
         DealingSettlementId = dealingSettlementId;
         RelatedLineId = relatedLineId;
+    }
+
+    /// <summary>Fund-pricing-errors R33: the credit line of what the firm paid into the fund for a pricing error. No Account and no
+    /// Transaction: the error names the Transaction.</summary>
+    public void MarkPricingErrorPayment(int pricingErrorId, DateTimeOffset at)
+    {
+        EnsureCredit("matched");
+        EnsureStatus("matched", BankStatementLineStatus.Received);
+        SetMatch(null, null, StatementLineMatchMethod.PricingErrorPayment, at);
+        PricingErrorId = pricingErrorId;
     }
 
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>

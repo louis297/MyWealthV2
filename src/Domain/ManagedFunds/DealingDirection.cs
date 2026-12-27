@@ -7,5 +7,9 @@ public enum DealingDirection
     Applications = 0,
 
     /// <summary>The fund bank account pays the client money account.</summary>
-    Redemptions = 1
+    Redemptions = 1,
+
+    /// <summary>The fund bank account pays the client money account what a pricing error owes to former unit holders
+    /// (docs/features/fund-pricing-errors.md R32).</summary>
+    Compensation = 2
 }

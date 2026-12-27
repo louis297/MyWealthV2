@@ -56,7 +56,8 @@ public class UnitPriceReadTests : TestBase
         (list.GetProperty("page").GetInt32(), list.GetProperty("pageSize").GetInt32(), list.GetProperty("totalCount").GetInt32()).ShouldBe((1, 20, 4));
         var items = list.GetProperty("items").EnumerateArray().ToList();
         Fields(items[0]).ShouldBe([
-            "date", "status", "basis", "currency", "price", "workedOutPrice", "netAssetValue", "unitsOnIssue", "movePercent", "holdReasons"
+            "date", "status", "basis", "currency", "price", "workedOutPrice", "netAssetValue", "unitsOnIssue", "movePercent", "holdReasons",
+            "pricingError"
         ]);
         items.Select(item => (
                 FundHttp.Text(item, "date"), FundHttp.Text(item, "status"), FundHttp.Text(item, "basis"), Number(item, "price"),
@@ -114,7 +115,7 @@ public class UnitPriceReadTests : TestBase
         Fields(held).ShouldBe([
             "managedFundId", "date", "status", "basis", "currency", "priceDecimals", "unitsOnIssue", "netAssetValue", "valuationComplete",
             "workedOutPrice", "previous", "movePercent", "priceMoveLimitPercent", "holdReasons", "allowed", "statedValue", "price",
-            "publishedAt", "decision", "runId", "workedOutAt", "rowVersion"
+            "publishedAt", "decision", "pricingError", "runId", "workedOutAt", "rowVersion"
         ]);
         held.GetProperty("managedFundId").GetGuid().ShouldBe(world.FundId);
         (FundHttp.Text(held, "date"), FundHttp.Text(held, "status"), FundHttp.Text(held, "basis"), FundHttp.Text(held, "currency"))
@@ -195,7 +196,8 @@ public class UnitPriceReadTests : TestBase
             var unit = fund.GetProperty("unit");
             unit.ValueKind.ShouldBe(JsonValueKind.Object);
             Fields(unit).ShouldBe([
-                "instrumentId", "symbol", "launchPrice", "pricedThrough", "heldDate", "lastPrice", "unitsOnIssue", "dealtThrough", "waitingInstructions"
+                "instrumentId", "symbol", "launchPrice", "pricedThrough", "heldDate", "lastPrice", "unitsOnIssue", "dealtThrough", "waitingInstructions",
+                "openPricingErrors"
             ]);
             unit.GetProperty("instrumentId").GetGuid().ShouldBe(instrument);
             (FundHttp.Text(unit, "symbol"), Number(unit, "launchPrice"), Number(unit, "unitsOnIssue")).ShouldBe(("NBF", 1m, 0m));

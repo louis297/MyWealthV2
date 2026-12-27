@@ -51,7 +51,7 @@ public class RunValuations(
             .OrderBy(account => account.Id)
             .Select(account => new { account.Id, OfAFund = account.ManagedFundId != null })
             .ToListAsync(cancellationToken);
-        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        var counts = new ValuationRunCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         foreach (var account in accounts.Where(row => row.OfAFund))
         {
             counts = await ValueAccountAsync(account.Id, throughDate, run, counts, cancellationToken);
@@ -160,7 +160,8 @@ public class RunValuations(
             UnitPricesPublished = counts.UnitPricesPublished + result.PricesPublished,
             UnitPricesHeld = counts.UnitPricesHeld + result.PricesHeld,
             InstructionsDealt = counts.InstructionsDealt + result.InstructionsDealt,
-            InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected
+            InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected,
+            PricingErrorsApplied = counts.PricingErrorsApplied + result.PricingErrorsApplied
         };
     }
 

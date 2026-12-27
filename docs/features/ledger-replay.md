@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-12-25
+last_updated: 2026-12-27
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -37,6 +37,7 @@ related:
   - outside-date-booking.md
   - tenant-admin-ledger-reads.md
   - managed-funds.md
+  - fund-pricing-errors.md
 ---
 
 # Ledger replay: rebuild and repair
@@ -236,7 +237,7 @@ Outcomes of R8, in the order they are tested:
 | R16 | **Decided under the lock.** The plan is made from the legs read after the lock is taken. A figure read earlier, by the ledger check or by a caller, never decides what is written. |
 | R17 | **Both custody modes (roadmap Q12).** An External and a Custodial holding are replayed by the same function and the same rule. A Custodial holding is expected to have nothing to restate (ledger-check R21); one that the check lists is rebuilt like any other. A reverse on a Custodial account restates the later legs of its holding (reverse-in-any-order R18). |
 | R18 | **No status is checked.** A ledger replay posts no Transaction, so the rules of a write do not apply to it. A holding is rebuilt on a Closed Account, for a Disabled Customer, in a disabled Tenant, on an Account with a portfolio assignment, and beside open orders, open transfers and reserved quantity. None of them reads a cost. |
-| R19 | **No Transaction, no event, no stored result (roadmap W8, ADR 0022 rule 14).** A ledger replay adds no Transaction and no leg, raises no domain event, writes no outbox message and no idempotency record. It restates no stored result of the past: a stored valuation, an interest accrual, an entitlement and a stored report execution with its file stay as written. A reader of now shows the new figure from the next read on: the `cost` of the holdings reads (holdings §8.1) and every figure a reader works out from it, a report generated later, and the `cost` of the security part of a Transaction on `GET /transactions`. A valuation of a day has no cost (account-valuation R17) and does not change. No tax figure changes: the tax year read and the tax cost take cost only from fact legs (tax-year-events R14, R16; tax-cost-threshold R5–R9). |
+| R19 | **No Transaction, no event, no stored result (roadmap W8, ADR 0022 rule 14).** A ledger replay adds no Transaction and no leg, raises no domain event, writes no outbox message and no idempotency record. It restates no stored result of the past: a stored valuation, an interest accrual, an entitlement and a stored report execution with its file stay as written. A reader of now shows the new figure from the next read on: the `cost` of the holdings reads (holdings §8.1) and every figure a reader works out from it, a report generated later, and the `cost` of the security part of a Transaction on `GET /transactions`. A valuation of a day has no cost (account-valuation R17) and does not change. No tax figure changes: the tax year read and the tax cost take cost only from fact legs (tax-year-events R14, R16; tax-cost-threshold R5–R9). A replay on a fund account changes no unit price and shows no difference in a price check: a cost is in no net asset value ([fund-pricing-errors.md](fund-pricing-errors.md) R8, R47; accepted 2026-12-27, landed 2026-12-27). |
 
 ### 4.5 The record
 
@@ -681,3 +682,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R1, R37, R38, story 7, §2 Out, §8, §8.2, §9, "Locked" and "Still open": the two reads take `ledger-replays.read`, and a TenantAdmin reads the records of the caller's own Tenant with no `tenantId`. The POST keeps `tenants.manage` |
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R27: a fund account is in the scope of a ledger replay and a ledger repair; the `account` object names the managed fund. Accepted and landed |
+| 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R19: a note, a replay changes no unit price. No rule changed. Accepted, landed 2026-12-27 |

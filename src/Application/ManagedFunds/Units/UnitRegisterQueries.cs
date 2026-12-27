@@ -121,7 +121,18 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
             join instruction in db.DealingInstructions.IgnoreQueryFilters() on line.DealingInstructionId equals instruction.Id into instructions
             from instruction in instructions.DefaultIfEmpty()
             where line.TenantId == fund.TenantId && line.ManagedFundId == fund.Id
-            select new { line, account, customer, TransactionId = transaction.PublicId, InstructionId = (Guid?)instruction.PublicId };
+            select new
+            {
+                line,
+                account,
+                customer,
+                TransactionId = transaction.PublicId,
+                InstructionId = (Guid?)instruction.PublicId,
+                PricingErrorId = (from compensation in db.PricingErrorCompensationLines.IgnoreQueryFilters()
+                                  join error in db.PricingErrors.IgnoreQueryFilters() on compensation.PricingErrorId equals error.Id
+                                  where compensation.Id == line.PricingErrorCompensationLineId
+                                  select (Guid?)error.PublicId).SingleOrDefault()
+            };
         if (request.AccountId is { } accountId)
         {
             query = query.Where(row => row.account.PublicId == accountId);
@@ -144,7 +155,7 @@ public class GetUnitRegisterLinesQueryHandler(IApplicationDbContext db, ICurrent
             .Select(row => new UnitRegisterLineDto(
                 row.line.PublicId, row.account.PublicId, row.account.Name, row.customer.PublicId, row.customer.Name,
                 row.line.Date, row.line.Kind.ToString(), row.line.Units, row.line.RecordedAt, row.line.Reason.ToString(),
-                row.InstructionId, row.TransactionId))
+                row.InstructionId, row.TransactionId, row.PricingErrorId))
             .ToListAsync(cancellationToken);
         return new PagedList<UnitRegisterLineDto>
         {

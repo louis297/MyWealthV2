@@ -125,6 +125,7 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
         var legs = await TransactionLegReader.LoadAsync(db, transactionIds, visibleAccountIds, cancellationToken);
         var executions = await TransactionExecutionDto.WithDocumentsAsync(db, legs.Execution, cancellationToken);
         var unitDealings = await TransactionUnitDealingDto.WithDocumentsAsync(db, legs.UnitDealing, cancellationToken);
+        var compensations = await TransactionPricingErrorCompensationDto.WithDocumentsAsync(db, legs.PricingErrorCompensation, cancellationToken);
 
         var originalIds = rows
             .Where(row => row.transaction.OriginalTransactionId is not null)
@@ -185,7 +186,9 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
                     InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.transaction.Id),
                     Dividend = legs.Dividend.GetValueOrDefault(row.transaction.Id),
                     LedgerReplay = legs.LedgerReplay.GetValueOrDefault(row.transaction.Id),
-                    UnitDealing = unitDealings.GetValueOrDefault(row.transaction.Id)
+                    UnitDealing = unitDealings.GetValueOrDefault(row.transaction.Id),
+                    PricingErrorCompensation = compensations.GetValueOrDefault(row.transaction.Id),
+                    PricingErrorPayment = legs.PricingErrorPayment.GetValueOrDefault(row.transaction.Id)
                 };
             }).ToList(),
             Page = request.Page,

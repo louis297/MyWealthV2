@@ -17,5 +17,13 @@ public enum FundValuationLineKind
     ManagementFeePayable = 4,
 
     /// <summary>What one fund expense accrued and has not left the fund account; a liability with no account.</summary>
-    ExpensePayable = 5
+    ExpensePayable = 5,
+
+    /// <summary>What the firm owes the fund for a pricing error and has not reached the fund account; an asset
+    /// (docs/features/fund-pricing-errors.md R34).</summary>
+    CompensationReceivable = 6,
+
+    /// <summary>What the fund owes former unit holders for a pricing error and has not left the fund account; a liability
+    /// (docs/features/fund-pricing-errors.md R34).</summary>
+    CompensationPayable = 7
 }

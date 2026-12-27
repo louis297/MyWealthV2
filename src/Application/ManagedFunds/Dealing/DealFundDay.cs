@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -12,14 +13,16 @@ namespace MyWealthV2.Application.ManagedFunds.Dealing;
 /// <summary>The one place instructions are dealt (docs/features/fund-dealing.md §7).</summary>
 public interface IDealFundDay
 {
-    /// <summary>R13: takes the dealing step of the last day whose price is settled, when it is not done yet. A failure stops
+    /// <summary>R13: takes the dealing step of the last day whose price is settled, when it is not done yet, and in it the
+    /// compensation step (fund-pricing-errors R25), for the valuation run <paramref name="valuationRunId"/>. A failure stops
     /// the fund at that day and is returned, not thrown (R22).</summary>
-    Task<DealtFundDay> DealAsync(int tenantId, int managedFundId, CancellationToken cancellationToken);
+    Task<DealtFundDay> DealAsync(int tenantId, int managedFundId, int valuationRunId, CancellationToken cancellationToken);
 }
 
-/// <summary>What <see cref="IDealFundDay.DealAsync"/> did: the instructions it dealt and rejected, and the day and the error it
-/// stopped at.</summary>
-public sealed record DealtFundDay(int Dealt, int Rejected, DateOnly? FailedDay = null, Exception? Failure = null)
+/// <summary>What <see cref="IDealFundDay.DealAsync"/> did: the instructions it dealt and rejected, the pricing errors it
+/// applied, and the day and the error it stopped at.</summary>
+public sealed record DealtFundDay(
+    int Dealt, int Rejected, int PricingErrorsApplied = 0, DateOnly? FailedDay = null, Exception? Failure = null)
 {
     public static readonly DealtFundDay None = new(0, 0);
 }
@@ -31,7 +34,9 @@ public sealed record DealtFundDay(int Dealt, int Rejected, DateOnly? FailedDay =
 public sealed class DealFundDay(
     IApplicationDbContext db, ICurrencyCatalog currencies, TimeProvider time, ILogger<DealFundDay> logger) : IDealFundDay
 {
-    public async Task<DealtFundDay> DealAsync(int tenantId, int managedFundId, CancellationToken cancellationToken)
+    private readonly ApplyPricingErrors _pricingErrors = new(db, time, logger);
+
+    public async Task<DealtFundDay> DealAsync(int tenantId, int managedFundId, int valuationRunId, CancellationToken cancellationToken)
     {
         db.ClearTrackedChanges();
         var fund = await db.ManagedFunds.IgnoreQueryFilters().AsNoTracking()
@@ -52,6 +57,7 @@ public sealed class DealFundDay(
             var settings = await db.UnitPricingSettings.IgnoreQueryFilters().AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fund.Id)
                 .ToListAsync(cancellationToken);
+            IReadOnlyList<int> errorIds = [];
             if (price is not null)
             {
                 var terms = UnitPricingSettings.On(settings, day);
@@ -67,14 +73,16 @@ public sealed class DealFundDay(
                             break;
                     }
                 }
+
+                errorIds = await _pricingErrors.ApplyLinesAsync(fund, price, settings, cancellationToken);
             }
 
-            await EndDayAsync(fund, day, hasPrice: price is not null, settings, cancellationToken);
-            return new DealtFundDay(dealt, rejected);
+            var applied = await EndDayAsync(fund, day, hasPrice: price is not null, settings, errorIds, valuationRunId, cancellationToken);
+            return new DealtFundDay(dealt, rejected, applied);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return new DealtFundDay(dealt, rejected, day, exception);
+            return new DealtFundDay(dealt, rejected, FailedDay: day, Failure: exception);
         }
         finally
         {
@@ -201,12 +209,17 @@ public sealed class DealFundDay(
     }
 
     /// <summary>R13, R18, R23: under the lock on the fund, stores the settlements of what was dealt, or moves on what waited for a
-    /// day with no price, and marks the day as dealt.</summary>
-    private Task EndDayAsync(
-        ManagedFund fund, DateOnly day, bool hasPrice, IReadOnlyCollection<UnitPricingSettings> settings, CancellationToken cancellationToken) =>
-        db.ExecuteInTransactionAsync(async token =>
+    /// day with no price, and marks the day as dealt. The pricing errors whose lines were applied become applied with it, and are counted
+    /// (fund-pricing-errors R25).</summary>
+    private async Task<int> EndDayAsync(
+        ManagedFund fund, DateOnly day, bool hasPrice, IReadOnlyCollection<UnitPricingSettings> settings, IReadOnlyList<int> errorIds,
+        int valuationRunId, CancellationToken cancellationToken)
+    {
+        var applied = 0;
+        await db.ExecuteInTransactionAsync(async token =>
         {
             db.ClearTrackedChanges();
+            applied = 0;
             await db.LockManagedFundAsync(fund.Id, token);
             var locked = await db.ManagedFunds.IgnoreQueryFilters()
                 .SingleAsync(row => row.Id == fund.Id && row.TenantId == fund.TenantId, token);
@@ -218,6 +231,7 @@ public sealed class DealFundDay(
             if (hasPrice)
             {
                 await DealingSettlementPayments.StoreAsync(db, locked, day, token);
+                applied = await _pricingErrors.MarkAppliedAsync(errorIds, day, valuationRunId, token);
             }
             else
             {
@@ -231,6 +245,8 @@ public sealed class DealFundDay(
             locked.MarkDealt(day);
             await db.SaveChangesAsync(token);
         }, cancellationToken);
+        return applied;
+    }
 
     private sealed record WaitingInstruction(int Id, Guid PublicId, int AccountId);
 }

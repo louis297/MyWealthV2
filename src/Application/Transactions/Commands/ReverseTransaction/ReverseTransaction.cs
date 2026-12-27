@@ -128,6 +128,14 @@ public class ReverseTransactionCommandHandler(
             ]);
         }
 
+        // Fund-pricing-errors R30: units and money alike, and before the refusal of a deal, since the units are a UnitIssue.
+        if (loaded.Transaction.SourceKind == TransactionSourceKind.PricingErrorCompensation)
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, Domain.Entities.Transaction.CompensationReverseMessage)
+            ]);
+        }
+
         // Fund-dealing R21: units are issued and cancelled by the fund, and the register has a line for each.
         if (loaded.Transaction.IsUnitDeal)
         {

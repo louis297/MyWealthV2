@@ -3,7 +3,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 /// <summary>
 /// A row of the pricing settings of a managed fund with a unit (docs/features/fund-units.md R9–R12): the weekdays it is
 /// priced on, the decimals of a price and of a number of units, and the move beyond which a price is held; and the cut-off
-/// and the two minimums of dealing (docs/features/fund-dealing.md R4). The first row has no <see cref="EffectiveFrom"/> and
+/// and the two minimums of dealing (docs/features/fund-dealing.md R4); and the threshold and the least compensation of a pricing
+/// error (docs/features/fund-pricing-errors.md R4). The first row has no <see cref="EffectiveFrom"/> and
 /// holds from the fund's first day. A row in effect never changes.
 /// </summary>
 public class UnitPricingSettings : BaseAuditableEntity
@@ -17,9 +18,14 @@ public class UnitPricingSettings : BaseAuditableEntity
     /// <summary>Fund-dealing R4: 02:00 UTC.</summary>
     public static readonly TimeOnly StartingCutOffTime = new(2, 0);
 
+    /// <summary>Fund-pricing-errors R4.</summary>
+    public const decimal StartingPricingErrorThresholdPercent = 0.30m;
+
     public const string PriceDecimalsMessage = "PriceDecimals must be a whole number from 0 to 8.";
     public const string UnitDecimalsMessage = "UnitDecimals must be a whole number from 0 to 8.";
     public const string PriceMoveLimitMessage = "PriceMoveLimitPercent must be above 0 and at most 100, with at most 2 decimal places.";
+    public const string PricingErrorThresholdMessage =
+        "PricingErrorThresholdPercent must be above 0 and at most 100, with at most 2 decimal places.";
     public const string CutOffTimeMessage = "CutOffTime must be a time of day in UTC as HH:mm, from 00:00 to 23:59.";
     public const string EffectiveFromMessage = "EffectiveFrom must be after today (UTC).";
     public const string LaunchPriceLostMessage = "The launch price of the fund rounds to 0 at this number of decimal places.";
@@ -53,6 +59,13 @@ public class UnitPricingSettings : BaseAuditableEntity
 
     /// <summary>Fund-dealing R4: 0 is no minimum.</summary>
     public decimal MinimumHoldingUnits { get; private set; }
+
+    /// <summary>Fund-pricing-errors R4: the difference between a published price and the correct one, as a percentage of the
+    /// correct one, at which a pricing error reaches the materiality threshold.</summary>
+    public decimal PricingErrorThresholdPercent { get; private set; } = StartingPricingErrorThresholdPercent;
+
+    /// <summary>Fund-pricing-errors R4: a loss of an account below it is not compensated; 0 is no minimum.</summary>
+    public decimal MinimumCompensationAmount { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -149,6 +162,16 @@ public class UnitPricingSettings : BaseAuditableEntity
             throw new DomainException(LaunchPriceLostMessage);
         }
 
+        if (!IsPricingErrorThreshold(terms.PricingErrorThresholdPercent))
+        {
+            throw new DomainException(PricingErrorThresholdMessage);
+        }
+
+        if (terms.MinimumCompensationAmount < 0m)
+        {
+            throw new DomainException("MinimumCompensationAmount must be 0 or more.");
+        }
+
         PricingWeekdays = terms.PricingWeekdays;
         PriceDecimals = terms.PriceDecimals;
         UnitDecimals = terms.UnitDecimals;
@@ -156,6 +179,8 @@ public class UnitPricingSettings : BaseAuditableEntity
         CutOffTime = terms.CutOffTime;
         MinimumApplicationAmount = terms.MinimumApplicationAmount;
         MinimumHoldingUnits = terms.MinimumHoldingUnits;
+        PricingErrorThresholdPercent = terms.PricingErrorThresholdPercent;
+        MinimumCompensationAmount = terms.MinimumCompensationAmount;
     }
 
     /// <summary>Fund-dealing R4: 0 or more, with at most the unit decimals of the row.</summary>
@@ -168,7 +193,12 @@ public class UnitPricingSettings : BaseAuditableEntity
     private static bool IsCutOffTime(TimeOnly time) => time.Ticks % TimeSpan.TicksPerMinute == 0;
 
     /// <summary>R9: above 0 and at most 100, with at most 2 decimals.</summary>
-    public static bool IsMoveLimit(decimal percent) => percent is > 0m and <= 100m && decimal.Round(percent, 2) == percent;
+    public static bool IsMoveLimit(decimal percent) => IsPercent(percent);
+
+    /// <summary>Fund-pricing-errors R4: above 0 and at most 100, with at most 2 decimals.</summary>
+    public static bool IsPricingErrorThreshold(decimal percent) => IsPercent(percent);
+
+    private static bool IsPercent(decimal percent) => percent is > 0m and <= 100m && decimal.Round(percent, 2) == percent;
 
     private static void EnsureAfterToday(DateOnly effectiveFrom, DateOnly today)
     {

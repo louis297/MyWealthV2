@@ -29,5 +29,8 @@ public enum StatementLineMatchMethod
     DealingSettlement = 9,
 
     /// <summary>A fund charge that a bank account of a managed fund paid to the firm (fund-charges R28).</summary>
-    FundCharge = 10
+    FundCharge = 10,
+
+    /// <summary>What the firm paid into a fund bank account for a pricing error (fund-pricing-errors R33).</summary>
+    PricingErrorPayment = 11
 }

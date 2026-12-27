@@ -105,6 +105,7 @@ public class RequestAccountClosureCommandHandler(
 
     /// <summary>Fund-dealing R36.</summary>
     public const string RedemptionNotPaidMessage = "The money of a redemption must arrive before the account can be closed.";
+    public const string CompensationNotPaidMessage = "The money of a compensation must arrive before the account can be closed.";
 
     /// <summary>In-kind-transfers R45: an open transfer of securities keeps the account open.</summary>
     public const string OpenTransferMessage =
@@ -256,9 +257,15 @@ public class RequestAccountClosureCommandHandler(
             throw Error(nameof(RequestAccountClosureCommand.AccountId), WaitingInstructionMessage);
         }
 
-        if ((await DealingReservations.UnsettledAsync(db, [account.Id], cancellationToken)).Count > 0)
+        if ((await DealingReservations.UnsettledRedemptionsAsync(db, [account.Id], cancellationToken)).Count > 0)
         {
             throw Error(nameof(RequestAccountClosureCommand.AccountId), RedemptionNotPaidMessage);
+        }
+
+        // Fund-pricing-errors R45: so does the money of a compensation.
+        if ((await DealingReservations.UnsettledCompensationsAsync(db, [account.Id], cancellationToken)).Count > 0)
+        {
+            throw Error(nameof(RequestAccountClosureCommand.AccountId), CompensationNotPaidMessage);
         }
 
         // Orders R47: a live order (open, or with a fill not posted yet) and a fill that has not settled both wait.

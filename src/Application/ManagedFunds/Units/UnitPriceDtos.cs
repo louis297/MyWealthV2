@@ -12,7 +12,8 @@ public sealed record UnitPriceSummaryDto(
     decimal NetAssetValue,
     decimal UnitsOnIssue,
     decimal? MovePercent,
-    IReadOnlyList<string> HoldReasons);
+    IReadOnlyList<string> HoldReasons,
+    UnitPricePricingErrorDto? PricingError);
 
 /// <summary>Fund-units R43, §8.1: the unit price record of a day read by itself.</summary>
 public sealed record UnitPriceDto(
@@ -35,9 +36,14 @@ public sealed record UnitPriceDto(
     decimal? Price,
     DateTimeOffset? PublishedAt,
     UnitPriceDecisionDto? Decision,
+    UnitPricePricingErrorDto? PricingError,
     Guid RunId,
     DateTimeOffset WorkedOutAt,
     string RowVersion);
+
+/// <summary>Fund-pricing-errors R44: the pricing error that has the day, with the price the day should have had. The published price
+/// stays as it is.</summary>
+public sealed record UnitPricePricingErrorDto(Guid Id, string Status, decimal CorrectPrice, decimal ErrorPercent);
 
 /// <summary>A published price and its day.</summary>
 public sealed record UnitPriceOfDayDto(DateOnly Date, decimal Price);

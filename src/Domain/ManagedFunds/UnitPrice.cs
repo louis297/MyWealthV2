@@ -53,6 +53,10 @@ public class UnitPrice : BaseAuditableEntity
     /// <summary>As stored on the fund valuation of the day.</summary>
     public decimal NetAssetValue { get; private set; }
 
+    /// <summary>Fund-pricing-errors R7: the figure the price was worked out from: the stated value on the basis
+    /// <see cref="UnitPriceBasis.StatedValue"/>, else the net asset value.</summary>
+    public decimal PricedNetAssetValue => Basis == UnitPriceBasis.StatedValue ? StatedNetAssetValue!.Value : NetAssetValue;
+
     /// <summary>What the platform worked out; <c>null</c> on the basis <see cref="UnitPriceBasis.Launch"/>.</summary>
     public decimal? WorkedOutPrice { get; private set; }
 

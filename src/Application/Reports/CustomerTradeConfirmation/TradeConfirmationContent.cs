@@ -17,7 +17,7 @@ public sealed record TradeConfirmationContent(
     string FooterTitle,
     string? CheckFailure);
 
-/// <summary>A block of the page: a heading, a sentence, or a table of labels and values.</summary>
+/// <summary>A block of the page: a heading, a sentence, a table of labels and values, or a table of rows.</summary>
 public abstract record TradeConfirmationBlock;
 
 public sealed record TradeConfirmationHeading(string Text) : TradeConfirmationBlock;
@@ -27,6 +27,11 @@ public sealed record TradeConfirmationText(string Text) : TradeConfirmationBlock
 public sealed record TradeConfirmationLines(IReadOnlyList<TradeConfirmationLine> Lines) : TradeConfirmationBlock;
 
 public sealed record TradeConfirmationLine(string Label, string Value);
+
+/// <summary>Fund-pricing-errors R38: a table with its column titles, a cell per column in each row, and the relative widths of the
+/// columns.</summary>
+public sealed record TradeConfirmationTable(
+    IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<float> Widths) : TradeConfirmationBlock;
 
 /// <summary>
 /// R15: what the generator read for one document. The Transaction of the fill with its legs on the Account, the

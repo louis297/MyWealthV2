@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -24,6 +24,7 @@ related:
   - ../glossary.md
   - market-data-on-demand.md
   - fund-units.md
+  - fund-pricing-errors.md
 ---
 
 # Market data history
@@ -145,7 +146,7 @@ Amendment to [instrument-prices.md](instrument-prices.md) R5 and [fx-rates.md](f
 
 | ID | Rule |
 | --- | --- |
-| R4 | **Final.** A row of `InstrumentPrices` or `FxRates` is **final** when its `AsOfDate` is two or more days before the platform's UTC date. A final row is never updated or deleted. A missing row of such a date may be inserted. Such a row is still inserted when a Tenant has closed its date; it is then a late row for that Tenant's closed day, and a read as of that day leaves it out ([closed-day-market-data](closed-day-market-data.md) R4, R5). A price row of the unit Instrument of a managed fund is inserted when the unit price of its day is published, which is on the second day after the day at the earliest: it is final when it is written and is never updated ([fund-units.md](fund-units.md) R24, R26; accepted 2026-12-25, landed 2026-12-26). |
+| R4 | **Final.** A row of `InstrumentPrices` or `FxRates` is **final** when its `AsOfDate` is two or more days before the platform's UTC date. A final row is never updated or deleted. A missing row of such a date may be inserted. Such a row is still inserted when a Tenant has closed its date; it is then a late row for that Tenant's closed day, and a read as of that day leaves it out ([closed-day-market-data](closed-day-market-data.md) R4, R5). A price row of the unit Instrument of a managed fund is inserted when the unit price of its day is published, which is on the second day after the day at the earliest: it is final when it is written and is never updated ([fund-units.md](fund-units.md) R24, R26; accepted 2026-12-25, landed 2026-12-26). A final row that was wrong stays; what it did to a unit price is a pricing error ([fund-pricing-errors.md](fund-pricing-errors.md) R8, R9; accepted 2026-12-27, landed 2026-12-27). |
 | R5 | **Today and yesterday.** A row dated today or yesterday (UTC) may be updated: `Price` or `Rate`, `Source` and `FetchedAt` take the new values, as instrument-prices R5 and fx-rates R5 say today. So a price or rate of day `D` can still change on `D + 1`, and is fixed from `D + 2` on. |
 | R6 | **Every job follows it.** R4 and R5 hold for `instrument-price-sync`, `market-data-sync:{connection}`, `fx-rate-sync` and `fx-rate-history-sync`. A job that gets a value for a date whose row is final leaves the row as it is and writes no log line for it. A connection's run writes today's row only (simulated-instruments R10), so nothing changes for it. `TestSeed` and `webapi --seed-demo` are not jobs and are not bound by this rule. The market data sync command `worker --sync-market-data` runs the code of three of these jobs and is bound by R4 and R5 as they are. The rich seed is not a job either; its top-up run only inserts rows after the latest row of a series and updates none ([market-data-on-demand.md](market-data-on-demand.md) R5, R10; accepted 2026-12-07, not landed). No job of this rule writes a row of the unit Instrument of a managed fund: its one writer is the publication of a unit price ([fund-units.md](fund-units.md) R7, R24; accepted 2026-12-25, landed 2026-12-26). |
 | R7 | **The price is the unadjusted close** (roadmap Q2). `Price` is the `close` field of the EODHD bar, as today: the price as traded on that date, not adjusted for any later split or dividend. `adjusted_close` is never read or stored. A bar without a `date` or a `close`, or with a `close` that is not `> 0`, is skipped. |
@@ -397,3 +398,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R4: a row inserted later is a late row for a day closed before, and is still inserted. R22: narrowed for a closed day. §2 Out and "Still open" |
 | 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | R6: the market data sync command is bound by R4 and R5; a top-up run of the rich seed inserts and never updates |
 | 2026-12-25 | [fund-units.md](fund-units.md) | R4, R6: a price row of a unit Instrument is inserted final by the platform and never updated; no job writes one. R19: the read lists it as any row. Accepted, landed 2026-12-26 |
+| 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R4: a note, a wrong final row is put right by a pricing error. No rule changed. Accepted, landed 2026-12-27 |

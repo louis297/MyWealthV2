@@ -13,6 +13,7 @@ namespace MyWealthV2.Domain.Valuations;
 /// <param name="InstructionsDealt">The applications and redemptions that the run dealt (fund-dealing R22).</param>
 /// <param name="InstructionsRejected">Those that it rejected, since there was no unit to move (fund-dealing R17, R22).</param>
 /// <param name="FundChargePayments">The payments of a management fee that the run stored (fund-charges R24).</param>
+/// <param name="PricingErrorsApplied">The pricing errors that the run applied (fund-pricing-errors R31).</param>
 public sealed record ValuationRunCounts(
     int AccountsProcessed,
     int AccountsFailed,
@@ -28,4 +29,5 @@ public sealed record ValuationRunCounts(
     int UnitPricesHeld,
     int InstructionsDealt,
     int InstructionsRejected,
-    int FundChargePayments);
+    int FundChargePayments,
+    int PricingErrorsApplied);

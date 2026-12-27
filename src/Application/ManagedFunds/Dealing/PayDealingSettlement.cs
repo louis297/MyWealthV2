@@ -91,7 +91,7 @@ public class PayDealingSettlementCommandHandler(IApplicationDbContext db, ICurre
             throw StatusError($"The firm has no active client money account in {currency}.");
         }
 
-        if (settlement.Direction == DealingDirection.Redemptions)
+        if (settlement.Direction != DealingDirection.Applications)
         {
             var payable = await DealingSettlementPayments.PayableAsync(db, fund, cancellationToken);
             if (payable < settlement.Amount)

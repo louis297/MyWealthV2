@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-26
+updated: 2026-12-27
 related:
   - README.md
   - glossary.md
@@ -20,6 +20,7 @@ related:
   - features/fund-units.md
   - features/fund-dealing.md
   - features/fund-charges.md
+  - features/fund-pricing-errors.md
 ---
 
 # Database design
@@ -446,6 +447,7 @@ Beyond PK / unique constraints already listed:
 0106_fund_units.sql                         -- UnitPricingSettings, UnitRegisterLines, UnitPrices; ManagedFunds.LaunchPrice and PricedThrough; Instruments.ManagedFundId; three counts on ValuationRuns
 0107_fund_dealing.sql                       -- DealingInstructions, DealingSettlements, TransactionUnitDealingDetails; columns on eight tables; a Reports row
 0108_fund_charges.sql                       -- ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
+0109_fund_pricing_errors.sql                -- PricingErrors, PricingErrorDays, PricingErrorDeals, PricingErrorCompensationLines; columns on five tables; two Reports rows
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1191,6 +1193,22 @@ Feature spec: [features/fund-charges.md](features/fund-charges.md) §6, which ha
 
 All FKs RESTRICT. No back-fill. Size: about 365 accrual rows per fund and per expense a year, and one payment per fund and month.
 
+### 11.51 Fund pricing errors (accepted 2026-12-27, landed 2026-12-27)
+
+Feature spec: [features/fund-pricing-errors.md](features/fund-pricing-errors.md) §6, which has every column of the new tables. Script `0109_fund_pricing_errors.sql`; it runs after the script of §11.50. It adds four tables, changes seven and inserts two catalog rows:
+
+- `PricingErrors` — one row per error. The cause, the texts and the days it was found and put right; `FirstDay`, `LastDay`; `Status int` (CHECK 0–4); the minimum and the unit decimals of the settings of its last day; `FundLoss`, `ManagementFeeExcess decimal(18,8)`, `FirmPaymentAmount`; the proposal and the approval (CHECK that the two people differ); the day, the time and the run it was applied; the firm compensation payment. Unique `PublicId`, `(TenantId, Id)`, `(TenantId, FirmPaymentReference)`. Index `(ManagedFundId, Status, LastDay)`.
+- `PricingErrorDays` — one row per day, with the unit price it names and the figures of both prices. Unique `(PricingErrorId, PriceDate)`; unique filtered `(UnitPriceId) WHERE Live = 1`, so a price is in one error that counts.
+- `PricingErrorDeals` — one row per dealt instruction of the days, `bigint` id. Unique `(PricingErrorId, DealingInstructionId)`.
+- `PricingErrorCompensationLines` — one row per Account, with its loss, its remedy and what paid it. Unique `PublicId`, `(TenantId, Id)`, `(PricingErrorId, AccountId)`.
+- `UnitPricingSettings` — `PricingErrorThresholdPercent decimal(5,2) NOT NULL DEFAULT 0.30` (CHECK above 0, at most 100) and `MinimumCompensationAmount decimal(18,4) NOT NULL DEFAULT 0` (CHECK `≥ 0`) (§11.48).
+- `UnitRegisterLines` — `PricingErrorCompensationLineId int NULL`, the reason 2 in its CHECKs, and a unique filtered index for one line per compensation line (§11.48, §11.49).
+- `Transactions` — the CHECKs on `Type` and `SourceKind` take one and two values more (§11.4). `DealingSettlements` — the direction 2, which may await cash (§11.49).
+- `FundValuationLines` — `PricingErrorId int NULL` and the two line kinds in its CHECKs (§11.47). `BankStatementLines` — `PricingErrorId int NULL`, one arm more of `CK_BankStatementLines_Match`, and one value more for `MatchMethod` (§11.9).
+- `ValuationRuns` — `PricingErrorsApplied int NOT NULL DEFAULT 0`, CHECK `≥ 0` (§11.22). `Reports` — the rows `customer-pricing-error-notice` and `pricing-error-report`.
+
+All FKs RESTRICT. No back-fill beyond the defaults. Size: errors are rare.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1399,6 +1417,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-25 | `0106` | Fund units (§11.48): tables `UnitPricingSettings`, `UnitRegisterLines` and `UnitPrices`; `ManagedFunds.LaunchPrice` and `PricedThrough` with two CHECKs (§11.46); `Instruments.ManagedFundId` with a filtered unique index (§11.1); three counts on `ValuationRuns` (§11.22); `InstrumentPrices.Source` also holds `UnitPrice` (§14.3). Accepted, landed 2026-12-26 ([features/fund-units.md](features/fund-units.md)) |
 | 2026-12-26 | `0107` | Fund dealing (§11.49): tables `DealingInstructions`, `DealingSettlements` and `TransactionUnitDealingDetails`; columns on eight tables; more values in the CHECKs of `Transactions`, `OutgoingPayments`, `BankStatementLines`, `FundValuationLines`, `UnitPrices` and `BankReconciliationItems`; one `Reports` row. Accepted, landed 2026-12-26 ([features/fund-dealing.md](features/fund-dealing.md)) |
 | 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
+| 2026-12-27 | `0109` | Fund pricing errors (§11.51): tables `PricingErrors`, `PricingErrorDays`, `PricingErrorDeals` and `PricingErrorCompensationLines`; columns on `UnitPricingSettings`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions` and `DealingSettlements`; two `Reports` rows. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
 
 ---
 

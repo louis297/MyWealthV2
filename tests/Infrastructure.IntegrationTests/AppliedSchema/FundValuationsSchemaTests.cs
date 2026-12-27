@@ -40,6 +40,7 @@ public class FundValuationsSchemaTests
             "FK_FundValuationLines_DealingSettlements_TenantId_DealingSettlementId",
             "FK_FundValuationLines_FundExpenses_TenantId_FundExpenseId",
             "FK_FundValuationLines_FundValuations_TenantId_FundValuationId",
+            "FK_FundValuationLines_PricingErrors_TenantId_PricingErrorId",
             "FK_FundValuationLines_StoredValuations_TenantId_StoredValuationId",
             "FK_FundValuationLines_Tenants_TenantId",
             "FK_FundValuations_Currencies_BaseCurrency",

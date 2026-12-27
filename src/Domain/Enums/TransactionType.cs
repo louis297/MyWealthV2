@@ -28,5 +28,8 @@ public enum TransactionType
     UnitIssue = 19,
 
     /// <summary>Units of a managed fund cancelled, against money unless they are worth nothing (fund-dealing R21).</summary>
-    UnitCancellation = 20
+    UnitCancellation = 20,
+
+    /// <summary>Money for a former unit holder who got too little by a pricing error (fund-pricing-errors R28).</summary>
+    UnitCompensation = 21
 }

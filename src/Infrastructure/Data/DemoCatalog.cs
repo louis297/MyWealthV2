@@ -47,11 +47,17 @@ public static class DemoCatalog
     /// <summary>Fund-dealing R37: the fourteenth catalog report.</summary>
     public const string CustomerUnitConfirmationReportCode = "customer-unit-confirmation";
 
+    /// <summary>Fund-pricing-errors R37: the fifteenth catalog report.</summary>
+    public const string CustomerPricingErrorNoticeReportCode = "customer-pricing-error-notice";
+
+    /// <summary>Fund-pricing-errors R39: the sixteenth catalog report.</summary>
+    public const string PricingErrorReportCode = "pricing-error-report";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode,
             FeeIncomeReportCode, CustodianReconciliationReportCode, DueDiligenceRegisterReportCode,
-            CustomerAdviceDocumentReportCode, CustomerUnitConfirmationReportCode];
+            CustomerAdviceDocumentReportCode, CustomerUnitConfirmationReportCode, CustomerPricingErrorNoticeReportCode, PricingErrorReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(

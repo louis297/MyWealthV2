@@ -15,12 +15,37 @@ internal sealed record UnitPosition(decimal Held, IReadOnlyList<WaitingRedemptio
 public sealed record ReservedUnitsDto(Guid ManagedFundId, string Symbol, decimal Units);
 
 /// <summary>What dealing holds back on an Account (docs/features/fund-dealing.md R9, R10, R25): on one of a Customer, cash for its
-/// waiting applications and units for its waiting redemptions; on one of a fund, the cash of the redemptions that it owes.</summary>
+/// waiting applications and units for its waiting redemptions; on one of a fund, the cash of the redemptions and the
+/// compensations that it owes.</summary>
 internal static class DealingReservations
 {
-    /// <summary>R12, R30: the money of the dealt redemptions of each Account that has not arrived in the Customers' bank account; an
-    /// Account without any is missing.</summary>
-    public static Task<Dictionary<int, decimal>> UnsettledAsync(
+    /// <summary>R12, R30: the money of the dealt redemptions and of the compensations (fund-pricing-errors R28) of each Account that
+    /// has not arrived in the Customers' bank account; an Account without any is missing.</summary>
+    public static async Task<Dictionary<int, decimal>> UnsettledAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken)
+    {
+        var unsettled = await UnsettledRedemptionsAsync(db, accountIds, cancellationToken);
+        foreach (var (accountId, amount) in await UnsettledCompensationsAsync(db, accountIds, cancellationToken))
+        {
+            unsettled[accountId] = unsettled.GetValueOrDefault(accountId) + amount;
+        }
+
+        return unsettled;
+    }
+
+    /// <summary>Fund-pricing-errors R28: the part of <see cref="UnsettledAsync"/> that is compensations.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledCompensationsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
+        db.PricingErrorCompensationLines.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => accountIds.Contains(row.AccountId) && row.Remedy == CompensationRemedy.Payment
+                          && !db.DealingSettlements.IgnoreQueryFilters()
+                              .Any(settlement => settlement.Id == row.DealingSettlementId && settlement.ReceivedAt != null))
+            .GroupBy(row => row.AccountId)
+            .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.Amount!.Value) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
+
+    /// <summary>R30: the part of <see cref="UnsettledAsync"/> that is redemptions.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledRedemptionsAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
         db.DealingInstructions.IgnoreQueryFilters().AsNoTracking()
             .Where(row => accountIds.Contains(row.AccountId) && row.Kind == DealingInstructionKind.Redemption
@@ -51,7 +76,7 @@ internal static class DealingReservations
                 join account in db.Accounts.IgnoreQueryFilters()
                     on new { FundId = (int?)settlement.ManagedFundId, settlement.Currency }
                     equals new { FundId = account.ManagedFundId, account.Currency }
-                where accountIds.Contains(account.Id) && settlement.Direction == DealingDirection.Redemptions && settlement.PaidAt == null
+                where accountIds.Contains(account.Id) && settlement.Direction != DealingDirection.Applications && settlement.PaidAt == null
                 group settlement by account.Id
                 into grouped
                 select new { AccountId = grouped.Key, Sum = grouped.Sum(row => row.Amount) })

@@ -134,12 +134,28 @@ public class ValuationRunTests
         other.CompletedAt.ShouldBeNull();
     }
 
+    /// <summary>Fund-pricing-errors R31: 0 or more, and none when no fund had a day to deal.</summary>
+    [Test]
+    public void ThePricingErrorsApplied_AreCounted()
+    {
+        var run = ValuationRun.Start(7, new DateOnly(2027, 6, 21), ValuationRunTrigger.Scheduled, null, At);
+        run.PricingErrorsApplied.ShouldBe(0);
+
+        run.Complete(Counts(1, 0, 0, 0, funds: 1, errorsApplied: 2), At);
+
+        run.PricingErrorsApplied.ShouldBe(2);
+        var other = ValuationRun.Start(7, new DateOnly(2027, 6, 21), ValuationRunTrigger.Scheduled, null, At);
+        Should.Throw<DomainException>(() => other.Complete(Counts(1, 0, 0, 0, funds: 1, errorsApplied: -1), At));
+        Should.Throw<DomainException>(() => other.Complete(Counts(1, 0, 0, 0, errorsApplied: 1), At));
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,
-        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0, int dealt = 0, int rejected = 0, int chargePayments = 0) =>
+        int accountsWaiting = 0, int pricesPublished = 0, int pricesHeld = 0, int dealt = 0, int rejected = 0, int chargePayments = 0,
+        int errorsApplied = 0) =>
         new(accounts, accountsFailed, days, daysIncomplete, funds, fundsFailed, fundsWaiting, fundDays, fundDaysIncomplete,
-            accountsWaiting, pricesPublished, pricesHeld, dealt, rejected, chargePayments);
+            accountsWaiting, pricesPublished, pricesHeld, dealt, rejected, chargePayments, errorsApplied);
 
     private static (int, int, int) UnitCounts(ValuationRun run) =>
         (run.AccountsWaiting, run.UnitPricesPublished, run.UnitPricesHeld);

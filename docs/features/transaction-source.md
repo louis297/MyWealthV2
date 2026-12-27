@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 related:
   - ../roadmaps/custodial-roadmap.md
   - posting.md
@@ -30,6 +30,7 @@ related:
   - transaction-create-routes.md
   - fund-dealing.md
   - fund-charges.md
+  - fund-pricing-errors.md
 ---
 
 # Transaction source
@@ -136,6 +137,8 @@ The source kinds. Each has a factory on `TransactionSource`; a factory that take
 | `DealingInstruction` (13) | The dealing instruction | A `UnitIssue` or a `UnitCancellation` ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26) | — (item MF7 of the managed fund roadmap) |
 | `DealingSettlement` (14) | The dealing settlement. The `TransferOut` and the Reversal of a returned payment share it | The `TransferIn` or the `TransferOut` of a fund account ([fund-dealing.md](fund-dealing.md) R27, R28; accepted 2026-12-26, landed 2026-12-26) | The bank returning the payment (R29 there) |
 | `FundChargePayment` (15) | The fund charge payment. The `Fee` and the Reversal of a returned payment share it | The `Fee` of a fund account ([fund-charges.md](fund-charges.md) R30; accepted 2026-12-26, landed 2026-12-26) | The bank returning the payment (R29 there) |
+| `PricingErrorCompensation` (16) | The compensation line of a pricing error | A `UnitIssue` with no cash leg, or a `UnitCompensation` ([fund-pricing-errors.md](fund-pricing-errors.md) R27, R28, R30; accepted 2026-12-27, landed 2026-12-27) | — |
+| `PricingErrorPayment` (17) | The pricing error | The `TransferIn` of a fund account that the firm's payment posts ([fund-pricing-errors.md](fund-pricing-errors.md) R33; accepted 2026-12-27, landed 2026-12-27) | — |
 
 ### 4.2 Reads
 
@@ -149,7 +152,7 @@ The source kinds. Each has a factory on `TransactionSource`; a factory that take
 | ID | Rule |
 | --- | --- |
 | R12 | **Hand-reversible sources.** Only `Manual` is hand-reversible. `Seed` is not, and no kind written by a platform flow is: each flow undoes its own write (the table in §4.1). `Rebalance` was hand-reversible until rebalances went through orders (roadmap D15, rebalances R28); such a trade is now corrected with an adjustment. `AdvisoryFeeRun` is not hand-reversible either (advisory-fee-collection R12). |
-| R13 | **Custodial: only a hand-reversible source.** `POST /transactions/{id}/reverse` of a Transaction whose leg accounts are Custodial and whose source is not hand-reversible → 400, ordinary `errors` like the other reverse refusals (posting R11), with the message `This transaction was written by the platform and cannot be reversed by hand.` No Reversal and no idempotency record is written. Every leg account of a Transaction has the same custody mode (custody-modes R9), so the first leg account decides. A hand reverse of a Transaction of type `Adjustment` is refused by its type, before this rule and with its own message, also when its source is `Manual` (adjustment-review R15). A `UnitIssue` and a `UnitCancellation` are refused by their type, with a message of their own: `An issue or a cancellation of units is corrected by its fund.` ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). |
+| R13 | **Custodial: only a hand-reversible source.** `POST /transactions/{id}/reverse` of a Transaction whose leg accounts are Custodial and whose source is not hand-reversible → 400, ordinary `errors` like the other reverse refusals (posting R11), with the message `This transaction was written by the platform and cannot be reversed by hand.` No Reversal and no idempotency record is written. Every leg account of a Transaction has the same custody mode (custody-modes R9), so the first leg account decides. A hand reverse of a Transaction of type `Adjustment` is refused by its type, before this rule and with its own message, also when its source is `Manual` (adjustment-review R15). A `UnitIssue` and a `UnitCancellation` are refused by their type, with a message of their own: `An issue or a cancellation of units is corrected by its fund.` ([fund-dealing.md](fund-dealing.md) R21; accepted 2026-12-26, landed 2026-12-26). A `UnitIssue` and a `UnitCompensation` for a pricing error have a message of their own: `A compensation for a pricing error is corrected by its fund.` ([fund-pricing-errors.md](fund-pricing-errors.md) R30; accepted 2026-12-27, landed 2026-12-27) |
 | R14 | **Order.** R13 runs in the reverse handler after the idempotency replay check, the Closed-account and Disabled-Customer checks (posting R6, R7) and the Account locks. It runs before the portfolio trade lock (portfolios R18) and before the already-reversed check, the same place as the manual entry matrix on create (custody-modes R6). A Transaction the caller cannot see is still 404. An idempotent replay still returns the original response. |
 | R15 | **External: unchanged.** On an External account every source can be reversed by hand, as today. The manual entry matrix (custody-modes R5) row "Reversal" becomes: External allowed; Custodial allowed for a hand-reversible source only. |
 | R16 | **Where the rule lives.** `CustodyRules.AllowsHandReverse(custodyMode, sourceKind)` in Domain holds R12, R13 and R15. Application calls it once, in `ReverseTransaction`. `Transaction.Reverse` does not call it, so a later flow can reverse its own write. |
@@ -376,3 +379,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R4, §2, §7: the create routes under `/transactions` in place of `POST /transactions` |
 | 2026-12-26 | [fund-dealing.md](fund-dealing.md) | §4.1: the kinds `DealingInstruction` (13) and `DealingSettlement` (14). R13: the refusal of a reverse by type. Accepted, landed 2026-12-26 |
 | 2026-12-26 | [fund-charges.md](fund-charges.md) | §4.1: the kind `FundChargePayment` (15), not reversed by hand. Accepted, landed 2026-12-26 |
+| 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | §4.1: the kinds `PricingErrorCompensation` (16) and `PricingErrorPayment` (17), not reversed by hand. R13: the message of a compensation. Accepted, landed 2026-12-27 |

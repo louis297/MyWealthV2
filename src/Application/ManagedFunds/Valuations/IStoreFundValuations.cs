@@ -16,8 +16,8 @@ public interface IStoreFundValuations
 
 /// <summary>What <see cref="IStoreFundValuations.ValueThroughAsync"/> did for one fund: whether it had a day to value or to deal, the
 /// days it stored and how many of them were incomplete, the unit prices it published and held back, the day it waits at and
-/// whether that is for a held price (fund-units R35), the day and error it stopped at, and the instructions it dealt and
-/// rejected (fund-dealing R22).</summary>
+/// whether that is for a held price (fund-units R35), the day and error it stopped at, the instructions it dealt and
+/// rejected (fund-dealing R22), and the pricing errors it applied (fund-pricing-errors R31).</summary>
 public sealed record StoredFundDays(
     bool HadDays,
     int Valued,
@@ -29,7 +29,8 @@ public sealed record StoredFundDays(
     DateOnly? FailedDay = null,
     Exception? Failure = null,
     int InstructionsDealt = 0,
-    int InstructionsRejected = 0)
+    int InstructionsRejected = 0,
+    int PricingErrorsApplied = 0)
 {
     public static readonly StoredFundDays None = new(false, 0, 0);
 }

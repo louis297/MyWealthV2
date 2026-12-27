@@ -1,3 +1,4 @@
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Valuations;
@@ -173,6 +174,28 @@ public class CustomerStatementEntriesTests
         (label, text).ShouldBe((entry, What));
         var row = SecurityTable(statement).Rows.Single();
         (row[3], row[^1]).ShouldBe((entry, What));
+    }
+
+    /// <summary>Fund-pricing-errors R27, R28: units at no cost have no price in the statement, and money names the fund.</summary>
+    [Test]
+    public void ACompensationForAPricingError_IsNoDealOfUnits()
+    {
+        var compensation = new TransactionPricingErrorCompensationDto(
+            Guid.Empty, "North Balanced Fund", Guid.Empty, Guid.Empty, new CompensationDocumentsDto(null));
+        var units = EverydayWith([
+            Transaction(Other, Jun(20), "UnitIssue", [],
+                [Security(N1, "Everyday", Aaa, "NBF", "North Balanced Fund", 88.7397m)],
+                unitDealing: new TransactionUnitDealingDto(Guid.Empty, "North Balanced Fund", Guid.Empty, "2026-06-18", 1.0816m, 88.7397m),
+                pricingErrorCompensation: compensation)
+        ]);
+        var money = EverydayWith([
+            Transaction(Other, Jun(20), "UnitCompensation", [Cash(N1, "Everyday", "Principal", 14.65m, "NZD")],
+                memo: "Pricing error compensation", pricingErrorCompensation: compensation)
+        ]);
+
+        var row = SecurityTable(units).Rows.Single();
+        (row[3], row[5], row[^1]).ShouldBe(("Units issued for a pricing error", "88.7397", "88.7397 units of North Balanced Fund (NBF), at no cost"));
+        FirstEntry(money).ShouldBe(("Compensation for a pricing error", "North Balanced Fund", "14.65"));
     }
 
     private static IEnumerable<TestCaseData> Entries()

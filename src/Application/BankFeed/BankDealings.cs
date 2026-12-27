@@ -45,7 +45,7 @@ internal sealed class BankDealings(IApplicationDbContext db, TimeProvider time, 
         var settlement = await db.DealingSettlements.IgnoreQueryFilters()
             .SingleAsync(row => row.Id == payment.DealingSettlementId, cancellationToken);
         var now = time.GetUtcNow();
-        if (settlement.Direction == DealingDirection.Redemptions)
+        if (settlement.Direction != DealingDirection.Applications)
         {
             // R27: it releases the settlement's own reservation, so the available cash rule does not stop it.
             var account = await LockFundAccountAsync(settlement, cancellationToken);
@@ -58,7 +58,8 @@ internal sealed class BankDealings(IApplicationDbContext db, TimeProvider time, 
                 Transaction.PostDealingPayment(
                     settlement.TenantId, account.Id, account.Currency, settlement.Amount, booking.BookedAt,
                     TransactionSource.DealingSettlement(settlement.PublicId),
-                    new BankPayment(line.ValueDate, payment.Reference, payee.AccountName, AccountNumberMask.Mask(payee.AccountNumber))),
+                    new BankPayment(line.ValueDate, payment.Reference, payee.AccountName, AccountNumberMask.Mask(payee.AccountNumber)),
+                    settlement.Direction),
                 cancellationToken);
         }
 
@@ -145,7 +146,7 @@ internal sealed class BankDealings(IApplicationDbContext db, TimeProvider time, 
         }
 
         var now = time.GetUtcNow();
-        if (settlement.Direction == DealingDirection.Redemptions)
+        if (settlement.Direction != DealingDirection.Applications)
         {
             var account = await LockFundAccountAsync(settlement, cancellationToken);
             now = time.GetUtcNow();

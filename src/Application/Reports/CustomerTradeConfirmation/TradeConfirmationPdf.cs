@@ -5,7 +5,8 @@ using QuestPDF.Infrastructure;
 namespace MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
 /// <summary>
-/// The PDF of a trade confirmation, a trade cancellation notice or a unit confirmation (trade-confirmation §4.5, fund-dealing R39): A4 portrait with margins of
+/// The PDF of a trade confirmation, a trade cancellation notice, a unit confirmation or a notice of a pricing error (trade-confirmation
+/// §4.5, fund-dealing R39, fund-pricing-errors R38): A4 portrait with margins of
 /// 30 points, a letter of one page. The firm block and the title, the header, the blocks in their order, and a footer on
 /// every page with the Customer's name, the title with the reference, and the page count. Layout only: every word comes
 /// from <see cref="TradeConfirmationReport.Build"/>.
@@ -96,6 +97,23 @@ public static class TradeConfirmationPdf
                         table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).Text(line.Label);
                         table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).Text(line.Value);
                     }
+                });
+                break;
+            case TradeConfirmationTable rows:
+                column.Item().PaddingVertical(4).Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        foreach (var width in rows.Widths)
+                            columns.RelativeColumn(width);
+                    });
+                    table.Header(header =>
+                    {
+                        foreach (var title in rows.Columns)
+                            header.Cell().BorderBottom(0.75f).BorderColor(Colors.Grey.Medium).PaddingVertical(3).PaddingRight(4).Text(title).Bold().FontSize(8.5f);
+                    });
+                    foreach (var cell in rows.Rows.SelectMany(row => row))
+                        table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).PaddingRight(4).Text(cell).FontSize(8.5f);
                 });
                 break;
         }

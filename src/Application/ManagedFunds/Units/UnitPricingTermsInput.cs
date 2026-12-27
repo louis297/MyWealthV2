@@ -4,8 +4,8 @@ using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Application.ManagedFunds.Units;
 
-/// <summary>The fields of a row of pricing settings as a body has them: the four of docs/features/fund-units.md R9 and the three
-/// of docs/features/fund-dealing.md R4. The decimals are read as numbers, so that a fraction is refused at its field.</summary>
+/// <summary>The fields of a row of pricing settings as a body has them: the four of docs/features/fund-units.md R9, the three
+/// of docs/features/fund-dealing.md R4 and the two of docs/features/fund-pricing-errors.md R4. The decimals are read as numbers, so that a fraction is refused at its field.</summary>
 public interface IUnitPricingTermsInput
 {
     IReadOnlyList<string>? PricingWeekdays { get; }
@@ -22,14 +22,23 @@ public interface IUnitPricingTermsInput
     decimal? MinimumApplicationAmount { get; }
 
     decimal? MinimumHoldingUnits { get; }
+
+    /// <summary>Fund-pricing-errors R4: optional in every body.</summary>
+    decimal? PricingErrorThresholdPercent { get; }
+
+    /// <summary>Fund-pricing-errors R4: optional in every body.</summary>
+    decimal? MinimumCompensationAmount { get; }
 }
 
-/// <summary>Fund-units R9, fund-dealing R4: the shape of the fields, and the terms they give.</summary>
+/// <summary>Fund-units R9, fund-dealing R4, fund-pricing-errors R4: the shape of the fields, and the terms they give.</summary>
 internal static class UnitPricingTermsInput
 {
     /// <summary>Fund-dealing R4. The decimals of the base currency are checked where the fund is known
     /// (<see cref="UnitPricingSettingsRules.EnsureAmountFits"/>).</summary>
     private const string MinimumApplicationAmountMessage = "MinimumApplicationAmount must be 0 or more.";
+
+    /// <summary>Fund-pricing-errors R4; see <see cref="MinimumApplicationAmountMessage"/>.</summary>
+    private const string MinimumCompensationAmountMessage = "MinimumCompensationAmount must be 0 or more.";
 
     private const string TimeFormat = "HH:mm";
 
@@ -69,6 +78,18 @@ internal static class UnitPricingTermsInput
             input.MinimumHoldingUnits is not null,
             input.MinimumHoldingUnits is { } units && UnitPricingSettings.IsMinimumHolding(units, unitDecimals),
             UnitPricingSettings.MinimumHoldingUnitsMessage(unitDecimals));
+
+        // Fund-pricing-errors R4: a row that leaves them out is whole, so a page that does not know them still writes one.
+        if (input.PricingErrorThresholdPercent is { } threshold && !UnitPricingSettings.IsPricingErrorThreshold(threshold))
+        {
+            failures.Add(new ValidationFailure(nameof(input.PricingErrorThresholdPercent), UnitPricingSettings.PricingErrorThresholdMessage));
+        }
+
+        if (input.MinimumCompensationAmount < 0m)
+        {
+            failures.Add(new ValidationFailure(nameof(input.MinimumCompensationAmount), MinimumCompensationAmountMessage));
+        }
+
         return failures;
     }
 
@@ -84,7 +105,9 @@ internal static class UnitPricingTermsInput
         {
             CutOffTime = Time(input.CutOffTime) ?? starting.CutOffTime,
             MinimumApplicationAmount = input.MinimumApplicationAmount ?? starting.MinimumApplicationAmount,
-            MinimumHoldingUnits = input.MinimumHoldingUnits ?? starting.MinimumHoldingUnits
+            MinimumHoldingUnits = input.MinimumHoldingUnits ?? starting.MinimumHoldingUnits,
+            PricingErrorThresholdPercent = input.PricingErrorThresholdPercent ?? starting.PricingErrorThresholdPercent,
+            MinimumCompensationAmount = input.MinimumCompensationAmount ?? starting.MinimumCompensationAmount
         };
     }
 

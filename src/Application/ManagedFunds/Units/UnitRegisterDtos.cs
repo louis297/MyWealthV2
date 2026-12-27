@@ -17,7 +17,8 @@ public sealed record UnitHolderDto(
     DateOnly FirstIssuedOn,
     DateOnly LastChangedOn);
 
-/// <summary>Fund-units R45, fund-dealing R45: a line of the register, with why it was written and what moved the units.</summary>
+/// <summary>Fund-units R45, fund-dealing R45: a line of the register, with why it was written and what moved the units. A line of a
+/// compensation names its pricing error (fund-pricing-errors R44).</summary>
 public sealed record UnitRegisterLineDto(
     Guid Id,
     Guid AccountId,
@@ -30,4 +31,5 @@ public sealed record UnitRegisterLineDto(
     DateTimeOffset RecordedAt,
     string Reason,
     Guid? DealingInstructionId,
-    Guid TransactionId);
+    Guid TransactionId,
+    Guid? PricingErrorId);

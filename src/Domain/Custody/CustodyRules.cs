@@ -70,6 +70,10 @@ public static class CustodyRules
     /// either custody mode.</summary>
     public const string UnitDealMessage = "Units of a managed fund are issued and cancelled by a dealing instruction.";
 
+    /// <summary>Fund-pricing-errors R30: the <c>errors.Type</c> message for a hand <c>UnitCompensation</c>, on either custody
+    /// mode.</summary>
+    public const string UnitCompensationMessage = "A compensation for a pricing error is posted by the platform.";
+
     /// <summary>Transaction source R13: the <c>errors</c> message when a hand reverse is refused by source.</summary>
     public const string HandReverseMessage = "This transaction was written by the platform and cannot be reversed by hand.";
 
@@ -106,6 +110,12 @@ public static class CustodyRules
         if (type is TransactionType.UnitIssue or TransactionType.UnitCancellation)
         {
             return UnitDealMessage;
+        }
+
+        // Fund-pricing-errors R30: refused on both custody modes; the valuation run posts it.
+        if (type == TransactionType.UnitCompensation)
+        {
+            return UnitCompensationMessage;
         }
 
         if (custodyMode == CustodyMode.External)

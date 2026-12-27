@@ -14,7 +14,8 @@ namespace MyWealthV2.Application.ManagedFunds.Dealing;
 internal static class DealingSettlementPayments
 {
     /// <summary>R23: one settlement per direction, for the money of the instructions that were dealt for
-    /// <paramref name="day"/>, with its payment when it can be paid.</summary>
+    /// <paramref name="day"/>, and one for the money of the compensations that were posted in its dealing step
+    /// (fund-pricing-errors R32). Each with its payment when it can be paid.</summary>
     public static async Task StoreAsync(IApplicationDbContext db, ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
     {
         var dealt = await db.DealingInstructions.IgnoreQueryFilters()
@@ -22,39 +23,56 @@ internal static class DealingSettlementPayments
                           && row.Status == DealingInstructionStatus.Dealt && row.Amount > 0m && row.DealingSettlementId == null)
             .OrderBy(row => row.Id)
             .ToListAsync(cancellationToken);
-        if (dealt.Count == 0)
-        {
-            return;
-        }
-
-        var (clientMoney, fundBank) = await BankAccountsAsync(db, fund, cancellationToken);
         foreach (var group in dealt.GroupBy(row => row.Kind).OrderBy(group => group.Key))
         {
-            var amount = group.Sum(row => row.Amount!.Value);
-            var settlement = group.Key == DealingInstructionKind.Application
-                ? DealingSettlement.ForApplications(fund, day, amount, clientMoney, fundBank)
-                : DealingSettlement.ForRedemptions(fund, day, amount, clientMoney, fundBank);
-            settlement.CreatedBy = SystemActor.Name;
-            db.DealingSettlements.Add(settlement);
-            await db.SaveChangesAsync(cancellationToken);
-            foreach (var instruction in group)
-            {
-                instruction.AttachSettlement(settlement.Id);
-            }
-
-            if (settlement.Status == DealingSettlementStatus.AwaitingCash
-                && await PayableAsync(db, fund, cancellationToken) >= settlement.Amount)
-            {
-                settlement.StartPayment(clientMoney!, fundBank!);
-            }
-
-            if (settlement.Status == DealingSettlementStatus.AwaitingPayment)
-            {
-                AddPayment(db, settlement, clientMoney!, fundBank!, SystemActor.Name);
-            }
-
-            await db.SaveChangesAsync(cancellationToken);
+            var isApplication = group.Key == DealingInstructionKind.Application;
+            await StoreAsync(
+                db, fund, day, isApplication ? DealingDirection.Applications : DealingDirection.Redemptions, group.Sum(row => row.Amount!.Value),
+                id => group.ToList().ForEach(instruction => instruction.AttachSettlement(id)), cancellationToken);
         }
+
+        // Every line of an earlier dealing step has its settlement, so those without one are of this step, over every error.
+        var compensated = await db.PricingErrorCompensationLines.IgnoreQueryFilters()
+            .Where(row => row.TenantId == fund.TenantId && row.Remedy == CompensationRemedy.Payment && row.DealingSettlementId == null
+                          && db.PricingErrors.IgnoreQueryFilters().Any(error => error.Id == row.PricingErrorId && error.ManagedFundId == fund.Id))
+            .OrderBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        if (compensated.Count > 0)
+        {
+            await StoreAsync(
+                db, fund, day, DealingDirection.Compensation, compensated.Sum(row => row.Amount!.Value),
+                id => compensated.ForEach(line => line.AttachSettlement(id)), cancellationToken);
+        }
+    }
+
+    private static async Task StoreAsync(
+        IApplicationDbContext db, ManagedFund fund, DateOnly day, DealingDirection direction, decimal amount, Action<int> attach,
+        CancellationToken cancellationToken)
+    {
+        var (clientMoney, fundBank) = await BankAccountsAsync(db, fund, cancellationToken);
+        var settlement = direction switch
+        {
+            DealingDirection.Applications => DealingSettlement.ForApplications(fund, day, amount, clientMoney, fundBank),
+            DealingDirection.Redemptions => DealingSettlement.ForRedemptions(fund, day, amount, clientMoney, fundBank),
+            _ => DealingSettlement.ForCompensation(fund, day, amount, clientMoney, fundBank)
+        };
+        settlement.CreatedBy = SystemActor.Name;
+        db.DealingSettlements.Add(settlement);
+        await db.SaveChangesAsync(cancellationToken);
+        attach(settlement.Id);
+
+        if (settlement.Status == DealingSettlementStatus.AwaitingCash
+            && await PayableAsync(db, fund, cancellationToken) >= settlement.Amount)
+        {
+            settlement.StartPayment(clientMoney!, fundBank!);
+        }
+
+        if (settlement.Status == DealingSettlementStatus.AwaitingPayment)
+        {
+            AddPayment(db, settlement, clientMoney!, fundBank!, SystemActor.Name);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>The active bank accounts of the Customers' pool and of the pool of <paramref name="fund"/> in its base
@@ -80,8 +98,8 @@ internal static class DealingSettlementPayments
     }
 
     /// <summary>R25: what the fund can pay out now, under the lock on its account in the base currency, which this takes: its
-    /// cash, less its unsettled cash, less what its buy orders reserve, less its redemptions and its fund charges that are being
-    /// paid (fund-charges R26).</summary>
+    /// cash, less its unsettled cash, less what its buy orders reserve, less its redemptions, its compensations
+    /// (fund-pricing-errors R32) and its fund charges that are being paid (fund-charges R26).</summary>
     public static async Task<decimal> PayableAsync(IApplicationDbContext db, ManagedFund fund, CancellationToken cancellationToken)
     {
         var currency = fund.BaseCurrency.Trim();
@@ -99,7 +117,7 @@ internal static class DealingSettlementPayments
             .Where(row => row.AccountId == id)
             .SumAsync(row => (decimal?)row.ReservedCash, cancellationToken) ?? 0m;
         var paying = await db.DealingSettlements.IgnoreQueryFilters()
-            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Direction == DealingDirection.Redemptions
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Direction != DealingDirection.Applications
                           && row.Status == DealingSettlementStatus.AwaitingPayment)
             .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
         var charges = await db.FundChargePayments.IgnoreQueryFilters()

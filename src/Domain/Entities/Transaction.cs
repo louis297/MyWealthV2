@@ -973,6 +973,9 @@ public class Transaction : BaseAuditableEntity
     /// <summary>The memo of what a fund paid for the redemptions of a pricing day (fund-dealing R27).</summary>
     public const string DealingPaymentMemo = "Redemptions";
 
+    /// <summary>The memo of what a fund paid to former unit holders for pricing errors (fund-pricing-errors R32).</summary>
+    public const string CompensationPaymentMemo = "Compensation";
+
     /// <summary>
     /// The money of an <c>Applications</c> settlement on the account of the fund (fund-dealing R28): one <c>TransferIn</c> cash
     /// leg, source <c>DealingSettlement</c>, memo <see cref="DealingReceiptMemo"/> and the bank receipt detail.
@@ -986,13 +989,20 @@ public class Transaction : BaseAuditableEntity
     }
 
     /// <summary>
-    /// The money of a <c>Redemptions</c> settlement on the account of the fund (fund-dealing R27): one <c>TransferOut</c> cash leg
-    /// of <c>−amount</c>, source <c>DealingSettlement</c>, memo <see cref="DealingPaymentMemo"/> and the payment detail.
+    /// The money of a <c>Redemptions</c> or a <c>Compensation</c> settlement on the account of the fund (fund-dealing R27,
+    /// fund-pricing-errors R32): one <c>TransferOut</c> cash leg of <c>−amount</c>, source <c>DealingSettlement</c>, the memo
+    /// <see cref="DealingPaymentMemo"/> or <see cref="CompensationPaymentMemo"/>, and the payment detail.
     /// </summary>
     public static Transaction PostDealingPayment(
-        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment)
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment,
+        DealingDirection direction = DealingDirection.Redemptions)
     {
         var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, -1, bookedAt, source);
+        if (direction == DealingDirection.Compensation)
+        {
+            transaction.Memo = CompensationPaymentMemo;
+        }
+
         transaction.PaymentDetail = TransactionPaymentDetail.Create(tenantId, payment);
         return transaction;
     }
@@ -1703,6 +1713,97 @@ public class Transaction : BaseAuditableEntity
             TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, -dealing.Units, -released, currency));
     }
 
+    /// <summary>The memo of what is posted for a pricing error (fund-pricing-errors R30, R33).</summary>
+    public const string PricingErrorMemo = "Pricing error compensation";
+
+    /// <summary>Fund-pricing-errors R30: the refusal of a reverse of a compensation.</summary>
+    public const string CompensationReverseMessage = "A compensation for a pricing error is corrected by its fund.";
+
+    /// <summary>
+    /// The units of a compensation (fund-pricing-errors R27, R30): one security leg of plus the units of
+    /// <paramref name="line"/>, at a cost of 0, and no cash leg. Its unit dealing detail has the pricing day the error is applied
+    /// on and the price of that day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        Account account, PricingErrorCompensationLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, DateTimeOffset bookedAt)
+    {
+        EnsureOwed(account, line);
+        var units = line.Units!.Value;
+        var transaction = PricingErrorPosting(
+            account, TransactionType.UnitIssue, TransactionSource.PricingErrorCompensation(line.PublicId), bookedAt);
+        transaction.SecurityLegs =
+            [TransactionSecurityLeg.Create(account.TenantId, account.Id, instrumentId, units, 0m, CurrencyOf(account))];
+        transaction.UnitDealingDetail = TransactionUnitDealingDetail.Create(
+            account.TenantId, new UnitDealing(line.PricingError.ManagedFundId, pricingDay, unitPrice, units));
+        return transaction;
+    }
+
+    /// <summary>
+    /// The money of a compensation (fund-pricing-errors R28, R30): one <c>Principal</c> cash leg of plus the amount of
+    /// <paramref name="line"/> and no security leg. Otherwise as <see cref="PostUnitIssue(Account, PricingErrorCompensationLine, int, DateOnly, decimal, DateTimeOffset)"/>.
+    /// </summary>
+    public static Transaction PostUnitCompensation(Account account, PricingErrorCompensationLine line, DateTimeOffset bookedAt)
+    {
+        EnsureOwed(account, line);
+        var transaction = PricingErrorPosting(
+            account, TransactionType.UnitCompensation, TransactionSource.PricingErrorCompensation(line.PublicId), bookedAt);
+        transaction.CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, line.Amount!.Value, CurrencyOf(account))];
+        return transaction;
+    }
+
+    /// <summary>
+    /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
+    /// base currency: a <c>TransferIn</c> with one <c>Principal</c> cash leg and the bank receipt detail.
+    /// </summary>
+    public static Transaction PostPricingErrorPayment(Account account, PricingError error, DateTimeOffset bookedAt, BankReceipt receipt)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(error);
+        if (account.ManagedFundId != error.ManagedFundId || !IsIn(account, error) || error.FirmPaymentAmount <= 0m)
+        {
+            throw new DomainException("The firm pays for a pricing error into the account of the fund in the base currency.");
+        }
+
+        var transaction = PricingErrorPosting(
+            account, TransactionType.TransferIn, TransactionSource.PricingErrorPayment(error.PublicId), bookedAt);
+        transaction.CashLegs = [TransactionCashLeg.Create(account.TenantId, account.Id, error.FirmPaymentAmount, CurrencyOf(account))];
+        transaction.BankReceiptDetail = TransactionBankReceiptDetail.Create(account.TenantId, receipt);
+        return transaction;
+    }
+
+    private static Transaction PricingErrorPosting(Account account, TransactionType type, TransactionSource source, DateTimeOffset bookedAt)
+    {
+        var transaction = new Transaction
+        {
+            TenantId = account.TenantId,
+            Type = type,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = PricingErrorMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid()
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
+    private static void EnsureOwed(Account account, PricingErrorCompensationLine line)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(line);
+        if (account.Id != line.AccountId || !IsIn(account, line.PricingError) || !line.IsOwed)
+        {
+            throw new DomainException("A compensation is posted on the account of its line, when something is owed to it.");
+        }
+    }
+
+    private static bool IsIn(Account account, PricingError error) =>
+        account.TenantId == error.TenantId
+        && string.Equals(account.Currency.Trim(), error.Currency.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string CurrencyOf(Account account) => Money.Create(0m, account.Currency).Currency;
+
     private static Transaction Deal(
         TransactionType type, int tenantId, UnitDealing dealing, DateTimeOffset bookedAt, TransactionSource source,
         List<TransactionCashLeg> cashLegs, TransactionSecurityLeg unitLeg)
@@ -1933,6 +2034,11 @@ public class Transaction : BaseAuditableEntity
         if (Type == TransactionType.Adjustment)
         {
             throw new DomainException(AdjustmentReverseMessage);
+        }
+
+        if (SourceKind == TransactionSourceKind.PricingErrorCompensation)
+        {
+            throw new DomainException(CompensationReverseMessage);
         }
 
         if (IsUnitDeal)

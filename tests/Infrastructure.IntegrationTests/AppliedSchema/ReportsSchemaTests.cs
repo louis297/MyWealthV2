@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsFourteenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsSixteenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -70,6 +70,14 @@ public class ReportsSchemaTests
                 """["manual","scheduled"]""",
                 true),
             (
+                Guid.Parse("70938645-6afd-4381-b5cb-5844f6a2d5b5"),
+                "customer-pricing-error-notice",
+                "Pricing Error Notice",
+                "A notice to a Customer of a pricing error of the firm's managed fund, with what was done to put it right.",
+                "Customer",
+                """["event"]""",
+                true),
+            (
                 Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"),
                 "customer-statement",
                 "Customer Statement",
@@ -124,6 +132,14 @@ public class ReportsSchemaTests
                 "How the funds under management of the firm moved over a period: the value at the start and the end, what customers paid in and took out, the advisory fees and the investment result, per currency and per adviser, with the largest payments and a chart.",
                 "Tenant",
                 """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("259619e7-bf90-40ae-be83-931f0a9a27fb"),
+                "pricing-error-report",
+                "Pricing Error Report",
+                "One pricing error of a managed fund of the firm: its cause, its size, who was affected and what was done.",
+                "Tenant",
+                """["manual"]""",
                 true)
         ]);
 

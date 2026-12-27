@@ -7,6 +7,7 @@ using MyWealthV2.Application.Reports;
 using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument.EventHandlers;
+using MyWealthV2.Application.Reports.CustomerPricingErrorNotice.EventHandlers;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation.EventHandlers;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation.EventHandlers;
@@ -75,6 +76,19 @@ public class WorkerOutboxHandlersTests
             .ShouldBe([typeof(QueueUnitConfirmation)]);
         scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
             .Find("customer-unit-confirmation").ShouldNotBeNull().GetType().Name.ShouldBe("CustomerUnitConfirmationReportGenerator");
+    }
+
+    /// <summary>Fund-pricing-errors R37.</summary>
+    [Test]
+    public void TheWorker_MakesTheNoticesOfAPricingErrorThatWasApplied()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<PricingErrorApplied>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueuePricingErrorNotices)]);
+        scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
+            .Find("customer-pricing-error-notice").ShouldNotBeNull().GetType().Name.ShouldBe("CustomerPricingErrorNoticeReportGenerator");
     }
 
     [Test]

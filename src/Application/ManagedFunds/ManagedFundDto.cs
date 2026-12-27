@@ -66,7 +66,8 @@ public sealed record ManagedFundSafekeepingAccountDto(
 
 /// <summary>Fund-units R41: the unit of a fund. <c>HeldDate</c> is the day whose price is held, <c>LastPrice</c> the latest
 /// published price, and <c>UnitsOnIssue</c> the units over every line of the register. Fund-dealing R45: <c>DealtThrough</c> is
-/// the last day whose instructions are dealt, and <c>WaitingInstructions</c> how many wait for a price.</summary>
+/// the last day whose instructions are dealt, and <c>WaitingInstructions</c> how many wait for a price.
+/// Fund-pricing-errors R44: <c>OpenPricingErrors</c> counts the pricing errors that still wait for something.</summary>
 public sealed record ManagedFundUnitDto(
     Guid InstrumentId,
     string Symbol,
@@ -76,7 +77,8 @@ public sealed record ManagedFundUnitDto(
     UnitPriceOfDayDto? LastPrice,
     decimal UnitsOnIssue,
     DateOnly? DealtThrough,
-    int WaitingInstructions);
+    int WaitingInstructions,
+    int OpenPricingErrors);
 
 /// <summary>Fund-charges R40: the rate of a day and the first day of its row.</summary>
 public sealed record ManagedFundFeeDto(decimal RatePercent, DateOnly EffectiveFrom);

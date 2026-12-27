@@ -35,11 +35,16 @@ internal static class UnitPricingSettingsRules
     public static void EnsureAmountFits(ICurrencyCatalog currencies, ManagedFund fund, UnitPricingTerms terms)
     {
         var places = currencies.TryGet(fund.BaseCurrency.Trim())?.DecimalPlaces ?? 2;
-        if (decimal.Round(terms.MinimumApplicationAmount, places) != terms.MinimumApplicationAmount)
+        foreach (var (field, amount) in new[]
+                 {
+                     (nameof(UnitPricingSettings.MinimumApplicationAmount), terms.MinimumApplicationAmount),
+                     (nameof(UnitPricingSettings.MinimumCompensationAmount), terms.MinimumCompensationAmount)
+                 })
         {
-            throw ManagedFundRules.Error(
-                nameof(UnitPricingSettings.MinimumApplicationAmount),
-                $"MinimumApplicationAmount must be 0 or more, with at most {places} decimal places.");
+            if (decimal.Round(amount, places) != amount)
+            {
+                throw ManagedFundRules.Error(field, $"{field} must be 0 or more, with at most {places} decimal places.");
+            }
         }
     }
 
