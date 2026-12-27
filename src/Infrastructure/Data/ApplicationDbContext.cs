@@ -166,6 +166,14 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<MyWealthV2.Domain.ManagedFunds.PricingErrorCompensationLine> PricingErrorCompensationLines =>
         Set<MyWealthV2.Domain.ManagedFunds.PricingErrorCompensationLine>();
 
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxSettings> FundTaxSettings =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundTaxSettings>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes => Set<MyWealthV2.Domain.ManagedFunds.FundIncome>();
+
+    public DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines =>
+        Set<MyWealthV2.Domain.ManagedFunds.FundIncomeLine>();
+
     public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();

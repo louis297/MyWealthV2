@@ -75,7 +75,7 @@ public class FundIncomeSchemaTests
     /// <summary>R23: one record per fund and day.</summary>
     [Test]
     public async Task ADay_HasOneIncome() =>
-        await ShouldViolate($"{World()}{Income()}{Income()}", 2627, "UQ_FundIncomes_ManagedFundId_IncomeDate");
+        await ShouldViolate($"""{World()}{Income()}{Income(variable: "second")}""", 2627, "UQ_FundIncomes_ManagedFundId_IncomeDate");
 
     [TestCase("[DaysInTaxYear] = 364", "CK_FundIncomes_DaysInTaxYear")]
     [TestCase("[DaysInTaxYear] = 367", "CK_FundIncomes_DaysInTaxYear")]

@@ -25,6 +25,8 @@ public class ManagedFundConfiguration : IEntityTypeConfiguration<ManagedFund>
         builder.Property(fund => fund.LaunchPrice).HasColumnType("decimal(18,8)");
         builder.Property(fund => fund.PricedThrough).HasColumnType("date");
         builder.Property(fund => fund.DealtThrough).HasColumnType("date");
+        // Fund income R9 (script 0110).
+        builder.Property(fund => fund.IncomeThrough).HasColumnType("date");
         builder.Property(fund => fund.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(fund => fund.RowVersion).IsRowVersion();
         builder.HasIndex(fund => fund.PublicId).IsUnique();

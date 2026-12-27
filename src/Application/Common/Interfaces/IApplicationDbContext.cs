@@ -117,6 +117,12 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.PricingErrorCompensationLine> PricingErrorCompensationLines { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundTaxSettings> FundTaxSettings { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundIncome> FundIncomes { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.FundIncomeLine> FundIncomeLines { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }
