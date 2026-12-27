@@ -165,28 +165,20 @@ public class DealingInstruction : BaseAuditableEntity
             throw new DomainException("An instruction is dealt at the published unit price of its pricing day, and at no other.");
         }
 
-        if (Kind == DealingInstructionKind.Application)
-        {
-            var amount = RequestedAmount!.Value;
-            var units = DealingRules.UnitsFor(amount, published, settings.UnitDecimals);
-            return units > 0m ? new UnitDeal(units, published, amount, false) : null;
-        }
-
-        if (held <= 0m)
-        {
-            return null;
-        }
-
-        var redeemed = DealingRules.Redeem(
-            Form!.Value, RequestedUnits ?? RequestedAmount, published, held, settings.MinimumHoldingUnits, settings.UnitDecimals, moneyDecimals);
-        return new UnitDeal(redeemed.Units, published, redeemed.Money, redeemed.AllUnits);
+        return DealAt(published, settings, held, moneyDecimals);
     }
 
     /// <summary>Fund-pricing-errors R15: what it would have moved at <paramref name="correctPrice"/>, the price its pricing day
     /// should have had, with everything else as it was: <paramref name="settings"/> is the row of that day and
     /// <paramref name="held"/> the units its account held just before the deal. None when it would have been rejected. Changes
     /// nothing.</summary>
-    public UnitDeal? WorkOutAgain(decimal correctPrice, UnitPricingSettings settings, decimal held, int moneyDecimals) => null;
+    public UnitDeal? WorkOutAgain(decimal correctPrice, UnitPricingSettings settings, decimal held, int moneyDecimals)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return Status == DealingInstructionStatus.Dealt
+            ? DealAt(correctPrice, settings, held, moneyDecimals)
+            : throw new DealingInstructionStatusException($"This instruction is {Status} and was not dealt.");
+    }
 
     /// <summary>R12, R15, R16, R38: it was dealt, by the Transaction and the register line that moved the units.</summary>
     public void MarkDealt(UnitDeal deal, int transactionId, long unitRegisterLineId, DateTimeOffset at)
@@ -221,6 +213,26 @@ public class DealingInstruction : BaseAuditableEntity
         }
 
         DealingSettlementId = dealingSettlementId;
+    }
+
+    /// <summary>R15 to R17: what it moves at <paramref name="price"/>, or none.</summary>
+    private UnitDeal? DealAt(decimal price, UnitPricingSettings settings, decimal held, int moneyDecimals)
+    {
+        if (Kind == DealingInstructionKind.Application)
+        {
+            var amount = RequestedAmount!.Value;
+            var units = DealingRules.UnitsFor(amount, price, settings.UnitDecimals);
+            return units > 0m ? new UnitDeal(units, price, amount, false) : null;
+        }
+
+        if (held <= 0m)
+        {
+            return null;
+        }
+
+        var redeemed = DealingRules.Redeem(
+            Form!.Value, RequestedUnits ?? RequestedAmount, price, held, settings.MinimumHoldingUnits, settings.UnitDecimals, moneyDecimals);
+        return new UnitDeal(redeemed.Units, price, redeemed.Money, redeemed.AllUnits);
     }
 
     private static DealingInstruction Enter(
