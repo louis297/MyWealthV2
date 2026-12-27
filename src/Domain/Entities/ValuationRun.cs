@@ -68,6 +68,9 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-charges R24: the payments of a management fee that the run stored.</summary>
     public int FundChargePayments { get; private set; }
 
+    /// <summary>Fund-pricing-errors R31: the pricing errors that the run applied.</summary>
+    public int PricingErrorsApplied { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,

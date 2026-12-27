@@ -122,6 +122,9 @@ public class FundValuationLine
     /// <summary>The expense of an <see cref="FundValuationLineKind.ExpensePayable"/> line.</summary>
     public int? FundExpenseId { get; private set; }
 
+    /// <summary>The pricing error of a <see cref="FundValuationLineKind.CompensationReceivable"/> line.</summary>
+    public int? PricingErrorId { get; private set; }
+
     public string Currency { get; private set; } = string.Empty;
 
     public decimal Amount { get; private set; }

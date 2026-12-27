@@ -109,6 +109,14 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.ManagedFunds.FundChargePayment> FundChargePayments { get; }
 
+    DbSet<MyWealthV2.Domain.ManagedFunds.PricingError> PricingErrors { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.PricingErrorDay> PricingErrorDays { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.PricingErrorDeal> PricingErrorDeals { get; }
+
+    DbSet<MyWealthV2.Domain.ManagedFunds.PricingErrorCompensationLine> PricingErrorCompensationLines { get; }
+
     DbSet<LedgerReplay> LedgerReplays { get; }
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }

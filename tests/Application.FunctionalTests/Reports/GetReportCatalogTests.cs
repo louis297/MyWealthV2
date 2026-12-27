@@ -120,7 +120,7 @@ public class GetReportCatalogTests : TestBase
                 .ShouldBe(["manual", "scheduled"]);
 
             // Customer-statement R1: manual and scheduled.
-            var statement = items[7];
+            var statement = items[8];
             statement.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"));
             statement.GetProperty("name").GetString().ShouldBe("Customer Statement");
             statement.GetProperty("function").GetString().ShouldBe(
@@ -130,7 +130,7 @@ public class GetReportCatalogTests : TestBase
             statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[9];
+            var customer = items[10];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");

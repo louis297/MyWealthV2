@@ -7,5 +7,9 @@ public enum UnitRegisterLineReason
     Application = 0,
 
     /// <summary>A redemption was dealt.</summary>
-    Redemption = 1
+    Redemption = 1,
+
+    /// <summary>An account that got too little by a pricing error was issued units at no cost
+    /// (docs/features/fund-pricing-errors.md R27).</summary>
+    PricingErrorCompensation = 2
 }

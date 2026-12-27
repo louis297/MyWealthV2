@@ -5,7 +5,7 @@ using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
-/// <summary>Fund units §6: the pricing settings of a managed fund with a unit (scripts 0106, 0107).</summary>
+/// <summary>Fund units §6: the pricing settings of a managed fund with a unit (scripts 0106, 0107, 0109).</summary>
 public class UnitPricingSettingsConfiguration : IEntityTypeConfiguration<UnitPricingSettings>
 {
     public void Configure(EntityTypeBuilder<UnitPricingSettings> builder)
@@ -22,6 +22,9 @@ public class UnitPricingSettingsConfiguration : IEntityTypeConfiguration<UnitPri
         builder.Property(row => row.CutOffTime).HasColumnType("time(0)").IsRequired();
         builder.Property(row => row.MinimumApplicationAmount).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(row => row.MinimumHoldingUnits).HasColumnType("decimal(18,8)").IsRequired();
+        // Fund-pricing-errors R4 (script 0109).
+        builder.Property(row => row.PricingErrorThresholdPercent).HasColumnType("decimal(5,2)").IsRequired();
+        builder.Property(row => row.MinimumCompensationAmount).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(row => row.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(row => row.RowVersion).IsRowVersion();
         builder.HasIndex(row => row.PublicId).IsUnique();

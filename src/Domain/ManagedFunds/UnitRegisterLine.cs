@@ -35,8 +35,11 @@ public class UnitRegisterLine
     /// <summary>Fund-dealing R19: why the units were issued or cancelled.</summary>
     public UnitRegisterLineReason Reason { get; private set; }
 
-    /// <summary>Fund-dealing R19: the instruction that was dealt.</summary>
+    /// <summary>Fund-dealing R19: the instruction that was dealt; none on a line of a compensation.</summary>
     public int? DealingInstructionId { get; private set; }
+
+    /// <summary>Fund-pricing-errors R27: the compensation whose units were issued.</summary>
+    public int? PricingErrorCompensationLineId { get; private set; }
 
     /// <summary>Fund-dealing R19: the Transaction that moved the same units on the account.</summary>
     public int TransactionId { get; private set; }

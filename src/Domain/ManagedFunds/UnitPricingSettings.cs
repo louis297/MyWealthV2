@@ -17,6 +17,9 @@ public class UnitPricingSettings : BaseAuditableEntity
     /// <summary>Fund-dealing R4: 02:00 UTC.</summary>
     public static readonly TimeOnly StartingCutOffTime = new(2, 0);
 
+    /// <summary>Fund-pricing-errors R4.</summary>
+    public const decimal StartingPricingErrorThresholdPercent = 0.30m;
+
     public const string PriceDecimalsMessage = "PriceDecimals must be a whole number from 0 to 8.";
     public const string UnitDecimalsMessage = "UnitDecimals must be a whole number from 0 to 8.";
     public const string PriceMoveLimitMessage = "PriceMoveLimitPercent must be above 0 and at most 100, with at most 2 decimal places.";
@@ -53,6 +56,13 @@ public class UnitPricingSettings : BaseAuditableEntity
 
     /// <summary>Fund-dealing R4: 0 is no minimum.</summary>
     public decimal MinimumHoldingUnits { get; private set; }
+
+    /// <summary>Fund-pricing-errors R4: the difference between a published price and the correct one, as a percentage of the
+    /// correct one, at which a pricing error reaches the materiality threshold.</summary>
+    public decimal PricingErrorThresholdPercent { get; private set; } = StartingPricingErrorThresholdPercent;
+
+    /// <summary>Fund-pricing-errors R4: a loss of an account below it is not compensated; 0 is no minimum.</summary>
+    public decimal MinimumCompensationAmount { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 

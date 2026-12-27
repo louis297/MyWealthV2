@@ -261,7 +261,7 @@ public class TransactionsSchemaTests
         var type = rows.Single(row => row.Name == "CK_Transactions_Type");
         type.Definition.ShouldContain("[Type]", Case.Insensitive);
         type.Definition.ShouldContain("0");
-        type.Definition.ShouldContain("20");
+        type.Definition.ShouldContain("21");
     }
 
     [Test]
@@ -278,7 +278,7 @@ public class TransactionsSchemaTests
             """;
 
         var definition = (string)(await command.ExecuteScalarAsync())!;
-        definition.ShouldContain("20");
+        definition.ShouldContain("21");
     }
 
     [Test]
@@ -295,7 +295,7 @@ public class TransactionsSchemaTests
             """;
 
         var definition = (string)(await command.ExecuteScalarAsync())!;
-        definition.ShouldContain("20");
+        definition.ShouldContain("21");
     }
 
     [Test]
@@ -334,6 +334,7 @@ public class TransactionsSchemaTests
         await InsertAsync(18);
         await InsertAsync(19);
         await InsertAsync(20);
+        await InsertAsync(21);
         await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() => InsertAsync(22));
 
         await transaction.RollbackAsync();

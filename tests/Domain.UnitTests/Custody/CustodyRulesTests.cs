@@ -35,7 +35,9 @@ public class CustodyRulesTests
             [TransactionType.Fee] = false,
             // Fund-dealing R21: units are issued and cancelled by a dealing instruction.
             [TransactionType.UnitIssue] = false,
-            [TransactionType.UnitCancellation] = false
+            [TransactionType.UnitCancellation] = false,
+            // Fund-pricing-errors R30: a compensation is posted by the valuation run.
+            [TransactionType.UnitCompensation] = false
         };
         var custodial = new Dictionary<TransactionType, bool>
         {
@@ -61,7 +63,9 @@ public class CustodyRulesTests
             [TransactionType.Fee] = false,
             // Fund-dealing R21: units are issued and cancelled by a dealing instruction.
             [TransactionType.UnitIssue] = false,
-            [TransactionType.UnitCancellation] = false
+            [TransactionType.UnitCancellation] = false,
+            // Fund-pricing-errors R30: a compensation is posted by the valuation run.
+            [TransactionType.UnitCompensation] = false
         };
 
         external.Count.ShouldBe(Enum.GetValues<TransactionType>().Length);

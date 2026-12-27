@@ -93,6 +93,9 @@ public class BankStatementLine : BaseAuditableEntity
     /// <summary>The fund charge payment that this line paid or brought back (fund-charges R28, R29).</summary>
     public int? FundChargePaymentId { get; private set; }
 
+    /// <summary>The pricing error for which the firm paid this money into the fund (fund-pricing-errors R33).</summary>
+    public int? PricingErrorId { get; private set; }
+
     /// <summary>Migration-batches R13: the migration batch this receipt funds, while it is matched to one.</summary>
     public int? MigrationBatchId { get; private set; }
 

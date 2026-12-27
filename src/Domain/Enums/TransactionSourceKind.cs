@@ -60,5 +60,13 @@ public enum TransactionSourceKind
 
     /// <summary>A <c>Fee</c> Transaction that pays a fund charge; the source id is the fund charge payment's PublicId
     /// (fund-charges R30).</summary>
-    FundChargePayment = 15
+    FundChargePayment = 15,
+
+    /// <summary>The units or the money of a compensation; the source id is the compensation line's PublicId
+    /// (fund-pricing-errors R30).</summary>
+    PricingErrorCompensation = 16,
+
+    /// <summary>What the firm paid into a managed fund for a pricing error; the source id is the error's PublicId
+    /// (fund-pricing-errors R33).</summary>
+    PricingErrorPayment = 17
 }
