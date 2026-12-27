@@ -50,6 +50,7 @@ public class StateFundTaxSettingsCommandHandler(IApplicationDbContext db, ICurre
             var (from, now) = (request.MultiRatePieFrom!.Value, time.GetUtcNow());
             var settings = FundTaxSettingsRules.Write(fund, from, time, today => FundTaxSettings.State(fund, from, by, today, now));
             db.FundTaxSettings.Add(settings);
+            FundTaxSettingsRules.TouchFund(db, fund);
             id = settings.PublicId;
         }, cancellationToken);
         return id;
@@ -97,6 +98,7 @@ public class ChangeFundTaxSettingsCommandHandler(IApplicationDbContext db, ICurr
                 settings.Change(fund, from, FundChargeWrites.PersonId(currentUser), today, now);
                 return settings;
             });
+            FundTaxSettingsRules.TouchFund(db, fund);
         }, cancellationToken);
 }
 
@@ -141,6 +143,10 @@ internal static class FundTaxSettingsRules
             throw new FundTaxSettingsInEffectProblem();
         }
     }
+
+    /// <summary>R6: moves the row version of the fund, so that a change of its start day that was checked before this write is refused as
+    /// stale and cannot pass the first day of income.</summary>
+    public static void TouchFund(IApplicationDbContext db, ManagedFund fund) => db.MarkModified(fund);
 
     /// <summary>Runs a write of the Domain type for the day <paramref name="from"/> and turns its refusals into the 400s of
     /// §8.2.</summary>
