@@ -57,6 +57,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-27 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-27 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
+| 2026-12-27 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | review | features |
 | 2026-12-27 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
 | 2026-12-27 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
 | 2026-12-27 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
