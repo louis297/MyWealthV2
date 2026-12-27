@@ -20,6 +20,7 @@ related:
   - features/fund-dealing.md
   - features/fund-charges.md
   - features/fund-pricing-errors.md
+  - features/fund-income.md
 ---
 
 # Domain model
@@ -771,7 +772,7 @@ Types in `src/Domain/Valuations` and `src/Domain/Entities`. No domain event: a s
 | --- | --- | --- |
 | `StoredValuation` | Entity | The valuation of one Account for one day as the run stored it (a Custodial account for a final day, an External account for a closed day): day, the Account's currency, `Cash`, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`, the run that stored it, `ValuedAt` and its lines. `From(tenantId, accountId, valuation, runId, at)` copies an `AccountValuation` (§8.22); no method changes one. `long` id, no audit columns |
 | `StoredValuationLine` | Entity | One line of the valuation: Instrument, quantity, ledger quantity, status, the price row (amount, currency, date, source), market value, the rate row (rate, date, source), value, and the cost status, cost, cost currency, average cost and unrealised gain; a line stored before [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) is `NotRecorded` |
-| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(counts, at)` once, with a `ValuationRunCounts`. For the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete` (§8.50). With the unit of a fund it has three counts more, `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld` (§8.51; accepted 2026-12-25, landed 2026-12-26) And `FundChargePayments` (§8.53; accepted 2026-12-26, landed 2026-12-26) And `PricingErrorsApplied` (§8.54; accepted 2026-12-27, landed 2026-12-27) |
+| `ValuationRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(counts, at)` once, with a `ValuationRunCounts`. For the fund step it also keeps `FundsProcessed`, `FundsFailed`, `FundsWaiting`, `FundDaysValued` and `FundDaysIncomplete` (§8.50). With the unit of a fund it has three counts more, `AccountsWaiting`, `UnitPricesPublished` and `UnitPricesHeld` (§8.51; accepted 2026-12-25, landed 2026-12-26) And `FundChargePayments` (§8.53; accepted 2026-12-26, landed 2026-12-26) And `PricingErrorsApplied` (§8.54; accepted 2026-12-27, landed 2026-12-27) And `FundIncomeDays`, `FundIncomeDaysIncomplete` and `FundsIncomeWaiting` (§8.55; accepted 2026-12-27, not landed) |
 | `ValuationRunTrigger` | Enum | `Scheduled`, `Manual` |
 | `ValuationRules.LastFinalDay` | Static | `today` minus 2 days: the latest day a stored valuation may be made for |
 | `ValuationRules.FirstDay`, `ValuationRules.LastDay` | Static | The first and the last day of an Account for a run through a date, by custody mode: a Custodial account from the day of `Created`, through the date or the day its closure completed; an External account from the earlier of the day of `Created` and of its earliest `bookedAt`, through the earlier of the date and the close date (none with no close date), and a Closed one not after the day of its latest `bookedAt` ([features/closed-day-valuations.md](features/closed-day-valuations.md) R4, R5). They read no clock and no store |
@@ -1437,6 +1438,31 @@ Invariants:
 
 Field rules: [features/fund-pricing-errors.md](features/fund-pricing-errors.md).
 
+### 8.55 Fund income: the tax settings of a fund and its income of a day (accepted 2026-12-27, not landed — fund-income slice)
+
+Feature spec: [features/fund-income.md](features/fund-income.md) §5. The **fund tax settings** are the firm's statement of the day from which a managed fund is a multi-rate PIE. From that day the valuation run stores one **fund income** per fund and UTC day, after the fund valuation of the day (§8.50) and in a database transaction of its own: its lines, the assessable income, the deductions, the taxable amount and the credits. It reads what the valuation stored and values nothing again. Types in `src/Domain/ManagedFunds`.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `FundTaxSettings` | Aggregate | `TenantId`, `ManagedFundId`, `MultiRatePieFrom`, `StatedByUserId`, `StatedAt`, `RowVersion`. `State(fund, multiRatePieFrom, by, today, now)`, `Change(...)`, `IsInEffect(today)`, `EnsurePending(today)`. Only for a fund in NZD, for a day after today and not before the start day. Never changed once in effect |
+| `ManagedFund` (§8.49) | Aggregate (changed) | `IncomeThrough` (`DateOnly?`). `MarkIncomeWorkedOut(settings, day)`: only to the day after `IncomeThrough`, or to `MultiRatePieFrom` when it is `null`, and never past `ValuedThrough`. `Change(...)` refuses a start day after `MultiRatePieFrom` |
+| `FundIncome` | Entity | `TenantId`, `ManagedFundId`, `Date`, `TaxYear`, `DaysInTaxYear`, `FundValuationId`, `AssessableIncome`, `Deductions`, `NetAmount`, `TaxableAmount`, `NotIncomeAmount`, `ImputationCredits`, `ForeignTaxCredits`, `Complete`, `IncompleteLines`, `ValuationRunId`, `WorkedOutAt`, `Lines`. `From(...)` works out the totals. No method changes one. `long` id, no audit columns |
+| `FundIncomeLine` | Entity | One source of the day: the row it read, the Instrument and its FIF treatment as read, the fund account, `SourceAmount?`, the rate row, `Amount?`, and the figures of its kind. `ForHolding(...)`, `ForDividend(...)`, `ForInterest(...)`, `ForDisposal(...)`, `ForCharge(...)` |
+| `FundIncomeRules` | Static | The amount of the fair dividend rate periodic method, what a FIF treatment makes of a holding, a dividend and a sale, the fold, the totals. No I/O |
+| `FundIncomeLineKind`, `FundIncomeLineStatus`, `FundIncomeLineReason` | Enums | `Holding` (0), `Dividend` (1), `Interest` (2), `Disposal` (3), `ManagementFee` (4), `Expense` (5). `Income` (0), `Deduction` (1), `NotIncome` (2), `NotWorkedOut` (3). `FairDividendRateMethod` (0), `ExcludedShareProceeds` (1), `Treatment` (2), `NotValued` (3), `NoRate` (4) |
+| `TaxYear` | Static (changed) | `OfDay(day)`, the tax year of a date as written, and `DaysIn(taxYear)`. The instants of a tax year of a Customer do not change |
+| `ValuationRun` (§8.23) | Aggregate (changed) | `FundIncomeDays`, `FundIncomeDaysIncomplete`, `FundsIncomeWaiting` |
+
+Invariants:
+
+- A fund has at most one record of tax settings, and its day is never changed once it has come.
+- The fund incomes of a fund are one per day, in order, without a gap, from `MultiRatePieFrom` to `IncomeThrough`, which is never after `ValuedThrough`.
+- A fund income and its lines are never changed.
+- A dividend entitlement, a Transaction and an accrual row are each in at most one line.
+- A line has an `Amount` unless it is `NotWorkedOut`, and a fund income is `Complete` if and only if no line of it is.
+
+Field rules: [features/fund-income.md](features/fund-income.md).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -1611,3 +1637,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-26 | Fund dealing (§8.52, with §6, §8.6, §8.9, §8.11, §8.12, §8.23, §8.49, §8.50 and §8.51): `DealingInstruction`, `DealingSettlement` and `DealingRules` with their enums; two Transaction types with `TransactionUnitDealingDetail`; two source kinds, one payment kind, one match method, one unmatched reason, one reconciliation item kind, two kinds of a fund valuation line and one hold reason; `DealtThrough` and `MarkDealt`; three fields on the pricing settings; the reason and the source of a register line; the domain event `DealingInstructionDealt`. Accepted, landed 2026-12-26 ([features/fund-dealing.md](features/fund-dealing.md)) |
 | 2026-12-26 | Fund charges (§8.53, with §8.6, §8.9, §8.11, §8.23 and §8.50): `ManagementFeeRate`, `FundExpense`, `FundChargeAccrual`, `FundChargePayment` and `FirmBankAccount` with their enums, and `FundChargeRules`; two fee kinds, one source kind, one payment kind, one match method and two kinds of a fund valuation line, which name no fund account; `AssetsOf`; `PostFundCharge`; one count more on `ValuationRun`. No domain event. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 | 2026-12-27 | Pricing errors (§8.54, with §6, §8.6, §8.9, §8.23, §8.50 to §8.52): `PricingError` with its days, deals and compensation lines, their enums and `PricingErrorRules`; the Transaction type `UnitCompensation`, two source kinds, one match method, one direction of a dealing settlement, one reason of a register line and two kinds of a fund valuation line; two fields on the pricing settings; one count on `ValuationRun`; the domain event `PricingErrorApplied`. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
+| 2026-12-27 | The income of a managed fund (§8.55, with §8.23 and §8.49): `FundTaxSettings`, `FundIncome` and `FundIncomeLine` with their enums, and `FundIncomeRules`; `IncomeThrough` on `ManagedFund`; `TaxYear.OfDay` and `DaysIn`; three counts on `ValuationRun`. No domain event. Accepted 2026-12-27, not landed ([features/fund-income.md](features/fund-income.md)) |

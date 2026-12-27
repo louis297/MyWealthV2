@@ -21,6 +21,7 @@ related:
   - features/fund-dealing.md
   - features/fund-charges.md
   - features/fund-pricing-errors.md
+  - features/fund-income.md
 ---
 
 # Database design
@@ -448,6 +449,7 @@ Beyond PK / unique constraints already listed:
 0107_fund_dealing.sql                       -- DealingInstructions, DealingSettlements, TransactionUnitDealingDetails; columns on eight tables; a Reports row
 0108_fund_charges.sql                       -- ManagementFeeRates, FundExpenses, FundChargeAccruals, FundChargePayments, FirmBankAccounts; columns on five tables; the function text of a Reports row
 0109_fund_pricing_errors.sql                -- PricingErrors, PricingErrorDays, PricingErrorDeals, PricingErrorCompensationLines; columns on five tables; two Reports rows
+0110_fund_income.sql                       -- FundTaxSettings, FundIncomes, FundIncomeLines; a column on ManagedFunds, three on ValuationRuns, a key on StoredValuationLines
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -1209,6 +1211,17 @@ Feature spec: [features/fund-pricing-errors.md](features/fund-pricing-errors.md)
 
 All FKs RESTRICT. No back-fill beyond the defaults. Size: errors are rare.
 
+### 11.52 Fund income (accepted 2026-12-27, not landed)
+
+Feature spec: [features/fund-income.md](features/fund-income.md) §6, which has every column of the new tables. Script `0110_fund_income.sql`; it runs after the script of §11.51. It adds three tables and changes three:
+
+- `FundTaxSettings` — one row per fund. `PublicId` (unique), `TenantId`, `ManagedFundId` (unique), `MultiRatePieFrom date`, `StatedByUserId`, `StatedAt`, `RowVersion`, audit. Unique `(TenantId, Id)`. It is updated and deleted only before its day.
+- `FundIncomes` — one row per fund and day, `bigint` id, never updated. `IncomeDate date`, `TaxYear int`, `DaysInTaxYear int` (CHECK 365 or 366), `FundValuationId bigint`, `AssessableIncome`, `Deductions`, `NetAmount` (CHECK `AssessableIncome − Deductions`), `TaxableAmount`, `NotIncomeAmount` (`decimal(28,8)`), `ImputationCredits`, `ForeignTaxCredits` (`decimal(19,2)`), `Complete bit`, `IncompleteLines int` (CHECK complete iff the count is 0), `ValuationRunId`, `WorkedOutAt`. Unique `(TenantId, Id)` and `(ManagedFundId, IncomeDate)`. Index `(ManagedFundId, TaxYear, IncomeDate)`.
+- `FundIncomeLines` — `bigint` id, never updated. `Kind int` (CHECK 0–5), `Status int` (CHECK 0–3), `Reason int NULL` (CHECK 0–4), and exactly the one source row of the kind: `StoredValuationLineId`, `CorporateActionEntitlementId`, `TransactionId` or `FundChargeAccrualId`. `Amount decimal(28,8) NULL`, null iff the status is 3 `NotWorkedOut`. Unique filtered on `CorporateActionEntitlementId`, on `TransactionId` and on `FundChargeAccrualId`, so each is counted once. Index `(FundIncomeId, Kind)`.
+- `ManagedFunds` — `IncomeThrough date NULL`, CHECK never after `ValuedThrough` (§11.46). `ValuationRuns` — `FundIncomeDays`, `FundIncomeDaysIncomplete`, `FundsIncomeWaiting`, each `int NOT NULL DEFAULT 0`, CHECK each `≥ 0` (§11.22). `StoredValuationLines` — unique `(TenantId, Id)`, for the foreign key of a holding line (§11.22).
+
+All FKs RESTRICT. No back-fill: no fund has tax settings before the script. Size: about 365 rows per fund a year, with a line per holding under the periodic method and per charge on each.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -1418,6 +1431,7 @@ PK `(Connection, Kind)`. No FK: a connection lives in configuration.
 | 2026-12-26 | `0107` | Fund dealing (§11.49): tables `DealingInstructions`, `DealingSettlements` and `TransactionUnitDealingDetails`; columns on eight tables; more values in the CHECKs of `Transactions`, `OutgoingPayments`, `BankStatementLines`, `FundValuationLines`, `UnitPrices` and `BankReconciliationItems`; one `Reports` row. Accepted, landed 2026-12-26 ([features/fund-dealing.md](features/fund-dealing.md)) |
 | 2026-12-26 | `0108` | Fund charges (§11.50): tables `ManagementFeeRates`, `FundExpenses`, `FundChargeAccruals`, `FundChargePayments` and `FirmBankAccounts`; columns on `FundValuationLines` (whose `AccountId` may be null), `TransactionFeeDetails`, `OutgoingPayments`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions`; the function text of the `Reports` row `fee-income`. Accepted, landed 2026-12-26 ([features/fund-charges.md](features/fund-charges.md)) |
 | 2026-12-27 | `0109` | Fund pricing errors (§11.51): tables `PricingErrors`, `PricingErrorDays`, `PricingErrorDeals` and `PricingErrorCompensationLines`; columns on `UnitPricingSettings`, `UnitRegisterLines`, `FundValuationLines`, `BankStatementLines` and `ValuationRuns`; more values in their CHECKs and in those of `Transactions` and `DealingSettlements`; two `Reports` rows. Accepted, landed 2026-12-27 ([features/fund-pricing-errors.md](features/fund-pricing-errors.md)) |
+| 2026-12-27 | `0110` | Fund income (§11.52): tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`; `ManagedFunds.IncomeThrough` (§11.46); three counts on `ValuationRuns` (§11.22); unique `(TenantId, Id)` on `StoredValuationLines` (§11.22). No back-fill. Accepted 2026-12-27, not landed ([features/fund-income.md](features/fund-income.md)) |
 
 ---
 
