@@ -10,6 +10,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Dealing;
+using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
@@ -77,6 +78,10 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundChargePayments, "{id}/fund-charge-payments").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundChargePayment, "{id}/fund-charge-payments/{paymentId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(PayFundChargePayment, "{id}/fund-charge-payments/{paymentId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(StateFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -527,6 +532,37 @@ public class ManagedFunds : IEndpointGroup
         command.FundId = id;
         command.PaymentId = paymentId;
         await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Get the tax settings of a managed fund")]
+    [EndpointDescription("Returns the day from which the firm states that the fund is a multi-rate PIE, the last day its income is worked out for, and the instruments that its income waits for. A fund with none is 404 (fund-income R4, R28).")]
+    public static async Task<Ok<FundTaxSettingsDto>> GetFundTaxSettings(ISender sender, Guid id, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundTaxSettingsQuery(id, tenantId)));
+
+    [EndpointSummary("State the tax settings of a managed fund")]
+    [EndpointDescription("States the day from which the fund is a multi-rate PIE: after today (UTC) and not before the start day of the fund, for a fund in NZD. A fund has at most one record. TenantAdmin only (fund-income R5).")]
+    public static async Task<Created<CreatedFundTaxSettingsDto>> StateFundTaxSettings(ISender sender, Guid id, StateFundTaxSettingsCommand command)
+    {
+        command.FundId = id;
+        var settingsId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/tax-settings", new CreatedFundTaxSettingsDto(settingsId));
+    }
+
+    [EndpointSummary("Change the pending tax settings of a managed fund")]
+    [EndpointDescription("States another day in the place of one that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]
+    public static async Task<NoContent> ChangeFundTaxSettings(ISender sender, Guid id, ChangeFundTaxSettingsCommand command)
+    {
+        command.FundId = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete the pending tax settings of a managed fund")]
+    [EndpointDescription("Deletes the settings of a day that has not come. Settings in effect are 409 fund_tax_settings_in_effect. TenantAdmin only (fund-income R5).")]
+    public static async Task<NoContent> DeleteFundTaxSettings(ISender sender, Guid id, Guid? tenantId = null)
+    {
+        await sender.Send(new DeleteFundTaxSettingsCommand(id, tenantId));
         return TypedResults.NoContent();
     }
 
