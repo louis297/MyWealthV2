@@ -187,6 +187,18 @@ internal static class FundIncomeDb
             return interest.PublicId;
         });
 
+    /// <summary>Marks a Transaction as reversed by another, as a Reversal does.</summary>
+    public static Task SetReversedAsync(Guid transactionId) =>
+        InDbAsync(async db =>
+        {
+            var row = await db.Transactions.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.PublicId == transactionId);
+            var other = await db.Transactions.IgnoreQueryFilters()
+                .Where(item => item.TenantId == row.TenantId && item.Id != row.Id && item.ReversedByTransactionId == null)
+                .OrderBy(item => item.Id).Select(item => item.Id).FirstAsync();
+            return await db.Transactions.IgnoreQueryFilters().Where(item => item.Id == row.Id)
+                .ExecuteUpdateAsync(item => item.SetProperty(transaction => transaction.ReversedByTransactionId, other));
+        });
+
     /// <summary>The fund incomes of a fund in the order of their day, each with its lines in the order they were stored.</summary>
     public static Task<List<FundIncome>> StoredAsync(Guid fundId) =>
         InDbAsync(async db =>

@@ -345,4 +345,82 @@ public class FundIncomeTests : TestBase
         (FundHttp.Text(waits, "date"), waits.GetProperty("instruments").EnumerateArray().Single().GetProperty("instrumentId").GetGuid())
             .ShouldBe(("2021-03-06", sold));
     }
+
+    /// <summary>R13: the interest that was booked from the first to the last moment of the day, folded at the rate of the day; one that was
+    /// reversed before the day is worked out has no line.</summary>
+    [Test]
+    public async Task InterestThatTheBankPaid_IsIncomeOfTheDayItIsBooked()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var start = FundValuationDb.At(Friday, 0);
+        await FundIncomeDb.AddInterestAsync(world.Nzd, 9m, start.AddTicks(-1));
+        var first = await FundIncomeDb.AddInterestAsync(world.Nzd, 120.55m, start);
+        var last = await FundIncomeDb.AddInterestAsync(world.Usd, 10.05m, start.AddDays(1).AddTicks(-1));
+        var reversed = await FundIncomeDb.AddInterestAsync(world.Nzd, 7m, start.AddHours(3));
+        await FundIncomeDb.SetReversedAsync(reversed);
+        var monday = await FundIncomeDb.AddInterestAsync(world.Usd, 0.01m, FundValuationDb.At(Monday));
+
+        await world.RunAsync(Monday);
+
+        var stored = await world.StoredAsync();
+        var lines = stored.SelectMany(row => Of(row, FundIncomeLineKind.Interest).Select(line => (row.Date, line))).ToList();
+        lines.Select(row => (row.Date, row.line.TransactionId!.Value)).ShouldBe(
+        [
+            (Friday, await FundIncomeDb.TransactionIdAsync(first)), (Friday, await FundIncomeDb.TransactionIdAsync(last)),
+            (Monday, await FundIncomeDb.TransactionIdAsync(monday))
+        ]);
+        lines.Select(row => (row.line.Status, row.line.Currency, row.line.SourceAmount, row.line.FxRate, row.line.Amount)).ShouldBe(
+        [
+            (FundIncomeLineStatus.Income, "NZD", 120.55m, null, 120.55m), (FundIncomeLineStatus.Income, "USD", 10.05m, 1.652m, 16.60m),
+            (FundIncomeLineStatus.Income, "USD", 0.01m, 1.648m, 0.02m)
+        ]);
+        stored[0].AssessableIncome.ShouldBe(45.20547945m + 137.15m);
+    }
+
+    /// <summary>R14: the proceeds of a sale are no income, and the line says why; a sale that was reversed has none.</summary>
+    [Test]
+    public async Task TheProceedsOfASale_AreALineThatIsNotIncome()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.ClassifyAsync(world.Globex, (2021, FifTreatment.ExemptAsxListed));
+        var other = await AddInstrumentAsync(world.Fund, "OTHER.SIM", "USD", FifTreatment.ExemptOther);
+        await world.HoldAsync(world.Usd, other, 10m, Monday);
+        var at = FundValuationDb.At(Monday, 15);
+        await SellAsync(world.Usd, world.Acme, 100m, 75.50m, at);
+        await SellAsync(world.Usd, world.Globex, 1_000m, 50.90m, at.AddMinutes(1));
+        await SellAsync(world.Nzd, world.Koru, 3m, 10m, at.AddMinutes(2));
+        await SellAsync(world.Usd, other, 10m, 20m, at.AddMinutes(3));
+        await FundIncomeDb.SetReversedAsync(await SellAsync(world.Nzd, world.Koru, 5m, 10m, at.AddMinutes(4)));
+
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => Of(row, FundIncomeLineKind.Disposal).Count).ShouldBe([0, 0, 0, 4, 0]);
+        Of(stored[3], FundIncomeLineKind.Disposal).Select(line => (line.Status, line.Reason, line.Treatment, line.SourceAmount, line.Amount)).ShouldBe(
+        [
+            (FundIncomeLineStatus.NotIncome, FundIncomeLineReason.FairDividendRateMethod, FifTreatment.Attributing, 7_550m, 12_442.40m),
+            (FundIncomeLineStatus.NotIncome, FundIncomeLineReason.ExcludedShareProceeds, FifTreatment.ExemptAsxListed, 50_900m, 83_883.20m),
+            (FundIncomeLineStatus.NotIncome, FundIncomeLineReason.ExcludedShareProceeds, FifTreatment.NotForeign, 30m, 30m),
+            (FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.Treatment, FifTreatment.ExemptOther, 200m, null)
+        ]);
+        (stored[3].NotIncomeAmount, stored[3].AssessableIncome, stored[3].Complete).ShouldBe((96_355.60m, 34.08098630m, false));
+    }
+
+    /// <summary>R21: an Instrument that came and went within one day is held at the start of none, and its sale holds the income.</summary>
+    [Test]
+    public async Task ASaleOfAnInstrumentNobodyClassified_HoldsTheIncome()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var newco = await AddInstrumentAsync(world.Fund, "NEWCO.SIM", "USD", treatment: null);
+        await world.HoldAsync(world.Usd, newco, 10m, Monday);
+        await SellAsync(world.Usd, newco, 10m, 12m, FundValuationDb.At(Monday, 15));
+
+        await world.RunAsync(Tuesday);
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBe(Sunday);
+        await FundIncomeDb.ClassifyAsync(newco, (2021, FifTreatment.NotForeign));
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => Of(row, FundIncomeLineKind.Disposal).Count).ShouldBe([0, 0, 0, 1, 0]);
+    }
 }
