@@ -52,7 +52,24 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
             .SingleAsync(cancellationToken);
         return new FundTaxSettingsDto(
             settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(UnitPricingSettingsRules.Today(time)) ? "InEffect" : "Pending",
-            "Day", "Quarterly", fund.IncomeThrough, null, statedBy, settings.StatedAt, Convert.ToBase64String(settings.RowVersion ?? []));
+            "Day", "Quarterly", fund.IncomeThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
+            Convert.ToBase64String(settings.RowVersion ?? []));
+    }
+
+    /// <summary>R21, R28: what the next day of income waits for, by the rule of the valuation run; none while that day is not valued
+    /// yet.</summary>
+    private async Task<FundIncomeWaitDto?> WaitingForAsync(ManagedFund fund, FundTaxSettings settings, CancellationToken cancellationToken)
+    {
+        var day = fund.NextDayOfIncome(settings);
+        if (fund.ValuedThrough is not { } valued || day > valued)
+        {
+            return null;
+        }
+
+        var sources = await FundIncomeSources.ReadAsync(db, fund, day, cancellationToken);
+        return sources.Unclassified is { Count: > 0 } instruments
+            ? new FundIncomeWaitDto(day, [.. instruments.Select(row => new FundIncomeInstrumentDto(row.PublicId, row.Symbol, row.Name))])
+            : null;
     }
 }
 

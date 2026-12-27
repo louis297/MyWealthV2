@@ -147,7 +147,7 @@ internal static class FundIncomeDb
         {
             var instrument = await db.Instruments.IgnoreQueryFilters().Include(row => row.FifTreatments).SingleAsync(row => row.PublicId == instrumentId);
             instrument.SetTaxAttributes(
-                instrument.QuoteCurrency.Trim() == "NZD" ? "NZ" : "US",
+                CountryOf([.. rows.Select(row => row.Treatment)]),
                 [.. rows.Select(row => new FifTreatmentInput(row.TaxYear, row.Treatment, "As the test says."))],
                 TaxYear.Of(DateTimeOffset.UtcNow));
             foreach (var treatment in instrument.FifTreatments)
@@ -157,6 +157,10 @@ internal static class FundIncomeDb
 
             return await db.SaveChangesAsync();
         });
+
+    /// <summary>An issuer country that agrees with the treatments (instrument-tax-attributes R9).</summary>
+    private static string CountryOf(FifTreatment[] treatments) =>
+        treatments.Contains(FifTreatment.NotForeign) ? "NZ" : treatments.Contains(FifTreatment.ExemptAsxListed) ? "AU" : "US";
 
     /// <summary>The dividend of <c>KORU</c>: 0.10 NZD a share with an imputation credit of 0.035, on 30,000 shares.</summary>
     public static Task<long> AddKoruDividendAsync(Guid accountId, Guid instrumentId, DateOnly exDay, DateTimeOffset effectiveAt) =>

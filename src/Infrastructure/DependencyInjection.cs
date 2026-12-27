@@ -147,6 +147,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IStoreAccountValuations, MyWealthV2.Application.Valuations.Runs.StoreAccountValuations>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Valuations.IStoreFundValuations, MyWealthV2.Application.ManagedFunds.Valuations.StoreFundValuations>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Charges.IPayManagementFees, MyWealthV2.Application.ManagedFunds.Charges.PayManagementFees>();
+        builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Income.IWorkOutFundIncome, MyWealthV2.Application.ManagedFunds.Income.WorkOutFundIncome>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.ICheckUnitRegister, MyWealthV2.Application.ManagedFunds.Units.CheckUnitRegister>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.IPublishUnitPrice, MyWealthV2.Application.ManagedFunds.Units.PublishUnitPrice>();
         builder.Services.AddScoped<MyWealthV2.Application.ManagedFunds.Units.IPriceFundDay, MyWealthV2.Application.ManagedFunds.Units.PriceFundDay>();
