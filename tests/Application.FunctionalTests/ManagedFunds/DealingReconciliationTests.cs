@@ -121,6 +121,23 @@ public class DealingReconciliationTests : TestBase
         fund.GetProperty("reservedCash").GetDecimal().ShouldBe(0m);
     }
 
+    /// <summary>Fund-pricing-errors R35: what the firm paid into the fund is in the ledger through its line.</summary>
+    [Test]
+    public async Task TheFirmsPaymentForAPricingError_IsNoItemOfTheBankAccountOfTheFund()
+    {
+        var (world, id) = await FormerHolderWorld.CreateAsync();
+        await world.Units.RunAsync(4);
+        var (_, fundBank) = await DealingSettlementDb.BanksAsync(world.Fund);
+        var before = await RunAsync(world, fundBank);
+        BankFeedHttp.Feed.AddReceipt(fundBank.AccountNumber, 20m, "NZD", (await PricingErrorDb.FindAsync(id)).FirmPaymentReference);
+        await BankFeedHttp.RunAsync();
+
+        var fund = await RunAsync(world, fundBank);
+
+        BankReconciliationHttp.Items(fund).ShouldBe(BankReconciliationHttp.Items(before));
+        Deals(fund).ShouldBeEmpty();
+    }
+
     /// <summary>R29: both lines are on the Customers' bank account, and together they moved nothing.</summary>
     [Test]
     public async Task ADealWhosePaymentCameBack_IsUnsettledAgain()

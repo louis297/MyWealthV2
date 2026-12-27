@@ -46,12 +46,12 @@ internal static class PricingErrorDb
             .Where(row => row.SourceKind == kind && row.SourcePublicId == sourceId)
             .OrderBy(row => row.Id).ToListAsync());
 
-    public static async Task CloseAsync(Guid accountId)
+    public static async Task CloseAsync(Guid accountId, AccountStatus status = AccountStatus.Closed)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Accounts.IgnoreQueryFilters()
             .Where(row => row.PublicId == accountId)
-            .ExecuteUpdateAsync(row => row.SetProperty(account => account.Status, AccountStatus.Closed))).ShouldBe(1);
+            .ExecuteUpdateAsync(row => row.SetProperty(account => account.Status, status))).ShouldBe(1);
     }
 
     /// <summary>A run in which the entry of the compensation line <paramref name="linePublicId"/> fails (R31).</summary>
