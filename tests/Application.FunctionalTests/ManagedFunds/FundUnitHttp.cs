@@ -72,7 +72,7 @@ internal static class FundUnitHttp
     public static string PricePath(Guid fundId, DateOnly day, string? action = null) =>
         $"{FundHttp.Path}/{fundId}/unit-prices/{day:yyyy-MM-dd}{(action is null ? "" : $"/{action}")}";
 
-    private static Dictionary<string, object?> With(Dictionary<string, object?> body, object? with)
+    public static Dictionary<string, object?> With(Dictionary<string, object?> body, object? with)
     {
         foreach (var field in with?.GetType().GetProperties() ?? [])
         {

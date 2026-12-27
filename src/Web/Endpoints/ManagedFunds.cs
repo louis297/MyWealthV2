@@ -10,6 +10,7 @@ using MyWealthV2.Application.ManagedFunds.Commands.OpenFundAccount;
 using MyWealthV2.Application.ManagedFunds.Commands.OpenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Commands.ReopenManagedFund;
 using MyWealthV2.Application.ManagedFunds.Dealing;
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFundById;
 using MyWealthV2.Application.ManagedFunds.Queries.GetManagedFunds;
 using MyWealthV2.Application.ManagedFunds.Units;
@@ -21,8 +22,9 @@ namespace MyWealthV2.Web.Endpoints;
 
 /// <summary>The managed funds of a Tenant (docs/features/managed-funds.md §8), and the net asset value of each day
 /// (docs/features/fund-valuation.md §8), the unit of a fund with its pricing settings (docs/features/fund-units.md §8), the
-/// payments of its applications and redemptions (docs/features/fund-dealing.md R25, R44), and its management fee rate and
-/// expenses (docs/features/fund-charges.md §8).</summary>
+/// payments of its applications and redemptions (docs/features/fund-dealing.md R25, R44), its management fee rate and
+/// expenses (docs/features/fund-charges.md §8), and its price checks and pricing errors (docs/features/fund-pricing-errors.md
+/// §8).</summary>
 public class ManagedFunds : IEndpointGroup
 {
     public static string RoutePrefix => "/managed-funds";
@@ -51,6 +53,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(ApproveUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/approve").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(WithdrawUnitPriceStatedValue, "{id}/unit-prices/{date}/stated-value/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPost(PassOverUnitPrice, "{id}/unit-prices/{date}/pass").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetUnitPriceChecks, "{id}/unit-price-checks").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetUnitPriceCheckByDate, "{id}/unit-price-checks/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetUnitRegister, "{id}/unit-register").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetUnitRegisterLines, "{id}/unit-register/lines").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetDealingSettlements, "{id}/dealing-settlements").RequireAuthorization(Policies.ManagedFundsRead);
@@ -243,6 +247,17 @@ public class ManagedFunds : IEndpointGroup
         var item = await sender.Send(new GetUnitPriceByDateQuery(id, date, tenantId));
         return TypedResults.Ok(item);
     }
+
+    [EndpointSummary("Check published unit prices")]
+    [EndpointDescription("Works each published pricing day of a range out again as the books stand now, beside the price that was published. At most 31 days. Stores nothing.")]
+    public static async Task<Ok<UnitPriceChecksDto>> GetUnitPriceChecks(
+        ISender sender, Guid id, string? from = null, string? to = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetUnitPriceChecksQuery(id, from, to, tenantId)));
+
+    [EndpointSummary("Check the unit price of a day")]
+    [EndpointDescription("Returns the check of one published pricing day with every line of its net asset value, as stored and as it is now.")]
+    public static async Task<Ok<UnitPriceCheckDetailDto>> GetUnitPriceCheckByDate(ISender sender, Guid id, string date, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetUnitPriceCheckByDateQuery(id, date, tenantId)));
 
     [EndpointSummary("Release a held unit price")]
     [EndpointDescription("Publishes the price of the day as it was worked out. Refused when the net asset value of the day is incomplete or gives no price above 0. TenantAdmin only.")]
