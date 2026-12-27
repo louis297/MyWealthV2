@@ -38,7 +38,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-27 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-27 | [Deployment](deployment.md) | accepted | . |
+| 2026-12-27 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | review | features |
+| 2026-12-27 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-27 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-27 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-27 | [Documentation](README.md) | draft | . |
 | 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [API design](api-design.md) | accepted | . |
@@ -89,7 +92,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-26 | [Portfolios](features/portfolios.md) | accepted | features |
 | 2026-12-26 | [Posting](features/posting.md) | accepted | features |
-| 2026-12-26 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-26 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-26 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
@@ -104,7 +106,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-26 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-26 | [Future plans](future-plans.md) | note | . |
-| 2026-12-26 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-26 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
