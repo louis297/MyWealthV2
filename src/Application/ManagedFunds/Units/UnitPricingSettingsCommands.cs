@@ -31,6 +31,10 @@ public class AddUnitPricingSettingsCommand : IRequest<Guid>, IUnitPricingTermsIn
 
     public decimal? MinimumHoldingUnits { get; init; }
 
+    public decimal? PricingErrorThresholdPercent { get; init; }
+
+    public decimal? MinimumCompensationAmount { get; init; }
+
     /// <summary>Present only so that a value for it is refused (R1).</summary>
     public Guid? TenantId { get; init; }
 }
@@ -90,6 +94,10 @@ public class ChangeUnitPricingSettingsCommand : IRequest, IUnitPricingTermsInput
     public decimal? MinimumApplicationAmount { get; init; }
 
     public decimal? MinimumHoldingUnits { get; init; }
+
+    public decimal? PricingErrorThresholdPercent { get; init; }
+
+    public decimal? MinimumCompensationAmount { get; init; }
 
     /// <summary>Present only so that a value for it is refused (R1).</summary>
     public Guid? TenantId { get; init; }

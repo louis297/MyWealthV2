@@ -38,6 +38,10 @@ public class SetUpFundUnitCommand : IRequest<Guid>, IUnitPricingTermsInput
 
     public decimal? MinimumHoldingUnits { get; init; }
 
+    public decimal? PricingErrorThresholdPercent { get; init; }
+
+    public decimal? MinimumCompensationAmount { get; init; }
+
     public string? RowVersion { get; init; }
 
     /// <summary>Present only so that a value for it is refused (R1).</summary>
