@@ -95,6 +95,32 @@ public class DealingReconciliationTests : TestBase
         Open(customers).ShouldBe((0, 0m));
     }
 
+    /// <summary>Fund-pricing-errors R35: the money of a compensation is a timing item until the credit line of its settlement
+    /// came.</summary>
+    [Test]
+    public async Task ACompensation_IsATimingItemOfTheCustomersBankAccount_UntilItsLineCame()
+    {
+        var (world, _) = await FormerHolderWorld.CreateAsync();
+        await world.Units.RunAsync(4);
+        var (clientMoney, fundBank) = await DealingSettlementDb.BanksAsync(world.Fund);
+
+        var customers = await RunAsync(world, clientMoney);
+        var fund = await RunAsync(world, fundBank);
+        CustomersDeals(customers).ShouldBe([("UnitDealingUnsettled", "Timing", -10m, 1)]);
+        Open(customers).ShouldBe((1, 10m));
+        Deals(fund).ShouldBeEmpty();
+        (fund.GetProperty("reservedCash").GetDecimal(), Open(fund)).ShouldBe((10m, (1, 10m)));
+
+        await DealingSettlementDb.PayAsync(world, (await DealingSettlementDb.OfAsync(world.FundId))[^1]);
+
+        customers = await RunAsync(world, clientMoney);
+        CustomersDeals(customers).ShouldBeEmpty();
+        Open(customers).ShouldBe((0, 0m));
+        fund = await RunAsync(world, fundBank);
+        Deals(fund).ShouldBeEmpty();
+        fund.GetProperty("reservedCash").GetDecimal().ShouldBe(0m);
+    }
+
     /// <summary>R29: both lines are on the Customers' bank account, and together they moved nothing.</summary>
     [Test]
     public async Task ADealWhosePaymentCameBack_IsUnsettledAgain()
