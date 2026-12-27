@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-27
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 related:
   - ../roadmaps/managed-fund-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -51,7 +51,7 @@ It is the second algorithm of the roadmap, after the unit price. It is about the
 
 New: the tables `FundTaxSettings`, `FundIncomes` and `FundIncomeLines`, one column on `ManagedFunds` and three on `ValuationRuns` (one script); an income step in the valuation run; the routes of §8; one problem code; five glossary terms. No permission, Transaction type, posting, line of a fund valuation, domain event, port, job, queue, AppHost resource or setting of a host. No change to a portal, a BFF allow-list, a seed or the simulator.
 
-**Status is `accepted` (2026-12-27), not landed.** It is a build contract. The twenty-six points of §11 were confirmed as recommended on 2026-12-27, and with them the answers Q15 and Q17 of the roadmap. The docs listed in §12 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-27), landed 2026-12-28.** It is a build contract. Where the code and its tests are: §13. The twenty-six points of §11 were confirmed as recommended on 2026-12-27, and with them the answers Q15 and Q17 of the roadmap. The docs listed in §12 were changed with the acceptance; the row marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec says that a fund is a portfolio investment entity, that the platform's figure is the taxable income that the Income Tax Act 2007 gives the fund, that a holding is treated as the law treats it, or that a firm which uses it meets the law (roadmap P9). The platform works out a figure from what the firm stated and from its own books. §11 names what was read and what was not.
 
@@ -276,7 +276,7 @@ What a treatment makes of each source (R10):
 | --- | --- |
 | R28 | **Tax settings.** `GET /managed-funds/{id}/tax-settings` → `{ id, multiRatePieFrom, state, attributionPeriod, calculationOption, incomeThrough, waitingFor, statedBy, statedAt, rowVersion }`; no settings → 404. `state` is `Pending` or `InEffect`. `attributionPeriod` is always `Day` and `calculationOption` always `Quarterly`: they are not stored (R4) and are given so that a page states them without a text of its own. `waitingFor` is worked out on the read: when the next day of income is on or before the fund's `valuedThrough` and an Instrument of that day is `NotClassified` (R21), `{ date, instruments }` with each Instrument as `{ instrumentId, symbol, name }`; else `null`. A person is `{ id, name }`. The fund item and the list item of a managed fund ([managed-funds.md](managed-funds.md) R8) gain `multiRatePieFrom` and `incomeThrough`, each a date or `null`. |
 | R29 | **Series.** `GET /managed-funds/{id}/income` → list envelope of `{ date, taxYear, assessableIncome, deductions, taxableAmount, notIncomeAmount, imputationCredits, foreignTaxCredits, complete, incompleteLines }`, newest day first. Optional filters: `from` and `to` (days, inclusive, as `yyyy-MM-dd`; not a date → 400 `errors.From` / `errors.To`; `from` after `to` → 400 `errors.From`), `taxYear` (an integer; else 400 `errors.TaxYear`) and `complete` (`true` / `false`; any other value → 400 `errors.Complete`). `page` default 1, `pageSize` default 20, at most 100. A fund with no fund income → an empty page. |
-| R30 | **One day.** `GET /managed-funds/{id}/income/{date}` → the item of §8.1: the fields of R29, `managedFundId`, `daysInTaxYear`, `currency` (`NZD`), `netAmount`, `lines`, `runId` and `workedOutAt`. A line is `{ kind, status, reason, accountId, accountName, currency, sourceAmount, fx, amount }` with the fields of its kind. A `Holding` line adds `instrumentId`, `symbol`, `name`, `treatment`, `quantity`, `openingValue`, `fairDividendRate` and `valuationDate`. A `Dividend` line adds the Instrument fields, `treatment`, `corporateActionId`, `exDay`, `grossAmount`, `imputationCredit` and `foreignTax`; the first is in the source currency and the last two are folded. An `Interest` and a `Disposal` line add `transactionId` and `bookedAt`, and a `Disposal` line the Instrument fields and `treatment`. A `ManagementFee` and an `Expense` line have `accountId` and `accountName` `null`, and an `Expense` line adds `fundExpenseId` and `fundExpenseName`. `fx` is `{ rate, date, source }` or `null`. `sourceAmount` and `amount` are always given, and are `null` as R20 says. `lines` is sorted: `Holding` by `symbol`, then `Dividend` by `symbol` and `corporateActionId`, then `Interest` and `Disposal` by `bookedAt`, then `ManagementFee`, then `Expense` by name. `{date}` not a date → 400 `errors.Date`; no fund income of that day → 404. |
+| R30 | **One day.** `GET /managed-funds/{id}/income/{date}` → the item of §8.1: the fields of R29, `managedFundId`, `daysInTaxYear`, `currency` (`NZD`), `netAmount`, `lines`, `runId` and `workedOutAt`. A line is `{ kind, status, reason, accountId, accountName, currency, sourceAmount, fx, amount }` with the fields of its kind. A `Holding` line adds `instrumentId`, `symbol`, `name`, `treatment`, `quantity`, `openingValue`, `fairDividendRate` and `valuationDate`. A `Dividend` line adds the Instrument fields, `treatment`, `corporateActionId`, `exDay`, `grossAmount`, `imputationCredit` and `foreignTax`; the first is in the source currency and the last two are folded. An `Interest` and a `Disposal` line add `transactionId` and `bookedAt`, and a `Disposal` line the Instrument fields and `treatment`. A `ManagementFee` and an `Expense` line have `accountId` and `accountName` `null`, and an `Expense` line adds `fundExpenseId` and `fundExpenseName`. `fx` is `{ rate, date, source }` or `null`. `reason`, `sourceAmount`, `fx` and `amount` are always given, and are `null` as R20 says. Any other field of the kind that has no figure, as `openingValue` of a holding that was not valued, is left out, as on a line of a fund valuation. `lines` is sorted: `Holding` by `symbol`, then `Dividend` by `symbol` and `corporateActionId`, then `Interest` and `Disposal` by `bookedAt`, then `ManagementFee`, then `Expense` by name. `{date}` not a date → 400 `errors.Date`; no fund income of that day → 404. |
 | R31 | **A read only.** R28 to R30 write nothing, take no lock and take no `Idempotency-Key`. Whoever may read the fund sees every field. |
 
 ### 4.9 For later items, and what stays
@@ -518,20 +518,9 @@ Pages that exist show what they already show. The page of a managed fund ignores
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4. The feature partition is `ManagedFunds`. The change touches the valuation run, so the partition `Valuations` runs with it.
+What is tested, and where, is in §13. The feature partition is `ManagedFunds`. The change touches the valuation run, so the partition `Valuations` runs with it. The simulator and the portals do not change.
 
-| Project | Where | Assert |
-| --- | --- | --- |
-| Domain.UnitTests | `ManagedFunds/FundIncomeRulesTests` | R7: the tax year of 31 March and of 1 April; 366 days for tax year 2028 and 365 for 2027 and 2029. R11: each holding amount of §1.1 to 8 decimals; 0.05 × 247,500.00 ÷ 366 is kept as 33.81147541, and ÷ 365 as 33.90410959; an opening value of 0. R10: the table, each treatment for a holding, a dividend and a sale, and "wait" for `NotClassified`. R18, R19: the totals and the credits of the four days of §1.1; a day with a tax loss; a `NotWorkedOut` line and its credits left out; a `NotIncome` dividend whose foreign tax still counts. The day of Inland Revenue's guide (§11): interest 100, a dividend of 150 that includes an imputation credit of 42, and 400 from the periodic method give a net amount of 650 |
-| Domain.UnitTests | `ManagedFunds/FundTaxSettingsTests`, `ManagedFundIncomeThroughTests` | R4 to R6: after today only; not before the start day; NZD only; settings in effect are not changed. R9: `MarkIncomeWorkedOut` takes the next day only and never a day after `ValuedThrough` |
-| Application.FunctionalTests | `ManagedFunds/FundTaxSettingsRouteTests` | R1, R5, R28: each check with its 400; the 409 of settings in effect; a second create; the read by role, with `waitingFor`; the two new fields of the fund item; the two-tenant fixture: another Tenant's fund → 404 |
-| Application.FunctionalTests | `ManagedFunds/FundIncomeTests` | R7 to R27: the days of §1.1 with each line and each total; a weekend day has a record; a dividend of each of the three treatments; a dividend entered late is counted once, on the first day stored after it, and never on a day before `multiRatePieFrom`; interest on the day it is booked, in NZD and in USD; a sale of each treatment, and none for a reversed `Sell`; the two deduction lines from the accrual rows, and none for a fund with no charge; an `ExemptOther` holding and a holding that the stored valuation left out give a day that is not complete; a fund that waits at a `NotClassified` Instrument is still valued and priced, and catches up after the Instrument is classified; an `ExemptAsxListed` row that lapses on 1 April; no record before `multiRatePieFrom` and none for a fund with no settings; the three counts of the run; a second run stores nothing twice; a later classification changes no stored day |
-| Application.FunctionalTests | `ManagedFunds/FundIncomeRouteTests`, `ManagedFunds/CountedOnceTests` (more cases) | R1, R29 to R31: the filters with their 400; the item with its lines in order; a day not stored → 404; each role; another Tenant's fund → 404. R33: no Account of a Customer has an entry, and the unit price of each day is as it was without tax settings |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/FundIncomeSchemaTests` | The three tables with their keys; the tenant composite keys; one record per fund and day; one line per entitlement, Transaction and accrual row; each CHECK of §6; one record of tax settings per fund |
-
-No test of the simulator or of a portal: neither changes. The new functional fixtures are `[Parallelizable]`.
-
-The example of §1.1 is in the future, and no run works out a day that is not final. The Domain tests hold its figures as they stand. The functional tests replay it on past days, which are in a tax year of 365 days, so their holding amounts are the same values divided by 365; they store the tax settings through the Domain, since no route writes them for a past day.
+The example of §1.1 is in the future, and no run works out a day that is not final. The Domain tests hold its figures as they stand. The functional tests replay it on Thursday 2021-03-04 to Wednesday 2021-03-10, which have the same weekdays and are in a tax year of 365 days, so their holding amounts are the same values divided by 365. Every other figure is that of the example. They store the tax settings through the Domain, since no route writes them for a past day.
 
 ---
 
@@ -629,6 +618,12 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Fund tax settin
 - **A failure of the income alone.** On a run with no new day of the fund, the fund is counted as processed and as failed, as it is when the payment of its fee fails (R25, R26).
 - **The first day is on the settings.** The managed fund cannot check it alone, so `MarkIncomeWorkedOut` takes them (§5). A line of a stored valuation had no key with its Tenant for the foreign key of a holding line (§6).
 
+### Found while building
+
+- **A start day and the settings, written at the same moment.** Each of the two writes checks the other (R5), and a check reads what is committed. The write of the settings locks the row of the fund and did not change it, so a change of the start day that had checked before it was still saved after it, and the first day of income could lose its fund valuation for ever. A create and a change of the settings now move the `rowVersion` of the fund, and the other write is refused as stale. R5 says so.
+- **A field with no figure is left out of a line.** R30 lists the fields of each kind, and R20 lets some of them have no figure: the opening value, the two tax figures of a dividend, and the rate of the method on a holding of a kind with no rule. The read leaves them out, as the read of a fund valuation does. R30 now says so.
+- **One rate reader for a fund day.** The fold of R17 is that of a fund valuation, so the read of a rate row with its age limit and its closed-day cut moved out of the lines of the fund valuation into a class of its own, `FundDayRates`, which both use. No figure of a fund valuation changed.
+
 ### Found while writing
 
 - **Two divisors in one fund.** The management fee of a day divides by 365 in every year ([fund-charges.md](fund-charges.md) R14). The periodic method divides by 366 in tax year 2028. The roadmap's example of §5.1 divides 400,000 × 5% by 365 and gets 54.79; in a tax year of 366 days it is 54.64.
@@ -647,7 +642,7 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Fund tax settin
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-27), except the rows marked "with the code", which change when it lands.
+Each doc was changed in place when this spec was accepted (2026-12-27). The row marked "with the code" changed when it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -665,7 +660,7 @@ Each doc was changed in place when this spec was accepted (2026-12-27), except t
 | [compliance-role.md](compliance-role.md) | The reads of this slice among what a ComplianceOfficer reads |
 | [fif-roadmap.md](../roadmaps/fif-roadmap.md) | §7: the row of the periodic method points here |
 | [api-design.md](../api-design.md) | The routes of §8 in the catalog; `fund_tax_settings_in_effect` in §4.2 |
-| [domain-model.md](../domain-model.md), [database-design.md](../database-design.md) | The types of §5 and the tables of §6, as accepted and not landed |
+| [domain-model.md](../domain-model.md), [database-design.md](../database-design.md) | The types of §5 and the tables of §6 |
 | [glossary.md](../glossary.md) | The five terms lose "In review" |
 | [function-plan.md](../function-plan.md) | §7: the row "A managed fund of the firm". With the code: §3, what is built |
 | [features/README.md](README.md), [README.md](../README.md) | Status: MF8 accepted. "Current work" of the README names this spec |
@@ -673,22 +668,21 @@ Each doc was changed in place when this spec was accepted (2026-12-27), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
+Functional tests are in `tests/Application.FunctionalTests/ManagedFunds/`, on the shared `FundIncomeWorld` (the example of §1.1 in March 2021) with `FundIncomeDb` and `FundIncomeHttp`. The Application code is in `src/Application/ManagedFunds/Income/` and the Domain code in `src/Domain/ManagedFunds/` unless a path is given.
 
-1. The tax year of a day, the amount of the periodic method, what a treatment makes of a holding, a dividend and a sale, and the totals, in Domain (R7, R10, R11, R18 to R20).
-2. `FundTaxSettings` and `incomeThrough` on a managed fund (R4 to R6, R9).
-3. `FundIncome` and `FundIncomeLine` with their kinds, statuses and reasons (R11 to R15, R23).
-4. The script and the mapping (§6).
-5. The routes of the tax settings, with the read and the two fields of the fund item (R1, R5, R28).
-6. The income of a day from holdings, with the fold, the wait and the days that are not complete (R8, R10, R11, R17, R20 to R22).
-7. The dividend lines, with a late dividend (R12).
-8. The interest lines and the disposal lines (R13, R14).
-9. The deduction lines from the accrual rows (R15).
-10. The income step in the valuation run, its counts and a failure (R25 to R27).
-11. The reads of the income (R29 to R31).
-12. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The script and the mapping (§6) | `database/schema/0110_fund_income.sql`; `src/Infrastructure/Data/Configurations/FundIncomeConfiguration.cs` | integration `AppliedSchema/FundIncomeSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| The tax year of a day, the amount of the periodic method, what a treatment makes of a source, the totals and the credits (R7, R10, R11, R18 to R20) | `FundIncomeRules.cs`; `src/Domain/Tax/TaxYear.cs` | unit `ManagedFunds/FundIncomeRulesTests.cs` |
+| The tax settings, the day the income is worked out through, and the start day (R4 to R6, R9) | `FundTaxSettings.cs`; `src/Domain/Entities/ManagedFund.cs` | unit `ManagedFunds/FundTaxSettingsTests.cs`, `ManagedFundIncomeThroughTests.cs` |
+| The record of a day and its lines, with the fold (R11 to R15, R17, R20, R23) | `FundIncome.cs`, `FundIncomeLine.cs`, `FundIncomeRate.cs` | unit `ManagedFunds/FundIncomeLineTests.cs` |
+| The routes of the settings and the fields of the fund item (R1, R5, R28) | `FundTaxSettingsCommands.cs`, `FundTaxSettingsQueries.cs`; `src/Application/ManagedFunds/ManagedFundReader.cs`, `Commands/ChangeManagedFund/ChangeManagedFund.cs` | functional `FundTaxSettingsRouteTests.cs` |
+| The income of a day, the wait, a day that is not complete, a failure (R7 to R17, R20 to R25, R27) | `FundIncomeSources.cs`, `WorkOutFundIncome.cs`; `src/Application/ManagedFunds/Valuations/FundDayRates.cs` | functional `FundIncomeTests.cs` |
+| The step and the counts of the run (R25, R26) | `src/Application/Valuations/Runs/RunValuations.cs`; `src/Domain/Entities/ValuationRun.cs` | unit `Valuations/ValuationRunTests.cs`; functional `FundIncomeTests.cs`, `Valuations/GetValuationRunsTests.cs` |
+| The reads of the income (R1, R29 to R31) | `FundIncomeQueries.cs`, `FundIncomeReader.cs`, `FundIncomeDtos.cs` | functional `FundIncomeRouteTests.cs` |
+| What stays as it was (R33) | — | functional `CountedOnceTests.cs` |
 
 ---
 
@@ -698,3 +692,4 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 | --- | --- |
 | 2026-12-27 | Written for review (managed fund roadmap MF8) |
 | 2026-12-27 | Accepted. The twenty-six points of §11 confirmed as recommended, Q15 and Q17 of the roadmap among them; the docs of §12 changed. "Found at acceptance" added to §11: R5, R6, R11, R13, R17, R20, R25, R26, §5, §6 and §8.2 |
+| 2026-12-28 | Landed. "Found while building" added to §11; R5 and R30 completed. §10 and §13 say what is tested and where; the test plan and the suggested commits they held are gone |

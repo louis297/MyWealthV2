@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -204,7 +204,7 @@ What the example shows:
 - The choice of a method. Both are computed and both are shown (roadmap T8)
 - Whether the FIF rules apply to the Customer: the threshold test ([tax-cost-threshold.md](tax-cost-threshold.md)), tax residency, a transitional resident, the choice to apply the rules below the threshold (roadmap Q14). The income is computed whatever the test says (R2)
 - The CV income of a tax holding for which FDR is not allowed, with its loss allowed (roadmap Q12; R3)
-- The other methods: cost, deemed rate of return, revenue account, attributable FIF income (roadmap §7). The periodic FDR method of unit valuers, for a Customer; for a managed fund it is the method of its income ([fund-income.md](fund-income.md) R11; accepted 2026-12-27, not landed)
+- The other methods: cost, deemed rate of return, revenue account, attributable FIF income (roadmap §7). The periodic FDR method of unit valuers, for a Customer; for a managed fund it is the method of its income ([fund-income.md](fund-income.md) R11; accepted 2026-12-27, landed 2026-12-28)
 - Tax payable, the foreign tax credit allowed, the limit on an imputation credit, a refund of RWT, the IR3 and IR1261 forms (roadmap §7). The foreign tax, the RWT and the credits of each dividend are in the tax year read as booked; the report lists them per tax holding and issuer country beside the income ([fif-report.md](fif-report.md) R22)
 - Foreign income tax the Customer pays in another country on their own, a fee rebate, interest on money borrowed to buy shares, and any other figure that is not in the ledger (R18)
 - The deemed sale and purchase at market value when a treatment or the Customer's residence changes (roadmap §7), and when a person changes method from one year to the next
@@ -694,4 +694,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R27: for a closed tax year only a price or a rate, a classification and a reopening change the answer. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R27: for a closed tax year only a classification and a reopening change the answer |
 | 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: the demo catalog is classified for tax years 2026 and 2027 |
-| 2026-12-27 | [fund-income.md](fund-income.md) | §2 Out: the periodic method is built for a managed fund and stays out for a Customer. No rule changed. Accepted 2026-12-27, not landed |
+| 2026-12-27 | [fund-income.md](fund-income.md) | §2 Out: the periodic method is built for a managed fund and stays out for a Customer. No rule changed. Accepted 2026-12-27, landed 2026-12-28 |

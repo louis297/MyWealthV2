@@ -273,7 +273,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | Tax lots | Not needed: FDR and CV read no lot, and the quick sale rule matches only within one year (TR4) |
 | Holders that are not one individual: joint holders, trusts, companies | The legal structure of the holder, still open (ADR 0020) |
 | The cost method, the deemed rate of return, the revenue account method, the attributable FIF income method | Not planned. They are for unlisted shares, non-ordinary shares, some new migrants and holdings of 10 % or more |
-| The periodic fair dividend rate method of a unit valuer | Not for a Customer. A managed fund of the firm uses it for its income: [fund-income.md](../features/fund-income.md) R11 (accepted 2026-12-27, not landed) |
+| The periodic fair dividend rate method of a unit valuer | Not for a Customer. A managed fund of the firm uses it for its income: [fund-income.md](../features/fund-income.md) R11 (accepted 2026-12-27, landed 2026-12-28) |
 | Foreign superannuation and life insurance | Not planned. No Account holds them |
 | Exemptions other than the ASX one | An Instrument under another exemption is classified by hand as exempt (TR1). The platform checks none of them |
 | Transitional residents, a change of residence during a year, an interest that becomes or stops being exempt during a year | Not planned. Each is a deemed sale and purchase at market value (S1 p.22) |
