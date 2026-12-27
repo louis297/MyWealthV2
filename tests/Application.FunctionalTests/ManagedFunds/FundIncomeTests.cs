@@ -242,4 +242,107 @@ public class FundIncomeTests : TestBase
         (await world.StoredAsync()).Single().TenantId.ShouldBe(world.Fund.Tenant.Id);
         (await TenantHttp.Send(HttpMethod.Get, FundIncomeHttp.SettingsPath(world.FundId), other.Admin)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    private static List<FundIncomeLine> Dividends(FundIncome income) => Of(income, FundIncomeLineKind.Dividend);
+
+    /// <summary>R12, R18, R19: a dividend is a line of its ex day, once, whether it is paid or not: income with its imputation credit,
+    /// or not income when the periodic method covers the holding, and its foreign tax is a credit either way.</summary>
+    [Test]
+    public async Task ADividend_IsCountedOnItsExDay_AsItsTreatmentSays()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.ClassifyAsync(world.Globex, (2021, FifTreatment.ExemptAsxListed));
+        var other = await AddInstrumentAsync(world.Fund, "OTHER.SIM", "USD", FifTreatment.ExemptOther);
+        var entitlements = new List<long> { await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, FundValuationDb.At(Friday, 0)) };
+        foreach (var instrument in new[] { world.Acme, world.Globex, other })
+        {
+            entitlements.Add(await FundDividends.InsertAsync(world.Usd, instrument, Wednesday, FundValuationDb.At(Wednesday, 0)));
+        }
+
+        await world.RunAsync(Wednesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => Dividends(row).Count).ShouldBe([1, 0, 0, 0, 0, 3]);
+        stored.SelectMany(Dividends).Select(line => line.CorporateActionEntitlementId!.Value).ShouldBe(entitlements);
+        stored.SelectMany(Dividends).Select(line => (line.Status, line.Reason, line.Treatment, line.SourceAmount, line.Amount)).ShouldBe(
+        [
+            (FundIncomeLineStatus.Income, null, FifTreatment.NotForeign, 4_050m, 4_050m),
+            (FundIncomeLineStatus.NotIncome, FundIncomeLineReason.FairDividendRateMethod, FifTreatment.Attributing, 1_440m, 2_361.60m),
+            (FundIncomeLineStatus.Income, null, FifTreatment.ExemptAsxListed, 1_440m, 2_361.60m),
+            (FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.Treatment, FifTreatment.ExemptOther, 1_440m, null)
+        ]);
+        stored.SelectMany(Dividends).Select(line => (line.ExDay, line.Currency, line.FxRate, line.FxDate, line.ImputationCredit, line.ForeignTax)).ShouldBe(
+        [
+            (Friday, "NZD", null, null, 1_050m, 0m), (Wednesday, "USD", 1.64m, Wednesday, 0m, 354.24m),
+            (Wednesday, "USD", 1.64m, Wednesday, 0m, 354.24m), (Wednesday, "USD", 1.64m, Wednesday, 0m, 354.24m)
+        ]);
+        (stored[0].AssessableIncome, stored[0].ImputationCredits, stored[0].ForeignTaxCredits, stored[0].NotIncomeAmount).ShouldBe((4_083.90410959m, 1_050m, 0m, 0m));
+        (stored[5].AssessableIncome, stored[5].ImputationCredits, stored[5].ForeignTaxCredits, stored[5].NotIncomeAmount)
+            .ShouldBe((2_395.67178082m, 0m, 708.48m, 2_361.60m));
+        (stored[5].Complete, stored[5].IncompleteLines).ShouldBe((false, 1));
+    }
+
+    /// <summary>R12, R24: one that a person entered after the day was stored is counted on the first day stored after it, and one that went
+    /// ex before the first day of income, or that is not applied, on none.</summary>
+    [Test]
+    public async Task ADividendEnteredLate_IsCountedOnce_OnTheFirstDayStoredAfterIt()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Thursday, FundValuationDb.At(Thursday, 0));
+        await world.RunAsync(Saturday);
+        var late = await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Friday, DateTimeOffset.UtcNow, notApplied: EntitlementReason.NoHolding);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Thursday, DateTimeOffset.UtcNow);
+
+        await world.RunAsync(Sunday);
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => Dividends(row).Count).ShouldBe([0, 0, 1, 0, 0]);
+        var line = Dividends(stored[2]).Single();
+        (line.CorporateActionEntitlementId, line.ExDay, line.Amount).ShouldBe((late, Friday, 4_050m));
+    }
+
+    /// <summary>R12, R21: the fund valuation of the day was stored before the dividend became effective, and the income of the day waited:
+    /// the dividend is still counted on the first day whose fund valuation could count it.</summary>
+    [Test]
+    public async Task ADividendThatTheFundValuationOfTheDayCouldNotCount_IsOnALaterDay()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.ClassifyAsync(world.Globex);
+        await world.RunAsync(Saturday);
+        (await world.StoredAsync()).ShouldBeEmpty();
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.ClassifyAsync(world.Globex, (2021, FifTreatment.Attributing));
+
+        await world.RunAsync(Monday);
+
+        (await world.StoredAsync()).Select(row => (row.Date, Dividends(row).Count)).ShouldBe([(Friday, 0), (Saturday, 0), (Sunday, 1), (Monday, 0)]);
+    }
+
+    /// <summary>R17, R21: no rate row leaves a mark, and an Instrument that nobody classified holds the income, though the fund does not hold
+    /// it at the start of the day.</summary>
+    [Test]
+    public async Task ADividend_NeedsARateAndATreatment()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var sold = await AddInstrumentAsync(world.Fund, "NEWCO.SIM", "USD", treatment: null);
+        await FundDividends.InsertAsync(world.Usd, world.Acme, Friday, FundValuationDb.At(Friday, 0));
+        await FundDividends.InsertAsync(world.Usd, sold, Saturday, FundValuationDb.At(Saturday, 0));
+        await FundIncomeDb.InDbAsync(async db =>
+        {
+            db.FxRates.RemoveRange(db.FxRates.Where(row => row.BaseCurrency == "USD" && row.QuoteCurrency == "NZD"));
+            return await db.SaveChangesAsync();
+        });
+
+        await world.RunAsync(Saturday);
+
+        var income = (await world.StoredAsync()).Single();
+        var line = Dividends(income).Single();
+        (income.Date, line.Status, line.Reason, line.SourceAmount).ShouldBe((Friday, FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.NoRate, 1_440m));
+        (line.Amount, line.ImputationCredit, line.ForeignTax, line.FxRate).ShouldBe((null, null, null, null));
+        var waits = (await FundChargeHttp.GetAsync(world.Admin, FundIncomeHttp.SettingsPath(world.FundId))).GetProperty("waitingFor");
+        (FundHttp.Text(waits, "date"), waits.GetProperty("instruments").EnumerateArray().Single().GetProperty("instrumentId").GetGuid())
+            .ShouldBe(("2021-03-06", sold));
+    }
 }
