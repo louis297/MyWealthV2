@@ -111,7 +111,7 @@ public class PricingErrorReportContentTests
             ["Owed to those who got too little", "2", "112.31 NZD", ""],
             ["Units issued", "1", "88.7397 units", "On 2027-06-23"],
             ["Money paid into accounts", "1", "14.65 NZD", "On 2027-06-23"],
-            ["Money to pay outside the platform", "0", "0.00 NZD", "On 2027-06-23"],
+            ["Money to pay outside the platform", "0", "0.00 NZD", ""],
             ["Below the least compensation, not paid", "1", "2.39 NZD", "The least compensation is 5.00 NZD"],
             ["What the fund lost", "", "239.00 NZD", ""],
             ["Management fee on value that was not there", "", "0.29589042 NZD", ""],
