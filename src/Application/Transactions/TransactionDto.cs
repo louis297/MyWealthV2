@@ -1,3 +1,4 @@
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
@@ -80,6 +81,14 @@ public sealed class TransactionDto
     /// <summary>Fund-dealing R45: the deal behind a <c>UnitIssue</c> or a <c>UnitCancellation</c>; otherwise null.</summary>
     public TransactionUnitDealingDto? UnitDealing { get; init; }
 
+    /// <summary>Fund-pricing-errors R44: the compensation behind a <c>UnitIssue</c> or a <c>UnitCompensation</c>; otherwise
+    /// null.</summary>
+    public TransactionPricingErrorCompensationDto? PricingErrorCompensation { get; init; }
+
+    /// <summary>Fund-pricing-errors R44: the pricing error for which the firm paid a <c>TransferIn</c> into the fund; otherwise
+    /// null.</summary>
+    public TransactionPricingErrorPaymentDto? PricingErrorPayment { get; init; }
+
     /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
     /// otherwise null.</summary>
     public TransactionLedgerReplayDto? LedgerReplay { get; init; }
@@ -151,6 +160,13 @@ public sealed record TransactionUnitDealingDto(
         return deals.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.DealingInstructionId] });
     }
 }
+
+/// <summary>Fund-pricing-errors R44: what a unit holder was given for a pricing error of the fund, and the notice of it.</summary>
+public sealed record TransactionPricingErrorCompensationDto(
+    Guid ManagedFundId, string ManagedFundName, Guid PricingErrorId, Guid CompensationLineId, CompensationDocumentsDto Documents);
+
+/// <summary>Fund-pricing-errors R44: the firm's payment into the fund for a pricing error.</summary>
+public sealed record TransactionPricingErrorPaymentDto(Guid ManagedFundId, Guid PricingErrorId);
 
 /// <summary>An order fill's execution detail (orders R35, R38). <see cref="SettledAt"/> is read from the fill.</summary>
 public sealed class TransactionExecutionDto
