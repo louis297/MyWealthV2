@@ -82,12 +82,10 @@ public class UnitRegisterLine
             throw new DomainException("A register line is checked against the lines of its own account and fund.");
         }
 
-        var kindOfReason = source.Reason == UnitRegisterLineReason.Application
-            ? UnitRegisterLineKind.Issue
-            : UnitRegisterLineKind.Cancellation;
-        if (kind != kindOfReason || source.DealingInstructionId is null || source.TransactionId <= 0)
+        if (kind != KindOf(source.Reason) || !NamesItsSource(source) || source.TransactionId <= 0)
         {
-            throw new DomainException("An application issues units and a redemption cancels them, and the line names the instruction and its transaction.");
+            throw new DomainException(
+                "An application and a compensation issue units and a redemption cancels them, and the line names what moved them and its transaction.");
         }
 
         if (units <= 0m || decimal.Round(units, settings.UnitDecimals) != units)
@@ -112,6 +110,7 @@ public class UnitRegisterLine
             RecordedAt = at,
             Reason = source.Reason,
             DealingInstructionId = source.DealingInstructionId,
+            PricingErrorCompensationLineId = source.PricingErrorCompensationLineId,
             TransactionId = source.TransactionId
         };
         if (kind == UnitRegisterLineKind.Cancellation)
@@ -121,6 +120,16 @@ public class UnitRegisterLine
 
         return line;
     }
+
+    private static UnitRegisterLineKind KindOf(UnitRegisterLineReason reason) =>
+        reason == UnitRegisterLineReason.Redemption ? UnitRegisterLineKind.Cancellation : UnitRegisterLineKind.Issue;
+
+    /// <summary>Fund-dealing R19, fund-pricing-errors R27: a compensation line for a compensation, else an instruction; never
+    /// both.</summary>
+    private static bool NamesItsSource(UnitRegisterSource source) =>
+        source.Reason == UnitRegisterLineReason.PricingErrorCompensation
+            ? source is { PricingErrorCompensationLineId: not null, DealingInstructionId: null }
+            : source is { PricingErrorCompensationLineId: null, DealingInstructionId: not null };
 
     /// <summary>R15: at the end of every day, not only after the last line.</summary>
     private static void EnsureNeverBelowZero(IEnumerable<UnitRegisterLine> lines)

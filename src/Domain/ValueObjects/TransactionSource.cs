@@ -180,11 +180,27 @@ public sealed class TransactionSource : ValueObject
 
     /// <summary>The source of the units or the money of a compensation: the compensation line's PublicId (fund-pricing-errors
     /// R30).</summary>
-    public static TransactionSource PricingErrorCompensation(Guid linePublicId) => Manual;
+    public static TransactionSource PricingErrorCompensation(Guid linePublicId)
+    {
+        if (linePublicId == Guid.Empty)
+        {
+            throw new DomainException("A compensation source needs the compensation line's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.PricingErrorCompensation, linePublicId);
+    }
 
     /// <summary>The source of what the firm paid into a fund for a pricing error: the error's PublicId (fund-pricing-errors
     /// R33).</summary>
-    public static TransactionSource PricingErrorPayment(Guid errorPublicId) => Manual;
+    public static TransactionSource PricingErrorPayment(Guid errorPublicId)
+    {
+        if (errorPublicId == Guid.Empty)
+        {
+            throw new DomainException("A pricing error payment source needs the pricing error's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.PricingErrorPayment, errorPublicId);
+    }
 
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
@@ -206,6 +222,8 @@ public sealed class TransactionSource : ValueObject
             TransactionSourceKind.DealingInstruction => DealingInstruction(publicId ?? Guid.Empty),
             TransactionSourceKind.DealingSettlement => DealingSettlement(publicId ?? Guid.Empty),
             TransactionSourceKind.FundChargePayment => FundChargePayment(publicId ?? Guid.Empty),
+            TransactionSourceKind.PricingErrorCompensation => PricingErrorCompensation(publicId ?? Guid.Empty),
+            TransactionSourceKind.PricingErrorPayment => PricingErrorPayment(publicId ?? Guid.Empty),
             _ => new TransactionSource(kind, publicId)
         };
 

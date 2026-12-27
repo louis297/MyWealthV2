@@ -4,8 +4,8 @@ namespace MyWealthV2.Domain.ManagedFunds;
 
 /// <summary>
 /// The platform's record of one payment between the Customers' pool and the pool of one managed fund: the money of the
-/// applications, or of the redemptions, that were dealt for one pricing day (docs/features/fund-dealing.md R23 to R29). It
-/// writes no Transaction. The debit line of one bank account pays it and the credit line of the other receives it, in either
+/// applications, or of the redemptions, that were dealt for one pricing day (docs/features/fund-dealing.md R23 to R29), or of the
+/// pricing errors that were applied on it (docs/features/fund-pricing-errors.md R32). It writes no Transaction. The debit line of one bank account pays it and the credit line of the other receives it, in either
 /// order.
 /// </summary>
 public class DealingSettlement : BaseAuditableEntity
@@ -29,7 +29,7 @@ public class DealingSettlement : BaseAuditableEntity
     /// <summary>The base currency of the fund.</summary>
     public string Currency { get; private set; } = string.Empty;
 
-    /// <summary>The sum of the amounts of its instructions; above 0.</summary>
+    /// <summary>The sum of the amounts of its instructions, or of its compensation lines; above 0.</summary>
     public decimal Amount { get; private set; }
 
     /// <summary>The bank account of the Customers' pool; none only while a side has no active bank account.</summary>
@@ -77,7 +77,7 @@ public class DealingSettlement : BaseAuditableEntity
     /// unit holders. The fund pays it, as it pays <see cref="ForRedemptions"/>.</summary>
     public static DealingSettlement ForCompensation(
         ManagedFund fund, DateOnly pricingDay, decimal amount, ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank) =>
-        throw new NotImplementedException();
+        New(DealingDirection.Compensation, DealingSettlementStatus.AwaitingCash, fund, pricingDay, amount, clientMoney, fundBank);
 
     /// <summary>R25: a payment is stored with it, from <see cref="DealingSettlementStatus.AwaitingCash"/> or after a failure,
     /// between the bank accounts that are active now.</summary>

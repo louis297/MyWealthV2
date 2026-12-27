@@ -115,8 +115,9 @@ public class FundValuationLine
     /// <summary>The entitlement a <see cref="FundValuationLineKind.DividendReceivable"/> line read.</summary>
     public long? CorporateActionEntitlementId { get; private set; }
 
-    /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/> or a
-    /// <see cref="FundValuationLineKind.RedemptionsPayable"/> line read.</summary>
+    /// <summary>The dealing settlement an <see cref="FundValuationLineKind.ApplicationsReceivable"/>, a
+    /// <see cref="FundValuationLineKind.RedemptionsPayable"/> or a <see cref="FundValuationLineKind.CompensationPayable"/> line
+    /// read.</summary>
     public int? DealingSettlementId { get; private set; }
 
     /// <summary>The expense of an <see cref="FundValuationLineKind.ExpensePayable"/> line.</summary>
@@ -148,9 +149,9 @@ public class FundValuationLine
     public static FundValuationLineSide SideOf(FundValuationLineKind kind) => kind switch
     {
         FundValuationLineKind.Account or FundValuationLineKind.DividendReceivable
-            or FundValuationLineKind.ApplicationsReceivable => FundValuationLineSide.Asset,
+            or FundValuationLineKind.ApplicationsReceivable or FundValuationLineKind.CompensationReceivable => FundValuationLineSide.Asset,
         FundValuationLineKind.RedemptionsPayable or FundValuationLineKind.ManagementFeePayable
-            or FundValuationLineKind.ExpensePayable => FundValuationLineSide.Liability,
+            or FundValuationLineKind.ExpensePayable or FundValuationLineKind.CompensationPayable => FundValuationLineSide.Liability,
         _ => throw new DomainException("Unknown fund valuation line kind.")
     };
 
@@ -175,16 +176,20 @@ public class FundValuationLine
         return line;
     }
 
-    /// <summary>Fund-dealing R32: the line of a settlement whose money is not booked on the account of the fund in its base
+    /// <summary>Fund-dealing R32, fund-pricing-errors R34: the line of a settlement whose money is not booked on the account of the fund in its base
     /// currency, <paramref name="accountId"/>.</summary>
     public static FundValuationLine ForSettlement(DealingSettlement settlement, int accountId, FundLineFold fold)
     {
         ArgumentNullException.ThrowIfNull(settlement);
         var line = New(
             settlement.TenantId,
-            settlement.Direction == DealingDirection.Applications
-                ? FundValuationLineKind.ApplicationsReceivable
-                : FundValuationLineKind.RedemptionsPayable,
+            settlement.Direction switch
+            {
+                DealingDirection.Applications => FundValuationLineKind.ApplicationsReceivable,
+                DealingDirection.Redemptions => FundValuationLineKind.RedemptionsPayable,
+                DealingDirection.Compensation => FundValuationLineKind.CompensationPayable,
+                _ => throw new DomainException("Unknown direction of a dealing settlement.")
+            },
             accountId, settlement.Currency, settlement.Amount, fold);
         line.DealingSettlementId = settlement.Id;
         return line;
@@ -192,7 +197,20 @@ public class FundValuationLine
 
     /// <summary>Fund-pricing-errors R34: what the firm owes the fund for <paramref name="error"/> and has not reached the account of
     /// the fund in its base currency, <paramref name="accountId"/>.</summary>
-    public static FundValuationLine ForFirmPayment(PricingError error, int accountId) => throw new NotImplementedException();
+    public static FundValuationLine ForFirmPayment(PricingError error, int accountId)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        if (error.Status != PricingErrorStatus.Applied || error.FirmPaymentAmount <= 0m)
+        {
+            throw new DomainException("The firm owes the fund for a pricing error that is applied and has an amount to pay.");
+        }
+
+        var line = New(
+            error.TenantId, FundValuationLineKind.CompensationReceivable, accountId, error.Currency, error.FirmPaymentAmount,
+            new FundLineFold(FundValuationLineStatus.Counted, null, error.FirmPaymentAmount));
+        line.PricingErrorId = error.Id;
+        return line;
+    }
 
     /// <summary>Fund-charges R18, R19: the management fee that <paramref name="fund"/> has accrued and not paid,
     /// <paramref name="payable"/>, in its base currency. <c>null</c> when it is 0.</summary>

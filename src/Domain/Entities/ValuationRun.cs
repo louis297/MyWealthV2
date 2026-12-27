@@ -119,7 +119,8 @@ public class ValuationRun : BaseAuditableEntity
             || counts.UnitPricesPublished + counts.UnitPricesHeld > counts.FundDaysValued
             || counts.InstructionsDealt < 0 || counts.InstructionsRejected < 0
             || (counts.FundsProcessed == 0 && counts.InstructionsDealt + counts.InstructionsRejected > 0)
-            || counts.FundChargePayments < 0)
+            || counts.FundChargePayments < 0
+            || counts.PricingErrorsApplied < 0 || (counts.FundsProcessed == 0 && counts.PricingErrorsApplied > 0))
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -139,6 +140,7 @@ public class ValuationRun : BaseAuditableEntity
         InstructionsDealt = counts.InstructionsDealt;
         InstructionsRejected = counts.InstructionsRejected;
         FundChargePayments = counts.FundChargePayments;
+        PricingErrorsApplied = counts.PricingErrorsApplied;
         CompletedAt = completedAt;
     }
 }
