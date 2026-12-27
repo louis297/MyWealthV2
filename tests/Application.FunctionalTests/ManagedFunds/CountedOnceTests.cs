@@ -427,6 +427,44 @@ public partial class CountedOnceTests : TestBase
         }
     }
 
+    /// <summary>Fund-income R33: two Tenants have the same fund, the same week and the same holder of units, and the fund of one has
+    /// tax settings. Its income is in no fund valuation, no unit price, no charge, no entry and no Account of a Customer.</summary>
+    [Test]
+    public async Task TheIncomeOfAFund_ChangesNoPriceNoChargeAndNoEntry()
+    {
+        var with = await WeekOfAFundAsync(stated: true, "North Advisory", "north-advisory");
+        var without = await WeekOfAFundAsync(stated: false, "South Advisory", "south-advisory");
+
+        (with.Incomes, without.Incomes).ShouldBe((6, 0));
+        with.Everything.ShouldBe(without.Everything);
+    }
+
+    private static async Task<(int Incomes, string Everything)> WeekOfAFundAsync(bool stated, string name, string code)
+    {
+        var world = await FundIncomeWorld.CreateAsync(stated, unit: true, name, code);
+        await world.RunAsync(FundIncomeWorld.Thursday);
+        var ned = await CustodialHttp.OpenCustodialAsync(world.Admin, world.Fund.People.Customer.PublicId, "Units", "NZD");
+        await ValuationRunDb.SetCreatedAsync(ned, FundIncomeWorld.Friday);
+        await FundUnitDb.IssueAsync(world.FundId, ned, FundIncomeWorld.Thursday, 1_000_000m);
+        await world.AddTheWeekAsync();
+        await world.RunAsync(FundIncomeWorld.Wednesday);
+
+        var prices = await FundUnitDb.PricesAsync(world.FundId);
+        prices.Select(row => row.Price).Distinct().Count().ShouldBeGreaterThan(3);
+        var entries = await FundIncomeDb.InDbAsync(db => db.TransactionCashLegs.IgnoreQueryFilters()
+            .Join(db.Transactions.IgnoreQueryFilters(), leg => leg.TransactionId, row => row.Id, (leg, row) => new { row.TenantId, row.Type, leg.Amount })
+            .Where(row => row.TenantId == world.Fund.Tenant.Id).OrderBy(row => row.Type).ThenBy(row => row.Amount).ToListAsync());
+        string[] everything =
+        [
+            .. (await FundValuationDb.StoredAsync(world.FundId)).Select(row => $"value {row.Date:O} {row.Assets} {row.Liabilities} {row.Lines.Count}"),
+            .. prices.Select(row => $"price {row.Date:O} {row.Price} {row.Status}"),
+            .. (await FundChargeDb.AccrualsAsync(world.FundId)).Select(row => $"charge {row.Date:O} {row.Kind} {row.Amount}"),
+            .. (await ValuationRunDb.StoredAsync(ned)).Select(row => $"account {row.Date:O} {row.Total}"),
+            .. entries.Select(row => $"entry {row.Type} {row.Amount}")
+        ];
+        return ((await world.StoredAsync()).Count, string.Join('\n', everything));
+    }
+
     /// <summary>Asserts the owner that each row names, and counts the rows (R15).</summary>
     private static int Owners(JsonElement rows, World world, Guid fund)
     {
