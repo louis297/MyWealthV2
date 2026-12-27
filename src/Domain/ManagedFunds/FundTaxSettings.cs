@@ -37,22 +37,71 @@ public class FundTaxSettings : BaseAuditableEntity
 
     /// <summary>R5: the statement of the person <paramref name="by"/> about <paramref name="fund"/>, an Open fund in NZD, from a
     /// day after <paramref name="today"/>.</summary>
-    public static FundTaxSettings State(ManagedFund fund, DateOnly multiRatePieFrom, int by, DateOnly today, DateTimeOffset now) =>
-        new();
+    public static FundTaxSettings State(ManagedFund fund, DateOnly multiRatePieFrom, int by, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var settings = new FundTaxSettings { PublicId = Guid.NewGuid(), TenantId = fund.TenantId, ManagedFundId = fund.Id };
+        settings.Apply(fund, multiRatePieFrom, by, today, now);
+        return settings;
+    }
 
     /// <summary>R5: states another day in the place of one that has not come.</summary>
     public void Change(ManagedFund fund, DateOnly multiRatePieFrom, int by, DateOnly today, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(fund);
+        if (fund.TenantId != TenantId || fund.Id != ManagedFundId)
+        {
+            throw new DomainException("The tax settings of a fund are changed for their own fund.");
+        }
+
+        EnsurePending(today);
+        Apply(fund, multiRatePieFrom, by, today, now);
     }
 
     /// <summary>R5: the day is on or before <paramref name="today"/>.</summary>
-    public bool IsInEffect(DateOnly today) => false;
+    public bool IsInEffect(DateOnly today) => MultiRatePieFrom <= today;
 
     /// <summary>R5: refuses the change and the delete of settings in effect.</summary>
     public void EnsurePending(DateOnly today)
     {
+        if (IsInEffect(today))
+        {
+            throw new FundTaxSettingsInEffectException();
+        }
     }
 
     /// <summary>R5: the refusal of a day for <paramref name="fund"/>, or none.</summary>
-    public static string? Refusal(ManagedFund fund, DateOnly multiRatePieFrom, DateOnly today) => null;
+    public static string? Refusal(ManagedFund fund, DateOnly multiRatePieFrom, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        if (multiRatePieFrom <= today)
+        {
+            return AfterTodayMessage;
+        }
+
+        return multiRatePieFrom < fund.StartDate ? BeforeStartDayMessage : null;
+    }
+
+    private void Apply(ManagedFund fund, DateOnly multiRatePieFrom, int by, DateOnly today, DateTimeOffset now)
+    {
+        fund.EnsureOpen();
+        EnsureInNzd(fund);
+        if (Refusal(fund, multiRatePieFrom, today) is { } refusal)
+        {
+            throw new DomainException(refusal);
+        }
+
+        MultiRatePieFrom = multiRatePieFrom;
+        StatedByUserId = by;
+        StatedAt = now;
+    }
+
+    /// <summary>R5: throws <see cref="ManagedFundStatusException"/> for a fund in another currency.</summary>
+    private static void EnsureInNzd(ManagedFund fund)
+    {
+        if (fund.BaseCurrency.Trim() != Currency)
+        {
+            throw new ManagedFundStatusException(CurrencyMessage);
+        }
+    }
 }

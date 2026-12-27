@@ -150,6 +150,10 @@ public class ManagedFund : BaseAuditableEntity
             }
 
             EnsureNotInThePast(startDate, today);
+            if (startDate > multiRatePieFrom)
+            {
+                throw new ManagedFundStartDateException(StartDateAfterPieMessage);
+            }
         }
 
         Name = newName;
@@ -271,12 +275,27 @@ public class ManagedFund : BaseAuditableEntity
     }
 
     /// <summary>Fund-income R9: the next day whose income is to be worked out, under the tax settings of the fund.</summary>
-    public DateOnly NextDayOfIncome(FundTaxSettings settings) => default;
+    public DateOnly NextDayOfIncome(FundTaxSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
+        {
+            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
+        }
+
+        return IncomeThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
+    }
 
     /// <summary>Fund-income R9: a fund income of <paramref name="day"/> was written. Only the next day of income, from the day of the
     /// <paramref name="settings"/> on, and never a day that is not valued.</summary>
     public void MarkIncomeWorkedOut(FundTaxSettings settings, DateOnly day)
     {
+        if (day != NextDayOfIncome(settings) || ValuedThrough is not { } valued || day > valued)
+        {
+            throw new DomainException("The income of a managed fund is worked out one day at a time, and never for a day that is not valued.");
+        }
+
+        IncomeThrough = day;
     }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to
