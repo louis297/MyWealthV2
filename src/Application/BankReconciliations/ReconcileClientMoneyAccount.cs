@@ -292,19 +292,26 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
 
         // Fund-dealing R35: the legs of a deal follow its settlement. One whose line on this account is matched is explained by
         // that line; one whose line is on another bank account of the pool is that account's cash; any other waits. A payment
-        // that came back leaves two lines that add up to 0.
+        // that came back leaves two lines that add up to 0. The leg of a compensation follows the settlement of its line
+        // (fund-pricing-errors R35).
         var dealLegs = await (
                 from leg in custodialLegs
                 join transaction in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals transaction.Id
                 where transaction.SourceKind == TransactionSourceKind.DealingInstruction
+                      || transaction.SourceKind == TransactionSourceKind.PricingErrorCompensation
                 select new
                 {
                     leg.TransactionId,
                     leg.Amount,
-                    SettlementId = db.DealingInstructions.IgnoreQueryFilters()
-                        .Where(instruction => instruction.TenantId == tenantId && instruction.PublicId == transaction.SourcePublicId)
-                        .Select(instruction => instruction.DealingSettlementId)
-                        .FirstOrDefault()
+                    SettlementId = transaction.SourceKind == TransactionSourceKind.DealingInstruction
+                        ? db.DealingInstructions.IgnoreQueryFilters()
+                            .Where(instruction => instruction.TenantId == tenantId && instruction.PublicId == transaction.SourcePublicId)
+                            .Select(instruction => instruction.DealingSettlementId)
+                            .FirstOrDefault()
+                        : db.PricingErrorCompensationLines.IgnoreQueryFilters()
+                            .Where(line => line.TenantId == tenantId && line.PublicId == transaction.SourcePublicId)
+                            .Select(line => line.DealingSettlementId)
+                            .FirstOrDefault()
                 })
             .ToListAsync(cancellationToken);
         var dealt = dealLegs.Select(leg => leg.TransactionId).ToHashSet();
@@ -445,12 +452,13 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 select (decimal?)withdrawal.Amount)
             .SumAsync(cancellationToken) ?? 0m;
 
-        // Fund-dealing R25, R35: what a fund owes for redemptions is reserved on its account until its payment is posted.
+        // Fund-dealing R25, R35, fund-pricing-errors R32: what a fund owes for redemptions and compensations is reserved on its
+        // account until its payment is posted.
         if (account.ManagedFundId is int fundId)
         {
             reserved += await db.DealingSettlements.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Currency == currency
-                              && row.Direction == DealingDirection.Redemptions && row.PaidAt == null)
+                              && row.Direction != DealingDirection.Applications && row.PaidAt == null)
                 .SumAsync(row => (decimal?)row.Amount, cancellationToken) ?? 0m;
 
             // Fund-charges R26, R31: and what is being paid to the firm.

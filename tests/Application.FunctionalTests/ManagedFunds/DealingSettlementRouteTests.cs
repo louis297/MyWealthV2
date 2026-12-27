@@ -94,7 +94,7 @@ public class DealingSettlementRouteTests : TestBase
 
         item.EnumerateObject().Select(field => field.Name).ShouldBe([
             "id", "pricingDay", "direction", "currency", "amount", "instructionCount", "reference", "status", "failure", "paidAt", "receivedAt",
-            "payingAccount", "receivingAccount", "instructions", "payments", "rowVersion"]);
+            "payingAccount", "receivingAccount", "instructions", "compensationLines", "payments", "rowVersion"]);
         foreach (var (side, kind, bank) in new[]
                  {
                      ("payingAccount", "FundBankAccount", fundBank), ("receivingAccount", "ClientMoneyAccount", clientMoney)

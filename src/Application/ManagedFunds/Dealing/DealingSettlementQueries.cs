@@ -43,6 +43,7 @@ public sealed record DealingSettlementDetailDto(
     DealingBankAccountDto? PayingAccount,
     DealingBankAccountDto? ReceivingAccount,
     IReadOnlyList<DealingSettlementInstructionDto> Instructions,
+    IReadOnlyList<DealingSettlementCompensationLineDto> CompensationLines,
     IReadOnlyList<TradeSettlementPaymentDto> Payments,
     string RowVersion);
 
@@ -50,6 +51,9 @@ public sealed record DealingSettlementDetailDto(
 public sealed record DealingBankAccountDto(string Kind, Guid Id, string AccountName, string? AccountNumber);
 
 public sealed record DealingSettlementInstructionDto(Guid Id, string AccountName, string CustomerName, decimal Amount);
+
+/// <summary>Fund-pricing-errors R44: a compensation whose money is in a settlement of the direction <c>Compensation</c>.</summary>
+public sealed record DealingSettlementCompensationLineDto(Guid Id, Guid PricingErrorId, string AccountName, string CustomerName, decimal Amount);
 
 /// <summary>Fund-dealing R44: the dealing settlements of one managed fund, newest pricing day first.</summary>
 [Authorize(Policy = Policies.ManagedFundsRead)]
@@ -76,7 +80,7 @@ public class GetDealingSettlementsQueryValidator : AbstractValidator<GetDealingS
             .WithMessage($"Status must be one or more of {string.Join(", ", Statuses)}, comma-separated.");
         RuleFor(query => query.Direction)
             .Must(direction => string.IsNullOrWhiteSpace(direction) || Directions.Contains(direction.Trim(), StringComparer.OrdinalIgnoreCase))
-            .WithMessage("Direction must be Applications or Redemptions.");
+            .WithMessage("Direction must be Applications, Redemptions or Compensation.");
         this.RefuseTenant(query => query.TenantId, currentUser);
     }
 }
@@ -154,6 +158,15 @@ public class GetDealingSettlementByIdQueryHandler(IApplicationDbContext db, ICur
                 orderby instruction.Id
                 select new DealingSettlementInstructionDto(instruction.PublicId, account.Name, customer.Name, instruction.Amount!.Value))
             .ToListAsync(cancellationToken);
+        var compensationLines = await (
+                from line in db.PricingErrorCompensationLines.IgnoreQueryFilters().AsNoTracking()
+                join error in db.PricingErrors.IgnoreQueryFilters() on line.PricingErrorId equals error.Id
+                join account in db.Accounts.IgnoreQueryFilters() on line.AccountId equals account.Id
+                join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
+                where line.TenantId == fund.TenantId && line.DealingSettlementId == row.Id
+                orderby line.Id
+                select new DealingSettlementCompensationLineDto(line.PublicId, error.PublicId, account.Name, customer.Name, line.Amount!.Value))
+            .ToListAsync(cancellationToken);
         var payments = await db.OutgoingPayments.IgnoreQueryFilters().AsNoTracking()
             .Where(payment => payment.TenantId == fund.TenantId && payment.DealingSettlementId == row.Id)
             .OrderBy(payment => payment.Id)
@@ -165,7 +178,7 @@ public class GetDealingSettlementByIdQueryHandler(IApplicationDbContext db, ICur
         return new DealingSettlementDetailDto(
             row.PublicId, row.PricingDay, row.Direction.ToString(), row.Currency.Trim(), row.Amount, instructions.Count, row.Reference,
             row.Status.ToString(), row.Failure?.ToString(), row.PaidAt, row.ReceivedAt,
-            Bank(row.PayingAccountId), Bank(row.ReceivingAccountId), instructions,
+            Bank(row.PayingAccountId), Bank(row.ReceivingAccountId), instructions, compensationLines,
             payments.Select(payment => new TradeSettlementPaymentDto(
                 payment.Status.ToString(), payment.Attempts, payment.LastFailure?.ToString(), payment.Created)).ToList(),
             Convert.ToBase64String(row.RowVersion ?? []));
