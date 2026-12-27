@@ -149,6 +149,31 @@ public class ValuationRunTests
         Should.Throw<DomainException>(() => other.Complete(Counts(1, 0, 0, 0, errorsApplied: 1), At));
     }
 
+    /// <summary>Fund-income R25, R26: the income is worked out for a fund that had no day to value too.</summary>
+    [Test]
+    public void TheFundIncomes_AreCounted()
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+        (run.FundIncomeDays, run.FundIncomeDaysIncomplete, run.FundsIncomeWaiting).ShouldBe((0, 0, 0));
+
+        run.Complete(Counts(1, 0, 0, 0) with { FundIncomeDays = 5, FundIncomeDaysIncomplete = 2, FundsIncomeWaiting = 1 }, At);
+
+        (run.FundIncomeDays, run.FundIncomeDaysIncomplete, run.FundsIncomeWaiting, run.FundsProcessed).ShouldBe((5, 2, 1, 0));
+    }
+
+    [TestCase(-1, 0, 0)]
+    [TestCase(1, -1, 0)]
+    [TestCase(1, 2, 0)]
+    [TestCase(0, 0, -1)]
+    public void Complete_WithIncomeCountsThatDoNotFit_IsRefused(int days, int incomplete, int waiting)
+    {
+        var run = ValuationRun.Start(1, Through, ValuationRunTrigger.Scheduled, null, At);
+
+        Should.Throw<DomainException>(() => run.Complete(
+            Counts(1, 0, 0, 0) with { FundIncomeDays = days, FundIncomeDaysIncomplete = incomplete, FundsIncomeWaiting = waiting }, At));
+        run.CompletedAt.ShouldBeNull();
+    }
+
     private static ValuationRunCounts Counts(
         int accounts, int accountsFailed, int days, int daysIncomplete,
         int funds = 0, int fundsFailed = 0, int fundsWaiting = 0, int fundDays = 0, int fundDaysIncomplete = 0,

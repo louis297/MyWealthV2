@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.LedgerChecks;
 using MyWealthV2.Application.FunctionalTests.Valuations;
+using MyWealthV2.Application.ManagedFunds.Income;
+using MyWealthV2.Application.Valuations.Runs;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Instruments;
@@ -186,6 +189,18 @@ internal static class FundIncomeDb
             await db.SaveChangesAsync();
             return interest.PublicId;
         });
+
+    /// <summary>A run in which the read of a rate from <paramref name="currency"/> as of <paramref name="day"/> throws, in the income
+    /// step only (R25).</summary>
+    public static async Task<ValuationRun> RunFailingAsync(int tenantId, DateOnly throughDate, string currency, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var services = scope.ServiceProvider;
+        var rates = new FundValuationDb.FailingFxRate(services.GetRequiredService<IFxRate>(), currency, day);
+        var income = ActivatorUtilities.CreateInstance<WorkOutFundIncome>(services, (IFxRate)rates);
+        var run = ActivatorUtilities.CreateInstance<RunValuations>(services, (IWorkOutFundIncome)income);
+        return await run.RunAsync(tenantId, throughDate, ValuationRunTrigger.Scheduled, null, CancellationToken.None);
+    }
 
     /// <summary>Marks a Transaction as reversed by another, as a Reversal does.</summary>
     public static Task SetReversedAsync(Guid transactionId) =>

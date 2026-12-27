@@ -71,6 +71,15 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-pricing-errors R31: the pricing errors that the run applied.</summary>
     public int PricingErrorsApplied { get; private set; }
 
+    /// <summary>Fund-income R26: the fund incomes that the run stored.</summary>
+    public int FundIncomeDays { get; private set; }
+
+    /// <summary>Of those, the ones that are not complete.</summary>
+    public int FundIncomeDaysIncomplete { get; private set; }
+
+    /// <summary>Fund-income R21, R26: the managed funds whose income stopped at an Instrument that nobody has classified.</summary>
+    public int FundsIncomeWaiting { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,

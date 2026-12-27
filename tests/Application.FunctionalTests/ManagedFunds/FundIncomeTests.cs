@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Valuations;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Valuations;
@@ -465,4 +466,54 @@ public class FundIncomeTests : TestBase
 
     private static async Task<decimal> FeeOfAsync(FundIncomeWorld world, DateOnly day) =>
         (await FundChargeDb.AccrualsAsync(world.FundId, FundChargeKind.ManagementFee)).Single(row => row.Date == day).Amount;
+
+    private static (int Days, int Incomplete, int Waiting) IncomeCounts(ValuationRun run) =>
+        (run.FundIncomeDays, run.FundIncomeDaysIncomplete, run.FundsIncomeWaiting);
+
+    /// <summary>R25, R26: a run counts the incomes it stored, those that are not complete and the funds whose income waits. The income is
+    /// worked out also when the fund has no new day, and such a fund is not one that was processed.</summary>
+    [Test]
+    public async Task ARun_CountsTheIncomeItStored_AndTheFundsThatWait()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var newco = await AddInstrumentAsync(world.Fund, "NEWCO.SIM", "USD", treatment: null);
+        await world.HoldAsync(world.Usd, newco, 5m, Saturday);
+
+        var first = await world.RunAsync(Monday);
+        (IncomeCounts(first), first.FundsProcessed, first.FundsFailed, first.FundsWaiting).ShouldBe(((2, 0, 1), 1, 0, 0));
+        var item = await FundChargeHttp.GetAsync(world.Admin, $"/valuation-runs/{first.PublicId}");
+        new[] { "fundIncomeDays", "fundIncomeDaysIncomplete", "fundsIncomeWaiting" }.Select(field => item.GetProperty(field).GetInt32()).ShouldBe([2, 0, 1]);
+        IncomeCounts(await world.RunAsync(Monday)).ShouldBe((0, 0, 1));
+
+        // No price of it is stored, so each of its days has a holding that was not valued.
+        await FundIncomeDb.ClassifyAsync(newco, (2021, FifTreatment.Attributing));
+        var third = await world.RunAsync(Monday);
+        (IncomeCounts(third), third.FundsProcessed, third.FundDaysValued).ShouldBe(((2, 2, 0), 0, 0));
+
+        IncomeCounts(await world.RunAsync(Monday)).ShouldBe((0, 0, 0));
+        (await world.StoredAsync()).Count.ShouldBe(4);
+    }
+
+    /// <summary>R25: a day that fails is rolled back and stops the income of its fund, and nothing else. The fund is counted as failed, also
+    /// when the run had no day of it to value, and the next run starts at that day.</summary>
+    [Test]
+    public async Task ADayThatFails_StopsTheIncomeOfTheFund_AndTheNextRunStartsThere()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.AddInterestAsync(world.Usd, 10m, FundValuationDb.At(Sunday));
+
+        var failed = await FundIncomeDb.RunFailingAsync(world.Fund.Tenant.Id, Monday, "USD", Sunday);
+
+        (IncomeCounts(failed), failed.FundsProcessed, failed.FundsFailed, failed.FundDaysValued).ShouldBe(((2, 0, 0), 1, 1, 5));
+        (await world.StoredAsync()).Select(row => row.Date).ShouldBe([Friday, Saturday]);
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBe(Saturday);
+        (await FundValuationDb.ValuedThroughAsync(world.FundId)).ShouldBe(Monday);
+
+        var again = await FundIncomeDb.RunFailingAsync(world.Fund.Tenant.Id, Monday, "USD", Sunday);
+        (IncomeCounts(again), again.FundsProcessed, again.FundsFailed, again.FundDaysValued).ShouldBe(((0, 0, 0), 1, 1, 0));
+
+        var next = await world.RunAsync(Monday);
+        (IncomeCounts(next), next.FundsProcessed, next.FundsFailed).ShouldBe(((2, 0, 0), 0, 0));
+        (await world.StoredAsync()).Select(row => row.Date).ShouldBe([Friday, Saturday, Sunday, Monday]);
+    }
 }
