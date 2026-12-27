@@ -11,6 +11,10 @@ namespace MyWealthV2.Application.ManagedFunds.Income;
 /// and the line of the fund valuation of that day that named the valuation and folded it.</summary>
 internal sealed record HeldAtStart(FundValuationLine Account, StoredValuation Valuation, StoredValuationLine Holding);
 
+/// <summary>An entitlement of a fund account that is counted on a day (fund-income R12), with its dividend and the currency it is paid
+/// in.</summary>
+internal sealed record DividendOfDay(CorporateActionEntitlement Entitlement, CorporateAction Dividend, string Currency);
+
 /// <summary>
 /// The stored rows that the income of one fund on one day reads (docs/features/fund-income.md R8), each read once, with the
 /// Instruments they are about. The valuation run makes the lines of the day from them, and the read of the tax settings asks them
@@ -18,40 +22,58 @@ internal sealed record HeldAtStart(FundValuationLine Account, StoredValuation Va
 /// </summary>
 internal sealed class FundIncomeSources
 {
-    private readonly IReadOnlyDictionary<int, Instrument> _instruments;
-    private readonly int _taxYear;
+    private int _taxYear;
+    private Dictionary<int, Instrument> _instruments = [];
 
-    private FundIncomeSources(DateOnly day, FundValuation? before, IReadOnlyList<HeldAtStart> holdings, IReadOnlyDictionary<int, Instrument> instruments)
+    private FundIncomeSources()
     {
-        (Before, Holdings, _instruments, _taxYear) = (before, holdings, instruments, TaxYear.OfDay(day));
     }
 
+    /// <summary>The fund valuation of the day, without its lines.</summary>
+    public FundValuation Valuation { get; private init; } = null!;
+
     /// <summary>The fund valuation of the day before, with its lines; none on the start day of the fund.</summary>
-    public FundValuation? Before { get; }
+    public FundValuation? Before { get; private init; }
 
     /// <summary>R11: by account and by the order of the stored lines.</summary>
-    public IReadOnlyList<HeldAtStart> Holdings { get; }
+    public List<HeldAtStart> Holdings { get; private init; } = [];
+
+    /// <summary>R12: in the order in which they were stored.</summary>
+    public List<DividendOfDay> Dividends { get; private init; } = [];
 
     /// <summary>R21: the Instruments of the day that nobody has classified for its tax year, by symbol. The income of the fund waits
     /// while there is one.</summary>
-    public IReadOnlyList<Instrument> Unclassified =>
+    public List<Instrument> Unclassified =>
         [.. _instruments.Values.Where(row => row.FifTreatmentFor(_taxYear) == FifTreatment.NotClassified).OrderBy(row => row.Symbol, StringComparer.Ordinal)];
 
     /// <summary>R10: how the FIF rules treat the Instrument in the tax year of the day, as it is now.</summary>
     public FifTreatment TreatmentOf(int instrumentId) => _instruments[instrumentId].FifTreatmentFor(_taxYear);
 
-    /// <summary>The rows of <paramref name="day"/> as they are now.</summary>
+    /// <summary>The rows of <paramref name="day"/>, a valued day of a fund with <paramref name="settings"/>, as they are now.</summary>
     public static async Task<FundIncomeSources> ReadAsync(
-        IApplicationDbContext db, ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
+        IApplicationDbContext db, ManagedFund fund, FundTaxSettings settings, DateOnly day, CancellationToken cancellationToken)
     {
-        var before = await db.FundValuations.IgnoreQueryFilters().AsNoTracking().Include(row => row.Lines)
-            .SingleOrDefaultAsync(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Date == day.AddDays(-1), cancellationToken);
-        var holdings = await HoldingsAsync(db, fund, before, cancellationToken);
-        var ids = holdings.Select(row => row.Holding.InstrumentId).Distinct().ToList();
-        var instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking().Include(row => row.FifTreatments)
+        var valuations = db.FundValuations.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id);
+        var valuation = await valuations.SingleAsync(row => row.Date == day, cancellationToken);
+        var before = await valuations.Include(row => row.Lines).SingleOrDefaultAsync(row => row.Date == day.AddDays(-1), cancellationToken);
+        var sources = new FundIncomeSources
+        {
+            Valuation = valuation,
+            Before = before,
+            Holdings = await HoldingsAsync(db, fund, before, cancellationToken),
+            Dividends = await DividendsAsync(db, fund, settings, valuation, cancellationToken),
+        };
+        List<int> ids =
+        [
+            .. sources.Holdings.Select(row => row.Holding.InstrumentId),
+            .. sources.Dividends.Select(row => row.Dividend.InstrumentId)
+        ];
+        sources._taxYear = TaxYear.OfDay(day);
+        sources._instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking().Include(row => row.FifTreatments)
             .Where(row => row.TenantId == fund.TenantId && ids.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, cancellationToken);
-        return new FundIncomeSources(day, before, holdings, instruments);
+        return sources;
     }
 
     /// <summary>R11: the lines with a quantity above 0 of the stored valuations that the fund valuation of the day before names.</summary>
@@ -71,6 +93,31 @@ internal sealed class FundIncomeSources
                from holding in valuation.Lines
                where holding.Quantity > 0m
                select new HeldAtStart(accounts[valuation.Id], valuation, holding)
+        ];
+    }
+
+    /// <summary>R12: the entitlements that no day has counted, to a dividend that has gone ex since the first day of income and that was
+    /// effective when the fund valuation of the day was stored. The days are taken in order, so this is the first day that could
+    /// count each.</summary>
+    private static async Task<List<DividendOfDay>> DividendsAsync(
+        IApplicationDbContext db, ManagedFund fund, FundTaxSettings settings, FundValuation valuation, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters() on entitlement.AccountId equals account.Id
+                join action in db.CorporateActions.IgnoreQueryFilters().AsNoTracking() on entitlement.CorporateActionId equals action.Id
+                join instrument in db.Instruments.IgnoreQueryFilters() on action.InstrumentId equals instrument.Id
+                where entitlement.TenantId == fund.TenantId && account.TenantId == fund.TenantId && account.ManagedFundId == fund.Id
+                      && action.Kind == CorporateActionKind.Dividend && action.EffectiveAt <= valuation.ValuedAt
+                      && entitlement.Status != EntitlementStatus.NotApplied
+                      && !db.FundIncomeLines.IgnoreQueryFilters().Any(line => line.CorporateActionEntitlementId == entitlement.Id)
+                orderby entitlement.Id
+                select new { entitlement, action, instrument.QuoteCurrency })
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. rows.Where(row => FundValuationRules.ExDay(row.action) is var exDay && exDay >= settings.MultiRatePieFrom && exDay <= valuation.Date)
+                .Select(row => new DividendOfDay(row.entitlement, row.action, row.QuoteCurrency))
         ];
     }
 }

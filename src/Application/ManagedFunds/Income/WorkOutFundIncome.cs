@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -38,7 +39,7 @@ public sealed record FundIncomeDays(
 /// twice. When an Instrument of a day is not classified for its tax year, the income waits there and nothing else does. A failure
 /// rolls that day back and stops the income of the fund. Reads ignore the tenant filter and name the Tenant themselves.
 /// </summary>
-public class WorkOutFundIncome(IApplicationDbContext db, TimeProvider time) : IWorkOutFundIncome
+public class WorkOutFundIncome(IApplicationDbContext db, IFxRate fxRates, TimeProvider time) : IWorkOutFundIncome
 {
     public async Task<FundIncomeDays> WorkOutAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
     {
@@ -74,7 +75,7 @@ public class WorkOutFundIncome(IApplicationDbContext db, TimeProvider time) : IW
                         return;
                     }
 
-                    var sources = await FundIncomeSources.ReadAsync(db, locked, day, token);
+                    var sources = await FundIncomeSources.ReadAsync(db, locked, settings, day, token);
                     waitsFor = [.. sources.Unclassified.Select(row => row.PublicId)];
                     if (waitsFor.Count > 0)
                     {
@@ -86,9 +87,8 @@ public class WorkOutFundIncome(IApplicationDbContext db, TimeProvider time) : IW
                         throw new InvalidOperationException($"The managed fund has no fund valuation of the day before {day:yyyy-MM-dd}.");
                     }
 
-                    var valuation = await db.FundValuations.IgnoreQueryFilters().AsNoTracking()
-                        .SingleAsync(row => row.TenantId == tenantId && row.ManagedFundId == fundId && row.Date == day, token);
-                    var income = FundIncome.From(valuation, Lines(sources), run.Id, time.GetUtcNow());
+                    var rates = await FundDayRates.OfAsync(db, fxRates, locked, day, token);
+                    var income = FundIncome.From(sources.Valuation, await LinesAsync(sources, rates, token), run.Id, time.GetUtcNow());
                     db.FundIncomes.Add(income);
                     locked.MarkIncomeWorkedOut(settings, day);
                     await db.SaveChangesAsync(token);
@@ -117,11 +117,23 @@ public class WorkOutFundIncome(IApplicationDbContext db, TimeProvider time) : IW
         return done;
     }
 
-    /// <summary>R10 to R15: the lines of the day.</summary>
-    private static List<FundIncomeLine> Lines(FundIncomeSources sources) =>
-    [
-        .. sources.Holdings
+    /// <summary>R10 to R17: the lines of the day. A holding is folded at the rate row that the fund valuation of the day before stored,
+    /// and everything else at the row of the day.</summary>
+    private static async Task<List<FundIncomeLine>> LinesAsync(FundIncomeSources sources, FundDayRates rates, CancellationToken cancellationToken)
+    {
+        async Task<FundIncomeRate> RateAsync(string currency) =>
+            new(currency, await rates.ReadAsync(currency, cancellationToken), sources.Valuation.Date);
+
+        var lines = sources.Holdings
             .Select(row => FundIncomeLine.ForHolding(row.Account, row.Valuation, row.Holding, sources.TreatmentOf(row.Holding.InstrumentId)))
             .OfType<FundIncomeLine>()
-    ];
+            .ToList();
+        foreach (var row in sources.Dividends)
+        {
+            lines.Add(FundIncomeLine.ForDividend(
+                row.Entitlement, row.Dividend, sources.TreatmentOf(row.Dividend.InstrumentId), await RateAsync(row.Currency)));
+        }
+
+        return lines;
+    }
 }

@@ -292,7 +292,7 @@ public class FundIncomeTests : TestBase
         await world.RunAsync(Saturday);
         var late = await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Friday, DateTimeOffset.UtcNow);
         await FundDividends.InsertAsync(world.Usd, world.Acme, Friday, DateTimeOffset.UtcNow, notApplied: EntitlementReason.NoHolding);
-        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Thursday, DateTimeOffset.UtcNow);
+        await FundIncomeDb.AddKoruDividendAsync(world.Nzd, world.Koru, Thursday.AddDays(-1), DateTimeOffset.UtcNow);
 
         await world.RunAsync(Sunday);
         await world.RunAsync(Tuesday);

@@ -66,7 +66,7 @@ public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUs
             return null;
         }
 
-        var sources = await FundIncomeSources.ReadAsync(db, fund, day, cancellationToken);
+        var sources = await FundIncomeSources.ReadAsync(db, fund, settings, day, cancellationToken);
         return sources.Unclassified is { Count: > 0 } instruments
             ? new FundIncomeWaitDto(day, [.. instruments.Select(row => new FundIncomeInstrumentDto(row.PublicId, row.Symbol, row.Name))])
             : null;

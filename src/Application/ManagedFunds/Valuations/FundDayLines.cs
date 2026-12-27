@@ -1,4 +1,3 @@
-using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
@@ -16,8 +15,7 @@ namespace MyWealthV2.Application.ManagedFunds.Valuations;
 internal sealed class FundDayLines(
     IApplicationDbContext db, IFxRate fxRates, ICurrencyCatalog currencies, ManagedFund fund, DateOnly day, DateTimeOffset? storedBefore)
 {
-    /// <summary>R12: one row serves every line in its currency.</summary>
-    private readonly Dictionary<string, StoredRate?> _rates = [];
+    private readonly FundDayRates _rates = new(fxRates, fund.BaseCurrency, day, storedBefore);
 
     /// <summary>The decimal places of the base currency.</summary>
     public int DecimalPlaces { get; } = PlacesOf(currencies, Code(fund.BaseCurrency));
@@ -136,28 +134,8 @@ internal sealed class FundDayLines(
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>
     private async Task<FundLineFold> FoldAsync(decimal amount, string currency, CancellationToken cancellationToken)
     {
-        var (from, to) = (Code(currency), Code(fund.BaseCurrency));
-        var rate = amount == 0m || from == to ? null : await RateAsync(from, to, cancellationToken);
-        return FundValuationRules.Fold(amount, from, to, DecimalPlaces, rate, day);
-    }
-
-    private async Task<StoredRate?> RateAsync(string from, string to, CancellationToken cancellationToken)
-    {
-        if (_rates.TryGetValue(from, out var known))
-        {
-            return known;
-        }
-
-        try
-        {
-            var asOf = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-            var reading = await fxRates.GetRateDetailAsync(from, to, asOf, cancellationToken, storedBefore);
-            return _rates[from] = new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
-        }
-        catch (FxRateNotFoundException)
-        {
-            return _rates[from] = null;
-        }
+        var rate = amount == 0m ? null : await _rates.ReadAsync(currency, cancellationToken);
+        return FundValuationRules.Fold(amount, Code(currency), Code(fund.BaseCurrency), DecimalPlaces, rate, day);
     }
 
     private static int PlacesOf(ICurrencyCatalog currencies, string currency) =>
