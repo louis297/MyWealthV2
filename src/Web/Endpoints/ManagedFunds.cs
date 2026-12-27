@@ -77,6 +77,17 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapGet(GetFundChargePayments, "{id}/fund-charge-payments").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetFundChargePayment, "{id}/fund-charge-payments/{paymentId}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(PayFundChargePayment, "{id}/fund-charge-payments/{paymentId}/pay").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPut(ChangePricingError, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapDelete(DeletePricingError, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ProposePricingError, "{id}/pricing-errors/{errorId}/propose").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(WithdrawPricingError, "{id}/pricing-errors/{errorId}/withdraw").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPost(ApprovePricingError, "{id}/pricing-errors/{errorId}/approve").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapPut(WritePricingErrorFollowUp, "{id}/pricing-errors/{errorId}/follow-up").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetPricingErrorDeals, "{id}/pricing-errors/{errorId}/deals").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetPricingErrorCompensationLines, "{id}/pricing-errors/{errorId}/compensation-lines").RequireAuthorization(Policies.ManagedFundsRead);
     }
 
     [EndpointSummary("List managed funds")]
@@ -517,4 +528,96 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List pricing errors")]
+    [EndpointDescription("Returns a paged list of the pricing errors of a managed fund, the latest last day first. Optional filters: status (comma-separated) and open.")]
+    public static async Task<Ok<PagedList<PricingErrorSummaryDto>>> GetPricingErrors(
+        ISender sender, Guid id, int page = 1, int pageSize = 20, string? status = null, bool? open = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetPricingErrorsQuery(id, page, pageSize, status, open, tenantId)));
+
+    [EndpointSummary("Record a pricing error")]
+    [EndpointDescription("Records as a draft that the published unit price of one or more days was wrong, with the net asset value each day should have had, and works out who was affected and by how much. TenantAdmin only.")]
+    public static async Task<Created<CreatedPricingErrorDto>> RecordPricingError(ISender sender, Guid id, RecordPricingErrorCommand command)
+    {
+        command.FundId = id;
+        var errorId = await sender.Send(command);
+        return TypedResults.Created($"/managed-funds/{id}/pricing-errors/{errorId}", new CreatedPricingErrorDto(errorId));
+    }
+
+    [EndpointSummary("Get a pricing error")]
+    [EndpointDescription("Returns one pricing error with its days, its totals, what the firm pays and the people who decided.")]
+    public static async Task<Ok<PricingErrorDto>> GetPricingErrorById(ISender sender, Guid id, Guid errorId, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetPricingErrorByIdQuery(id, errorId, tenantId)));
+
+    [EndpointSummary("Change a pricing error")]
+    [EndpointDescription("Replaces the whole of a draft and works it out again. TenantAdmin only.")]
+    public static async Task<NoContent> ChangePricingError(ISender sender, Guid id, Guid errorId, ChangePricingErrorCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Delete a pricing error")]
+    [EndpointDescription("Deletes a draft. TenantAdmin only.")]
+    public static async Task<NoContent> DeletePricingError(ISender sender, Guid id, Guid errorId, Guid? tenantId = null)
+    {
+        await sender.Send(new DeletePricingErrorCommand(id, errorId, tenantId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Propose the outcome of a pricing error")]
+    [EndpointDescription("Says that a draft is Material or NotMaterial, with a reason. A second person approves it. TenantAdmin only.")]
+    public static async Task<NoContent> ProposePricingError(ISender sender, Guid id, Guid errorId, ProposePricingErrorCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Withdraw the proposed outcome of a pricing error")]
+    [EndpointDescription("Drops the proposal, so that the pricing error is a draft again. TenantAdmin only.")]
+    public static async Task<NoContent> WithdrawPricingError(ISender sender, Guid id, Guid errorId, WithdrawPricingErrorCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Approve the outcome of a pricing error")]
+    [EndpointDescription("Approves what another person proposed. The next valuation run applies a material error. TenantAdmin only.")]
+    public static async Task<NoContent> ApprovePricingError(ISender sender, Guid id, Guid errorId, ApprovePricingErrorCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Write the follow-up of a pricing error")]
+    [EndpointDescription("Replaces the day the cause was put right and what the firm did so that it does not happen again. TenantAdmin only.")]
+    public static async Task<NoContent> WritePricingErrorFollowUp(ISender sender, Guid id, Guid errorId, WritePricingErrorFollowUpCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the deals of a pricing error")]
+    [EndpointDescription("Returns a paged list of the instructions that were dealt at a price of the pricing error, as dealt and at the correct price.")]
+    public static async Task<Ok<PagedList<PricingErrorDealDto>>> GetPricingErrorDeals(
+        ISender sender, Guid id, Guid errorId, int page = 1, int pageSize = 20, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetPricingErrorDealsQuery(id, errorId, page, pageSize, tenantId)));
+
+    [EndpointSummary("List the compensation lines of a pricing error")]
+    [EndpointDescription("Returns a paged list of what each account is owed, or gained, by the pricing error, sorted by the name of the customer.")]
+    public static async Task<Ok<PagedList<PricingErrorCompensationLineDto>>> GetPricingErrorCompensationLines(
+        ISender sender, Guid id, Guid errorId, int page = 1, int pageSize = 20, string? position = null, string? remedy = null,
+        bool? belowMinimum = null, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(
+            new GetPricingErrorCompensationLinesQuery(id, errorId, page, pageSize, position, remedy, belowMinimum, tenantId)));
 }
