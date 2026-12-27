@@ -57,5 +57,38 @@ public class FundIncome
     /// <summary>R18 to R20, R23: the income of the fund and the day of <paramref name="valuation"/> from its
     /// <paramref name="lines"/>, worked out by the run <paramref name="runId"/> at <paramref name="at"/>. The only way to build
     /// one.</summary>
-    public static FundIncome From(FundValuation valuation, IReadOnlyCollection<FundIncomeLine> lines, int runId, DateTimeOffset at) => new();
+    public static FundIncome From(FundValuation valuation, IReadOnlyCollection<FundIncomeLine> lines, int runId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(valuation);
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Any(line => line.TenantId != valuation.TenantId))
+        {
+            throw new DomainException("A fund income counts lines of its own tenant only.");
+        }
+
+        var taxYear = Tax.TaxYear.OfDay(valuation.Date);
+        var totals = FundIncomeRules.Totals(lines.Select(line => line.Figures));
+        var income = new FundIncome
+        {
+            TenantId = valuation.TenantId,
+            ManagedFundId = valuation.ManagedFundId,
+            Date = valuation.Date,
+            TaxYear = taxYear,
+            DaysInTaxYear = Tax.TaxYear.DaysIn(taxYear),
+            FundValuationId = valuation.Id,
+            AssessableIncome = totals.AssessableIncome,
+            Deductions = totals.Deductions,
+            NetAmount = totals.NetAmount,
+            TaxableAmount = totals.TaxableAmount,
+            NotIncomeAmount = totals.NotIncomeAmount,
+            ImputationCredits = totals.ImputationCredits,
+            ForeignTaxCredits = totals.ForeignTaxCredits,
+            Complete = totals.Complete,
+            IncompleteLines = totals.IncompleteLines,
+            ValuationRunId = runId,
+            WorkedOutAt = at
+        };
+        income._lines.AddRange(lines);
+        return income;
+    }
 }

@@ -83,19 +83,151 @@ public class FundIncomeLine
     /// income, folded at the rate row that <paramref name="account"/>, the line of that account in the fund valuation of the day
     /// before, stored. None for a treatment that gives nothing for being held.</summary>
     public static FundIncomeLine? ForHolding(
-        FundValuationLine account, StoredValuation valuation, StoredValuationLine holding, FifTreatment treatment) => new();
+        FundValuationLine account, StoredValuation valuation, StoredValuationLine holding, FifTreatment treatment)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(valuation);
+        ArgumentNullException.ThrowIfNull(holding);
+        if (account.TenantId != valuation.TenantId || account.StoredValuationId != valuation.Id || !valuation.Lines.Contains(holding))
+        {
+            throw new DomainException("A holding line reads the stored valuation that the fund valuation of the day before names.");
+        }
+
+        var rule = FundIncomeRules.ForHolding(treatment);
+        if (rule == FundIncomeTreatment.NoLine)
+        {
+            return null;
+        }
+
+        var row = account.FxRate is { } stored ? new StoredRate(stored, account.FxDate!.Value, account.FxSource!) : null;
+        var rate = new FundIncomeRate(valuation.Currency, row, valuation.Date);
+        var line = New(
+            valuation.TenantId, FundIncomeLineKind.Holding, valuation.AccountId, valuation.Currency, rule, holding.Value,
+            holding.Value is { } value ? rate.Fold(value) : null);
+        line.InstrumentId = holding.InstrumentId;
+        line.Treatment = treatment;
+        line.StoredValuationLineId = holding.Id;
+        line.Quantity = holding.Quantity;
+
+        // The amount of the line is the periodic amount on what the value of the holding folds to, and not that value.
+        line.OpeningValue = holding.Value is { } worth ? rate.Fold(worth).Value : null;
+        if (rule.Status == FundIncomeLineStatus.Income)
+        {
+            var taxYear = TaxYear.OfDay(valuation.Date.AddDays(1));
+            line.FairDividendRate = Tax.FairDividendRate.For(taxYear);
+            line.Amount = line.Status == FundIncomeLineStatus.Income
+                ? FundIncomeRules.PeriodicAmount(line.OpeningValue!.Value, line.FairDividendRate.Value, TaxYear.DaysIn(taxYear))
+                : null;
+        }
+
+        return line;
+    }
 
     /// <summary>R12: the <paramref name="entitlement"/> of a fund account to <paramref name="dividend"/>, folded at the
     /// <paramref name="rate"/> of the day of income.</summary>
     public static FundIncomeLine ForDividend(
-        CorporateActionEntitlement entitlement, CorporateAction dividend, FifTreatment treatment, FundIncomeRate rate) => new();
+        CorporateActionEntitlement entitlement, CorporateAction dividend, FifTreatment treatment, FundIncomeRate rate)
+    {
+        ArgumentNullException.ThrowIfNull(entitlement);
+        ArgumentNullException.ThrowIfNull(rate);
+        if (entitlement is not { GrossAmount: { } gross, ImputationCredit: { } credit, ForeignTax: { } foreignTax })
+        {
+            throw new DomainException("Only the entitlement of a dividend is income of a fund.");
+        }
+
+        var rule = FundIncomeRules.ForDividend(treatment);
+        var source = rule.Status == FundIncomeLineStatus.Income ? gross + credit : gross;
+        var fold = rate.Fold(source);
+        var line = New(entitlement.TenantId, FundIncomeLineKind.Dividend, entitlement.AccountId, rate.Currency, rule, source, fold);
+        line.InstrumentId = dividend.InstrumentId;
+        line.Treatment = treatment;
+        line.CorporateActionEntitlementId = entitlement.Id;
+        line.ExDay = FundValuationRules.ExDay(dividend);
+        if (fold.Value is not null)
+        {
+            line.ImputationCredit = rate.Fold(credit).Value;
+            line.ForeignTax = rate.Fold(foreignTax).Value;
+        }
+
+        return line;
+    }
 
     /// <summary>R13: interest that the bank paid on the day of income.</summary>
-    public static FundIncomeLine ForInterest(Transaction interest, FundIncomeRate rate) => new();
+    public static FundIncomeLine ForInterest(Transaction interest, FundIncomeRate rate)
+    {
+        ArgumentNullException.ThrowIfNull(interest);
+        return interest.Type == TransactionType.Interest
+            ? OfTransaction(interest, FundIncomeLineKind.Interest, FundIncomeTreatment.Line(FundIncomeLineStatus.Income), rate)
+            : throw new DomainException("An interest line reads an Interest Transaction.");
+    }
 
     /// <summary>R14: the proceeds of a sale that was booked on the day of income.</summary>
-    public static FundIncomeLine ForDisposal(Transaction sale, FifTreatment treatment, FundIncomeRate rate) => new();
+    public static FundIncomeLine ForDisposal(Transaction sale, FifTreatment treatment, FundIncomeRate rate)
+    {
+        ArgumentNullException.ThrowIfNull(sale);
+        if (sale.Type != TransactionType.Sell)
+        {
+            throw new DomainException("A disposal line reads a Sell Transaction.");
+        }
+
+        var line = OfTransaction(sale, FundIncomeLineKind.Disposal, FundIncomeRules.ForDisposal(treatment), rate);
+        line.InstrumentId = sale.SecurityLegs.Single().InstrumentId;
+        line.Treatment = treatment;
+        return line;
+    }
 
     /// <summary>R15: a fund charge of the day of income, a deduction in full.</summary>
-    public static FundIncomeLine ForCharge(FundChargeAccrual accrual) => new();
+    public static FundIncomeLine ForCharge(FundChargeAccrual accrual)
+    {
+        ArgumentNullException.ThrowIfNull(accrual);
+        var line = New(
+            accrual.TenantId,
+            accrual.Kind == FundChargeKind.ManagementFee ? FundIncomeLineKind.ManagementFee : FundIncomeLineKind.Expense,
+            null, FundTaxSettings.Currency, FundIncomeTreatment.Line(FundIncomeLineStatus.Deduction), accrual.Amount,
+            new FundLineFold(FundValuationLineStatus.Counted, null, accrual.Amount));
+        line.FundChargeAccrualId = accrual.Id;
+        return line;
+    }
+
+    private static FundIncomeLine OfTransaction(Transaction transaction, FundIncomeLineKind kind, FundIncomeTreatment rule, FundIncomeRate rate)
+    {
+        ArgumentNullException.ThrowIfNull(rate);
+        var principal = transaction.CashLegs.Single(leg => leg.Role == CashLegRole.Principal);
+        var line = New(transaction.TenantId, kind, principal.AccountId, principal.Currency, rule, principal.Amount, rate.Fold(principal.Amount));
+        line.TransactionId = transaction.Id;
+        return line;
+    }
+
+    /// <summary>R20: the line of <paramref name="source"/> under <paramref name="rule"/>. The first reason that applies stands: the
+    /// treatment, no value (no <paramref name="fold"/>), no rate.</summary>
+    private static FundIncomeLine New(
+        int tenantId, FundIncomeLineKind kind, int? accountId, string currency, FundIncomeTreatment rule, decimal? source, FundLineFold? fold)
+    {
+        if (rule.Status is not { } status)
+        {
+            throw new DomainException("The income of a fund waits for an Instrument that nobody has classified.");
+        }
+
+        var reason = rule.Reason;
+        if (status != FundIncomeLineStatus.NotWorkedOut && fold?.Value is null)
+        {
+            (status, reason) = (FundIncomeLineStatus.NotWorkedOut, fold is null ? FundIncomeLineReason.NotValued : FundIncomeLineReason.NoRate);
+        }
+
+        var fx = fold?.Value is null ? null : fold.Fx;
+        return new FundIncomeLine
+        {
+            TenantId = tenantId,
+            Kind = kind,
+            Status = status,
+            Reason = reason,
+            AccountId = accountId,
+            Currency = currency.Trim(),
+            SourceAmount = source,
+            FxRate = fx?.Rate,
+            FxDate = fx?.AsOfDate,
+            FxSource = fx?.Source,
+            Amount = status == FundIncomeLineStatus.NotWorkedOut ? null : fold!.Value
+        };
+    }
 }
