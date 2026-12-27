@@ -299,6 +299,10 @@ public class BankStatementLine : BaseAuditableEntity
         RelatedLineId = relatedLineId;
     }
 
+    /// <summary>Fund-pricing-errors R33: the credit line of what the firm paid into the fund for a pricing error. No Account and no
+    /// Transaction: the error names the Transaction.</summary>
+    public void MarkPricingErrorPayment(int pricingErrorId, DateTimeOffset at) => throw new NotImplementedException();
+
     /// <summary>Fund-charges R28: the debit line of a fund charge payment; its <c>Fee</c> is posted.</summary>
     public void MarkFundCharge(int accountId, int transactionId, int fundChargePaymentId, DateTimeOffset at)
     {

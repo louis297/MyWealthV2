@@ -73,6 +73,12 @@ public class DealingSettlement : BaseAuditableEntity
         ManagedFund fund, DateOnly pricingDay, decimal amount, ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank) =>
         New(DealingDirection.Redemptions, DealingSettlementStatus.AwaitingCash, fund, pricingDay, amount, clientMoney, fundBank);
 
+    /// <summary>Fund-pricing-errors R32: the money that the pricing errors applied on <paramref name="pricingDay"/> owe to former
+    /// unit holders. The fund pays it, as it pays <see cref="ForRedemptions"/>.</summary>
+    public static DealingSettlement ForCompensation(
+        ManagedFund fund, DateOnly pricingDay, decimal amount, ClientMoneyAccount? clientMoney, ClientMoneyAccount? fundBank) =>
+        throw new NotImplementedException();
+
     /// <summary>R25: a payment is stored with it, from <see cref="DealingSettlementStatus.AwaitingCash"/> or after a failure,
     /// between the bank accounts that are active now.</summary>
     public void StartPayment(ClientMoneyAccount clientMoney, ClientMoneyAccount fundBank)

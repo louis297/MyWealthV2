@@ -178,6 +178,14 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.FundChargePayment, paymentPublicId);
     }
 
+    /// <summary>The source of the units or the money of a compensation: the compensation line's PublicId (fund-pricing-errors
+    /// R30).</summary>
+    public static TransactionSource PricingErrorCompensation(Guid linePublicId) => Manual;
+
+    /// <summary>The source of what the firm paid into a fund for a pricing error: the error's PublicId (fund-pricing-errors
+    /// R33).</summary>
+    public static TransactionSource PricingErrorPayment(Guid errorPublicId) => Manual;
+
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
         kind switch

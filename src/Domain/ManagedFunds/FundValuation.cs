@@ -190,6 +190,10 @@ public class FundValuationLine
         return line;
     }
 
+    /// <summary>Fund-pricing-errors R34: what the firm owes the fund for <paramref name="error"/> and has not reached the account of
+    /// the fund in its base currency, <paramref name="accountId"/>.</summary>
+    public static FundValuationLine ForFirmPayment(PricingError error, int accountId) => throw new NotImplementedException();
+
     /// <summary>Fund-charges R18, R19: the management fee that <paramref name="fund"/> has accrued and not paid,
     /// <paramref name="payable"/>, in its base currency. <c>null</c> when it is 0.</summary>
     public static FundValuationLine? ForManagementFee(ManagedFund fund, decimal payable)

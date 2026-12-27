@@ -990,7 +990,8 @@ public class Transaction : BaseAuditableEntity
     /// of <c>−amount</c>, source <c>DealingSettlement</c>, memo <see cref="DealingPaymentMemo"/> and the payment detail.
     /// </summary>
     public static Transaction PostDealingPayment(
-        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment)
+        int tenantId, int accountId, string accountCurrency, decimal amount, DateTimeOffset bookedAt, TransactionSource source, BankPayment payment,
+        DealingDirection direction = DealingDirection.Redemptions)
     {
         var transaction = PostDealingMoney(tenantId, accountId, accountCurrency, amount, -1, bookedAt, source);
         transaction.PaymentDetail = TransactionPaymentDetail.Create(tenantId, payment);
@@ -1702,6 +1703,35 @@ public class Transaction : BaseAuditableEntity
             amount == 0m ? [] : [TransactionCashLeg.Create(tenantId, accountId, amount, currency)],
             TransactionSecurityLeg.Create(tenantId, accountId, instrumentId, -dealing.Units, -released, currency));
     }
+
+    /// <summary>The memo of what is posted for a pricing error (fund-pricing-errors R30, R33).</summary>
+    public const string PricingErrorMemo = "Pricing error compensation";
+
+    /// <summary>Fund-pricing-errors R30: the refusal of a reverse of a compensation.</summary>
+    public const string CompensationReverseMessage = "A compensation for a pricing error is corrected by its fund.";
+
+    /// <summary>
+    /// The units of a compensation (fund-pricing-errors R27, R30): one security leg of plus the units of
+    /// <paramref name="line"/>, at a cost of 0, and no cash leg. Its unit dealing detail has the pricing day the error is applied
+    /// on and the price of that day. The flow builds it without the manual entry matrix (custody-modes R7).
+    /// </summary>
+    public static Transaction PostUnitIssue(
+        Account account, PricingErrorCompensationLine line, int instrumentId, DateOnly pricingDay, decimal unitPrice, DateTimeOffset bookedAt) =>
+        throw new NotImplementedException();
+
+    /// <summary>
+    /// The money of a compensation (fund-pricing-errors R28, R30): one <c>Principal</c> cash leg of plus the amount of
+    /// <paramref name="line"/> and no security leg. Otherwise as <see cref="PostUnitIssue(Account, PricingErrorCompensationLine, int, DateOnly, decimal, DateTimeOffset)"/>.
+    /// </summary>
+    public static Transaction PostUnitCompensation(Account account, PricingErrorCompensationLine line, DateTimeOffset bookedAt) =>
+        throw new NotImplementedException();
+
+    /// <summary>
+    /// What the firm paid into the fund of <paramref name="error"/> (fund-pricing-errors R33), on an account of the fund in the
+    /// base currency: a <c>TransferIn</c> with one <c>Principal</c> cash leg and the bank receipt detail.
+    /// </summary>
+    public static Transaction PostPricingErrorPayment(Account account, PricingError error, DateTimeOffset bookedAt, BankReceipt receipt) =>
+        throw new NotImplementedException();
 
     private static Transaction Deal(
         TransactionType type, int tenantId, UnitDealing dealing, DateTimeOffset bookedAt, TransactionSource source,

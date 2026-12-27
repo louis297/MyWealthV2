@@ -221,4 +221,33 @@ public class UnitPricingSettingsTests
             Should.Throw<DomainException>(() => UnitPricingSettings.First(Fund(), terms), terms.ToString());
         }
     }
+    /// <summary>Fund-pricing-errors R4: the two fields of pricing errors, which a firm sets to its governing document.</summary>
+    [Test]
+    public void TheStartingValuesOfPricingErrors_AreAThresholdOfPoint3_AndNoLeastCompensation()
+    {
+        var row = UnitPricingSettings.First(Fund(), UnitPricingTerms.Starting);
+
+        (row.PricingErrorThresholdPercent, row.MinimumCompensationAmount).ShouldBe((0.30m, 0m));
+    }
+
+    /// <summary>Fund-pricing-errors R4: they are dated with the row and changed with it.</summary>
+    [Test]
+    public void TheFieldsOfPricingErrors_AreWrittenWithTheRow()
+    {
+        var row = UnitPricingSettings.From(
+            Fund(), Monday, Terms() with { PricingErrorThresholdPercent = 100m, MinimumCompensationAmount = 5m }, Today);
+        (row.PricingErrorThresholdPercent, row.MinimumCompensationAmount).ShouldBe((100m, 5m));
+
+        row.Change(Fund(), Monday, Terms() with { PricingErrorThresholdPercent = 0.01m }, Today);
+        (row.PricingErrorThresholdPercent, row.MinimumCompensationAmount).ShouldBe((0.01m, 0m));
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(-0.3, 0)]
+    [TestCase(100.01, 0)]
+    [TestCase(0.305, 0)]
+    [TestCase(0.3, -0.01)]
+    public void AFieldOfPricingErrorsOutsideItsShape_IsRefused(decimal threshold, decimal minimum) =>
+        Should.Throw<DomainException>(() => UnitPricingSettings.First(
+            Fund(), Terms() with { PricingErrorThresholdPercent = threshold, MinimumCompensationAmount = minimum }));
 }
