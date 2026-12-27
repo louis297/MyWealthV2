@@ -423,4 +423,46 @@ public class FundIncomeTests : TestBase
         var stored = await world.StoredAsync();
         stored.Select(row => Of(row, FundIncomeLineKind.Disposal).Count).ShouldBe([0, 0, 0, 1, 0]);
     }
+
+    /// <summary>R15 to R20: the week of §1.1, with every figure of the example; a holding amount is divided by the 365 days of tax year
+    /// 2021. What has no line stays out: the cash that moved, the shares that came in, the change of a price.</summary>
+    [Test]
+    public async Task TheWeekOfTheExample_HasItsLinesAndItsTotals()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await world.AddTheWeekAsync();
+
+        await world.RunAsync(Wednesday);
+
+        (await FundValuationDb.StoredAsync(world.FundId)).Where(row => row.Date == Friday || row.Date == Saturday || row.Date == Monday || row.Date == Wednesday)
+            .Select(row => row.Assets).ShouldBe([1_098_572.00m, 1_098_410.00m, 1_099_105.00m, 1_097_300.00m]);
+        var stored = await world.StoredAsync();
+        stored.Select(row => string.Join(' ', row.Lines.Select(line => $"{line.Kind}={line.Amount:0.########}"))).ShouldBe(
+        [
+            "Holding=33.90410959 Holding=11.30136986 Dividend=4050 Interest=120.55 ManagementFee=30.09786301 Expense=20",
+            "Holding=34.0809863 Holding=11.40558904 ManagementFee=30.09342466 Expense=20",
+            "Holding=34.0809863 Holding=11.40558904 ManagementFee=30.09342466 Expense=20",
+            "Holding=34.0809863 Holding=11.40558904 Disposal=83883.2 ManagementFee=30.11246575 Expense=20",
+            $"Holding=34.08876712 ManagementFee={await FeeOfAsync(world, Tuesday):0.########} Expense=20",
+            "Holding=34.07178082 Dividend=2361.6 ManagementFee=30.0630137 Expense=20"
+        ]);
+        var days = stored.Where(row => row.Date != Sunday && row.Date != Tuesday).ToList();
+        days.Select(row => (row.AssessableIncome, row.Deductions, row.TaxableAmount)).ShouldBe(
+        [
+            (4_215.75547945m, 50.09786301m, 4_165.65761644m), (45.48657534m, 50.09342466m, -4.60684932m),
+            (45.48657534m, 50.11246575m, -4.62589041m), (34.07178082m, 50.06301370m, -15.99123288m)
+        ]);
+        days.Select(row => (row.NotIncomeAmount, row.ImputationCredits, row.ForeignTaxCredits)).ShouldBe(
+            [(0m, 1_050m, 0m), (0m, 0m, 0m), (83_883.20m, 0m, 0m), (2_361.60m, 0m, 354.24m)]);
+        stored.ShouldAllBe(row => row.Complete && row.NetAmount == row.TaxableAmount);
+
+        // R15: each deduction names the accrual row of the day, and no account.
+        var accruals = (await FundChargeDb.AccrualsAsync(world.FundId)).Where(row => row.Date >= Friday).ToList();
+        var deductions = stored.SelectMany(row => Of(row, FundIncomeLineKind.ManagementFee, FundIncomeLineKind.Expense)).ToList();
+        deductions.Select(line => (line.FundChargeAccrualId, line.Amount)).ShouldBe(accruals.Select(row => ((long?)row.Id, (decimal?)row.Amount)));
+        deductions.ShouldAllBe(line => line.Status == FundIncomeLineStatus.Deduction && line.AccountId == null && line.Currency == "NZD");
+    }
+
+    private static async Task<decimal> FeeOfAsync(FundIncomeWorld world, DateOnly day) =>
+        (await FundChargeDb.AccrualsAsync(world.FundId, FundChargeKind.ManagementFee)).Single(row => row.Date == day).Amount;
 }
