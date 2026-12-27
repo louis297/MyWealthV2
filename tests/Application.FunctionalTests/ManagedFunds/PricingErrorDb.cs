@@ -54,6 +54,16 @@ internal static class PricingErrorDb
             .ExecuteUpdateAsync(row => row.SetProperty(account => account.Status, status))).ShouldBe(1);
     }
 
+    /// <summary>Puts the firm's payment on the account of the fund on a day of the past, as if its line had come then.</summary>
+    public static async Task BookPaymentOnAsync(Guid errorId, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Transactions.IgnoreQueryFilters()
+                .Where(row => row.SourceKind == TransactionSourceKind.PricingErrorPayment && row.SourcePublicId == errorId)
+                .ExecuteUpdateAsync(row => row.SetProperty(transaction => transaction.BookedAt, FundValuationDb.At(day, 13))))
+            .ShouldBe(1);
+    }
+
     /// <summary>A run in which the entry of the compensation line <paramref name="linePublicId"/> fails (R31).</summary>
     public static async Task<ValuationRun> RunFailingAsync(int tenantId, DateOnly throughDate, Guid linePublicId)
     {
