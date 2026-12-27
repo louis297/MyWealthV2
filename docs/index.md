@@ -14,6 +14,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-27 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
@@ -29,6 +30,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
+| 2026-12-27 | [API design](api-design.md) | accepted | . |
 | 2026-12-27 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Ledger check and repair](backoffice/back-office-ledger.md) | accepted | backoffice |
 | 2026-12-27 | [Back Office — Managed funds](backoffice/back-office-managed-funds.md) | accepted | backoffice |
@@ -37,75 +39,75 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Customer Portal — Units of a managed fund](customer-portal/customer-portal-fund-units.md) | accepted | customer-portal |
 | 2026-12-27 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-27 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
+| 2026-12-27 | [Database design](database-design.md) | draft | . |
 | 2026-12-27 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-27 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | review | features |
+| 2026-12-27 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-27 | [Account closure](features/account-closure.md) | accepted | features |
+| 2026-12-27 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
+| 2026-12-27 | [Account performance](features/account-performance.md) | accepted | features |
+| 2026-12-27 | [Account valuation](features/account-valuation.md) | accepted | features |
+| 2026-12-27 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
+| 2026-12-27 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
+| 2026-12-27 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
+| 2026-12-27 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-27 | [Custody modes](features/custody-modes.md) | accepted | features |
+| 2026-12-27 | [Customer performance](features/customer-performance.md) | accepted | features |
+| 2026-12-27 | [Customer statement](features/customer-statement.md) | accepted | features |
+| 2026-12-27 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
+| 2026-12-27 | [Fee income report](features/fee-income-report.md) | accepted | features |
+| 2026-12-27 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
+| 2026-12-27 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
+| 2026-12-27 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
+| 2026-12-27 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
+| 2026-12-27 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
+| 2026-12-27 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
+| 2026-12-27 | [Holdings](features/holdings.md) | accepted | features |
+| 2026-12-27 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
+| 2026-12-27 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-27 | [Market data history](features/market-data-history.md) | accepted | features |
+| 2026-12-27 | [Orders and settlement](features/orders.md) | accepted | features |
+| 2026-12-27 | [Outbox](features/outbox.md) | accepted | features |
+| 2026-12-27 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
+| 2026-12-27 | [Period close](features/period-close.md) | accepted | features |
+| 2026-12-27 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-27 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-27 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-27 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
+| 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
+| 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
+| 2026-12-27 | [Transaction source](features/transaction-source.md) | accepted | features |
+| 2026-12-27 | [Valuation run](features/valuation-run.md) | accepted | features |
+| 2026-12-27 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-27 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-27 | [Future plans](future-plans.md) | note | . |
 | 2026-12-27 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-27 | [Documentation](README.md) | draft | . |
 | 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
-| 2026-12-26 | [API design](api-design.md) | accepted | . |
-| 2026-12-26 | [Database design](database-design.md) | draft | . |
-| 2026-12-26 | [Domain model](domain-model.md) | accepted | . |
-| 2026-12-26 | [Account closure](features/account-closure.md) | accepted | features |
-| 2026-12-26 | [Account monitoring: alerts and suspicion records](features/account-monitoring.md) | accepted | features |
-| 2026-12-26 | [Account performance](features/account-performance.md) | accepted | features |
-| 2026-12-26 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-26 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-26 | [Advice document](features/advice-document.md) | accepted | features |
 | 2026-12-26 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-26 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
-| 2026-12-26 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
-| 2026-12-26 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-26 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
-| 2026-12-26 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
-| 2026-12-26 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
-| 2026-12-26 | [Custody modes](features/custody-modes.md) | accepted | features |
-| 2026-12-26 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-26 | [Customer statement](features/customer-statement.md) | accepted | features |
-| 2026-12-26 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
-| 2026-12-26 | [Fee income report](features/fee-income-report.md) | accepted | features |
-| 2026-12-26 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
-| 2026-12-26 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
-| 2026-12-26 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
-| 2026-12-26 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
-| 2026-12-26 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
-| 2026-12-26 | [Holdings](features/holdings.md) | accepted | features |
 | 2026-12-26 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-26 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
 | 2026-12-26 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-26 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-26 | [Holding walk and ledger check](features/ledger-check.md) | accepted | features |
-| 2026-12-26 | [Managed funds](features/managed-funds.md) | accepted | features |
-| 2026-12-26 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-26 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
 | 2026-12-26 | [Migration batches](features/migration-batches.md) | accepted | features |
-| 2026-12-26 | [Orders and settlement](features/orders.md) | accepted | features |
-| 2026-12-26 | [Outbox](features/outbox.md) | accepted | features |
-| 2026-12-26 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
-| 2026-12-26 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-26 | [What a portfolio is for](features/portfolio-purpose.md) | accepted | features |
 | 2026-12-26 | [Portfolios](features/portfolios.md) | accepted | features |
-| 2026-12-26 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-26 | [Rebalance through orders](features/rebalances.md) | accepted | features |
-| 2026-12-26 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
 | 2026-12-26 | [Simulator](features/simulator.md) | accepted | features |
-| 2026-12-26 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
-| 2026-12-26 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-26 | [Trade fees](features/trade-fees.md) | accepted | features |
-| 2026-12-26 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-26 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
-| 2026-12-26 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-26 | [Valuation history](features/valuation-history.md) | accepted | features |
-| 2026-12-26 | [Valuation run](features/valuation-run.md) | accepted | features |
-| 2026-12-26 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
-| 2026-12-26 | [Future plans](future-plans.md) | note | . |
 | 2026-12-26 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-25 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-12-25 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
@@ -122,7 +124,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-25 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-25 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-25 | [Internal transfers](features/internal-transfers.md) | accepted | features |
-| 2026-12-25 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
 | 2026-12-25 | [Leg accounts](features/leg-accounts.md) | accepted | features |
 | 2026-12-25 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-25 | [Net worth](features/net-worth.md) | accepted | features |
@@ -243,7 +244,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-30 | [Adviser Portal — Outside date booking](adviser-portal/adviser-portal-outside-date.md) | accepted | adviser-portal |
 | 2026-11-30 | [Known issue — Custodial accounts still rely on hand entry, and some writes are missing](known-issues/custodial-account-gaps.md) | open | known-issues |
 | 2026-11-29 | [ADR 0011: Ledger direction and reversals](adr/0011-ledger-cash-holdings-reversal.md) | accepted | adr |
-| 2026-11-29 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-11-27 | [Fix — Domain event dispatch timing and reliability](fixes/domain-event-dispatch.md) | deprecated | fixes |
 | 2026-11-26 | [Account custody mode](features/account-custody-mode.md) | accepted | features |
 | 2026-11-26 | [Currencies](features/currencies.md) | accepted | features |

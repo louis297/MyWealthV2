@@ -3,7 +3,7 @@ title: "ADR 0022: Derived cost is restated in place"
 status: accepted
 language: en
 date: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-27
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../features/ledger-replay.md
@@ -18,6 +18,7 @@ related:
   - 0011-ledger-cash-holdings-reversal.md
   - 0020-account-custody-mode.md
   - ../features/period-close.md
+  - ../features/fund-pricing-errors.md
 ---
 
 # ADR 0022: Derived cost is restated in place
@@ -71,7 +72,7 @@ The cost of a releasing leg is a derived figure. A ledger replay restates it in 
 
 ### What is not restated
 
-14. **A stored result of the past (roadmap W8).** A stored valuation, an interest accrual, an entitlement and a stored report execution stay as written. A later figure that copies the cost of a releasing leg must say in its own spec what a restatement does to it.
+14. **A stored result of the past (roadmap W8).** A stored valuation, an interest accrual, an entitlement and a stored report execution stay as written. A later figure that copies the cost of a releasing leg must say in its own spec what a restatement does to it. Pointer added 2026-12-27: a unit price of a managed fund that was wrong is not restated either; a pricing error records the correct price beside it and compensates ([fund-pricing-errors](../features/fund-pricing-errors.md) R9, R11, R17).
 
 The Feature Spec of each slice holds the tables, the routes and the checks. This ADR holds only what must not be decided again.
 

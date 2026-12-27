@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -30,6 +30,7 @@ related:
   - outside-date-booking.md
   - managed-funds.md
   - fund-units.md
+  - fund-pricing-errors.md
 ---
 
 # Account valuation
@@ -216,7 +217,7 @@ Statuses of R14, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R18 | **The same basis.** A split, a consolidation or a bonus issue changes the price and the quantity by one factor. The price changes with the source's date; the quantity changes when the platform posts the entitlement, which is later (corporate-actions R23–R26). This rule covers an **entitlement posting** on the Account: a `Split` or `Bonus` Transaction with source `CorporateAction`, not reversed, whose corporate action has origin `Manual`. `E` is the `exDate` of its corporate action detail and the factor is that of corporate-actions R3. The price of the line is on the new basis when its `AsOfDate` is on or after `E`. The ledger quantity is on the new basis when the posting was booked before the instant the position was cut at (`AccountPosition.CutAt`). For a position of a day that is the end of the day; the tax year read cuts a position at the start or the end of a tax year ([tax-year-events.md](tax-year-events.md) R22). |
+| R18 | **The same basis.** A split, a consolidation or a bonus issue changes the price and the quantity by one factor. The price changes with the source's date; the quantity changes when the platform posts the entitlement, which is later (corporate-actions R23–R26). This rule covers an **entitlement posting** on the Account: a `Split` or `Bonus` Transaction with source `CorporateAction`, not reversed, whose corporate action has origin `Manual`. `E` is the `exDate` of its corporate action detail and the factor is that of corporate-actions R3. The price of the line is on the new basis when its `AsOfDate` is on or after `E`. The ledger quantity is on the new basis when the posting was booked before the instant the position was cut at (`AccountPosition.CutAt`). For a position of a day that is the end of the day; the tax year read cuts a position at the start or the end of a tax year ([tax-year-events.md](tax-year-events.md) R22). The price check of a managed fund values a past day of a fund account by this read, so it sees a split, a consolidation or a bonus that was entered by hand after the day was stored ([fund-pricing-errors.md](fund-pricing-errors.md) R6, R8; accepted 2026-12-27, not landed). |
 | | **Price new, quantity old:** the quantity is restated: `quantity = RoundDown(ledgerQuantity × factor, 8)`, the formula of corporate-actions R28, and the line is valued with it. The line shows `quantity` and `ledgerQuantity`. |
 | | **Price old, quantity new:** the line is `PriceBeforeCorporateAction` and is not valued. This happens after "Apply now" (corporate-actions R20), when no price has arrived since the ex-date. |
 | | **Both old or both new:** nothing to do; `quantity` equals `ledgerQuantity`. |
@@ -507,3 +508,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-25 | [managed-funds.md](managed-funds.md) | R1: a fund account is valued as any Custodial account and read within its own scope. Accepted and landed |
 | 2026-12-25 | [fund-valuation.md](fund-valuation.md) | R6: for a managed fund the fund valuation counts a dividend that has gone ex; a stored valuation still does not. Accepted, landed 2026-12-26 |
 | 2026-12-25 | [fund-units.md](fund-units.md) | R11: the age limit of a price row of a unit Instrument is 6 days. Accepted, landed 2026-12-26 |
+| 2026-12-27 | [fund-pricing-errors.md](fund-pricing-errors.md) | R18: a note, a price check reads this valuation. No rule changed. Accepted, not landed |
