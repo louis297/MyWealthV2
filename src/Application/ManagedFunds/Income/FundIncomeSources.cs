@@ -41,6 +41,10 @@ internal sealed class FundIncomeSources
     /// <summary>R12: in the order in which they were stored.</summary>
     public List<DividendOfDay> Dividends { get; private init; } = [];
 
+    /// <summary>R13, R14: the <c>Interest</c> and the <c>Sell</c> Transactions of the day with their legs, by the time they were
+    /// booked.</summary>
+    public List<Transaction> Transactions { get; private init; } = [];
+
     /// <summary>R21: the Instruments of the day that nobody has classified for its tax year, by symbol. The income of the fund waits
     /// while there is one.</summary>
     public List<Instrument> Unclassified =>
@@ -63,12 +67,14 @@ internal sealed class FundIncomeSources
             Before = before,
             Holdings = await HoldingsAsync(db, fund, before, cancellationToken),
             Dividends = await DividendsAsync(db, fund, settings, valuation, cancellationToken),
+            Transactions = await TransactionsAsync(db, fund, day, cancellationToken),
         };
         List<int> ids =
         [
             .. sources.Holdings.Select(row => row.Holding.InstrumentId),
             .. sources.Dividends.Select(row => row.Dividend.InstrumentId)
         ];
+        ids.AddRange(sources.Transactions.SelectMany(row => row.SecurityLegs).Select(leg => leg.InstrumentId));
         sources._taxYear = TaxYear.OfDay(day);
         sources._instruments = await db.Instruments.IgnoreQueryFilters().AsNoTracking().Include(row => row.FifTreatments)
             .Where(row => row.TenantId == fund.TenantId && ids.Contains(row.Id))
@@ -119,5 +125,22 @@ internal sealed class FundIncomeSources
             .. rows.Where(row => FundValuationRules.ExDay(row.action) is var exDay && exDay >= settings.MultiRatePieFrom && exDay <= valuation.Date)
                 .Select(row => new DividendOfDay(row.entitlement, row.action, row.QuoteCurrency))
         ];
+    }
+
+    /// <summary>R13, R14: those booked on the day on an account of the fund that are not reversed now.</summary>
+    private static async Task<List<Transaction>> TransactionsAsync(
+        IApplicationDbContext db, ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
+    {
+        var (start, end) = (LedgerDay.End(day.AddDays(-1)), LedgerDay.End(day));
+        var accounts = await db.Accounts.IgnoreQueryFilters()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id)
+            .Select(row => row.Id)
+            .ToListAsync(cancellationToken);
+        return await db.Transactions.IgnoreQueryFilters().AsNoTracking().Include(row => row.CashLegs).Include(row => row.SecurityLegs)
+            .Where(row => row.TenantId == fund.TenantId && (row.Type == TransactionType.Interest || row.Type == TransactionType.Sell)
+                          && row.BookedAt >= start && row.BookedAt < end && row.ReversedByTransactionId == null
+                          && row.CashLegs.Any(leg => accounts.Contains(leg.AccountId)))
+            .OrderBy(row => row.BookedAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
     }
 }

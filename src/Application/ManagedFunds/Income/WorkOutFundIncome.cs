@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.ManagedFunds.Valuations;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 
 namespace MyWealthV2.Application.ManagedFunds.Income;
@@ -132,6 +133,14 @@ public class WorkOutFundIncome(IApplicationDbContext db, IFxRate fxRates, TimePr
         {
             lines.Add(FundIncomeLine.ForDividend(
                 row.Entitlement, row.Dividend, sources.TreatmentOf(row.Dividend.InstrumentId), await RateAsync(row.Currency)));
+        }
+
+        foreach (var row in sources.Transactions)
+        {
+            var rate = await RateAsync(row.CashLegs.Single(leg => leg.Role == CashLegRole.Principal).Currency);
+            lines.Add(row.Type == TransactionType.Interest
+                ? FundIncomeLine.ForInterest(row, rate)
+                : FundIncomeLine.ForDisposal(row, sources.TreatmentOf(row.SecurityLegs.Single().InstrumentId), rate));
         }
 
         return lines;
