@@ -41,18 +41,58 @@ public static class FundIncomeRules
     public const int AmountDecimals = 8;
 
     /// <summary>R11: <c>rate × openingValue ÷ daysInTaxYear</c>, for one day.</summary>
-    public static decimal PeriodicAmount(decimal openingValue, decimal rate, int daysInTaxYear) => 0m;
+    public static decimal PeriodicAmount(decimal openingValue, decimal rate, int daysInTaxYear) =>
+        decimal.Round(rate * openingValue / daysInTaxYear, AmountDecimals, MidpointRounding.AwayFromZero);
 
     /// <summary>R11: a holding held at the start of the day.</summary>
-    public static FundIncomeTreatment ForHolding(FifTreatment treatment) => default;
+    public static FundIncomeTreatment ForHolding(FifTreatment treatment) => treatment switch
+    {
+        FifTreatment.NotForeign or FifTreatment.ExemptAsxListed => FundIncomeTreatment.NoLine,
+        FifTreatment.Attributing => FundIncomeTreatment.Line(FundIncomeLineStatus.Income),
+        _ => Other(treatment)
+    };
 
     /// <summary>R12: a dividend that is counted on the day.</summary>
-    public static FundIncomeTreatment ForDividend(FifTreatment treatment) => default;
+    public static FundIncomeTreatment ForDividend(FifTreatment treatment) => treatment switch
+    {
+        FifTreatment.NotForeign or FifTreatment.ExemptAsxListed => FundIncomeTreatment.Line(FundIncomeLineStatus.Income),
+        FifTreatment.Attributing =>
+            FundIncomeTreatment.Line(FundIncomeLineStatus.NotIncome, FundIncomeLineReason.FairDividendRateMethod),
+        _ => Other(treatment)
+    };
 
     /// <summary>R14: a sale booked on the day.</summary>
-    public static FundIncomeTreatment ForDisposal(FifTreatment treatment) => default;
+    public static FundIncomeTreatment ForDisposal(FifTreatment treatment) => treatment switch
+    {
+        FifTreatment.NotForeign or FifTreatment.ExemptAsxListed =>
+            FundIncomeTreatment.Line(FundIncomeLineStatus.NotIncome, FundIncomeLineReason.ExcludedShareProceeds),
+        FifTreatment.Attributing =>
+            FundIncomeTreatment.Line(FundIncomeLineStatus.NotIncome, FundIncomeLineReason.FairDividendRateMethod),
+        _ => Other(treatment)
+    };
 
     /// <summary>R18 to R20: the totals of the <paramref name="lines"/> of a day. A line that is not worked out is counted as one and
     /// is in no total.</summary>
-    public static FundIncomeTotals Totals(IEnumerable<FundIncomeFigures> lines) => new(0m, 0m, 0m, 0m, 0m, 0);
+    public static FundIncomeTotals Totals(IEnumerable<FundIncomeFigures> lines)
+    {
+        var rows = lines.ToList();
+        return new FundIncomeTotals(
+            Of(FundIncomeLineStatus.Income).Sum(line => line.Amount ?? 0m),
+            Of(FundIncomeLineStatus.Deduction).Sum(line => line.Amount ?? 0m),
+            Of(FundIncomeLineStatus.NotIncome).Sum(line => line.Amount ?? 0m),
+            Of(FundIncomeLineStatus.Income).Sum(line => line.ImputationCredit ?? 0m),
+            Of(FundIncomeLineStatus.Income).Concat(Of(FundIncomeLineStatus.NotIncome)).Sum(line => line.ForeignTax ?? 0m),
+            Of(FundIncomeLineStatus.NotWorkedOut).Count());
+
+        IEnumerable<FundIncomeFigures> Of(FundIncomeLineStatus status) => rows.Where(line => line.Status == status);
+    }
+
+    /// <summary>R10: a person has said what the holding is and the platform has no rule for it, or nobody has said.</summary>
+    private static FundIncomeTreatment Other(FifTreatment treatment) => treatment switch
+    {
+        FifTreatment.ExemptOther or FifTreatment.AttributingNoFdr =>
+            FundIncomeTreatment.Line(FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.Treatment),
+        FifTreatment.NotClassified => FundIncomeTreatment.Wait,
+        _ => throw new DomainException("Unknown FIF treatment.")
+    };
 }
