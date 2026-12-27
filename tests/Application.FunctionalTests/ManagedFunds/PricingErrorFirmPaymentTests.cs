@@ -53,7 +53,7 @@ public class PricingErrorFirmPaymentTests : TestBase
         var read = await StatementLineHttp.GetAsync(world.Admin, line.PublicId);
         (FundHttp.Text(read, "pricingErrorId"), FundHttp.Text(read.GetProperty("match"), "method")).ShouldBe((id.ToString(), "PricingErrorPayment"));
         await FundHttp.ShouldRefuseAsync(
-            await StatementLineHttp.ActAsync(world.Admin, line.PublicId, "unmatch", new() { ["note"] = "Wrong" }), "",
+            await StatementLineHttp.ActAsync(world.Admin, line.PublicId, "unmatch", new() { ["note"] = "Wrong" }), "Status",
             "This line is the firm's payment for a pricing error and cannot be unmatched.");
 
         // R36: the money of the former unit holder is still on its way.

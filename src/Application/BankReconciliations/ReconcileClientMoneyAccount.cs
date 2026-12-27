@@ -427,7 +427,14 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                                         .Where(payment => payment.TenantId == tenantId && payment.PublicId == transaction.SourcePublicId)
                                         .Select(payment => payment.FundBankAccountId)
                                         .FirstOrDefault()
-                                    : null
+                                    // Fund-pricing-errors R35: and what the firm paid it for a pricing error.
+                                    : transaction.SourceKind == TransactionSourceKind.PricingErrorPayment
+                                        ? (from error in db.PricingErrors.IgnoreQueryFilters()
+                                           join line in db.BankStatementLines.IgnoreQueryFilters() on error.Id equals line.PricingErrorId
+                                           where error.TenantId == tenantId && error.PublicId == transaction.SourcePublicId
+                                                 && line.Status == BankStatementLineStatus.Matched
+                                           select (int?)line.ClientMoneyAccountId).FirstOrDefault()
+                                        : null
                 })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
         var ledger = perTransaction

@@ -117,10 +117,11 @@ public sealed class ProcessStatementLines(
             return;
         }
 
-        // Trade-settlement R19, fund-dealing R28: the broker's settlement cash and the money of a dealing settlement are checked
-        // before deposit matching.
+        // Trade-settlement R19, fund-dealing R28, fund-pricing-errors R33: the broker's settlement cash, the money of a dealing
+        // settlement and the firm's payment for a pricing error are checked before deposit matching.
         if (await new BankSettlements(db, time).ProcessReceiptAsync(line, cancellationToken)
-            || await dealings.ProcessReceiptAsync(line, cancellationToken))
+            || await dealings.ProcessReceiptAsync(line, cancellationToken)
+            || await new BankPricingErrorPayments(db, flowBookedAt).ProcessReceiptAsync(line, cancellationToken))
         {
             return;
         }

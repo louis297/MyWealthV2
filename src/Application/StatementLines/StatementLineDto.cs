@@ -64,6 +64,9 @@ public sealed class StatementLineDto
     /// <summary>The fund charge payment that the line paid or brought back, or null (fund-charges R40).</summary>
     public Guid? FundChargePaymentId { get; init; }
 
+    /// <summary>The pricing error for which the line is the firm's payment, or null (fund-pricing-errors R44).</summary>
+    public Guid? PricingErrorId { get; init; }
+
     /// <summary>Migration-batches R30: the batch the line funds, else null.</summary>
     public Guid? MigrationBatchId { get; init; }
 
