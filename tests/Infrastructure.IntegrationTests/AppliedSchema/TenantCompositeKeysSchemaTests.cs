@@ -1432,6 +1432,66 @@ public class TenantCompositeKeysSchemaTests
                 ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [Kind], [InstructionPublicId], [FundChargePaymentId], [Amount], [Currency], [Status], [Created], [CreatedBy])
             VALUES (NEWID(), @a_tenant, @cma, N'simulator', 4, NEWID(), @fcpayment, 5, 'NZD', 0, SYSDATETIMEOFFSET(), N'test');
             """),
+        ("FK_PricingErrors_ManagedFunds_TenantId_ManagedFundId", "ManagedFunds",
+            ManagedFundRow("{p}") + PricingErrorRow(fund: "@{p}_fund")),
+        ("FK_PricingErrors_Users_TenantId_EnteredByUserId", "Users", OwnFundRow() + PricingErrorRow(enteredBy: "@{p}_adviser")),
+        ("FK_PricingErrors_Users_TenantId_ProposedByUserId", "Users", OwnFundRow() + PricingErrorRow() + ProposedAndApproved("@{p}_adviser", "@a_customer")),
+        ("FK_PricingErrors_Users_TenantId_ApprovedByUserId", "Users", OwnFundRow() + PricingErrorRow() + ProposedAndApproved("@a_adviser", "@{p}_customer")),
+        ("FK_PricingErrors_ValuationRuns_TenantId_ValuationRunId", "ValuationRuns",
+            OwnFundRow() + ValuationRunRow("{p}") + PricingErrorRow() + ProposedAndApproved("@a_adviser", "@a_customer") + """
+            UPDATE [PricingErrors] SET [Status] = 3, [AppliedDay] = '2027-06-21', [AppliedAt] = SYSDATETIMEOFFSET(), [ValuationRunId] = @{p}_vrun WHERE [Id] = @perror;
+            """),
+        ("FK_PricingErrors_Transactions_TenantId_FirmPaymentTransactionId", "Transactions",
+            OwnUnitRows() + PricingErrorRow() + ProposedAndApproved("@a_adviser", "@a_customer") + """
+            UPDATE [PricingErrors]
+            SET [Status] = 3, [AppliedDay] = '2027-06-21', [AppliedAt] = SYSDATETIMEOFFSET(), [ValuationRunId] = @own_vrun, [FirmPaymentAmount] = 5,
+                [FirmPaymentStatus] = 2, [FirmPaymentReceivedAt] = SYSDATETIMEOFFSET(), [FirmPaymentTransactionId] = @{p}_buy
+            WHERE [Id] = @perror;
+            """),
+        ("FK_PricingErrorDays_PricingErrors_TenantId_PricingErrorId", "PricingErrors",
+            OwnUnitRows() + ManagedFundRow("{p}") + UnitPriceRow() + ThePrice() + PricingErrorRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + PricingErrorDayRow()),
+        ("FK_PricingErrorDays_UnitPrices_TenantId_UnitPriceId", "UnitPrices", OwnUnitRows() + PricingErrorRow() + OtherUnitPriceRows() + PricingErrorDayRow()),
+        ("FK_PricingErrorCompensationLines_PricingErrors_TenantId_PricingErrorId", "PricingErrors",
+            ManagedFundRow("{p}") + PricingErrorRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser") + CompensationLineRow()),
+        ("FK_PricingErrorCompensationLines_Accounts_TenantId_AccountId", "Accounts",
+            OwnFundRow() + PricingErrorRow() + CompensationLineRow(account: "@{p}_brokerage")),
+        ("FK_PricingErrorCompensationLines_Transactions_TenantId_TransactionId", "Transactions",
+            OwnFundRow() + PricingErrorRow() + CompensationLineRow() + Remedied("1, [TransactionId] = @{p}_buy")),
+        ("FK_PricingErrorCompensationLines_DealingSettlements_TenantId_DealingSettlementId", "DealingSettlements",
+            OwnFundRow() + ManagedFundRow("{p}") + DealingSettlementRow("@{p}_tenant", "@{p}_fund") + PricingErrorRow() + CompensationLineRow()
+            + Remedied("1, [TransactionId] = @a_buy, [DealingSettlementId] = @dsettlement")),
+        ("FK_PricingErrorCompensationLines_Users_TenantId_PaidOutsideByUserId", "Users",
+            OwnFundRow() + PricingErrorRow() + CompensationLineRow()
+            + Remedied("2, [PaidOutsideOn] = '2027-06-25', [PaidOutsideNote] = N'Paid', [PaidOutsideAt] = SYSDATETIMEOFFSET(), [PaidOutsideByUserId] = @{p}_adviser")),
+        ("FK_PricingErrorDeals_PricingErrors_TenantId_PricingErrorId", "PricingErrors",
+            OwnDealOfAnErrorRows() + ManagedFundRow("{p}") + OtherPricingErrorRow() + PricingErrorDealRow(error: "@perror")),
+        ("FK_PricingErrorDeals_PricingErrorDays_TenantId_PricingErrorDayId", "PricingErrorDays",
+            OwnDealOfAnErrorRows() + OtherUnitPriceRows() + OtherPricingErrorRow() + PricingErrorDayRow("@{p}_tenant") + PricingErrorDealRow(day: "@pday")),
+        ("FK_PricingErrorDeals_DealingInstructions_TenantId_DealingInstructionId", "DealingInstructions",
+            OwnDealOfAnErrorRows() + ManagedFundRow("{p}") + DealingInstructionRow("@{p}_tenant", "@{p}_fund", "@{p}_brokerage", "@{p}_adviser")
+            + PricingErrorDealRow(instruction: "@instruction")),
+        ("FK_PricingErrorDeals_PricingErrorCompensationLines_TenantId_CompensationLineId", "PricingErrorCompensationLines",
+            OwnDealOfAnErrorRows() + ManagedFundRow("{p}") + OtherPricingErrorRow() + CompensationLineRow("@{p}_tenant", "@{p}_brokerage")
+            + PricingErrorDealRow(line: "@pline")),
+        ("FK_UnitRegisterLines_PricingErrorCompensationLines_TenantId_PricingErrorCompensationLineId", "PricingErrorCompensationLines",
+            OwnFundRow() + ManagedFundRow("{p}") + OtherPricingErrorRow() + CompensationLineRow("@{p}_tenant", "@{p}_brokerage") + """
+            INSERT INTO [UnitRegisterLines]
+                ([PublicId], [TenantId], [ManagedFundId], [AccountId], [EffectiveDate], [Kind], [Units], [RecordedAt], [Reason], [PricingErrorCompensationLineId], [TransactionId])
+            VALUES (NEWID(), @a_tenant, @own_fund, @a_brokerage, '2027-06-21', 0, 10, SYSDATETIMEOFFSET(), 2, @pline, @a_buy);
+            """),
+        ("FK_FundValuationLines_PricingErrors_TenantId_PricingErrorId", "PricingErrors",
+            OwnUnitRows() + ManagedFundRow("{p}") + OtherPricingErrorRow() + """
+            INSERT INTO [FundValuationLines] ([TenantId], [FundValuationId], [Kind], [AccountId], [PricingErrorId], [Currency], [Amount], [Status], [Value])
+            VALUES (@a_tenant, @own_fvaluation, 6, @a_brokerage, @perror, 'NZD', 5, 0, 5);
+            """),
+        ("FK_BankStatementLines_PricingErrors_TenantId_PricingErrorId", "PricingErrors",
+            ClientMoney("@a_tenant", "cma") + ManagedFundRow("{p}") + OtherPricingErrorRow() + """
+            INSERT INTO [BankStatementLines]
+                ([PublicId], [TenantId], [ClientMoneyAccountId], [Connection], [OutsideId], [ValueDate], [Direction], [Amount], [Currency],
+                 [ReceivedAt], [Status], [MatchMethod], [MatchedAt], [PricingErrorId], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @cma, N'simulator', CONVERT(nvarchar(100), NEWID()), '2026-11-25', 0, 5, 'NZD',
+                    SYSDATETIMEOFFSET(), 1, 11, SYSDATETIMEOFFSET(), @perror, SYSDATETIMEOFFSET(), N'test');
+            """),
         ("FK_BankStatementLines_FundChargePayments_TenantId_FundChargePaymentId", "FundChargePayments",
             ClientMoney("@a_tenant", "cma") + OtherFundChargePaymentRows() + """
             INSERT INTO [BankStatementLines]
@@ -1504,6 +1564,86 @@ public class TenantCompositeKeysSchemaTests
     /// <summary>The payment of <see cref="FundChargePaymentRow"/>, of the tenant that owns the parent row.</summary>
     private static string OtherFundChargePaymentRows() =>
         ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundChargePaymentRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun");
+
+    /// <summary>A draft of a pricing error in <c>@perror</c> (script 0109).</summary>
+    private static string PricingErrorRow(string tenant = "@a_tenant", string fund = "@own_fund", string enteredBy = "@a_adviser") => $"""
+        INSERT INTO [PricingErrors]
+            ([PublicId], [TenantId], [ManagedFundId], [Status], [Cause], [NoticeText], [FoundOn], [FirstDay], [LastDay], [ReachesThreshold], [Currency],
+             [MinimumCompensationAmount], [UnitDecimals], [FundLoss], [ManagementFeeExcess], [FirmPaymentAmount], [EnteredByUserId], [EnteredAt],
+             [FirmPaymentReference], [FirmPaymentStatus], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {fund}, 0, N'Cause', N'Text', '2027-06-21', '2026-11-24', '2026-11-24', 1, 'NZD',
+                0, 4, 0, 0, 0, {enteredBy}, SYSDATETIMEOFFSET(), 'PE-1', 0, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @perror int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The error of <see cref="PricingErrorRow"/>, of the tenant that owns the parent row, whose fund is
+    /// <c>@{p}_fund</c>.</summary>
+    private static string OtherPricingErrorRow() => PricingErrorRow("@{p}_tenant", "@{p}_fund", "@{p}_adviser").Replace("'PE-1'", "'PE-2'", StringComparison.Ordinal);
+
+    private static string ProposedAndApproved(string proposedBy, string approvedBy) => $"""
+        UPDATE [PricingErrors]
+        SET [Status] = 2, [ProposedOutcome] = 0, [OutcomeReason] = N'Note', [ProposedByUserId] = {proposedBy}, [ProposedAt] = SYSDATETIMEOFFSET(),
+            [ApprovedByUserId] = {approvedBy}, [ApprovedAt] = SYSDATETIMEOFFSET()
+        WHERE [Id] = @perror;
+
+        """;
+
+    /// <summary>The unit price of <see cref="UnitPriceRow"/> in <c>@uprice</c>.</summary>
+    private static string ThePrice() => """
+        DECLARE @uprice int = (SELECT [Id] FROM [UnitPrices] WHERE [ManagedFundId] = @own_fund);
+
+        """;
+
+    /// <summary>A unit price in <c>@uprice</c> of a fund (<c>@{p}_fund</c>) of the tenant that owns the parent row.</summary>
+    private static string OtherUnitPriceRows() =>
+        ManagedFundRow("{p}") + ValuationRunRow("{p}") + FundValuationRow("@{p}_tenant", "@{p}_fund", "@{p}_vrun") + UnitPricingSettingsRow("@{p}_tenant", "@{p}_fund")
+        + UnitPriceRow("@{p}_fund", "@fvaluation", "@usettings", "@{p}_vrun").Replace("NEWID(), @a_tenant", "NEWID(), @{p}_tenant", StringComparison.Ordinal)
+        + "DECLARE @uprice int = SCOPE_IDENTITY();\n";
+
+    /// <summary>A day of the error <c>@perror</c> at the price <c>@uprice</c>, in <c>@pday</c> (script 0109).</summary>
+    private static string PricingErrorDayRow(string tenant = "@a_tenant") => $"""
+        INSERT INTO [PricingErrorDays]
+            ([TenantId], [PricingErrorId], [UnitPriceId], [PriceDate], [PublishedPrice], [Basis], [PricedNetAssetValue], [UnitsOnIssue], [PriceDecimals],
+             [CorrectNetAssetValue], [CorrectPrice], [ErrorPercent], [ThresholdPercent], [ReachesThreshold], [ManagementFeeExcess], [Live])
+        VALUES ({tenant}, @perror, @uprice, '2026-11-24', 1.1059, 1, 11.06, 10, 4, 11, 1.1, 0.54, 0.3, 1, 0, 1);
+        DECLARE @pday int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A line of the error <c>@perror</c> that is owed 5 units, in <c>@pline</c> (script 0109).</summary>
+    private static string CompensationLineRow(string tenant = "@a_tenant", string account = "@a_brokerage") => $"""
+        INSERT INTO [PricingErrorCompensationLines]
+            ([PublicId], [TenantId], [PricingErrorId], [AccountId], [Position], [LossUnits], [Loss], [Units], [Amount], [BelowMinimum])
+        VALUES (NEWID(), {tenant}, @perror, {account}, 0, 5, 5.5, 5, 5.5, 0);
+        DECLARE @pline int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>The line <c>@pline</c> has its remedy, the first of <paramref name="remedy"/>.</summary>
+    private static string Remedied(string remedy) => $"""
+        UPDATE [PricingErrorCompensationLines] SET [AppliedAt] = SYSDATETIMEOFFSET(), [Remedy] = {remedy} WHERE [Id] = @pline;
+
+        """;
+
+    /// <summary>What a deal of a pricing error of tenant <c>a</c> names: an error (<c>@own_perror</c>), a day (<c>@own_pday</c>), a
+    /// line (<c>@own_pline</c>) and an instruction (<c>@own_instruction</c>).</summary>
+    private static string OwnDealOfAnErrorRows() =>
+        OwnUnitRows() + (UnitPriceRow() + ThePrice() + PricingErrorRow() + PricingErrorDayRow() + CompensationLineRow() + DealingInstructionRow())
+        .Replace("@uprice", "@own_uprice", StringComparison.Ordinal)
+        .Replace("@perror", "@own_perror", StringComparison.Ordinal)
+        .Replace("@pday", "@own_pday", StringComparison.Ordinal)
+        .Replace("@pline", "@own_pline", StringComparison.Ordinal)
+        .Replace("@instruction", "@own_instruction", StringComparison.Ordinal);
+
+    private static string PricingErrorDealRow(
+        string error = "@own_perror", string day = "@own_pday", string instruction = "@own_instruction", string line = "@own_pline") => $"""
+        INSERT INTO [PricingErrorDeals]
+            ([TenantId], [PricingErrorId], [PricingErrorDayId], [DealingInstructionId], [CompensationLineId], [HeldBefore], [Units], [Amount],
+             [CorrectUnits], [CorrectAmount], [UnitsShort], [CashShort], [LossUnits], [Loss])
+        VALUES (@a_tenant, {error}, {day}, {instruction}, {line}, 0, 10, 11.06, 15, 11.06, 5, 0, 5, 5.5);
+
+        """;
 
     /// <summary>What a unit price of tenant <c>a</c> names: a fund (<c>@own_fund</c>), a run (<c>@own_vrun</c>), a fund
     /// valuation (<c>@own_fvaluation</c>) and a row of pricing settings (<c>@own_usettings</c>) (script 0106).</summary>
@@ -2648,7 +2788,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits", "DueDiligenceNoUpdateDecisions", "DueDiligenceReviewReasons", "DueDiligenceIdentityChecks", "MonitoringAlerts", "SuspicionRecords", "BusinessRelationshipEnds", "DueDiligenceFileExports", "RelianceArrangements", "FactFinds", "FactFindVersions", "FactFindGoals", "RiskQuestionnaireVersions", "RiskQuestionnaireProfiles", "RiskQuestionnaireQuestions", "RiskQuestionnaireAnswers", "RiskProfileAssessments", "AdviceRecords", "AdviceRecommendations", "DisclosureStatementVersions", "AdviserStatementVersions", "DisclosureLines", "ProjectionAssumptionVersions", "AdviceProjections", "AdviceReviewDecisions", "AdviceReviewReasons", "ManagedFunds", "FundValuations", "CorporateActionEntitlements", "UnitPricingSettings", "UnitPrices", "DealingInstructions", "DealingSettlements", "ManagementFeeRates", "FundExpenses", "FundChargeAccruals", "FundChargePayments", "FirmBankAccounts", "PricingErrors", "PricingErrorDays", "PricingErrorCompensationLines"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

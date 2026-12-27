@@ -203,7 +203,7 @@ public class FundChargesSchemaTests
             {Charged()}{Expense("other")}{ValuationLine(4)}{ValuationLine(5, "@expense")}{ValuationLine(5, "@other")}
             SELECT COUNT(*) FROM [FundValuationLines] WHERE [FundValuationId] = @valuation AND [AccountId] IS NULL;
             """)).ShouldBe(3);
-        await ShouldViolate($"{Charged()}{ValuationLine(6)}", 547, "CK_FundValuationLines_");
+        await ShouldViolate($"{Charged()}{ValuationLine(8)}", 547, "CK_FundValuationLines_");
         await ShouldViolate($"""{Charged()}{ValuationLine(4, "@expense")}""", 547, "CK_FundValuationLines_Source");
         await ShouldViolate($"{Charged()}{ValuationLine(5)}", 547, "CK_FundValuationLines_Source");
         await ShouldViolate($"""{Charged()}{ValuationLine(4, account: "@a_brokerage")}""", 547, "CK_FundValuationLines_Account");
@@ -250,7 +250,7 @@ public class FundChargesSchemaTests
     public async Task ATransaction_TakesTheNewSource()
     {
         (await RunAsync($"""{World()}{Fee(15, "NEWID()")} SELECT COUNT(*) FROM [Transactions] WHERE [Id] = @fee;""")).ShouldBe(1);
-        await ShouldViolate($"""{World()}{Fee(16, "NEWID()")}""", 547, "CK_Transactions_Source");
+        await ShouldViolate($"""{World()}{Fee(18, "NEWID()")}""", 547, "CK_Transactions_Source");
         await ShouldViolate($"""{World()}{Fee(15, "NULL")}""", 547, "CK_Transactions_SourcePublicId");
     }
 
@@ -273,7 +273,7 @@ public class FundChargesSchemaTests
     [TestCase("1, 10, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", null)]
     [TestCase("1, 3, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", null)]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", null)]
-    [TestCase("1, 11, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
+    [TestCase("1, 12, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
     [TestCase("1, 10, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, NULL", "CK_BankStatementLines_Match")]
     [TestCase("1, 0, SYSDATETIMEOFFSET(), @a_brokerage, @a_buy, @payment", "CK_BankStatementLines_Match")]
     [TestCase("1, 10, SYSDATETIMEOFFSET(), NULL, NULL, @payment", "CK_BankStatementLines_Match")]

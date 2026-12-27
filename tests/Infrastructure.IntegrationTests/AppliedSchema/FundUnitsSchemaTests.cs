@@ -48,6 +48,7 @@ public class FundUnitsSchemaTests
             "FK_UnitRegisterLines_Accounts_TenantId_AccountId",
             "FK_UnitRegisterLines_DealingInstructions_TenantId_DealingInstructionId",
             "FK_UnitRegisterLines_ManagedFunds_TenantId_ManagedFundId",
+            "FK_UnitRegisterLines_PricingErrorCompensationLines_TenantId_PricingErrorCompensationLineId",
             "FK_UnitRegisterLines_Tenants_TenantId",
             "FK_UnitRegisterLines_Transactions_TenantId_TransactionId"
         }));

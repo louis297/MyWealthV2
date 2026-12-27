@@ -41,7 +41,7 @@ public class DemoTenantSeedTests
     }
 
     [Test]
-    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndFourteenGrants()
+    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndSixteenGrants()
     {
         await using var provider = BuildProvider();
 
@@ -67,7 +67,7 @@ public class DemoTenantSeedTests
                 .OrderBy(row => row.Symbol, StringComparer.Ordinal));
         instruments.ShouldAllBe(row => row.CreatedBy == "system");
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "pricing-error-report"]);
     }
 
     // Demo-catalog-tax-years R1, R2, R4, §5.1: each instrument of the demo catalog is classified for tax years 2026
@@ -317,7 +317,7 @@ public class DemoTenantSeedTests
         vti.CreatedBy.ShouldBe("someone");
         (await db.Instruments.CountAsync(row => row.TenantId == tenant.Id)).ShouldBe(ExpectedCatalog.Length);
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "pricing-error-report"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("disabled"));
     }
 
@@ -368,7 +368,7 @@ public class DemoTenantSeedTests
         await RunAsync(provider);
 
         var after = await GrantIdsAsync(provider);
-        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management"]);
+        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "pricing-error-report"]);
         foreach (var (code, id) in before)
             after[code].ShouldBe(id);
         before.Keys.ShouldNotContain("customer-income-summary");
@@ -388,7 +388,7 @@ public class DemoTenantSeedTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var tenant = (await db.Tenants.AsNoTracking().Where(row => row.Code == "demo").ToListAsync())
             .ShouldHaveSingleItem();
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "custodian-reconciliation", "customer-advice-document", "customer-fif", "customer-income-summary", "customer-performance", "customer-pricing-error-notice", "customer-statement", "customer-trade-confirmation", "customer-transactions", "customer-unit-confirmation", "due-diligence-register", "fee-income", "funds-under-management", "pricing-error-report"]);
         _logs.Entries.ShouldContain(entry =>
             entry.Level == LogLevel.Warning && entry.Message.Contains("adviser-balances"));
     }

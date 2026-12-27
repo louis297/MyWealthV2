@@ -334,7 +334,7 @@ public class TransactionsSchemaTests
         await InsertAsync(18);
         await InsertAsync(19);
         await InsertAsync(20);
-        await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() => InsertAsync(21));
+        await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() => InsertAsync(22));
 
         await transaction.RollbackAsync();
     }

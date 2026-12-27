@@ -185,7 +185,7 @@ public class BankReturnsSchemaTests
 
     [TestCase("[Status]", "7", "CK_BankStatementLines_Status")]
     [TestCase("[UnmatchedReason]", "18", "CK_BankStatementLines_UnmatchedReason")]
-    [TestCase("[MatchMethod]", "11", "CK_BankStatementLines_MatchMethod")]
+    [TestCase("[MatchMethod]", "12", "CK_BankStatementLines_MatchMethod")]
     public async Task StatementLineValueOutsideItsWidenedCheck_IsRejected(string column, string value, string check)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
