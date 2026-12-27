@@ -267,10 +267,34 @@ public class FundTaxSettingsRouteTests : TestBase
         FundHttp.Text(await FundHttp.GetAsync(world.Admin, fundId), "startDate").ShouldBe(day.ToString("yyyy-MM-dd"));
     }
 
-    private static async Task<HttpResponseMessage> MoveStartAsync(FundWorld world, Guid fundId, DateOnly startDate) =>
+    /// <summary>R5, R6: a change of the fund that was read before the settings were stated, or changed, is stale: a start day never
+    /// passes the first day of income because the two were written at the same moment.</summary>
+    [Test]
+    public async Task AWriteOfTheSettings_MakesAnEarlierReadOfTheFundStale()
+    {
+        var world = await FundWorld.CreateAsync();
+        var fundId = await FundHttp.OpenAsync(world.Admin, "North Growth Fund");
+        var day = FundHttp.StartDate;
+        var beforeTheSettings = await FundHttp.RowVersionAsync(world.Admin, fundId);
+        await FundIncomeHttp.StateAsync(world.Admin, fundId, day.AddDays(9));
+        var beforeTheChange = await FundHttp.RowVersionAsync(world.Admin, fundId);
+        var settings = FundHttp.Text(await FundChargeHttp.GetAsync(world.Admin, FundIncomeHttp.SettingsPath(fundId)), "rowVersion");
+        (await FundIncomeHttp.PutAsync(world.Admin, fundId, day.AddDays(2), settings)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        foreach (var rowVersion in new[] { beforeTheSettings, beforeTheChange })
+        {
+            var response = await MoveStartAsync(world, fundId, day.AddDays(5), rowVersion);
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            (await ProblemResponse.ReadAsync(response)).Code.ShouldBe("stale_row_version");
+        }
+
+        (await MoveStartAsync(world, fundId, day.AddDays(2))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    private static async Task<HttpResponseMessage> MoveStartAsync(FundWorld world, Guid fundId, DateOnly startDate, string? rowVersion = null) =>
         await TenantHttp.Send(
             HttpMethod.Put, $"{FundHttp.Path}/{fundId}", world.Admin,
-            new { name = "North Growth Fund", startDate, rowVersion = await FundHttp.RowVersionAsync(world.Admin, fundId) });
+            new { name = "North Growth Fund", startDate, rowVersion = rowVersion ?? await FundHttp.RowVersionAsync(world.Admin, fundId) });
 
     private static string Day(int fromToday) => Today.AddDays(fromToday).ToString("yyyy-MM-dd");
 
