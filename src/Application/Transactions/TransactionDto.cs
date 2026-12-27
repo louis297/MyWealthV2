@@ -1,5 +1,6 @@
 using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Reports.CustomerPricingErrorNotice;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
 using MyWealthV2.Domain.ValueObjects;
@@ -165,7 +166,23 @@ public sealed record TransactionUnitDealingDto(
 
 /// <summary>Fund-pricing-errors R44: what a unit holder was given for a pricing error of the fund, and the notice of it.</summary>
 public sealed record TransactionPricingErrorCompensationDto(
-    Guid ManagedFundId, string ManagedFundName, Guid PricingErrorId, Guid CompensationLineId, CompensationDocumentsDto Documents);
+    Guid ManagedFundId, string ManagedFundName, Guid PricingErrorId, Guid CompensationLineId, CompensationDocumentsDto Documents)
+{
+    /// <summary>Fund-pricing-errors R43: each compensation with the notice of its line; none is looked up for a report.</summary>
+    public static async Task<IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto>> WithDocumentsAsync(
+        IApplicationDbContext db, IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto> compensations,
+        CancellationToken cancellationToken)
+    {
+        if (compensations.Count == 0)
+        {
+            return compensations;
+        }
+
+        var documents = await PricingErrorNotices.ForLinesAsync(
+            db, compensations.Values.Select(row => row.CompensationLineId).ToList(), cancellationToken);
+        return compensations.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.CompensationLineId] });
+    }
+}
 
 /// <summary>Fund-pricing-errors R44: the firm's payment into the fund for a pricing error.</summary>
 public sealed record TransactionPricingErrorPaymentDto(Guid ManagedFundId, Guid PricingErrorId);

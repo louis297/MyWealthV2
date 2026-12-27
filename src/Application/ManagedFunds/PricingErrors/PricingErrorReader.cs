@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerPricingErrorNotice;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
@@ -128,6 +129,7 @@ internal static class PricingErrorReader
             .Skip(skip).Take(take)
             .ToListAsync(cancellationToken);
         var people = await PeopleAsync(db, fund, rows.Select(row => row.Line.PaidOutsideByUserId).OfType<int>().Distinct().ToList(), cancellationToken);
+        var documents = await PricingErrorNotices.ForLinesAsync(db, rows.Select(row => row.Line.PublicId).ToList(), cancellationToken);
         return rows.Select(row =>
         {
             // R43: what R26 would give now; a line of an error that is not material gets none.
@@ -144,7 +146,7 @@ internal static class PricingErrorReader
                     ? new CompensationPaidOutsideDto(
                         paidOn, row.Line.PaidOutsideNote!, people[row.Line.PaidOutsideByUserId!.Value], row.Line.PaidOutsideAt!.Value)
                     : null,
-                new CompensationDocumentsDto(null), Convert.ToBase64String(row.Line.RowVersion ?? []));
+                documents[row.Line.PublicId], Convert.ToBase64String(row.Line.RowVersion ?? []));
         }).ToList();
     }
 

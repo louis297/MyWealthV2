@@ -5,6 +5,7 @@ using MyWealthV2.Application.Reports.CustodianReconciliation;
 using MyWealthV2.Application.Reports.CustomerAdviceDocument;
 using MyWealthV2.Application.Reports.DueDiligenceRegister;
 using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Reports.CustomerPricingErrorNotice;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerUnitConfirmation;
@@ -46,6 +47,10 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, CustomerPerformanceReportRequests>();
         services.AddScoped<IReportGenerator, CustomerPerformanceReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerPricingErrorNoticeReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerPricingErrorNoticeReportGenerator>();
+        services.AddScoped<PricingErrorNoticeSourceReader>();
 
         services.AddScoped<IReportRequests, CustomerStatementReportRequests>();
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
