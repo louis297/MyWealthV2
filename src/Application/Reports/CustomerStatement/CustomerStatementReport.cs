@@ -605,6 +605,11 @@ public static class CustomerStatementReport
                 case "StockIn" or "StockOut" when transaction.InKindTransfer is { } transfer:
                     return (transaction.Type == "StockIn" ? "Transfer in" : "Transfer out",
                         $"{(transaction.Type == "StockIn" ? "From" : "To")} {transfer.CounterpartyName}, account {transfer.CounterpartyAccount}, settled {transfer.SettlementDate}, custodian reference {transfer.CustodianReference}");
+                case "UnitIssue" when transaction is { PricingErrorCompensation: { } compensation, UnitDealing: { } issued }:
+                    return ("Units issued for a pricing error",
+                        $"{Plain(issued.Units)} units of {compensation.ManagedFundName} ({transaction.Security.FirstOrDefault()?.Symbol}), at no cost");
+                case "UnitCompensation" when transaction.PricingErrorCompensation is { } owed:
+                    return ("Compensation for a pricing error", owed.ManagedFundName);
                 case "UnitIssue" or "UnitCancellation" when transaction.UnitDealing is { } deal:
                     var symbol = transaction.Security.FirstOrDefault()?.Symbol;
                     return (transaction.Type == "UnitIssue" ? "Units issued" : "Units redeemed",

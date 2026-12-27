@@ -72,12 +72,14 @@ public class GetUnitPricesQueryHandler(IApplicationDbContext db, ICurrentUser cu
         var rows = await query.OrderByDescending(row => row.Date)
             .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
             .ToListAsync(cancellationToken);
+        var errors = await UnitPriceReader.PricingErrorsAsync(db, rows.Select(row => row.Id).ToList(), cancellationToken);
         return new PagedList<UnitPriceSummaryDto>
         {
             Items = rows
                 .Select(row => new UnitPriceSummaryDto(
                     row.Date, row.Status.ToString(), row.Basis.ToString(), fund.BaseCurrency.Trim(), row.Price, row.WorkedOutPrice,
-                    row.NetAssetValue, row.UnitsOnIssue, row.MovePercent, UnitPriceReader.Names(row.HoldReasons)))
+                    row.NetAssetValue, row.UnitsOnIssue, row.MovePercent, UnitPriceReader.Names(row.HoldReasons),
+                    errors.GetValueOrDefault(row.Id)))
                 .ToList(),
             Page = request.Page,
             PageSize = request.PageSize,

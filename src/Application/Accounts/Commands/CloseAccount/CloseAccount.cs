@@ -4,6 +4,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Application.ManagedFunds.Charges;
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
@@ -125,6 +126,12 @@ public class CloseAccountCommandHandler(
         if (await FundChargePayments.AnyOwedAsync(db, fund, FundExpenseRules.Decimals(currencies, fund), cancellationToken))
         {
             throw StaysOpen("the fund owes fund charges");
+        }
+
+        // Fund-pricing-errors R45: the money of the firm and of the unit holders goes through this account.
+        if (await db.PricingErrors.Where(row => row.ManagedFundId == fund.Id).AnyAsync(PricingErrorReader.IsOpen(db), cancellationToken))
+        {
+            throw StaysOpen("a pricing error of the fund is open");
         }
 
         static ValidationException StaysOpen(string reason) =>

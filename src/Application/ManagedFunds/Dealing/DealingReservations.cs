@@ -33,7 +33,8 @@ internal static class DealingReservations
         return unsettled;
     }
 
-    private static Task<Dictionary<int, decimal>> UnsettledCompensationsAsync(
+    /// <summary>Fund-pricing-errors R28: the part of <see cref="UnsettledAsync"/> that is compensations.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledCompensationsAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
         db.PricingErrorCompensationLines.IgnoreQueryFilters().AsNoTracking()
             .Where(row => accountIds.Contains(row.AccountId) && row.Remedy == CompensationRemedy.Payment
@@ -43,7 +44,8 @@ internal static class DealingReservations
             .Select(group => new { AccountId = group.Key, Sum = group.Sum(row => row.Amount!.Value) })
             .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
 
-    private static Task<Dictionary<int, decimal>> UnsettledRedemptionsAsync(
+    /// <summary>R30: the part of <see cref="UnsettledAsync"/> that is redemptions.</summary>
+    public static Task<Dictionary<int, decimal>> UnsettledRedemptionsAsync(
         IApplicationDbContext db, IReadOnlyCollection<int> accountIds, CancellationToken cancellationToken) =>
         db.DealingInstructions.IgnoreQueryFilters().AsNoTracking()
             .Where(row => accountIds.Contains(row.AccountId) && row.Kind == DealingInstructionKind.Redemption

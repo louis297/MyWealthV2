@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ManagedFunds;
 
@@ -29,6 +30,7 @@ internal static class UnitPriceReader
         var people = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(user => user.TenantId == row.TenantId && personIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => new UnitPricePersonDto(user.PublicId, user.Name), cancellationToken);
+        var errors = await PricingErrorsAsync(db, [row.Id], cancellationToken);
         return new UnitPriceDto(
             fund.PublicId,
             row.Date,
@@ -54,10 +56,23 @@ internal static class UnitPriceReader
             row.DecisionKind is { } kind
                 ? new UnitPriceDecisionDto(kind.ToString(), row.DecisionReason!, people[row.DecidedByUserId!.Value], row.DecidedAt!.Value)
                 : null,
+            errors.GetValueOrDefault(row.Id),
             runId,
             row.WorkedOutAt,
             Convert.ToBase64String(row.RowVersion ?? []));
     }
+
+    /// <summary>Fund-pricing-errors R44: the pricing error of each unit price that is a day of one (R10), by the id of the
+    /// price.</summary>
+    public static Task<Dictionary<int, UnitPricePricingErrorDto>> PricingErrorsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> unitPriceIds, CancellationToken cancellationToken) =>
+        (from day in db.PricingErrorDays.IgnoreQueryFilters().AsNoTracking()
+            join error in db.PricingErrors.IgnoreQueryFilters() on day.PricingErrorId equals error.Id
+            where day.Live && unitPriceIds.Contains(day.UnitPriceId)
+            select new { day.UnitPriceId, error.PublicId, error.Status, day.CorrectPrice, day.ErrorPercent })
+        .ToDictionaryAsync(
+            row => row.UnitPriceId, row => new UnitPricePricingErrorDto(row.PublicId, row.Status.ToString(), row.CorrectPrice, row.ErrorPercent),
+            cancellationToken);
 
     /// <summary>R41, fund-dealing R45: the unit of each fund that has one, by the id of the fund.</summary>
     public static async Task<IReadOnlyDictionary<int, ManagedFundUnitDto>> UnitsAsync(
@@ -100,6 +115,11 @@ internal static class UnitPriceReader
             .GroupBy(row => row.ManagedFundId)
             .Select(group => new { ManagedFundId = group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.ManagedFundId, row => row.Count, cancellationToken);
+        var errors = await db.PricingErrors.AsNoTracking()
+            .Where(row => ids.Contains(row.ManagedFundId)).Where(PricingErrorReader.IsOpen(db))
+            .GroupBy(row => row.ManagedFundId)
+            .Select(group => new { ManagedFundId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.ManagedFundId, row => row.Count, cancellationToken);
         return funds.Where(fund => fund.HasUnit).ToDictionary(fund => fund.Id, fund => new ManagedFundUnitDto(
             instruments[fund.Id].PublicId,
             instruments[fund.Id].Symbol,
@@ -109,6 +129,7 @@ internal static class UnitPriceReader
             prices.GetValueOrDefault(fund.Id),
             units.GetValueOrDefault(fund.Id),
             fund.DealtThrough,
-            waiting.GetValueOrDefault(fund.Id)));
+            waiting.GetValueOrDefault(fund.Id),
+            errors.GetValueOrDefault(fund.Id)));
     }
 }

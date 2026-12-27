@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.ManagedFunds.PricingErrors;
 using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Transactions;
@@ -150,7 +151,8 @@ internal static class TransactionLegReader
                 Instrument = new TransactionDividendInstrumentDto(instrument.PublicId, instrument.Symbol, instrument.Name)
             }).ToListAsync(cancellationToken);
 
-        // Fund-dealing R45: the deal of a UnitIssue or a UnitCancellation; its instruction is the source.
+        // Fund-dealing R45: the deal of a UnitIssue or a UnitCancellation; its instruction is the source,
+        // unless it is a compensation (fund-pricing-errors R44).
         var unitDealings = await (
                 from transaction in db.Transactions.AsNoTracking()
                 where transactionIds.Contains(transaction.Id) && transaction.UnitDealingDetail != null
@@ -160,7 +162,7 @@ internal static class TransactionLegReader
                     transaction.Id,
                     FundId = fund.PublicId,
                     fund.Name,
-                    InstructionId = transaction.SourcePublicId!.Value,
+                    InstructionId = transaction.SourceKind == TransactionSourceKind.DealingInstruction ? transaction.SourcePublicId : null,
                     transaction.UnitDealingDetail!.PricingDay,
                     transaction.UnitDealingDetail.UnitPrice,
                     transaction.UnitDealingDetail.Units
@@ -170,6 +172,27 @@ internal static class TransactionLegReader
                 row => new TransactionUnitDealingDto(
                     row.FundId, row.Name, row.InstructionId, row.PricingDay.ToString("yyyy-MM-dd"), row.UnitPrice, row.Units),
                 cancellationToken);
+
+        // Fund-pricing-errors R44: the compensation line is the source of the units and of the money.
+        var compensations = await (
+                from transaction in db.Transactions.AsNoTracking()
+                where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.PricingErrorCompensation
+                join line in db.PricingErrorCompensationLines.AsNoTracking() on transaction.SourcePublicId equals line.PublicId
+                join error in db.PricingErrors.AsNoTracking() on line.PricingErrorId equals error.Id
+                join fund in db.ManagedFunds.AsNoTracking() on error.ManagedFundId equals fund.Id
+                select new { transaction.Id, FundId = fund.PublicId, fund.Name, ErrorId = error.PublicId, LineId = line.PublicId })
+            .ToDictionaryAsync(
+                row => row.Id,
+                row => new TransactionPricingErrorCompensationDto(
+                    row.FundId, row.Name, row.ErrorId, row.LineId, new CompensationDocumentsDto(null)),
+                cancellationToken);
+        var errorPayments = await (
+                from transaction in db.Transactions.AsNoTracking()
+                where transactionIds.Contains(transaction.Id) && transaction.SourceKind == TransactionSourceKind.PricingErrorPayment
+                join error in db.PricingErrors.AsNoTracking() on transaction.SourcePublicId equals error.PublicId
+                join fund in db.ManagedFunds.AsNoTracking() on error.ManagedFundId equals fund.Id
+                select new { transaction.Id, FundId = fund.PublicId, ErrorId = error.PublicId })
+            .ToDictionaryAsync(row => row.Id, row => new TransactionPricingErrorPaymentDto(row.FundId, row.ErrorId), cancellationToken);
 
         // Orders R38: the execution of a fill; the order is the source of the fill or of the Transaction a Reversal
         // undoes, and whether it settled is on the fill.
@@ -444,7 +467,9 @@ internal static class TransactionLegReader
                     row.detail.RecordDate?.ToString("yyyy-MM-dd"),
                     row.detail.PaymentDate?.ToString("yyyy-MM-dd"))),
             ledgerReplays,
-            unitDealings);
+            unitDealings,
+            compensations,
+            errorPayments);
     }
 }
 
@@ -464,4 +489,6 @@ internal sealed record TransactionLegs(
     IReadOnlyDictionary<int, TransactionInKindTransferDto> InKindTransfer,
     IReadOnlyDictionary<int, TransactionDividendDto> Dividend,
     IReadOnlyDictionary<int, TransactionLedgerReplayDto> LedgerReplay,
-    IReadOnlyDictionary<int, TransactionUnitDealingDto> UnitDealing);
+    IReadOnlyDictionary<int, TransactionUnitDealingDto> UnitDealing,
+    IReadOnlyDictionary<int, TransactionPricingErrorCompensationDto> PricingErrorCompensation,
+    IReadOnlyDictionary<int, TransactionPricingErrorPaymentDto> PricingErrorPayment);

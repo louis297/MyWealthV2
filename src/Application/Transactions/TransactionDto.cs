@@ -134,11 +134,11 @@ public sealed record TransactionInKindTransferDto(
 public sealed record TransactionMigrationDto(string AsOfDate, string PreviousProvider);
 
 /// <summary>Fund-dealing R45: an application or a redemption that was dealt: the fund, the instruction, and the units at the price of
-/// the pricing day.</summary>
+/// the pricing day. The units of a compensation for a pricing error have no instruction (fund-pricing-errors R44).</summary>
 public sealed record TransactionUnitDealingDto(
     Guid ManagedFundId,
     string ManagedFundName,
-    Guid DealingInstructionId,
+    Guid? DealingInstructionId,
     string PricingDay,
     decimal UnitPrice,
     decimal Units)
@@ -156,8 +156,10 @@ public sealed record TransactionUnitDealingDto(
         }
 
         var documents = await UnitDocuments.ForInstructionsAsync(
-            db, deals.Values.Select(deal => deal.DealingInstructionId).ToList(), cancellationToken);
-        return deals.ToDictionary(pair => pair.Key, pair => pair.Value with { Documents = documents[pair.Value.DealingInstructionId] });
+            db, deals.Values.Select(deal => deal.DealingInstructionId).OfType<Guid>().ToList(), cancellationToken);
+        return deals.ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value.DealingInstructionId is { } id ? pair.Value with { Documents = documents[id] } : pair.Value);
     }
 }
 
