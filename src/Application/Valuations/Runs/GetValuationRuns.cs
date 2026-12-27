@@ -178,7 +178,10 @@ internal static class ValuationRunReader
                 run.InstructionsDealt,
                 run.InstructionsRejected,
                 run.FundChargePayments,
-                run.PricingErrorsApplied))
+                run.PricingErrorsApplied,
+                run.FundIncomeDays,
+                run.FundIncomeDaysIncomplete,
+                run.FundsIncomeWaiting))
             .ToList();
     }
 }

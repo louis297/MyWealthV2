@@ -129,12 +129,20 @@ public class RunValuations(
             .SingleAsync(row => row.Id == fundId, cancellationToken);
         var result = await funds.ValueThroughAsync(fund, throughDate, run, cancellationToken);
         var (paid, paymentFailed) = await PayFeesAsync(fund, run, cancellationToken);
-        await WorkOutIncomeAsync(fund, run, cancellationToken);
-        counts = counts with { FundChargePayments = counts.FundChargePayments + (paid ? 1 : 0) };
+        var income = await WorkOutIncomeAsync(fund, run, cancellationToken);
+        var laterStepFailed = paymentFailed || income.Failure is not null;
+        counts = counts with
+        {
+            FundChargePayments = counts.FundChargePayments + (paid ? 1 : 0),
+            FundIncomeDays = counts.FundIncomeDays + income.Stored,
+            FundIncomeDaysIncomplete = counts.FundIncomeDaysIncomplete + income.Incomplete,
+            FundsIncomeWaiting = counts.FundsIncomeWaiting + (income.WaitsAt is null ? 0 : 1)
+        };
         if (!result.HadDays)
         {
-            // Fund-charges R24: a fund whose payment step failed is processed, also when it had no day.
-            return paymentFailed ? counts with { FundsProcessed = counts.FundsProcessed + 1, FundsFailed = counts.FundsFailed + 1 } : counts;
+            // Fund-charges R24, fund-income R25: a fund whose payment step or whose income failed is processed, also when it had no
+            // day. One whose income was stored and that had no day is not (fund-income R26).
+            return laterStepFailed ? counts with { FundsProcessed = counts.FundsProcessed + 1, FundsFailed = counts.FundsFailed + 1 } : counts;
         }
 
         if (result.Failure is { } failure)
@@ -157,8 +165,8 @@ public class RunValuations(
         return counts with
         {
             FundsProcessed = counts.FundsProcessed + 1,
-            FundsFailed = counts.FundsFailed + (result.Failure is null && !paymentFailed ? 0 : 1),
-            FundsWaiting = counts.FundsWaiting + (result.WaitsAt is null || paymentFailed ? 0 : 1),
+            FundsFailed = counts.FundsFailed + (result.Failure is null && !laterStepFailed ? 0 : 1),
+            FundsWaiting = counts.FundsWaiting + (result.WaitsAt is null || laterStepFailed ? 0 : 1),
             FundDaysValued = counts.FundDaysValued + result.Valued,
             FundDaysIncomplete = counts.FundDaysIncomplete + result.Incomplete,
             UnitPricesPublished = counts.UnitPricesPublished + result.PricesPublished,
@@ -189,7 +197,14 @@ public class RunValuations(
     private async Task<FundIncomeDays> WorkOutIncomeAsync(ManagedFund fund, ValuationRun run, CancellationToken cancellationToken)
     {
         var result = await incomes.WorkOutAsync(fund, run, cancellationToken);
-        if (result.WaitsAt is { } day)
+        if (result.Failure is { } failure)
+        {
+            // Fund-income R25: the next run starts the income of the fund at that day again.
+            logger.LogError(failure,
+                "Valuation run {RunId} failed to work out the income of managed fund {ManagedFundId} for {Day}; the next run starts its income there.",
+                run.PublicId, fund.PublicId, result.FailedDay);
+        }
+        else if (result.WaitsAt is { } day)
         {
             // Fund-income R21: not a failure; a person classifies the Instruments, and the next run takes the fund up at that day.
             logger.LogWarning(
