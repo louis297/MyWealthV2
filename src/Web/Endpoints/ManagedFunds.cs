@@ -82,6 +82,8 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPost(StateFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapPut(ChangeFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapDelete(DeleteFundTaxSettings, "{id}/tax-settings").RequireAuthorization(Policies.ManagedFundsManage);
+        groupBuilder.MapGet(GetFundIncomes, "{id}/income").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapGet(GetFundIncomeByDate, "{id}/income/{date}").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetPricingErrors, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapPost(RecordPricingError, "{id}/pricing-errors").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorById, "{id}/pricing-errors/{errorId}").RequireAuthorization(Policies.ManagedFundsRead);
@@ -565,6 +567,25 @@ public class ManagedFunds : IEndpointGroup
         await sender.Send(new DeleteFundTaxSettingsCommand(id, tenantId));
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("List the income of a managed fund by day")]
+    [EndpointDescription("Returns a paged list of the stored fund incomes, newest day first: what the fund earned on each day as the platform works it out for tax, in NZD. Filters: from, to, taxYear, complete (fund-income R29).")]
+    public static async Task<Ok<PagedList<FundIncomeSummaryDto>>> GetFundIncomes(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? from = null,
+        string? to = null,
+        string? taxYear = null,
+        string? complete = null,
+        Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundIncomesQuery(id, page, pageSize, from, to, taxYear, complete, tenantId)));
+
+    [EndpointSummary("Get the income of a managed fund on one day")]
+    [EndpointDescription("Returns the stored fund income of one day with its lines, each with the figure it read and why it is or is not income. A day that is not worked out is 404 (fund-income R30).")]
+    public static async Task<Ok<FundIncomeDto>> GetFundIncomeByDate(ISender sender, Guid id, string date, Guid? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetFundIncomeByDateQuery(id, date, tenantId)));
 
     [EndpointSummary("List pricing errors")]
     [EndpointDescription("Returns a paged list of the pricing errors of a managed fund, the latest last day first. Optional filters: status (comma-separated) and open.")]
