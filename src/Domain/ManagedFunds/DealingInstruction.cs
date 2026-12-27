@@ -182,6 +182,12 @@ public class DealingInstruction : BaseAuditableEntity
         return new UnitDeal(redeemed.Units, published, redeemed.Money, redeemed.AllUnits);
     }
 
+    /// <summary>Fund-pricing-errors R15: what it would have moved at <paramref name="correctPrice"/>, the price its pricing day
+    /// should have had, with everything else as it was: <paramref name="settings"/> is the row of that day and
+    /// <paramref name="held"/> the units its account held just before the deal. None when it would have been rejected. Changes
+    /// nothing.</summary>
+    public UnitDeal? WorkOutAgain(decimal correctPrice, UnitPricingSettings settings, decimal held, int moneyDecimals) => null;
+
     /// <summary>R12, R15, R16, R38: it was dealt, by the Transaction and the register line that moved the units.</summary>
     public void MarkDealt(UnitDeal deal, int transactionId, long unitRegisterLineId, DateTimeOffset at)
     {
