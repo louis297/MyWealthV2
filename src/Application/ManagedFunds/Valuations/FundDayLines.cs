@@ -114,6 +114,25 @@ internal sealed class FundDayLines(
         return lines;
     }
 
+    /// <summary>Fund-pricing-errors R34: a line for each pricing error that was applied on an earlier day and whose firm compensation
+    /// payment is not in the cash of the fund at the end of the day, on the fund's account in its base currency. It is in that
+    /// currency, so it needs no rate.</summary>
+    public async Task<List<FundValuationLine>> OfPricingErrorsAsync(CancellationToken cancellationToken)
+    {
+        var end = LedgerDay.End(day);
+        var rows = await (
+                from error in db.PricingErrors.IgnoreQueryFilters().AsNoTracking()
+                join account in db.Accounts.IgnoreQueryFilters()
+                    on new { error.TenantId, FundId = (int?)error.ManagedFundId, error.Currency }
+                    equals new { account.TenantId, FundId = account.ManagedFundId, account.Currency }
+                where error.TenantId == fund.TenantId && error.ManagedFundId == fund.Id && error.AppliedDay < day && error.FirmPaymentAmount > 0m
+                      && !db.Transactions.IgnoreQueryFilters().Any(posting => posting.Id == error.FirmPaymentTransactionId && posting.BookedAt < end)
+                orderby error.Id
+                select new { error, AccountId = account.Id })
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => FundValuationLine.ForFirmPayment(row.error, row.AccountId)).ToList();
+    }
+
     /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>
     private async Task<FundLineFold> FoldAsync(decimal amount, string currency, CancellationToken cancellationToken)
     {

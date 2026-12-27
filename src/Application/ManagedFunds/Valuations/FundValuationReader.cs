@@ -75,6 +75,10 @@ internal static class FundValuationReader
             .Where(row => row.TenantId == fund.TenantId && settlementIds.Contains(row.Id))
             .Select(row => new { row.Id, row.PublicId, row.PricingDay, row.Direction })
             .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var errorIds = lines.Where(line => line.PricingErrorId != null).Select(line => line.PricingErrorId!.Value).ToList();
+        var errors = await db.PricingErrors.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && errorIds.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
         var expenseIds = lines.Where(line => line.FundExpenseId != null).Select(line => line.FundExpenseId!.Value).ToList();
         var expenses = await db.FundExpenses.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == fund.TenantId && expenseIds.Contains(row.Id))
@@ -106,6 +110,7 @@ internal static class FundValuationReader
                     DealingSettlementId = settlement?.PublicId,
                     PricingDay = settlement?.PricingDay,
                     Direction = settlement?.Direction.ToString(),
+                    PricingErrorId = line.PricingErrorId is { } errorId ? errors[errorId] : null,
                     Currency = line.Currency,
                     GrossAmount = dividend?.GrossAmount,
                     ForeignTax = dividend?.ForeignTax,
@@ -128,6 +133,7 @@ internal static class FundValuationReader
             .ThenBy(row => row.Line.Kind == FundValuationLineKind.Account ? row.Item.Currency : row.Item.Symbol, StringComparer.Ordinal)
             .ThenBy(row => row.Item.CorporateActionId)
             .ThenBy(row => row.Item.PricingDay)
+            .ThenBy(row => row.Line.PricingErrorId)
             .ThenBy(row => row.Item.FundExpenseName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Item.FundExpenseId)
             .ToList();
