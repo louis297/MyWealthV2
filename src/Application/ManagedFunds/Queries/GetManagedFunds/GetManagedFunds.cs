@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.ManagedFunds.Charges;
+using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Application.ManagedFunds.Units;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -61,6 +62,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
         var accounts = await ManagedFundReader.AccountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var units = await UnitPriceReader.UnitsAsync(db, funds, cancellationToken);
         var fees = await ManagedFundReader.FeesAsync(db, [.. funds.Select(row => row.Id)], UnitPricingSettingsRules.Today(time), cancellationToken);
+        var pieDays = await FundTaxSettingsReader.PieDaysAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
         var openPayments = await FundChargePaymentReader.OpenCountsAsync(db, [.. funds.Select(row => row.Id)], cancellationToken);
 
         return new PagedList<ManagedFundDto>
@@ -69,7 +71,7 @@ public class GetManagedFundsQueryHandler(IApplicationDbContext db, ICurrentUser 
             [
                 .. funds.Select(fund => ManagedFundReader.Item(
                     fund, tenant.PublicId, accounts[fund.Id], units.GetValueOrDefault(fund.Id), fees.GetValueOrDefault(fund.Id),
-                    openPayments.GetValueOrDefault(fund.Id)))
+                    openPayments.GetValueOrDefault(fund.Id), pieDays.TryGetValue(fund.Id, out var pieDay) ? pieDay : null))
             ],
             Page = request.Page,
             PageSize = request.PageSize,

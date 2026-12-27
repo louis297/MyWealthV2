@@ -37,10 +37,10 @@ public class ManagedFundDto
     public required int OpenFundChargePayments { get; init; }
 
     /// <summary>The day from which the fund is a multi-rate PIE; <c>null</c> for a fund with no tax settings (fund-income R28).</summary>
-    public DateOnly? MultiRatePieFrom { get; init; }
+    public required DateOnly? MultiRatePieFrom { get; init; }
 
     /// <summary>The last day whose income is worked out; <c>null</c> before the first (fund-income R9, R28).</summary>
-    public DateOnly? IncomeThrough { get; init; }
+    public required DateOnly? IncomeThrough { get; init; }
 
     /// <summary>The fund accounts, sorted by currency.</summary>
     [JsonPropertyOrder(1)]
