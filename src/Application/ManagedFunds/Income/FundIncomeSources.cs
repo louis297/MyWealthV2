@@ -45,6 +45,9 @@ internal sealed class FundIncomeSources
     /// booked.</summary>
     public List<Transaction> Transactions { get; private init; } = [];
 
+    /// <summary>R15: the accrual rows of the day, the management fee before the expenses.</summary>
+    public List<FundChargeAccrual> Charges { get; private init; } = [];
+
     /// <summary>R21: the Instruments of the day that nobody has classified for its tax year, by symbol. The income of the fund waits
     /// while there is one.</summary>
     public List<Instrument> Unclassified =>
@@ -68,6 +71,10 @@ internal sealed class FundIncomeSources
             Holdings = await HoldingsAsync(db, fund, before, cancellationToken),
             Dividends = await DividendsAsync(db, fund, settings, valuation, cancellationToken),
             Transactions = await TransactionsAsync(db, fund, day, cancellationToken),
+            Charges = await db.FundChargeAccruals.IgnoreQueryFilters().AsNoTracking()
+                .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id && row.Date == day)
+                .OrderBy(row => row.Kind).ThenBy(row => row.Id)
+                .ToListAsync(cancellationToken)
         };
         List<int> ids =
         [

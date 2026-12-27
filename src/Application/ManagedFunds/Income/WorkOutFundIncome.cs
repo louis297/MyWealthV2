@@ -143,6 +143,7 @@ public class WorkOutFundIncome(IApplicationDbContext db, IFxRate fxRates, TimePr
                 : FundIncomeLine.ForDisposal(row, sources.TreatmentOf(row.SecurityLegs.Single().InstrumentId), rate));
         }
 
+        lines.AddRange(sources.Charges.Select(FundIncomeLine.ForCharge));
         return lines;
     }
 }
