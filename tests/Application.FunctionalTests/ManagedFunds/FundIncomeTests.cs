@@ -1,0 +1,245 @@
+using System.Net;
+using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Application.FunctionalTests.Valuations;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ManagedFunds;
+using MyWealthV2.Domain.Valuations;
+using static MyWealthV2.Application.FunctionalTests.ManagedFunds.FundIncomeWorld;
+
+namespace MyWealthV2.Application.FunctionalTests.ManagedFunds;
+
+/// <summary>Fund income R7 to R27 (docs/features/fund-income.md): the valuation run stores what a fund earned on each day, once, in
+/// order, and never again.</summary>
+[Parallelizable]
+public class FundIncomeTests : TestBase
+{
+    private static List<FundIncomeLine> Of(FundIncome income, params FundIncomeLineKind[] kinds) =>
+        income.Lines.Where(line => kinds.Contains(line.Kind)).ToList();
+
+    private static List<FundIncomeLine> Holdings(FundIncome income) => Of(income, FundIncomeLineKind.Holding);
+
+    /// <summary>R7, R11, R17: a weekend day has a record, and a holding is read as it was at the end of the day before: one that is sold
+    /// on Monday has its line for Monday, and one that comes in on Tuesday has none before Wednesday.</summary>
+    [Test]
+    public async Task EachDay_HasALineForEachHoldingUnderThePeriodicMethod_OnItsValueOfTheDayBefore()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await SellAsync(world.Usd, world.Globex, 1_000m, 50.90m, FundValuationDb.At(Monday, 15));
+        await world.HoldAsync(world.Usd, world.Globex, 10m, Tuesday);
+
+        var run = await world.RunAsync(Wednesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => row.Date).ShouldBe([Friday, Saturday, Sunday, Monday, Tuesday, Wednesday]);
+        stored.ShouldAllBe(row => row.TenantId == world.Fund.Tenant.Id && row.TaxYear == 2021 && row.DaysInTaxYear == 365 && row.Complete);
+        stored.ShouldAllBe(row => row.ValuationRunId == run.Id && row.WorkedOutAt > DateTimeOffset.UtcNow.AddMinutes(-10));
+        var valuations = await FundValuationDb.StoredAsync(world.FundId);
+        stored.Select(row => row.FundValuationId).ShouldBe(valuations.Skip(1).Select(row => row.Id));
+        stored.Select(row => string.Join(' ', Holdings(row).Select(line => $"{line.Quantity:0.##}:{line.Amount}"))).ShouldBe(
+        [
+            "2000:33.90410959 1000:11.30136986", "2000:34.08098630 1000:11.40558904", "2000:34.08098630 1000:11.40558904",
+            "2000:34.08098630 1000:11.40558904", "2000:34.08876712", "2000:34.07178082 10:0.11470000"
+        ]);
+        stored.Select(row => row.AssessableIncome).ShouldBe([45.20547945m, 45.48657534m, 45.48657534m, 45.48657534m, 34.08876712m, 34.18648082m]);
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBe(Wednesday);
+
+        // Each line names the row it read, and the rate row of the valuation of the day before.
+        var before = (await ValuationRunDb.StoredAsync(world.Usd)).Single(row => row.Date == Friday);
+        var (acme, usd) = (await FundIncomeDb.InstrumentIdAsync(world.Acme), (await FundAccountHttp.FindAsync(world.Usd)).Id);
+        var line = Holdings(stored[1])[0];
+        (line.Status, line.Reason, line.AccountId, line.InstrumentId, line.Treatment)
+            .ShouldBe((FundIncomeLineStatus.Income, null, usd, acme, FifTreatment.Attributing));
+        line.StoredValuationLineId.ShouldBe(before.Lines.Single(row => row.InstrumentId == acme).Id);
+        (line.Currency, line.SourceAmount, line.FxRate, line.FxDate, line.FxSource).ShouldBe(("USD", 150_600m, 1.652m, Friday, "Frankfurter"));
+        (line.OpeningValue, line.FairDividendRate).ShouldBe((248_791.20m, 0.05m));
+        stored.SelectMany(row => row.Lines).ShouldAllBe(row => row.AccountId == usd);
+    }
+
+    /// <summary>R4, R7, R27: no day before the day of the settings, and nothing for a fund that has none or whose day has not
+    /// come.</summary>
+    [Test]
+    public async Task AFund_HasNoIncome_BeforeTheDayOfItsSettings()
+    {
+        var world = await FundIncomeWorld.CreateAsync(stated: false);
+
+        await world.RunAsync(Saturday);
+        (await world.StoredAsync()).ShouldBeEmpty();
+        await FundIncomeHttp.StateAsync(world.Admin, world.FundId, FundChargeHttp.Today.AddDays(1));
+        await world.RunAsync(Sunday);
+
+        (await world.StoredAsync()).ShouldBeEmpty();
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBeNull();
+        (await FundValuationDb.ValuedThroughAsync(world.FundId)).ShouldBe(Sunday);
+    }
+
+    /// <summary>R27: the settings of a fund that is valued already are worked out from their day through the last valued one.</summary>
+    [Test]
+    public async Task TheFirstRun_WorksOutEveryDayOfTheSettings()
+    {
+        var world = await FundIncomeWorld.CreateAsync(stated: false);
+        await world.RunAsync(Tuesday);
+        await FundIncomeDb.StateAsync(world.FundId, Sunday);
+
+        await world.RunAsync(Tuesday);
+
+        (await world.StoredAsync()).Select(row => row.Date).ShouldBe([Sunday, Monday, Tuesday]);
+    }
+
+    /// <summary>R11: no fund valuation is stored of the day before the start day of the fund.</summary>
+    [Test]
+    public async Task TheStartDayOfAFund_HasNoHoldingLine()
+    {
+        var world = await FundIncomeWorld.CreateAsync(stated: false);
+        await FundIncomeDb.StateAsync(world.FundId, Thursday);
+
+        await world.RunAsync(Friday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => (row.Date, row.Lines.Count, row.TaxableAmount, row.Complete)).ShouldBe([(Thursday, 0, 0m, true), (Friday, 2, 45.20547945m, true)]);
+    }
+
+    /// <summary>R21, R22, R28: nothing is stored from the day of an Instrument that nobody classified on, and the fund is valued and
+    /// priced on. The read of the settings names what is missing.</summary>
+    [Test]
+    public async Task AFundThatHoldsAnInstrumentNobodyClassified_Waits_AndCatchesUp()
+    {
+        var world = await FundIncomeWorld.CreateAsync(unit: true);
+        var newco = await AddInstrumentAsync(world.Fund, "NEWCO.SIM", "USD", treatment: null);
+        await ValuationHttp.AddPriceAsync(newco, "USD", Friday, 12m);
+        await world.HoldAsync(world.Usd, newco, 100m, Saturday);
+
+        await world.RunAsync(Tuesday);
+
+        (await world.StoredAsync()).Select(row => row.Date).ShouldBe([Friday, Saturday]);
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBe(Saturday);
+        (await FundValuationDb.ValuedThroughAsync(world.FundId)).ShouldBe(Tuesday);
+        FundHttp.Text((await FundHttp.GetAsync(world.Admin, world.FundId)).GetProperty("unit"), "pricedThrough").ShouldBe("2021-03-09");
+        foreach (var token in new[] { world.Admin, world.Fund.Officer, world.Fund.System })
+        {
+            var settings = await FundChargeHttp.GetAsync(token, FundIncomeHttp.SettingsPath(world.FundId));
+            FundHttp.Text(settings, "incomeThrough").ShouldBe("2021-03-06");
+            var waits = settings.GetProperty("waitingFor");
+            waits.EnumerateObject().Select(field => field.Name).ShouldBe(["date", "instruments"]);
+            FundHttp.Text(waits, "date").ShouldBe("2021-03-07");
+            var instrument = waits.GetProperty("instruments").EnumerateArray().Single();
+            instrument.EnumerateObject().Select(field => field.Name).ShouldBe(["instrumentId", "symbol", "name"]);
+            (instrument.GetProperty("instrumentId").GetGuid(), FundHttp.Text(instrument, "symbol")).ShouldBe((newco, "NEWCO.SIM"));
+        }
+
+        await FundIncomeDb.ClassifyAsync(newco, (2021, FifTreatment.Attributing));
+        await world.RunAsync(Tuesday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => row.Date).ShouldBe([Friday, Saturday, Sunday, Monday, Tuesday]);
+        stored.Select(row => Holdings(row).Count).ShouldBe([2, 2, 3, 3, 3]);
+        (await FundChargeHttp.GetAsync(world.Admin, FundIncomeHttp.SettingsPath(world.FundId))).GetProperty("waitingFor").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    /// <summary>R21: an exemption stands for its own tax year, so the income of the fund waits on 1 April until somebody confirms
+    /// it.</summary>
+    [Test]
+    public async Task AnExemptionOfTheYearBefore_HoldsTheIncomeOnTheFirstOfApril()
+    {
+        var world = await FundIncomeWorld.CreateAsync(stated: false);
+        await FundIncomeDb.ClassifyAsync(world.Acme, (2021, FifTreatment.ExemptAsxListed));
+        await FundIncomeDb.StateAsync(world.FundId, new DateOnly(2021, 3, 30));
+        foreach (var (instrument, currency, price) in new[] { (world.Koru, "NZD", 10m), (world.Acme, "USD", 75m), (world.Globex, "USD", 50m) })
+        {
+            await ValuationHttp.AddPriceAsync(instrument, currency, new DateOnly(2021, 3, 29), price);
+        }
+
+        await ValuationHttp.AddRateAsync("USD", "NZD", new DateOnly(2021, 3, 29), 1.65m);
+        await ValuationHttp.AddRateAsync("USD", "NZD", new DateOnly(2021, 4, 1), 1.65m);
+        await world.RunAsync(new DateOnly(2021, 4, 2));
+
+        (await FundIncomeDb.IncomeThroughAsync(world.FundId)).ShouldBe(new DateOnly(2021, 3, 31));
+        var waits = (await FundChargeHttp.GetAsync(world.Admin, FundIncomeHttp.SettingsPath(world.FundId))).GetProperty("waitingFor");
+        (FundHttp.Text(waits, "date"), FundHttp.Text(waits.GetProperty("instruments").EnumerateArray().Single(), "symbol"))
+            .ShouldBe(("2021-04-01", "ACME.SIM"));
+
+        await FundIncomeDb.ClassifyAsync(world.Acme, (2021, FifTreatment.ExemptAsxListed), (2022, FifTreatment.ExemptAsxListed));
+        await world.RunAsync(new DateOnly(2021, 4, 2));
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => (row.Date.Day, row.TaxYear, row.DaysInTaxYear)).ShouldBe([(30, 2021, 365), (31, 2021, 365), (1, 2022, 365), (2, 2022, 365)]);
+        stored.ShouldAllBe(row => Holdings(row).Count == 1 && Holdings(row)[0].Quantity == 1_000m);
+    }
+
+    /// <summary>R10, R11, R20: a holding of a kind with no rule, one that the stored valuation left out, and one whose account has no rate
+    /// row leave the day with a mark.</summary>
+    [Test]
+    public async Task AHoldingThatCannotBeWorkedOut_LeavesTheDayIncomplete()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var fund = await AddInstrumentAsync(world.Fund, "OTHER.SIM", "USD", FifTreatment.ExemptOther);
+        var unpriced = await AddInstrumentAsync(world.Fund, "SILENT.SIM", "USD", FifTreatment.Attributing);
+        await ValuationHttp.AddPriceAsync(fund, "USD", Thursday, 20m);
+        await world.HoldAsync(world.Usd, fund, 50m);
+        await world.HoldAsync(world.Usd, unpriced, 7m);
+
+        await world.RunAsync(Friday);
+
+        var income = (await world.StoredAsync()).Single();
+        (income.Complete, income.IncompleteLines, income.AssessableIncome).ShouldBe((false, 2, 45.20547945m));
+        Holdings(income).Select(line => (line.Quantity, line.Status, line.Reason, line.SourceAmount, line.OpeningValue, line.Amount)).ShouldBe(
+        [
+            (2_000m, FundIncomeLineStatus.Income, null, 150_000m, 247_500m, 33.90410959m),
+            (1_000m, FundIncomeLineStatus.Income, null, 50_000m, 82_500m, 11.30136986m),
+            (50m, FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.Treatment, 1_000m, 1_650m, null),
+            (7m, FundIncomeLineStatus.NotWorkedOut, FundIncomeLineReason.NotValued, null, null, null)
+        ]);
+    }
+
+    [Test]
+    public async Task AHoldingOfAnAccountWithNoRateRow_HasNoRate()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await FundIncomeDb.InDbAsync(async db =>
+        {
+            db.FxRates.RemoveRange(db.FxRates.Where(row => row.AsOfDate <= Thursday && row.BaseCurrency == "USD" && row.QuoteCurrency == "NZD"));
+            return await db.SaveChangesAsync();
+        });
+
+        await world.RunAsync(Saturday);
+
+        var stored = await world.StoredAsync();
+        stored.Select(row => (row.Complete, row.IncompleteLines, row.AssessableIncome)).ShouldBe([(false, 2, 0m), (true, 0, 45.48657534m)]);
+        Holdings(stored[0]).ShouldAllBe(line => line.Reason == FundIncomeLineReason.NoRate && line.FxRate == null && line.OpeningValue == null);
+    }
+
+    /// <summary>R9, R23, R24: a second run stores nothing twice, and what is learned later reaches no stored day.</summary>
+    [Test]
+    public async Task AStoredDay_IsNeverWorkedOutAgain()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        await world.RunAsync(Saturday);
+        var before = await world.StoredAsync();
+        await FundIncomeDb.ClassifyAsync(world.Acme, (2021, FifTreatment.ExemptOther));
+
+        await world.RunAsync(Saturday);
+        await world.RunAsync(Sunday);
+
+        var after = await world.StoredAsync();
+        after.Select(row => row.Date).ShouldBe([Friday, Saturday, Sunday]);
+        after.Take(2).Select(row => (row.Id, row.ValuationRunId, row.TaxableAmount, row.Complete, row.Lines.Count))
+            .ShouldBe(before.Select(row => (row.Id, row.ValuationRunId, row.TaxableAmount, row.Complete, row.Lines.Count)));
+        Holdings(after[2])[0].Reason.ShouldBe(FundIncomeLineReason.Treatment);
+    }
+
+    /// <summary>The two-tenant fixture: a run works out the funds of its own Tenant only.</summary>
+    [Test]
+    public async Task ARun_LeavesTheFundOfAnotherTenantAsItIs()
+    {
+        var world = await FundIncomeWorld.CreateAsync();
+        var other = await FundIncomeWorld.CreateAsync(name: "South Advisory", code: "south-advisory");
+        await world.RunAsync(Friday);
+
+        (await other.StoredAsync()).ShouldBeEmpty();
+        await other.RunAsync(Friday);
+
+        (await other.StoredAsync()).Single().Lines.ShouldAllBe(line => line.TenantId == other.Fund.Tenant.Id);
+        (await world.StoredAsync()).Single().TenantId.ShouldBe(world.Fund.Tenant.Id);
+        (await TenantHttp.Send(HttpMethod.Get, FundIncomeHttp.SettingsPath(world.FundId), other.Admin)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+}
