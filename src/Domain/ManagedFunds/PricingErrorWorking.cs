@@ -30,8 +30,7 @@ public sealed record WorkedDay(
     public DateOnly Date => Price.Date;
 
     /// <summary>R7: the figure the published price was worked out from.</summary>
-    public decimal PricedNetAssetValue =>
-        Price.Basis == UnitPriceBasis.StatedValue ? Price.StatedNetAssetValue!.Value : Price.NetAssetValue;
+    public decimal PricedNetAssetValue => Price.PricedNetAssetValue;
 
     /// <summary>R11: below 0 when the day was understated.</summary>
     public decimal Overstatement => PricedNetAssetValue - CorrectNetAssetValue;

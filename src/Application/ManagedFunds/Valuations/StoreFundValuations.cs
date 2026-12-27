@@ -1,11 +1,8 @@
-using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.ManagedFunds.Charges;
 using MyWealthV2.Application.ManagedFunds.Dealing;
 using MyWealthV2.Application.ManagedFunds.Units;
-using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
-using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Valuations;
 
@@ -114,28 +111,16 @@ public class StoreFundValuations(
                         return;
                     }
 
-                    var rates = new Rates(fxRates, day, (await ClosedDayCut.ReadAsync(db, tenantId, token)).StoredBefore(day));
-                    var lines = new List<FundValuationLine>();
-                    foreach (var valuation in valuations)
-                    {
-                        lines.Add(FundValuationLine.ForAccount(
-                            valuation, await FoldAsync(locked, valuation.Total, valuation.Currency, rates, day, token)));
-                    }
-
-                    foreach (var (entitlement, currency) in await DividendsAsync(locked, day, token))
-                    {
-                        lines.Add(FundValuationLine.ForDividend(entitlement, currency, await FoldAsync(
-                            locked, FundValuationRules.DividendAmount(entitlement), currency, rates, day, token)));
-                    }
-
-                    foreach (var (settlement, accountId) in await SettlementsAsync(locked, day, token))
-                    {
-                        lines.Add(FundValuationLine.ForSettlement(
-                            settlement, accountId, await FoldAsync(locked, settlement.Amount, settlement.Currency, rates, day, token)));
-                    }
+                    var builder = await FundDayLines.OfAsync(db, fxRates, currencies, locked, day, token);
+                    List<FundValuationLine> lines =
+                    [
+                        .. await builder.OfAccountsAsync(valuations, token),
+                        .. await builder.OfDividendsAsync(token),
+                        .. await builder.OfSettlementsAsync(token)
+                    ];
 
                     var charges = await AccrueFundCharges.ReadAsync(
-                        db, locked, day, FundValuation.AssetsOf(lines), DecimalPlaces(Code(locked.BaseCurrency)), token);
+                        db, locked, day, FundValuation.AssetsOf(lines), builder.DecimalPlaces, token);
                     lines.AddRange(charges.Lines);
 
                     var at = time.GetUtcNow();
@@ -197,108 +182,11 @@ public class StoreFundValuations(
     /// account; none when one of them has no stored valuation yet.</summary>
     private async Task<List<StoredValuation>?> StoredValuationsAsync(ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
     {
-        var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
-            .Where(account => account.TenantId == fund.TenantId && account.ManagedFundId == fund.Id)
-            .ToListAsync(cancellationToken);
-        var expected = accounts
-            .Where(account => ValuationRules.FirstDay(account.CustodyMode, account.Created, null) <= day)
-            .Select(account => account.Id)
-            .ToList();
+        var expected = (await FundDayLines.ExpectedAccountsAsync(db, fund, day, cancellationToken)).Select(account => account.Id).ToList();
         var valuations = await db.StoredValuations.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == fund.TenantId && expected.Contains(row.AccountId) && row.Date == day)
             .OrderBy(row => row.AccountId)
             .ToListAsync(cancellationToken);
         return valuations.Count == expected.Count ? valuations : null;
-    }
-
-    /// <summary>R10, R11: the entitlements of the fund's accounts to a dividend that has gone ex and is not booked by the end
-    /// of <paramref name="day"/>, with the currency of the dividend; one with nothing to come is left out.</summary>
-    private async Task<List<(CorporateActionEntitlement Entitlement, string Currency)>> DividendsAsync(
-        ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
-    {
-        var end = LedgerDay.End(day);
-        var rows = await (
-                from entitlement in db.CorporateActionEntitlements.IgnoreQueryFilters().AsNoTracking()
-                join account in db.Accounts.IgnoreQueryFilters() on entitlement.AccountId equals account.Id
-                join action in db.CorporateActions.IgnoreQueryFilters().AsNoTracking() on entitlement.CorporateActionId equals action.Id
-                join instrument in db.Instruments.IgnoreQueryFilters() on action.InstrumentId equals instrument.Id
-                join posting in db.Transactions.IgnoreQueryFilters() on entitlement.TransactionId equals posting.Id into postings
-                from posting in postings.DefaultIfEmpty()
-                where entitlement.TenantId == fund.TenantId && account.TenantId == fund.TenantId && account.ManagedFundId == fund.Id
-                      && action.Kind == CorporateActionKind.Dividend
-                      && (entitlement.Status == EntitlementStatus.Pending
-                          || (entitlement.Status == EntitlementStatus.Posted && posting.BookedAt >= end))
-                orderby entitlement.Id
-                select new { entitlement, action, instrument.QuoteCurrency, BookedAt = (DateTimeOffset?)posting.BookedAt })
-            .ToListAsync(cancellationToken);
-        return rows
-            .Where(row => FundValuationRules.CountsOn(row.entitlement, FundValuationRules.ExDay(row.action), row.BookedAt, day)
-                          && FundValuationRules.DividendAmount(row.entitlement) != 0m)
-            .Select(row => (row.entitlement, row.QuoteCurrency))
-            .ToList();
-    }
-
-    /// <summary>Fund-dealing R32: the dealing settlements of an earlier pricing day whose money is not in the cash of the fund at the
-    /// end of <paramref name="day"/>, with the fund's account in their currency, which is the base currency. A payment that came
-    /// back by then is not in it either. Whatever their status is: the money is owed until it is booked.</summary>
-    private async Task<List<(DealingSettlement Settlement, int AccountId)>> SettlementsAsync(
-        ManagedFund fund, DateOnly day, CancellationToken cancellationToken)
-    {
-        var end = LedgerDay.End(day);
-        var rows = await (
-                from settlement in db.DealingSettlements.IgnoreQueryFilters().AsNoTracking()
-                join account in db.Accounts.IgnoreQueryFilters()
-                    on new { settlement.TenantId, FundId = (int?)settlement.ManagedFundId, settlement.Currency }
-                    equals new { account.TenantId, FundId = account.ManagedFundId, account.Currency }
-                where settlement.TenantId == fund.TenantId && settlement.ManagedFundId == fund.Id && settlement.PricingDay < day
-                      && ((from leg in db.TransactionCashLegs.IgnoreQueryFilters()
-                              join posting in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals posting.Id
-                              where leg.AccountId == account.Id && posting.BookedAt < end
-                                    && posting.SourceKind == TransactionSourceKind.DealingSettlement
-                                    && posting.SourcePublicId == settlement.PublicId
-                              select (decimal?)leg.Amount).Sum() ?? 0m) == 0m
-                orderby settlement.PricingDay, settlement.Direction
-                select new { settlement, AccountId = account.Id })
-            .ToListAsync(cancellationToken);
-        return rows.Select(row => (row.settlement, row.AccountId)).ToList();
-    }
-
-    /// <summary>R12: the rate is read only for an amount in another currency that is not 0.</summary>
-    private async Task<FundLineFold> FoldAsync(
-        ManagedFund fund, decimal amount, string currency, Rates rates, DateOnly day, CancellationToken cancellationToken)
-    {
-        var (from, to) = (Code(currency), Code(fund.BaseCurrency));
-        var rate = amount == 0m || from == to ? null : await rates.ReadAsync(from, to, cancellationToken);
-        return FundValuationRules.Fold(amount, from, to, DecimalPlaces(to), rate, day);
-    }
-
-    private int DecimalPlaces(string currency) =>
-        currencies.TryGet(currency)?.DecimalPlaces ?? throw new InvalidOperationException($"Currency {currency} is not in the catalog.");
-
-    private static string Code(string currency) => currency.Trim().ToUpperInvariant();
-
-    /// <summary>R12: the rate rows of one fund valuation; one row serves every line in its currency.</summary>
-    private sealed class Rates(IFxRate fxRates, DateOnly day, DateTimeOffset? storedBefore)
-    {
-        private readonly Dictionary<string, StoredRate?> _rows = [];
-
-        public async Task<StoredRate?> ReadAsync(string from, string to, CancellationToken cancellationToken)
-        {
-            if (_rows.TryGetValue(from, out var known))
-            {
-                return known;
-            }
-
-            try
-            {
-                var asOf = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-                var reading = await fxRates.GetRateDetailAsync(from, to, asOf, cancellationToken, storedBefore);
-                return _rows[from] = new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
-            }
-            catch (FxRateNotFoundException)
-            {
-                return _rows[from] = null;
-            }
-        }
     }
 }
