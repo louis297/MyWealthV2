@@ -39,11 +39,12 @@ public class StoreFundValuations(
         while (true)
         {
             // Fund-dealing R13: what was dealt at the price of a day counts in the next one, so it is dealt first.
-            var dealt = await dealing.DealAsync(tenantId, fundId, cancellationToken);
+            var dealt = await dealing.DealAsync(tenantId, fundId, run.Id, cancellationToken);
             done = done with
             {
                 InstructionsDealt = done.InstructionsDealt + dealt.Dealt,
-                InstructionsRejected = done.InstructionsRejected + dealt.Rejected
+                InstructionsRejected = done.InstructionsRejected + dealt.Rejected,
+                PricingErrorsApplied = done.PricingErrorsApplied + dealt.PricingErrorsApplied
             };
             if (dealt.Failure is not null)
             {

@@ -160,7 +160,8 @@ public class RunValuations(
             UnitPricesPublished = counts.UnitPricesPublished + result.PricesPublished,
             UnitPricesHeld = counts.UnitPricesHeld + result.PricesHeld,
             InstructionsDealt = counts.InstructionsDealt + result.InstructionsDealt,
-            InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected
+            InstructionsRejected = counts.InstructionsRejected + result.InstructionsRejected,
+            PricingErrorsApplied = counts.PricingErrorsApplied + result.PricingErrorsApplied
         };
     }
 

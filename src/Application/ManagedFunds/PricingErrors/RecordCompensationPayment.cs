@@ -20,9 +20,30 @@ public class RecordCompensationPaymentCommand : PricingErrorStepBody, IRequest
     public string? Note { get; init; }
 }
 
-public class RecordCompensationPaymentCommandValidator : PricingErrorStepBodyValidator<RecordCompensationPaymentCommand>;
-
-public class RecordCompensationPaymentCommandHandler : IRequestHandler<RecordCompensationPaymentCommand>
+public class RecordCompensationPaymentCommandValidator : PricingErrorStepBodyValidator<RecordCompensationPaymentCommand>
 {
-    public Task Handle(RecordCompensationPaymentCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public RecordCompensationPaymentCommandValidator()
+    {
+        RuleFor(command => command.PaidOn).NotNull();
+        RuleFor(command => command.Note)
+            .Must(note => note?.Trim().Length is >= 1 and <= PricingErrorCompensationLine.PaidOutsideNoteMaxLength)
+            .WithMessage($"Note must be 1 to {PricingErrorCompensationLine.PaidOutsideNoteMaxLength} characters.");
+    }
+}
+
+public class RecordCompensationPaymentCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<RecordCompensationPaymentCommand>
+{
+    public Task Handle(RecordCompensationPaymentCommand request, CancellationToken cancellationToken) =>
+        PricingErrorWrites.RunAsync(db, currentUser, request.FundId, async (fund, token) =>
+        {
+            var error = await PricingErrorWrites.FindAsync(db.PricingErrors, fund, request.ErrorId, token);
+            var line = await db.PricingErrorCompensationLines.Include(row => row.PricingError)
+                           .SingleOrDefaultAsync(row => row.PricingErrorId == error.Id && row.PublicId == request.LineId, token)
+                       ?? throw new NotFoundException("Compensation line", request.LineId);
+            FundChargeWrites.EnsureCurrent(line.RowVersion, request.RowVersion);
+            var now = time.GetUtcNow();
+            PricingErrorWrites.Apply(() => line.RecordPaymentOutside(
+                request.PaidOn!.Value, request.Note!, FundChargeWrites.PersonId(currentUser), FundExpenseRules.Day(now), now));
+        }, cancellationToken, requireOpen: false);
 }
