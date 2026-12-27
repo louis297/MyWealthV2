@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -16,6 +17,7 @@ public class ManagedFund : BaseAuditableEntity
     public const string StartDateInThePastMessage = "StartDate cannot be in the past.";
     public const string StartDateFixedMessage = "The start day cannot change once the fund has an account.";
     public const string StartDateValuedMessage = "The start day cannot change once the fund has been valued.";
+    public const string StartDateAfterPieMessage = "The start day cannot be after the day from which the fund is a multi-rate PIE.";
     public const string ClosedMessage = "The fund is closed.";
     public const string OpenAccountMessage = "Close the accounts of the fund first.";
     public const string HasUnitMessage = "The fund already has a unit.";
@@ -69,6 +71,10 @@ public class ManagedFund : BaseAuditableEntity
     /// R13).</summary>
     public DateOnly? DealtThrough { get; private set; }
 
+    /// <summary>The last UTC day a fund income is stored for; <c>null</c> before the first and on a fund with no tax settings
+    /// (fund-income R9).</summary>
+    public DateOnly? IncomeThrough { get; private set; }
+
     /// <summary>Fund-units R3: the units of the fund are set up.</summary>
     public bool HasUnit => LaunchPrice is not null;
 
@@ -116,14 +122,16 @@ public class ManagedFund : BaseAuditableEntity
     }
 
     /// <summary>R6: the whole of the four fields. The start day may change only while the fund has no account and no day of
-    /// it is valued, and never to a day in the past; a start day left as it is stays valid after it has passed.</summary>
+    /// it is valued, and never to a day in the past; a start day left as it is stays valid after it has passed. It never moves past
+    /// <paramref name="multiRatePieFrom"/>, the first day of income of a fund with tax settings (fund-income R5).</summary>
     public void Change(
         string name,
         DateOnly startDate,
         string? supervisorName,
         string? custodianName,
         bool hasAccount,
-        DateOnly today)
+        DateOnly today,
+        DateOnly? multiRatePieFrom = null)
     {
         EnsureOpen();
         var newName = NormaliseName(name);
@@ -142,6 +150,10 @@ public class ManagedFund : BaseAuditableEntity
             }
 
             EnsureNotInThePast(startDate, today);
+            if (startDate > multiRatePieFrom)
+            {
+                throw new ManagedFundStartDateException(StartDateAfterPieMessage);
+            }
         }
 
         Name = newName;
@@ -260,6 +272,30 @@ public class ManagedFund : BaseAuditableEntity
         }
 
         DealtThrough = day;
+    }
+
+    /// <summary>Fund-income R9: the next day whose income is to be worked out, under the tax settings of the fund.</summary>
+    public DateOnly NextDayOfIncome(FundTaxSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.TenantId != TenantId || settings.ManagedFundId != Id)
+        {
+            throw new DomainException("The income of a managed fund is worked out under its own tax settings.");
+        }
+
+        return IncomeThrough?.AddDays(1) ?? settings.MultiRatePieFrom;
+    }
+
+    /// <summary>Fund-income R9: a fund income of <paramref name="day"/> was written. Only the next day of income, from the day of the
+    /// <paramref name="settings"/> on, and never a day that is not valued.</summary>
+    public void MarkIncomeWorkedOut(FundTaxSettings settings, DateOnly day)
+    {
+        if (day != NextDayOfIncome(settings) || ValuedThrough is not { } valued || day > valued)
+        {
+            throw new DomainException("The income of a managed fund is worked out one day at a time, and never for a day that is not valued.");
+        }
+
+        IncomeThrough = day;
     }
 
     /// <summary>Fund-units R9, R22: the launch price is still above 0 when it is rounded to

@@ -59,6 +59,7 @@ public class FundChargesSchemaTests
             "FK_FundExpenses_Users_TenantId_ApprovedByUserId",
             "FK_FundExpenses_Users_TenantId_EnteredByUserId",
             "FK_FundExpenses_Users_TenantId_StoppedByUserId",
+            "FK_FundIncomeLines_FundChargeAccruals_TenantId_FundChargeAccrualId",
             "FK_FundValuationLines_FundExpenses_TenantId_FundExpenseId",
             "FK_ManagementFeeRates_ManagedFunds_TenantId_ManagedFundId",
             "FK_ManagementFeeRates_Tenants_TenantId",

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Income;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.ManagedFunds.Commands.ChangeManagedFund;
@@ -54,9 +55,10 @@ public class ChangeManagedFundCommandHandler(IApplicationDbContext db, ICurrentU
         ManagedFundRules.Apply(fund.EnsureOpen);
         await ManagedFundRules.EnsureNameIsFreeAsync(db, fund.TenantId, request.Name!, fund.Id, cancellationToken);
         var hasAccount = await db.Accounts.AsNoTracking().AnyAsync(row => row.ManagedFundId == fund.Id, cancellationToken);
+        var multiRatePieFrom = await FundTaxSettingsReader.PieDayAsync(db, fund.Id, cancellationToken);
         ManagedFundRules.Apply(() => fund.Change(
             request.Name!, request.StartDate!.Value, request.SupervisorName, request.CustodianName, hasAccount,
-            DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)));
+            DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), multiRatePieFrom));
         if (fund.HasUnit)
         {
             var unit = await db.Instruments.SingleAsync(row => row.ManagedFundId == fund.Id, cancellationToken);

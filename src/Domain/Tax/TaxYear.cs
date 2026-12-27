@@ -26,6 +26,13 @@ public static class TaxYear
         return instant >= Start(year + 1) ? year + 1 : year;
     }
 
+    /// <summary>Fund-income R7: the tax year of <paramref name="day"/> as the date is written, from 1 April to 31 March, for a day of
+    /// a managed fund. No instant is read, so it is not <see cref="Of"/>.</summary>
+    public static int OfDay(DateOnly day) => day >= new DateOnly(day.Year, 4, 1) ? day.Year + 1 : day.Year;
+
+    /// <summary>Fund-income R7: 366 when the tax year has a 29 February in it, else 365.</summary>
+    public static int DaysIn(int taxYear) => DateTime.IsLeapYear(taxYear) ? 366 : 365;
+
     /// <summary>The valuation day of the opening value: 31 March of the year before <paramref name="taxYear"/>.</summary>
     public static DateOnly OpeningDay(int taxYear) => new(taxYear - 1, 3, 31);
 

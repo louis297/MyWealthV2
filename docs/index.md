@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Docs index
@@ -14,6 +14,18 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-28 | [A compliance role](features/compliance-role.md) | accepted | features |
+| 2026-12-28 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
+| 2026-12-28 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
+| 2026-12-28 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
+| 2026-12-28 | [Fund income: the taxable income of a managed fund by the day](features/fund-income.md) | accepted | features |
+| 2026-12-28 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
+| 2026-12-28 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
+| 2026-12-28 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
+| 2026-12-28 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
+| 2026-12-28 | [Managed funds](features/managed-funds.md) | accepted | features |
+| 2026-12-28 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
+| 2026-12-28 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-27 | [ADR 0022: Derived cost is restated in place](adr/0022-derived-cost-restated-in-place.md) | accepted | adr |
 | 2026-12-27 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
 | 2026-12-27 | [Adviser Portal — Account pages for a compliance officer](adviser-portal/adviser-portal-compliance-officer-accounts.md) | accepted | adviser-portal |
@@ -49,21 +61,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-27 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-27 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
-| 2026-12-27 | [A compliance role](features/compliance-role.md) | accepted | features |
 | 2026-12-27 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-27 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-27 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-27 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-27 | [Fee income report](features/fee-income-report.md) | accepted | features |
-| 2026-12-27 | [Fund charges: the management fee and the expenses of a fund](features/fund-charges.md) | accepted | features |
 | 2026-12-27 | [Fund dealing: applications and redemptions](features/fund-dealing.md) | accepted | features |
-| 2026-12-27 | [Fund pricing errors: a wrong unit price and its compensation](features/fund-pricing-errors.md) | accepted | features |
-| 2026-12-27 | [Fund units: the unit, the unit register and the unit price](features/fund-units.md) | accepted | features |
-| 2026-12-27 | [Fund valuation: the net asset value of a day](features/fund-valuation.md) | accepted | features |
 | 2026-12-27 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-27 | [Holdings](features/holdings.md) | accepted | features |
 | 2026-12-27 | [Ledger replay - rebuild and repair](features/ledger-replay.md) | accepted | features |
-| 2026-12-27 | [Managed funds](features/managed-funds.md) | accepted | features |
 | 2026-12-27 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-27 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-27 | [Outbox](features/outbox.md) | accepted | features |
@@ -72,16 +78,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-27 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-27 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-27 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-27 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
 | 2026-12-27 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-27 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-27 | [Transaction source](features/transaction-source.md) | accepted | features |
-| 2026-12-27 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-27 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-27 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-27 | [Future plans](future-plans.md) | note | . |
 | 2026-12-27 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-27 | [Documentation](README.md) | draft | . |
+| 2026-12-27 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-27 | [Managed fund roadmap](roadmaps/managed-fund-roadmap.md) | note | roadmaps |
 | 2026-12-26 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-26 | [Adjustment review](features/adjustment-review.md) | accepted | features |
@@ -92,10 +97,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-26 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-12-26 | [Corporate actions](features/corporate-actions.md) | accepted | features |
-| 2026-12-26 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-26 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-26 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
-| 2026-12-26 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-26 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-26 | [Holding walk and ledger check](features/ledger-check.md) | accepted | features |
 | 2026-12-26 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
@@ -189,11 +192,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-17 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-16 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-15 | [Customer Portal — Due diligence](customer-portal/customer-portal-due-diligence.md) | accepted | customer-portal |
-| 2026-12-15 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-15 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-15 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-15 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
-| 2026-12-15 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |

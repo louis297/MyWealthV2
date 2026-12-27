@@ -71,6 +71,15 @@ public class ValuationRun : BaseAuditableEntity
     /// <summary>Fund-pricing-errors R31: the pricing errors that the run applied.</summary>
     public int PricingErrorsApplied { get; private set; }
 
+    /// <summary>Fund-income R26: the fund incomes that the run stored.</summary>
+    public int FundIncomeDays { get; private set; }
+
+    /// <summary>Of those, the ones that are not complete.</summary>
+    public int FundIncomeDaysIncomplete { get; private set; }
+
+    /// <summary>Fund-income R21, R26: the managed funds whose income stopped at an Instrument that nobody has classified.</summary>
+    public int FundsIncomeWaiting { get; private set; }
+
     public static ValuationRun Start(
         int tenantId,
         DateOnly throughDate,
@@ -100,7 +109,7 @@ public class ValuationRun : BaseAuditableEntity
         };
     }
 
-    /// <summary>R13, fund-valuation R22, fund-units R37 and fund-dealing R22: the run ended with these counts; once.</summary>
+    /// <summary>R13, fund-valuation R22, fund-units R37, fund-dealing R22 and fund-income R26: the run ended with these counts; once.</summary>
     public void Complete(ValuationRunCounts counts, DateTimeOffset completedAt)
     {
         ArgumentNullException.ThrowIfNull(counts);
@@ -120,7 +129,9 @@ public class ValuationRun : BaseAuditableEntity
             || counts.InstructionsDealt < 0 || counts.InstructionsRejected < 0
             || (counts.FundsProcessed == 0 && counts.InstructionsDealt + counts.InstructionsRejected > 0)
             || counts.FundChargePayments < 0
-            || counts.PricingErrorsApplied < 0 || (counts.FundsProcessed == 0 && counts.PricingErrorsApplied > 0))
+            || counts.PricingErrorsApplied < 0 || (counts.FundsProcessed == 0 && counts.PricingErrorsApplied > 0)
+            || counts.FundIncomeDays < 0 || counts.FundIncomeDaysIncomplete < 0 || counts.FundIncomeDaysIncomplete > counts.FundIncomeDays
+            || counts.FundsIncomeWaiting < 0)
         {
             throw new DomainException("The counts of a valuation run are not valid.");
         }
@@ -141,6 +152,9 @@ public class ValuationRun : BaseAuditableEntity
         InstructionsRejected = counts.InstructionsRejected;
         FundChargePayments = counts.FundChargePayments;
         PricingErrorsApplied = counts.PricingErrorsApplied;
+        FundIncomeDays = counts.FundIncomeDays;
+        FundIncomeDaysIncomplete = counts.FundIncomeDaysIncomplete;
+        FundsIncomeWaiting = counts.FundsIncomeWaiting;
         CompletedAt = completedAt;
     }
 }

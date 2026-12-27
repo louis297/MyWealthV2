@@ -1,0 +1,93 @@
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.ManagedFunds.Units;
+using MyWealthV2.Application.ManagedFunds.Valuations;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.ManagedFunds;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+
+namespace MyWealthV2.Application.ManagedFunds.Income;
+
+/// <summary>Fund-income R28: the tax settings of a fund. <c>State</c> is <c>InEffect</c> or <c>Pending</c>. The attribution period and
+/// the calculation option are the same for every fund (R4) and are not stored.</summary>
+public sealed record FundTaxSettingsDto(
+    Guid Id,
+    DateOnly MultiRatePieFrom,
+    string State,
+    string AttributionPeriod,
+    string CalculationOption,
+    DateOnly? IncomeThrough,
+    FundIncomeWaitDto? WaitingFor,
+    UnitPricePersonDto StatedBy,
+    DateTimeOffset StatedAt,
+    string RowVersion);
+
+/// <summary>Fund-income R21: the day that is not worked out, and the Instruments that nobody has classified for its tax year.</summary>
+public sealed record FundIncomeWaitDto(DateOnly Date, IReadOnlyList<FundIncomeInstrumentDto> Instruments);
+
+public sealed record FundIncomeInstrumentDto(Guid InstrumentId, string Symbol, string Name);
+
+public sealed record CreatedFundTaxSettingsDto(Guid Id);
+
+/// <summary>Fund-income R28: the tax settings of the fund; 404 when it has none.</summary>
+[Authorize(Policy = Policies.ManagedFundsRead)]
+public record GetFundTaxSettingsQuery(Guid FundId, Guid? TenantId = null) : IRequest<FundTaxSettingsDto>;
+
+public class GetFundTaxSettingsQueryValidator : AbstractValidator<GetFundTaxSettingsQuery>
+{
+    public GetFundTaxSettingsQueryValidator(ICurrentUser currentUser) => this.RefuseTenant(query => query.TenantId, currentUser);
+}
+
+public class GetFundTaxSettingsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<GetFundTaxSettingsQuery, FundTaxSettingsDto>
+{
+    public async Task<FundTaxSettingsDto> Handle(GetFundTaxSettingsQuery request, CancellationToken cancellationToken)
+    {
+        var fund = await FundValuationReader.FindFundAsync(db, currentUser, request.FundId, cancellationToken);
+        var settings = await FundTaxSettingsReader.Of(db, fund).SingleOrDefaultAsync(cancellationToken)
+                       ?? throw new NotFoundException("Fund tax settings", request.FundId);
+        var statedBy = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => user.TenantId == fund.TenantId && user.Id == settings.StatedByUserId)
+            .Select(user => new UnitPricePersonDto(user.PublicId, user.Name))
+            .SingleAsync(cancellationToken);
+        return new FundTaxSettingsDto(
+            settings.PublicId, settings.MultiRatePieFrom, settings.IsInEffect(UnitPricingSettingsRules.Today(time)) ? "InEffect" : "Pending",
+            "Day", "Quarterly", fund.IncomeThrough, await WaitingForAsync(fund, settings, cancellationToken), statedBy, settings.StatedAt,
+            Convert.ToBase64String(settings.RowVersion ?? []));
+    }
+
+    /// <summary>R21, R28: what the next day of income waits for, by the rule of the valuation run; none while that day is not valued
+    /// yet.</summary>
+    private async Task<FundIncomeWaitDto?> WaitingForAsync(ManagedFund fund, FundTaxSettings settings, CancellationToken cancellationToken)
+    {
+        var day = fund.NextDayOfIncome(settings);
+        if (fund.ValuedThrough is not { } valued || day > valued)
+        {
+            return null;
+        }
+
+        var sources = await FundIncomeSources.ReadAsync(db, fund, settings, day, cancellationToken);
+        return sources.Unclassified is { Count: > 0 } instruments
+            ? new FundIncomeWaitDto(day, [.. instruments.Select(row => new FundIncomeInstrumentDto(row.PublicId, row.Symbol, row.Name))])
+            : null;
+    }
+}
+
+internal static class FundTaxSettingsReader
+{
+    public static IQueryable<FundTaxSettings> Of(IApplicationDbContext db, ManagedFund fund) =>
+        db.FundTaxSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == fund.TenantId && row.ManagedFundId == fund.Id);
+
+    /// <summary>R28: the day from which the fund is a multi-rate PIE; none for a fund with no tax settings.</summary>
+    public static async Task<DateOnly?> PieDayAsync(IApplicationDbContext db, int fundId, CancellationToken cancellationToken) =>
+        await db.FundTaxSettings.AsNoTracking().Where(row => row.ManagedFundId == fundId)
+            .Select(row => (DateOnly?)row.MultiRatePieFrom).SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>R28: that day of each fund that has tax settings.</summary>
+    public static async Task<IReadOnlyDictionary<int, DateOnly>> PieDaysAsync(
+        IApplicationDbContext db, IReadOnlyCollection<int> fundIds, CancellationToken cancellationToken) =>
+        await db.FundTaxSettings.AsNoTracking()
+            .Where(row => fundIds.Contains(row.ManagedFundId))
+            .ToDictionaryAsync(row => row.ManagedFundId, row => row.MultiRatePieFrom, cancellationToken);
+}

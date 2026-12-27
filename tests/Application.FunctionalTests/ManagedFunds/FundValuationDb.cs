@@ -77,7 +77,8 @@ internal static class FundValuationDb
         await action(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
 
-    private sealed class FailingFxRate(IFxRate inner, string currency, DateOnly day) : IFxRate
+    /// <summary>A rate source whose read of one currency as of one day throws.</summary>
+    internal sealed class FailingFxRate(IFxRate inner, string currency, DateOnly day) : IFxRate
     {
         public Task<decimal> GetRateAsync(string from, string to, DateTimeOffset? asOf = null, CancellationToken cancellationToken = default) =>
             inner.GetRateAsync(from, to, asOf, cancellationToken);
