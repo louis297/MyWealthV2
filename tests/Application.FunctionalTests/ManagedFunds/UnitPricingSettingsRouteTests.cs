@@ -45,7 +45,7 @@ public class UnitPricingSettingsRouteTests : TestBase
         item.EnumerateObject().Select(field => field.Name).ShouldBe(
         [
             "id", "effectiveFrom", "pricingWeekdays", "priceDecimals", "unitDecimals", "priceMoveLimitPercent", "cutOffTime",
-            "minimumApplicationAmount", "minimumHoldingUnits", "state", "rowVersion"
+            "minimumApplicationAmount", "minimumHoldingUnits", "pricingErrorThresholdPercent", "minimumCompensationAmount", "state", "rowVersion"
         ]);
         item.GetProperty("pricingWeekdays").EnumerateArray().Select(day => day.GetString()).ShouldBe(["Wednesday", "Sunday"]);
         (item.GetProperty("priceDecimals").GetInt32(), item.GetProperty("unitDecimals").GetInt32(), item.GetProperty("priceMoveLimitPercent").GetDecimal())
@@ -224,6 +224,58 @@ public class UnitPricingSettingsRouteTests : TestBase
             "MinimumApplicationAmount", amount);
     }
 
+    /// <summary>Fund-pricing-errors R4: the two fields are dated with the row and may be left out of every body, also of one that
+    /// replaces a row; then they have their starting values.</summary>
+    [Test]
+    public async Task ThePricingErrorFields_AreOptional_AndDatedWithARow()
+    {
+        var world = await FundWorld.CreateAsync();
+        await FundUnitHttp.SetUpAsync(world.Admin, world.FundId, new { pricingErrorThresholdPercent = 0.25m, minimumCompensationAmount = 5.00m });
+        var id = await FundUnitHttp.AddSettingsAsync(world.Admin, world.FundId, Today.AddDays(1));
+        var second = await FundHttp.OpenAsync(world.Admin, "North Growth Fund");
+        await FundUnitHttp.SetUpAsync(world.Admin, second, new { symbol = "NGF" });
+
+        (await FundUnitHttp.SettingsAsync(world.Admin, world.FundId)).Select(PricingErrors).ShouldBe([(0.25m, 5m), (0.30m, 0m)]);
+        (await FundUnitHttp.SettingsAsync(world.Admin, second)).Select(PricingErrors).ShouldBe([(0.30m, 0m)]);
+
+        await ReplaceAsync(new { pricingErrorThresholdPercent = 100m, minimumCompensationAmount = 0.01m });
+        PricingErrors(await ItemAsync(world, id)).ShouldBe((100m, 0.01m));
+        await ReplaceAsync(null);
+        PricingErrors(await ItemAsync(world, id)).ShouldBe((0.30m, 0m));
+
+        async Task ReplaceAsync(object? with) =>
+            (await PutAsync(world, id, Today.AddDays(1), FundHttp.Text(await ItemAsync(world, id), "rowVersion"), with))
+                .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    /// <summary>Fund-pricing-errors R4: each keeps its shape on the set-up and on the two writes of a row.</summary>
+    [Test]
+    public async Task APricingErrorField_OutsideItsShape_IsRefused()
+    {
+        const string threshold = "PricingErrorThresholdPercent must be above 0 and at most 100, with at most 2 decimal places.";
+        const string minimum = "MinimumCompensationAmount must be 0 or more, with at most 2 decimal places.";
+        var world = await FundWorld.CreateAsync();
+        await RefuseAsync(with => FundUnitHttp.PostAsync(world.Admin, world.FundId, with));
+        await FundUnitHttp.SetUpAsync(world.Admin, world.FundId);
+        await RefuseAsync(with => FundUnitHttp.PostSettingsAsync(world.Admin, world.FundId, Today.AddDays(1), with));
+        var id = await FundUnitHttp.AddSettingsAsync(world.Admin, world.FundId, Today.AddDays(1));
+        var rowVersion = FundHttp.Text(await ItemAsync(world, id), "rowVersion");
+        await RefuseAsync(with => PutAsync(world, id, Today.AddDays(1), rowVersion, with));
+
+        async Task RefuseAsync(Func<object, Task<HttpResponseMessage>> send)
+        {
+            foreach (var percent in new[] { 0m, -0.3m, 100.01m, 0.305m })
+            {
+                await FundHttp.ShouldRefuseAsync(
+                    await send(new { pricingErrorThresholdPercent = percent }), "PricingErrorThresholdPercent", threshold);
+            }
+
+            await FundHttp.ShouldRefuseAsync(await send(new { minimumCompensationAmount = 0.001m }), "MinimumCompensationAmount", minimum);
+            await FundHttp.ShouldRefuseAsync(
+                await send(new { minimumCompensationAmount = -1m }), "MinimumCompensationAmount", "MinimumCompensationAmount must be 0 or more.");
+        }
+    }
+
     /// <summary>R8, R9: a pricing day with no unit on issue is priced at the launch price, so it must still be above 0 at the
     /// decimals of a later row.</summary>
     [Test]
@@ -316,6 +368,10 @@ public class UnitPricingSettingsRouteTests : TestBase
 
     private static (string?, decimal, decimal) Dealing(JsonElement row) =>
         (FundHttp.Text(row, "cutOffTime"), row.GetProperty("minimumApplicationAmount").GetDecimal(), row.GetProperty("minimumHoldingUnits").GetDecimal());
+
+    private static (decimal?, decimal?) PricingErrors(JsonElement row) =>
+        (row.TryGetProperty("pricingErrorThresholdPercent", out var threshold) ? threshold.GetDecimal() : null,
+            row.TryGetProperty("minimumCompensationAmount", out var minimum) ? minimum.GetDecimal() : null);
 
     private static string Day(int fromToday) => Today.AddDays(fromToday).ToString("yyyy-MM-dd");
 
