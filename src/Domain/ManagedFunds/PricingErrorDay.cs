@@ -49,5 +49,31 @@ public class PricingErrorDay : BaseEntity
     public bool Live { get; private set; }
 
     /// <summary>R11: below 0 when the day was understated.</summary>
-    public decimal Overstatement => 0m;
+    public decimal Overstatement => PricedNetAssetValue - CorrectNetAssetValue;
+
+    internal static PricingErrorDay From(int tenantId, WorkedDay worked)
+    {
+        var published = worked.Price.Price!.Value;
+        var correct = worked.CorrectPrice;
+        return new PricingErrorDay
+        {
+            TenantId = tenantId,
+            UnitPriceId = worked.Price.Id,
+            Date = worked.Date,
+            PublishedPrice = published,
+            Basis = worked.Price.Basis,
+            PricedNetAssetValue = worked.PricedNetAssetValue,
+            UnitsOnIssue = worked.Price.UnitsOnIssue,
+            PriceDecimals = worked.Price.PriceDecimals,
+            CorrectNetAssetValue = worked.CorrectNetAssetValue,
+            CorrectPrice = correct,
+            ErrorPercent = PricingErrorRules.ErrorPercent(published, correct),
+            ThresholdPercent = worked.ThresholdPercent,
+            ReachesThreshold = PricingErrorRules.ReachesThreshold(published, correct, worked.ThresholdPercent),
+            ManagementFeeExcess = PricingErrorRules.ManagementFeeExcess(worked.Fees, worked.Overstatement),
+            Live = true
+        };
+    }
+
+    internal void Free() => Live = false;
 }

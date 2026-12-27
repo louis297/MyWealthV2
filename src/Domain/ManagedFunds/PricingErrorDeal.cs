@@ -46,4 +46,45 @@ public class PricingErrorDeal
 
     /// <summary>R16: above 0 when the Account got too little.</summary>
     public decimal Loss { get; private set; }
+
+    internal DealDifference Difference => new(UnitsShort, CashShort, LossUnits, Loss);
+
+    internal static PricingErrorDeal From(PricingErrorDay day, WorkedDeal worked, UnitPricingSettings settings, int moneyDecimals)
+    {
+        var instruction = worked.Instruction;
+        if (instruction.TenantId != day.TenantId || instruction.PricingDay != day.Date)
+        {
+            throw new DomainException("A deal of a pricing error is an instruction that was dealt at the price of its day.");
+        }
+
+        var (correct, difference) = Compare(worked, day.CorrectPrice, settings, moneyDecimals);
+        return new PricingErrorDeal
+        {
+            TenantId = day.TenantId,
+            Day = day,
+            DealingInstructionId = instruction.Id,
+            HeldBefore = worked.HeldBefore,
+            Units = instruction.Units!.Value,
+            Amount = instruction.Amount!.Value,
+            CorrectUnits = correct.Units,
+            CorrectAmount = correct.Money,
+            UnitsShort = difference.UnitsShort,
+            CashShort = difference.CashShort,
+            LossUnits = difference.LossUnits,
+            Loss = difference.Loss
+        };
+    }
+
+    /// <summary>R15, R16: the deal again at <paramref name="correctPrice"/>, and its difference.</summary>
+    internal static (DealFigures Correct, DealDifference Difference) Compare(
+        WorkedDeal worked, decimal correctPrice, UnitPricingSettings settings, int moneyDecimals)
+    {
+        var instruction = worked.Instruction;
+        var again = instruction.WorkOutAgain(correctPrice, settings, worked.HeldBefore, moneyDecimals);
+        var correct = again is null ? default : new DealFigures(again.Units, again.Amount);
+        var dealt = new DealFigures(instruction.Units!.Value, instruction.Amount!.Value);
+        return (correct, PricingErrorRules.Difference(instruction.Kind, dealt, correct, correctPrice, moneyDecimals));
+    }
+
+    internal void Attach(PricingErrorCompensationLine line) => CompensationLine = line;
 }

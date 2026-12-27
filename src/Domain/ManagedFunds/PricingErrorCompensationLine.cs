@@ -67,33 +67,98 @@ public class PricingErrorCompensationLine : BaseEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R18, R25: units or money are owed to the Account.</summary>
-    public bool IsOwed => false;
+    public bool IsOwed => Position == CompensationPosition.Disadvantaged && !BelowMinimum;
 
     /// <summary>R25: it is still to be applied.</summary>
-    public bool NeedsRemedy => false;
+    public bool NeedsRemedy => IsOwed && Remedy is null;
+
+    internal static PricingErrorCompensationLine From(PricingError error, int accountId, IReadOnlyList<PricingErrorDeal> deals)
+    {
+        var figures = PricingErrorRules.Line(
+            [.. deals.Select(deal => deal.Difference)], error.MinimumCompensationAmount, error.UnitDecimals);
+        var line = new PricingErrorCompensationLine
+        {
+            PublicId = Guid.NewGuid(),
+            TenantId = error.TenantId,
+            PricingError = error,
+            AccountId = accountId,
+            Position = figures.Position,
+            LossUnits = figures.LossUnits,
+            Loss = figures.Loss,
+            Units = figures.Units,
+            Amount = figures.Amount,
+            BelowMinimum = figures.BelowMinimum
+        };
+        foreach (var deal in deals)
+        {
+            deal.Attach(line);
+        }
+
+        return line;
+    }
 
     /// <summary>R27: its units were issued, by the Transaction and the register line.</summary>
     public void ApplyUnits(int transactionId, long unitRegisterLineId, DateTimeOffset at)
     {
+        Apply(CompensationRemedy.Units, at);
+        TransactionId = transactionId;
+        UnitRegisterLineId = unitRegisterLineId;
     }
 
     /// <summary>R28: its money was credited, by the Transaction.</summary>
     public void ApplyPayment(int transactionId, DateTimeOffset at)
     {
+        Apply(CompensationRemedy.Payment, at);
+        TransactionId = transactionId;
     }
 
     /// <summary>R29: nothing can be posted on the Account.</summary>
-    public void MarkOutsidePlatform(DateTimeOffset at)
-    {
-    }
+    public void MarkOutsidePlatform(DateTimeOffset at) => Apply(CompensationRemedy.OutsidePlatform, at);
 
     /// <summary>R32: the settlement of the day it was applied on moves its money.</summary>
     public void AttachSettlement(int dealingSettlementId)
     {
+        if (Remedy != CompensationRemedy.Payment || DealingSettlementId is not null)
+        {
+            throw new DomainException("A dealing settlement is attached once, to a compensation that was paid into an account.");
+        }
+
+        DealingSettlementId = dealingSettlementId;
     }
 
     /// <summary>R29: the firm paid the person by itself on <paramref name="paidOn"/>.</summary>
     public void RecordPaymentOutside(DateOnly paidOn, string note, int byUserId, DateOnly today, DateTimeOffset now)
     {
+        if (Remedy != CompensationRemedy.OutsidePlatform)
+        {
+            throw new PricingErrorStatusException(NotOutsideMessage);
+        }
+
+        if (PaidOutsideOn is not null)
+        {
+            throw new PricingErrorStatusException(AlreadyRecordedMessage);
+        }
+
+        var text = PricingError.Text(note, PaidOutsideNoteMaxLength, "Note");
+        if (!(paidOn >= PricingError.AppliedDay) || paidOn > today)
+        {
+            throw new PricingErrorFieldException("PaidOn", PaidOnMessage);
+        }
+
+        PaidOutsideOn = paidOn;
+        PaidOutsideNote = text;
+        PaidOutsideByUserId = byUserId;
+        PaidOutsideAt = now;
+    }
+
+    private void Apply(CompensationRemedy remedy, DateTimeOffset at)
+    {
+        if (PricingError.Status != PricingErrorStatus.Approved || !NeedsRemedy)
+        {
+            throw new DomainException("A compensation is applied once, for an approved pricing error, to an account that is owed one.");
+        }
+
+        Remedy = remedy;
+        AppliedAt = at;
     }
 }

@@ -129,59 +129,251 @@ public class PricingError : BaseAuditableEntity
     public IReadOnlyList<PricingErrorCompensationLine> Lines => _lines;
 
     /// <summary>R42: what the error takes now.</summary>
-    public IReadOnlyList<PricingErrorStep> Allowed => [];
+    public IReadOnlyList<PricingErrorStep> Allowed => Status switch
+    {
+        PricingErrorStatus.Draft => [PricingErrorStep.Change, PricingErrorStep.Delete, PricingErrorStep.Propose],
+        PricingErrorStatus.Proposed => [PricingErrorStep.Withdraw, PricingErrorStep.Approve],
+        _ => []
+    };
 
     /// <summary>R12: a draft of <paramref name="fund"/> with its <paramref name="working"/>.</summary>
     public static PricingError Record(
-        ManagedFund fund, PricingErrorTerms terms, PricingErrorWorking working, int byUserId, DateOnly today, DateTimeOffset now) => new();
+        ManagedFund fund, PricingErrorTerms terms, PricingErrorWorking working, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(fund);
+        var publicId = Guid.NewGuid();
+        var error = new PricingError
+        {
+            PublicId = publicId,
+            TenantId = fund.TenantId,
+            ManagedFundId = fund.Id,
+            Status = PricingErrorStatus.Draft,
+            Currency = fund.BaseCurrency.Trim(),
+            FirmPaymentReference = ReferencePrefix + publicId.ToString("N")[..12].ToUpperInvariant()
+        };
+        error.Apply(fund, terms, working, byUserId, today, now);
+        return error;
+    }
 
     /// <summary>R12: replaces the whole of a draft and works it out again; <paramref name="byUserId"/> becomes the person who
     /// entered it.</summary>
     public void Change(
         ManagedFund fund, PricingErrorTerms terms, PricingErrorWorking working, int byUserId, DateOnly today, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(fund);
+        EnsureDraft("changed");
+        Apply(fund, terms, working, byUserId, today, now);
     }
 
     /// <summary>R12: refuses the change and the delete of an error that is not a draft.</summary>
     public void EnsureDraft(string change)
     {
+        if (Status != PricingErrorStatus.Draft)
+        {
+            throw new PricingErrorStatusException($"This pricing error is {Status} and cannot be {change}.");
+        }
     }
 
     /// <summary>R21.</summary>
     public void Propose(PricingErrorOutcome outcome, string reason, int byUserId, DateTimeOffset now)
     {
+        EnsureDraft("proposed");
+        var text = Text(reason, OutcomeReasonMaxLength, "Reason");
+        if (outcome == PricingErrorOutcome.Material && NoticeText is null)
+        {
+            throw new PricingErrorFieldException(nameof(NoticeText), NoticeTextMessage);
+        }
+
+        Status = PricingErrorStatus.Proposed;
+        ProposedOutcome = outcome;
+        OutcomeReason = text;
+        ProposedByUserId = byUserId;
+        ProposedAt = now;
     }
 
     /// <summary>R21: it is a draft again and the proposal is dropped.</summary>
     public void Withdraw()
     {
+        EnsureProposed();
+        Status = PricingErrorStatus.Draft;
+        ProposedOutcome = null;
+        OutcomeReason = null;
+        ProposedByUserId = null;
+        ProposedAt = null;
     }
 
     /// <summary>R22, R23: by a person other than the one who proposed it. The approval posts nothing.</summary>
     public void Approve(int byUserId, DateTimeOffset now)
     {
+        EnsureProposed();
+        if (byUserId == ProposedByUserId)
+        {
+            throw new PricingErrorStatusException(SecondPersonMessage);
+        }
+
+        ApprovedByUserId = byUserId;
+        ApprovedAt = now;
+        if (ProposedOutcome == PricingErrorOutcome.Material)
+        {
+            Status = PricingErrorStatus.Approved;
+            return;
+        }
+
+        Status = PricingErrorStatus.NotMaterial;
+        _days.ForEach(day => day.Free());
     }
 
     /// <summary>R24: words of the firm for its report, in any status. They change no figure.</summary>
     public void WriteFollowUp(DateOnly? correctedOn, string? preventionSteps, DateOnly today)
     {
+        var steps = preventionSteps is null ? null : Text(preventionSteps, PreventionStepsMaxLength, "PreventionSteps");
+        if (correctedOn < FirstDay || correctedOn > today)
+        {
+            throw new PricingErrorFieldException(nameof(CorrectedOn), CorrectedOnMessage);
+        }
+
+        CorrectedOn = correctedOn;
+        PreventionSteps = steps;
     }
 
     /// <summary>R25: every line that is owed something has its remedy, and the dealing of <paramref name="day"/> ends.</summary>
     public void MarkApplied(DateOnly day, int valuationRunId, DateTimeOffset at)
     {
+        if (Status != PricingErrorStatus.Approved || _lines.Any(line => line.NeedsRemedy))
+        {
+            throw new DomainException("A pricing error is applied once it is approved and each of its lines has its remedy.");
+        }
+
+        Status = PricingErrorStatus.Applied;
+        AppliedDay = day;
+        AppliedAt = at;
+        ValuationRunId = valuationRunId;
+        FirmPaymentStatus = FirmPaymentAmount > 0m ? FirmPaymentStatus.AwaitingReceipt : FirmPaymentStatus.None;
+        AddDomainEvent(new PricingErrorApplied(TenantId, PublicId, at));
     }
 
     /// <summary>R33: the credit line of the firm's payment arrived, and <paramref name="transactionId"/> is the
     /// <c>TransferIn</c> it posted.</summary>
     public void ReceiveFirmPayment(DateTimeOffset at, int transactionId)
     {
+        if (FirmPaymentStatus != FirmPaymentStatus.AwaitingReceipt)
+        {
+            throw new DomainException("The firm's payment is received once, after the pricing error is applied.");
+        }
+
+        FirmPaymentStatus = FirmPaymentStatus.Received;
+        FirmPaymentReceivedAt = at;
+        FirmPaymentTransactionId = transactionId;
     }
 
     /// <summary>R36: applied, with nothing left to pay. <paramref name="settlementsCompleted"/>: whether every
     /// <c>Compensation</c> settlement that its lines name is completed.</summary>
-    public bool IsSettled(bool settlementsCompleted) => false;
+    public bool IsSettled(bool settlementsCompleted) =>
+        Status == PricingErrorStatus.Applied && FirmPaymentStatus != FirmPaymentStatus.AwaitingReceipt && settlementsCompleted
+        && !_lines.Any(line => line is { Remedy: CompensationRemedy.OutsidePlatform, PaidOutsideOn: null });
 
     /// <summary>R36: it still waits for a person, the valuation run or money.</summary>
-    public bool IsOpen(bool settlementsCompleted) => false;
+    public bool IsOpen(bool settlementsCompleted) =>
+        Status != PricingErrorStatus.NotMaterial && !IsSettled(settlementsCompleted);
+
+    private void Apply(
+        ManagedFund fund, PricingErrorTerms terms, PricingErrorWorking working, int byUserId, DateOnly today, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(working);
+        var cause = Text(terms.Cause, CauseMaxLength, "Cause");
+        var noticeText = string.IsNullOrWhiteSpace(terms.NoticeText) ? null : Text(terms.NoticeText, NoticeTextMaxLength, "NoticeText");
+        EnsureDays(fund, working);
+        var firstDay = working.Days.Min(day => day.Date);
+        if (terms.FoundOn < firstDay || terms.FoundOn > today)
+        {
+            throw new PricingErrorFieldException(nameof(FoundOn), FoundOnMessage);
+        }
+
+        if (CorrectedOn < firstDay)
+        {
+            throw new PricingErrorFieldException(
+                nameof(Days),
+                $"The cause was put right on {CorrectedOn:yyyy-MM-dd}, before the first day of the error. Change the follow-up first.");
+        }
+
+        Cause = cause;
+        NoticeText = noticeText;
+        FoundOn = terms.FoundOn;
+        FirstDay = firstDay;
+        LastDay = working.Days.Max(day => day.Date);
+        MinimumCompensationAmount = working.MinimumCompensationAmount;
+        UnitDecimals = working.UnitDecimals;
+        EnteredByUserId = byUserId;
+        EnteredAt = now;
+        WorkOut(working);
+    }
+
+    /// <summary>R13: the days, the deals, the lines and the three amounts, in the place of those before.</summary>
+    private void WorkOut(PricingErrorWorking working)
+    {
+        _days.Clear();
+        _deals.Clear();
+        _lines.Clear();
+        var dealsOfAccounts = new List<(int AccountId, PricingErrorDeal Deal)>();
+        foreach (var worked in working.Days.OrderBy(day => day.Date))
+        {
+            var day = PricingErrorDay.From(TenantId, worked);
+            _days.Add(day);
+            dealsOfAccounts.AddRange(worked.Deals.Select(deal =>
+                (deal.Instruction.AccountId, PricingErrorDeal.From(day, deal, worked.Settings, working.MoneyDecimals))));
+        }
+
+        _deals.AddRange(dealsOfAccounts.Select(deal => deal.Deal));
+        _lines.AddRange(dealsOfAccounts
+            .GroupBy(deal => deal.AccountId, deal => deal.Deal)
+            .Select(deals => PricingErrorCompensationLine.From(this, deals.Key, [.. deals])));
+
+        ReachesThreshold = _days.Any(day => day.ReachesThreshold);
+        FundLoss = -_lines.Where(line => line.Position == CompensationPosition.Advantaged).Sum(line => line.Loss);
+        ManagementFeeExcess = _days.Sum(day => day.ManagementFeeExcess);
+        FirmPaymentAmount = PricingErrorRules.FirmPayment(FundLoss, ManagementFeeExcess, working.MoneyDecimals);
+    }
+
+    /// <summary>R10, R11, R14.</summary>
+    private static void EnsureDays(ManagedFund fund, PricingErrorWorking working)
+    {
+        fund.EnsureHasUnit();
+        if (working.Days.Count is < 1 or > MaxDays || working.Days.Select(day => day.Date).Distinct().Count() != working.Days.Count)
+        {
+            throw new DomainException($"A pricing error has 1 to {MaxDays} days, each named once.");
+        }
+
+        foreach (var day in working.Days)
+        {
+            if (day.Price.TenantId != fund.TenantId || day.Price.ManagedFundId != fund.Id
+                || day.Price is not { Status: UnitPriceStatus.Published, Basis: not UnitPriceBasis.Launch }
+                || !(day.Date <= fund.DealtThrough))
+            {
+                throw new DomainException(
+                    "A day of a pricing error has a published unit price of its fund, worked out from a net asset value, and is dealt at.");
+            }
+
+            if (day.Refusal(working.MoneyDecimals) is { } refusal)
+            {
+                throw new DomainException(refusal);
+            }
+        }
+    }
+
+    private void EnsureProposed()
+    {
+        if (Status != PricingErrorStatus.Proposed)
+        {
+            throw new PricingErrorStatusException(NotProposedMessage);
+        }
+    }
+
+    internal static string Text(string? value, int maxLength, string label)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        return trimmed.Length >= 1 && trimmed.Length <= maxLength
+            ? trimmed
+            : throw new PricingErrorFieldException(label, $"{label} must be 1 to {maxLength} characters.");
+    }
 }
