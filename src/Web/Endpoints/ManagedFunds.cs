@@ -88,6 +88,7 @@ public class ManagedFunds : IEndpointGroup
         groupBuilder.MapPut(WritePricingErrorFollowUp, "{id}/pricing-errors/{errorId}/follow-up").RequireAuthorization(Policies.ManagedFundsManage);
         groupBuilder.MapGet(GetPricingErrorDeals, "{id}/pricing-errors/{errorId}/deals").RequireAuthorization(Policies.ManagedFundsRead);
         groupBuilder.MapGet(GetPricingErrorCompensationLines, "{id}/pricing-errors/{errorId}/compensation-lines").RequireAuthorization(Policies.ManagedFundsRead);
+        groupBuilder.MapPost(RecordCompensationPayment, "{id}/pricing-errors/{errorId}/compensation-lines/{lineId}/record-payment").RequireAuthorization(Policies.ManagedFundsManage);
     }
 
     [EndpointSummary("List managed funds")]
@@ -620,4 +621,16 @@ public class ManagedFunds : IEndpointGroup
         bool? belowMinimum = null, Guid? tenantId = null) =>
         TypedResults.Ok(await sender.Send(
             new GetPricingErrorCompensationLinesQuery(id, errorId, page, pageSize, position, remedy, belowMinimum, tenantId)));
+
+    [EndpointSummary("Record a compensation paid outside the platform")]
+    [EndpointDescription("Records the day and a note of the payment that the firm made by itself to a unit holder whose account takes no posting. TenantAdmin only.")]
+    public static async Task<NoContent> RecordCompensationPayment(
+        ISender sender, Guid id, Guid errorId, Guid lineId, RecordCompensationPaymentCommand command)
+    {
+        command.FundId = id;
+        command.ErrorId = errorId;
+        command.LineId = lineId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 }
