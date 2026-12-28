@@ -181,7 +181,11 @@ internal static class ValuationRunReader
                 run.PricingErrorsApplied,
                 run.FundIncomeDays,
                 run.FundIncomeDaysIncomplete,
-                run.FundsIncomeWaiting))
+                run.FundsIncomeWaiting,
+                run.FundAttributionDays,
+                run.FundTaxQuartersWorkedOut,
+                run.FundTaxQuartersHeld,
+                run.FundTaxLinesApplied))
             .ToList();
     }
 }

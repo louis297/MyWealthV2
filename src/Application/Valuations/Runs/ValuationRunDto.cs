@@ -27,7 +27,11 @@ public sealed record ValuationRunDto(
     int PricingErrorsApplied,
     int FundIncomeDays,
     int FundIncomeDaysIncomplete,
-    int FundsIncomeWaiting);
+    int FundsIncomeWaiting,
+    int FundAttributionDays,
+    int FundTaxQuartersWorkedOut,
+    int FundTaxQuartersHeld,
+    int FundTaxLinesApplied);
 
 public sealed record ValuationRunPersonDto(Guid Id, string Name);
 
