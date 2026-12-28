@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.ManagedFunds;
 using MyWealthV2.Domain.Tax;
@@ -155,8 +156,23 @@ public class FundTaxQuarterTests
         (quarter.AppliedRunId, quarter.AppliedAt).ShouldBe((RunId + 1, At.AddDays(3)));
         (quarter.UnitsCancelled, quarter.UnitsIssued, quarter.TaxPayable).ShouldBe((165.4511m, 49.7792m, 120.53m));
         quarter.PaymentStatus.ShouldBe(FundTaxPaymentStatus.Due);
-        quarter.Allowed.ShouldBe([FundTaxQuarterStep.RecordPayment]);
+        quarter.Allowed.ShouldBe([FundTaxQuarterStep.RecordPayment, FundTaxQuarterStep.MakeExitNotices]);
         Should.Throw<DomainException>(() => quarter.MarkApplied(Monday, Price, RunId, At));
+    }
+
+    /// <summary>Fund-tax-statements R23, R26: the event that has the exit notices made, once, and what they can be asked for of.</summary>
+    [Test]
+    public void AQuarterThatIsApplied_RaisesItsEvent()
+    {
+        var quarter = WithOutcomes();
+        quarter.DomainEvents.ShouldBeEmpty();
+        Should.Throw<FundTaxQuarterStatusException>(quarter.EnsureApplied).Message.ShouldBe("This quarter is not applied.");
+
+        quarter.MarkApplied(Monday, Price, RunId + 1, At.AddDays(3));
+
+        var applied = quarter.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<FundTaxQuarterApplied>();
+        (applied.TenantId, applied.FundTaxQuarterId, applied.OccurredAt).ShouldBe((quarter.TenantId, quarter.PublicId, At.AddDays(3)));
+        Should.NotThrow(quarter.EnsureApplied);
     }
 
     [Test]
@@ -207,7 +223,7 @@ public class FundTaxQuarterTests
         quarter.PaymentStatus.ShouldBe(FundTaxPaymentStatus.Recorded);
         (quarter.PaymentStatementLineId, quarter.PaymentTransactionId, quarter.PaymentRecordedByUserId, quarter.PaymentRecordedAt)
             .ShouldBe((71, 951, Admin, At.AddDays(18)));
-        quarter.Allowed.ShouldBeEmpty();
+        quarter.Allowed.ShouldBe([FundTaxQuarterStep.MakeExitNotices]);
         Should.Throw<FundTaxQuarterStatusException>(() => quarter.RecordPayment(72, 952, Admin, At))
             .Message.ShouldBe("This quarter has no payment to record.");
     }

@@ -84,7 +84,7 @@ public class FundTaxPaymentTests : TestBase
             .ShouldBe(("Recorded", 120.53m, "ToInlandRevenue"));
         (payment.GetProperty("statementLineId").GetGuid(), payment.GetProperty("transactionId").GetGuid()).ShouldBe((line.PublicId, posted.PublicId));
         FundHttp.Text(payment.GetProperty("recordedBy"), "name").ShouldBe("Tess Admin");
-        item.GetProperty("allowed").GetArrayLength().ShouldBe(0);
+        item.GetProperty("allowed").EnumerateArray().Select(step => step.GetString()).ShouldBe(["MakeExitNotices"]);
         (await StatementLineHttp.GetAsync(world.Admin, line.PublicId)).GetProperty("fundTaxQuarterId").GetGuid().ShouldBe(quarter.PublicId);
 
         // R29: the entry is no hand's to reverse, and the payment is recorded once.

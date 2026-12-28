@@ -249,7 +249,7 @@ public class FundTaxRouteTests : TestBase
             "id", "accountId", "accountName", "customerId", "customerName", "attributedAmount", "ratePercent", "rateBasis", "investorRateNoticeId", "tax",
             "foreignTaxCredits", "foreignTaxCreditsBroughtForward", "foreignTaxCreditsUsed", "foreignTaxCreditsCarriedForward",
             "foreignTaxCreditsForfeited", "imputationCredits", "imputationCreditsUsed", "netTax", "outcome", "appliedRatePercent", "price", "heldBefore",
-            "units", "amount", "transactionId", "appliedAt"
+            "units", "amount", "transactionId", "appliedAt", "documents"
         ]);
         var c = lines[0];
         (c.GetProperty("accountId").GetGuid(), Number(c, "ratePercent"), FundHttp.Text(c, "rateBasis"), Number(c, "tax"), Number(c, "netTax"))

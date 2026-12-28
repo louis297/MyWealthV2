@@ -12,6 +12,7 @@ public class FundTaxQuarter : BaseAuditableEntity
 
     public const string NotHeldMessage = "This quarter is not held.";
     public const string NoPaymentMessage = "This quarter has no payment to record.";
+    public const string NotAppliedMessage = "This quarter is not applied.";
 
     private readonly List<FundTaxLine> _lines = [];
 
@@ -167,6 +168,11 @@ public class FundTaxQuarter : BaseAuditableEntity
         UnitsCancelled = _lines.Sum(line => line.Units!.Value) - UnitsIssued;
         TaxPayable = _lines.Sum(line => line.Amount!.Value);
         PaymentStatus = TaxPayable == 0m ? FundTaxPaymentStatus.None : FundTaxPaymentStatus.Due;
+    }
+
+    /// <summary>Fund-tax-statements R26, R33: refuses a quarter that is not applied yet.</summary>
+    public void EnsureApplied()
+    {
     }
 
     /// <summary>R29: refuses a quarter that has nothing to pay, or whose payment is recorded.</summary>

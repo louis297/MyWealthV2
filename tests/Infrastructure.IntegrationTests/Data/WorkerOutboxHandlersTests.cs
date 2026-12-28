@@ -65,6 +65,19 @@ public class WorkerOutboxHandlersTests
             .Find(CustomerAdviceDocumentReportRequests.ReportCode).ShouldBeOfType<CustomerAdviceDocumentReportGenerator>();
     }
 
+    // Fund-tax-statements R23, R24.
+    [Test]
+    public void TheWorker_ResolvesTheHandlerOfAnAppliedTaxQuarter_AndTheGeneratorOfTheExitNotice()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<FundTaxQuarterApplied>>().Select(handler => handler.GetType().Name)
+            .ShouldBe(["MakeFundExitNotices"]);
+        scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
+            .Find("customer-fund-exit-notice").ShouldNotBeNull().GetType().Name.ShouldBe("FundExitNoticeReportGenerator");
+    }
+
     // Fund-dealing R37, R38.
     [Test]
     public void TheWorker_ResolvesTheHandlerOfADealtInstruction_AndTheGeneratorOfItsConfirmation()
